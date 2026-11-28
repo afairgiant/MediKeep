@@ -6876,6 +6876,7 @@ Base path: `/api/v1/admin/restore`
 - **Purpose**: Upload an external backup file for restore
 - **Content-Type**: `multipart/form-data`
 - **Supported Files**: `.dump` (database, PostgreSQL custom format), `.sql` (legacy database backup), `.zip` (files or full)
+- **Note**: An uploaded `.sql`, or an uploaded full backup holding `database.sql`, is accepted but cannot be restored (see Execute Restore)
 - **Success Response** (200):
 
 ```json
@@ -6894,6 +6895,7 @@ Base path: `/api/v1/admin/restore`
 `POST /admin/restore/preview/{backup_id}`
 
 - **Purpose**: Preview what will be affected by restore
+- **Note**: When the backup cannot be restored (uploaded plain SQL, or an archive newer than the bundled `pg_restore`), the reason is the first entry in `warnings`
 - **Success Response** (200):
 
 ```json
@@ -6954,6 +6956,11 @@ Base path: `/api/v1/admin/restore`
   "warnings": null
 }
 ```
+
+- **Error Responses**:
+  - `400`: The restore was refused or cannot read the backup; `detail` says why. Uploaded plain SQL (a bare `.sql`, or `database.sql` inside a full backup) is refused before the safety backup is taken, because psql would run any commands in it. A backup this instance created in `.sql` form still restores. A version mismatch between the backup and the bundled PostgreSQL client also returns 400
+  - `409`: Another restore or an imaging import is in progress
+  - `500`: Any other failure, with a generic `detail`
 
 ### 15.5 Bulk Operations
 
