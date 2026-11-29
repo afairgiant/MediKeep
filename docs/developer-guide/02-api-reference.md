@@ -6876,6 +6876,12 @@ Base path: `/api/v1/admin/restore`
 - **Purpose**: Upload an external backup file for restore
 - **Content-Type**: `multipart/form-data`
 - **Supported Files**: `.dump` (database, PostgreSQL custom format), `.sql` (legacy database backup), `.zip` (files or full)
+- **Note**: Uploads are typed as follows:
+  - **Database backup:** a `.sql` or `.dump` file.
+  - **Full backup:** a `.zip` that holds `database.dump` or `database.sql` and also a `backup_manifest.json` or `uploads/` entries.
+  - **Files backup:** any other `.zip`. A ZIP holding only `database.sql` is a files backup: restoring it replaces the uploads directory's contents with the archive's files, so `database.sql` becomes an uploaded file and the database is not touched.
+- **Note**: An uploaded database or full backup whose database content is plain SQL is accepted but cannot be restored (see Execute Restore). A file named `.sql` or `database.sql` that holds a custom-format archive restores normally.
+- **Note**: A file named `.dump` is always treated as a custom-format archive and is never run by psql. If it actually holds plain SQL, `pg_restore` rejects it with a `500` before any table is dropped (after the safety backup is taken)
 - **Success Response** (200):
 
 ```json
@@ -6894,6 +6900,7 @@ Base path: `/api/v1/admin/restore`
 `POST /admin/restore/preview/{backup_id}`
 
 - **Purpose**: Preview what will be affected by restore
+- **Note**: When an uploaded backup holds plain SQL, which execute refuses, the refusal is the first entry in `warnings`. For a database backup (not a full backup), an archive newer than the bundled `pg_restore` is reported the same way
 - **Success Response** (200):
 
 ```json
@@ -6954,6 +6961,11 @@ Base path: `/api/v1/admin/restore`
   "warnings": null
 }
 ```
+
+- **Error Responses**:
+  - `400`: A refused restore, or a PostgreSQL client version mismatch; `detail` says which. An uploaded database or full backup whose database content is plain SQL is refused before the safety backup is taken, because psql would run any commands in it. That covers a bare `.sql`, and `database.sql` inside a full backup. A file named `.sql` that holds a custom-format archive restores through `pg_restore`. A file named `.dump` always goes to `pg_restore`, even if it holds plain SQL; then `pg_restore` rejects it before any table is dropped, and the response is a `500`. Files backups never restore a database, so this check does not apply to them. A backup this instance created in `.sql` form still restores. The version mismatch is a backup written by a newer `pg_dump` than the bundled `pg_restore`, or a server newer than every bundled `pg_dump` when the safety backup is taken. A backup that is unreadable for any other reason returns 500
+  - `409`: Another restore or an imaging import is in progress
+  - `500`: Any other failure, with a generic `detail`
 
 ### 15.5 Bulk Operations
 

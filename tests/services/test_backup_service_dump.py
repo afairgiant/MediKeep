@@ -4,12 +4,14 @@ import json
 import subprocess
 import zipfile
 from datetime import datetime
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from app.core.config import settings
 from app.core.database.postgres_tools import PostgresClientError
+from app.events.backup_events import BackupFailedEvent
+from app.models.models import BackupRecord
 from app.services.backup_service import BackupService
 
 PG_DUMP_18 = "/usr/lib/postgresql/18/bin/pg_dump"
@@ -108,6 +110,49 @@ class TestNativeDatabaseDump:
 
         assert str(exc.value) == message
         mock_run.assert_not_called()
+
+
+class TestClientVersionErrorReachesCaller:
+    MESSAGE = "PostgreSQL 19 is newer than any bundled pg_dump client"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "create, backup_type",
+        [("create_database_backup", "database"), ("create_full_backup", "full")],
+    )
+    async def test_error_is_unwrapped_and_still_recorded(
+        self, db_session, tmp_path, conn_params, monkeypatch, create, backup_type
+    ):
+        service = BackupService(db_session)
+        service.backup_dir = tmp_path / "backups"
+        monkeypatch.setattr(settings, "UPLOAD_DIR", tmp_path / "uploads")
+        bus = MagicMock()
+        bus.publish = AsyncMock()
+
+        with patch(
+            "app.services.backup_service.SecurityValidator.validate_connection_params",
+            return_value=conn_params,
+        ), patch(
+            "app.services.backup_service.pg_dump_binary",
+            side_effect=PostgresClientError(self.MESSAGE),
+        ), patch(
+            "app.services.backup_service.get_event_bus", return_value=bus
+        ), patch(
+            "subprocess.run"
+        ) as mock_run:
+            with pytest.raises(PostgresClientError) as exc:
+                await getattr(service, create)("test")
+
+        assert str(exc.value) == self.MESSAGE
+        mock_run.assert_not_called()
+        (record,) = db_session.query(BackupRecord).all()
+        assert record.status == "failed"
+        assert record.backup_type == backup_type
+        assert self.MESSAGE in record.description
+        (event,) = [call.args[0] for call in bus.publish.await_args_list]
+        assert isinstance(event, BackupFailedEvent)
+        assert event.error == self.MESSAGE
+        assert event.backup_type == backup_type
 
 
 class TestBackupArtifacts:

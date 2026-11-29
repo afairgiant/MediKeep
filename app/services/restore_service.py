@@ -37,6 +37,7 @@ from app.core.config import settings
 from app.core.database.advisory_lock import UPLOADS_RESTORE_LOCK_KEY, try_advisory_lock
 from app.core.database.database import engine
 from app.core.database.postgres_tools import (
+    PostgresClientError,
     archive_version_error,
     pg_restore_binary,
     psql_binary,
@@ -71,10 +72,24 @@ _T = TypeVar("_T")
 
 
 RESTORE_BUSY_MESSAGE = "Another restore or an imaging import is in progress"
+UPLOADED_FILE_PREFIX = "uploaded_"
+UPLOADED_SQL_REFUSED_MESSAGE = (
+    "This backup is an uploaded plain SQL file. It cannot be restored here because "
+    "psql would run any commands in it. Restore it on the host with psql, or upload "
+    "a .dump backup instead."
+)
 
 
 class RestoreInProgressError(Exception):
     """Another restore or an imaging import holds the uploads lock."""
+
+
+class RestoreRefusedError(Exception):
+    """The restore was refused before anything changed; the message is safe to show."""
+
+
+# Raised with messages written for the admin, so wrappers pass them through unchanged.
+USER_FACING_RESTORE_ERRORS = (RestoreRefusedError, PostgresClientError)
 
 
 @contextmanager
@@ -173,6 +188,30 @@ def _is_custom_dump(path: Path) -> bool:
             return f.read(len(_DUMP_MAGIC)) == _DUMP_MAGIC
     except OSError:
         return False
+
+
+def _holds_plain_sql(path: Path, backup_type: str) -> bool:
+    """True when restoring this backup would hand its database payload to psql."""
+    if backup_type == "database":
+        return not _is_custom_dump(path)
+    if backup_type != "full":
+        return False
+    try:
+        with zipfile.ZipFile(path, "r") as zipf:
+            if _database_member(zipf.namelist()) != _LEGACY_DB_MEMBER:
+                return False
+            # The restore routes a database.sql holding an archive header to pg_restore.
+            with zipf.open(_LEGACY_DB_MEMBER) as member:
+                return member.read(len(_DUMP_MAGIC)) != _DUMP_MAGIC
+    except (zipfile.BadZipFile, zlib.error, EOFError, OSError):
+        return False
+
+
+def _is_uploaded_plain_sql(record: Any, path: Path) -> bool:
+    """True when an uploaded backup's database payload would be run by psql."""
+    # Verify can relabel an upload's status; the server-assigned file name never changes.
+    uploaded = record.status == "uploaded" or path.name.startswith(UPLOADED_FILE_PREFIX)
+    return uploaded and _holds_plain_sql(path, str(record.backup_type))
 
 
 def _run_pg_restore(
@@ -324,6 +363,9 @@ class RestoreService:
             else:
                 raise ValueError(f"Unsupported backup type: {backup_type}")
 
+            if _is_uploaded_plain_sql(backup_record, backup_path):
+                preview_info["warnings"].insert(0, UPLOADED_SQL_REFUSED_MESSAGE)
+
             return preview_info
 
         except Exception as e:
@@ -366,10 +408,13 @@ class RestoreService:
 
         except Exception as e:
             logger.error(f"Failed to preview database restore: {str(e)}")
+            unreadable = (
+                str(e)
+                if isinstance(e, PostgresClientError)
+                else "Could not analyze the backup. See the server logs for details."
+            )
             return {
-                "warnings": [
-                    "Could not analyze the backup. See the server logs for details."
-                ],
+                "warnings": [unreadable],
                 "affected_data": {"error": "Backup analysis failed"},
             }
 
@@ -594,6 +639,9 @@ class RestoreService:
                 f"RESTORE DEBUG: Backup file exists, size: {backup_path.stat().st_size} bytes"
             )
 
+            if _is_uploaded_plain_sql(backup_record, backup_path):
+                raise RestoreRefusedError(UPLOADED_SQL_REFUSED_MESSAGE)
+
             logger.info(f"Starting restore operation for backup {backup_id}")
 
             # Create safety backup before restore
@@ -641,7 +689,11 @@ class RestoreService:
                 self._report_restore_failure(backup_id, safety_backup_id, step_error)
             raise
         except Exception as e:
-            self._report_restore_failure(backup_id, safety_backup_id, e)
+            # A refusal happens before anything changes, so it is not a failed restore.
+            if not isinstance(e, RestoreRefusedError):
+                self._report_restore_failure(backup_id, safety_backup_id, e)
+            if isinstance(e, USER_FACING_RESTORE_ERRORS):
+                raise
             raise Exception(f"Failed to execute restore: {str(e)}")
 
     def _report_restore_failure(
@@ -690,6 +742,8 @@ class RestoreService:
             logger.info(f"Created and checked safety backup with ID: {result['id']}")
             return result["id"]
 
+        except PostgresClientError:
+            raise
         except Exception as e:
             logger.error(f"Failed to create safety backup: {str(e)}")
             raise Exception(f"Failed to create safety backup: {str(e)}")
@@ -743,6 +797,8 @@ class RestoreService:
                 "warnings": None,
             }
 
+        except PostgresClientError:
+            raise
         except Exception as e:
             error_msg = f"Database restore failed: {str(e)}"
             self._debug_print(f"RESTORE DEBUG: {error_msg}")
@@ -1042,6 +1098,8 @@ class RestoreService:
                 "warnings": db_result.get("warnings"),  # Pass through database warnings
             }
 
+        except PostgresClientError:
+            raise
         except Exception as e:
             error_msg = f"Full backup restore failed: {str(e)}"
             logger.error(error_msg)
@@ -1263,6 +1321,8 @@ class RestoreService:
                 "table_count": sum(1 for line in entries if " TABLE public " in line),
                 "analysis_method": "pg_restore --list",
             }
+        except PostgresClientError:
+            raise
         except Exception as e:
             logger.error(f"Failed to analyze dump backup: {str(e)}")
             return {"error": "Could not analyze the backup archive"}
@@ -1290,7 +1350,9 @@ class RestoreService:
 
             # Create permanent storage location
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            filename = f"uploaded_{backup_type}_{timestamp}_{uploaded_file.name}"
+            filename = (
+                f"{UPLOADED_FILE_PREFIX}{backup_type}_{timestamp}_{uploaded_file.name}"
+            )
             permanent_path = self.backup_dir / filename
 
             # Ensure backup directory exists

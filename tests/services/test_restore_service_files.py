@@ -606,7 +606,7 @@ class TestExecuteRestore:
     def run_execute(self, service, tmp_path):
         backup = _backup(tmp_path, "full", {"restored.pdf": "new"})
         service.db.query.return_value.filter.return_value.first.return_value = (
-            SimpleNamespace(backup_type="full", file_path=str(backup))
+            SimpleNamespace(backup_type="full", status="created", file_path=str(backup))
         )
         token = f"restore_{self.BACKUP_ID}_{datetime.now().strftime('%Y%m%d')}"
 

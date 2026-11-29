@@ -25,6 +25,7 @@ from app.models.models import User
 from app.services.backup_service import DATABASE_DUMP_SUFFIX
 from app.services.restore_service import (
     RESTORE_BUSY_MESSAGE,
+    USER_FACING_RESTORE_ERRORS,
     RestoreInProgressError,
     RestoreService,
 )
@@ -219,7 +220,7 @@ async def execute_restore(
 
     except RestoreInProgressError:
         raise HTTPException(status_code=409, detail=RESTORE_BUSY_MESSAGE)
-    except ValueError as e:
+    except (ValueError, *USER_FACING_RESTORE_ERRORS) as e:
         log_validation_error(
             logger, request, str(e), user_id=current_user.id, backup_id=backup_id
         )
