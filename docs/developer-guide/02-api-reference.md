@@ -6876,7 +6876,7 @@ Base path: `/api/v1/admin/restore`
 - **Purpose**: Upload an external backup file for restore
 - **Content-Type**: `multipart/form-data`
 - **Supported Files**: `.dump` (database, PostgreSQL custom format), `.sql` (legacy database backup), `.zip` (files or full)
-- **Note**: An uploaded `.sql`, or an uploaded full backup holding `database.sql`, is accepted but cannot be restored (see Execute Restore)
+- **Note**: An upload whose database content is plain SQL is accepted but cannot be restored, whatever the file is named (see Execute Restore). An uploaded `.sql` or `database.sql` that holds a custom-format archive restores normally
 - **Success Response** (200):
 
 ```json
@@ -6958,7 +6958,7 @@ Base path: `/api/v1/admin/restore`
 ```
 
 - **Error Responses**:
-  - `400`: A refused restore, or a PostgreSQL client version mismatch; `detail` says which. Uploaded plain SQL (a bare `.sql`, or `database.sql` inside a full backup) is refused before the safety backup is taken, because psql would run any commands in it. A backup this instance created in `.sql` form still restores. The version mismatch is a backup written by a newer `pg_dump` than the bundled `pg_restore`, or a server newer than every bundled `pg_dump` when the safety backup is taken. A backup that is unreadable for any other reason returns 500
+  - `400`: A refused restore, or a PostgreSQL client version mismatch; `detail` says which. An uploaded backup whose database content is plain SQL, bare or as `database.sql` inside a full backup, is refused before the safety backup is taken, because psql would run any commands in it. The check reads the content, not the name: a file named `.sql` that holds a custom-format archive restores through `pg_restore`. A backup this instance created in `.sql` form still restores. The version mismatch is a backup written by a newer `pg_dump` than the bundled `pg_restore`, or a server newer than every bundled `pg_dump` when the safety backup is taken. A backup that is unreadable for any other reason returns 500
   - `409`: Another restore or an imaging import is in progress
   - `500`: Any other failure, with a generic `detail`
 
