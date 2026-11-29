@@ -33,6 +33,8 @@ logger = get_logger(__name__, "app")
 RESTORE_STAGING_PREFIX = ".restore-staging-"
 DATABASE_DUMP_SUFFIX = ".dump"
 DATABASE_DUMP_MEMBER = f"database{DATABASE_DUMP_SUFFIX}"
+# Backup history outlives a restore, so dumps leave it out and restores skip it.
+BACKUP_HISTORY_RELATIONS = ("backup_records", "backup_records_id_seq")
 
 
 def backup_excluded_paths(upload_dir: Path) -> List[Path]:
@@ -223,8 +225,7 @@ class BackupService:
             "--no-password",
             "--no-owner",
             "--no-privileges",
-            "--exclude-table=backup_records",
-            "--exclude-table=backup_records_id_seq",
+            *(f"--exclude-table={name}" for name in BACKUP_HISTORY_RELATIONS),
         ]
 
         env = os.environ.copy()

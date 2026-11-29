@@ -48,6 +48,7 @@ from app.core.logging.constants import LogFields
 from app.core.utils.security import SecurityValidator
 from app.models.models import BackupRecord
 from app.services.backup_service import (
+    BACKUP_HISTORY_RELATIONS,
     DATABASE_DUMP_MEMBER,
     DATABASE_DUMP_SUFFIX,
     RESTORE_STAGING_PREFIX,
@@ -67,6 +68,9 @@ RESTORE_WORK_DIR_PREFIX = ".restore-"
 _STAGING_PREFIX = RESTORE_STAGING_PREFIX
 _PREVIOUS_PREFIX = f"{RESTORE_WORK_DIR_PREFIX}previous-"
 _DRIVE_PREFIX = re.compile(r"[A-Za-z]:")
+_CREATE_INDEX = re.compile(
+    r"^CREATE (?:UNIQUE )?INDEX (\S+) ON (?:ONLY )?(\S+)", re.MULTILINE
+)
 
 _T = TypeVar("_T")
 
@@ -78,6 +82,11 @@ UPLOADED_SQL_REFUSED_MESSAGE = (
     "psql would run any commands in it. Restore it on the host with psql, or upload "
     "a .dump backup instead."
 )
+MISTYPED_FILES_BACKUP_MESSAGE = (
+    "This backup was uploaded as a files backup but holds a database. Upload it "
+    "again so it restores as a full backup."
+)
+EMPTY_ARCHIVE_REFUSED_MESSAGE = "This backup holds no database objects to restore."
 
 
 class RestoreInProgressError(Exception):
@@ -207,11 +216,26 @@ def _holds_plain_sql(path: Path, backup_type: str) -> bool:
         return False
 
 
-def _is_uploaded_plain_sql(record: Any, path: Path) -> bool:
-    """True when an uploaded backup's database payload would be run by psql."""
+def _zip_holds_database(path: Path) -> bool:
+    try:
+        with zipfile.ZipFile(path, "r") as zipf:
+            return _database_member(zipf.namelist()) is not None
+    except (zipfile.BadZipFile, OSError):
+        return False
+
+
+def _restore_refusal(record: Any, path: Path) -> Optional[str]:
+    """Why this backup must not be restored, as a message safe to show, or None."""
     # Verify can relabel an upload's status; the server-assigned file name never changes.
-    uploaded = record.status == "uploaded" or path.name.startswith(UPLOADED_FILE_PREFIX)
-    return uploaded and _holds_plain_sql(path, str(record.backup_type))
+    if not (record.status == "uploaded" or path.name.startswith(UPLOADED_FILE_PREFIX)):
+        return None
+    backup_type = str(record.backup_type)
+    if _holds_plain_sql(path, backup_type):
+        return UPLOADED_SQL_REFUSED_MESSAGE
+    # Uploads typed before full backups were recognised would replace every upload.
+    if backup_type == "files" and _zip_holds_database(path):
+        return MISTYPED_FILES_BACKUP_MESSAGE
+    return None
 
 
 def _run_pg_restore(
@@ -230,7 +254,9 @@ def _run_pg_restore(
             check=True,
             stderr=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            text=True,
+            # Archive names need not decode in the server locale; --use-list reads only IDs.
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
         )
     except subprocess.CalledProcessError as e:
@@ -250,6 +276,90 @@ def _run_pg_restore(
     if output:
         logger.info(f"pg_restore messages: {output}")
     return result.stdout
+
+
+def _archive_toc(path: Path) -> str:
+    """A custom-format archive's table of contents, as pg_restore --list prints it."""
+    return _run_pg_restore(["--list", str(path)], timeout=300)
+
+
+def _toc_entries(toc: str) -> List[str]:
+    """The object lines of a table of contents, without comments or blank lines."""
+    return [
+        line for line in toc.splitlines() if line.strip() and not line.startswith(";")
+    ]
+
+
+def _without_backup_history(toc: str, skipped: FrozenSet[str]) -> str:
+    """A table of contents minus every entry naming one of the skipped objects."""
+    kept = (line for line in toc.splitlines() if skipped.isdisjoint(line.split()))
+    return "\n".join(kept) + "\n"
+
+
+@contextmanager
+def _use_list(body: str) -> Iterator[List[str]]:
+    """pg_restore arguments that select the entries in body, valid inside the block."""
+    with tempfile.TemporaryDirectory() as work_dir:
+        list_file = Path(work_dir) / "restore.list"
+        list_file.write_text(body, encoding="utf-8")
+        yield ["--use-list", str(list_file)]
+
+
+def _history_index_names(path: Path, toc: str) -> FrozenSet[str]:
+    """Names of the archive's indexes on the backup history table, read without a database."""
+    # Index entries name the index, not its table, so the table comes from their DDL.
+    index_entries = [line for line in _toc_entries(toc) if " INDEX " in line]
+    if not index_entries:
+        return frozenset()
+    with _use_list("\n".join(index_entries) + "\n") as selection:
+        ddl = _run_pg_restore([*selection, "--file", "-", str(path)], timeout=300)
+    history_table = f"public.{BackupRecord.__tablename__}"
+    return frozenset(
+        name.strip('"')
+        for name, table in _CREATE_INDEX.findall(ddl)
+        if table.replace('"', "") == history_table
+    )
+
+
+def _restore_list(path: Path) -> str:
+    """The archive's table of contents minus backup history, as a --use-list file body.
+
+    Raises:
+        RestoreRefusedError: nothing in the archive is left to restore.
+    """
+    toc = _archive_toc(path)
+    skipped = frozenset(BACKUP_HISTORY_RELATIONS) | _history_index_names(path, toc)
+    kept = _without_backup_history(toc, skipped)
+    if not _toc_entries(kept):
+        raise RestoreRefusedError(EMPTY_ARCHIVE_REFUSED_MESSAGE)
+    return kept
+
+
+@contextmanager
+def _custom_dump(path: Path, backup_type: str) -> Iterator[Optional[Path]]:
+    """Yield a backup's custom-format dump, copied out of a full backup, or None if it has none."""
+    if backup_type == "database":
+        yield path if _is_custom_dump(path) else None
+        return
+    member = None
+    if backup_type == "full":
+        with zipfile.ZipFile(path, "r") as zipf:
+            member = _database_member(zipf.namelist())
+    if member is None:
+        yield None
+        return
+    with tempfile.TemporaryDirectory() as work_dir, zipfile.ZipFile(path) as zipf:
+        dump = _extract_member(zipf, member, Path(work_dir))
+        yield dump if _is_custom_dump(dump) else None
+
+
+def _backup_restore_list(path: Path, backup_type: str) -> Optional[str]:
+    """The restore list for a backup's custom-format dump, or None when it has none.
+
+    Raises as _restore_list does.
+    """
+    with _custom_dump(path, backup_type) as dump:
+        return None if dump is None else _restore_list(dump)
 
 
 def _verify_dump_archive(path: Path) -> None:
@@ -283,26 +393,20 @@ def _check_backup_readable(path: Path, backup_type: str) -> None:
         ValueError: the ZIP cannot be opened, is damaged, or lacks a database dump.
         Exception: pg_restore could not read a dump, as _verify_dump_archive.
     """
-    if backup_type == "database":
-        if _is_custom_dump(path):
-            _verify_dump_archive(path)
-        return
-    try:
-        with zipfile.ZipFile(path, "r") as zipf:
-            names = zipf.namelist()
-            damaged = zipf.testzip()
-    except (zipfile.BadZipFile, zlib.error, EOFError) as e:
-        raise ValueError(f"Backup archive cannot be opened: {e}") from e
-    if damaged is not None:
-        raise ValueError(f"Backup archive member {damaged} is damaged")
-    if backup_type != "full":
-        return
-    member = _database_member(names)
-    if member is None:
-        raise ValueError("Backup archive has no database dump")
-    if member == DATABASE_DUMP_MEMBER:
-        with tempfile.TemporaryDirectory() as work_dir, zipfile.ZipFile(path) as zipf:
-            _verify_dump_archive(_extract_member(zipf, member, Path(work_dir)))
+    if backup_type != "database":
+        try:
+            with zipfile.ZipFile(path, "r") as zipf:
+                names = zipf.namelist()
+                damaged = zipf.testzip()
+        except (zipfile.BadZipFile, zlib.error, EOFError) as e:
+            raise ValueError(f"Backup archive cannot be opened: {e}") from e
+        if damaged is not None:
+            raise ValueError(f"Backup archive member {damaged} is damaged")
+        if backup_type == "full" and _database_member(names) is None:
+            raise ValueError("Backup archive has no database dump")
+    with _custom_dump(path, backup_type) as dump:
+        if dump is not None:
+            _verify_dump_archive(dump)
 
 
 class RestoreService:
@@ -363,14 +467,32 @@ class RestoreService:
             else:
                 raise ValueError(f"Unsupported backup type: {backup_type}")
 
-            if _is_uploaded_plain_sql(backup_record, backup_path):
-                preview_info["warnings"].insert(0, UPLOADED_SQL_REFUSED_MESSAGE)
+            refusal = _restore_refusal(backup_record, backup_path)
+            # A database preview already reports a dump with nothing to restore.
+            if refusal is None and backup_type == "full":
+                refusal = await self._empty_archive_refusal(backup_path, backup_type)
+            if refusal is not None:
+                preview_info["warnings"].insert(0, refusal)
 
             return preview_info
 
         except Exception as e:
             logger.error(f"Failed to preview restore for backup {backup_id}: {str(e)}")
             raise Exception(f"Failed to preview restore: {str(e)}")
+
+    @staticmethod
+    async def _empty_archive_refusal(
+        backup_path: Path, backup_type: str
+    ) -> Optional[str]:
+        """The refusal execute would raise for a dump with nothing to restore, or None."""
+        try:
+            await _run_to_completion(_backup_restore_list, backup_path, backup_type)
+        except RestoreRefusedError as e:
+            return str(e)
+        except Exception as e:
+            # The type-specific analysis reports unreadable archives to the admin.
+            logger.warning(f"Could not check backup for restorable entries: {e}")
+        return None
 
     async def _preview_database_restore(self, backup_path: Path) -> Dict[str, Any]:
         """Preview database restore operation."""
@@ -410,7 +532,7 @@ class RestoreService:
             logger.error(f"Failed to preview database restore: {str(e)}")
             unreadable = (
                 str(e)
-                if isinstance(e, PostgresClientError)
+                if isinstance(e, USER_FACING_RESTORE_ERRORS)
                 else "Could not analyze the backup. See the server logs for details."
             )
             return {
@@ -518,15 +640,26 @@ class RestoreService:
 
             # Get current system stats
             current_db_stats = await self._get_database_stats()
+            restores_files = "Files" in components
             current_files = 0
-            if self.upload_dir.exists():
-                for file_path in self.upload_dir.rglob("*"):
-                    if file_path.is_file():
-                        current_files += 1
-
+            if restores_files:
+                if self.upload_dir.exists():
+                    current_files = sum(
+                        1 for f in self.upload_dir.rglob("*") if f.is_file()
+                    )
+                scope = [
+                    "This will restore BOTH database and files",
+                    "All current data will be replaced",
+                ]
+                restore_method = "Complete system replacement (database + files)"
+            else:
+                scope = [
+                    "This will restore the database only; current uploads are kept",
+                    "The current database will be replaced",
+                ]
+                restore_method = "Full database replacement"
             warnings = [
-                "This will restore BOTH database and files",
-                "All current data will be replaced",
+                *scope,
                 "Current backup records will be preserved",
                 "Safety backups will be created before restore",
             ]
@@ -539,7 +672,7 @@ class RestoreService:
             if current_files > 0:
                 warnings.append(f"Current uploads directory has {current_files} files")
 
-            if "Files" in components and not has_files:
+            if restores_files and not has_files:
                 warnings.append(
                     "The backup holds no files; restoring it removes the current "
                     "uploads, except the trash"
@@ -554,7 +687,7 @@ class RestoreService:
                     "backup_files_size": total_size,
                     "current_database": current_db_stats,
                     "current_files_count": current_files,
-                    "restore_method": "Complete system replacement (database + files)",
+                    "restore_method": restore_method,
                 },
             }
 
@@ -639,8 +772,12 @@ class RestoreService:
                 f"RESTORE DEBUG: Backup file exists, size: {backup_path.stat().st_size} bytes"
             )
 
-            if _is_uploaded_plain_sql(backup_record, backup_path):
-                raise RestoreRefusedError(UPLOADED_SQL_REFUSED_MESSAGE)
+            refusal = _restore_refusal(backup_record, backup_path)
+            if refusal is not None:
+                raise RestoreRefusedError(refusal)
+            restore_list = await _run_to_completion(
+                _backup_restore_list, backup_path, backup_type
+            )
 
             logger.info(f"Starting restore operation for backup {backup_id}")
 
@@ -655,11 +792,11 @@ class RestoreService:
                 f"🔄 RESTORE DEBUG: Starting {backup_type} restore process..."
             )
             if backup_type == "database":
-                result = await self._restore_database(backup_path)
+                result = await self._restore_database(backup_path, restore_list)
             elif backup_type == "files":
                 result = await self._restore_files(backup_path)
             elif backup_type == "full":
-                result = await self._restore_full_backup(backup_path)
+                result = await self._restore_full_backup(backup_path, restore_list)
             else:
                 self._debug_print(
                     f"RESTORE DEBUG: Unsupported backup type: {backup_type}"
@@ -692,7 +829,8 @@ class RestoreService:
             # A refusal happens before anything changes, so it is not a failed restore.
             if not isinstance(e, RestoreRefusedError):
                 self._report_restore_failure(backup_id, safety_backup_id, e)
-            if isinstance(e, USER_FACING_RESTORE_ERRORS):
+            # Once tables are dropped, "refused or unreadable" would hide that data changed.
+            if isinstance(e, USER_FACING_RESTORE_ERRORS) and not self._data_changed:
                 raise
             raise Exception(f"Failed to execute restore: {str(e)}")
 
@@ -748,11 +886,16 @@ class RestoreService:
             logger.error(f"Failed to create safety backup: {str(e)}")
             raise Exception(f"Failed to create safety backup: {str(e)}")
 
-    async def _restore_database(self, backup_path: Path) -> Dict[str, Any]:
+    async def _restore_database(
+        self, backup_path: Path, restore_list: Optional[str] = None
+    ) -> Dict[str, Any]:
         """Replace the database with a dump in one transaction.
 
-        A custom-format archive restores through pg_restore; anything else is legacy SQL run
-        by psql.
+        A custom-format archive restores through pg_restore, without its backup history
+        entries; anything else is legacy SQL run by psql.
+
+        Raises:
+            RestoreRefusedError: the archive holds nothing to restore; nothing changed.
         """
         try:
             self._debug_print(
@@ -772,9 +915,12 @@ class RestoreService:
 
             # Dropping tables is irreversible, so prove the login and the archive first
             await self._check_psql_connection(conn_params)
-            custom_dump = _is_custom_dump(backup_path)
-            if custom_dump:
+            if not _is_custom_dump(backup_path):
+                restore_list = None
+            else:
                 await _run_to_completion(_verify_dump_archive, backup_path)
+                if restore_list is None:
+                    restore_list = await _run_to_completion(_restore_list, backup_path)
 
             # Step 1: Drop existing tables to allow restore to recreate them
             self._debug_print("RESTORE DEBUG: Step 1 - Dropping tables with CASCADE...")
@@ -782,8 +928,10 @@ class RestoreService:
             self._data_changed = True
             await self._drop_all_tables()
 
-            if custom_dump:
-                await self._restore_with_pg_restore(backup_path, conn_params)
+            if restore_list is not None:
+                await self._restore_with_pg_restore(
+                    backup_path, conn_params, restore_list
+                )
             else:
                 await self._restore_with_native_psql(backup_path, conn_params)
 
@@ -797,7 +945,7 @@ class RestoreService:
                 "warnings": None,
             }
 
-        except PostgresClientError:
+        except USER_FACING_RESTORE_ERRORS:
             raise
         except Exception as e:
             error_msg = f"Database restore failed: {str(e)}"
@@ -1004,22 +1152,24 @@ class RestoreService:
             raise Exception(f"Database restore failed: {error_details}")
 
     async def _restore_with_pg_restore(
-        self, backup_path: Path, conn_params: Dict[str, str]
+        self, backup_path: Path, conn_params: Dict[str, str], restore_list: str
     ) -> None:
-        """Load a custom-format archive into the emptied database in one transaction."""
-        args = [
-            *self._connection_flags(conn_params),
-            "--single-transaction",
-            "--exit-on-error",
-            "--no-owner",
-            "--no-privileges",
-            str(backup_path),
-        ]
+        """Load the entries in restore_list, a --use-list file body, in one transaction."""
+        with _use_list(restore_list) as selection:
+            args = [
+                *self._connection_flags(conn_params),
+                "--single-transaction",
+                "--exit-on-error",
+                "--no-owner",
+                "--no-privileges",
+                *selection,
+                str(backup_path),
+            ]
 
-        logger.debug("Executing pg_restore command")
-        await _run_to_completion(
-            _run_pg_restore, args, 3600, self._psql_env(conn_params)
-        )
+            logger.debug("Executing pg_restore command")
+            await _run_to_completion(
+                _run_pg_restore, args, 3600, self._psql_env(conn_params)
+            )
 
     async def _restore_files(self, backup_path: Path) -> Dict[str, Any]:
         """Replace the contents of the uploads directory with a files backup."""
@@ -1050,7 +1200,9 @@ class RestoreService:
             logger.error(error_msg)
             raise Exception(error_msg)
 
-    async def _restore_full_backup(self, backup_path: Path) -> Dict[str, Any]:
+    async def _restore_full_backup(
+        self, backup_path: Path, restore_list: Optional[str] = None
+    ) -> Dict[str, Any]:
         """Restore full backup (database + files) from ZIP archive."""
         try:
             staging = None
@@ -1082,7 +1234,9 @@ class RestoreService:
                         raise
                 # Once the database is replaced, its uploads must follow even if cancelled.
                 db_result = await _finish_before_cancelling(
-                    self._restore_database_then_uploads(zipf, db_member, staging)
+                    self._restore_database_then_uploads(
+                        zipf, db_member, staging, restore_list
+                    )
                 )
 
             if staging is not None:
@@ -1098,7 +1252,7 @@ class RestoreService:
                 "warnings": db_result.get("warnings"),  # Pass through database warnings
             }
 
-        except PostgresClientError:
+        except USER_FACING_RESTORE_ERRORS:
             raise
         except Exception as e:
             error_msg = f"Full backup restore failed: {str(e)}"
@@ -1106,14 +1260,20 @@ class RestoreService:
             raise Exception(error_msg)
 
     async def _restore_database_then_uploads(
-        self, zipf: zipfile.ZipFile, db_member: str, staging: Optional[Path]
+        self,
+        zipf: zipfile.ZipFile,
+        db_member: str,
+        staging: Optional[Path],
+        restore_list: Optional[str],
     ) -> Dict[str, Any]:
         """Restore the database member, then swap in staged uploads.
 
         Removes staging if the database restore fails; returns the database result.
         """
         try:
-            db_result = await self._restore_database_member(zipf, db_member)
+            db_result = await self._restore_database_member(
+                zipf, db_member, restore_list
+            )
         except BaseException:
             if staging is not None:
                 shutil.rmtree(staging, ignore_errors=True)
@@ -1124,7 +1284,7 @@ class RestoreService:
         return db_result
 
     async def _restore_database_member(
-        self, zipf: zipfile.ZipFile, member: str
+        self, zipf: zipfile.ZipFile, member: str, restore_list: Optional[str]
     ) -> Dict[str, Any]:
         """Restore the database from the archive's dump member, removing the temporary copy."""
         self.backup_dir.mkdir(parents=True, exist_ok=True)
@@ -1136,7 +1296,7 @@ class RestoreService:
                 _extract_member, zipf, member, Path(work_dir)
             )
             logger.info("Restoring database from full backup...")
-            return await self._restore_database(dump)
+            return await self._restore_database(dump, restore_list)
 
     def _upload_members(
         self, zipf: zipfile.ZipFile, prefix_required: bool
@@ -1307,21 +1467,14 @@ class RestoreService:
     async def _analyze_dump_backup(self, backup_path: Path) -> Dict[str, Any]:
         """Object counts from a custom-format archive's table of contents."""
         try:
-            toc = await _run_to_completion(
-                _run_pg_restore, ["--list", str(backup_path)], 300
-            )
-            entries = [
-                line
-                for line in toc.splitlines()
-                if line.strip() and not line.startswith(";")
-            ]
+            entries = _toc_entries(await _run_to_completion(_restore_list, backup_path))
             return {
                 "file_size": backup_path.stat().st_size,
                 "total_objects": len(entries),
                 "table_count": sum(1 for line in entries if " TABLE public " in line),
                 "analysis_method": "pg_restore --list",
             }
-        except PostgresClientError:
+        except USER_FACING_RESTORE_ERRORS:
             raise
         except Exception as e:
             logger.error(f"Failed to analyze dump backup: {str(e)}")
@@ -1410,20 +1563,9 @@ class RestoreService:
                 with zipfile.ZipFile(file_path, "r") as zipf:
                     file_list = zipf.namelist()
 
-                    # Check for full backup indicators
-                    has_database = _database_member(file_list) is not None
-                    has_manifest = any(
-                        name == "backup_manifest.json" for name in file_list
-                    )
-                    has_uploads = any(
-                        name.startswith(_UPLOADS_PREFIX) for name in file_list
-                    )
-
-                    if has_database and (has_manifest or has_uploads):
+                    # Files backups keep everything under uploads/, so a top-level dump is a database.
+                    if _database_member(file_list) is not None:
                         return "full"
-                    if has_uploads or any("/" in name for name in file_list):
-                        return "files"
-                    # Default to files for ZIP without clear indicators
                     return "files"
             else:
                 raise ValueError(f"Unsupported file type: {filename}")
