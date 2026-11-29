@@ -6895,7 +6895,7 @@ Base path: `/api/v1/admin/restore`
 `POST /admin/restore/preview/{backup_id}`
 
 - **Purpose**: Preview what will be affected by restore
-- **Note**: When the backup cannot be restored (uploaded plain SQL, or an archive newer than the bundled `pg_restore`), the reason is the first entry in `warnings`
+- **Note**: When an uploaded backup holds plain SQL, which execute refuses, the refusal is the first entry in `warnings`. For a database backup (not a full backup), an archive newer than the bundled `pg_restore` is reported the same way
 - **Success Response** (200):
 
 ```json
@@ -6958,7 +6958,7 @@ Base path: `/api/v1/admin/restore`
 ```
 
 - **Error Responses**:
-  - `400`: The restore was refused or cannot read the backup; `detail` says why. Uploaded plain SQL (a bare `.sql`, or `database.sql` inside a full backup) is refused before the safety backup is taken, because psql would run any commands in it. A backup this instance created in `.sql` form still restores. A version mismatch between the backup and the bundled PostgreSQL client also returns 400
+  - `400`: A refused restore, or a PostgreSQL client version mismatch; `detail` says which. Uploaded plain SQL (a bare `.sql`, or `database.sql` inside a full backup) is refused before the safety backup is taken, because psql would run any commands in it. A backup this instance created in `.sql` form still restores. The version mismatch is a backup written by a newer `pg_dump` than the bundled `pg_restore`, or a server newer than every bundled `pg_dump` when the safety backup is taken. A backup that is unreadable for any other reason returns 500
   - `409`: Another restore or an imaging import is in progress
   - `500`: Any other failure, with a generic `detail`
 

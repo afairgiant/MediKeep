@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.database.postgres_tools import pg_dump_binary
+from app.core.database.postgres_tools import PostgresClientError, pg_dump_binary
 from app.core.events import get_event_bus
 from app.core.logging.config import get_logger
 from app.core.utils.security import SecurityValidator
@@ -195,6 +195,9 @@ class BackupService:
             )
             await get_event_bus().publish(event)
 
+            # Its message names the client to upgrade, so callers get it unwrapped.
+            if isinstance(e, PostgresClientError):
+                raise
             raise Exception(error_msg)
 
     async def _create_native_database_dump(
@@ -972,6 +975,9 @@ class BackupService:
             )
             await get_event_bus().publish(event)
 
+            # Its message names the client to upgrade, so callers get it unwrapped.
+            if isinstance(e, PostgresClientError):
+                raise
             raise Exception(error_msg)
 
     async def _create_database_dump(self, output_path: Path) -> None:
@@ -985,6 +991,8 @@ class BackupService:
 
             logger.info(f"Database dump created successfully: {output_path}")
 
+        except PostgresClientError:
+            raise
         except Exception as e:
             error_msg = f"Database dump failed: {str(e)}"
             logger.error(error_msg)

@@ -4,7 +4,7 @@ import json
 import subprocess
 import zipfile
 from datetime import datetime
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -108,6 +108,36 @@ class TestNativeDatabaseDump:
 
         assert str(exc.value) == message
         mock_run.assert_not_called()
+
+
+class TestClientVersionErrorReachesCaller:
+    MESSAGE = "PostgreSQL 19 is newer than any bundled pg_dump client"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("create", ["create_database_backup", "create_full_backup"])
+    async def test_error_is_unwrapped_and_still_recorded(
+        self, tmp_path, conn_params, monkeypatch, create
+    ):
+        service = BackupService(MagicMock())
+        service.backup_dir = tmp_path / "backups"
+        monkeypatch.setattr(settings, "UPLOAD_DIR", tmp_path / "uploads")
+        service._create_native_database_dump = AsyncMock(
+            side_effect=PostgresClientError(self.MESSAGE)
+        )
+        service._record_failed_backup = AsyncMock()
+        bus = MagicMock()
+        bus.publish = AsyncMock()
+
+        with patch(
+            "app.services.backup_service.SecurityValidator.validate_connection_params",
+            return_value=conn_params,
+        ), patch("app.services.backup_service.get_event_bus", return_value=bus):
+            with pytest.raises(PostgresClientError) as exc:
+                await getattr(service, create)("test")
+
+        assert str(exc.value) == self.MESSAGE
+        service._record_failed_backup.assert_awaited_once()
+        bus.publish.assert_awaited_once()
 
 
 class TestBackupArtifacts:

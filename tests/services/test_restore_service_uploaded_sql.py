@@ -61,6 +61,11 @@ PAYLOADS = {
         "full.zip",
         lambda p: _zip(p, {"database.dump": "PGDMP", "backup_manifest.json": MANIFEST}),
     ),
+    "zip_renamed_dump": (
+        "full",
+        "full.zip",
+        lambda p: _zip(p, {"database.sql": "PGDMP\x01", "backup_manifest.json": "{}"}),
+    ),
     "zip_both": (
         "full",
         "full.zip",
@@ -68,7 +73,7 @@ PAYLOADS = {
     ),
 }
 PLAIN_SQL = ["bare_sql", "zip_sql"]
-ARCHIVES = ["bare_dump", "renamed_dump", "zip_dump", "zip_both"]
+ARCHIVES = ["bare_dump", "renamed_dump", "zip_dump", "zip_renamed_dump", "zip_both"]
 
 
 @pytest.fixture

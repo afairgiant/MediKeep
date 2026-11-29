@@ -198,8 +198,12 @@ def _holds_plain_sql(path: Path, backup_type: str) -> bool:
         return False
     try:
         with zipfile.ZipFile(path, "r") as zipf:
-            return _database_member(zipf.namelist()) == _LEGACY_DB_MEMBER
-    except (zipfile.BadZipFile, OSError):
+            if _database_member(zipf.namelist()) != _LEGACY_DB_MEMBER:
+                return False
+            # The restore routes a database.sql holding an archive header to pg_restore.
+            with zipf.open(_LEGACY_DB_MEMBER) as member:
+                return member.read(len(_DUMP_MAGIC)) != _DUMP_MAGIC
+    except (zipfile.BadZipFile, zlib.error, EOFError, OSError):
         return False
 
 
