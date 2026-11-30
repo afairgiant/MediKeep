@@ -1,6 +1,6 @@
-"""Routes that act on another user's records by id: invitations, file task status, cleanups."""
+"""Routes that act on another user's records by id: invitations, file task status, cleanups, stats."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -16,6 +16,8 @@ from app.models.models import (
     Medication,
     PatientShare,
     Practitioner,
+    Symptom,
+    Vitals,
 )
 from tests.utils.data import create_sample_practitioner
 from tests.utils.user import create_test_user_with_patient, create_user_token_headers
@@ -310,3 +312,83 @@ class TestPractitionerDeleteWhileInUse:
         )
 
         assert response.status_code == 200
+
+
+class TestPatientStatsAccess:
+    STATS_ROUTES = {
+        "vitals": ("/api/v1/vitals/stats", "total_readings"),
+        "symptoms": ("/api/v1/symptoms/stats", "total_symptoms"),
+    }
+
+    @pytest.fixture(autouse=True)
+    def owner_records(self, db_session: Session, owner):
+        _, owner_patient = owner
+        db_session.add_all(
+            [
+                Vitals(
+                    patient_id=owner_patient.id,
+                    recorded_date=get_utc_now(),
+                    systolic_bp=120,
+                    diastolic_bp=80,
+                ),
+                Symptom(
+                    patient_id=owner_patient.id,
+                    symptom_name="Headache",
+                    status="active",
+                    first_occurrence_date=date.today(),
+                ),
+            ]
+        )
+        db_session.commit()
+
+    def _stats(self, client: TestClient, route: str, user, patient_id=None):
+        path, _ = self.STATS_ROUTES[route]
+        params = {} if patient_id is None else {"patient_id": patient_id}
+        return client.get(
+            path, params=params, headers=create_user_token_headers(user.username)
+        )
+
+    @pytest.mark.parametrize("route", STATS_ROUTES)
+    def test_another_users_patient_is_refused(
+        self, client: TestClient, route, owner, other_user
+    ):
+        _, owner_patient = owner
+        response = self._stats(client, route, other_user, owner_patient.id)
+
+        assert response.status_code == 403
+        assert self.STATS_ROUTES[route][1] not in response.text
+
+    @pytest.mark.parametrize("route", STATS_ROUTES)
+    def test_unknown_patient_is_not_found(self, client: TestClient, route, other_user):
+        assert self._stats(client, route, other_user, 999999).status_code == 404
+
+    @pytest.mark.parametrize("route", STATS_ROUTES)
+    def test_patient_shared_for_viewing_is_allowed(
+        self, client: TestClient, db_session: Session, route, owner, other_user
+    ):
+        owner_user, owner_patient = owner
+        db_session.add(
+            PatientShare(
+                patient_id=owner_patient.id,
+                shared_by_user_id=owner_user.id,
+                shared_with_user_id=other_user.id,
+                permission_level="view",
+                is_active=True,
+            )
+        )
+        db_session.commit()
+
+        response = self._stats(client, route, other_user, owner_patient.id)
+
+        assert response.status_code == 200
+        assert response.json()[self.STATS_ROUTES[route][1]] == 1
+
+    @pytest.mark.parametrize("route", STATS_ROUTES)
+    def test_no_patient_id_uses_the_callers_own_patient(
+        self, client: TestClient, route, owner, other_user
+    ):
+        owner_user, _ = owner
+        key = self.STATS_ROUTES[route][1]
+
+        assert self._stats(client, route, owner_user).json()[key] == 1
+        assert self._stats(client, route, other_user).json()[key] == 0

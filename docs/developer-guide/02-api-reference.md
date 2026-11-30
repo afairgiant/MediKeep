@@ -1925,7 +1925,10 @@ Base path: `/api/v1/vitals`
 - **Purpose**: Get vitals statistics for the current user
 - **Authentication**: Yes
 - **Query Parameters**:
-  - `patient_id` (integer, optional): Patient ID for patient switching
+  - `patient_id` (integer, optional): Patient ID for patient switching; requires view access
+- **Status codes**:
+  - `403` — no view access to `patient_id`
+  - `404` — `patient_id` does not exist, or the caller has no patient when it is omitted
 - **Success Response** (200):
 
 ```json
@@ -3134,7 +3137,10 @@ Base path: `/api/v1/symptoms`
 `GET /symptoms/stats`
 
 - **Query Parameters**:
-  - `patient_id`: Optional patient ID for patient switching
+  - `patient_id`: Optional patient ID for patient switching; requires view access
+- **Status codes**:
+  - `403` — no view access to `patient_id`
+  - `404` — `patient_id` does not exist, or the caller has no patient when it is omitted
 - **Success Response** (200):
 
 ```json

@@ -14,6 +14,8 @@ from app.api.v1.endpoints.utils import (
     verify_patient_ownership,
 )
 from app.core.http.error_handling import handle_database_errors
+from app.core.logging.config import get_logger
+from app.core.logging.helpers import log_data_access
 from app.crud.symptom import (
     symptom_condition,
     symptom_medication,
@@ -39,6 +41,8 @@ from app.schemas.symptom import (
 )
 
 router = APIRouter()
+
+logger = get_logger(__name__, "app")
 
 
 @router.post("/", response_model=SymptomResponse)
@@ -115,20 +119,23 @@ def read_symptom_stats(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: Optional[int] = Query(
-        None, description="Patient ID for patient switching"
-    ),
+    target_patient_id: int = Depends(deps.get_accessible_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """Get symptom statistics for the current user or specified patient."""
     with handle_database_errors(request=request):
-        # Use patient_id if provided, otherwise fall back to user's own patient
-        if patient_id is not None:
-            target_patient_id = patient_id
-        else:
-            target_patient_id = deps.get_current_user_patient_id(db, current_user_id)
-
         stats = symptom_parent.get_symptom_stats(db=db, patient_id=target_patient_id)
+
+        log_data_access(
+            logger,
+            request,
+            current_user_id,
+            "read",
+            "Symptom",
+            patient_id=target_patient_id,
+            operation_type="stats",
+        )
+
         return stats
 
 
