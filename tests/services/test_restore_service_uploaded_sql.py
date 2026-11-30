@@ -12,6 +12,8 @@ import pytest
 
 from app.core.database.postgres_tools import PostgresClientError
 from app.services.restore_service import (
+    EMPTY_ARCHIVE_REFUSED_MESSAGE,
+    MISTYPED_FILES_BACKUP_MESSAGE,
     UPLOADED_SQL_REFUSED_MESSAGE,
     RestoreRefusedError,
     RestoreService,
@@ -20,6 +22,7 @@ from app.services.restore_service import (
 BACKUP_ID = 42
 TOO_NEW = "pg_restore: error: unsupported version (1.17) in file header"
 MANIFEST = '{"components": {"database": "database.dump"}}'
+TOC = "218; 1259 16392 TABLE public patients medapp\n"
 
 
 def _zip(path: Path, members: dict) -> Path:
@@ -71,6 +74,11 @@ PAYLOADS = {
         "full.zip",
         lambda p: _zip(p, {"database.sql": "SELECT 1;", "database.dump": "PGDMP"}),
     ),
+    "files_with_db": (
+        "files",
+        "files.zip",
+        lambda p: _zip(p, {"database.dump": "PGDMP", "uploads/a.pdf": "x"}),
+    ),
 }
 PLAIN_SQL = ["bare_sql", "zip_sql"]
 ARCHIVES = ["bare_dump", "renamed_dump", "zip_dump", "zip_renamed_dump", "zip_both"]
@@ -95,7 +103,7 @@ def service(tmp_path, conn_params, completed_process):
     ), patch(
         "app.core.database.postgres_tools.installed_client_majors", return_value=[18]
     ), patch(
-        "subprocess.run", return_value=completed_process()
+        "subprocess.run", return_value=completed_process(TOC)
     ):
         yield service
 
@@ -162,6 +170,65 @@ class TestUploadedPlainSqlIsRefused:
         _assert_nothing_changed(service)
 
 
+class TestMistypedFilesUploadIsRefused:
+    @pytest.mark.asyncio
+    async def test_refused_before_the_safety_backup(self, service, record):
+        record("files_with_db", status="uploaded", uploaded=True)
+
+        with pytest.raises(RestoreRefusedError) as exc:
+            await _execute(service)
+
+        assert str(exc.value) == MISTYPED_FILES_BACKUP_MESSAGE
+        _assert_nothing_changed(service)
+
+    @pytest.mark.asyncio
+    async def test_preview_warns_first(self, service, record):
+        record("files_with_db", status="uploaded", uploaded=True)
+
+        preview = await service.preview_restore(BACKUP_ID)
+
+        assert preview["warnings"][0] == MISTYPED_FILES_BACKUP_MESSAGE
+
+    @pytest.mark.asyncio
+    async def test_own_files_backup_is_not_refused(self, service, record):
+        record("files_with_db", status="created", uploaded=False)
+
+        preview = await service.preview_restore(BACKUP_ID)
+
+        assert MISTYPED_FILES_BACKUP_MESSAGE not in preview["warnings"]
+
+
+class TestArchiveWithNothingToRestore:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("payload", ["bare_dump", "zip_dump"])
+    @pytest.mark.parametrize("uploaded", [True, False])
+    async def test_refused_before_the_safety_backup(
+        self, service, record, completed_process, payload, uploaded
+    ):
+        record(payload, status="uploaded" if uploaded else "created", uploaded=uploaded)
+        history_only = "215; 1259 16385 TABLE public backup_records medapp\n"
+
+        with patch("subprocess.run", return_value=completed_process(history_only)):
+            with pytest.raises(RestoreRefusedError) as exc:
+                await _execute(service)
+
+        assert str(exc.value) == EMPTY_ARCHIVE_REFUSED_MESSAGE
+        _assert_nothing_changed(service)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("payload", ["bare_dump", "zip_dump"])
+    async def test_preview_warns_first(
+        self, service, record, completed_process, payload
+    ):
+        service._get_database_stats = AsyncMock(return_value={})
+        record(payload, status="created", uploaded=False)
+
+        with patch("subprocess.run", return_value=completed_process(";\n")):
+            preview = await service.preview_restore(BACKUP_ID)
+
+        assert preview["warnings"][0] == EMPTY_ARCHIVE_REFUSED_MESSAGE
+
+
 class TestOwnPlainSqlStillRestores:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("payload", PLAIN_SQL)
@@ -188,6 +255,23 @@ class TestUploadedArchivesStillRestore:
         service._restore_with_native_psql.assert_not_awaited()
 
 
+class TestRestoreListIsBuiltOnce:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("payload", ["bare_dump", "zip_dump"])
+    async def test_execute_lists_the_archive_once(
+        self, service, record, completed_process, payload
+    ):
+        record(payload, status="created", uploaded=False)
+
+        with patch("subprocess.run", return_value=completed_process(TOC)) as mock_run:
+            await _execute(service)
+
+        listings = [c for c in mock_run.call_args_list if "--list" in c.args[0]]
+        assert len(listings) == 1
+        _, _, restore_list = service._restore_with_pg_restore.await_args.args
+        assert restore_list == TOC
+
+
 class TestNoUploadReachesPsql:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("payload", PLAIN_SQL + ARCHIVES)
@@ -210,10 +294,24 @@ class TestUserFacingErrors:
         self, service, record, payload
     ):
         record(payload, status="uploaded", uploaded=True)
+        error = subprocess.CalledProcessError(1, ["pg_restore"], stderr=TOO_NEW)
+
+        with patch("subprocess.run", side_effect=error):
+            with pytest.raises(PostgresClientError, match="PostgreSQL 18"):
+                await _execute(service)
+
+        service._drop_all_tables.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_version_error_after_the_drop_is_generic(self, service, record):
+        record("bare_dump", status="uploaded", uploaded=True)
         service._restore_with_pg_restore.side_effect = PostgresClientError("too new")
 
-        with pytest.raises(PostgresClientError, match="^too new$"):
+        with pytest.raises(Exception) as exc:
             await _execute(service)
+
+        assert type(exc.value) is Exception
+        assert str(exc.value).startswith("Failed to execute restore")
 
     @pytest.mark.asyncio
     async def test_other_failures_stay_generic(self, service, record):

@@ -196,11 +196,10 @@ async def execute_restore(
     Execute a restore operation with safety checks.
     Requires a valid confirmation token.
     """
+    # Read before the restore: a failed restore rolls back and expires current_user.
+    username = current_user.username
+    user_id = current_user.id
     try:
-        # Extract user info before restore to prevent session issues
-        username = current_user.username
-        user_id = current_user.id
-
         restore_service = RestoreService(db)
         result = await restore_service.execute_restore(
             backup_id, restore_request.confirmation_token
@@ -222,7 +221,7 @@ async def execute_restore(
         raise HTTPException(status_code=409, detail=RESTORE_BUSY_MESSAGE)
     except (ValueError, *USER_FACING_RESTORE_ERRORS) as e:
         log_validation_error(
-            logger, request, str(e), user_id=current_user.id, backup_id=backup_id
+            logger, request, str(e), user_id=user_id, backup_id=backup_id
         )
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -231,7 +230,7 @@ async def execute_restore(
             request,
             "Failed to execute restore",
             e,
-            user_id=current_user.id,
+            user_id=user_id,
             backup_id=backup_id,
         )
         raise HTTPException(status_code=500, detail="Failed to execute restore")

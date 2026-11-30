@@ -350,6 +350,17 @@ class TestFullRestore:
         service._restore_database.assert_awaited_once()
 
     @pytest.mark.asyncio
+    async def test_zip_holding_only_a_database_leaves_files_alone(
+        self, service, uploads, tmp_path
+    ):
+        backup = _zip(tmp_path / "db_only.zip", {"database.sql": "-- dump"})
+
+        await service._restore_full_backup(backup)
+
+        _assert_untouched(uploads)
+        service._restore_database.assert_awaited_once()
+
+    @pytest.mark.asyncio
     async def test_manifest_listing_files_with_no_files_empties_uploads(
         self, service, uploads, tmp_path
     ):
@@ -394,7 +405,7 @@ class TestFullRestore:
     ):
         await service._restore_full_backup(_backup(tmp_path, "full", {}))
 
-        (dump,) = service._restore_database.await_args.args
+        dump, _ = service._restore_database.await_args.args
         assert dump.parent.parent == service.backup_dir
         assert not list(service.backup_dir.iterdir())
 
@@ -406,7 +417,7 @@ class TestFullRestoreCancellation:
     ):
         started, release = asyncio.Event(), asyncio.Event()
 
-        async def slow_database_restore(_dump):
+        async def slow_database_restore(_dump, _restore_list):
             started.set()
             await release.wait()
             return {"restored_size": 0}
@@ -454,6 +465,24 @@ class TestFullRestorePreview:
 
         assert preview["affected_data"]["backup_components"] == ["Database"]
         assert not any("removes the current uploads" in w for w in preview["warnings"])
+
+    @pytest.mark.asyncio
+    async def test_uploads_the_restore_skips_are_not_previewed_as_files(
+        self, service, uploads, tmp_path
+    ):
+        backup = _zip(
+            tmp_path / "full.zip",
+            {
+                "database.dump": "PGDMP",
+                "uploads/.restore-staging-20260101_000000_000000/a.pdf": "x",
+            },
+        )
+
+        preview = await service._preview_full_restore(backup)
+
+        assert preview["affected_data"]["backup_components"] == ["Database"]
+        assert preview["affected_data"]["backup_files_count"] == 0
+        assert "This will restore BOTH database and files" not in preview["warnings"]
 
 
 class TestFilesRestore:
