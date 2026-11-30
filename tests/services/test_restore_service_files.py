@@ -466,6 +466,24 @@ class TestFullRestorePreview:
         assert preview["affected_data"]["backup_components"] == ["Database"]
         assert not any("removes the current uploads" in w for w in preview["warnings"])
 
+    @pytest.mark.asyncio
+    async def test_uploads_the_restore_skips_are_not_previewed_as_files(
+        self, service, uploads, tmp_path
+    ):
+        backup = _zip(
+            tmp_path / "full.zip",
+            {
+                "database.dump": "PGDMP",
+                "uploads/.restore-staging-20260101_000000_000000/a.pdf": "x",
+            },
+        )
+
+        preview = await service._preview_full_restore(backup)
+
+        assert preview["affected_data"]["backup_components"] == ["Database"]
+        assert preview["affected_data"]["backup_files_count"] == 0
+        assert "This will restore BOTH database and files" not in preview["warnings"]
+
 
 class TestFilesRestore:
     @pytest.mark.asyncio

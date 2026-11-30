@@ -9,6 +9,7 @@ import asyncio
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import tempfile
@@ -69,7 +70,7 @@ _STAGING_PREFIX = RESTORE_STAGING_PREFIX
 _PREVIOUS_PREFIX = f"{RESTORE_WORK_DIR_PREFIX}previous-"
 _DRIVE_PREFIX = re.compile(r"[A-Za-z]:")
 _CREATE_INDEX = re.compile(
-    r"^CREATE (?:UNIQUE )?INDEX (\S+) ON (?:ONLY )?(\S+)", re.MULTILINE
+    r'^CREATE (?:UNIQUE )?INDEX ("(?:[^"]|"")+"|\S+) ON (?:ONLY )?(\S+)', re.MULTILINE
 )
 
 _T = TypeVar("_T")
@@ -290,10 +291,25 @@ def _toc_entries(toc: str) -> List[str]:
     ]
 
 
-def _without_backup_history(toc: str, skipped: FrozenSet[str]) -> str:
-    """A table of contents minus every entry naming one of the skipped objects."""
-    kept = (line for line in toc.splitlines() if skipped.isdisjoint(line.split()))
+def _without_backup_history(
+    toc: str, relations: FrozenSet[str], indexes: FrozenSet[str] = frozenset()
+) -> str:
+    """A table of contents minus every entry naming a skipped relation or public index."""
+    # The list prints names unquoted, so an index name can hold spaces.
+    index_entries = tuple(f" INDEX public {name} " for name in indexes)
+    kept = (
+        line
+        for line in toc.splitlines()
+        if relations.isdisjoint(line.split())
+        and not any(entry in line for entry in index_entries)
+    )
     return "\n".join(kept) + "\n"
+
+
+def _unquote_identifier(name: str) -> str:
+    if name.startswith('"'):
+        return name[1:-1].replace('""', '"')
+    return name
 
 
 @contextmanager
@@ -315,7 +331,7 @@ def _history_index_names(path: Path, toc: str) -> FrozenSet[str]:
         ddl = _run_pg_restore([*selection, "--file", "-", str(path)], timeout=300)
     history_table = f"public.{BackupRecord.__tablename__}"
     return frozenset(
-        name.strip('"')
+        _unquote_identifier(name)
         for name, table in _CREATE_INDEX.findall(ddl)
         if table.replace('"', "") == history_table
     )
@@ -328,8 +344,9 @@ def _restore_list(path: Path) -> str:
         RestoreRefusedError: nothing in the archive is left to restore.
     """
     toc = _archive_toc(path)
-    skipped = frozenset(BACKUP_HISTORY_RELATIONS) | _history_index_names(path, toc)
-    kept = _without_backup_history(toc, skipped)
+    kept = _without_backup_history(
+        toc, frozenset(BACKUP_HISTORY_RELATIONS), _history_index_names(path, toc)
+    )
     if not _toc_entries(kept):
         raise RestoreRefusedError(EMPTY_ARCHIVE_REFUSED_MESSAGE)
     return kept
@@ -608,9 +625,6 @@ class RestoreService:
         try:
             # Analyze ZIP file contents to identify components
             components = []
-            total_files = 0
-            total_size = 0
-            has_files = False
 
             with zipfile.ZipFile(backup_path, "r") as zipf:
                 file_list = zipf.namelist()
@@ -625,15 +639,11 @@ class RestoreService:
                 if _database_member(file_list) is not None:
                     components.append("Database")
 
-                # Count files in uploads directory
-                for filename in file_list:
-                    if filename.startswith(_UPLOADS_PREFIX) and not filename.endswith(
-                        "/"
-                    ):
-                        has_files = True
-                        total_files += 1
-                        info = zipf.getinfo(filename)
-                        total_size += info.file_size
+                # The same selection the restore uses, so skipped entries count as no files.
+                members = self._upload_members(zipf, prefix_required=True)
+                has_files = bool(members)
+                total_files = len(members)
+                total_size = sum(member.file_size for member, _ in members)
 
                 if has_files or _manifest_lists_files(manifest_data):
                     components.append("Files")
@@ -1503,16 +1513,21 @@ class RestoreService:
 
             # Create permanent storage location
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            # Random part so same-named uploads in one second never share a file.
             filename = (
-                f"{UPLOADED_FILE_PREFIX}{backup_type}_{timestamp}_{uploaded_file.name}"
+                f"{UPLOADED_FILE_PREFIX}{backup_type}_{timestamp}_"
+                f"{secrets.token_hex(4)}_{uploaded_file.name}"
             )
             permanent_path = self.backup_dir / filename
 
             # Ensure backup directory exists
             self.backup_dir.mkdir(parents=True, exist_ok=True)
 
-            # Copy file to permanent location
-            shutil.copy2(uploaded_file, permanent_path)
+            # Exclusive create: an existing archive is never replaced.
+            with open(uploaded_file, "rb") as source, open(
+                permanent_path, "xb"
+            ) as target:
+                shutil.copyfileobj(source, target)
 
             # Get file size
             file_size = permanent_path.stat().st_size

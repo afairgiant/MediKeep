@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import zipfile
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -169,9 +170,9 @@ class TestPgRestoreCommand:
 
 class TestWithoutBackupHistory:
     def test_drops_every_backup_history_entry_and_keeps_the_rest(self):
-        skipped = HISTORY | {"ix_backup_records_id"}
-
-        kept = _without_backup_history(TOC_WITH_HISTORY, skipped).splitlines()
+        kept = _without_backup_history(
+            TOC_WITH_HISTORY, HISTORY, frozenset({"ix_backup_records_id"})
+        ).splitlines()
 
         assert not [line for line in kept if "backup_records" in line]
         assert "218; 1259 16392 TABLE public patients medapp" in kept
@@ -212,6 +213,23 @@ class TestRestoreList:
         assert "backup_records" not in kept
         assert "TABLE DATA public patients" in kept
         assert "INDEX public ix_patients_id" in kept
+
+    def test_skips_a_history_index_whose_quoted_name_holds_spaces(
+        self, dump_file, completed_process
+    ):
+        toc = (
+            "218; 1259 16392 TABLE public patients medapp\n"
+            '3252; 1259 16397 INDEX public by "kind" medapp\n'
+        )
+        ddl = 'CREATE INDEX "by ""kind""" ON public.backup_records USING btree (id);\n'
+
+        def _run(cmd, **kwargs):
+            return completed_process(ddl if "--use-list" in cmd else toc)
+
+        with patch("subprocess.run", side_effect=_run):
+            kept = _restore_list(dump_file)
+
+        assert kept == "218; 1259 16392 TABLE public patients medapp\n"
 
     def test_archive_without_indexes_is_listed_once(self, dump_file, completed_process):
         with patch("subprocess.run", return_value=completed_process(TOC)) as mock_run:
@@ -529,6 +547,23 @@ class TestUploadedDump:
         assert record.backup_type == "database"
         assert record.status == "uploaded"
         assert record.compression_used is True
+
+    @pytest.mark.asyncio
+    async def test_same_named_uploads_keep_separate_files(
+        self, service, dump_file, tmp_path
+    ):
+        service.backup_dir = tmp_path / "backups"
+
+        with patch("app.services.restore_service.datetime") as clock:
+            clock.now.return_value = datetime(2026, 11, 28, 10, 0, 0)
+            dump_file.write_bytes(b"PGDMP first")
+            first = await service.process_uploaded_backup(dump_file, "admin")
+            dump_file.write_bytes(b"PGDMP second")
+            second = await service.process_uploaded_backup(dump_file, "admin")
+
+        assert first.file_path != second.file_path
+        assert Path(first.file_path).read_bytes() == b"PGDMP first"
+        assert Path(second.file_path).read_bytes() == b"PGDMP second"
 
 
 class TestDatabaseBackupReadable:
