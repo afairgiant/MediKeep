@@ -382,7 +382,7 @@ def read_files_by_lab_result(
 def read_files_by_patient(
     *,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     skip: int = 0,
     limit: int = 100,
 ) -> List[LabResultFile]:

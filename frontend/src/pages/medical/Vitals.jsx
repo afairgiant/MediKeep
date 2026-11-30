@@ -481,6 +481,8 @@ const Vitals = () => {
               variant: 'light',
               size: 'sm',
               leftSection: <IconFileImport size={14} />,
+              disabled: isViewOnly,
+              tooltip: viewOnlyTooltip,
             },
           ]}
           showViewToggle={false}
@@ -626,6 +628,8 @@ const Vitals = () => {
             loading={vitalsLoading}
             error={vitalsError}
             showActions={true}
+            disableActions={isViewOnly}
+            disableActionsTooltip={viewOnlyTooltip}
           />
         </motion.div>
 

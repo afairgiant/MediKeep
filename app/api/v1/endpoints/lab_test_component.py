@@ -79,7 +79,7 @@ def get_lab_test_components_by_lab_result(
         handle_not_found(db_lab_result, "Lab result", request)
 
         # Verify patient access through the lab result
-        deps.verify_patient_access(db_lab_result.patient_id, db, current_user)
+        deps.verify_patient_view_access(db_lab_result.patient_id, db, current_user)
 
         # Get components with optional filtering
         if category or status:
@@ -119,7 +119,9 @@ def get_lab_test_component(
     assert db_component is not None
 
     # Verify patient access through the lab result
-    deps.verify_patient_access(db_component.lab_result.patient_id, db, current_user)
+    deps.verify_patient_view_access(
+        db_component.lab_result.patient_id, db, current_user
+    )
 
     # Convert to response format with lab result data
     result_dict = {
@@ -393,7 +395,7 @@ def search_lab_test_components(
         if lab_result_id:
             db_lab_result = lab_result.get(db, lab_result_id)
             handle_not_found(db_lab_result, "Lab result", request)
-            deps.verify_patient_access(db_lab_result.patient_id, db, current_user)
+            deps.verify_patient_view_access(db_lab_result.patient_id, db, current_user)
 
         # Search components with patient filter to avoid N+1 queries
         components = lab_test_component.search_components(
@@ -430,7 +432,7 @@ def get_abnormal_lab_test_components(
         if lab_result_id:
             db_lab_result = lab_result.get(db, lab_result_id)
             handle_not_found(db_lab_result, "Lab result", request)
-            deps.verify_patient_access(db_lab_result.patient_id, db, current_user)
+            deps.verify_patient_view_access(db_lab_result.patient_id, db, current_user)
 
         # Get abnormal results with patient filter to avoid N+1 queries
         components = lab_test_component.get_abnormal_results(
@@ -462,7 +464,7 @@ def get_lab_test_component_statistics(
         handle_not_found(db_lab_result, "Lab result", request)
 
         # Verify patient access
-        deps.verify_patient_access(db_lab_result.patient_id, db, current_user)
+        deps.verify_patient_view_access(db_lab_result.patient_id, db, current_user)
 
         # Get statistics
         stats = lab_test_component.get_statistics_by_lab_result(
@@ -521,7 +523,7 @@ def get_all_components_for_patient(
 
     results = []
     with handle_database_errors(request=request):
-        deps.verify_patient_access(patient_id, db, current_user)
+        deps.verify_patient_view_access(patient_id, db, current_user)
 
         components = lab_test_component.get_all_for_patient(
             db, patient_id=patient_id, limit=limit
@@ -596,7 +598,7 @@ def get_component_catalog(
 
     with handle_database_errors(request=request):
         # Verify patient access
-        deps.verify_patient_access(patient_id, db, current_user)
+        deps.verify_patient_view_access(patient_id, db, current_user)
 
         # Sanitize search input if provided
         validated_search = None
@@ -635,8 +637,12 @@ def get_component_defaults(
     *,
     request: Request,
     patient_id: int,
-    test_name: Optional[str] = Query(None, description="Test name to look up defaults for"),
-    test_code: Optional[str] = Query(None, description="Test code to look up defaults for"),
+    test_name: Optional[str] = Query(
+        None, description="Test name to look up defaults for"
+    ),
+    test_code: Optional[str] = Query(
+        None, description="Test code to look up defaults for"
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(deps.get_current_user),
 ):
@@ -654,7 +660,7 @@ def get_component_defaults(
         )
 
     with handle_database_errors(request=request):
-        deps.verify_patient_access(patient_id, db, current_user)
+        deps.verify_patient_view_access(patient_id, db, current_user)
 
         component = None
 
@@ -892,7 +898,7 @@ def get_lab_test_component_trends(
 
     with handle_database_errors(request=request):
         # Verify patient access
-        deps.verify_patient_access(patient_id, db, current_user)
+        deps.verify_patient_view_access(patient_id, db, current_user)
 
         # Validate and sanitize test_name
         validated_test_name = validate_search_input(test_name)
