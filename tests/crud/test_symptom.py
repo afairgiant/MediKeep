@@ -244,16 +244,8 @@ class TestSymptomParentCRUD:
         assert loaded_symptom is not None
         assert len(loaded_symptom.occurrences) == 3
 
-    @pytest.mark.skip(
-        reason="CRUD implementation has SQLAlchemy compatibility issue with func.Integer()"
-    )
     def test_get_symptom_stats(self, db_session: Session, test_patient):
-        """Test getting symptom statistics for a patient.
-
-        Note: This test is skipped because the CRUD implementation uses
-        func.cast(..., func.Integer()) which is incompatible with some SQLAlchemy versions.
-        The CRUD implementation needs to be updated to use sqlalchemy.Integer instead.
-        """
+        """Test getting symptom statistics for a patient."""
         today = date.today()
         # Create various symptoms
         symptoms_data = [
