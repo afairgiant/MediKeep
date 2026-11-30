@@ -187,6 +187,36 @@ class TestWithoutBackupHistory:
 
         assert "backup_records_archive" in _without_backup_history(toc, HISTORY)
 
+    def test_skips_comments_on_skipped_indexes_only(self):
+        toc = (
+            "3500; 0 0 COMMENT public INDEX ix_backup_records_id medapp\n"
+            "3501; 0 0 COMMENT public INDEX ix_patients_id medapp\n"
+        )
+
+        kept = _without_backup_history(
+            toc, HISTORY, frozenset({"ix_backup_records_id"})
+        )
+
+        assert kept == "3501; 0 0 COMMENT public INDEX ix_patients_id medapp\n"
+
+    def test_archive_left_with_only_a_history_index_comment_is_refused(
+        self, dump_file, completed_process
+    ):
+        toc = (
+            "215; 1259 16385 TABLE public backup_records medapp\n"
+            "3250; 1259 16395 INDEX public ix_backup_records_id medapp\n"
+            "3500; 0 0 COMMENT public INDEX ix_backup_records_id medapp\n"
+        )
+
+        def _run(cmd, **kwargs):
+            return completed_process(INDEX_DDL if "--use-list" in cmd else toc)
+
+        with patch("subprocess.run", side_effect=_run):
+            with pytest.raises(
+                RestoreRefusedError, match=EMPTY_ARCHIVE_REFUSED_MESSAGE
+            ):
+                _restore_list(dump_file)
+
     def test_keeps_objects_owned_by_a_role_with_a_history_name(self):
         toc = "218; 1259 16392 TABLE public patients backup_records\n"
 

@@ -296,7 +296,9 @@ def _without_backup_history(
 ) -> str:
     """A table of contents minus every entry naming a skipped relation or public index."""
     # The list prints names unquoted, so an index name can hold spaces.
-    skipped_indexes = {f"INDEX public {name}" for name in indexes}
+    skipped_indexes = {f"INDEX public {name}" for name in indexes} | {
+        f"COMMENT public INDEX {name}" for name in indexes
+    }
 
     def _skipped(line: str) -> bool:
         identity = _toc_identity(line)
