@@ -11,29 +11,25 @@ vi.mock('../../../hooks/useResponsive', () => ({
     isTablet: false,
     isDesktop: true,
     width: 1280,
-    height: 900,
+    height: 600,
   }),
 }));
 
-describe('ResponsiveModal scroll area', () => {
-  test('caps the height instead of fixing it, so short content stays short', () => {
+describe('ResponsiveModal scrolling', () => {
+  test('the box itself scrolls, so content cannot spill below it', () => {
     render(
       <ResponsiveModal opened onClose={() => {}} title="Confirm">
-        <p>Short</p>
+        <p>Body</p>
       </ResponsiveModal>
     );
 
     const dialog = screen.getByRole('dialog', { name: 'Confirm' });
-    const capped = dialog.querySelector('[style*="max-height"]');
-    expect(capped).not.toBeNull();
-    expect(capped).toContainElement(screen.getByText('Short'));
-    // Nothing between the content and the dialog has a fixed height
-    for (
-      let el = screen.getByText('Short');
-      el !== dialog;
-      el = el.parentElement
-    ) {
-      expect(el.style.height).toBe('');
-    }
+    expect(dialog.style.maxHeight).not.toBe('');
+    expect(dialog.style.overflow).toBe('auto');
+    // An inner scroll area below the header could run past the box
+    expect(dialog.querySelector('.mantine-ScrollArea-root')).toBeNull();
+    expect(dialog.style.height).toBe('');
+    // The title and close button stay visible while the box scrolls
+    expect(screen.getByRole('banner').style.position).toBe('sticky');
   });
 });

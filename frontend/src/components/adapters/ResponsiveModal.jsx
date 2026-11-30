@@ -86,8 +86,6 @@ export const ResponsiveModal = memo(
       breakpoint,
       deviceType,
       isMobile,
-      isTablet,
-      isDesktop,
       width,
       height,
     } = useResponsive();
@@ -230,14 +228,10 @@ export const ResponsiveModal = memo(
       }
     }, [onClose, componentContext]);
 
-    // Determine if scroll area should be used
-    const shouldUseScrollArea = useMemo(() => {
-      if (withScrollArea === true) return true;
-      if (withScrollArea === false) return false;
-
-      // Auto mode: use scroll area for non-full-screen modals on larger screens
-      return !modalConfig.fullScreen && (isTablet || isDesktop);
-    }, [withScrollArea, modalConfig.fullScreen, isTablet, isDesktop]);
+    // By default the modal box itself scrolls, so content never spills outside it.
+    // An inner scroll area is only used when asked for: it sits below the header,
+    // so a tall one would run past the bottom of the box.
+    const shouldUseScrollArea = withScrollArea === true;
 
     // Calculate responsive padding
     const responsivePadding = useMemo(() => {
@@ -443,8 +437,9 @@ export const ResponsiveModal = memo(
               overflow: shouldUseScrollArea ? 'visible' : undefined,
             },
             header: {
-              position: modalConfig.fullScreen ? 'sticky' : 'relative',
-              top: modalConfig.fullScreen ? 0 : undefined,
+              // Stays put while the box scrolls, so the title and close button remain
+              position: 'sticky',
+              top: 0,
               zIndex: modalConfig.fullScreen ? 1000 : undefined,
               backgroundColor: modalConfig.fullScreen
                 ? theme.colors.white
