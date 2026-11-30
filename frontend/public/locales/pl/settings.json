@@ -194,6 +194,7 @@
     "sessions": {
       "button": "Wyloguj inne urządzenia",
       "confirmBody": "Wszystkie inne przeglądarki i urządzenia zalogowane na Twoje konto zostaną wylogowane, a zapamiętane przeglądarki ponownie poproszą o kod. Tutaj pozostaniesz zalogowany.",
+      "confirmBodyMcp": "Twoje tokeny MCP również zostaną unieważnione, więc agenci AI, którzy ich używają, stracą dostęp.",
       "confirmTitle": "Wylogować inne urządzenia?",
       "description": "Wyloguj się z MediKeep wszędzie poza tą przeglądarką.",
       "title": "Inne urządzenia"

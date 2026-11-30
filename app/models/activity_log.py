@@ -42,6 +42,14 @@ class ActivityLog(Base):
     ip_address = Column(String, nullable=True)
     user_agent = Column(String, nullable=True)
 
+    # Who acted: NULL for a person, ActorType.MCP for an agent using user_id's token.
+    # The token's name and client are also kept in event_metadata, because token rows
+    # are purged after they end and this link is then cleared.
+    actor_type = Column(String(16), nullable=True)
+    mcp_token_id = Column(
+        Integer, ForeignKey("mcp_tokens.id", ondelete="SET NULL"), nullable=True
+    )
+
     # Indexes for performance
     __table_args__ = (
         Index("idx_activity_user_timestamp", "user_id", "timestamp"),
@@ -49,6 +57,7 @@ class ActivityLog(Base):
         Index("idx_activity_entity", "entity_type", "entity_id"),
         Index("idx_activity_timestamp", "timestamp"),
         Index("idx_activity_action", "action"),
+        Index("idx_activity_actor_type", "actor_type"),
     )
 
     # Relationships
@@ -78,6 +87,8 @@ class ActivityLog(Base):
             ),
             "ip_address": self.ip_address,
             "user_agent": self.user_agent,
+            "actor_type": self.actor_type,
+            "mcp_token_id": self.mcp_token_id,
         }
 
     @classmethod
@@ -92,6 +103,8 @@ class ActivityLog(Base):
         metadata: Optional[Dict[str, Any]] = None,
         ip_address: Optional[str] = None,
         user_agent: Optional[str] = None,
+        actor_type: Optional[str] = None,
+        mcp_token_id: Optional[int] = None,
     ) -> "ActivityLog":
         """
         Factory method to create a new activity log entry
@@ -106,6 +119,8 @@ class ActivityLog(Base):
             metadata: Additional context data
             ip_address: Client IP address
             user_agent: Client user agent string
+            actor_type: None for a person, ActorType.MCP for an agent
+            mcp_token_id: The agent's token, with actor_type ActorType.MCP
 
         Returns:
             ActivityLog instance
@@ -120,6 +135,8 @@ class ActivityLog(Base):
             event_metadata=metadata or {},
             ip_address=ip_address,
             user_agent=user_agent,
+            actor_type=actor_type,
+            mcp_token_id=mcp_token_id,
             timestamp=get_utc_now(),
         )
 
@@ -267,6 +284,12 @@ class ActionType:
             cls.MAINTENANCE_STARTED,
             cls.MAINTENANCE_COMPLETED,
         ]
+
+
+class ActorType:
+    """Who performed an action, when it was not the person themselves."""
+
+    MCP = "mcp"
 
 
 class LoginFailureReason:

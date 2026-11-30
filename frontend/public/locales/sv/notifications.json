@@ -225,6 +225,18 @@
       "description": "När ditt konto används från en ny enhet",
       "name": "Inloggning från ny enhet"
     },
+    "mcp_access_reset": {
+      "description": "När servern återkallar dina MCP-tokens och återställer din MCP-åtkomst",
+      "name": "MCP-åtkomst återställd"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "När en administratör stänger av din MCP-åtkomst eller återkallar dina MCP-tokens",
+      "name": "MCP-åtkomst återkallad"
+    },
+    "mcp_token_created": {
+      "description": "När en MCP-token skapas för ditt konto",
+      "name": "MCP-token skapad"
+    },
     "medication_reminder_due": {
       "description": "När det är dags att ta ett planerat läkemedel",
       "name": "Läkemedelspåminnelse"

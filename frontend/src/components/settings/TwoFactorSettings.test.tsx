@@ -33,6 +33,11 @@ vi.mock('../../services/api/securityApi', () => ({
   forgetAllTrustedDevices: vi.fn(),
 }));
 
+const featureFlags = { mcp: false };
+vi.mock('../../hooks/useFeatureFlags', () => ({
+  useFeatureFlags: () => ({ flags: featureFlags, loading: false }),
+}));
+
 vi.mock('../../utils/notifyTranslated', () => ({
   notifySuccess: vi.fn(),
   notifyError: vi.fn(),
@@ -406,6 +411,26 @@ describe('OtherSessionsSetting', () => {
     expect(revokeOtherSessions).toHaveBeenCalledTimes(1);
     expect(onSignedOut).toHaveBeenCalledTimes(1);
   });
+
+  test.each([
+    [false, 0],
+    [true, 1],
+  ])(
+    'the confirmation mentions MCP tokens only with MCP on (%s)',
+    async (mcp, count) => {
+      featureFlags.mcp = mcp;
+      render(<OtherSessionsSetting />);
+      await userEvent.click(
+        screen.getByRole('button', { name: 'security.sessions.button' })
+      );
+      expect(
+        within(dialog('security.sessions.confirmTitle')).queryAllByText(
+          'security.sessions.confirmBodyMcp'
+        )
+      ).toHaveLength(count);
+      featureFlags.mcp = false;
+    }
+  );
 
   test('a failure is reported', async () => {
     vi.mocked(revokeOtherSessions).mockRejectedValue(new Error('down'));

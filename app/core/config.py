@@ -128,6 +128,7 @@ def _derive_salt(purpose: str) -> str:
 
 
 MAX_TWO_FACTOR_REMEMBER_DAYS = 365
+MAX_MCP_TOKEN_DAYS = 365
 
 # Raw values of auth flags that _strict_bool() could not parse, keyed by variable
 # name. Populated at class definition time and reported by
@@ -486,6 +487,8 @@ class Settings:  # App Info
     # Instance switch, set by an admin on Admin > Tools > MCP. Persisted in
     # system_settings and loaded at startup; deliberately never read from the env.
     MCP_INSTANCE_ENABLED: bool = False
+    # Longest lifetime a user may give an MCP token; tokens always expire.
+    MCP_TOKEN_MAX_DAYS: int = int(os.getenv("MCP_TOKEN_MAX_DAYS", "365"))
 
     # Snapshot of what the strictly parsed flags above could not parse. An attribute rather
     # than a module global so it is patchable like every other setting, and read
@@ -552,6 +555,8 @@ class Settings:  # App Info
     PAPRA_SALT: str = _derive_salt("papra")
 
     MFA_SALT: str = _derive_salt("mfa")
+    # Keys the opaque record ids MCP shows agents (app/mcp/ids.py)
+    MCP_IDS_SALT: str = _derive_salt("mcp_ids")
 
     # Logging Configuration
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
@@ -753,6 +758,7 @@ class Settings:  # App Info
         self.validate_sso_config()
         self.validate_login_throttle_config()
         self.validate_two_factor_config()
+        self.validate_mcp_config()
 
     def validate_login_throttle_config(self) -> None:
         """Raise ValueError for a sign-in throttle setting that is out of range."""
@@ -776,6 +782,14 @@ class Settings:  # App Info
                 f"TWO_FACTOR_REMEMBER_DAYS must be between 0 and "
                 f"{MAX_TWO_FACTOR_REMEMBER_DAYS} (0 turns the option off), "
                 f"got {self.TWO_FACTOR_REMEMBER_DAYS}."
+            )
+
+    def validate_mcp_config(self) -> None:
+        """Raise ValueError for an MCP setting that is out of range."""
+        if not 1 <= self.MCP_TOKEN_MAX_DAYS <= MAX_MCP_TOKEN_DAYS:
+            raise ValueError(
+                f"MCP_TOKEN_MAX_DAYS must be between 1 and {MAX_MCP_TOKEN_DAYS}, "
+                f"got {self.MCP_TOKEN_MAX_DAYS}."
             )
 
     def _ensure_directory_exists(self, directory: Path, directory_type: str) -> None:

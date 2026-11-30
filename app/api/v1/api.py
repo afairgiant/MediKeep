@@ -26,6 +26,7 @@ from app.api.v1.endpoints import (
     lab_result,
     lab_result_file,
     lab_test_component,
+    mcp_access,
     medical_equipment,
     medical_specialty,
     medication,
@@ -60,6 +61,10 @@ api_router.include_router(auth.router, prefix="/auth", tags=["authentication"])
 api_router.include_router(sso.router)  # SSO routes already have /auth/sso prefix
 api_router.include_router(
     two_factor.auth_router, prefix="/auth/two-factor", tags=["two-factor"]
+)
+# Before users.router; its own first dependency answers 404 while the MCP flag is off
+api_router.include_router(
+    mcp_access.router, prefix="/users/me/mcp", tags=["mcp-access"]
 )
 api_router.include_router(users.router, prefix="/users", tags=["users"])
 api_router.include_router(

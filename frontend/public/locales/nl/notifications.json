@@ -225,6 +225,18 @@
       "description": "Wanneer er op uw account is ingelogd vanaf een nieuw apparaat",
       "name": "Inloggen vanaf nieuw apparaat"
     },
+    "mcp_access_reset": {
+      "description": "Wanneer de server uw MCP-tokens intrekt en uw MCP-toegang reset",
+      "name": "MCP-toegang gereset"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Wanneer een beheerder uw MCP-toegang uitschakelt of uw MCP-tokens intrekt",
+      "name": "MCP-toegang ingetrokken"
+    },
+    "mcp_token_created": {
+      "description": "Wanneer er een MCP-token voor uw account wordt aangemaakt",
+      "name": "MCP-token aangemaakt"
+    },
     "medication_reminder_due": {
       "description": "Wanneer het tijd is om een geplande medicatie in te nemen",
       "name": "Medicatieherinnering"

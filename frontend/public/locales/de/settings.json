@@ -194,6 +194,7 @@
     "sessions": {
       "button": "Andere Geräte abmelden",
       "confirmBody": "Alle anderen Browser und Geräte, die bei Ihrem Konto angemeldet sind, werden abgemeldet, und gemerkte Browser fragen wieder nach einem Code. Hier bleiben Sie angemeldet.",
+      "confirmBodyMcp": "Ihre MCP-Token werden ebenfalls widerrufen, sodass KI-Agenten, die sie verwenden, keinen Zugriff mehr haben.",
       "confirmTitle": "Andere Geräte abmelden?",
       "description": "Überall außer in diesem Browser von MediKeep abmelden.",
       "title": "Andere Geräte"

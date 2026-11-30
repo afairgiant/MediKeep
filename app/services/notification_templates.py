@@ -273,6 +273,48 @@ def two_factor_failures_template(data: Dict) -> Tuple[str, str]:
     )
 
 
+def mcp_token_created_template(data: Dict) -> Tuple[str, str]:
+    """An MCP token was created; data carries token_name, expires_at and occurred_at."""
+    return (
+        "MCP Token Created",
+        f'An MCP token named "{data.get("token_name", "")}" was created for your '
+        "MediKeep account. It lets an AI agent use your records within the access "
+        f"you chose, until {data.get('expires_at', 'it expires')}. If this was not "
+        "you, revoke the token in Settings > MCP and change your password.\n\n"
+        f"Time: {_event_time(data)}",
+    )
+
+
+def mcp_access_revoked_by_admin_template(data: Dict) -> Tuple[str, str]:
+    """An administrator took MCP access away; data carries disallowed and tokens_revoked."""
+    revoked = data.get("tokens_revoked", 0)
+    if data.get("disallowed"):
+        body = (
+            "An administrator turned off MCP access for your MediKeep account. "
+            f"MCP tokens revoked: {revoked}. AI agents can no longer use your records."
+        )
+    else:
+        body = (
+            "An administrator revoked your MCP tokens "
+            f"({revoked}). AI agents using them can no longer use your records."
+        )
+    return ("MCP Access Revoked", f"{body}\n\nTime: {_event_time(data)}")
+
+
+def mcp_access_reset_template(data: Dict) -> Tuple[str, str]:
+    """The server reset MCP access; data carries reason and occurred_at."""
+    if data.get("reason") == "restore":
+        cause = "This MediKeep server was restored from a backup."
+    else:
+        cause = "MCP was turned off on this MediKeep server."
+    return (
+        "MCP Access Reset",
+        f"{cause} Your MCP tokens were revoked and your MCP access settings were "
+        f"reset, so AI agents can no longer use your records.\n\n"
+        f"Time: {_event_time(data)}",
+    )
+
+
 # Template registry for easy lookup
 NOTIFICATION_TEMPLATES = {
     "backup_completed": backup_completed_template,
@@ -285,6 +327,9 @@ NOTIFICATION_TEMPLATES = {
     "backup_code_used": backup_code_used_template,
     "sessions_revoked": sessions_revoked_template,
     "two_factor_failures": two_factor_failures_template,
+    "mcp_token_created": mcp_token_created_template,
+    "mcp_access_revoked_by_admin": mcp_access_revoked_by_admin_template,
+    "mcp_access_reset": mcp_access_reset_template,
     "medication_reminder_due": medication_reminder_due_template,
     "visit_reminder_due": visit_reminder_due_template,
 }

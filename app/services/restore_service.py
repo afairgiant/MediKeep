@@ -49,7 +49,10 @@ from app.core.database.postgres_tools import (
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
 from app.core.utils.security import SecurityValidator
+from app.mcp.db import mcp_session
+from app.mcp.lifecycle import notify_reset, reset_after_restore
 from app.models.models import BackupRecord
+from app.services.mcp_access_service import Notice
 from app.services.backup_service import (
     BACKUP_HISTORY_RELATIONS,
     DATABASE_DUMP_MEMBER,
@@ -893,6 +896,9 @@ class RestoreService:
                 )
                 raise ValueError(f"Unsupported backup type: {backup_type}")
 
+            if backup_type in ("database", "full"):
+                self._reset_mcp_access()
+
             result.update(
                 {
                     "backup_id": backup_id,
@@ -923,6 +929,29 @@ class RestoreService:
             if isinstance(e, USER_FACING_RESTORE_ERRORS) and not self._data_changed:
                 raise
             raise Exception(f"Failed to execute restore: {str(e)}")
+
+    @staticmethod
+    def _reset_mcp_access() -> None:
+        """Revoke every MCP token and reset MCP access in the restored database.
+
+        Never raises: the restore itself succeeded. MCP is switched off in this process
+        first, so if the reset fails (a dump older than the MCP tables, say) it stays off.
+        """
+        settings.MCP_INSTANCE_ENABLED = False
+        try:
+            with mcp_session() as db:
+                affected = reset_after_restore(db)
+        except Exception as e:
+            logger.error(
+                "Could not reset MCP access after the restore; MCP stays off",
+                extra={
+                    LogFields.CATEGORY: "security",
+                    LogFields.EVENT: "mcp_restore_reset_failed",
+                    LogFields.ERROR: type(e).__name__,
+                },
+            )
+            return
+        notify_reset(affected, Notice.RESTORE)
 
     def _report_restore_failure(
         self, backup_id: int, safety_backup_id: Any, error: BaseException

@@ -1,4 +1,4 @@
-"""Admin MCP API, the features endpoint and the startup sync (phase 1)."""
+"""Admin MCP API, the features endpoint and the startup sync."""
 
 import pytest
 
@@ -6,6 +6,12 @@ from app.api.v1.admin import mcp as admin_mcp
 from app.core.config import settings
 from app.crud.system_setting import system_setting
 from app.mcp.instance import INSTANCE_SETTING_KEY, sync_instance_state_at_startup
+from app.models.activity_log import ActivityLog
+from app.models.mcp import McpToken, McpUserAccess
+from app.models.models import Patient
+from app.services import mcp_access_service
+from tests.mcp.conftest import grant_access, issue_token, make_patient
+from tests.utils.two_factor import make_user
 
 STATUS_URL = "/api/v1/admin/mcp"
 INSTANCE_URL = "/api/v1/admin/mcp/instance"
@@ -133,3 +139,343 @@ class TestStartupSync:
             system_setting.get_setting(db_session, INSTANCE_SETTING_KEY)
             == expected_stored
         )
+
+
+# ---------------------------------------------------------------------------
+# Phase 2: users' MCP access
+# ---------------------------------------------------------------------------
+
+USERS_URL = "/api/v1/admin/mcp/users"
+
+
+@pytest.fixture
+def mcp_running(client, monkeypatch):
+    """Flag and instance on, set after the app started."""
+    monkeypatch.setattr(settings, "FEATURE_MCP_ENABLED", True)
+    monkeypatch.setattr(settings, "MCP_INSTANCE_ENABLED", True)
+
+
+@pytest.fixture
+def admin_events(monkeypatch):
+    published = []
+    monkeypatch.setattr(admin_mcp, "publish_from_thread", published.append)
+    return published
+
+
+@pytest.fixture
+def holder(db_session, test_user, mcp_running):
+    """test_user, allowed and on, holding one active token."""
+    grant_access(db_session, test_user)
+    token, _ = issue_token(db_session, test_user, [make_patient(db_session, test_user)])
+    return test_user, token
+
+
+def _access(db_session, user):
+    db_session.expire_all()
+    return (
+        db_session.query(McpUserAccess).filter(McpUserAccess.user_id == user.id).first()
+    )
+
+
+def _token_reasons(db_session, user):
+    db_session.expire_all()
+    return sorted(
+        t.revoked_reason or "active"
+        for t in db_session.query(McpToken).filter(McpToken.user_id == user.id)
+    )
+
+
+class TestUserRoutesAccess:
+    ROUTES = [
+        ("get", USERS_URL, None),
+        ("get", f"{USERS_URL}/1", None),
+        ("put", f"{USERS_URL}/1/allowed", {"allowed": True}),
+        ("post", f"{USERS_URL}/1/revoke-tokens", None),
+        ("post", "/api/v1/admin/mcp/tokens/1/revoke", None),
+        ("post", f"{USERS_URL}/allow", {"all": True}),
+        ("post", f"{USERS_URL}/disallow", {"all": True}),
+        ("post", f"{USERS_URL}/revoke-tokens", {"all": True}),
+    ]
+
+    @pytest.mark.usefixtures("mcp_running")
+    def test_regular_users_are_refused_everywhere(self, client, user_token_headers):
+        for method, url, body in self.ROUTES:
+            response = client.request(
+                method, url, json=body, headers=user_token_headers
+            )
+            assert response.status_code == 403, url
+
+    def test_flag_off_is_404_for_admins_too(
+        self, client, admin_token_headers, monkeypatch
+    ):
+        monkeypatch.setattr(settings, "FEATURE_MCP_ENABLED", False)
+        for method, url, body in self.ROUTES:
+            response = client.request(
+                method, url, json=body, headers=admin_token_headers
+            )
+            assert response.status_code == 404, url
+
+
+@pytest.mark.usefixtures("mcp_running")
+class TestAllow:
+    def test_allow_then_disallow_one_user(
+        self, admin_client, db_session, test_user, test_admin_user, admin_events
+    ):
+        response = admin_client.put(
+            f"{USERS_URL}/{test_user.id}/allowed", json={"allowed": True}
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["allowed"] is True
+        assert body["allowed_changed_by"] == test_admin_user.username
+        assert admin_events == []  # allowing takes nothing away
+
+        response = admin_client.put(
+            f"{USERS_URL}/{test_user.id}/allowed", json={"allowed": False}
+        )
+        assert response.json()["allowed"] is False
+        assert [type(e).__name__ for e in admin_events] == [
+            "McpAccessRevokedByAdminEvent"
+        ]
+
+    def test_disallow_revokes_tokens_switches_off_and_keeps_the_matrix(
+        self, admin_client, client, db_session, holder, admin_events
+    ):
+        user, _ = holder
+        admin_client.put(f"{USERS_URL}/{user.id}/allowed", json={"allowed": False})
+
+        access = _access(db_session, user)
+        assert (access.allowed, access.enabled) == (False, False)
+        assert access.scopes == {"patient": "read"}
+        assert access.notice == "admin_disallowed"
+        assert _token_reasons(db_session, user) == ["admin_revoked"]
+        (event,) = admin_events
+        assert (event.user_id, event.disallowed, event.tokens_revoked) == (
+            user.id,
+            True,
+            1,
+        )
+
+    def test_a_disallowed_user_cannot_turn_mcp_back_on(
+        self, admin_client, db_session, holder, user_token_headers
+    ):
+        user, _ = holder
+        admin_client.put(f"{USERS_URL}/{user.id}/allowed", json={"allowed": False})
+        admin_client.headers.pop("Authorization")
+        response = admin_client.put(
+            "/api/v1/users/me/mcp/enabled",
+            json={"enabled": True},
+            headers=user_token_headers,
+        )
+        assert response.status_code == 403
+
+    def test_bulk_allow_some_and_all(
+        self, admin_client, db_session, test_user, test_admin_user
+    ):
+        other = make_user(db_session, "bulkother")
+        response = admin_client.post(
+            f"{USERS_URL}/allow", json={"user_ids": [other.id]}
+        )
+        assert response.json() == {"users": 1, "tokens_revoked": 0}
+        assert _access(db_session, other).allowed is True
+        assert _access(db_session, test_user) is None
+
+        response = admin_client.post(f"{USERS_URL}/allow", json={"all": True})
+        assert response.json()["users"] == 3
+        assert _access(db_session, test_user).allowed is True
+
+        later = make_user(db_session, "lateruser")
+        assert _access(db_session, later) is None  # new users start not allowed
+
+    def test_bulk_disallow_all_revokes_everyones_tokens(
+        self, admin_client, db_session, holder
+    ):
+        user, _ = holder
+        response = admin_client.post(f"{USERS_URL}/disallow", json={"all": True})
+        assert response.json()["tokens_revoked"] == 1
+        assert _token_reasons(db_session, user) == ["admin_revoked"]
+
+    def test_an_unknown_user_in_a_bulk_request_changes_nothing(
+        self, admin_client, db_session, holder
+    ):
+        user, _ = holder
+        response = admin_client.post(
+            f"{USERS_URL}/disallow", json={"user_ids": [user.id, 999999]}
+        )
+        assert response.status_code == 404
+        assert _access(db_session, user).allowed is True
+        assert _token_reasons(db_session, user) == ["active"]
+
+    def test_a_failure_part_way_rolls_everything_back(
+        self, admin_client, db_session, holder, monkeypatch
+    ):
+        user, _ = holder
+        other = make_user(db_session, "secondholder")
+        grant_access(db_session, other)
+
+        calls = []
+
+        def fail_on_second(db, user_id, reason):
+            calls.append(user_id)
+            if len(calls) == 2:
+                raise RuntimeError("boom")
+            return original(db, user_id, reason)
+
+        original = mcp_access_service.revoke_all_for_user
+        monkeypatch.setattr(mcp_access_service, "revoke_all_for_user", fail_on_second)
+        with pytest.raises(RuntimeError):
+            admin_client.post(
+                f"{USERS_URL}/disallow", json={"user_ids": [user.id, other.id]}
+            )
+        assert _access(db_session, user).allowed is True
+        assert _access(db_session, other).allowed is True
+        assert _token_reasons(db_session, user) == ["active"]
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {},
+            {"all": False},
+            {"all": True, "user_ids": [1]},
+            {"user_ids": []},
+            {"user_ids": ["1"]},
+        ],
+    )
+    def test_bulk_body_must_name_exactly_one_target(self, admin_client, body):
+        assert admin_client.post(f"{USERS_URL}/allow", json=body).status_code == 422
+
+    def test_unknown_user_is_404(self, admin_client):
+        assert admin_client.get(f"{USERS_URL}/999999").status_code == 404
+        assert (
+            admin_client.put(
+                f"{USERS_URL}/999999/allowed", json={"allowed": True}
+            ).status_code
+            == 404
+        )
+
+
+@pytest.mark.usefixtures("mcp_running")
+class TestRevokeByAdmin:
+    def test_revoking_a_users_tokens_leaves_them_allowed(
+        self, admin_client, db_session, holder, admin_events
+    ):
+        user, _ = holder
+        response = admin_client.post(f"{USERS_URL}/{user.id}/revoke-tokens")
+        assert response.json() == {"users": 1, "tokens_revoked": 1}
+        access = _access(db_session, user)
+        assert (access.allowed, access.enabled, access.notice) == (
+            True,
+            True,
+            "admin_revoked",
+        )
+        assert _token_reasons(db_session, user) == ["admin_revoked"]
+        (event,) = admin_events
+        assert (event.disallowed, event.tokens_revoked) == (False, 1)
+
+    def test_revoking_one_token_leaves_the_others(
+        self, admin_client, db_session, holder, admin_events
+    ):
+        user, token = holder
+        patient = db_session.get(Patient, token.patients[0].patient_id)
+        issue_token(db_session, user, [patient], name="other")
+        assert (
+            admin_client.post(f"/api/v1/admin/mcp/tokens/{token.id}/revoke").status_code
+            == 204
+        )
+        assert _token_reasons(db_session, user) == ["active", "admin_revoked"]
+        assert len(admin_events) == 1
+        assert (
+            admin_client.post(f"/api/v1/admin/mcp/tokens/{token.id}/revoke").status_code
+            == 404
+        )
+        assert (
+            admin_client.post("/api/v1/admin/mcp/tokens/999999/revoke").status_code
+            == 404
+        )
+
+    def test_revoke_all_users_tokens(self, admin_client, db_session, holder):
+        user, _ = holder
+        response = admin_client.post(f"{USERS_URL}/revoke-tokens", json={"all": True})
+        assert response.json()["tokens_revoked"] == 1
+        assert _access(db_session, user).allowed is True
+
+    def test_admin_actions_are_audited(
+        self, admin_client, db_session, holder, test_admin_user
+    ):
+        user, _ = holder
+        admin_client.post(f"{USERS_URL}/{user.id}/revoke-tokens")
+        db_session.expire_all()
+        entry = (
+            db_session.query(ActivityLog)
+            .filter(
+                ActivityLog.entity_id == user.id,
+                ActivityLog.user_id == test_admin_user.id,
+            )
+            .order_by(ActivityLog.id.desc())
+            .first()
+        )
+        assert "MCP tokens revoked by an administrator" in entry.description
+
+
+@pytest.mark.usefixtures("mcp_running")
+class TestUserList:
+    def test_rows_hold_only_the_summary(self, admin_client, db_session, holder):
+        user, token = holder
+        body = admin_client.get(USERS_URL).json()
+        row = next(r for r in body["items"] if r["id"] == user.id)
+        assert row == {
+            "id": user.id,
+            "username": user.username,
+            "full_name": user.full_name,
+            "allowed": True,
+            "enabled": True,
+            "active_tokens": 1,
+        }
+        assert body["total"] == 2
+
+    def test_search_filter_and_pagination(self, admin_client, db_session, holder):
+        user, _ = holder
+        for n in range(3):
+            make_user(db_session, f"pageuser{n}")
+
+        names = lambda r: [i["username"] for i in r.json()["items"]]  # noqa: E731
+        assert names(admin_client.get(USERS_URL, params={"search": "PAGEUSER1"})) == [
+            "pageuser1"
+        ]
+        assert names(admin_client.get(USERS_URL, params={"status": "allowed"})) == [
+            user.username
+        ]
+        assert names(admin_client.get(USERS_URL, params={"status": "with_tokens"})) == [
+            user.username
+        ]
+        assert user.username not in names(
+            admin_client.get(USERS_URL, params={"status": "not_allowed"})
+        )
+        page = admin_client.get(USERS_URL, params={"per_page": 2, "page": 2}).json()
+        assert (page["total"], len(page["items"]), page["page"]) == (5, 2, 2)
+
+    @pytest.mark.parametrize(
+        "params",
+        [{"status": "bogus"}, {"page": 0}, {"per_page": 101}, {"search": "x" * 101}],
+    )
+    def test_invalid_queries(self, admin_client, params):
+        assert admin_client.get(USERS_URL, params=params).status_code == 422
+
+    def test_detail_never_shows_secrets_scopes_or_patients(
+        self, admin_client, db_session, holder
+    ):
+        user, token = holder
+        body = admin_client.get(f"{USERS_URL}/{user.id}").json()
+        (listed,) = body["tokens"]
+        assert listed["id"] == token.id
+        assert set(listed) == {
+            "id",
+            "name",
+            "token_prefix",
+            "created_at",
+            "expires_at",
+            "last_used_at",
+            "last_client_name",
+        }
+        assert token.token_hash not in str(body)
+        assert "scopes" not in str(body) and "patient" not in str(body)

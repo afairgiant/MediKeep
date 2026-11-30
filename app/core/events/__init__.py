@@ -7,7 +7,12 @@ metadata and notification templates.
 """
 
 from app.core.events.base import DomainEvent
-from app.core.events.bus import EventBus, get_event_bus, publish_from_thread
+from app.core.events.bus import (
+    EventBus,
+    get_event_bus,
+    publish_from_thread,
+    publish_in_background,
+)
 from app.core.events.registry import EventMetadata, EventRegistry, get_event_registry
 from app.services.notification_templates import (
     backup_code_used_template,
@@ -15,6 +20,9 @@ from app.services.notification_templates import (
     backup_failed_template,
     invitation_accepted_template,
     invitation_received_template,
+    mcp_access_reset_template,
+    mcp_access_revoked_by_admin_template,
+    mcp_token_created_template,
     medication_reminder_due_template,
     password_changed_template,
     sessions_revoked_template,
@@ -127,6 +135,34 @@ def register_all_events() -> None:
         is_implemented=True,
     )
 
+    # MCP (hidden from notification settings while FEATURE_MCP_ENABLED is off)
+    registry.register(
+        event_type="mcp_token_created",
+        label="MCP Token Created",
+        description="When an MCP token is created for your account",
+        category="security",
+        template_fn=mcp_token_created_template,
+        is_implemented=True,
+    )
+
+    registry.register(
+        event_type="mcp_access_revoked_by_admin",
+        label="MCP Access Revoked",
+        description="When an administrator turns off your MCP access or revokes your MCP tokens",
+        category="security",
+        template_fn=mcp_access_revoked_by_admin_template,
+        is_implemented=True,
+    )
+
+    registry.register(
+        event_type="mcp_access_reset",
+        label="MCP Access Reset",
+        description="When the server revokes your MCP tokens and resets your MCP access",
+        category="security",
+        template_fn=mcp_access_reset_template,
+        is_implemented=True,
+    )
+
     # Medical events
     registry.register(
         event_type="medication_reminder_due",
@@ -171,6 +207,7 @@ __all__ = [
     "EventBus",
     "get_event_bus",
     "publish_from_thread",
+    "publish_in_background",
     "EventRegistry",
     "EventMetadata",
     "get_event_registry",

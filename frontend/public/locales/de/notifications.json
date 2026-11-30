@@ -225,6 +225,18 @@
       "description": "Wenn von einem neuen Gerät auf Ihr Konto zugegriffen wird",
       "name": "Anmeldung von neuem Gerät"
     },
+    "mcp_access_reset": {
+      "description": "Wenn der Server Ihre MCP-Token widerruft und Ihren MCP-Zugriff zurücksetzt",
+      "name": "MCP-Zugriff zurückgesetzt"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Wenn ein Administrator Ihren MCP-Zugriff deaktiviert oder Ihre MCP-Token widerruft",
+      "name": "MCP-Zugriff entzogen"
+    },
+    "mcp_token_created": {
+      "description": "Wenn ein MCP-Token für Ihr Konto erstellt wird",
+      "name": "MCP-Token erstellt"
+    },
     "medication_reminder_due": {
       "description": "Wenn es Zeit ist, ein geplantes Medikament einzunehmen",
       "name": "Medikamentenerinnerung"

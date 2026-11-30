@@ -225,6 +225,18 @@
       "description": "Quando si accede al tuo account da un nuovo dispositivo",
       "name": "Accesso da nuovo dispositivo"
     },
+    "mcp_access_reset": {
+      "description": "Quando il server revoca i tuoi token MCP e reimposta il tuo accesso MCP",
+      "name": "Accesso MCP reimpostato"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Quando un amministratore disattiva il tuo accesso MCP o revoca i tuoi token MCP",
+      "name": "Accesso MCP revocato"
+    },
+    "mcp_token_created": {
+      "description": "Quando viene creato un token MCP per il tuo account",
+      "name": "Token MCP creato"
+    },
     "medication_reminder_due": {
       "description": "Quando è il momento di assumere un farmaco pianificato",
       "name": "Promemoria farmaco"

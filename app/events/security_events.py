@@ -44,3 +44,35 @@ class SessionsRevokedEvent(DomainEvent):
 @dataclass(frozen=True)
 class TwoFactorFailuresEvent(DomainEvent):
     """Enough wrong codes followed a correct password that the second step locked."""
+
+
+@dataclass(frozen=True)
+class McpTokenCreatedEvent(DomainEvent):
+    """An MCP token was created for user_id."""
+
+    token_name: str = ""
+    expires_at: str = ""
+
+
+@dataclass(frozen=True)
+class McpAccessRevokedByAdminEvent(DomainEvent):
+    """An administrator disallowed MCP for user_id, or revoked their MCP tokens."""
+
+    disallowed: bool = False
+    tokens_revoked: int = 0
+
+
+@dataclass(frozen=True)
+class McpAccessResetEvent(DomainEvent):
+    """The server revoked every MCP token of user_id and reset their MCP access.
+
+    reason is "feature_disabled" (MCP turned off for this server) or "restore".
+    """
+
+    reason: str = ""
+
+
+# Hidden from notification settings while FEATURE_MCP_ENABLED is off
+MCP_EVENT_TYPES = frozenset(
+    {"mcp_token_created", "mcp_access_revoked_by_admin", "mcp_access_reset"}
+)

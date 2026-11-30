@@ -194,6 +194,7 @@
     "sessions": {
       "button": "Déconnecter les autres appareils",
       "confirmBody": "Tous les autres navigateurs et appareils connectés à votre compte seront déconnectés, et les navigateurs mémorisés demanderont de nouveau un code. Vous restez connecté ici.",
+      "confirmBodyMcp": "Vos jetons MCP sont également révoqués : les agents IA qui les utilisent perdent leur accès.",
       "confirmTitle": "Déconnecter les autres appareils ?",
       "description": "Se déconnecter de MediKeep partout sauf dans ce navigateur.",
       "title": "Autres appareils"

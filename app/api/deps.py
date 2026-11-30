@@ -296,6 +296,8 @@ def get_current_user(
     _enforce_current_session(
         db_user, result.payload, request, client_ip, user_agent, auth_method
     )
+    # For endpoints that need to know when the user last signed in (auth_time)
+    request.state.session_claims = result.payload
 
     # Log successful token validation
     user_id = getattr(db_user, "id", None)

@@ -15,19 +15,14 @@ from app.mcp import auth as mcp_auth
 from app.mcp import server as mcp_server
 from app.mcp.auth import McpGateway, _declared_body_too_large, failed_auth_limiter
 from app.mcp.transport import is_allowed_host
-from tests.mcp.conftest import GOOD_TOKEN, AcceptingGateway, sdk_test_app
-
-INITIALIZE = {
-    "jsonrpc": "2.0",
-    "id": 1,
-    "method": "initialize",
-    "params": {
-        "protocolVersion": "2025-11-25",
-        "capabilities": {},
-        "clientInfo": {"name": "pytest", "version": "1"},
-    },
-}
-MCP_HEADERS = {"Accept": "application/json, text/event-stream"}
+from tests.mcp.conftest import (
+    GOOD_TOKEN,
+    INITIALIZE,
+    MCP_HEADERS,
+    STUB_PRINCIPAL,
+    AcceptingGateway,
+    sdk_test_app,
+)
 
 
 def _post(client, headers=None, **kwargs):
@@ -90,7 +85,7 @@ class TestUniformUnauthorized:
         _post(gateway_client, {"Authorization": "Bearer secret-value-123"})
         _post(gateway_client)
         assert [c[0][1] for c in calls] == ["mcp_auth_failed", "mcp_auth_failed"]
-        assert [c[1]["reason"] for c in calls] == ["invalid_token", "missing_token"]
+        assert [c[1]["reason"] for c in calls] == ["malformed_token", "missing_token"]
         assert "secret-value-123" not in repr(calls)
 
 
@@ -236,7 +231,7 @@ class TestForwardingToTheSdk:
                 },
             )
         assert response.status_code == 200, response.text
-        assert seen == [{"token": GOOD_TOKEN}]
+        assert seen == [STUB_PRINCIPAL]
 
     def test_streamed_body_over_limit_is_rejected_by_the_sdk(self, sdk_client):
         def chunks():

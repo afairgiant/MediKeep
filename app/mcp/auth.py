@@ -5,15 +5,17 @@ Runs before the MCP SDK sees a request, in this order:
 2. Host and Origin, HTTPS, declared body size
 3. per-IP limit on failed authentication -> 429
 4. bearer token -> one uniform 401 for every failure
-5. concurrency cap, then the SDK
+5. per-token request limit -> 429
+6. concurrency cap, then the SDK
 
 Only the Authorization header is read: session cookies and ?token= are never
 credentials here.
 """
 
 import asyncio
-from typing import Any, Optional
+from typing import Optional
 
+import anyio
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import Receive, Scope, Send
@@ -23,25 +25,34 @@ from app.core.logging.config import get_logger
 from app.core.logging.helpers import log_security_event
 from app.core.utils.client_ip import get_client_ip
 from app.core.utils.rate_limit import SlidingWindowRateLimiter
+from app.mcp.db import mcp_session
 from app.mcp.instance import is_instance_enabled
+from app.mcp.principal import McpPrincipal
 from app.mcp.server import (
     CONCURRENCY_WAIT_SECONDS,
     MAX_REQUEST_BODY_BYTES,
+    PRINCIPAL_SCOPE_KEY,
     get_runtime,
 )
 from app.mcp.transport import is_allowed_host, is_allowed_origin, is_secure_enough
+from app.services import mcp_token_service
+from app.services.mcp_token_service import AuthResult
 
 logger = get_logger(__name__, "security")
 
-# Where the authenticated principal is handed to the SDK's tool handlers, which
-# see the HTTP request as ctx.request.
-PRINCIPAL_SCOPE_KEY = "mcp.principal"
+__all__ = ["McpGateway", "PRINCIPAL_SCOPE_KEY", "failed_auth_limiter"]
 
 UNAUTHORIZED_HEADERS = {"WWW-Authenticate": 'Bearer error="invalid_token"'}
 
 failed_auth_limiter = SlidingWindowRateLimiter(
     max_requests=settings.LOGIN_MAX_FAILED_ATTEMPTS_PER_IP,
     window_seconds=settings.LOGIN_FAILED_WINDOW_MINUTES * 60,
+)
+
+# Every MCP request of one token, whatever it does
+TOKEN_REQUESTS_PER_MINUTE = 120
+token_request_limiter = SlidingWindowRateLimiter(
+    max_requests=TOKEN_REQUESTS_PER_MINUTE, window_seconds=60
 )
 
 
@@ -59,6 +70,11 @@ def _bearer_token(request: Request) -> Optional[str]:
     if scheme.lower() != "bearer" or not credentials.strip():
         return None
     return credentials.strip()
+
+
+def _authenticate_in_thread(token: str, client_ip: str) -> AuthResult:
+    with mcp_session() as db:
+        return mcp_token_service.authenticate(db, token, client_ip)
 
 
 def _declared_body_too_large(request: Request) -> bool:
@@ -101,17 +117,52 @@ class McpGateway:
             return
 
         token = _bearer_token(request)
-        principal = await self.authenticate(token) if token else None
-        if principal is None:
+        try:
+            result = (
+                await self.authenticate(token, client_ip)
+                if token
+                else AuthResult(None, "missing_token")
+            )
+        except Exception as e:
+            # Not the client's fault, so not counted as a failed attempt
+            log_security_event(
+                logger,
+                "mcp_auth_error",
+                request,
+                "MCP authentication could not be checked",
+                error=type(e).__name__,
+            )
+            await _json(503, {"error": "unavailable"})(scope, receive, send)
+            return
+
+        if result.principal is None:
             failed_auth_limiter.is_allowed(client_ip)
             log_security_event(
                 logger,
                 "mcp_auth_failed",
                 request,
                 "MCP request without a valid token",
-                reason="missing_token" if token is None else "invalid_token",
+                reason=result.reason,
+                **({"user_id": result.user_id} if result.user_id else {}),
             )
             response = _json(401, {"error": "invalid_token"}, UNAUTHORIZED_HEADERS)
+            await response(scope, receive, send)
+            return
+
+        principal = result.principal
+        if not token_request_limiter.is_allowed(principal.token_id):
+            log_security_event(
+                logger,
+                "mcp_token_rate_limited",
+                request,
+                "Too many MCP requests for one token",
+                user_id=principal.user_id,
+            )
+            response = _json(
+                429,
+                {"error": "rate_limited"},
+                token_request_limiter.rate_limit_headers(principal.token_id),
+            )
             await response(scope, receive, send)
             return
 
@@ -141,15 +192,12 @@ class McpGateway:
         )
         return _json(status_code, {"error": reason})
 
-    async def authenticate(self, _token: str) -> Optional[Any]:
-        """The principal a bearer token belongs to, or None.
-
-        No token store exists yet (it arrives in phase 2), so nothing is valid.
-        """
-        return None
+    async def authenticate(self, token: str, client_ip: str) -> AuthResult:
+        """Check a bearer token against every gate, off the event loop."""
+        return await anyio.to_thread.run_sync(_authenticate_in_thread, token, client_ip)
 
     async def _forward(
-        self, scope: Scope, receive: Receive, send: Send, principal: Any
+        self, scope: Scope, receive: Receive, send: Send, principal: McpPrincipal
     ) -> None:
         runtime = get_runtime()
         if runtime is None:

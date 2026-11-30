@@ -48,7 +48,8 @@ export const ResponsiveModal = memo(
     adaptToContent: _adaptToContent = true,
 
     // Scroll behavior
-    scrollAreaComponent: ScrollAreaComponent = ScrollArea,
+    // Grows with its content up to the max height, then scrolls
+    scrollAreaComponent: ScrollAreaComponent = ScrollArea.Autosize,
     withScrollArea = 'auto',
     maxHeight,
 
@@ -367,7 +368,7 @@ export const ResponsiveModal = memo(
 
       return (
         <ScrollAreaComponent
-          h={responsiveMaxHeight}
+          mah={responsiveMaxHeight}
           scrollbarSize={isMobile ? 0 : 8}
           scrollHideDelay={500}
           type={isMobile ? 'never' : 'auto'}

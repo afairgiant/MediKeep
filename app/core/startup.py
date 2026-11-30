@@ -322,11 +322,12 @@ async def startup_event():
     except Exception as e:
         logger.warning(f"Could not load persisted admin settings: {e}")
         # Non-fatal - app falls back to env-var defaults already in memory
+    mcp_reset_user_ids: tuple = ()
     try:
-        from app.mcp.instance import sync_instance_state_at_startup
+        from app.mcp.lifecycle import sync_at_startup
 
         if db is not None:
-            sync_instance_state_at_startup(db)
+            mcp_reset_user_ids = sync_at_startup(db)
     except Exception as e:
         # Non-fatal, and closed: MCP_INSTANCE_ENABLED keeps its default of off
         logger.warning(f"Could not load the MCP instance switch: {e}")
@@ -338,6 +339,11 @@ async def startup_event():
     finally:
         if db is not None:
             db.close()
+    if mcp_reset_user_ids:
+        from app.mcp.lifecycle import notify_reset
+        from app.services.mcp_access_service import Notice
+
+        notify_reset(mcp_reset_user_ids, Notice.FEATURE_DISABLED)
 
     # Initialize activity tracking
     # NOTE: Automatic activity tracking disabled to prevent double logging

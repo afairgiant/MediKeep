@@ -225,6 +225,18 @@
       "description": "Gdy Twoje konto zostanie użyte z nowego urządzenia",
       "name": "Logowanie z nowego urządzenia"
     },
+    "mcp_access_reset": {
+      "description": "Gdy serwer unieważni Twoje tokeny MCP i zresetuje Twój dostęp MCP",
+      "name": "Zresetowano dostęp MCP"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Gdy administrator wyłączy Twój dostęp MCP lub unieważni Twoje tokeny MCP",
+      "name": "Odebrano dostęp MCP"
+    },
+    "mcp_token_created": {
+      "description": "Gdy dla Twojego konta zostanie utworzony token MCP",
+      "name": "Utworzono token MCP"
+    },
     "medication_reminder_due": {
       "description": "Gdy nadejdzie czas przyjęcia zaplanowanego leku",
       "name": "Przypomnienie o leku"

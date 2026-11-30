@@ -29,6 +29,7 @@ from app.core.logging.helpers import (
 )
 from app.crud.user import user as user_crud
 from app.events.security_events import TwoFactorDisabledEvent
+from app.mcp.revocation import RevokeReason, revoke_all_for_user
 from app.models.activity_log import ActionType, ActivityLog, EntityType
 from app.models.models import Patient, User
 from app.schemas.admin import (
@@ -338,12 +339,14 @@ def get_security_summary(
 def reset_user_two_factor(
     request: Request,
     user_id: int,
+    revoke_mcp_tokens: bool = Query(True),
     db: Session = Depends(get_db),
     admin_user: User = Depends(get_current_admin_user),
 ):
     """Turn off the user's two-factor and sign out all their sessions.
 
-    Their password is unchanged. 409 two_factor_not_enabled when it is off.
+    Also revokes their MCP tokens unless revoke_mcp_tokens is false. Their password
+    is unchanged. 409 two_factor_not_enabled when it is off.
     """
     target = _get_user_or_404(request, db, user_id)
     if not two_factor_service.is_totp_enabled(db, target):
@@ -353,6 +356,9 @@ def reset_user_two_factor(
             error_code=AuthErrorCode.TWO_FACTOR_NOT_ENABLED,
         )
 
+    if revoke_mcp_tokens:
+        # Committed with the reset by remove_all
+        revoke_all_for_user(db, target.id, RevokeReason.TWO_FACTOR_RESET)
     two_factor_service.remove_all(db, target)
     record_account_change(
         db,

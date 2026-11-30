@@ -194,6 +194,7 @@
     "sessions": {
       "button": "Disconnetti gli altri dispositivi",
       "confirmBody": "Tutti gli altri browser e dispositivi connessi al tuo account verranno disconnessi, e i browser memorizzati chiederanno di nuovo un codice. Qui rimarrai connesso.",
+      "confirmBodyMcp": "Anche i tuoi token MCP vengono revocati, quindi gli agenti IA che li usano perdono l'accesso.",
       "confirmTitle": "Disconnettere gli altri dispositivi?",
       "description": "Esci da MediKeep ovunque tranne che in questo browser.",
       "title": "Altri dispositivi"

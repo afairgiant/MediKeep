@@ -194,6 +194,7 @@
     "sessions": {
       "button": "Andere apparaten afmelden",
       "confirmBody": "Alle andere browsers en apparaten die bij je account zijn aangemeld, worden afgemeld, en onthouden browsers vragen opnieuw om een code. Hier blijf je aangemeld.",
+      "confirmBodyMcp": "Uw MCP-tokens worden ook ingetrokken, zodat AI-agents die ze gebruiken geen toegang meer hebben.",
       "confirmTitle": "Andere apparaten afmelden?",
       "description": "Overal afmelden bij MediKeep behalve in deze browser.",
       "title": "Andere apparaten"

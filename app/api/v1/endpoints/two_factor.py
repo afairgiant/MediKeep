@@ -290,13 +290,19 @@ def _reserve_settings_check(request: Request, user: User) -> None:
 
 
 def _reject_reauth(
-    request: Request, user: User, what: str, *, message: str, error_code: str
+    request: Request,
+    user: User,
+    what: str,
+    *,
+    message: str,
+    error_code: str,
+    purpose: str,
 ) -> BusinessLogicException:
     log_security_event(
         logger,
         "two_factor_reauth_failed",
         request,
-        f"Incorrect {what} on two-factor settings for: {user.username}",
+        f"Incorrect {what} on {purpose} for: {user.username}",
         user_id=user.id,
         username=user.username,
     )
@@ -309,14 +315,19 @@ def _reject_reauth(
     )
 
 
-def _reauthenticate(
+def reauthenticate(
     request: Request,
     db: Session,
     user: User,
     password: str,
     code: Optional[str] = None,
+    *,
+    purpose: str = "two-factor settings",
 ) -> None:
-    """Check the password, and the code when given; failures count toward a limit."""
+    """Check the password, and the code when given; failures count toward a limit.
+
+    purpose names what the check guards, in the security log.
+    """
     _reserve_settings_check(request, user)
     with settings_check_limiter.failure_slot(
         user.id, counted=(BusinessLogicException,)
@@ -328,6 +339,7 @@ def _reauthenticate(
                 "password",
                 message="Current password is incorrect",
                 error_code=AuthErrorCode.CURRENT_PASSWORD_INCORRECT,
+                purpose=purpose,
             )
         if code is None:
             return
@@ -336,7 +348,12 @@ def _reauthenticate(
         except CodeRejected as e:
             message, error_code = _code_refusal(e)
             raise _reject_reauth(
-                request, user, "code", message=message, error_code=error_code
+                request,
+                user,
+                "code",
+                message=message,
+                error_code=error_code,
+                purpose=purpose,
             ) from e
 
 
@@ -382,7 +399,7 @@ def start_totp_setup(
 ):
     """Create a pending authenticator secret; nothing changes at sign-in until confirmed."""
     _require_can_enroll(request, db, current_user)
-    _reauthenticate(request, db, current_user, body.current_password)
+    reauthenticate(request, db, current_user, body.current_password)
 
     secret, uri = two_factor_service.start_enrollment(db, current_user)
     log_security_event(
@@ -459,7 +476,7 @@ def disable_two_factor(
 ):
     """Turn off two-factor. Signs out every other session; this one continues."""
     _require_enabled(request, db, current_user)
-    _reauthenticate(request, db, current_user, body.current_password, body.code)
+    reauthenticate(request, db, current_user, body.current_password, body.code)
 
     two_factor_service.remove_all(db, current_user)
     response = JSONResponse(content={"message": "Two-factor authentication turned off"})
@@ -487,7 +504,7 @@ def regenerate_backup_codes(
 ):
     """Replace every backup code; the old ones stop working."""
     _require_enabled(request, db, current_user)
-    _reauthenticate(request, db, current_user, body.current_password, body.code)
+    reauthenticate(request, db, current_user, body.current_password, body.code)
 
     codes = two_factor_service.regenerate_backup_codes(db, current_user)
     record_account_change(

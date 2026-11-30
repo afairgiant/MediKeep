@@ -194,6 +194,7 @@
     "sessions": {
       "button": "退出其他设备",
       "confirmBody": "所有其他已登录您账户的浏览器和设备都将退出登录，已记住的浏览器将再次要求输入验证码。您在此处仍保持登录。",
+      "confirmBodyMcp": "您的 MCP 令牌也会被撤销，使用这些令牌的 AI 代理将失去访问权限。",
       "confirmTitle": "退出其他设备？",
       "description": "在除此浏览器以外的所有地方退出 MediKeep。",
       "title": "其他设备"

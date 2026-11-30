@@ -194,6 +194,7 @@
     "sessions": {
       "button": "Logga ut andra enheter",
       "confirmBody": "Alla andra webbläsare och enheter som är inloggade på ditt konto loggas ut, och ihågkomna webbläsare ber om en kod igen. Här förblir du inloggad.",
+      "confirmBodyMcp": "Dina MCP-tokens återkallas också, så AI-agenter som använder dem förlorar åtkomsten.",
       "confirmTitle": "Logga ut andra enheter?",
       "description": "Logga ut från MediKeep överallt utom i den här webbläsaren.",
       "title": "Andra enheter"

@@ -1,3 +1,4 @@
+import time
 from datetime import timedelta
 from typing import Any, Optional
 
@@ -44,17 +45,25 @@ def _session_timing(db: Session, user: User) -> tuple[int, int]:
     return session_timeout_minutes, jwt_lifetime
 
 
-def _issue_access_token(user: User, lifetime_minutes: int) -> str:
+def _issue_access_token(
+    user: User, lifetime_minutes: int, *, signed_in: bool = False
+) -> str:
+    """A session token. signed_in stamps auth_time: the user just proved who they are.
+
+    iat cannot serve, because a reissued session gets a fresh one without a sign-in.
+    """
+    data = {
+        "sub": user.username,
+        "role": user.role if user.role in _TOKEN_ROLES else "user",
+        "user_id": user.id,
+        "full_name": user.full_name or user.username,
+        "typ": ACCESS_TOKEN_TYPE,
+        "sv": user.session_version,
+    }
+    if signed_in:
+        data["auth_time"] = int(time.time())
     return create_access_token(
-        data={
-            "sub": user.username,
-            "role": user.role if user.role in _TOKEN_ROLES else "user",
-            "user_id": user.id,
-            "full_name": user.full_name or user.username,
-            "typ": ACCESS_TOKEN_TYPE,
-            "sv": user.session_version,
-        },
-        expires_delta=timedelta(minutes=lifetime_minutes),
+        data=data, expires_delta=timedelta(minutes=lifetime_minutes)
     )
 
 
@@ -310,7 +319,7 @@ def complete_login(
         )
 
     session_timeout_minutes, jwt_lifetime = _session_timing(db, user)
-    access_token = _issue_access_token(user, jwt_lifetime)
+    access_token = _issue_access_token(user, jwt_lifetime, signed_in=True)
 
     log_endpoint_access(
         logger,

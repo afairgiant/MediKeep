@@ -194,6 +194,7 @@
     "sessions": {
       "button": "Sign out other devices",
       "confirmBody": "Every other browser and device signed in to your account will be signed out, and remembered browsers will ask for a code again. You stay signed in here.",
+      "confirmBodyMcp": "Your MCP tokens are revoked too, so AI agents using them lose access.",
       "confirmTitle": "Sign out other devices?",
       "description": "Sign out of MediKeep everywhere except this browser.",
       "title": "Other devices"

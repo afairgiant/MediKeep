@@ -225,6 +225,18 @@
       "description": "从新设备访问您的账户时",
       "name": "新设备登录"
     },
+    "mcp_access_reset": {
+      "description": "当服务器撤销您的 MCP 令牌并重置您的 MCP 访问时",
+      "name": "MCP 访问已重置"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "当管理员关闭您的 MCP 访问或撤销您的 MCP 令牌时",
+      "name": "MCP 访问已撤销"
+    },
+    "mcp_token_created": {
+      "description": "当为您的账户创建 MCP 令牌时",
+      "name": "已创建 MCP 令牌"
+    },
     "medication_reminder_due": {
       "description": "当到了服用预定药物的时间时",
       "name": "用药提醒"

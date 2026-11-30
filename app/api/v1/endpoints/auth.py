@@ -28,6 +28,7 @@ from app.core.logging.helpers import (
 from app.core.utils.cookie_auth import clear_auth_cookie
 from app.core.utils.security import verify_password
 from app.crud.user import user
+from app.mcp.revocation import RevokeReason, revoke_all_for_user
 from app.events.security_events import PasswordChangedEvent
 from app.models.activity_log import ActionType, EntityType
 from app.models.models import User as DBUser
@@ -384,6 +385,8 @@ def logout(
 class ChangePasswordRequest(BaseModel):
     currentPassword: str
     newPassword: str
+    # Also revoke the user's MCP tokens; on unless the user unticks it
+    revokeMcpTokens: bool = True
 
 
 @router.post("/change-password")
@@ -452,6 +455,9 @@ async def change_password(
             error_code=AuthErrorCode.PASSWORD_COMPLEXITY,
         )
 
+    if password_data.revokeMcpTokens:
+        # Committed with the password change below
+        revoke_all_for_user(db, current_user.id, RevokeReason.PASSWORD_CHANGED)
     # Also clears must_change_password and ends every session, including this one
     user.update_password_by_user(
         db, user_obj=current_user, new_password=password_data.newPassword

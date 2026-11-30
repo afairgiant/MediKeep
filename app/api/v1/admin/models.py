@@ -58,6 +58,7 @@ from app.crud.injury import injury
 from app.crud.injury_type import injury_type
 from app.crud.medical_equipment import medical_equipment
 from app.crud.symptom import symptom_occurrence, symptom_parent
+from app.mcp.revocation import RevokeReason, revoke_all_for_user
 from app.models.activity_log import ActionType, EntityType
 from app.models.enums import get_all_donation_types
 from app.models.labs import LabTestComponent
@@ -2303,6 +2304,8 @@ def admin_reset_password(
         promoting_to_hybrid = target_user.auth_method == "sso"
         if promoting_to_hybrid:
             target_user.auth_method = "hybrid"
+        # Committed with the password; otherwise the user's agents would keep access
+        revoke_all_for_user(db, target_user.id, RevokeReason.ADMIN_PASSWORD_RESET)
 
         updated_user = user.update_password(
             db, user_id=user_id, new_password=password_data.new_password

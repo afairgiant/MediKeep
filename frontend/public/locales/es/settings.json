@@ -194,6 +194,7 @@
     "sessions": {
       "button": "Cerrar sesión en otros dispositivos",
       "confirmBody": "Se cerrará la sesión en todos los demás navegadores y dispositivos conectados a su cuenta, y los navegadores recordados volverán a pedir un código. Usted seguirá conectado aquí.",
+      "confirmBodyMcp": "Sus tokens MCP también se revocan, por lo que los agentes de IA que los usan pierden el acceso.",
       "confirmTitle": "¿Cerrar sesión en otros dispositivos?",
       "description": "Cerrar sesión en MediKeep en todas partes excepto en este navegador.",
       "title": "Otros dispositivos"

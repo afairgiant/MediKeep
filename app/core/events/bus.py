@@ -152,6 +152,11 @@ def _spawn_publish(event: DomainEvent) -> None:
     task.add_done_callback(_background_publishes.discard)
 
 
+def publish_in_background(event: DomainEvent) -> None:
+    """Publish from async code on the app's event loop without waiting for the handlers."""
+    _spawn_publish(event)
+
+
 def publish_from_thread(event: DomainEvent) -> None:
     """Publish from a sync endpoint without waiting for the handlers; never raises.
 
