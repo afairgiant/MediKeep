@@ -187,6 +187,21 @@ class TestWithoutBackupHistory:
 
         assert "backup_records_archive" in _without_backup_history(toc, HISTORY)
 
+    def test_keeps_objects_owned_by_a_role_with_a_history_name(self):
+        toc = "218; 1259 16392 TABLE public patients backup_records\n"
+
+        assert _without_backup_history(toc, HISTORY) == toc
+
+    def test_skips_a_history_entry_with_no_owner(self):
+        toc = (
+            "215; 1259 16385 TABLE public backup_records \n"
+            "218; 1259 16392 TABLE public patients \n"
+        )
+
+        assert _without_backup_history(toc, HISTORY) == (
+            "218; 1259 16392 TABLE public patients \n"
+        )
+
 
 class TestRestoreList:
     def test_skips_backup_history_and_the_archives_indexes_on_it(

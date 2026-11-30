@@ -296,14 +296,21 @@ def _without_backup_history(
 ) -> str:
     """A table of contents minus every entry naming a skipped relation or public index."""
     # The list prints names unquoted, so an index name can hold spaces.
-    index_entries = tuple(f" INDEX public {name} " for name in indexes)
-    kept = (
-        line
-        for line in toc.splitlines()
-        if relations.isdisjoint(line.split())
-        and not any(entry in line for entry in index_entries)
-    )
+    skipped_indexes = {f"INDEX public {name}" for name in indexes}
+
+    def _skipped(line: str) -> bool:
+        identity = _toc_identity(line)
+        return identity in skipped_indexes or not relations.isdisjoint(identity.split())
+
+    kept = (line for line in toc.splitlines() if not _skipped(line))
     return "\n".join(kept) + "\n"
+
+
+def _toc_identity(line: str) -> str:
+    """A TOC entry's type, schema and name, without its IDs or owner; '' for other lines."""
+    # The owner is the last field and may be empty, which leaves a trailing space.
+    parts = line.rpartition(" ")[0].split(" ", 3)
+    return parts[3] if len(parts) == 4 else ""
 
 
 def _unquote_identifier(name: str) -> str:
