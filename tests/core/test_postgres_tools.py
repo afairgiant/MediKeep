@@ -10,6 +10,7 @@ from app.core.database.postgres_tools import (
     archive_version_error,
     get_server_major,
     installed_client_majors,
+    missing_client_error,
     pg_dump_binary,
     pg_restore_binary,
     psql_binary,
@@ -137,6 +138,31 @@ class TestPgRestoreBinary:
 
         assert pg_restore_binary() == str(root / "18" / "bin" / "pg_restore")
 
+    @pytest.mark.parametrize(
+        ("version_num", "major"), [("150008", 15), ("160004", 16), ("140012", 15)]
+    )
+    def test_with_a_session_picks_the_servers_client(
+        self, bin_root, version_num, major
+    ):
+        root = bin_root([15, 16, 17, 18])
+
+        assert pg_restore_binary(_session(version_num=version_num)) == str(
+            root / str(major) / "bin" / "pg_restore"
+        )
+
+    def test_with_a_session_and_no_bundled_client_uses_path(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.setattr(postgres_tools, "PG_BIN_ROOT", tmp_path / "nope")
+
+        assert pg_restore_binary(_session()) == "pg_restore"
+
+    def test_server_newer_than_every_client_raises(self, bin_root):
+        bin_root([15, 16, 17, 18])
+
+        with pytest.raises(PostgresClientError, match="pg_restore client"):
+            pg_restore_binary(_session(version_num="190001"))
+
     def test_no_bundled_client_uses_path(self, tmp_path, monkeypatch):
         monkeypatch.setattr(postgres_tools, "PG_BIN_ROOT", tmp_path / "nope")
 
@@ -163,6 +189,22 @@ class TestArchiveVersionError:
     @pytest.mark.parametrize("stderr", ["could not open input file", "", None])
     def test_other_failures_are_not_version_errors(self, stderr):
         assert archive_version_error(stderr) is None
+
+    def test_for_a_servers_client_names_the_server(self, bin_root):
+        bin_root([15, 18])
+
+        error = str(archive_version_error(self.STDERR, server_major=15))
+
+        assert "PostgreSQL 15 server" in error
+        assert "Upgrade MediKeep" not in error
+
+
+def test_missing_client_error_names_the_tool():
+    error = missing_client_error("pg_dump")
+
+    assert isinstance(error, PostgresClientError)
+    assert "pg_dump was not found" in str(error)
+    assert "PATH" in str(error)
 
 
 class TestRedactClientOutput:

@@ -1,7 +1,8 @@
 """Resolve the PostgreSQL client binaries used by backup and restore.
 
-pg_dump refuses to dump a server newer than itself, so the container bundles one
-client per supported major and callers pick the matching one at runtime.
+pg_dump refuses to dump a server newer than itself, and a newer pg_restore sends
+settings an older server rejects, so the container bundles one client per supported
+major and callers that connect pick the matching one at runtime.
 """
 
 import re
@@ -84,8 +85,8 @@ def _client_path(tool: str, major: int) -> str:
     return str(PG_BIN_ROOT / str(major) / "bin" / tool)
 
 
-def pg_dump_binary(db: Session) -> str:
-    """pg_dump for the connected server, or the bare name when none is bundled.
+def _server_client(tool: str, db: Session) -> str:
+    """The bundled tool for the connected server, or the bare name when none is bundled.
 
     Raises:
         PostgresClientError: every bundled client is older than the server.
@@ -93,14 +94,14 @@ def pg_dump_binary(db: Session) -> str:
     server_major = get_server_major(db)
     installed = installed_client_majors()
     if server_major is None or not installed:
-        return "pg_dump"
+        return tool
 
-    # Lowest client at or above the server keeps the dump loadable by that server
+    # Lowest client at or above the server: newer ones send settings older servers reject.
     candidates = [major for major in installed if major >= server_major]
     if not candidates:
         listed = ", ".join(str(major) for major in installed)
         raise PostgresClientError(
-            f"PostgreSQL {server_major} is newer than any bundled pg_dump client "
+            f"PostgreSQL {server_major} is newer than any bundled {tool} client "
             f"(available: {listed}). Upgrade MediKeep to a build that includes a "
             f"PostgreSQL {server_major} client, or run a server this build supports."
         )
@@ -109,7 +110,7 @@ def pg_dump_binary(db: Session) -> str:
     exact = chosen == server_major
     log = logger.info if exact else logger.warning
     log(
-        "Resolved pg_dump client" if exact else "No exact pg_dump client for server",
+        f"Resolved {tool} client" if exact else f"No exact {tool} client for server",
         extra={
             LogFields.CATEGORY: "app",
             LogFields.EVENT: "postgres_client_resolved",
@@ -117,7 +118,12 @@ def pg_dump_binary(db: Session) -> str:
             "client_major": chosen,
         },
     )
-    return _client_path("pg_dump", chosen)
+    return _client_path(tool, chosen)
+
+
+def pg_dump_binary(db: Session) -> str:
+    """pg_dump for the connected server, as _server_client."""
+    return _server_client("pg_dump", db)
 
 
 def _newest_client(tool: str) -> str:
@@ -130,9 +136,23 @@ def psql_binary() -> str:
     return _newest_client("psql")
 
 
-def pg_restore_binary() -> str:
-    """Newest bundled pg_restore, which reads archives from every supported server."""
-    return _newest_client("pg_restore")
+def pg_restore_binary(db: Optional[Session] = None) -> str:
+    """pg_restore for db's server when given, as _server_client, for runs that connect.
+
+    Without db, the newest bundled one, which reads archives from every supported
+    server but may send settings an older server rejects.
+    """
+    if db is None:
+        return _newest_client("pg_restore")
+    return _server_client("pg_restore", db)
+
+
+def missing_client_error(tool: str) -> PostgresClientError:
+    """The error for a client tool that is not installed or not on PATH."""
+    return PostgresClientError(
+        f"The PostgreSQL client tool {tool} was not found. Install the PostgreSQL "
+        f"client tools and put them on PATH."
+    )
 
 
 def redact_client_output(output: Optional[str]) -> str:
@@ -149,10 +169,21 @@ def redact_client_output(output: Optional[str]) -> str:
     return "\n".join(kept).strip()
 
 
-def archive_version_error(stderr: str) -> Optional[PostgresClientError]:
-    """The named-version error when pg_restore rejected an archive as too new, else None."""
+def archive_version_error(
+    stderr: str, server_major: Optional[int] = None
+) -> Optional[PostgresClientError]:
+    """The named-version error when pg_restore rejected an archive as too new, else None.
+
+    Pass server_major when the rejecting pg_restore was the one chosen for that server.
+    """
     if "unsupported version" not in (stderr or ""):
         return None
+    if server_major is not None:
+        return PostgresClientError(
+            f"This backup was written by a newer pg_dump than the pg_restore for this "
+            f"PostgreSQL {server_major} server can read. Restore it onto a server at "
+            f"least as new as the one it was taken from."
+        )
     installed = installed_client_majors()
     client = f"PostgreSQL {installed[-1]}" if installed else "the installed PostgreSQL"
     return PostgresClientError(

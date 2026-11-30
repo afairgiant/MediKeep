@@ -18,7 +18,11 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.database.postgres_tools import PostgresClientError, pg_dump_binary
+from app.core.database.postgres_tools import (
+    PostgresClientError,
+    missing_client_error,
+    pg_dump_binary,
+)
 from app.core.events import get_event_bus
 from app.core.logging.config import get_logger
 from app.core.utils.security import SecurityValidator
@@ -259,6 +263,8 @@ class BackupService:
         except subprocess.TimeoutExpired:
             logger.error("pg_dump timed out after 30 minutes")
             raise Exception("Database dump timed out")
+        except FileNotFoundError as e:
+            raise missing_client_error("pg_dump") from e
 
     async def _record_failed_backup(
         self,

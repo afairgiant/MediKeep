@@ -40,6 +40,8 @@ from app.core.database.database import engine
 from app.core.database.postgres_tools import (
     PostgresClientError,
     archive_version_error,
+    get_server_major,
+    missing_client_error,
     pg_restore_binary,
     psql_binary,
     redact_client_output,
@@ -240,17 +242,23 @@ def _restore_refusal(record: Any, path: Path) -> Optional[str]:
 
 
 def _run_pg_restore(
-    args: List[str], timeout: int, env: Optional[Dict[str, str]] = None
+    args: List[str],
+    timeout: int,
+    env: Optional[Dict[str, str]] = None,
+    binary: Optional[str] = None,
 ) -> str:
     """Run pg_restore with args and return its stdout.
 
+    binary defaults to the newest bundled pg_restore.
+
     Raises:
-        PostgresClientError: the archive was written by a newer pg_dump.
+        PostgresClientError: pg_restore is missing, or the archive was written by a
+            newer pg_dump.
         Exception: pg_restore failed or timed out.
     """
     try:
         result = subprocess.run(
-            [pg_restore_binary(), *args],
+            [binary or pg_restore_binary(), *args],
             env=env,
             check=True,
             stderr=subprocess.PIPE,
@@ -273,10 +281,73 @@ def _run_pg_restore(
     except subprocess.TimeoutExpired:
         logger.error("pg_restore timed out")
         raise Exception("pg_restore timed out")
+    except FileNotFoundError as e:
+        raise missing_client_error("pg_restore") from e
     output = redact_client_output(result.stderr)
     if output:
         logger.info(f"pg_restore messages: {output}")
     return result.stdout
+
+
+def _probe_restore_session(
+    binary: str,
+    connection_args: List[str],
+    dump: Path,
+    env: Dict[str, str],
+    server_major: Optional[int],
+) -> None:
+    """Connect pg_restore to the server and set up its session, restoring nothing.
+
+    Raises:
+        PostgresClientError: pg_restore is missing, cannot read the archive, or the
+            server rejected a setting it sends.
+        Exception: pg_restore could not connect or timed out.
+    """
+    with _use_list(";\n") as nothing_selected:
+        try:
+            subprocess.run(
+                [
+                    binary,
+                    *connection_args,
+                    "--single-transaction",
+                    "--exit-on-error",
+                    *nothing_selected,
+                    str(dump),
+                ],
+                env=env,
+                check=True,
+                stderr=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                encoding="utf-8",
+                errors="replace",
+                timeout=60,
+            )
+        except FileNotFoundError as e:
+            raise missing_client_error("pg_restore") from e
+        except subprocess.TimeoutExpired as e:
+            logger.error("pg_restore connection check timed out")
+            raise Exception(
+                "Database restore aborted before any changes: "
+                "pg_restore connection check timed out"
+            ) from e
+        except subprocess.CalledProcessError as e:
+            version_error = archive_version_error(e.stderr, server_major)
+            if version_error is not None:
+                raise version_error from e
+            # Nothing was selected, so the output holds settings and names, never rows.
+            output = (e.stderr or "").strip()
+            logger.error(f"pg_restore connection check failed: {output}")
+            if "could not execute query" in output:
+                server = f"PostgreSQL {server_major} " if server_major else ""
+                raise PostgresClientError(
+                    f"The {server}database server rejected a setting this pg_restore "
+                    f"sends, so nothing was changed. Use a pg_restore from the same "
+                    f"PostgreSQL major version as the server."
+                ) from e
+            raise Exception(
+                "Database restore aborted before any changes: pg_restore could not "
+                "connect to the database"
+            ) from e
 
 
 def _archive_toc(path: Path) -> str:
@@ -933,13 +1004,23 @@ class RestoreService:
             )
 
             # Dropping tables is irreversible, so prove the login and the archive first
-            await self._check_psql_connection(conn_params)
+            binary = None
             if not _is_custom_dump(backup_path):
                 restore_list = None
+                await self._check_psql_connection(conn_params)
             else:
+                binary = pg_restore_binary(self.db)
                 await _run_to_completion(_verify_dump_archive, backup_path)
                 if restore_list is None:
                     restore_list = await _run_to_completion(_restore_list, backup_path)
+                await _run_to_completion(
+                    _probe_restore_session,
+                    binary,
+                    self._connection_flags(conn_params),
+                    backup_path,
+                    self._psql_env(conn_params),
+                    get_server_major(self.db),
+                )
 
             # Step 1: Drop existing tables to allow restore to recreate them
             self._debug_print("RESTORE DEBUG: Step 1 - Dropping tables with CASCADE...")
@@ -947,9 +1028,9 @@ class RestoreService:
             self._data_changed = True
             await self._drop_all_tables()
 
-            if restore_list is not None:
+            if binary is not None:
                 await self._restore_with_pg_restore(
-                    backup_path, conn_params, restore_list
+                    backup_path, conn_params, restore_list, binary
                 )
             else:
                 await self._restore_with_native_psql(backup_path, conn_params)
@@ -1115,6 +1196,8 @@ class RestoreService:
             raise Exception(
                 f"Database restore aborted before any changes: {error_details}"
             )
+        except FileNotFoundError as e:
+            raise missing_client_error("psql") from e
         except subprocess.TimeoutExpired:
             logger.error("psql connection check timed out")
             raise Exception(
@@ -1169,9 +1252,15 @@ class RestoreService:
                 error_details += f". Standard output: {e.stdout}"
             logger.error(error_details)
             raise Exception(f"Database restore failed: {error_details}")
+        except FileNotFoundError as e:
+            raise missing_client_error("psql") from e
 
     async def _restore_with_pg_restore(
-        self, backup_path: Path, conn_params: Dict[str, str], restore_list: str
+        self,
+        backup_path: Path,
+        conn_params: Dict[str, str],
+        restore_list: str,
+        binary: str,
     ) -> None:
         """Load the entries in restore_list, a --use-list file body, in one transaction."""
         with _use_list(restore_list) as selection:
@@ -1187,7 +1276,7 @@ class RestoreService:
 
             logger.debug("Executing pg_restore command")
             await _run_to_completion(
-                _run_pg_restore, args, 3600, self._psql_env(conn_params)
+                _run_pg_restore, args, 3600, self._psql_env(conn_params), binary
             )
 
     async def _restore_files(self, backup_path: Path) -> Dict[str, Any]:

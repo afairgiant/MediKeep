@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from app.core.database.postgres_tools import PostgresClientError
 from app.services.restore_service import RestoreService
 
 PSQL_18 = "/usr/lib/postgresql/18/bin/psql"
@@ -31,6 +32,11 @@ class TestNativePsqlRestore:
         mock_run = await run_restore(return_value=completed_process())
 
         assert mock_run.call_args.args[0][0] == PSQL_18
+
+    @pytest.mark.asyncio
+    async def test_missing_psql_says_so(self, run_restore):
+        with pytest.raises(PostgresClientError, match="psql was not found"):
+            await run_restore(side_effect=FileNotFoundError("psql"))
 
     @pytest.mark.asyncio
     async def test_preserves_transaction_safety_flags(

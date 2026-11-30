@@ -54,6 +54,11 @@ class TestNativeDatabaseDump:
         assert conn_params["database"] in cmd
 
     @pytest.mark.asyncio
+    async def test_missing_pg_dump_says_so(self, run_dump):
+        with pytest.raises(PostgresClientError, match="pg_dump was not found"):
+            await run_dump(side_effect=FileNotFoundError("pg_dump"))
+
+    @pytest.mark.asyncio
     async def test_writes_a_custom_format_archive(self, run_dump, completed_process):
         mock_run = await run_dump(return_value=completed_process())
 
