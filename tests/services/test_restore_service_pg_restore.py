@@ -17,11 +17,13 @@ from app.services.restore_service import (
     RestoreRefusedError,
     RestoreService,
     _check_backup_readable,
+    _probe_restore_session,
     _restore_list,
     _without_backup_history,
 )
 
 PG_RESTORE_18 = "/usr/lib/postgresql/18/bin/pg_restore"
+PG_RESTORE_15 = "/usr/lib/postgresql/15/bin/pg_restore"
 TOO_NEW = "pg_restore: error: unsupported version (1.17) in file header"
 TOC = """;
 ; Archive created at 2026-11-27 10:00:00 UTC
@@ -68,8 +70,10 @@ def _zip(path: Path, members: dict) -> Path:
 
 @pytest.fixture(autouse=True)
 def resolved_binaries():
+    # The server's client connects; the newest only reads archives.
     with patch(
-        "app.services.restore_service.pg_restore_binary", return_value=PG_RESTORE_18
+        "app.services.restore_service.pg_restore_binary",
+        side_effect=lambda db=None: PG_RESTORE_18 if db is None else PG_RESTORE_15,
     ), patch(
         "app.core.database.postgres_tools.installed_client_majors", return_value=[18]
     ):
@@ -99,13 +103,15 @@ class TestPgRestoreCommand:
     def run_restore(self, service, dump_file, conn_params):
         async def _run(**run_kwargs):
             with patch("subprocess.run", **run_kwargs) as mock_run:
-                await service._restore_with_pg_restore(dump_file, conn_params, TOC)
+                await service._restore_with_pg_restore(
+                    dump_file, conn_params, TOC, PG_RESTORE_15
+                )
                 return mock_run
 
         return _run
 
     @pytest.mark.asyncio
-    async def test_restores_in_one_transaction_with_resolved_binary(
+    async def test_restores_in_one_transaction_with_the_given_binary(
         self, run_restore, completed_process, dump_file
     ):
         lists = []
@@ -117,7 +123,7 @@ class TestPgRestoreCommand:
         mock_run = await run_restore(side_effect=_run)
 
         cmd = mock_run.call_args.args[0]
-        assert cmd[0] == PG_RESTORE_18
+        assert cmd[0] == PG_RESTORE_15
         for flag in (
             "--single-transaction",
             "--exit-on-error",
@@ -166,6 +172,63 @@ class TestPgRestoreCommand:
 
         with pytest.raises(PostgresClientError, match="PostgreSQL 18"):
             await run_restore(side_effect=error)
+
+
+class TestProbeRestoreSession:
+    def _probe(self, dump_file, server_major=15):
+        _probe_restore_session(
+            PG_RESTORE_15,
+            ["--host", "db"],
+            dump_file,
+            {"PGPASSWORD": "pw"},
+            server_major,
+        )
+
+    def test_connects_in_one_transaction_with_nothing_selected(
+        self, dump_file, completed_process
+    ):
+        lists = []
+
+        def _run(cmd, **kwargs):
+            lists.append(Path(cmd[cmd.index("--use-list") + 1]).read_text())
+            return completed_process()
+
+        with patch("subprocess.run", side_effect=_run) as mock_run:
+            self._probe(dump_file)
+
+        cmd = mock_run.call_args.args[0]
+        assert cmd[:3] == [PG_RESTORE_15, "--host", "db"]
+        assert "--single-transaction" in cmd and "--exit-on-error" in cmd
+        assert cmd[-1] == str(dump_file)
+        assert not _toc_lines(lists[0])
+        assert mock_run.call_args.kwargs["env"] == {"PGPASSWORD": "pw"}
+
+    def test_archive_too_new_for_the_server_names_the_server(self, dump_file):
+        error = subprocess.CalledProcessError(1, ["pg_restore"], stderr=TOO_NEW)
+
+        with patch("subprocess.run", side_effect=error):
+            with pytest.raises(PostgresClientError, match="PostgreSQL 15 server"):
+                self._probe(dump_file)
+
+    def test_rejected_setting_names_the_server(self, dump_file):
+        error = subprocess.CalledProcessError(
+            1,
+            ["pg_restore"],
+            stderr="pg_restore: error: could not execute query: ERROR:  bad setting",
+        )
+
+        with patch("subprocess.run", side_effect=error):
+            with pytest.raises(PostgresClientError, match="PostgreSQL 15 database"):
+                self._probe(dump_file)
+
+    def test_missing_client_says_so(self, dump_file):
+        with patch("subprocess.run", side_effect=FileNotFoundError("pg_restore")):
+            with pytest.raises(PostgresClientError, match="pg_restore was not found"):
+                self._probe(dump_file)
+
+
+def _toc_lines(body: str) -> list:
+    return [line for line in body.splitlines() if line and not line.startswith(";")]
 
 
 class TestWithoutBackupHistory:
@@ -312,15 +375,55 @@ class TestDatabaseRestoreDispatch:
         with patch("subprocess.run", return_value=completed_process(TOC)) as mock_run:
             await service._restore_database(dump_file)
 
-        assert [c.args[0] for c in mock_run.call_args_list] == [
-            [PG_RESTORE_18, "--file", os.devnull, str(dump_file)],
-            [PG_RESTORE_18, "--list", str(dump_file)],
-        ]
+        verify, listing, probe = (c.args[0] for c in mock_run.call_args_list)
+        assert verify == [PG_RESTORE_18, "--file", os.devnull, str(dump_file)]
+        assert listing == [PG_RESTORE_18, "--list", str(dump_file)]
+        assert probe[0] == PG_RESTORE_15
+        assert probe[-1] == str(dump_file)
+        service._check_psql_connection.assert_not_awaited()
         service._drop_all_tables.assert_awaited_once()
         service._restore_with_pg_restore.assert_awaited_once()
         service._restore_with_native_psql.assert_not_awaited()
-        _, _, restore_list = service._restore_with_pg_restore.await_args.args
+        _, _, restore_list, binary = service._restore_with_pg_restore.await_args.args
         assert "TABLE DATA public patients" in restore_list
+        assert binary == PG_RESTORE_15
+
+    @pytest.mark.asyncio
+    async def test_setting_the_server_rejects_stops_before_dropping_tables(
+        self, service, dump_file, completed_process
+    ):
+        rejected = subprocess.CalledProcessError(
+            1,
+            ["pg_restore"],
+            stderr=(
+                "pg_restore: error: could not execute query: ERROR:  unrecognized "
+                'configuration parameter "transaction_timeout"\n'
+                "Command was: SET transaction_timeout = 0;"
+            ),
+        )
+        listed = completed_process(TOC)
+
+        with patch("subprocess.run", side_effect=[listed, listed, rejected]):
+            with pytest.raises(PostgresClientError, match="same PostgreSQL major"):
+                await service._restore_database(dump_file)
+
+        service._drop_all_tables.assert_not_awaited()
+        assert service._data_changed is False
+
+    @pytest.mark.asyncio
+    async def test_failed_connection_check_stops_before_dropping_tables(
+        self, service, dump_file, completed_process
+    ):
+        refused = subprocess.CalledProcessError(
+            1, ["pg_restore"], stderr="pg_restore: error: connection to server failed"
+        )
+        listed = completed_process(TOC)
+
+        with patch("subprocess.run", side_effect=[listed, listed, refused]):
+            with pytest.raises(Exception, match="aborted before any changes"):
+                await service._restore_database(dump_file)
+
+        service._drop_all_tables.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_archive_renamed_to_sql_still_goes_to_pg_restore(

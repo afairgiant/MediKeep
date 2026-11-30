@@ -268,7 +268,7 @@ class TestRestoreListIsBuiltOnce:
 
         listings = [c for c in mock_run.call_args_list if "--list" in c.args[0]]
         assert len(listings) == 1
-        _, _, restore_list = service._restore_with_pg_restore.await_args.args
+        _, _, restore_list, _ = service._restore_with_pg_restore.await_args.args
         assert restore_list == TOC
 
 
