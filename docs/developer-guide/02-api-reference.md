@@ -6302,6 +6302,21 @@ Base path: `/api/v1/frontend-logs`
 }
 ```
 
+### 14.4 Feature Flags
+
+`GET /features`
+
+- **Authentication**: Required
+- **Purpose**: Which optional, deployment-controlled features are on, so the UI can hide the
+  rest. Booleans only. `mcp` reflects `FEATURE_MCP_ENABLED`.
+- **Success Response** (200):
+
+```json
+{
+  "mcp": false
+}
+```
+
 ---
 
 ## 15. Admin Dashboard
@@ -7345,6 +7360,42 @@ recorded, so the entries stay bounded. Refusals that check no credential (passwo
 sign-in under `SSO_ONLY_MODE`, a failed SSO handshake with no account) go to the
 security log only. In the list and CSV export, a `login_failed` entry with no user
 shows as `Unknown user` instead of `System`.
+
+---
+
+### 15.11 MCP (Preview)
+
+The instance-wide switch for MCP (AI agent access through the Model Context Protocol). See
+[mcp-design.md](mcp-design.md).
+
+While `FEATURE_MCP_ENABLED` is off, every route below answers **404 before authentication**,
+so unauthenticated, non-admin and admin callers get the same response. With it on, they
+require an admin.
+
+The switch is stored in `system_settings` (`mcp_enabled`) but is not part of
+`/admin/settings`: it is neither listed there nor accepted by its `PATCH`.
+
+#### Get MCP Status
+
+`GET /admin/mcp`
+
+- **Success Response** (200):
+
+```json
+{
+  "instance_enabled": false
+}
+```
+
+#### Turn MCP On or Off
+
+`PUT /admin/mcp/instance`
+
+- **Body**: `{"enabled": true}`. A strict boolean; any other field is rejected.
+- **Purpose**: Turns MCP on or off for the whole instance, immediately and without a restart.
+  Off pauses MCP: `/mcp` answers 404. Logged as the security event `mcp_instance_toggled`.
+- **Success Response** (200): the new status, as for `GET /admin/mcp`.
+- **Errors**: `422` for an invalid body, `500` if it could not be saved.
 
 ---
 

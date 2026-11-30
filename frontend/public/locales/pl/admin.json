@@ -460,6 +460,18 @@
     "subtitle": "Stan systemu w czasie rzeczywistym i metryki wydajności",
     "title": "Monitor stanu systemu"
   },
+  "mcp": {
+    "instance": {
+      "description": "Gdy wyłączone, każde żądanie MCP jest odrzucane. Tokeny i ustawienia użytkowników są zachowywane i działają ponownie po ponownym włączeniu.",
+      "label": "Zezwalaj na MCP w tej instancji",
+      "turnedOff": "MCP wyłączone dla tej instancji",
+      "turnedOn": "MCP włączone dla tej instancji"
+    },
+    "loadFailed": "Nie udało się wczytać ustawień MCP",
+    "preview": "Wersja zapoznawcza",
+    "subtitle": "Dostęp do dokumentacji medycznej dla agentów AI przez Model Context Protocol",
+    "title": "MCP"
+  },
   "medicalSpecialty": {
     "description": "Opis",
     "name": "Nazwa"
@@ -667,6 +679,7 @@
     "items": {
       "analytics": "Analityka",
       "maintenance": "Konserwacja",
+      "mcp": "MCP",
       "trash": "Kosz"
     },
     "sections": {

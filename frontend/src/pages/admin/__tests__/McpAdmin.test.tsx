@@ -1,0 +1,93 @@
+import type { ReactNode } from 'react';
+import { vi } from 'vitest';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import render from '../../../test-utils/render';
+import McpAdmin from '../McpAdmin';
+
+const flags = vi.hoisted(() => ({ mcp: true }));
+const api = vi.hoisted(() => ({
+  getMcpAdminStatus: vi.fn(),
+  setMcpInstanceEnabled: vi.fn(),
+}));
+
+vi.mock('../../../components/admin/AdminLayout', () => ({
+  default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
+vi.mock('../../../hooks/useFeatureFlags', () => ({
+  useFeatureFlags: () => ({ flags, loading: false }),
+}));
+vi.mock('../../../services/api/mcpAdminApi', () => api);
+
+const SWITCH = 'Allow MCP on this instance';
+
+const LocationProbe = () => (
+  <div data-testid="location">{useLocation().pathname}</div>
+);
+
+const renderPage = () =>
+  render(
+    <MemoryRouter initialEntries={['/admin/mcp']}>
+      <Routes>
+        <Route path="/admin/mcp" element={<McpAdmin />} />
+        <Route path="*" element={<LocationProbe />} />
+      </Routes>
+    </MemoryRouter>,
+    { skipRouter: true }
+  );
+
+beforeEach(() => {
+  flags.mcp = true;
+  api.getMcpAdminStatus.mockReset();
+  api.setMcpInstanceEnabled.mockReset();
+});
+
+test('redirects to the admin dashboard when the feature flag is off', async () => {
+  flags.mcp = false;
+  renderPage();
+
+  expect(await screen.findByTestId('location')).toHaveTextContent(/^\/admin$/);
+  expect(api.getMcpAdminStatus).not.toHaveBeenCalled();
+});
+
+test('shows the instance switch as the server reports it', async () => {
+  api.getMcpAdminStatus.mockResolvedValue({ instance_enabled: true });
+  renderPage();
+
+  expect(await screen.findByLabelText(SWITCH)).toBeChecked();
+});
+
+test('turning the switch on saves it', async () => {
+  api.getMcpAdminStatus.mockResolvedValue({ instance_enabled: false });
+  api.setMcpInstanceEnabled.mockResolvedValue({ instance_enabled: true });
+  renderPage();
+
+  await userEvent.click(await screen.findByLabelText(SWITCH));
+
+  expect(api.setMcpInstanceEnabled).toHaveBeenCalledWith(true);
+  await waitFor(() => expect(screen.getByLabelText(SWITCH)).toBeChecked());
+});
+
+test('a failed save shows an error and leaves the switch as it was', async () => {
+  api.getMcpAdminStatus.mockResolvedValue({ instance_enabled: false });
+  api.setMcpInstanceEnabled.mockRejectedValue(new Error('Network down'));
+  renderPage();
+
+  await userEvent.click(await screen.findByLabelText(SWITCH));
+
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  expect(screen.getByLabelText(SWITCH)).not.toBeChecked();
+});
+
+test('a failed load offers a retry', async () => {
+  api.getMcpAdminStatus
+    .mockRejectedValueOnce(new Error('Network down'))
+    .mockResolvedValueOnce({ instance_enabled: true });
+  renderPage();
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+
+  expect(await screen.findByLabelText(SWITCH)).toBeChecked();
+  expect(api.getMcpAdminStatus).toHaveBeenCalledTimes(2);
+});

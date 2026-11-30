@@ -468,7 +468,26 @@ class Settings:  # App Info
     TWO_FACTOR_REMEMBER_DAYS: int = int(os.getenv("TWO_FACTOR_REMEMBER_DAYS", "30"))
     TRUSTED_DEVICE_COOKIE_NAME: str = "medapp_trusted_device"
 
-    # Snapshot of what the two calls above could not parse. An attribute rather
+    # MCP (Model Context Protocol) server - see docs/developer-guide/mcp-design.md.
+    # FEATURE_MCP_ENABLED is the limited-rollout preview flag: off, the feature does
+    # not exist (every MCP route answers 404) and startup turns the instance switch
+    # off. Parsed strictly like the auth flags: a misread value must not open it.
+    FEATURE_MCP_ENABLED: bool = _strict_bool("FEATURE_MCP_ENABLED")
+    # Allows MCP over plain HTTP from non-loopback clients. Off by default: bearer
+    # tokens and medical records must not cross a network unencrypted.
+    MCP_ALLOW_INSECURE_HTTP: bool = _strict_bool("MCP_ALLOW_INSECURE_HTTP")
+    # Host header values accepted on /mcp (DNS-rebinding protection), compared
+    # without the port. Behind a reverse proxy, add the public hostname.
+    MCP_ALLOWED_HOSTS: list = [
+        h.strip().lower()
+        for h in os.getenv("MCP_ALLOWED_HOSTS", "localhost,127.0.0.1,::1").split(",")
+        if h.strip()
+    ]
+    # Instance switch, set by an admin on Admin > Tools > MCP. Persisted in
+    # system_settings and loaded at startup; deliberately never read from the env.
+    MCP_INSTANCE_ENABLED: bool = False
+
+    # Snapshot of what the strictly parsed flags above could not parse. An attribute rather
     # than a module global so it is patchable like every other setting, and read
     # after them so the class body has finished populating it.
     AUTH_FLAG_PARSE_ERRORS: dict = dict(_AUTH_FLAG_PARSE_ERRORS)

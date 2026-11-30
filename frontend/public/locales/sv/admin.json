@@ -456,6 +456,18 @@
     "subtitle": "Systemstatus och prestandamått i realtid",
     "title": "Systemhälsoövervakning"
   },
+  "mcp": {
+    "instance": {
+      "description": "När den är avstängd avvisas alla MCP-förfrågningar. Token och användarinställningar behålls och fungerar igen när den slås på igen.",
+      "label": "Tillåt MCP på den här instansen",
+      "turnedOff": "MCP inaktiverat för den här instansen",
+      "turnedOn": "MCP aktiverat för den här instansen"
+    },
+    "loadFailed": "Det gick inte att läsa in MCP-inställningarna",
+    "preview": "Förhandsversion",
+    "subtitle": "Åtkomst till journaler för AI-agenter via Model Context Protocol",
+    "title": "MCP"
+  },
   "medicalSpecialty": {
     "description": "Beskrivning",
     "name": "Namn"
@@ -663,6 +675,7 @@
     "items": {
       "analytics": "Analys",
       "maintenance": "Underhåll",
+      "mcp": "MCP",
       "trash": "Papperskorg"
     },
     "sections": {

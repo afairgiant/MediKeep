@@ -456,6 +456,18 @@
     "subtitle": "Estado del sistema en tiempo real y métricas de rendimiento",
     "title": "Monitor de estado del sistema"
   },
+  "mcp": {
+    "instance": {
+      "description": "Si está desactivado, se rechaza toda solicitud MCP. Los tokens y la configuración de los usuarios se conservan y vuelven a funcionar al activarlo de nuevo.",
+      "label": "Permitir MCP en esta instancia",
+      "turnedOff": "MCP desactivado para esta instancia",
+      "turnedOn": "MCP activado para esta instancia"
+    },
+    "loadFailed": "No se pudo cargar la configuración de MCP",
+    "preview": "Vista previa",
+    "subtitle": "Acceso a los registros médicos para agentes de IA, mediante el Model Context Protocol",
+    "title": "MCP"
+  },
   "medicalSpecialty": {
     "description": "Descripción",
     "name": "Nombre"
@@ -663,6 +675,7 @@
     "items": {
       "analytics": "Analíticas",
       "maintenance": "Mantenimiento",
+      "mcp": "MCP",
       "trash": "Papelera"
     },
     "sections": {

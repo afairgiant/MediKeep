@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1 import admin
+from app.api.v1.admin import mcp as admin_mcp
 from app.api.v1.endpoints import (
     allergy,
     auth,
@@ -13,6 +14,7 @@ from app.api.v1.endpoints import (
     export,
     family_history_sharing,
     family_member,
+    features,
     frontend_logs,
     health_record_import,
     imaging_study,
@@ -188,11 +190,19 @@ api_router.include_router(utils.router)
 # System endpoints
 api_router.include_router(system.router, prefix="/system", tags=["system"])
 
+# Deployment feature flags the UI reads
+api_router.include_router(features.router, prefix="/features", tags=["features"])
+
 # Paperless-ngx integration endpoints
 api_router.include_router(paperless.router, prefix="/paperless", tags=["paperless"])
 
 # Papra integration endpoints
 api_router.include_router(papra.router, prefix="/papra", tags=["papra"])
+
+# MCP admin endpoints: outside admin.router so the feature-flag check runs before
+# authentication (see app/api/v1/admin/mcp.py). Registered first so no generic
+# admin path can shadow it.
+api_router.include_router(admin_mcp.router, prefix="/admin/mcp", tags=["admin-mcp"])
 
 # Admin endpoints
 api_router.include_router(admin.router, prefix="/admin", tags=["admin"])

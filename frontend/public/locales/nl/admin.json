@@ -456,6 +456,18 @@
     "subtitle": "Realtime systeemstatus en prestatiegegevens",
     "title": "Systeemstatusmonitor"
   },
+  "mcp": {
+    "instance": {
+      "description": "Wanneer uitgeschakeld, wordt elk MCP-verzoek geweigerd. Tokens en gebruikersinstellingen blijven bewaard en werken weer zodra het opnieuw wordt ingeschakeld.",
+      "label": "MCP toestaan op deze installatie",
+      "turnedOff": "MCP uitgeschakeld voor deze installatie",
+      "turnedOn": "MCP ingeschakeld voor deze installatie"
+    },
+    "loadFailed": "De MCP-instellingen konden niet worden geladen",
+    "preview": "Voorbeeldversie",
+    "subtitle": "Toegang tot medische dossiers voor AI-agents, via het Model Context Protocol",
+    "title": "MCP"
+  },
   "medicalSpecialty": {
     "description": "Beschrijving",
     "name": "Naam"
@@ -663,6 +675,7 @@
     "items": {
       "analytics": "Analyse",
       "maintenance": "Onderhoud",
+      "mcp": "MCP",
       "trash": "Prullenbak"
     },
     "sections": {

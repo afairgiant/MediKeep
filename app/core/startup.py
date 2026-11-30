@@ -116,6 +116,31 @@ def _remove_stale_imaging_staging():
         )
 
 
+def _log_mcp_feature_state():
+    """Log the MCP preview flag and the instance switch the app came up with."""
+    values = {
+        "feature_mcp_enabled": settings.FEATURE_MCP_ENABLED,
+        "mcp_instance_enabled": settings.MCP_INSTANCE_ENABLED,
+    }
+    if not settings.FEATURE_MCP_ENABLED:
+        message = "MCP: feature not available (FEATURE_MCP_ENABLED=False)"
+    elif settings.MCP_INSTANCE_ENABLED:
+        message = "MCP: feature available (FEATURE_MCP_ENABLED=True)"
+    else:
+        message = (
+            "MCP: feature available (FEATURE_MCP_ENABLED=True): "
+            "Use admin switch to enable"
+        )
+    logger.info(
+        message,
+        extra={
+            LogFields.CATEGORY: "app",
+            LogFields.EVENT: "mcp_feature_configured",
+            **values,
+        },
+    )
+
+
 def _log_effective_auth_mode():
     """Log the authentication configuration the instance actually came up with.
 
@@ -220,6 +245,7 @@ async def startup_event():
         _emit_auth_mode_warnings()
         _log_effective_auth_mode()
         _log_client_ip_resolution()
+        _log_mcp_feature_state()
         logger.info("⏭️ Skipping database operations (test mode)")
         logger.info("Application startup completed (test mode)")
         return
@@ -297,9 +323,18 @@ async def startup_event():
         logger.warning(f"Could not load persisted admin settings: {e}")
         # Non-fatal - app falls back to env-var defaults already in memory
     try:
+        from app.mcp.instance import sync_instance_state_at_startup
+
+        if db is not None:
+            sync_instance_state_at_startup(db)
+    except Exception as e:
+        # Non-fatal, and closed: MCP_INSTANCE_ENABLED keeps its default of off
+        logger.warning(f"Could not load the MCP instance switch: {e}")
+    try:
         _emit_auth_mode_warnings(db)
         _log_effective_auth_mode()
         _log_client_ip_resolution()
+        _log_mcp_feature_state()
     finally:
         if db is not None:
             db.close()

@@ -456,6 +456,18 @@
     "subtitle": "实时系统状态和性能指标",
     "title": "系统健康监控"
   },
+  "mcp": {
+    "instance": {
+      "description": "关闭后，所有 MCP 请求都会被拒绝。令牌和用户设置会保留，重新开启后即可再次使用。",
+      "label": "允许在此实例上使用 MCP",
+      "turnedOff": "已为此实例关闭 MCP",
+      "turnedOn": "已为此实例开启 MCP"
+    },
+    "loadFailed": "无法加载 MCP 设置",
+    "preview": "预览",
+    "subtitle": "通过模型上下文协议 (MCP) 为 AI 代理提供医疗记录访问",
+    "title": "MCP"
+  },
   "medicalSpecialty": {
     "description": "说明",
     "name": "名称"
@@ -663,6 +675,7 @@
     "items": {
       "analytics": "数据分析",
       "maintenance": "维护",
+      "mcp": "MCP",
       "trash": "垃圾箱"
     },
     "sections": {

@@ -456,6 +456,18 @@
     "subtitle": "Real-time system status and performance metrics",
     "title": "System Health Monitor"
   },
+  "mcp": {
+    "instance": {
+      "description": "When off, every MCP request is refused. Tokens and user settings are kept, and work again when it is turned back on.",
+      "label": "Allow MCP on this instance",
+      "turnedOff": "MCP turned off for this instance",
+      "turnedOn": "MCP turned on for this instance"
+    },
+    "loadFailed": "Could not load the MCP settings",
+    "preview": "Preview",
+    "subtitle": "Access to medical records for AI agents, through the Model Context Protocol",
+    "title": "MCP"
+  },
   "medicalSpecialty": {
     "description": "Description",
     "name": "Name"
@@ -663,6 +675,7 @@
     "items": {
       "analytics": "Analytics",
       "maintenance": "Maintenance",
+      "mcp": "MCP",
       "trash": "Trash"
     },
     "sections": {

@@ -456,6 +456,18 @@
     "subtitle": "Stato del sistema in tempo reale e metriche di prestazione",
     "title": "Monitor stato del sistema"
   },
+  "mcp": {
+    "instance": {
+      "description": "Se disattivato, ogni richiesta MCP viene rifiutata. I token e le impostazioni degli utenti vengono conservati e tornano a funzionare quando viene riattivato.",
+      "label": "Consenti MCP su questa istanza",
+      "turnedOff": "MCP disattivato per questa istanza",
+      "turnedOn": "MCP attivato per questa istanza"
+    },
+    "loadFailed": "Impossibile caricare le impostazioni MCP",
+    "preview": "Anteprima",
+    "subtitle": "Accesso alle cartelle cliniche per gli agenti IA, tramite il Model Context Protocol",
+    "title": "MCP"
+  },
   "medicalSpecialty": {
     "description": "Descrizione",
     "name": "Nome"
@@ -663,6 +675,7 @@
     "items": {
       "analytics": "Analisi",
       "maintenance": "Manutenzione",
+      "mcp": "MCP",
       "trash": "Cestino"
     },
     "sections": {

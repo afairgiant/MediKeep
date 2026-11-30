@@ -456,6 +456,18 @@
     "subtitle": "Statut en temps réel du système et indicateurs de performance",
     "title": "Supervision de la santé du système"
   },
+  "mcp": {
+    "instance": {
+      "description": "Lorsqu'il est désactivé, toute requête MCP est refusée. Les jetons et les paramètres des utilisateurs sont conservés et fonctionnent à nouveau lorsqu'il est réactivé.",
+      "label": "Autoriser MCP sur cette instance",
+      "turnedOff": "MCP désactivé pour cette instance",
+      "turnedOn": "MCP activé pour cette instance"
+    },
+    "loadFailed": "Impossible de charger les paramètres MCP",
+    "preview": "Aperçu",
+    "subtitle": "Accès aux dossiers médicaux pour les agents d'IA, via le Model Context Protocol",
+    "title": "MCP"
+  },
   "medicalSpecialty": {
     "description": "Description",
     "name": "Nom"
@@ -663,6 +675,7 @@
     "items": {
       "analytics": "Analyse de données",
       "maintenance": "Maintenance",
+      "mcp": "MCP",
       "trash": "Corbeille"
     },
     "sections": {

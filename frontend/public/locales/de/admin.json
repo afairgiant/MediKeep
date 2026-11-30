@@ -456,6 +456,18 @@
     "subtitle": "Echtzeit-Systemstatus und Leistungskennzahlen",
     "title": "Systemzustandsmonitor"
   },
+  "mcp": {
+    "instance": {
+      "description": "Wenn ausgeschaltet, wird jede MCP-Anfrage abgelehnt. Tokens und Benutzereinstellungen bleiben erhalten und funktionieren wieder, sobald es wieder eingeschaltet wird.",
+      "label": "MCP auf dieser Instanz erlauben",
+      "turnedOff": "MCP für diese Instanz ausgeschaltet",
+      "turnedOn": "MCP für diese Instanz eingeschaltet"
+    },
+    "loadFailed": "Die MCP-Einstellungen konnten nicht geladen werden",
+    "preview": "Vorschau",
+    "subtitle": "Zugriff auf medizinische Unterlagen für KI-Agenten über das Model Context Protocol",
+    "title": "MCP"
+  },
   "medicalSpecialty": {
     "description": "Beschreibung",
     "name": "Name"
@@ -663,6 +675,7 @@
     "items": {
       "analytics": "Analysen",
       "maintenance": "Wartung",
+      "mcp": "MCP",
       "trash": "Papierkorb"
     },
     "sections": {

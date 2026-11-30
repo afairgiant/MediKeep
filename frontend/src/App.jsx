@@ -90,6 +90,7 @@ import AdminUserCreate from './pages/admin/AdminUserCreate';
 import SystemHealth from './pages/admin/SystemHealth';
 import BackupManagement from './pages/admin/BackupManagement';
 import AdminSettingsPage from './pages/admin/settings/AdminSettingsPage';
+import McpAdmin from './pages/admin/McpAdmin';
 import AuditLog from './pages/admin/AuditLog';
 import TrashManagement from './pages/admin/TrashManagement';
 import DataModels from './pages/admin/DataModels';
@@ -669,6 +670,14 @@ function App() {
                             element={
                               <AdminRoute>
                                 <ToolsMaintenance />
+                              </AdminRoute>
+                            }
+                          />
+                          <Route
+                            path="/admin/mcp"
+                            element={
+                              <AdminRoute>
+                                <McpAdmin />
                               </AdminRoute>
                             }
                           />

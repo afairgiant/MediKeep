@@ -640,6 +640,7 @@
     "items": {
       "analytics": "การวิเคราะห์",
       "maintenance": "การบำรุงรักษา",
+      "mcp": "MCP",
       "trash": "ถังขยะ"
     },
     "sections": {
@@ -817,6 +818,18 @@
     "userCount": "{{count}} ผู้ใช้",
     "userCount_one": "{{count}} ผู้ใช้",
     "userCount_other": "{{count}} ผู้ใช้"
+  },
+  "mcp": {
+    "instance": {
+      "description": "เมื่อปิด คำขอ MCP ทั้งหมดจะถูกปฏิเสธ โทเค็นและการตั้งค่าของผู้ใช้จะถูกเก็บไว้ และจะใช้งานได้อีกครั้งเมื่อเปิดใหม่",
+      "label": "อนุญาต MCP บนอินสแตนซ์นี้",
+      "turnedOff": "ปิด MCP สำหรับอินสแตนซ์นี้แล้ว",
+      "turnedOn": "เปิด MCP สำหรับอินสแตนซ์นี้แล้ว"
+    },
+    "loadFailed": "ไม่สามารถโหลดการตั้งค่า MCP ได้",
+    "preview": "รุ่นทดลอง",
+    "subtitle": "การเข้าถึงเวชระเบียนสำหรับเอเจนต์ AI ผ่าน Model Context Protocol",
+    "title": "MCP"
   },
   "medicalSpecialty": {
     "description": "คำอธิบาย",
