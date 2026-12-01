@@ -43,7 +43,7 @@ FULL_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}", re.ASCII)
 # Columns a re-import overwrites, except visit_time when the file gives no storable time.
 # A local edit to any of them marks the row as edited, except a stored visit_time when
 # the last file written to the row gave none.
-# notes is written but not hashed, so visits that differ only in notes are one row.
+# notes is written only on create and is not hashed, so visits that differ only in notes are one row.
 HASH_FIELDS = ("date", "visit_time", "reason", "visit_type", "duration_minutes")
 
 
