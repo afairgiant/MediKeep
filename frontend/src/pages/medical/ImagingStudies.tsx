@@ -300,6 +300,15 @@ const ImagingStudies = () => {
   const [editingStudy, setEditingStudy] = useState<ImagingStudy | null>(null);
   const [formData, setFormData] =
     useState<ImagingStudyFormData>(EMPTY_FORM_DATA);
+  const editingRef = useRef<ImagingStudy | null>(null);
+
+  useEffect(() => {
+    editingRef.current = editingStudy;
+  }, [editingStudy]);
+
+  useEffect(() => {
+    setEditingStudy(null);
+  }, [currentPatient?.id]);
 
   const {
     procedures,
@@ -366,9 +375,13 @@ const ImagingStudies = () => {
       tags: formData.tags,
     });
 
+    // The form may have been closed and another study opened while this saved
+    if (editingRef.current !== submitted) {
+      if (!success) setFormError(null);
+      return;
+    }
     if (success) {
-      // The form may have been closed and another study opened while this saved
-      setEditingStudy(current => (current === submitted ? null : current));
+      setEditingStudy(null);
     }
   };
 

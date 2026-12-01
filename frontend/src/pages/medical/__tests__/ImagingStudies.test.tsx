@@ -20,6 +20,7 @@ const {
   getPatientProcedures,
   getPatientEncounters,
   view,
+  setFormError,
 } = vi.hoisted(() => ({
   useMedicalData: vi.fn(),
   useViewModalNavigation: vi.fn(),
@@ -29,6 +30,7 @@ const {
   getPatientProcedures: vi.fn(),
   getPatientEncounters: vi.fn(),
   view: { mode: 'cards' },
+  setFormError: vi.fn(),
 }));
 
 interface DataManagementStub {
@@ -243,7 +245,7 @@ function setup({
     deleteItem,
     clearError: vi.fn(),
     formError: null,
-    setFormError: vi.fn(),
+    setFormError,
   });
   useViewModalNavigation.mockReturnValue({
     isOpen: false,
@@ -389,6 +391,57 @@ describe('ImagingStudies page', () => {
     await act(async () => finishSave({ id: 1 }));
 
     expect(screen.getByTestId('input-notes')).toHaveValue('Second');
+  });
+
+  it('drops an earlier save failure once another study is open', async () => {
+    let finishSave: (_value: unknown) => void = () => {};
+    updateItem.mockReturnValue(
+      new Promise(resolve => {
+        finishSave = resolve;
+      })
+    );
+    setup({
+      items: [
+        makeStudy({ id: 1, notes: 'First' }),
+        makeStudy({ id: 2, notes: 'Second' }),
+      ],
+    });
+    render(page());
+
+    await userEvent.click(screen.getByText('edit-1'));
+    await userEvent.click(screen.getByText('submit'));
+    await userEvent.click(screen.getByText('close'));
+    await userEvent.click(screen.getByText('edit-2'));
+    setFormError.mockClear();
+    await act(async () => finishSave(false));
+
+    expect(setFormError).toHaveBeenCalledWith(null);
+    expect(screen.getByTestId('input-notes')).toHaveValue('Second');
+  });
+
+  it('keeps a save failure on the form that submitted it', async () => {
+    updateItem.mockResolvedValue(false);
+    setup();
+    render(page());
+
+    await userEvent.click(screen.getByText('edit-1'));
+    setFormError.mockClear();
+    await userEvent.click(screen.getByText('submit'));
+
+    expect(setFormError).not.toHaveBeenCalled();
+    expect(screen.getByTestId('form')).toBeInTheDocument();
+  });
+
+  it('closes an open edit when the patient changes', async () => {
+    setup();
+    const { rerender } = render(page());
+    await userEvent.click(screen.getByText('edit-1'));
+    expect(screen.getByTestId('form')).toBeInTheDocument();
+
+    setup({ patientId: 2 });
+    rerender(page());
+
+    expect(screen.queryByTestId('form')).not.toBeInTheDocument();
   });
 
   it('keeps the visits when only the procedures fail to load, and says so', async () => {
