@@ -469,6 +469,14 @@
       "formErrors": "Por favor, corrija los errores del formulario",
       "savedSuccess": "¡Signos vitales {{action}} con éxito!",
       "saveFailed": "Error al {{action}} los signos vitales"
+    },
+    "mcp": {
+      "turnedOn": "Acceso de agentes de IA activado.",
+      "turnedOff": "Acceso de agentes de IA desactivado.",
+      "accessSaved": "Acceso de agentes guardado.",
+      "tokenRevoked": "Token revocado.",
+      "saveFailed": "No se pudo guardar la configuración MCP. Inténtelo de nuevo.",
+      "revokeFailed": "No se pudo revocar el token. Inténtelo de nuevo."
     }
   },
   "validation": {

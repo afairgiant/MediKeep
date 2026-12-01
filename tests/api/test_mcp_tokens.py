@@ -2,7 +2,7 @@
 
 # pylint: disable=redefined-outer-name,unused-argument
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -10,6 +10,7 @@ from app.api.v1.endpoints import mcp_access
 from app.core.config import settings
 from app.core.utils.security import create_access_token
 from app.mcp import scopes
+from app.mcp.instance import set_token_max_days
 from app.mcp.scopes import AccessLevel
 from app.crud.user import user as user_crud
 from app.models.mcp import McpToken
@@ -235,17 +236,19 @@ class TestCreate:
         )
         assert response.json()["error_code"] == "invalid_expiry"
 
-    def test_the_default_expiry_respects_a_shorter_maximum(
-        self, authenticated_client, ready, monkeypatch
+    def test_a_token_lasts_one_day_unless_a_lifetime_is_chosen(
+        self, authenticated_client, ready
     ):
-        monkeypatch.setattr(settings, "MCP_TOKEN_MAX_DAYS", 30)
+        status = authenticated_client.get("/api/v1/users/me/mcp").json()
+        assert status["default_token_days"] == 1
+
         response = _create(authenticated_client, [ready.id])
         assert response.status_code == 201
         created = response.json()["token"]
         lifetime = datetime.fromisoformat(
             created["expires_at"]
         ) - datetime.fromisoformat(created["created_at"])
-        assert round(lifetime.total_seconds() / 86400) == 30
+        assert lifetime == timedelta(days=1)
 
     def test_at_most_twenty_active_tokens(
         self, authenticated_client, db_session, test_user, ready
@@ -369,3 +372,102 @@ class TestOtherRevocations:
         assert stats["deleted_records"]["mcp_tokens"] == 1
         assert stats["deleted_records"]["mcp_access"] == 1
         assert db_session.query(McpToken).count() == 0
+
+
+@pytest.mark.usefixtures("mcp_on")
+class TestAdminLifetimeLimit:
+    @pytest.fixture(autouse=True)
+    def limit(self, monkeypatch):
+        """Call to set the admin's limit; restored after the test."""
+
+        def set_limit(days):
+            monkeypatch.setattr(settings, "MCP_TOKEN_MAX_DAYS", days)
+
+        set_limit(365)
+        return set_limit
+
+    @pytest.fixture
+    def old_token(self, db_session, test_user, ready):
+        """Created 40 days ago with a 90-day lifetime: (token, secret)."""
+        token, secret = issue_token(db_session, test_user, [ready])
+        token.created_at = mcp_token_service.utcnow() - timedelta(days=40)
+        token.expires_at = token.created_at + timedelta(days=90)
+        db_session.commit()
+        return token, secret
+
+    def test_a_raised_limit_allows_lifetimes_over_a_year(
+        self, authenticated_client, ready, limit
+    ):
+        limit(9125)
+        response = _create(authenticated_client, [ready.id], expires_in_days=9125)
+        assert response.status_code == 201
+        assert response.json()["token"]["expires_at"].startswith("20")
+        refused = _create(authenticated_client, [ready.id], expires_in_days=9126)
+        assert refused.json()["error_code"] == "invalid_expiry"
+
+    @staticmethod
+    def _state(db_session, user, secret):
+        """(why the token is refused, how many tokens count as active)"""
+        reason = mcp_token_service.authenticate(db_session, secret, None).reason
+        active = mcp_token_service.count_active_by_user(db_session, [user.id])
+        return reason, active.get(user.id, 0)
+
+    def test_a_token_expired_by_a_lower_limit_never_comes_back(
+        self, authenticated_client, db_session, test_user, old_token
+    ):
+        token, secret = old_token
+        assert self._state(db_session, test_user, secret) == (None, 1)
+
+        set_token_max_days(db_session, 30)  # the token is 40 days old
+        assert self._state(db_session, test_user, secret) == ("expired_token", 0)
+        assert authenticated_client.get(TOKENS).json() == []
+
+        set_token_max_days(db_session, 9125)
+        assert self._state(db_session, test_user, secret) == ("expired_token", 0)
+        assert authenticated_client.get(TOKENS).json() == []
+        db_session.refresh(token)
+        # It records when it stopped working, not a date 10 days before that
+        assert token.expires_at.date() == mcp_token_service.utcnow().date()
+        assert token.revoked_at is None
+
+    def test_expiry_reached_under_a_lower_limit_survives_raising_it(
+        self, authenticated_client, db_session, test_user, old_token
+    ):
+        token, secret = old_token
+        set_token_max_days(db_session, 60)  # not expired yet
+        # 25 days pass: 65 days old, past the limit but not its own 90 days
+        token.created_at -= timedelta(days=25)
+        token.expires_at -= timedelta(days=25)
+        db_session.commit()
+        ended = token.created_at + timedelta(days=60)
+
+        set_token_max_days(db_session, 365)
+
+        assert self._state(db_session, test_user, secret) == ("expired_token", 0)
+        db_session.refresh(token)
+        assert token.expires_at == ended
+
+    def test_an_unexpired_token_follows_the_limit_both_ways(
+        self, authenticated_client, db_session, old_token
+    ):
+        token, _ = old_token
+        created = token.created_at
+
+        def listed_expiry():
+            (listed,) = authenticated_client.get(TOKENS).json()
+            return datetime.fromisoformat(listed["expires_at"]).date()
+
+        set_token_max_days(db_session, 60)
+        assert listed_expiry() == (created + timedelta(days=60)).date()
+        set_token_max_days(db_session, 9125)  # never past the token's own expiry
+        assert listed_expiry() == (created + timedelta(days=90)).date()
+
+    def test_ended_tokens_do_not_count_toward_the_twenty(
+        self, authenticated_client, db_session, test_user, ready, limit
+    ):
+        for n in range(mcp_token_service.MAX_ACTIVE_TOKENS):
+            token, _ = issue_token(db_session, test_user, [ready], name=f"t{n}")
+            token.created_at = mcp_token_service.utcnow() - timedelta(days=40)
+        db_session.commit()
+        limit(30)
+        assert _create(authenticated_client, [ready.id]).status_code == 201

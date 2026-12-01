@@ -189,7 +189,8 @@
         "title": "Changement de mot de passe requis"
       },
       "newPassword": "Nouveau mot de passe",
-      "passwordHelp": "Le mot de passe doit contenir au moins 6 caractères et au moins une lettre et un chiffre."
+      "passwordHelp": "Le mot de passe doit contenir au moins 6 caractères et au moins une lettre et un chiffre.",
+      "revokeMcpTokens": "Révoquer aussi les jetons MCP (les agents IA perdent leur accès)"
     },
     "sessions": {
       "button": "Déconnecter les autres appareils",
@@ -279,6 +280,9 @@
     "releaseNotes": {
       "noChanges": "Aucun changement listé pour cette version",
       "whatsNewSubtitle": "Voici ce qui a changé depuis votre dernière mise à jour"
+    },
+    "tabs": {
+      "mcp": "MCP"
     }
   },
   "sponsor": {
@@ -313,6 +317,125 @@
       "unknownApp": "Application inconnue",
       "unknownVersion": "Version inconnue",
       "updateAvailable": "(mise à jour disponible : {{version}})"
+    }
+  },
+  "mcp": {
+    "preview": "Aperçu",
+    "insecure": "Cette page n'utilise pas HTTPS. Les jetons et les dossiers circuleraient sans chiffrement.",
+    "saveFailed": "Impossible d'enregistrer la modification. Veuillez réessayer.",
+    "categories": {
+      "patient": "Informations du patient",
+      "imaging_studies": "Examens d'imagerie",
+      "documents": "Documents",
+      "directory": "Médecins et pharmacies"
+    },
+    "groups": {
+      "patient": "Patient",
+      "records": "Dossiers médicaux",
+      "other": "Assurance, documents et annuaire"
+    },
+    "levels": {
+      "none": "Aucun",
+      "read": "Lecture",
+      "write": "Lecture et écriture",
+      "delete": "Complet"
+    },
+    "status": {
+      "title": "Accès des agents IA (MCP)",
+      "switchLabel": "Autoriser les agents IA à utiliser mes dossiers",
+      "switchDescription": "La désactivation bloque immédiatement tous les jetons.",
+      "instanceOff": "MCP est désactivé sur ce serveur. Un administrateur peut l'activer.",
+      "notAllowed": "Un administrateur n'a pas autorisé MCP pour votre compte."
+    },
+    "notice": {
+      "admin_disallowed": "Un administrateur a désactivé MCP pour votre compte le {{date}}. Vos jetons ont été révoqués.",
+      "admin_revoked": "Un administrateur a révoqué vos jetons MCP le {{date}}.",
+      "feature_disabled": "MCP a été désactivé sur ce serveur le {{date}} : vos jetons ont été révoqués et votre accès réinitialisé.",
+      "restore": "Ce serveur a été restauré à partir d'une sauvegarde le {{date}} : vos jetons ont été révoqués et votre accès réinitialisé."
+    },
+    "matrix": {
+      "title": "Ce à quoi les agents peuvent accéder",
+      "description": "Le maximum que peut faire chacun de vos jetons. Les dossiers lus par un agent sont envoyés à son fournisseur d'IA.",
+      "setAll": "Tout définir :",
+      "readOnly": "Lecture seule",
+      "notAvailable": "Pas encore disponible",
+      "save": "Enregistrer les accès",
+      "discard": "Annuler les modifications",
+      "warnTitle": "Certains jetons ne fonctionneront plus",
+      "warnBody": "Ces jetons concernent plusieurs patients et doivent accéder à leurs informations pour les distinguer :",
+      "saveAnyway": "Enregistrer quand même"
+    },
+    "reauth": {
+      "title": "Confirmez votre identité",
+      "accessDescription": "Accorder plus d'accès aux agents nécessite une confirmation.",
+      "recentSignIn": "Votre compte se connecte sans mot de passe : une connexion de moins de 10 minutes est nécessaire.",
+      "signInAgain": "Se reconnecter"
+    },
+    "tokens": {
+      "title": "Jetons d'accès",
+      "description": "Un jeton permet à une application d'IA de se connecter en votre nom. Donnez-en un à chacune.",
+      "empty": "Vous n'avez aucun jeton actif.",
+      "create": "Créer un jeton",
+      "needsInstance": "Des jetons pourront être créés quand MCP sera activé sur ce serveur.",
+      "needsAllowed": "Des jetons pourront être créés quand un administrateur vous autorisera MCP.",
+      "needsEnabled": "Activez ci-dessus l'accès des agents IA pour créer des jetons.",
+      "needsAccess": "Choisissez d'abord ce à quoi les agents peuvent accéder.",
+      "access": "Accès : {{summary}}",
+      "accessSame": "Identique à vos accès",
+      "accessNothing": "Rien : vos réglages d'accès le bloquent",
+      "patients": "Patients : {{names}}",
+      "unknownPatient": "Patient inconnu",
+      "expires": "Expire le {{date}}",
+      "neverUsed": "Jamais utilisé",
+      "lastUsed": "Dernière utilisation {{date}}",
+      "lastUsedBy": "Dernière utilisation {{date}} par {{client}}",
+      "revoke": "Révoquer",
+      "revokeNamed": "Révoquer {{name}}",
+      "revokeTitle": "Révoquer le jeton ?",
+      "revokeBody": "Les applications utilisant « {{name}} » perdent immédiatement l'accès.",
+      "expired": "A expiré le {{date}}"
+    },
+    "wizard": {
+      "title": "Créer un jeton d'accès",
+      "steps": {
+        "name": "Nom",
+        "patients": "Patients",
+        "access": "Accès",
+        "confirm": "Confirmer",
+        "token": "Jeton"
+      },
+      "name": "Nom du jeton",
+      "nameHelp": "Pour vous y retrouver, p. ex. « Assistant sur mon portable »",
+      "days": "Expire après (jours)",
+      "daysHelp": "{{max}} jours au maximum",
+      "patients": "Patients",
+      "patientsHelp": "Uniquement vos propres patients",
+      "noPatients": "Vous n'avez aucun patient à vous auquel donner accès.",
+      "patientRequired": "Requis pour plusieurs patients",
+      "accessIntro": "Par défaut, un jeton reprend les accès actuels. Sélectionnez « Restreindre ce jeton » pour modifier cela.",
+      "restrict": "Restreindre ce jeton",
+      "summary": "Jeton « {{name}} ». Patients : {{names}}. Jours de validité : {{days}}.",
+      "next": "Suivant",
+      "back": "Retour",
+      "create": "Créer le jeton",
+      "noAccess": "Choisissez d'abord l'accès sous « Ce à quoi les agents peuvent accéder ».",
+      "created": "Le jeton d'accès a été créé.",
+      "secretOnce": "Copiez ce jeton maintenant. Il ne sera plus affiché.",
+      "done": "Terminé"
+    },
+    "errors": {
+      "mcp_instance_off": "MCP est désactivé sur ce serveur.",
+      "mcp_not_allowed": "Un administrateur n'a pas autorisé MCP pour votre compte.",
+      "mcp_off": "Activez l'accès des agents IA avant de créer un jeton.",
+      "invalid_scopes": "Ce niveau d'accès n'est pas disponible.",
+      "no_access": "Un jeton doit avoir accès à au moins un type de dossier.",
+      "scopes_exceed_access": "Un jeton ne peut pas avoir plus d'accès que vos réglages ne le permettent.",
+      "patient_not_found": "Un ou plusieurs patients sont introuvables.",
+      "patient_read_required": "Pour choisir plusieurs patients, donnez d'abord aux agents la lecture des informations patient.",
+      "token_limit": "Vous avez trop de jetons actifs. Révoquez-en un inutilisé.",
+      "invalid_expiry": "Choisissez une durée plus courte pour le jeton.",
+      "invalid_token_name": "Saisissez un nom sans caractères de contrôle.",
+      "no_patients": "Choisissez au moins un patient."
     }
   }
 }

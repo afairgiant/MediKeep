@@ -108,6 +108,10 @@ def set_enabled(db: Session, user: User, enabled: bool) -> AccessState:
             )
     row = _get_or_create(db, user.id)
     row.enabled = enabled
+    if enabled:
+        # The user has seen why access was taken away and turned it back on
+        row.notice = None
+        row.notice_at = None
     db.commit()
     return get_state(db, user.id)
 

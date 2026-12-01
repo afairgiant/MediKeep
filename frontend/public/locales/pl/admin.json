@@ -470,7 +470,13 @@
     "loadFailed": "Nie udało się wczytać ustawień MCP",
     "preview": "Wersja zapoznawcza",
     "subtitle": "Dostęp do dokumentacji medycznej dla agentów AI przez Model Context Protocol",
-    "title": "MCP"
+    "title": "MCP",
+    "tokenLifetime": {
+      "label": "Maksymalna ważność tokenów (dni)",
+      "description": "Od 1 do {{limit}} dni. Dotyczy to także istniejących tokenów, więc obniżenie limitu może od razu unieważnić niektóre z nich. Wygasłego tokenu nie można przywrócić.",
+      "save": "Zapisz ważność",
+      "saved": "Zapisano maksymalną ważność tokenów."
+    }
   },
   "medicalSpecialty": {
     "description": "Opis",

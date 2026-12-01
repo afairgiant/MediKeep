@@ -3,13 +3,14 @@
 # pylint: disable=redefined-outer-name,unused-argument
 
 import time
+from datetime import datetime
 
 import pytest
 
 from app.core.config import settings
 from app.core.utils.security import create_access_token
 from app.models.mcp import McpUserAccess
-from tests.mcp.conftest import grant_access
+from tests.mcp.conftest import grant_access, make_patient
 from tests.utils.two_factor import code_at, enroll
 
 BASE = "/api/v1/users/me/mcp"
@@ -288,3 +289,55 @@ class TestRecentSignIn:
         revoked = client.post("/api/v1/users/me/sessions/revoke-others")
         reissued = decode_access_token(revoked.cookies.get(settings.AUTH_COOKIE_NAME))
         assert "auth_time" not in reissued
+
+
+@pytest.mark.usefixtures("mcp_on")
+class TestNoticeAndTimes:
+    def _with_notice(self, db_session, user, enabled=False):
+        row = grant_access(db_session, user, enabled=enabled)
+        row.notice, row.notice_at = "restore", datetime(2026, 11, 20, 10, 0)
+        db_session.commit()
+
+    def test_times_carry_a_utc_offset(
+        self, authenticated_client, db_session, test_user
+    ):
+        self._with_notice(db_session, test_user)
+        notice_at = authenticated_client.get(BASE).json()["notice_at"]
+        assert notice_at == "2026-11-20T10:00:00Z"
+
+    def test_turning_mcp_on_clears_the_notice(
+        self, authenticated_client, db_session, test_user
+    ):
+        self._with_notice(db_session, test_user)
+        body = authenticated_client.put(
+            f"{BASE}/enabled", json={"enabled": True}
+        ).json()
+        assert (body["notice"], body["notice_at"]) == (None, None)
+
+    def test_turning_mcp_off_keeps_the_notice(
+        self, authenticated_client, db_session, test_user
+    ):
+        self._with_notice(db_session, test_user, enabled=True)
+        body = authenticated_client.put(
+            f"{BASE}/enabled", json={"enabled": False}
+        ).json()
+        assert body["notice"] == "restore"
+
+    def test_creating_a_token_clears_the_notice(
+        self, authenticated_client, db_session, test_user
+    ):
+        self._with_notice(db_session, test_user, enabled=True)
+        patient = make_patient(db_session, test_user)
+        created = authenticated_client.post(
+            f"{BASE}/tokens",
+            json={
+                "name": "Laptop",
+                "patient_ids": [patient.id],
+                "current_password": PASSWORD,
+            },
+        )
+        assert created.status_code == 201
+        token = created.json()["token"]
+        assert token["created_at"].endswith("Z")
+        assert token["expires_at"].endswith("Z")
+        assert authenticated_client.get(BASE).json()["notice"] is None

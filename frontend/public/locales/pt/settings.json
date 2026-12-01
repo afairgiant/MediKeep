@@ -189,7 +189,8 @@
         "title": "Alteração de Senha Obrigatória"
       },
       "newPassword": "Nova Senha",
-      "passwordHelp": "Pelo menos 6 caracteres, deve incluir uma letra e um número."
+      "passwordHelp": "Pelo menos 6 caracteres, deve incluir uma letra e um número.",
+      "revokeMcpTokens": "Revogar também os tokens MCP (os agentes de IA perdem o acesso)"
     },
     "sessions": {
       "button": "Terminar sessão noutros dispositivos",
@@ -279,6 +280,9 @@
     "releaseNotes": {
       "noChanges": "Nenhuma alteração listada para esta versão",
       "whatsNewSubtitle": "Aqui está o que mudou desde sua última atualização"
+    },
+    "tabs": {
+      "mcp": "MCP"
     }
   },
   "sponsor": {
@@ -313,6 +317,125 @@
       "unknownApp": "Aplicativo Desconhecido",
       "unknownVersion": "Versão Desconhecida",
       "updateAvailable": "(atualização disponível: {{version}})"
+    }
+  },
+  "mcp": {
+    "preview": "Pré-visualização",
+    "insecure": "Esta página não usa HTTPS. Os tokens e os registos seriam enviados sem encriptação.",
+    "saveFailed": "Não foi possível guardar a alteração. Tente novamente.",
+    "categories": {
+      "patient": "Dados do paciente",
+      "imaging_studies": "Exames de imagem",
+      "documents": "Documentos",
+      "directory": "Médicos e farmácias"
+    },
+    "groups": {
+      "patient": "Paciente",
+      "records": "Registos médicos",
+      "other": "Seguro, documentos e diretório"
+    },
+    "levels": {
+      "none": "Nenhum",
+      "read": "Leitura",
+      "write": "Leitura e escrita",
+      "delete": "Total"
+    },
+    "status": {
+      "title": "Acesso de agentes de IA (MCP)",
+      "switchLabel": "Permitir que agentes de IA usem os meus registos",
+      "switchDescription": "Desligar bloqueia imediatamente todos os tokens.",
+      "instanceOff": "O MCP está desligado neste servidor. Um administrador pode ligá-lo.",
+      "notAllowed": "Um administrador não permitiu o MCP na sua conta."
+    },
+    "notice": {
+      "admin_disallowed": "Um administrador desligou o MCP na sua conta em {{date}}. Os seus tokens foram revogados.",
+      "admin_revoked": "Um administrador revogou os seus tokens MCP em {{date}}.",
+      "feature_disabled": "O MCP foi desligado neste servidor em {{date}}, por isso os seus tokens foram revogados e o acesso reposto.",
+      "restore": "Este servidor foi restaurado de uma cópia de segurança em {{date}}, por isso os seus tokens foram revogados e o acesso reposto."
+    },
+    "matrix": {
+      "title": "A que os agentes podem aceder",
+      "description": "O máximo que qualquer um dos seus tokens pode fazer. Os registos lidos por um agente são enviados ao fornecedor de IA.",
+      "setAll": "Definir tudo:",
+      "readOnly": "Só leitura",
+      "notAvailable": "Ainda não disponível",
+      "save": "Guardar acesso",
+      "discard": "Descartar alterações",
+      "warnTitle": "Alguns tokens deixarão de funcionar",
+      "warnBody": "Estes tokens abrangem vários pacientes e precisam de aceder aos seus dados para os distinguir:",
+      "saveAnyway": "Guardar mesmo assim"
+    },
+    "reauth": {
+      "title": "Confirme que é você",
+      "accessDescription": "Dar mais acesso aos agentes requer confirmação.",
+      "recentSignIn": "A sua conta inicia sessão sem palavra-passe, por isso é preciso um início de sessão dos últimos 10 minutos.",
+      "signInAgain": "Iniciar sessão novamente"
+    },
+    "tokens": {
+      "title": "Tokens de acesso",
+      "description": "Um token permite que uma app de IA se ligue como você. Dê um próprio a cada app.",
+      "empty": "Não tem tokens ativos.",
+      "create": "Criar token",
+      "needsInstance": "Os tokens podem ser criados quando o MCP estiver ligado neste servidor.",
+      "needsAllowed": "Os tokens podem ser criados quando um administrador lhe permitir o MCP.",
+      "needsEnabled": "Ligue o acesso de agentes de IA acima para criar tokens.",
+      "needsAccess": "Escolha primeiro a que os agentes podem aceder.",
+      "access": "Acesso: {{summary}}",
+      "accessSame": "Igual ao seu acesso",
+      "accessNothing": "Nada: as suas definições de acesso bloqueiam-no",
+      "patients": "Pacientes: {{names}}",
+      "unknownPatient": "Paciente desconhecido",
+      "expires": "Expira em {{date}}",
+      "neverUsed": "Nunca usado",
+      "lastUsed": "Última utilização {{date}}",
+      "lastUsedBy": "Última utilização {{date}} por {{client}}",
+      "revoke": "Revogar",
+      "revokeNamed": "Revogar {{name}}",
+      "revokeTitle": "Revogar o token?",
+      "revokeBody": "As apps que usam \"{{name}}\" perdem o acesso de imediato.",
+      "expired": "Expirou em {{date}}"
+    },
+    "wizard": {
+      "title": "Criar token de acesso",
+      "steps": {
+        "name": "Nome",
+        "patients": "Pacientes",
+        "access": "Acesso",
+        "confirm": "Confirmar",
+        "token": "Token"
+      },
+      "name": "Nome do token",
+      "nameHelp": "Para sua referência, ex.: \"Assistente no meu portátil\"",
+      "days": "Expira após (dias)",
+      "daysHelp": "No máximo {{max}} dias",
+      "patients": "Pacientes",
+      "patientsHelp": "Apenas pacientes seus",
+      "noPatients": "Não tem pacientes seus a que dar acesso.",
+      "patientRequired": "Obrigatório para mais de um paciente",
+      "accessIntro": "Por predefinição, um token recebe as definições de acesso atuais. Selecione \"Restringir este token\" para alterar.",
+      "restrict": "Restringir este token",
+      "summary": "Token \"{{name}}\". Pacientes: {{names}}. Dias de validade: {{days}}.",
+      "next": "Seguinte",
+      "back": "Voltar",
+      "create": "Criar token",
+      "noAccess": "Escolha primeiro o acesso em \"A que os agentes podem aceder\".",
+      "created": "O token de acesso foi criado.",
+      "secretOnce": "Copie o token agora. Não voltará a ser mostrado.",
+      "done": "Concluído"
+    },
+    "errors": {
+      "mcp_instance_off": "O MCP está desligado neste servidor.",
+      "mcp_not_allowed": "Um administrador não permitiu o MCP na sua conta.",
+      "mcp_off": "Ligue o acesso de agentes de IA antes de criar um token.",
+      "invalid_scopes": "Esse nível de acesso não está disponível.",
+      "no_access": "Um token precisa de acesso a pelo menos um tipo de registo.",
+      "scopes_exceed_access": "Um token não pode ter mais acesso do que as suas definições permitem.",
+      "patient_not_found": "Um ou mais pacientes não foram encontrados.",
+      "patient_read_required": "Para escolher mais de um paciente, dê primeiro aos agentes leitura dos dados do paciente.",
+      "token_limit": "Tem demasiados tokens ativos. Revogue um que já não use.",
+      "invalid_expiry": "Escolha uma validade mais curta para o token.",
+      "invalid_token_name": "Introduza um nome sem caracteres de controlo.",
+      "no_patients": "Escolha pelo menos um paciente."
     }
   }
 }

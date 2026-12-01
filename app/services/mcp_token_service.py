@@ -38,7 +38,8 @@ SECRET_PREFIX = "mkp_"
 _MAX_SECRET_LENGTH = 100
 _DISPLAY_PREFIX_LENGTH = 6
 MAX_ACTIVE_TOKENS = 20
-DEFAULT_TOKEN_DAYS = 90
+# Deliberately short, so that a longer life is something the user chooses
+DEFAULT_TOKEN_DAYS = 1
 NAME_MAX_LENGTH = 100
 # Writing last_used_* on every request would put a database write on each call
 LAST_USED_WRITE_INTERVAL = timedelta(minutes=1)
@@ -75,9 +76,22 @@ def clean_name(value: Any, max_length: int = NAME_MAX_LENGTH) -> str:
     return text.strip()[:max_length]
 
 
+def effective_expiry(token: McpToken) -> datetime:
+    """When token stops working: its own expiry, or sooner if the admin's lifetime
+    limit has since been lowered below it. Until then, raising the limit again gives
+    the later date back; once expired it stays so (see revocation.make_expiry_final).
+    """
+    limit = token.created_at + timedelta(days=settings.MCP_TOKEN_MAX_DAYS)
+    return min(token.expires_at, limit)
+
+
 def active_token_condition(now: datetime):
-    """SQL condition for a token that is neither revoked nor expired at now."""
-    return (McpToken.revoked_at.is_(None)) & (McpToken.expires_at > now)
+    """SQL condition for a token that is neither revoked nor past effective_expiry."""
+    return (
+        (McpToken.revoked_at.is_(None))
+        & (McpToken.expires_at > now)
+        & (McpToken.created_at > now - timedelta(days=settings.MCP_TOKEN_MAX_DAYS))
+    )
 
 
 def list_active(db: Session, user_id: int) -> list[McpToken]:
@@ -117,11 +131,6 @@ def _owned_patient_ids(
     )
 
 
-def default_token_days() -> int:
-    """A new token's lifetime when none is chosen."""
-    return min(DEFAULT_TOKEN_DAYS, settings.MCP_TOKEN_MAX_DAYS)
-
-
 def _require_can_create(db: Session, user: User) -> McpUserAccess:
     if not is_instance_enabled():
         raise McpRefusal(
@@ -132,7 +141,7 @@ def _require_can_create(db: Session, user: User) -> McpUserAccess:
         raise McpRefusal(
             "mcp_off", "Turn on MCP access before creating a token.", status_code=409
         )
-    if len(list_active(db, user.id)) >= MAX_ACTIVE_TOKENS:
+    if count_active_by_user(db, [user.id]).get(user.id, 0) >= MAX_ACTIVE_TOKENS:
         raise McpRefusal(
             "token_limit",
             f"You can have at most {MAX_ACTIVE_TOKENS} active tokens. "
@@ -208,7 +217,7 @@ def create_token(
     """
     access = _require_can_create(db, user)
     if expires_in_days is None:
-        expires_in_days = default_token_days()
+        expires_in_days = DEFAULT_TOKEN_DAYS
     clean = clean_name(name)
     if not clean:
         raise McpRefusal("invalid_token_name", "Enter a name for the token.")
@@ -220,6 +229,8 @@ def create_token(
     granted = _granted_scopes(access, scopes)
     patients = _token_patients(db, user, patient_ids, granted)
 
+    # One clock for both, so the lifetime limit measures from the same instant
+    now = utcnow()
     secret = SECRET_PREFIX + secrets.token_urlsafe(32)
     random_part = secret[len(SECRET_PREFIX) :]
     token = McpToken(
@@ -228,10 +239,14 @@ def create_token(
         token_hash=hash_secret(secret),
         token_prefix=random_part[:_DISPLAY_PREFIX_LENGTH],
         scopes=dump_scopes(granted),
-        expires_at=utcnow() + timedelta(days=expires_in_days),
+        created_at=now,
+        expires_at=now + timedelta(days=expires_in_days),
         patients=[McpTokenPatient(patient_id=pid) for pid in patients],
     )
     db.add(token)
+    # A new token answers "your tokens were revoked"
+    access.notice = None
+    access.notice_at = None
     db.commit()
     db.refresh(token)
     return token, secret
@@ -291,7 +306,7 @@ def authenticate(db: Session, secret: str, client_ip: Optional[str]) -> AuthResu
             token_id=token.id,
             token_name=token.name,
             token_prefix=token.token_prefix,
-            expires_at=token.expires_at,
+            expires_at=effective_expiry(token),
             scopes=intersect(load_scopes(token.scopes), load_scopes(access.scopes)),
             patient_ids=patient_ids,
         ),
@@ -307,7 +322,7 @@ def _token_refusal(db: Session, token: McpToken) -> Optional[str]:
     )
     gates = (
         (token.revoked_at is not None, "revoked_token"),
-        (token.expires_at <= utcnow(), "expired_token"),
+        (effective_expiry(token) <= utcnow(), "expired_token"),
         (user is None or not user.is_active, "user_inactive"),
         (user is not None and user.must_change_password, "password_change_required"),
         (access is None or not access.allowed, "user_not_allowed"),

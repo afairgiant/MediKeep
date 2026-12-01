@@ -56,7 +56,7 @@ import ProtectedRoute, {
 // Pages
 import Login from './pages/auth/Login';
 import UserCreation from './pages/auth/UserCreation';
-import SSOCallback from './components/auth/SSOCallback';
+import SSOCallbackRoute from './components/auth/SSOCallbackRoute';
 import ForceChangePassword from './pages/auth/ForceChangePassword';
 import Dashboard from './pages/Dashboard';
 import ExportPage from './pages/ExportPage';
@@ -439,11 +439,7 @@ function App() {
                           />
                           <Route
                             path="/auth/sso/callback"
-                            element={
-                              <PublicRoute>
-                                <SSOCallback />
-                              </PublicRoute>
-                            }
+                            element={<SSOCallbackRoute />}
                           />
                           {/* Forced password change — requires authentication but not full access */}
                           <Route

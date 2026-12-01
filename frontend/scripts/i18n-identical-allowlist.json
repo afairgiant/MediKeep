@@ -55,7 +55,9 @@
     "lbs",
     "mmHg",
     "{{name}} - Details",
-    "Link"
+    "Link",
+    "Patient",
+    "Token"
   ],
   "el": [
     "Email",
@@ -99,7 +101,8 @@
     "kg",
     "lbs",
     "mmHg",
-    "{{count}} Error"
+    "{{count}} Error",
+    "Token"
   ],
   "fr": [
     "1 dose",
@@ -191,7 +194,8 @@
     "{{count}} vaccinations",
     "{{minutes}} minutes",
     "{{size}} total",
-    "📝 Notes"
+    "📝 Notes",
+    "Patient"
   ],
   "it": [
     "1 dose",
@@ -220,7 +224,8 @@
     "{{count}} file",
     "{{count}} record",
     "{{count}} test",
-    "Link"
+    "Link",
+    "Token"
   ],
   "nl": [
     "Account",
@@ -278,7 +283,9 @@
     "{{count}} tests",
     "{{name}} - Details",
     "Checklist",
-    "Link"
+    "Link",
+    "Preview",
+    "Token"
   ],
   "pl": [
     "Administrator",
@@ -297,7 +304,8 @@
     "kg",
     "lbs",
     "mmHg",
-    "Link"
+    "Link",
+    "Token"
   ],
   "pt": [
     "1 dose",
@@ -334,7 +342,8 @@
     "{{count}} backups",
     "{{count}} doses",
     "{{count}} total",
-    "Link"
+    "Link",
+    "Token"
   ],
   "ru": [
     "GitHub ID:"
@@ -392,7 +401,10 @@
     "mmHg",
     "patient",
     "{{count}} patient",
-    "{{count}} test"
+    "{{count}} test",
+    "Full",
+    "Patient",
+    "Token"
   ],
   "th": [
     "GitHub ID:",

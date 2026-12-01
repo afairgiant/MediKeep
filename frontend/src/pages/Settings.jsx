@@ -22,6 +22,8 @@ import NotificationSettings from '../components/settings/NotificationSettings';
 import ProfileSettings from '../components/settings/ProfileSettings';
 import TwoFactorSettings from '../components/settings/TwoFactorSettings';
 import OtherSessionsSetting from '../components/settings/OtherSessionsSetting';
+import McpSettings from '../components/settings/mcp/McpSettings';
+import { useFeatureFlags } from '../hooks/useFeatureFlags';
 import { useAuth } from '../contexts/AuthContext';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';
 import { getVersionInfo } from '../services/systemService';
@@ -167,6 +169,7 @@ const Settings = () => {
     updateLocalPreferences,
   } = useUserPreferences();
   const [activeTab, setActiveTab] = useSettingsTab();
+  const { flags } = useFeatureFlags();
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   // Raised when other sessions are signed out, which also ends every remembered device
   const [sessionsRevision, setSessionsRevision] = useState(0);
@@ -527,7 +530,7 @@ const Settings = () => {
       <PageHeader title={t('shared:labels.settings', 'Settings')} />
 
       <div className="settings-tabs" role="tablist">
-        {SETTINGS_TABS.map(tab => (
+        {SETTINGS_TABS.filter(tab => tab !== 'mcp' || flags.mcp).map(tab => (
           <button
             key={tab}
             role="tab"
@@ -1014,6 +1017,18 @@ const Settings = () => {
           aria-labelledby="settings-tab-notifications"
         >
           <NotificationSettings />
+        </div>
+      )}
+
+      {/* MCP Tab Content */}
+      {activeTab === 'mcp' && flags.mcp && (
+        <div
+          className="settings-content"
+          role="tabpanel"
+          id="settings-tabpanel-mcp"
+          aria-labelledby="settings-tab-mcp"
+        >
+          <McpSettings />
         </div>
       )}
 

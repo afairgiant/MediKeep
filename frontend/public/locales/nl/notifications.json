@@ -469,6 +469,14 @@
       "formErrors": "Corrigeer de formulierfouten",
       "savedSuccess": "Meting succesvol {{action}}!",
       "saveFailed": "Meting {{action}} mislukt"
+    },
+    "mcp": {
+      "turnedOn": "Toegang voor AI-agents ingeschakeld.",
+      "turnedOff": "Toegang voor AI-agents uitgeschakeld.",
+      "accessSaved": "Toegang van agents opgeslagen.",
+      "tokenRevoked": "Token ingetrokken.",
+      "saveFailed": "De MCP-instellingen konden niet worden opgeslagen. Probeer opnieuw.",
+      "revokeFailed": "Het token kon niet worden ingetrokken. Probeer opnieuw."
     }
   },
   "validation": {

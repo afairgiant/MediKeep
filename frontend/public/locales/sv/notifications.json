@@ -469,6 +469,14 @@
       "formErrors": "Vänligen rätta till formulärfelen",
       "savedSuccess": "Vitalparametrar har {{action}}!",
       "saveFailed": "Kunde inte {{action}} vitalparametrar"
+    },
+    "mcp": {
+      "turnedOn": "Åtkomst för AI-agenter påslagen.",
+      "turnedOff": "Åtkomst för AI-agenter avstängd.",
+      "accessSaved": "Agentåtkomsten sparades.",
+      "tokenRevoked": "Token återkallad.",
+      "saveFailed": "Det gick inte att spara MCP-inställningarna. Försök igen.",
+      "revokeFailed": "Det gick inte att återkalla token. Försök igen."
     }
   },
   "validation": {

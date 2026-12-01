@@ -1,4 +1,4 @@
-"""Admin API for MCP: the instance-wide switch, and each user's MCP access and tokens.
+"""Admin API for MCP: the instance-wide settings, and each user's MCP access and tokens.
 
 Registered on api_router, not inside app.api.v1.admin.router: that router runs
 get_current_admin_user before anything else, and the feature-flag check must come
@@ -12,13 +12,13 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import NotFoundException, get_current_admin_user, get_db
-from app.core.config import settings
+from app.core.config import MAX_MCP_TOKEN_DAYS, settings
 from app.core.events import publish_from_thread
 from app.core.logging.config import get_logger
 from app.core.logging.helpers import log_endpoint_error, log_security_event
 from app.events.security_events import McpAccessRevokedByAdminEvent
 from app.mcp.dependencies import require_mcp_feature
-from app.mcp.instance import set_instance_enabled
+from app.mcp.instance import set_instance_enabled, set_token_max_days
 from app.mcp.revocation import RevokeReason, utcnow
 from app.models.activity_log import ActionType
 from app.models.mcp import McpToken, McpUserAccess
@@ -33,6 +33,7 @@ from app.schemas.mcp import (
     McpBulkResult,
     McpBulkTarget,
     McpInstanceUpdate,
+    McpTokenLifetimeUpdate,
 )
 from app.services import mcp_access_service, mcp_token_service
 from app.services.auth_session import record_account_change
@@ -44,14 +45,60 @@ logger = get_logger(__name__, "security")
 router = APIRouter(dependencies=[Depends(require_mcp_feature)])
 
 
+def _admin_status() -> McpAdminStatus:
+    return McpAdminStatus(
+        instance_enabled=settings.MCP_INSTANCE_ENABLED,
+        token_max_days=settings.MCP_TOKEN_MAX_DAYS,
+        token_max_days_limit=MAX_MCP_TOKEN_DAYS,
+    )
+
+
 @router.get(
     "",
     response_model=McpAdminStatus,
     dependencies=[Depends(get_current_admin_user)],
 )
 def get_mcp_admin_status() -> McpAdminStatus:
-    """The instance switch's current state."""
-    return McpAdminStatus(instance_enabled=settings.MCP_INSTANCE_ENABLED)
+    """The instance switch and the longest token lifetime."""
+    return _admin_status()
+
+
+@router.put("/token-lifetime", response_model=McpAdminStatus)
+def set_mcp_token_lifetime(
+    update: McpTokenLifetimeUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_admin_user),
+) -> McpAdminStatus:
+    """Set the longest token lifetime in days.
+
+    Existing tokens end at the new limit if that is sooner than their own expiry.
+    """
+    try:
+        set_token_max_days(db, update.max_days)
+    except Exception as exc:
+        log_endpoint_error(
+            logger,
+            request,
+            "Failed to update the MCP token lifetime",
+            exc,
+            user_id=current_user.id,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to update the MCP setting",
+        ) from exc
+
+    log_security_event(
+        logger,
+        "mcp_token_lifetime_changed",
+        request,
+        f"Longest MCP token lifetime set to {update.max_days} days",
+        user_id=current_user.id,
+        username=current_user.username,
+        max_days=update.max_days,
+    )
+    return _admin_status()
 
 
 @router.put("/instance", response_model=McpAdminStatus)
@@ -86,7 +133,7 @@ def set_mcp_instance(
         username=current_user.username,
         enabled=update.enabled,
     )
-    return McpAdminStatus(instance_enabled=settings.MCP_INSTANCE_ENABLED)
+    return _admin_status()
 
 
 # ---------------------------------------------------------------------------
@@ -205,7 +252,7 @@ def _detail(db: Session, target: User) -> McpAdminUserDetail:
                 name=token.name,
                 token_prefix=token.token_prefix,
                 created_at=token.created_at,
-                expires_at=token.expires_at,
+                expires_at=mcp_token_service.effective_expiry(token),
                 last_used_at=token.last_used_at,
                 last_client_name=token.last_client_name,
             )

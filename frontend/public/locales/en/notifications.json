@@ -469,6 +469,14 @@
       "formErrors": "Please correct the form errors",
       "savedSuccess": "Vitals {{action}} successfully!",
       "saveFailed": "Failed to {{action}} vitals"
+    },
+    "mcp": {
+      "turnedOn": "AI agent access turned on.",
+      "turnedOff": "AI agent access turned off.",
+      "accessSaved": "Agent access saved.",
+      "tokenRevoked": "Token revoked.",
+      "saveFailed": "Could not save your MCP settings. Please try again.",
+      "revokeFailed": "Could not revoke the token. Please try again."
     }
   },
   "validation": {

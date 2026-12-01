@@ -466,7 +466,13 @@
     "loadFailed": "Impossibile caricare le impostazioni MCP",
     "preview": "Anteprima",
     "subtitle": "Accesso alle cartelle cliniche per gli agenti IA, tramite il Model Context Protocol",
-    "title": "MCP"
+    "title": "MCP",
+    "tokenLifetime": {
+      "label": "Durata massima dei token (giorni)",
+      "description": "Da 1 a {{limit}} giorni. Vale anche per i token esistenti, quindi abbassandolo alcuni possono scadere subito. Un token scaduto non può essere ripristinato.",
+      "save": "Salva durata",
+      "saved": "Durata massima dei token salvata."
+    }
   },
   "medicalSpecialty": {
     "description": "Descrizione",

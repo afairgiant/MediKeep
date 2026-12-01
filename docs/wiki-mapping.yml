@@ -82,6 +82,10 @@ pages:
     wiki_page: Lab-Result-Parsing
     title: Lab Result PDF Parsing
 
+  - source: docs/wiki/MCP-Integration.md
+    wiki_page: MCP-Integration
+    title: AI Agent Access (MCP)
+
 # Link transformations
 # Maps internal doc links to wiki page links
 link_mappings:
@@ -108,6 +112,7 @@ link_mappings:
   "Installation-Guide": "Installation-Guide"
   "Paperless-Integration": "Paperless-Integration"
   "Lab-Result-Parsing": "Lab-Result-Parsing"
+  "MCP-Integration": "MCP-Integration"
 
 # Sidebar configuration
 # Defines the wiki sidebar structure
@@ -145,3 +150,4 @@ sidebar:
     pages:
       - Paperless-Integration
       - Lab-Result-Parsing
+      - MCP-Integration

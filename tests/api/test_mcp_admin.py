@@ -5,7 +5,11 @@ import pytest
 from app.api.v1.admin import mcp as admin_mcp
 from app.core.config import settings
 from app.crud.system_setting import system_setting
-from app.mcp.instance import INSTANCE_SETTING_KEY, sync_instance_state_at_startup
+from app.mcp.instance import (
+    INSTANCE_SETTING_KEY,
+    TOKEN_MAX_DAYS_SETTING_KEY,
+    sync_instance_state_at_startup,
+)
 from app.models.activity_log import ActivityLog
 from app.models.mcp import McpToken, McpUserAccess
 from app.models.models import Patient
@@ -54,7 +58,11 @@ class TestInstanceSwitch:
     def test_status_defaults_to_off(self, admin_client):
         response = admin_client.get(STATUS_URL)
         assert response.status_code == 200
-        assert response.json() == {"instance_enabled": False}
+        assert response.json() == {
+            "instance_enabled": False,
+            "token_max_days": 365,
+            "token_max_days_limit": 9125,
+        }
 
     def test_toggle_persists_and_applies_immediately(
         self,
@@ -69,12 +77,12 @@ class TestInstanceSwitch:
 
         on = admin_client.put(INSTANCE_URL, json={"enabled": True})
         assert on.status_code == 200
-        assert on.json() == {"instance_enabled": True}
+        assert on.json()["instance_enabled"] is True
         assert settings.MCP_INSTANCE_ENABLED is True
         assert system_setting.get_setting(db_session, INSTANCE_SETTING_KEY) == "true"
 
         off = admin_client.put(INSTANCE_URL, json={"enabled": False})
-        assert off.json() == {"instance_enabled": False}
+        assert off.json()["instance_enabled"] is False
         assert system_setting.get_setting(db_session, INSTANCE_SETTING_KEY) == "false"
 
         assert [name for name, _ in events] == ["mcp_instance_toggled"] * 2
@@ -187,6 +195,7 @@ def _token_reasons(db_session, user):
 
 class TestUserRoutesAccess:
     ROUTES = [
+        ("put", "/api/v1/admin/mcp/token-lifetime", {"max_days": 30}),
         ("get", USERS_URL, None),
         ("get", f"{USERS_URL}/1", None),
         ("put", f"{USERS_URL}/1/allowed", {"allowed": True}),
@@ -479,3 +488,68 @@ class TestUserList:
         }
         assert token.token_hash not in str(body)
         assert "scopes" not in str(body) and "patient" not in str(body)
+
+
+LIFETIME_URL = "/api/v1/admin/mcp/token-lifetime"
+
+
+@pytest.fixture
+def default_lifetime(monkeypatch):
+    """Restores the in-memory lifetime limit a test changes."""
+    monkeypatch.setattr(settings, "MCP_TOKEN_MAX_DAYS", 365)
+
+
+@pytest.mark.usefixtures("mcp_running", "default_lifetime")
+class TestTokenLifetime:
+    def test_saves_applies_and_logs(self, admin_client, db_session, monkeypatch):
+        events = []
+        monkeypatch.setattr(
+            admin_mcp, "log_security_event", lambda *a, **kw: events.append((a[1], kw))
+        )
+        response = admin_client.put(LIFETIME_URL, json={"max_days": 9125})
+        assert response.status_code == 200
+        assert response.json()["token_max_days"] == 9125
+        assert settings.MCP_TOKEN_MAX_DAYS == 9125
+        assert (
+            system_setting.get_setting(db_session, TOKEN_MAX_DAYS_SETTING_KEY) == "9125"
+        )
+        assert events[-1][0] == "mcp_token_lifetime_changed"
+        assert events[-1][1]["max_days"] == 9125
+        # Not part of the generic admin settings
+        assert (
+            "mcp_token_max_days" not in admin_client.get("/api/v1/admin/settings").text
+        )
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"max_days": 0},
+            {"max_days": 9126},
+            {"max_days": -1},
+            {"max_days": "30"},
+            {"max_days": 1.5},
+            {"max_days": True},
+            {},
+            {"max_days": 30, "extra": 1},
+        ],
+    )
+    def test_invalid_values_change_nothing(self, admin_client, body):
+        assert admin_client.put(LIFETIME_URL, json=body).status_code == 422
+        assert settings.MCP_TOKEN_MAX_DAYS == 365
+
+    @pytest.mark.parametrize(
+        "stored, expected",
+        [
+            (None, 365),
+            ("30", 30),
+            ("9125", 9125),
+            ("0", 365),
+            ("9999999", 365),
+            ("x", 365),
+        ],
+    )
+    def test_startup_loads_the_stored_limit(self, db_session, stored, expected):
+        if stored is not None:
+            system_setting.set_setting(db_session, TOKEN_MAX_DAYS_SETTING_KEY, stored)
+        sync_instance_state_at_startup(db_session)
+        assert settings.MCP_TOKEN_MAX_DAYS == expected

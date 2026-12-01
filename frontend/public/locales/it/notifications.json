@@ -469,6 +469,14 @@
       "formErrors": "Correggi gli errori nel modulo",
       "savedSuccess": "Parametri vitali {{action}} con successo!",
       "saveFailed": "Impossibile {{action}} i parametri vitali"
+    },
+    "mcp": {
+      "turnedOn": "Accesso degli agenti IA attivato.",
+      "turnedOff": "Accesso degli agenti IA disattivato.",
+      "accessSaved": "Accesso degli agenti salvato.",
+      "tokenRevoked": "Token revocato.",
+      "saveFailed": "Impossibile salvare le impostazioni MCP. Riprova.",
+      "revokeFailed": "Impossibile revocare il token. Riprova."
     }
   },
   "validation": {

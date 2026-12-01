@@ -469,6 +469,14 @@
       "formErrors": "Veuillez corriger les erreurs de formulation",
       "savedSuccess": "Signes vitaux {{action}} avec succès !",
       "saveFailed": "Echec : {{action}} des signes vitaux"
+    },
+    "mcp": {
+      "turnedOn": "Accès des agents IA activé.",
+      "turnedOff": "Accès des agents IA désactivé.",
+      "accessSaved": "Accès des agents enregistré.",
+      "tokenRevoked": "Jeton révoqué.",
+      "saveFailed": "Impossible d'enregistrer les réglages MCP. Réessayez.",
+      "revokeFailed": "Impossible de révoquer le jeton. Réessayez."
     }
   },
   "validation": {

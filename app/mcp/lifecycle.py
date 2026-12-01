@@ -12,7 +12,11 @@ from app.core.events import publish_in_background
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
 from app.events.security_events import McpAccessResetEvent
-from app.mcp.instance import set_instance_enabled, sync_instance_state_at_startup
+from app.mcp.instance import (
+    load_token_max_days,
+    set_instance_enabled,
+    sync_instance_state_at_startup,
+)
 from app.mcp.revocation import RevokeReason
 from app.services.mcp_access_service import Notice, reset_all
 
@@ -54,6 +58,7 @@ def reset_after_restore(db: Session) -> tuple[int, ...]:
     """
     settings.MCP_INSTANCE_ENABLED = False
     set_instance_enabled(db, False)
+    load_token_max_days(db)  # the restored database has its own
     return _reset(db, RevokeReason.RESTORE, Notice.RESTORE)
 
 

@@ -466,7 +466,13 @@
     "loadFailed": "无法加载 MCP 设置",
     "preview": "预览",
     "subtitle": "通过模型上下文协议 (MCP) 为 AI 代理提供医疗记录访问",
-    "title": "MCP"
+    "title": "MCP",
+    "tokenLifetime": {
+      "label": "令牌最长有效期（天）",
+      "description": "1 到 {{limit}} 天。此设置也适用于现有令牌，因此调低上限可能会使部分令牌立即过期。已过期的令牌无法恢复。",
+      "save": "保存有效期",
+      "saved": "令牌最长有效期已保存。"
+    }
   },
   "medicalSpecialty": {
     "description": "说明",

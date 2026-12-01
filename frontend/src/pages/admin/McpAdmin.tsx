@@ -16,6 +16,7 @@ import {
 } from '@mantine/core';
 import { IconAlertCircle } from '@tabler/icons-react';
 import AdminLayout from '../../components/admin/AdminLayout';
+import McpTokenLifetimeCard from '../../components/admin/McpTokenLifetimeCard';
 import { getUserFriendlyError } from '../../constants/errorMessages';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import {
@@ -105,40 +106,48 @@ const McpAdmin = () => {
       );
     }
     return (
-      <Card withBorder radius="md" padding="lg">
-        <Stack gap="sm">
-          {saveError && (
-            <Alert color="red" icon={<IconAlertCircle size={16} />}>
-              {saveError}
-            </Alert>
-          )}
-          <Group justify="space-between" wrap="nowrap" align="flex-start">
-            <Box>
-              <Text fw={500}>
-                {t('mcp.instance.label', 'Allow MCP on this instance')}
-              </Text>
-              <Text size="sm" c="dimmed">
-                {t(
-                  'mcp.instance.description',
-                  'When off, every MCP request is refused. Tokens and user settings are kept, and work again when it is turned back on.'
+      <Stack gap="md">
+        <Card withBorder radius="md" padding="lg">
+          <Stack gap="sm">
+            {saveError && (
+              <Alert color="red" icon={<IconAlertCircle size={16} />}>
+                {saveError}
+              </Alert>
+            )}
+            <Group justify="space-between" wrap="nowrap" align="flex-start">
+              <Box>
+                <Text fw={500}>
+                  {t('mcp.instance.label', 'Allow MCP on this instance')}
+                </Text>
+                <Text size="sm" c="dimmed">
+                  {t(
+                    'mcp.instance.description',
+                    'When off, every MCP request is refused. Tokens and user settings are kept, and work again when it is turned back on.'
+                  )}
+                </Text>
+              </Box>
+              <Switch
+                size="md"
+                checked={status.instance_enabled}
+                disabled={saving}
+                onChange={event =>
+                  void handleToggle(event.currentTarget.checked)
+                }
+                aria-label={t(
+                  'mcp.instance.label',
+                  'Allow MCP on this instance'
                 )}
-              </Text>
-            </Box>
-            <Switch
-              size="md"
-              checked={status.instance_enabled}
-              disabled={saving}
-              onChange={event => void handleToggle(event.currentTarget.checked)}
-              aria-label={t('mcp.instance.label', 'Allow MCP on this instance')}
-            />
-          </Group>
-          <Text size="sm">
-            {status.instance_enabled
-              ? t('shared:labels.enabled', 'Enabled')
-              : t('shared:labels.disabled', 'Disabled')}
-          </Text>
-        </Stack>
-      </Card>
+              />
+            </Group>
+            <Text size="sm">
+              {status.instance_enabled
+                ? t('shared:labels.enabled', 'Enabled')
+                : t('shared:labels.disabled', 'Disabled')}
+            </Text>
+          </Stack>
+        </Card>
+        <McpTokenLifetimeCard status={status} onSaved={setStatus} />
+      </Stack>
     );
   };
 

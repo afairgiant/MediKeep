@@ -189,7 +189,8 @@
         "title": "Lösenordsändring krävs"
       },
       "newPassword": "Nytt lösenord",
-      "passwordHelp": "Minst 6 tecken, måste innehålla en bokstav och en siffra."
+      "passwordHelp": "Minst 6 tecken, måste innehålla en bokstav och en siffra.",
+      "revokeMcpTokens": "Återkalla även MCP-tokens (AI-agenter förlorar åtkomsten)"
     },
     "sessions": {
       "button": "Logga ut andra enheter",
@@ -279,6 +280,9 @@
     "releaseNotes": {
       "noChanges": "Inga ändringar listade för denna version",
       "whatsNewSubtitle": "Här är vad som ändrades sedan din senaste uppdatering"
+    },
+    "tabs": {
+      "mcp": "MCP"
     }
   },
   "sponsor": {
@@ -313,6 +317,125 @@
       "unknownApp": "Okänd app",
       "unknownVersion": "Okänd version",
       "updateAvailable": "(uppdatering tillgänglig: {{version}})"
+    }
+  },
+  "mcp": {
+    "preview": "Förhandsversion",
+    "insecure": "Den här sidan använder inte HTTPS. Tokens och uppgifter skulle skickas okrypterade.",
+    "saveFailed": "Det gick inte att spara ändringen. Försök igen.",
+    "categories": {
+      "patient": "Patientuppgifter",
+      "imaging_studies": "Bildundersökningar",
+      "documents": "Dokument",
+      "directory": "Läkare och apotek"
+    },
+    "groups": {
+      "patient": "Patient",
+      "records": "Medicinska uppgifter",
+      "other": "Försäkring, dokument och katalog"
+    },
+    "levels": {
+      "none": "Ingen",
+      "read": "Läsa",
+      "write": "Läsa och skriva",
+      "delete": "Full"
+    },
+    "status": {
+      "title": "Åtkomst för AI-agenter (MCP)",
+      "switchLabel": "Låt AI-agenter använda mina uppgifter",
+      "switchDescription": "Om du stänger av blockeras alla tokens direkt.",
+      "instanceOff": "MCP är avstängt på den här servern. En administratör kan slå på det.",
+      "notAllowed": "En administratör har inte tillåtit MCP för ditt konto."
+    },
+    "notice": {
+      "admin_disallowed": "En administratör stängde av MCP för ditt konto {{date}}. Dina tokens återkallades.",
+      "admin_revoked": "En administratör återkallade dina MCP-tokens {{date}}.",
+      "feature_disabled": "MCP stängdes av på servern {{date}}, så dina tokens återkallades och din åtkomst återställdes.",
+      "restore": "Servern återställdes från en säkerhetskopia {{date}}, så dina tokens återkallades och din åtkomst återställdes."
+    },
+    "matrix": {
+      "title": "Vad agenter får komma åt",
+      "description": "Det mesta någon av dina tokens får göra. Uppgifter som en agent läser skickas till dess AI-leverantör.",
+      "setAll": "Ange alla:",
+      "readOnly": "Endast läsning",
+      "notAvailable": "Inte tillgängligt än",
+      "save": "Spara åtkomst",
+      "discard": "Ångra ändringar",
+      "warnTitle": "Vissa tokens slutar fungera",
+      "warnBody": "Dessa tokens når flera patienter och behöver patientuppgifter för att skilja dem åt:",
+      "saveAnyway": "Spara ändå"
+    },
+    "reauth": {
+      "title": "Bekräfta att det är du",
+      "accessDescription": "Att ge agenter mer åtkomst kräver bekräftelse.",
+      "recentSignIn": "Ditt konto loggar in utan lösenord, så det krävs en inloggning från de senaste 10 minuterna.",
+      "signInAgain": "Logga in igen"
+    },
+    "tokens": {
+      "title": "Åtkomsttokens",
+      "description": "En token låter en AI-app ansluta som du. Ge varje app en egen.",
+      "empty": "Du har inga aktiva tokens.",
+      "create": "Skapa token",
+      "needsInstance": "Tokens kan skapas när MCP är påslaget på servern.",
+      "needsAllowed": "Tokens kan skapas när en administratör tillåter MCP för dig.",
+      "needsEnabled": "Slå på åtkomst för AI-agenter ovan för att skapa tokens.",
+      "needsAccess": "Välj först vad agenter får komma åt.",
+      "access": "Åtkomst: {{summary}}",
+      "accessSame": "Samma som din åtkomst",
+      "accessNothing": "Inget: dina inställningar blockerar det",
+      "patients": "Patienter: {{names}}",
+      "unknownPatient": "Okänd patient",
+      "expires": "Går ut {{date}}",
+      "neverUsed": "Aldrig använd",
+      "lastUsed": "Senast använd {{date}}",
+      "lastUsedBy": "Senast använd {{date}} av {{client}}",
+      "revoke": "Återkalla",
+      "revokeNamed": "Återkalla {{name}}",
+      "revokeTitle": "Återkalla token?",
+      "revokeBody": "Appar som använder \"{{name}}\" förlorar åtkomsten direkt.",
+      "expired": "Gick ut {{date}}"
+    },
+    "wizard": {
+      "title": "Skapa åtkomsttoken",
+      "steps": {
+        "name": "Namn",
+        "patients": "Patienter",
+        "access": "Åtkomst",
+        "confirm": "Bekräfta",
+        "token": "Token"
+      },
+      "name": "Tokenens namn",
+      "nameHelp": "För din egen del, t.ex. \"Assistent på min laptop\"",
+      "days": "Går ut efter (dagar)",
+      "daysHelp": "Högst {{max}} dagar",
+      "patients": "Patienter",
+      "patientsHelp": "Endast dina egna patienter",
+      "noPatients": "Du har inga egna patienter att ge åtkomst till.",
+      "patientRequired": "Krävs för fler än en patient",
+      "accessIntro": "Som standard får en token de nuvarande åtkomstinställningarna. Välj \"Begränsa denna token\" för att ändra detta.",
+      "restrict": "Begränsa denna token",
+      "summary": "Token \"{{name}}\". Patienter: {{names}}. Giltig i dagar: {{days}}.",
+      "next": "Nästa",
+      "back": "Tillbaka",
+      "create": "Skapa token",
+      "noAccess": "Välj först åtkomst under \"Vad agenter får komma åt\".",
+      "created": "Åtkomsttoken har skapats.",
+      "secretOnce": "Kopiera token nu. Den visas inte igen.",
+      "done": "Klar"
+    },
+    "errors": {
+      "mcp_instance_off": "MCP är avstängt på servern.",
+      "mcp_not_allowed": "En administratör har inte tillåtit MCP för ditt konto.",
+      "mcp_off": "Slå på åtkomst för AI-agenter innan du skapar en token.",
+      "invalid_scopes": "Den åtkomstnivån är inte tillgänglig.",
+      "no_access": "En token behöver åtkomst till minst en typ av uppgift.",
+      "scopes_exceed_access": "En token kan inte ha mer åtkomst än dina inställningar tillåter.",
+      "patient_not_found": "En eller flera patienter hittades inte.",
+      "patient_read_required": "Ge först agenter läsåtkomst till patientuppgifter för att välja flera patienter.",
+      "token_limit": "Du har för många aktiva tokens. Återkalla en du inte använder.",
+      "invalid_expiry": "Välj en kortare giltighetstid för token.",
+      "invalid_token_name": "Ange ett namn utan styrtecken.",
+      "no_patients": "Välj minst en patient."
     }
   }
 }

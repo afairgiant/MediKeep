@@ -10,7 +10,7 @@ from app.core.config import settings
 from app.crud.system_setting import system_setting
 from app.events.security_events import MCP_EVENT_TYPES
 from app.mcp import lifecycle
-from app.mcp.instance import INSTANCE_SETTING_KEY
+from app.mcp.instance import INSTANCE_SETTING_KEY, TOKEN_MAX_DAYS_SETTING_KEY
 from app.models.mcp import McpToken, McpUserAccess
 from app.services import data_retention_service
 from app.services.mcp_token_service import utcnow
@@ -153,6 +153,16 @@ class TestAfterARestore:
         RestoreService._reset_mcp_access()
         assert settings.MCP_INSTANCE_ENABLED is False
         assert notified == []
+
+
+class TestRestoredLifetimeLimit:
+    def test_a_restore_reloads_the_restored_limit(
+        self, db_session, mcp_db_sessions, mcp_enabled, notified, monkeypatch
+    ):
+        monkeypatch.setattr(settings, "MCP_TOKEN_MAX_DAYS", 9125)
+        system_setting.set_setting(db_session, TOKEN_MAX_DAYS_SETTING_KEY, "30")
+        RestoreService._reset_mcp_access()
+        assert settings.MCP_TOKEN_MAX_DAYS == 30
 
 
 class TestRetention:

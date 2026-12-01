@@ -466,7 +466,13 @@
     "loadFailed": "Impossible de charger les paramètres MCP",
     "preview": "Aperçu",
     "subtitle": "Accès aux dossiers médicaux pour les agents d'IA, via le Model Context Protocol",
-    "title": "MCP"
+    "title": "MCP",
+    "tokenLifetime": {
+      "label": "Durée maximale des jetons (jours)",
+      "description": "De 1 à {{limit}} jours. S'applique aussi aux jetons existants : l'abaisser peut en faire expirer certains immédiatement. Un jeton expiré ne peut pas être rétabli.",
+      "save": "Enregistrer la durée",
+      "saved": "Durée maximale des jetons enregistrée."
+    }
   },
   "medicalSpecialty": {
     "description": "Description",

@@ -469,6 +469,14 @@
       "formErrors": "Bitte korrigieren Sie die Formularfehler",
       "savedSuccess": "Vitalwerte erfolgreich {{action}}!",
       "saveFailed": "Vitalwerte konnten nicht {{action}} werden"
+    },
+    "mcp": {
+      "turnedOn": "Zugriff für KI-Agenten aktiviert.",
+      "turnedOff": "Zugriff für KI-Agenten deaktiviert.",
+      "accessSaved": "Agentenzugriff gespeichert.",
+      "tokenRevoked": "Token widerrufen.",
+      "saveFailed": "Die MCP-Einstellungen konnten nicht gespeichert werden. Bitte erneut versuchen.",
+      "revokeFailed": "Das Token konnte nicht widerrufen werden. Bitte erneut versuchen."
     }
   },
   "validation": {

@@ -10,10 +10,13 @@ from pydantic import (
     Field,
     StrictBool,
     StrictInt,
+    field_serializer,
     field_validator,
     model_validator,
 )
 
+from app.core.config import MAX_MCP_TOKEN_DAYS
+from app.schemas.vitals import serialize_datetime_utc
 from app.services.mcp_token_service import NAME_MAX_LENGTH
 
 # More entries than there are categories is never a real request
@@ -26,6 +29,17 @@ class McpAdminStatus(BaseModel):
     """What Admin > Tools > MCP shows."""
 
     instance_enabled: bool
+    # The longest token lifetime allowed now, and the most an admin can set
+    token_max_days: int
+    token_max_days_limit: int
+
+
+class McpTokenLifetimeUpdate(BaseModel):
+    """Set the longest token lifetime. Applies to existing tokens too."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_days: StrictInt = Field(..., ge=1, le=MAX_MCP_TOKEN_DAYS)
 
 
 class McpInstanceUpdate(BaseModel):
@@ -79,6 +93,11 @@ class McpUserStatus(BaseModel):
     default_token_days: int
     max_token_days: int
 
+    # Stored values are naive UTC; without the offset a browser reads local time
+    @field_serializer("notice_at")
+    def notice_at_utc(self, value: Optional[datetime]) -> Optional[str]:
+        return serialize_datetime_utc(value)
+
 
 class McpEnabledUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -94,7 +113,7 @@ class McpAccessUpdate(McpReauth):
 
 class McpTokenCreate(McpReauth):
     name: str = Field(..., min_length=1, max_length=NAME_MAX_LENGTH)
-    # Defaults to DEFAULT_TOKEN_DAYS, or MCP_TOKEN_MAX_DAYS when that is shorter
+    # Defaults to DEFAULT_TOKEN_DAYS
     expires_in_days: Optional[StrictInt] = Field(None, ge=1)
     patient_ids: list[StrictInt] = Field(
         ..., min_length=1, max_length=_MAX_TOKEN_PATIENTS
@@ -124,6 +143,10 @@ class McpTokenOut(BaseModel):
     expires_at: datetime
     last_used_at: Optional[datetime] = None
     last_client_name: Optional[str] = None
+
+    @field_serializer("created_at", "expires_at", "last_used_at")
+    def times_utc(self, value: Optional[datetime]) -> Optional[str]:
+        return serialize_datetime_utc(value)
 
 
 class McpTokenCreated(BaseModel):
@@ -164,6 +187,10 @@ class McpAdminTokenOut(BaseModel):
     last_used_at: Optional[datetime] = None
     last_client_name: Optional[str] = None
 
+    @field_serializer("created_at", "expires_at", "last_used_at")
+    def times_utc(self, value: Optional[datetime]) -> Optional[str]:
+        return serialize_datetime_utc(value)
+
 
 class McpAdminUserDetail(BaseModel):
     id: int
@@ -174,6 +201,10 @@ class McpAdminUserDetail(BaseModel):
     allowed_changed_at: Optional[datetime] = None
     enabled: bool
     tokens: list[McpAdminTokenOut]
+
+    @field_serializer("allowed_changed_at")
+    def allowed_changed_at_utc(self, value: Optional[datetime]) -> Optional[str]:
+        return serialize_datetime_utc(value)
 
 
 class McpAllowedUpdate(BaseModel):

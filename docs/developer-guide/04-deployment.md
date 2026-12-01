@@ -847,7 +847,6 @@ MCP lets AI agents reach medical records through the Model Context Protocol at `
 | `FEATURE_MCP_ENABLED`     | boolean | `false`                   | Preview flag. Off: every MCP route answers 404, the MCP admin page is hidden, and each startup turns the MCP instance switch off. On: an admin can turn MCP on at **Admin → Tools → MCP**. An unreadable value stops the app from starting. |
 | `MCP_ALLOWED_HOSTS`       | list    | `localhost,127.0.0.1,::1` | Comma-separated host names accepted on `/mcp` (protection against DNS rebinding); the port is ignored. Add the name clients use to reach MediKeep, e.g. `medikeep.example.com` or `192.168.1.10`. |
 | `MCP_ALLOW_INSECURE_HTTP` | boolean | `false`                   | Allow MCP over plain HTTP from clients other than the machine MediKeep runs on. Leave off unless the network is trusted: tokens and records would cross it unencrypted. |
-| `MCP_TOKEN_MAX_DAYS`      | integer | `365`                     | The longest lifetime a user may give an MCP token, from 1 to 365. Tokens always expire. |
 
 MCP requires HTTPS except for clients on the same machine. Behind a reverse proxy, the proxy must send `X-Forwarded-Proto` and be listed in `TRUSTED_PROXY_IPS` (the default trusts private ranges). Under Docker, a client on the Docker host itself still arrives from the bridge network, not loopback, so it needs HTTPS or `MCP_ALLOW_INSECURE_HTTP=true`.
 

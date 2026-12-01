@@ -7390,9 +7390,28 @@ user's access is recorded in the activity log with the admin as the actor.
 
 ```json
 {
-  "instance_enabled": false
+  "instance_enabled": false,
+  "token_max_days": 365,
+  "token_max_days_limit": 9125
 }
 ```
+
+- `token_max_days`: the longest token lifetime now; `token_max_days_limit`: the most it
+  can be set to (25 years)
+
+#### Set the Longest Token Lifetime
+
+`PUT /admin/mcp/token-lifetime`
+
+- **Body**: `{"max_days": 3650}`. A strict integer from 1 to 9125; any other field is
+  rejected (`422`)
+- Takes effect immediately, for existing tokens too: a token ends at its own expiry or
+  at its creation plus `max_days`, whichever is sooner. Lowering it can expire tokens
+  at once
+- Expiry is final: raising the limit never revives an expired token. A token that has
+  not expired gets the later date back, never past its own expiry
+- Logged as the security event `mcp_token_lifetime_changed`
+- **Success Response** (200): the new status, as for `GET /admin/mcp`
 
 #### Turn MCP On or Off
 
@@ -7436,8 +7455,8 @@ user's access is recorded in the activity log with the admin as the actor.
   "allowed_changed_at": "2026-11-30T10:00:00",
   "enabled": true,
   "tokens": [
-    {"id": 3, "name": "Claude Code, laptop", "token_prefix": "Ab3dE9", "created_at": "...",
-     "expires_at": "...", "last_used_at": "...", "last_client_name": "claude-code"}
+    {"id": 3, "name": "Assistant on my laptop", "token_prefix": "Ab3dE9", "created_at": "...",
+     "expires_at": "...", "last_used_at": "...", "last_client_name": "example-client"}
   ]
 }
 ```
@@ -7490,6 +7509,8 @@ identity, given in the same request body:
 When it is missing or too old the answer is `400` `reauth_required`, with
 `data: {"method": "password" | "recent_sign_in", "code_required": bool}`.
 
+Timestamps in MCP responses are UTC with an explicit offset (`...Z`).
+
 #### Get Status
 
 `GET /users/me/mcp`
@@ -7504,14 +7525,15 @@ When it is missing or too old the answer is `400` `reauth_required`, with
   "reauth": {"method": "password", "code_required": false},
   "notice": null,
   "notice_at": null,
-  "default_token_days": 90,
+  "default_token_days": 1,
   "max_token_days": 365
 }
 ```
 
 - `catalog` lists every category with the levels that can be granted now
 - `notice` says why access was last taken away without the user doing it:
-  `admin_disallowed`, `admin_revoked`, `feature_disabled` or `restore`
+  `admin_disallowed`, `admin_revoked`, `feature_disabled` or `restore`. It is
+  cleared when the user turns MCP on or creates a token
 
 #### Turn MCP On or Off
 
@@ -7537,11 +7559,13 @@ When it is missing or too old the answer is `400` `reauth_required`, with
 
 #### List Tokens
 
-`GET /users/me/mcp/tokens`: the user's active tokens, newest first
+`GET /users/me/mcp/tokens`: the user's tokens that are not revoked or expired, newest
+first. `expires_at` is when the token stops working, which the admin's longest lifetime
+can make sooner than the lifetime chosen at creation
 
 ```json
 [
-  {"id": 3, "name": "Claude Code, laptop", "token_prefix": "Ab3dE9", "scopes": {"patient": "read"},
+  {"id": 3, "name": "Assistant on my laptop", "token_prefix": "Ab3dE9", "scopes": {"patient": "read"},
    "patient_ids": [12], "created_at": "...", "expires_at": "...", "last_used_at": null,
    "last_client_name": null}
 ]
@@ -7553,7 +7577,7 @@ When it is missing or too old the answer is `400` `reauth_required`, with
 
 ```json
 {
-  "name": "Claude Code, laptop",
+  "name": "Assistant on my laptop",
   "expires_in_days": 90,
   "patient_ids": [12],
   "scopes": {"patient": "read"},
@@ -7566,14 +7590,15 @@ When it is missing or too old the answer is `400` `reauth_required`, with
 - `patient_ids`: patients the user owns. A missing patient and another user's (or one
   shared with the user) give the same `400` `patient_not_found`. More than one patient
   needs `patient: read` (`400` `patient_read_required`)
-- `name`: up to 100 characters, no control characters; `expires_in_days` from 1 to
-  `MCP_TOKEN_MAX_DAYS`; at most 20 active tokens (`409` `token_limit`)
+- `name`: up to 100 characters, no control characters; `expires_in_days` (1 if omitted) from 1 to
+  the admin's longest lifetime (`max_token_days` in the status; `400` `invalid_expiry`
+  above it); at most 20 active tokens (`409` `token_limit`)
 - `409` `mcp_off` unless the user is allowed and has MCP on; `409` `mcp_instance_off`
 - **Success Response** (201), with `Cache-Control: no-store`. The secret is shown only
   here; only its SHA-256 is stored
 
 ```json
-{"token": {"id": 3, "name": "Claude Code, laptop", "...": "..."}, "secret": "mkp_..."}
+{"token": {"id": 3, "name": "Assistant on my laptop", "...": "..."}, "secret": "mkp_..."}
 ```
 
 - Sends the user the `mcp_token_created` notification

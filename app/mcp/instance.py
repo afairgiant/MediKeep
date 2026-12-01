@@ -1,20 +1,22 @@
-"""The admin's instance-wide MCP switch.
+"""The admin's instance-wide MCP settings: the switch and the longest token lifetime.
 
-Stored in system_settings under its own key, outside PERSISTED_SETTINGS, so the
-generic admin settings API never lists or changes it. It is managed only through
-/api/v1/admin/mcp, which answers 404 while the feature flag is off.
+Each is stored in system_settings under its own key, outside PERSISTED_SETTINGS, so
+the generic admin settings API never lists or changes them. They are managed only
+through /api/v1/admin/mcp, which answers 404 while the feature flag is off.
 """
 
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.config import DEFAULT_MCP_TOKEN_MAX_DAYS, MAX_MCP_TOKEN_DAYS, settings
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
 from app.crud.system_setting import system_setting
+from app.mcp.revocation import make_expiry_final
 
 logger = get_logger(__name__, "security")
 
 INSTANCE_SETTING_KEY = "mcp_enabled"
+TOKEN_MAX_DAYS_SETTING_KEY = "mcp_token_max_days"
 
 
 def is_instance_enabled() -> bool:
@@ -28,12 +30,37 @@ def set_instance_enabled(db: Session, enabled: bool) -> None:
     settings.MCP_INSTANCE_ENABLED = enabled
 
 
+def set_token_max_days(db: Session, days: int) -> None:
+    """Persist the longest token lifetime and apply it immediately.
+
+    It also applies to tokens that already exist (see
+    mcp_token_service.effective_expiry), and one that it expires stays expired.
+    """
+    make_expiry_final(db, settings.MCP_TOKEN_MAX_DAYS, days)
+    # Commits the tokens and the limit together
+    system_setting.set_setting(db, TOKEN_MAX_DAYS_SETTING_KEY, str(days))
+    settings.MCP_TOKEN_MAX_DAYS = days
+
+
+def load_token_max_days(db: Session) -> None:
+    """Apply the stored lifetime limit; the starting limit if none or unreadable."""
+    stored = system_setting.get_setting(db, TOKEN_MAX_DAYS_SETTING_KEY)
+    try:
+        days = int(stored)
+    except (TypeError, ValueError):
+        days = DEFAULT_MCP_TOKEN_MAX_DAYS
+    if not 1 <= days <= MAX_MCP_TOKEN_DAYS:
+        days = DEFAULT_MCP_TOKEN_MAX_DAYS
+    settings.MCP_TOKEN_MAX_DAYS = days
+
+
 def sync_instance_state_at_startup(db: Session) -> None:
-    """Load the stored switch, or turn it off when the feature flag is off.
+    """Load the stored settings, turning the switch off when the feature flag is off.
 
     Fails closed: with the flag off, a stored "on" is overwritten, so turning the
     flag back on later starts from a clean slate.
     """
+    load_token_max_days(db)
     stored = system_setting.get_setting(db, INSTANCE_SETTING_KEY)
     stored_on = stored is not None and stored.strip().lower() == "true"
 

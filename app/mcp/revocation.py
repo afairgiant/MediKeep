@@ -1,10 +1,10 @@
-"""Revoking MCP tokens.
+"""Ending MCP tokens: revocation, and expiry that has to stay.
 
 Kept free of other application imports so the user CRUD module can revoke tokens
 when an account is deactivated without an import cycle.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Iterable, Optional
 
 from sqlalchemy import select, update
@@ -82,3 +82,20 @@ def revoke_tokens_left_without(db: Session, patient_id: int) -> int:
         .values(revoked_at=utcnow(), revoked_reason=RevokeReason.PATIENT_DELETED)
         .execution_options(synchronize_session=False)
     ).rowcount
+
+
+def make_expiry_final(db: Session, old_days: int, new_days: int) -> None:
+    """Write into tokens the end that the lifetime limit has given them. Does not commit.
+
+    Call it when the limit changes from old_days to new_days: a token that either
+    limit has ended is expired for good, and no later change brings it back.
+    """
+    now = utcnow()
+    ended = db.query(McpToken).filter(
+        McpToken.revoked_at.is_(None),
+        McpToken.expires_at > now,
+        McpToken.created_at <= now - timedelta(days=min(old_days, new_days)),
+    )
+    for token in ended:
+        # When it stopped working: earlier under the old limit, otherwise now
+        token.expires_at = min(token.created_at + timedelta(days=old_days), now)

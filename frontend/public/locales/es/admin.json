@@ -466,7 +466,13 @@
     "loadFailed": "No se pudo cargar la configuración de MCP",
     "preview": "Vista previa",
     "subtitle": "Acceso a los registros médicos para agentes de IA, mediante el Model Context Protocol",
-    "title": "MCP"
+    "title": "MCP",
+    "tokenLifetime": {
+      "label": "Duración máxima de los tokens (días)",
+      "description": "De 1 a {{limit}} días. También se aplica a los tokens existentes, por lo que al bajarlo algunos pueden caducar de inmediato. Un token caducado no se puede recuperar.",
+      "save": "Guardar duración",
+      "saved": "Duración máxima de los tokens guardada."
+    }
   },
   "medicalSpecialty": {
     "description": "Descripción",

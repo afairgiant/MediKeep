@@ -471,6 +471,14 @@
       "formErrors": "Popraw błędy w formularzu",
       "savedSuccess": "Parametry życiowe {{action}} pomyślnie!",
       "saveFailed": "Nie udało się {{action}} parametrów życiowych"
+    },
+    "mcp": {
+      "turnedOn": "Włączono dostęp agentów AI.",
+      "turnedOff": "Wyłączono dostęp agentów AI.",
+      "accessSaved": "Zapisano dostęp agentów.",
+      "tokenRevoked": "Token unieważniony.",
+      "saveFailed": "Nie udało się zapisać ustawień MCP. Spróbuj ponownie.",
+      "revokeFailed": "Nie udało się unieważnić tokenu. Spróbuj ponownie."
     }
   },
   "validation": {

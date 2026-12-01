@@ -469,6 +469,14 @@
       "formErrors": "请修正表单错误",
       "savedSuccess": "生命体征{{action}}成功！",
       "saveFailed": "{{action}}生命体征失败"
+    },
+    "mcp": {
+      "turnedOn": "已开启 AI 代理访问。",
+      "turnedOff": "已关闭 AI 代理访问。",
+      "accessSaved": "代理访问权限已保存。",
+      "tokenRevoked": "令牌已撤销。",
+      "saveFailed": "无法保存 MCP 设置，请重试。",
+      "revokeFailed": "无法撤销令牌，请重试。"
     }
   },
   "validation": {

@@ -466,7 +466,13 @@
     "loadFailed": "De MCP-instellingen konden niet worden geladen",
     "preview": "Voorbeeldversie",
     "subtitle": "Toegang tot medische dossiers voor AI-agents, via het Model Context Protocol",
-    "title": "MCP"
+    "title": "MCP",
+    "tokenLifetime": {
+      "label": "Langste geldigheid van tokens (dagen)",
+      "description": "Van 1 tot {{limit}} dagen. Dit geldt ook voor bestaande tokens, dus bij verlagen kunnen sommige meteen verlopen. Een verlopen token kan niet worden hersteld.",
+      "save": "Geldigheid opslaan",
+      "saved": "Langste geldigheid van tokens opgeslagen."
+    }
   },
   "medicalSpecialty": {
     "description": "Beschrijving",

@@ -466,7 +466,13 @@
     "loadFailed": "Die MCP-Einstellungen konnten nicht geladen werden",
     "preview": "Vorschau",
     "subtitle": "Zugriff auf medizinische Unterlagen für KI-Agenten über das Model Context Protocol",
-    "title": "MCP"
+    "title": "MCP",
+    "tokenLifetime": {
+      "label": "Längste Gültigkeit von Token (Tage)",
+      "description": "Von 1 bis {{limit}} Tagen. Gilt auch für bestehende Token: Eine Senkung kann einige sofort ablaufen lassen. Ein abgelaufenes Token kann nicht wiederhergestellt werden.",
+      "save": "Gültigkeit speichern",
+      "saved": "Längste Token-Gültigkeit gespeichert."
+    }
   },
   "medicalSpecialty": {
     "description": "Beschreibung",

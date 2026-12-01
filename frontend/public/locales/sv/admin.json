@@ -466,7 +466,13 @@
     "loadFailed": "Det gick inte att läsa in MCP-inställningarna",
     "preview": "Förhandsversion",
     "subtitle": "Åtkomst till journaler för AI-agenter via Model Context Protocol",
-    "title": "MCP"
+    "title": "MCP",
+    "tokenLifetime": {
+      "label": "Längsta giltighetstid för tokens (dagar)",
+      "description": "Från 1 till {{limit}} dagar. Gäller även befintliga tokens, så en sänkning kan få vissa att gå ut direkt. En utgången token kan inte återställas.",
+      "save": "Spara giltighetstid",
+      "saved": "Längsta giltighetstid för tokens sparad."
+    }
   },
   "medicalSpecialty": {
     "description": "Beskrivning",

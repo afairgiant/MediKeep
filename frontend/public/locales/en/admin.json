@@ -466,7 +466,13 @@
     "loadFailed": "Could not load the MCP settings",
     "preview": "Preview",
     "subtitle": "Access to medical records for AI agents, through the Model Context Protocol",
-    "title": "MCP"
+    "title": "MCP",
+    "tokenLifetime": {
+      "label": "Longest token lifetime (days)",
+      "description": "From 1 to {{limit}} days. This also applies to existing tokens, so lowering it can expire some at once. An expired token cannot be restored.",
+      "save": "Save lifetime",
+      "saved": "Longest token lifetime saved."
+    }
   },
   "medicalSpecialty": {
     "description": "Description",

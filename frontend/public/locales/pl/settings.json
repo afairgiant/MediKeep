@@ -189,7 +189,8 @@
         "title": "Wymagana zmiana hasła"
       },
       "newPassword": "Nowe hasło",
-      "passwordHelp": "Co najmniej 6 znaków, musi zawierać literę i cyfrę."
+      "passwordHelp": "Co najmniej 6 znaków, musi zawierać literę i cyfrę.",
+      "revokeMcpTokens": "Unieważnij też tokeny MCP (agenci AI stracą dostęp)"
     },
     "sessions": {
       "button": "Wyloguj inne urządzenia",
@@ -285,6 +286,9 @@
     "releaseNotes": {
       "noChanges": "Brak zmian wymienionych dla tego wydania",
       "whatsNewSubtitle": "Oto co się zmieniło od Twojej ostatniej aktualizacji"
+    },
+    "tabs": {
+      "mcp": "MCP"
     }
   },
   "sponsor": {
@@ -319,6 +323,125 @@
       "unknownApp": "Nieznana aplikacja",
       "unknownVersion": "Nieznana wersja",
       "updateAvailable": "(dostępna aktualizacja: {{version}})"
+    }
+  },
+  "mcp": {
+    "preview": "Wersja zapoznawcza",
+    "insecure": "Ta strona nie używa HTTPS. Tokeny i dane byłyby przesyłane bez szyfrowania.",
+    "saveFailed": "Nie udało się zapisać zmiany. Spróbuj ponownie.",
+    "categories": {
+      "patient": "Dane pacjenta",
+      "imaging_studies": "Badania obrazowe",
+      "documents": "Dokumenty",
+      "directory": "Lekarze i apteki"
+    },
+    "groups": {
+      "patient": "Pacjent",
+      "records": "Dokumentacja medyczna",
+      "other": "Ubezpieczenie, dokumenty i katalog"
+    },
+    "levels": {
+      "none": "Brak",
+      "read": "Odczyt",
+      "write": "Odczyt i zapis",
+      "delete": "Pełny"
+    },
+    "status": {
+      "title": "Dostęp agentów AI (MCP)",
+      "switchLabel": "Zezwalaj agentom AI na korzystanie z moich danych",
+      "switchDescription": "Wyłączenie natychmiast blokuje wszystkie tokeny.",
+      "instanceOff": "MCP jest wyłączone na tym serwerze. Administrator może je włączyć.",
+      "notAllowed": "Administrator nie zezwolił na MCP dla Twojego konta."
+    },
+    "notice": {
+      "admin_disallowed": "Administrator wyłączył MCP dla Twojego konta w dniu {{date}}. Twoje tokeny zostały unieważnione.",
+      "admin_revoked": "Administrator unieważnił Twoje tokeny MCP w dniu {{date}}.",
+      "feature_disabled": "MCP wyłączono na tym serwerze w dniu {{date}}, więc Twoje tokeny unieważniono, a dostęp zresetowano.",
+      "restore": "Ten serwer przywrócono z kopii zapasowej w dniu {{date}}, więc Twoje tokeny unieważniono, a dostęp zresetowano."
+    },
+    "matrix": {
+      "title": "Do czego mają dostęp agenci",
+      "description": "Najwięcej, co może zrobić którykolwiek z Twoich tokenów. Dane odczytane przez agenta trafiają do jego dostawcy AI.",
+      "setAll": "Ustaw wszystko:",
+      "readOnly": "Tylko odczyt",
+      "notAvailable": "Jeszcze niedostępne",
+      "save": "Zapisz dostęp",
+      "discard": "Odrzuć zmiany",
+      "warnTitle": "Niektóre tokeny przestaną działać",
+      "warnBody": "Te tokeny obejmują więcej niż jednego pacjenta i potrzebują dostępu do danych pacjentów, aby ich rozróżnić:",
+      "saveAnyway": "Zapisz mimo to"
+    },
+    "reauth": {
+      "title": "Potwierdź, że to Ty",
+      "accessDescription": "Przyznanie agentom większego dostępu wymaga potwierdzenia.",
+      "recentSignIn": "Twoje konto loguje się bez hasła, więc potrzebne jest logowanie z ostatnich 10 minut.",
+      "signInAgain": "Zaloguj się ponownie"
+    },
+    "tokens": {
+      "title": "Tokeny dostępu",
+      "description": "Token pozwala jednej aplikacji AI łączyć się w Twoim imieniu. Każdej daj osobny.",
+      "empty": "Nie masz aktywnych tokenów.",
+      "create": "Utwórz token",
+      "needsInstance": "Tokeny można tworzyć po włączeniu MCP na tym serwerze.",
+      "needsAllowed": "Tokeny można tworzyć, gdy administrator zezwoli Ci na MCP.",
+      "needsEnabled": "Włącz powyżej dostęp agentów AI, aby tworzyć tokeny.",
+      "needsAccess": "Najpierw wybierz, do czego mają dostęp agenci.",
+      "access": "Dostęp: {{summary}}",
+      "accessSame": "Taki jak Twój",
+      "accessNothing": "Nic: blokują go Twoje ustawienia",
+      "patients": "Pacjenci: {{names}}",
+      "unknownPatient": "Nieznany pacjent",
+      "expires": "Wygasa {{date}}",
+      "neverUsed": "Nigdy nie użyty",
+      "lastUsed": "Ostatnio użyty {{date}}",
+      "lastUsedBy": "Ostatnio użyty {{date}} przez {{client}}",
+      "revoke": "Unieważnij",
+      "revokeNamed": "Unieważnij {{name}}",
+      "revokeTitle": "Unieważnić token?",
+      "revokeBody": "Aplikacje używające \"{{name}}\" natychmiast tracą dostęp.",
+      "expired": "Wygasł {{date}}"
+    },
+    "wizard": {
+      "title": "Utwórz token dostępu",
+      "steps": {
+        "name": "Nazwa",
+        "patients": "Pacjenci",
+        "access": "Dostęp",
+        "confirm": "Potwierdź",
+        "token": "Token"
+      },
+      "name": "Nazwa tokenu",
+      "nameHelp": "Dla Twojej orientacji, np. \"Asystent na moim laptopie\"",
+      "days": "Wygasa po (dniach)",
+      "daysHelp": "Maksymalnie {{max}} dni",
+      "patients": "Pacjenci",
+      "patientsHelp": "Tylko Twoi pacjenci",
+      "noPatients": "Nie masz własnych pacjentów, do których można dać dostęp.",
+      "patientRequired": "Wymagane przy więcej niż jednym pacjencie",
+      "accessIntro": "Domyślnie token otrzymuje obecne ustawienia dostępu. Wybierz \"Ogranicz ten token\", aby to zmienić.",
+      "restrict": "Ogranicz ten token",
+      "summary": "Token \"{{name}}\". Pacjenci: {{names}}. Dni ważności: {{days}}.",
+      "next": "Dalej",
+      "back": "Wstecz",
+      "create": "Utwórz token",
+      "noAccess": "Najpierw wybierz dostęp w sekcji \"Do czego mają dostęp agenci\".",
+      "created": "Token dostępu został utworzony.",
+      "secretOnce": "Skopiuj token teraz. Nie zostanie pokazany ponownie.",
+      "done": "Gotowe"
+    },
+    "errors": {
+      "mcp_instance_off": "MCP jest wyłączone na tym serwerze.",
+      "mcp_not_allowed": "Administrator nie zezwolił na MCP dla Twojego konta.",
+      "mcp_off": "Włącz dostęp agentów AI przed utworzeniem tokenu.",
+      "invalid_scopes": "Ten poziom dostępu nie jest dostępny.",
+      "no_access": "Token musi mieć dostęp do co najmniej jednego rodzaju danych.",
+      "scopes_exceed_access": "Token nie może mieć większego dostępu niż pozwalają Twoje ustawienia.",
+      "patient_not_found": "Nie znaleziono co najmniej jednego pacjenta.",
+      "patient_read_required": "Aby wybrać więcej niż jednego pacjenta, najpierw daj agentom odczyt danych pacjenta.",
+      "token_limit": "Masz zbyt wiele aktywnych tokenów. Unieważnij nieużywany.",
+      "invalid_expiry": "Wybierz krótszy okres ważności tokenu.",
+      "invalid_token_name": "Podaj nazwę bez znaków sterujących.",
+      "no_patients": "Wybierz co najmniej jednego pacjenta."
     }
   }
 }

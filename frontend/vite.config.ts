@@ -100,6 +100,11 @@ export default defineConfig({
 
     // Proxy configuration for API requests
     proxy: {
+      // MCP clients connect to the same address as the app
+      '/mcp': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+      },
       '/api': {
         target: 'http://localhost:8000',
         changeOrigin: true,

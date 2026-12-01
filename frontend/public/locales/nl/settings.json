@@ -189,7 +189,8 @@
         "title": "Wachtwoordwijziging vereist"
       },
       "newPassword": "Nieuw wachtwoord",
-      "passwordHelp": "Minimaal 6 tekens, moet een letter en een cijfer bevatten."
+      "passwordHelp": "Minimaal 6 tekens, moet een letter en een cijfer bevatten.",
+      "revokeMcpTokens": "Ook MCP-tokens intrekken (AI-agents verliezen toegang)"
     },
     "sessions": {
       "button": "Andere apparaten afmelden",
@@ -279,6 +280,9 @@
     "releaseNotes": {
       "noChanges": "Geen wijzigingen vermeld voor deze release",
       "whatsNewSubtitle": "Dit is er veranderd sinds uw laatste update"
+    },
+    "tabs": {
+      "mcp": "MCP"
     }
   },
   "sponsor": {
@@ -313,6 +317,125 @@
       "unknownApp": "Onbekende applicatie",
       "unknownVersion": "Onbekende versie",
       "updateAvailable": "(update beschikbaar: {{version}})"
+    }
+  },
+  "mcp": {
+    "preview": "Preview",
+    "insecure": "Deze pagina gebruikt geen HTTPS. Tokens en gegevens zouden onversleuteld worden verzonden.",
+    "saveFailed": "Uw wijziging kon niet worden opgeslagen. Probeer het opnieuw.",
+    "categories": {
+      "patient": "Patiëntgegevens",
+      "imaging_studies": "Beeldvormend onderzoek",
+      "documents": "Documenten",
+      "directory": "Artsen en apotheken"
+    },
+    "groups": {
+      "patient": "Patiënt",
+      "records": "Medische gegevens",
+      "other": "Verzekering, documenten en gids"
+    },
+    "levels": {
+      "none": "Geen",
+      "read": "Lezen",
+      "write": "Lezen en schrijven",
+      "delete": "Volledig"
+    },
+    "status": {
+      "title": "Toegang voor AI-agents (MCP)",
+      "switchLabel": "AI-agents mijn gegevens laten gebruiken",
+      "switchDescription": "Uitschakelen blokkeert direct alle tokens.",
+      "instanceOff": "MCP is uitgeschakeld op deze server. Een beheerder kan het inschakelen.",
+      "notAllowed": "Een beheerder heeft MCP niet toegestaan voor uw account."
+    },
+    "notice": {
+      "admin_disallowed": "Een beheerder heeft MCP voor uw account uitgeschakeld op {{date}}. Uw tokens zijn ingetrokken.",
+      "admin_revoked": "Een beheerder heeft uw MCP-tokens ingetrokken op {{date}}.",
+      "feature_disabled": "MCP is op {{date}} uitgeschakeld op deze server; uw tokens zijn ingetrokken en uw toegang is gereset.",
+      "restore": "Deze server is op {{date}} hersteld vanuit een back-up; uw tokens zijn ingetrokken en uw toegang is gereset."
+    },
+    "matrix": {
+      "title": "Waar agents bij kunnen",
+      "description": "Het maximum voor al uw tokens. Gegevens die een agent leest, gaan naar diens AI-aanbieder.",
+      "setAll": "Alles instellen:",
+      "readOnly": "Alleen lezen",
+      "notAvailable": "Nog niet beschikbaar",
+      "save": "Toegang opslaan",
+      "discard": "Wijzigingen verwerpen",
+      "warnTitle": "Sommige tokens werken dan niet meer",
+      "warnBody": "Deze tokens bereiken meerdere patiënten en hebben patiëntgegevens nodig om ze te onderscheiden:",
+      "saveAnyway": "Toch opslaan"
+    },
+    "reauth": {
+      "title": "Bevestig dat u het bent",
+      "accessDescription": "Agents meer toegang geven vereist bevestiging.",
+      "recentSignIn": "Uw account meldt zich zonder wachtwoord aan, dus is een aanmelding van de afgelopen 10 minuten nodig.",
+      "signInAgain": "Opnieuw aanmelden"
+    },
+    "tokens": {
+      "title": "Toegangstokens",
+      "description": "Met een token kan één AI-app namens u verbinden. Geef elke app een eigen token.",
+      "empty": "U hebt geen actieve tokens.",
+      "create": "Token maken",
+      "needsInstance": "Tokens kunnen worden gemaakt zodra MCP op deze server aanstaat.",
+      "needsAllowed": "Tokens kunnen worden gemaakt zodra een beheerder MCP voor u toestaat.",
+      "needsEnabled": "Schakel hierboven de toegang voor AI-agents in om tokens te maken.",
+      "needsAccess": "Kies eerst waar agents bij kunnen.",
+      "access": "Toegang: {{summary}}",
+      "accessSame": "Gelijk aan uw toegang",
+      "accessNothing": "Niets: uw instellingen blokkeren het",
+      "patients": "Patiënten: {{names}}",
+      "unknownPatient": "Onbekende patiënt",
+      "expires": "Verloopt op {{date}}",
+      "neverUsed": "Nooit gebruikt",
+      "lastUsed": "Laatst gebruikt {{date}}",
+      "lastUsedBy": "Laatst gebruikt {{date}} door {{client}}",
+      "revoke": "Intrekken",
+      "revokeNamed": "{{name}} intrekken",
+      "revokeTitle": "Token intrekken?",
+      "revokeBody": "Apps die \"{{name}}\" gebruiken verliezen direct toegang.",
+      "expired": "Verlopen op {{date}}"
+    },
+    "wizard": {
+      "title": "Toegangstoken maken",
+      "steps": {
+        "name": "Naam",
+        "patients": "Patiënten",
+        "access": "Toegang",
+        "confirm": "Bevestigen",
+        "token": "Token"
+      },
+      "name": "Naam van token",
+      "nameHelp": "Voor uzelf, bijv. \"Assistent op mijn laptop\"",
+      "days": "Verloopt na (dagen)",
+      "daysHelp": "Hooguit {{max}} dagen",
+      "patients": "Patiënten",
+      "patientsHelp": "Alleen uw eigen patiënten",
+      "noPatients": "U hebt geen eigen patiënten om toegang toe te geven.",
+      "patientRequired": "Vereist bij meerdere patiënten",
+      "accessIntro": "Standaard krijgt een token de huidige toegangsinstellingen. Selecteer \"Dit token beperken\" om dit te wijzigen.",
+      "restrict": "Dit token beperken",
+      "summary": "Token \"{{name}}\". Patiënten: {{names}}. Dagen geldig: {{days}}.",
+      "next": "Volgende",
+      "back": "Terug",
+      "create": "Token maken",
+      "noAccess": "Kies eerst de toegang onder \"Waar agents bij kunnen\".",
+      "created": "Het toegangstoken is aangemaakt.",
+      "secretOnce": "Kopieer dit token nu. Het wordt niet opnieuw getoond.",
+      "done": "Klaar"
+    },
+    "errors": {
+      "mcp_instance_off": "MCP is uitgeschakeld op deze server.",
+      "mcp_not_allowed": "Een beheerder heeft MCP niet toegestaan voor uw account.",
+      "mcp_off": "Schakel de toegang voor AI-agents in voordat u een token maakt.",
+      "invalid_scopes": "Dat toegangsniveau is niet beschikbaar.",
+      "no_access": "Een token heeft toegang tot minstens één soort gegevens nodig.",
+      "scopes_exceed_access": "Een token kan niet meer toegang hebben dan uw instellingen toestaan.",
+      "patient_not_found": "Een of meer patiënten zijn niet gevonden.",
+      "patient_read_required": "Geef agents eerst leestoegang tot patiëntgegevens om meerdere patiënten te kiezen.",
+      "token_limit": "U hebt te veel actieve tokens. Trek er een in die u niet meer gebruikt.",
+      "invalid_expiry": "Kies een kortere geldigheid voor het token.",
+      "invalid_token_name": "Voer een naam in zonder stuurtekens.",
+      "no_patients": "Kies minstens één patiënt."
     }
   }
 }

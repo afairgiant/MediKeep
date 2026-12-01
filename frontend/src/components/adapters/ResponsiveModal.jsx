@@ -82,13 +82,7 @@ export const ResponsiveModal = memo(
 
     ...props
   }) => {
-    const {
-      breakpoint,
-      deviceType,
-      isMobile,
-      width,
-      height,
-    } = useResponsive();
+    const { breakpoint, deviceType, isMobile, width, height } = useResponsive();
     const strategyRef = useRef(new MedicalFormLayoutStrategy());
     const modalRef = useRef(null);
     const hasOpenedRef = useRef(false);

@@ -131,7 +131,7 @@ def _status(db: Session, user: User) -> McpUserStatus:
         reauth=_reauth_requirement(db, user),
         notice=state.notice,
         notice_at=state.notice_at,
-        default_token_days=mcp_token_service.default_token_days(),
+        default_token_days=mcp_token_service.DEFAULT_TOKEN_DAYS,
         max_token_days=settings.MCP_TOKEN_MAX_DAYS,
     )
 
@@ -144,7 +144,7 @@ def _token_out(token: McpToken) -> McpTokenOut:
         scopes=dict(token.scopes or {}),
         patient_ids=[p.patient_id for p in token.patients],
         created_at=token.created_at,
-        expires_at=token.expires_at,
+        expires_at=mcp_token_service.effective_expiry(token),
         last_used_at=token.last_used_at,
         last_client_name=token.last_client_name,
     )
@@ -231,7 +231,7 @@ def list_mcp_tokens(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
 ):
-    """Your active tokens, newest first."""
+    """Your tokens that are not revoked or expired, newest first."""
     return [_token_out(t) for t in mcp_token_service.list_active(db, current_user.id)]
 
 
