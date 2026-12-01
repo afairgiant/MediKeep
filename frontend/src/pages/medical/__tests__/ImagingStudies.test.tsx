@@ -21,6 +21,7 @@ const {
   getPatientEncounters,
   view,
   setFormError,
+  refreshData,
 } = vi.hoisted(() => ({
   useMedicalData: vi.fn(),
   useViewModalNavigation: vi.fn(),
@@ -31,6 +32,7 @@ const {
   getPatientEncounters: vi.fn(),
   view: { mode: 'cards' },
   setFormError: vi.fn(),
+  refreshData: vi.fn(),
 }));
 
 interface DataManagementStub {
@@ -135,7 +137,15 @@ vi.mock('../../../components/shared/MedicalPageFilters', () => ({
   ),
 }));
 vi.mock('../../../components/shared/MedicalPageActions', () => ({
-  default: () => null,
+  default: ({
+    primaryAction,
+  }: {
+    primaryAction: { label: string; onClick: () => void; disabled: boolean };
+  }) => (
+    <button onClick={primaryAction.onClick} disabled={primaryAction.disabled}>
+      {primaryAction.label}
+    </button>
+  ),
 }));
 vi.mock('../../../components/shared/EmptyState', () => ({
   default: ({ noDataMessage }: { noDataMessage: string }) => (
@@ -183,6 +193,18 @@ vi.mock('../../../components/medical/imaging', () => ({
     </div>
   ),
   ImagingStudyViewModal: () => null,
+  ImagingImportModal: (props: {
+    isOpen: boolean;
+    patientId: number;
+    patientName: string;
+    onImported: () => void;
+  }) =>
+    props.isOpen ? (
+      <div data-testid="import-modal">
+        {props.patientId}:{props.patientName}
+        <button onClick={props.onImported}>finish-import</button>
+      </div>
+    ) : null,
   ImagingStudyFormWrapper: (props: FormStubProps) =>
     props.isOpen ? (
       <form data-testid="form" onSubmit={props.onSubmit}>
@@ -237,7 +259,8 @@ function setup({
 }: { items?: ImagingStudy[]; listLoading?: boolean; patientId?: number } = {}) {
   useMedicalData.mockReturnValue({
     items,
-    currentPatient: { id: patientId },
+    currentPatient: { id: patientId, first_name: 'Ada', last_name: 'Byron' },
+    refreshData,
     listLoading,
     error: null,
     successMessage: null,
@@ -279,7 +302,7 @@ describe('ImagingStudies page', () => {
   });
 
   it('shows the loader while the list loads', () => {
-    setup({ listLoading: true });
+    setup({ listLoading: true, items: [] });
     render(page());
 
     expect(screen.getByTestId('loading')).toHaveTextContent(
@@ -544,5 +567,50 @@ describe('ImagingStudies page', () => {
 
     expect(screen.getByText('edit-1')).toBeDisabled();
     expect(screen.getByText('delete-1')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Import Files' })).toBeDisabled();
+  });
+
+  it('opens the import window for the current patient', async () => {
+    setup();
+    render(page());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Import Files' }));
+
+    expect(screen.getByTestId('import-modal')).toHaveTextContent('1:Ada Byron');
+  });
+
+  it('reloads the list when an import finishes', async () => {
+    setup();
+    render(page());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Import Files' }));
+    await userEvent.click(screen.getByText('finish-import'));
+
+    expect(refreshData).toHaveBeenCalled();
+  });
+
+  it('keeps the list and the import window on screen while the list reloads', async () => {
+    setup();
+    const { rerender } = render(page());
+    await userEvent.click(screen.getByRole('button', { name: 'Import Files' }));
+
+    setup({ listLoading: true });
+    rerender(page());
+
+    expect(screen.queryByTestId('loading')).toBeNull();
+    expect(screen.getByTestId('study-card-1')).toBeInTheDocument();
+    expect(screen.getByTestId('import-modal')).toBeInTheDocument();
+  });
+
+  it('keeps the import window open while a first import loads the list', async () => {
+    setup({ items: [] });
+    const { rerender } = render(page());
+    await userEvent.click(screen.getByRole('button', { name: 'Import Files' }));
+
+    setup({ items: [], listLoading: true });
+    rerender(page());
+
+    expect(screen.getByTestId('loading')).toBeInTheDocument();
+    expect(screen.getByTestId('import-modal')).toBeInTheDocument();
   });
 });

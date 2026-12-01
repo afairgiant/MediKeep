@@ -105,6 +105,13 @@ export const NAVIGATION_SECTIONS = {
         id: 'procedures',
       },
       {
+        nameKey: 'sidebarNav.items.imagingStudies',
+        name: 'Imaging Studies',
+        path: buildEntityUrl(ENTITY_TYPES.IMAGING_STUDY),
+        icon: '🩻',
+        id: 'imaging-studies',
+      },
+      {
         nameKey: 'sidebarNav.items.immunizations',
         name: 'Immunizations',
         path: buildEntityUrl(ENTITY_TYPES.IMMUNIZATION),

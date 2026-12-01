@@ -65,53 +65,65 @@ class ApiService {
   getAuthHeaders() {
     return { 'Content-Type': 'application/json' };
   }
+  /**
+   * The Error for a failed response, with status, errorCode and data set.
+   * Logs it and sends an expired session to the login page.
+   */
+  buildHttpError(status, statusText, errorData, method, url, background) {
+    let errorMessage;
+    let fullErrorData;
+
+    try {
+      fullErrorData = JSON.parse(errorData);
+
+      // Log validation errors for debugging
+      if (status === 422) {
+        logger.error('Validation Error Details:', fullErrorData);
+      }
+
+      // Log authentication errors with more detail
+      if (status === 401 || status === 403) {
+        logger.error('Authentication Error:', {
+          status,
+          url: url,
+          error: fullErrorData,
+        });
+      }
+
+      // Use the error utility to extract a user-friendly message
+      errorMessage = extractErrorMessage(fullErrorData, status);
+    } catch {
+      errorMessage = errorData || `HTTP error! status: ${status} - ${statusText}`;
+    }
+
+    // Outside the JSON parse, deliberately: an expired session is just as
+    // expired when the body is not JSON, and this used to be the one client
+    // that did nothing at all with a 401 beyond logging it. It carries most of
+    // the app's traffic, so an expired session surfaced as a generic error
+    // toast on whatever screen the user happened to be on, indistinguishable
+    // from a server fault. Same rule as every other client now.
+    if (status === 401) {
+      handleUnauthorized(url, { background });
+    }
+
+    logger.apiError('API Error', method, url, status, errorMessage);
+    const err = new Error(errorMessage);
+    err.status = status;
+    err.errorCode = fullErrorData?.error_code || null;
+    err.data = fullErrorData?.data ?? null;
+    return err;
+  }
+
   async handleResponse(response, method, url, background = false) {
     if (!response.ok) {
-      const errorData = await response.text();
-      let errorMessage;
-      let fullErrorData;
-
-      try {
-        fullErrorData = JSON.parse(errorData);
-
-        // Log validation errors for debugging
-        if (response.status === 422) {
-          logger.error('Validation Error Details:', fullErrorData);
-        }
-
-        // Log authentication errors with more detail
-        if (response.status === 401 || response.status === 403) {
-          logger.error('Authentication Error:', {
-            status: response.status,
-            url: url,
-            error: fullErrorData,
-          });
-        }
-
-        // Use the error utility to extract a user-friendly message
-        errorMessage = extractErrorMessage(fullErrorData, response.status);
-      } catch {
-        errorMessage =
-          errorData ||
-          `HTTP error! status: ${response.status} - ${response.statusText}`;
-      }
-
-      // Outside the JSON parse, deliberately: an expired session is just as
-      // expired when the body is not JSON, and this used to be the one client
-      // that did nothing at all with a 401 beyond logging it. It carries most of
-      // the app's traffic, so an expired session surfaced as a generic error
-      // toast on whatever screen the user happened to be on, indistinguishable
-      // from a server fault. Same rule as every other client now.
-      if (response.status === 401) {
-        handleUnauthorized(url, { background });
-      }
-
-      logger.apiError('API Error', method, url, response.status, errorMessage);
-      const err = new Error(errorMessage);
-      err.status = response.status;
-      err.errorCode = fullErrorData?.error_code || null;
-      err.data = fullErrorData?.data ?? null;
-      throw err;
+      throw this.buildHttpError(
+        response.status,
+        response.statusText,
+        await response.text(),
+        method,
+        url,
+        background
+      );
     }
 
     // logger.debug('API request successful', {
@@ -2368,6 +2380,114 @@ class ApiService {
 
   getImagingStudySeries(studyId, signal) {
     return this.get(`/imaging-studies/${studyId}/series`, { signal });
+  }
+
+  /**
+   * Upload a .dcm or .zip as the raw request body and queue its import.
+   * onProgress receives (loadedBytes, totalBytes); resolves to the import job.
+   * Rejects with an AbortError when signal aborts, and with status 0 when no
+   * server could be reached.
+   */
+  async importImagingFile(file, patientId, { onProgress, signal } = {}) {
+    const params = new URLSearchParams({ filename: file.name });
+    if (patientId) params.append('patient_id', String(patientId));
+    const path = `/imaging-studies/import?${params}`;
+    const bases = [...new Set([this.baseURL, this.fallbackURL])];
+
+    for (let i = 0; i < bases.length; i++) {
+      try {
+        return await this.sendImagingUpload(
+          `${bases[i]}${path}`,
+          file,
+          onProgress,
+          signal
+        );
+      } catch (error) {
+        // Only an upload that never reached a server is retried on the fallback URL
+        const unreachable = error.status === 0 && !error.bytesSent;
+        logger.warn('imaging_upload_network_error', {
+          message: 'Imaging upload could not reach the server',
+          attempt: i + 1,
+          bytesSent: error.bytesSent ?? null,
+          component: 'ApiService',
+        });
+        if (!unreachable || i === bases.length - 1) throw error;
+      }
+    }
+    throw new Error('No API URL to upload to');
+  }
+
+  // XHR rather than fetch: fetch reports no upload progress
+  sendImagingUpload(url, file, onProgress, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(new DOMException('Upload aborted', 'AbortError'));
+        return;
+      }
+      const xhr = new XMLHttpRequest();
+      let bytesSent = 0;
+      const onAbort = () => xhr.abort();
+      const settle = (fn, value) => {
+        signal?.removeEventListener('abort', onAbort);
+        fn(value);
+      };
+
+      xhr.open('POST', url);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.setRequestHeader('Accept', 'application/json');
+      xhr.upload.onprogress = event => {
+        bytesSent = event.loaded;
+        if (onProgress && event.lengthComputable) {
+          onProgress(event.loaded, event.total);
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status < 200 || xhr.status >= 300) {
+          settle(
+            reject,
+            this.buildHttpError(
+              xhr.status,
+              xhr.statusText,
+              xhr.responseText,
+              'POST',
+              url,
+              false
+            )
+          );
+          return;
+        }
+        let body = null;
+        try {
+          body = JSON.parse(xhr.responseText);
+        } catch {
+          // A 2xx without a JSON body resolves to null
+        }
+        settle(resolve, body);
+      };
+      xhr.onerror = () => {
+        const error = new Error('Network error during upload');
+        error.status = 0;
+        error.bytesSent = bytesSent;
+        settle(reject, error);
+      };
+      xhr.onabort = () =>
+        settle(reject, new DOMException('Upload aborted', 'AbortError'));
+      signal?.addEventListener('abort', onAbort, { once: true });
+      xhr.send(file);
+    });
+  }
+
+  getImagingImportJob(jobId, signal) {
+    return this.get(`/imaging-studies/import/${jobId}`, { signal });
+  }
+
+  moveImagingStudy(studyId, targetPatientId, signal) {
+    return this.post(
+      `/imaging-studies/${studyId}/move`,
+      { target_patient_id: targetPatientId },
+      { signal }
+    );
   }
 
   updateImagingStudy(studyId, studyData, signal) {
