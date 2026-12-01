@@ -29,6 +29,7 @@ vi.mock('../../practitioners/PractitionerSelectWithCreate', () => ({
 }));
 
 const formData: ImagingStudyFormData = {
+  title: '',
   notes: 'Old note',
   report_text: '',
   procedure_id: '7',
@@ -75,7 +76,7 @@ describe('ImagingStudyFormWrapper', () => {
     expect(screen.getByText('CT Chest with contrast')).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Study details come from the imported files and can't be edited."
+        "The other study details come from the imported files and can't be edited."
       )
     ).toBeInTheDocument();
   });
@@ -119,6 +120,16 @@ describe('ImagingStudyFormWrapper', () => {
         'Your procedures and visits could not be loaded. Close and reopen the study to try again.'
       )
     ).toBeInTheDocument();
+  });
+
+  it('offers a name, hinting at the name from the files, and reports it as typed', async () => {
+    const { onFieldChange } = renderForm();
+    const name = screen.getByRole('textbox', { name: 'Name' });
+
+    expect(name).toHaveAttribute('placeholder', 'CT Chest with contrast');
+    await userEvent.type(name, 'B');
+
+    expect(onFieldChange).toHaveBeenCalledWith('title', 'B');
   });
 
   it('reports notes as they are typed', async () => {

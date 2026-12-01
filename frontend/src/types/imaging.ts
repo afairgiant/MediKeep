@@ -11,6 +11,7 @@ export interface ImagingStudy {
   accession_number: string | null;
   institution_name: string | null;
   referring_physician: string | null;
+  title: string | null;
   notes: string | null;
   report_text: string | null;
   procedure_id: number | null;
@@ -45,6 +46,7 @@ export interface ImagingSeries {
 
 /** The user-editable fields, as the edit form holds them. */
 export interface ImagingStudyFormData {
+  title: string;
   notes: string;
   report_text: string;
   procedure_id: string;

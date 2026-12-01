@@ -90,6 +90,23 @@ describe('ImagingStudyViewModal', () => {
     await screen.findByText('Axial 5mm');
   });
 
+  it("heads a named study with its name and keeps the files' description", async () => {
+    renderModal({ title: 'Before surgery' });
+
+    expect(
+      screen.getByRole('heading', { name: 'Before surgery' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('CT Chest with contrast')).toBeInTheDocument();
+    await screen.findByText('Axial 5mm');
+  });
+
+  it("does not repeat the files' description under an unnamed study's heading", async () => {
+    renderModal();
+
+    expect(screen.getAllByText('CT Chest with contrast')).toHaveLength(1);
+    await screen.findByText('Axial 5mm');
+  });
+
   it("loads and lists the study's series", async () => {
     renderModal();
 

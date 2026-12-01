@@ -77,6 +77,7 @@ vi.mock('../../../components/adapters', () => ({
   }) => (
     <div>
       <button onClick={() => onSort('body_part')}>sort-body-part</button>
+      <button onClick={() => onSort('name')}>sort-name</button>
       <span data-testid="table-rows">
         {data.map(row => row.body_part).join('|')}
       </span>
@@ -221,6 +222,11 @@ vi.mock('../../../components/medical/imaging', () => ({
         <span data-testid="practitioner-options">
           {props.practitioners.map(p => p.name).join('|')}
         </span>
+        <input
+          data-testid="input-title"
+          value={props.formData.title}
+          onChange={e => props.onFieldChange('title', e.target.value)}
+        />
         <input
           data-testid="input-notes"
           value={props.formData.notes}
@@ -392,6 +398,32 @@ describe('ImagingStudies page', () => {
     expect(screen.getByTestId('table-rows')).toHaveTextContent('ANKLE|KNEE');
   });
 
+  it("sorts by the name shown, which may be the user's rather than the files'", async () => {
+    view.mode = 'table';
+    setup({
+      items: [
+        makeStudy({
+          id: 1,
+          title: 'Zeta',
+          study_description: 'Alpha',
+          body_part: 'KNEE',
+          study_date: '2026-03-01',
+        }),
+        makeStudy({
+          id: 2,
+          study_description: 'Beta',
+          body_part: 'ANKLE',
+          study_date: '2026-02-01',
+        }),
+      ],
+    });
+    render(page());
+
+    await userEvent.click(screen.getByText('sort-name'));
+
+    expect(screen.getByTestId('table-rows')).toHaveTextContent('ANKLE|KNEE');
+  });
+
   it('does not close a newer edit when an earlier save finishes', async () => {
     let finishSave: (_value: unknown) => void = () => {};
     updateItem.mockReturnValue(
@@ -491,11 +523,13 @@ describe('ImagingStudies page', () => {
     const notes = screen.getByTestId('input-notes');
     await userEvent.clear(notes);
     await userEvent.type(notes, 'New note');
+    await userEvent.type(screen.getByTestId('input-title'), 'Before surgery');
     await userEvent.click(screen.getByText('clear-procedure'));
     await userEvent.click(screen.getByText('submit'));
 
     await waitFor(() =>
       expect(updateItem).toHaveBeenCalledWith(1, {
+        title: 'Before surgery',
         notes: 'New note',
         report_text: 'Report',
         procedure_id: null,
