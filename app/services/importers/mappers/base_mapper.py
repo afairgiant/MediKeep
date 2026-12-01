@@ -57,6 +57,12 @@ class BaseResourceMapper(ABC):
 
     # Fields the user owns once a row exists; never overwritten on re-import
     preserve_on_update: Tuple[str, ...] = ("notes", "tags")
+    # Columns a re-import leaves as stored when the file has no value for them (None).
+    # Edit detection also ignores a stored value in them when the last file written to
+    # the row gave none; otherwise a change to it counts as an edit. The columns are
+    # masked together, so list one column (as EncounterMapper does) or columns the file
+    # always gives or omits together.
+    preserve_when_missing: Tuple[str, ...] = ()
 
     @abstractmethod
     def map(self, resource: dict, bundle: dict) -> Union[MappedRecord, Skipped, None]:

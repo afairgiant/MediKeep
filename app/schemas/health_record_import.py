@@ -35,7 +35,9 @@ class SectionPreviewCount(BaseModel):
     new: int = 0
     duplicate: int = 0
     changed: int = 0
-    edited: int = 0  # Subset of changed that was edited in MediKeep
+    # Subset of changed that was edited in MediKeep; a visit's stored start time is not
+    # an edit when the last file written to it gave none
+    edited: int = 0
 
 
 class HealthRecordImportPreviewResponse(BaseModel):

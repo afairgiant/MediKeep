@@ -59,7 +59,7 @@ When the file does hold someone with the selected patient's birth date:
 | Only a year or month, which fits the selected patient's | Imported and compared by name only: a warning if the name differs, none if it is the same |
 | Different birth date | Left out. The preview and the result say who was left out, with the birth date as the file gives it, and how many records. A person who has no records in the file is left out without a line |
 
-When someone is left out, MediKeep imports a problem, allergy or medication only when it names a person who is kept. A record that names a patient who cannot be found in the file is left out too, and so is a problem, allergy or medication that names no patient at all; one warning counts them. Other records that name no patient, such as an organization or a medication definition, are kept: they are about nobody in particular and are not stored as records of their own. When nobody is left out, the file is taken to be about one person and a record that names no patient is imported with the rest.
+When someone is left out, MediKeep imports a problem, allergy, medication or visit only when it names a person who is kept. A record that names a patient who cannot be found in the file is left out too, and so is a problem, allergy, medication or visit that names no patient at all; one warning counts them. Other records that name no patient, such as an organization or a medication definition, are kept: they are about nobody in particular and are not stored as records of their own. When nobody is left out, the file is taken to be about one person and a record that names no patient is imported with the rest.
 
 The patient warnings come in this order: the count of records whose patient could not be found, one line per person who had records left out, then the warnings about the people kept. At most 20 are listed and one more line counts the rest.
 
@@ -94,8 +94,25 @@ Two people who share a birth date, such as twins, are not told apart automatical
 | **Problems** | Conditions, with ICD-10 and SNOMED codes, onset and resolution dates and status |
 | **Allergies** | Allergies, with reaction, severity, onset date and status. An allergy with no reaction listed is stored as "Not specified" |
 | **Medications** | Medications, with dose, frequency, route, start and end dates and status. The full sig text is kept in the notes whenever the dose field does not hold it as written |
+| **Encounters** | Visits, with date, start time, reason, type, duration and notes; see [Visits](#visits). |
 
-Immunizations, procedures, encounters, vital signs and lab results are converted but not written yet. The preview lists them under **Unsupported**.
+Immunizations, procedures, vital signs and lab results are converted but not written yet. The preview lists them under **Unsupported**.
+
+### Visits
+
+- **Stored:** the date, start time, reason, type, duration and notes. Practitioner and location are left empty. The notes hold any further reasons and the discharge disposition. The notes are set only when the visit is first imported.
+- **Start time:** a start time given with a time zone (UTC included) is converted to the server's time zone (`TZ`, UTC when unset or not a known zone name). The date is taken from the converted time, so 01:30 UTC is the previous day in US zones. A visit gets no start time, and is an all-day visit on the written date, when its start has no time zone, is a date only, cannot be parsed, or is a date-time so close to year 1 or year 9999 that converting it would leave the calendar. What a re-import does when the file gives no start time is under Re-import below.
+- **Duration:** stored only when the start and end both have a time zone, and only from 1 minute up to 10 hours. Otherwise it is left empty.
+- **Which visits:** visits that are finished, arrived, triaged, in progress or on leave are imported on any date. Planned visits are imported from today on, in the server's time zone, using the converted date. Visits dated after today appear as upcoming visits.
+- **Left out:** visits that are cancelled, entered in error, of unknown or unrecognised status, or planned for a day already past. Visits without a full, valid date are left out too. A date that does not exist, such as Feb 30, counts as not valid. One warning says that visits were left out; it does not say how many or which ones. A visit whose reason and type have no usable name (none in the file, or only a code) is named "Visit", with a warning.
+- **Names:** the reason and type come from the code's name, or from the code's text when the code has no name. The reason falls back to the type's name when there is no reason. For C-CDA files that text is the entry's original text. It can point into the document's readable section, so it can name a clinician or a place. Visit reminders always show the reason in their title.
+- **Re-import:**
+  - **Matching:** a visit is matched by the file's id from the same source (FHIR or C-CDA). A visit with the same id that moved to a new date is updated in place.
+  - **File gives no time:** if the file gives no start time MediKeep can store (no time zone, a date only, a time that cannot be parsed, or one too close to year 1 or 9999 to convert), an update leaves the visit's stored start time as it is, and the file's other changes apply as usual. If the file gives a start time, an update writes it.
+  - **What counts as your edit:** visits edited in MediKeep are still skipped unless skip edited is off, and turning on a reminder does not count as an edit. A stored start time does not count as your edit when the last file written to that visit gave it no start time MediKeep could store. In that case, a later file that gives the visit (matched by its id) a time replaces the time the visit has (kept from before, or added or changed by you), and the file's other changes still apply. For a visit with no id, a later file that gives a time gives a second visit instead (see Moved visits and deletes). If the last file written to the visit did give a time, changing it counts as your edit. A change to any other part of the visit always counts as your edit, and by default the whole visit, time included, is then skipped.
+  - **Converted-date caveat:** when the file drops a time that was converted onto a different date, the kept time lands on the file's date, not the converted one, until a later file gives the time again, so the date may be a day off: check such visits. Fixing the date by hand makes the visit count as edited.
+- **Moved visits and deletes:** a visit moved to a new date in a file that does not keep its id appears twice, the old upcoming visit and the new one. A visit with no id is matched only by its content (date, start time, reason, type and duration). When a later file adds or drops a time, or changes the date, reason, type or duration, of such a visit, MediKeep creates a second visit. Editing a visit by hand in MediKeep does not create one. Import never deletes. A visit cancelled after it was imported stays, and so does a planned visit whose day passes without a later file marking it as happened.
+- **C-CDA:** a C-CDA file (such as a MyChart export) brings in no planned appointments yet. It may bring future-dated visits that it lists among its encounters.
 
 ---
 
@@ -105,7 +122,8 @@ Rows are matched on the identifier in the file, then on their content. When you 
 
 - Rows that are new in the file are created
 - Rows already imported and unchanged are skipped
-- Rows you edited in MediKeep are left alone unless you turn off **skip edited**
+- Rows you edited in MediKeep are left alone unless you turn off **skip edited**. A visit's start time does not count as your edit when the last file written to that visit gave it none (see [Visits](#visits))
 - Rows the file changed are updated; notes and tags you added are kept
+- An update to a visit leaves its stored start time as it is when the file gives none MediKeep can store; see [Visits](#visits)
 
 Each import writes one entry to the activity log with the counts.
