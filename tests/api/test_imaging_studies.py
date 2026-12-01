@@ -150,6 +150,16 @@ class TestReadImagingStudies:
 
         assert [s["study_instance_uid"] for s in response.json()] == ["2.1"]
 
+    def test_list_returns_every_study_by_default(
+        self, client, db_session, patient_id, authenticated_headers
+    ):
+        for n in range(25):
+            _make_study(db_session, patient_id, f"3.{n}", None, ((1, 1),))
+
+        response = client.get(URL, headers=authenticated_headers)
+
+        assert len(response.json()) == 25
+
     def test_list_other_patient_is_forbidden(
         self, client, db_session, authenticated_headers
     ):

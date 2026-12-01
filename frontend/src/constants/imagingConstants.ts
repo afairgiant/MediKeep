@@ -1,0 +1,59 @@
+/** Display helpers for imaging studies. */
+
+import type { ImagingStudy } from '../types/imaging';
+
+type TFunc = (_key: string, _fallback: string) => string;
+
+/** Matches the backend's ImagingStudyUpdate limits. */
+export const IMAGING_NOTES_MAX_LENGTH = 5000;
+export const IMAGING_REPORT_MAX_LENGTH = 50000;
+
+const MODALITY_COLORS: Record<string, string> = {
+  CT: 'blue',
+  MR: 'violet',
+  US: 'teal',
+  CR: 'gray',
+  DX: 'gray',
+  MG: 'pink',
+  PT: 'orange',
+  NM: 'orange',
+  XA: 'red',
+  RF: 'red',
+};
+
+/** Readable name for a DICOM modality code; unknown codes are shown as-is. */
+export const getModalityLabel = (code: string, t: TFunc): string =>
+  t(`imaging:modalities.${code}`, code);
+
+/** Readable names for a list of modality codes, comma-separated. */
+export const getModalityLabels = (
+  codes: string[] | null | undefined,
+  t: TFunc
+): string => (codes ?? []).map(code => getModalityLabel(code, t)).join(', ');
+
+/** Name plus code when they differ, so two codes sharing a name stay distinct. */
+export const getModalityOptionLabel = (code: string, t: TFunc): string => {
+  const label = getModalityLabel(code, t);
+  return label === code ? code : `${label} (${code})`;
+};
+
+export const getModalityColor = (code: string): string =>
+  MODALITY_COLORS[code] ?? 'gray';
+
+/** The study's description, else its modality names, else a generic title. */
+export const getStudyTitle = (
+  study: Pick<ImagingStudy, 'study_description' | 'modalities'>,
+  t: TFunc
+): string =>
+  study.study_description ||
+  getModalityLabels(study.modalities, t) ||
+  t('imaging:untitled', 'Untitled study');
+
+/** Modality filter options for the codes present in the given studies. */
+export const getModalityFilterOptions = (
+  studies: ImagingStudy[],
+  t: TFunc
+): { value: string; label: string }[] =>
+  [...new Set(studies.flatMap(study => study.modalities ?? []))]
+    .sort((a, b) => a.localeCompare(b))
+    .map(code => ({ value: code, label: getModalityOptionLabel(code, t) }));

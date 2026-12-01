@@ -74,6 +74,7 @@ import Vitals from './pages/medical/Vitals';
 import Symptoms from './pages/medical/Symptoms';
 import Injuries from './pages/medical/Injuries';
 import BloodDonations from './pages/medical/BloodDonations';
+import ImagingStudies from './pages/medical/ImagingStudies';
 import MedicalEquipment from './pages/medical/MedicalEquipment';
 import Practitioners from './pages/medical/Practitioners';
 import Pharmacies from './pages/medical/Pharmacies';
@@ -134,6 +135,7 @@ const ENTITY_COMPONENT_MAP = {
   [ENTITY_TYPES.VITALS]: Vitals,
   [ENTITY_TYPES.INJURY]: Injuries,
   [ENTITY_TYPES.BLOOD_DONATION]: BloodDonations,
+  [ENTITY_TYPES.IMAGING_STUDY]: ImagingStudies,
   [ENTITY_TYPES.PRACTITIONER]: Practitioners,
   [ENTITY_TYPES.PHARMACY]: Pharmacies,
   [ENTITY_TYPES.EMERGENCY_CONTACT]: EmergencyContacts,
@@ -154,6 +156,7 @@ const ENTITY_ROUTE_MAP = {
   [ENTITY_TYPES.VITALS]: '/vitals',
   [ENTITY_TYPES.INJURY]: '/injuries',
   [ENTITY_TYPES.BLOOD_DONATION]: '/blood-donations',
+  [ENTITY_TYPES.IMAGING_STUDY]: '/imaging-studies',
   [ENTITY_TYPES.PRACTITIONER]: '/practitioners',
   [ENTITY_TYPES.PHARMACY]: '/pharmacies',
   [ENTITY_TYPES.EMERGENCY_CONTACT]: '/emergency-contacts',

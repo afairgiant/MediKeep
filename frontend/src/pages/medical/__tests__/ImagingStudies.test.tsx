@@ -1,0 +1,402 @@
+import { vi, describe, it, expect, beforeEach } from 'vitest';
+import type { FormEvent, ReactNode } from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { MantineProvider } from '@mantine/core';
+import type {
+  ImagingStudy,
+  ImagingStudyFormData,
+  LinkOption,
+} from '../../../types/imaging';
+import { makeStudy } from '../../../components/medical/imaging/__tests__/fixtures';
+
+const {
+  useMedicalData,
+  useViewModalNavigation,
+  permissions,
+  updateItem,
+  deleteItem,
+  getPatientProcedures,
+  getPatientEncounters,
+} = vi.hoisted(() => ({
+  useMedicalData: vi.fn(),
+  useViewModalNavigation: vi.fn(),
+  permissions: { isViewOnly: false, viewOnlyTooltip: undefined },
+  updateItem: vi.fn(),
+  deleteItem: vi.fn(),
+  getPatientProcedures: vi.fn(),
+  getPatientEncounters: vi.fn(),
+}));
+
+interface DataManagementStub {
+  filters: { type: string };
+  updateFilter: (_key: string, _value: string) => void;
+}
+
+interface FormStubProps {
+  isOpen: boolean;
+  formData: ImagingStudyFormData;
+  onFieldChange: (_name: string, _value: string) => void;
+  onSubmit: (_event: FormEvent) => void;
+  procedureOptions: LinkOption[];
+  encounterOptions: LinkOption[];
+  practitioners: { name: string }[];
+  linksLoading: boolean;
+  linksFailed: boolean;
+}
+
+interface CardStubProps {
+  study: ImagingStudy;
+  onEdit: (_study: ImagingStudy) => void;
+  onDelete: (_id: number) => void;
+  disableActions: boolean;
+}
+
+vi.mock('../../../hooks/useMedicalData', () => ({ useMedicalData }));
+vi.mock('../../../hooks/useViewModalNavigation', () => ({
+  useViewModalNavigation,
+}));
+vi.mock('../../../hooks/usePersistedViewMode', () => ({
+  usePersistedViewMode: () => ['cards', vi.fn()],
+}));
+vi.mock('../../../hooks/usePagination', () => ({
+  usePagination: () => ({
+    page: 1,
+    setPage: vi.fn(),
+    pageSize: 20,
+    handlePageSizeChange: vi.fn(),
+    paginateData: (data: unknown[]) => data,
+    totalPages: () => 1,
+    resetPage: vi.fn(),
+    clampPage: vi.fn(),
+    PAGE_SIZE_OPTIONS: [{ value: '20', label: '20' }],
+  }),
+}));
+vi.mock('../../../hooks/usePatientPermissions', () => ({
+  usePatientPermissions: () => permissions,
+}));
+vi.mock('../../../hooks/useDateFormat', () => ({
+  useDateFormat: () => ({
+    formatDate: (value: string | null) => value ?? '',
+  }),
+}));
+vi.mock('../../../hooks/useGlobalData', () => ({
+  usePractitioners: () => ({ practitioners: [{ id: 5, name: 'Dr. Lee' }] }),
+}));
+vi.mock('../../../services/api', () => ({
+  apiService: {
+    getImagingStudies: vi.fn(),
+    getPatientImagingStudies: vi.fn(),
+    updateImagingStudy: vi.fn(),
+    deleteImagingStudy: vi.fn(),
+    getPatientProcedures,
+    getPatientEncounters,
+  },
+}));
+vi.mock('../../../services/logger', () => ({
+  default: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
+}));
+vi.mock('../../../components', () => ({
+  PageHeader: ({ title }: { title: string }) => <div>{title}</div>,
+}));
+vi.mock('../../../components/shared/PaginationControls', () => ({
+  default: () => null,
+}));
+vi.mock('../../../components/shared/MedicalPageFilters', () => ({
+  default: ({ dataManagement }: { dataManagement: DataManagementStub }) => (
+    <div>
+      <span data-testid="type-filter">{dataManagement.filters.type}</span>
+      <button onClick={() => dataManagement.updateFilter('type', 'MR')}>
+        filter-MR
+      </button>
+    </div>
+  ),
+}));
+vi.mock('../../../components/shared/MedicalPageActions', () => ({
+  default: () => null,
+}));
+vi.mock('../../../components/shared/EmptyState', () => ({
+  default: ({ noDataMessage }: { noDataMessage: string }) => (
+    <div data-testid="empty-state">{noDataMessage}</div>
+  ),
+}));
+vi.mock('../../../components/shared/MedicalPageAlerts', () => ({
+  default: () => null,
+}));
+vi.mock('../../../components/shared/MedicalPageLoading', () => ({
+  default: ({ message }: { message: string }) => (
+    <div data-testid="loading">{message}</div>
+  ),
+}));
+vi.mock('../../../components/shared/AnimatedCardGrid', () => ({
+  default: ({
+    items,
+    renderCard,
+  }: {
+    items: ImagingStudy[];
+    renderCard: (_item: ImagingStudy) => ReactNode;
+  }) => (
+    <div>
+      {items.map(item => (
+        <div key={item.id}>{renderCard(item)}</div>
+      ))}
+    </div>
+  ),
+}));
+vi.mock('../../../components/medical/imaging', () => ({
+  ImagingStudyCard: ({
+    study,
+    onEdit,
+    onDelete,
+    disableActions,
+  }: CardStubProps) => (
+    <div data-testid={`study-card-${study.id}`}>
+      {study.study_description}
+      <button onClick={() => onEdit(study)} disabled={disableActions}>
+        edit-{study.id}
+      </button>
+      <button onClick={() => onDelete(study.id)} disabled={disableActions}>
+        delete-{study.id}
+      </button>
+    </div>
+  ),
+  ImagingStudyViewModal: () => null,
+  ImagingStudyFormWrapper: (props: FormStubProps) =>
+    props.isOpen ? (
+      <form data-testid="form" onSubmit={props.onSubmit}>
+        <span data-testid="links-state">
+          {props.linksLoading ? 'loading' : ''}
+          {props.linksFailed ? 'failed' : ''}
+        </span>
+        <span data-testid="procedure-options">
+          {props.procedureOptions.map(o => o.label).join('|')}
+        </span>
+        <span data-testid="encounter-options">
+          {props.encounterOptions.map(o => o.label).join('|')}
+        </span>
+        <span data-testid="practitioner-options">
+          {props.practitioners.map(p => p.name).join('|')}
+        </span>
+        <input
+          data-testid="input-notes"
+          value={props.formData.notes}
+          onChange={e => props.onFieldChange('notes', e.target.value)}
+        />
+        <button
+          type="button"
+          onClick={() => props.onFieldChange('procedure_id', '')}
+        >
+          clear-procedure
+        </button>
+        <button type="submit">submit</button>
+      </form>
+    ) : null,
+}));
+
+import ImagingStudies from '../ImagingStudies';
+
+const study = makeStudy({
+  id: 1,
+  study_description: 'CT Chest',
+  modalities: ['CT'],
+  notes: 'Old note',
+  report_text: 'Report',
+  procedure_id: 7,
+  practitioner_id: 5,
+});
+
+function setup({
+  items = [study],
+  listLoading = false,
+}: { items?: ImagingStudy[]; listLoading?: boolean } = {}) {
+  useMedicalData.mockReturnValue({
+    items,
+    currentPatient: { id: 1 },
+    listLoading,
+    error: null,
+    successMessage: null,
+    updateItem,
+    deleteItem,
+    clearError: vi.fn(),
+    formError: null,
+    setFormError: vi.fn(),
+  });
+  useViewModalNavigation.mockReturnValue({
+    isOpen: false,
+    viewingItem: null,
+    openModal: vi.fn(),
+    closeModal: vi.fn(),
+  });
+}
+
+const page = () => (
+  <MantineProvider>
+    <MemoryRouter>
+      <ImagingStudies />
+    </MemoryRouter>
+  </MantineProvider>
+);
+
+describe('ImagingStudies page', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    permissions.isViewOnly = false;
+    updateItem.mockResolvedValue({ id: 1 });
+    deleteItem.mockResolvedValue(true);
+    getPatientProcedures.mockResolvedValue([
+      { id: 7, procedure_name: 'Knee arthroscopy', date: '2026-03-04' },
+    ]);
+    getPatientEncounters.mockResolvedValue([
+      { id: 9, reason: 'Ortho follow-up', date: '2026-03-10' },
+    ]);
+  });
+
+  it('shows the loader while the list loads', () => {
+    setup({ listLoading: true });
+    render(page());
+
+    expect(screen.getByTestId('loading')).toHaveTextContent(
+      'Loading imaging studies...'
+    );
+  });
+
+  it('renders a card per study', () => {
+    setup();
+    render(page());
+
+    expect(screen.getByTestId('study-card-1')).toHaveTextContent('CT Chest');
+  });
+
+  it('explains that studies come from imports when there are none', () => {
+    setup({ items: [] });
+    render(page());
+
+    expect(screen.getByTestId('empty-state')).toHaveTextContent(
+      'Imaging studies appear here once you import DICOM files.'
+    );
+  });
+
+  it('loads procedures and visits only once a study is opened', async () => {
+    setup();
+    render(page());
+
+    expect(getPatientProcedures).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByText('edit-1'));
+
+    expect(getPatientProcedures).toHaveBeenCalledWith(1, expect.anything());
+    expect(getPatientEncounters).toHaveBeenCalledWith(1, expect.anything());
+    await waitFor(() =>
+      expect(screen.getByTestId('procedure-options')).toHaveTextContent(
+        'Knee arthroscopy - 2026-03-04'
+      )
+    );
+    expect(screen.getByTestId('practitioner-options')).toHaveTextContent(
+      'Dr. Lee'
+    );
+    expect(screen.getByTestId('links-state')).toBeEmptyDOMElement();
+  });
+
+  it('keeps the visits when only the procedures fail to load, and says so', async () => {
+    getPatientProcedures.mockRejectedValue(new Error('down'));
+    setup();
+    render(page());
+
+    await userEvent.click(screen.getByText('edit-1'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('links-state')).toHaveTextContent('failed')
+    );
+    expect(screen.getByTestId('encounter-options')).toHaveTextContent(
+      'Ortho follow-up'
+    );
+    expect(screen.getByTestId('procedure-options')).toBeEmptyDOMElement();
+  });
+
+  it('sends edited fields and a cleared link as null, without reloading the list', async () => {
+    setup();
+    render(page());
+
+    await userEvent.click(screen.getByText('edit-1'));
+    const notes = screen.getByTestId('input-notes');
+    await userEvent.clear(notes);
+    await userEvent.type(notes, 'New note');
+    await userEvent.click(screen.getByText('clear-procedure'));
+    await userEvent.click(screen.getByText('submit'));
+
+    await waitFor(() =>
+      expect(updateItem).toHaveBeenCalledWith(1, {
+        notes: 'New note',
+        report_text: 'Report',
+        procedure_id: null,
+        encounter_id: null,
+        practitioner_id: 5,
+        tags: ['scan'],
+      })
+    );
+    expect(screen.queryByTestId('form')).not.toBeInTheDocument();
+  });
+
+  it('sends emptied text fields as null', async () => {
+    setup();
+    render(page());
+
+    await userEvent.click(screen.getByText('edit-1'));
+    await userEvent.clear(screen.getByTestId('input-notes'));
+    await userEvent.click(screen.getByText('submit'));
+
+    await waitFor(() =>
+      expect(updateItem).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ notes: null })
+      )
+    );
+  });
+
+  it('keeps the form open when the update fails', async () => {
+    updateItem.mockResolvedValue(false);
+    setup();
+    render(page());
+
+    await userEvent.click(screen.getByText('edit-1'));
+    await userEvent.click(screen.getByText('submit'));
+
+    await waitFor(() => expect(updateItem).toHaveBeenCalled());
+    expect(screen.getByTestId('form')).toBeInTheDocument();
+  });
+
+  it('deletes a study by id', async () => {
+    setup();
+    render(page());
+
+    await userEvent.click(screen.getByText('delete-1'));
+
+    expect(deleteItem).toHaveBeenCalledWith(1);
+  });
+
+  it('clears a modality filter once no study has that modality', async () => {
+    const mr = makeStudy({ id: 2, modalities: ['MR'] });
+    setup({ items: [study, mr] });
+    const { rerender } = render(page());
+
+    await userEvent.click(screen.getByText('filter-MR'));
+    expect(screen.getByTestId('type-filter')).toHaveTextContent('MR');
+
+    setup({ items: [study] });
+    rerender(page());
+
+    await waitFor(() =>
+      expect(screen.getByTestId('type-filter')).toHaveTextContent('all')
+    );
+  });
+
+  it('disables edit and delete on a view-only share', () => {
+    permissions.isViewOnly = true;
+    setup();
+    render(page());
+
+    expect(screen.getByText('edit-1')).toBeDisabled();
+    expect(screen.getByText('delete-1')).toBeDisabled();
+  });
+});

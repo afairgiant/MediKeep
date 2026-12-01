@@ -1,0 +1,65 @@
+{
+  "loading": "Caricamento degli esami di diagnostica per immagini...",
+  "entityName": "esame di diagnostica per immagini",
+  "untitled": "Esame senza titolo",
+  "empty": {
+    "title": "Nessun esame di diagnostica per immagini trovato",
+    "noData": "Gli esami di diagnostica per immagini compaiono qui dopo l'importazione dei file DICOM."
+  },
+  "filters": {
+    "allModalities": "Tutte le modalità"
+  },
+  "fields": {
+    "studyDate": "Data dell'esame",
+    "modality": "Modalità",
+    "description": "Descrizione",
+    "bodyPart": "Parte del corpo",
+    "accessionNumber": "Numero di accesso",
+    "institution": "Struttura",
+    "referringPhysician": "Medico richiedente",
+    "series": "Serie",
+    "seriesNumber": "N.",
+    "images": "Immagini",
+    "size": "Dimensione",
+    "report": "Referto",
+    "procedure": "Procedura",
+    "visit": "Visita",
+    "practitioner": "Professionista"
+  },
+  "view": {
+    "title": "Dettagli dell'esame di diagnostica per immagini",
+    "fromFiles": "Dai file importati",
+    "linkedRecords": "Record collegati",
+    "seriesList": "Serie",
+    "seriesLoading": "Caricamento delle serie...",
+    "seriesError": "Impossibile caricare l'elenco delle serie."
+  },
+  "form": {
+    "title": "Modifica esame di diagnostica per immagini",
+    "saving": "Salvataggio dell'esame...",
+    "save": "Aggiorna esame",
+    "readOnlyNote": "I dettagli dell'esame provengono dai file importati e non possono essere modificati.",
+    "notesPlaceholder": "Le tue note su questo esame",
+    "reportPlaceholder": "Incolla qui il referto radiologico",
+    "selectProcedure": "Seleziona una procedura",
+    "selectVisit": "Seleziona una visita",
+    "selectPractitioner": "Seleziona un professionista",
+    "noMatches": "Nessuna corrispondenza",
+    "loadingOptions": "Caricamento...",
+    "linksError": "Impossibile caricare le tue procedure e visite. Chiudi e riapri l'esame per riprovare."
+  },
+  "modalities": {
+    "CT": "TC",
+    "MR": "RM",
+    "US": "Ecografia",
+    "CR": "Radiografia",
+    "DX": "Radiografia",
+    "MG": "Mammografia",
+    "PT": "PET",
+    "NM": "Medicina nucleare",
+    "XA": "Angiografia",
+    "RF": "Fluoroscopia",
+    "OT": "Altro",
+    "SR": "Referto strutturato"
+  }
+}

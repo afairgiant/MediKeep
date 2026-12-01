@@ -71,6 +71,7 @@ describe('Translation Key Consistency', () => {
     'errors',
     'navigation',
     'notifications',
+    'imaging',
   ];
 
   describe('All language files exist', () => {

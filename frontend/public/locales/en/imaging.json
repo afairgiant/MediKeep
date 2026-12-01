@@ -1,0 +1,65 @@
+{
+  "loading": "Loading imaging studies...",
+  "entityName": "imaging study",
+  "untitled": "Untitled study",
+  "empty": {
+    "title": "No Imaging Studies Found",
+    "noData": "Imaging studies appear here once you import DICOM files."
+  },
+  "filters": {
+    "allModalities": "All Modalities"
+  },
+  "fields": {
+    "studyDate": "Study Date",
+    "modality": "Modality",
+    "description": "Description",
+    "bodyPart": "Body Part",
+    "accessionNumber": "Accession Number",
+    "institution": "Institution",
+    "referringPhysician": "Referring Physician",
+    "series": "Series",
+    "seriesNumber": "No.",
+    "images": "Images",
+    "size": "Size",
+    "report": "Report",
+    "procedure": "Procedure",
+    "visit": "Visit",
+    "practitioner": "Practitioner"
+  },
+  "view": {
+    "title": "Imaging Study Details",
+    "fromFiles": "From the Imported Files",
+    "linkedRecords": "Linked Records",
+    "seriesList": "Series",
+    "seriesLoading": "Loading series...",
+    "seriesError": "The series list could not be loaded."
+  },
+  "form": {
+    "title": "Edit Imaging Study",
+    "saving": "Saving study...",
+    "save": "Update Study",
+    "readOnlyNote": "Study details come from the imported files and can't be edited.",
+    "notesPlaceholder": "Your notes about this study",
+    "reportPlaceholder": "Paste the radiology report here",
+    "selectProcedure": "Select a procedure",
+    "selectVisit": "Select a visit",
+    "selectPractitioner": "Select a practitioner",
+    "noMatches": "No matches",
+    "loadingOptions": "Loading...",
+    "linksError": "Your procedures and visits could not be loaded. Close and reopen the study to try again."
+  },
+  "modalities": {
+    "CT": "CT",
+    "MR": "MRI",
+    "US": "Ultrasound",
+    "CR": "X-ray",
+    "DX": "X-ray",
+    "MG": "Mammography",
+    "PT": "PET",
+    "NM": "Nuclear Medicine",
+    "XA": "Angiography",
+    "RF": "Fluoroscopy",
+    "OT": "Other",
+    "SR": "Structured Report"
+  }
+}

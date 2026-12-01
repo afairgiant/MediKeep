@@ -336,7 +336,7 @@ def read_imaging_studies(
     request: Request,
     db: Session = Depends(deps.get_db),
     skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=20, ge=1, le=100),
+    limit: int = Query(default=10000, ge=1, le=10000),
     tags: Optional[List[str]] = Query(None, description="Filter by tags"),
     tag_match_all: bool = Query(
         False, description="Match all tags (AND) vs any tag (OR)"

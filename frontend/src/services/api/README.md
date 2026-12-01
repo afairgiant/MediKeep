@@ -120,6 +120,16 @@ The comprehensive API service that provides all medical record management functi
 - `updateProcedure(procedureId, procedureData, signal)` - Update procedure
 - `deleteProcedure(procedureId, signal)` - Delete procedure
 
+#### Imaging Studies
+
+Studies are created only by importing DICOM files, so there is no create method.
+
+- `getImagingStudies(signal)` - Get the active patient's imaging studies
+- `getPatientImagingStudies(patientId, signal)` - Get a patient's imaging studies
+- `getImagingStudySeries(studyId, signal)` - Get a study's series with their instances
+- `updateImagingStudy(studyId, studyData, signal)` - Update notes, report text, tags and links
+- `deleteImagingStudy(studyId, signal)` - Delete a study; its files move to trash
+
 #### Encounters
 
 - `getEncounters(signal)` - Get all encounters
