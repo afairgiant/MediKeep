@@ -127,6 +127,9 @@ Studies are created only by importing DICOM files, so there is no create method.
 - `getImagingStudies(signal)` - Get the active patient's imaging studies
 - `getPatientImagingStudies(patientId, signal)` - Get a patient's imaging studies
 - `getImagingStudySeries(studyId, signal)` - Get a study's series with their instances
+- `importImagingFile(file, patientId, { onProgress, signal })` - Upload a `.dcm` or `.zip` as the raw request body (XHR, so `onProgress(loadedBytes, totalBytes)` reports upload progress); retries once on the fallback URL when the first can't be reached; resolves to the queued import job
+- `getImagingImportJob(jobId, signal)` - Get an import job's progress, then its summary or error
+- `moveImagingStudy(studyId, targetPatientId, signal)` - Move a study to another patient the user can edit
 - `updateImagingStudy(studyId, studyData, signal)` - Update notes, report text, tags and links
 - `deleteImagingStudy(studyId, signal)` - Delete a study; its files move to trash
 

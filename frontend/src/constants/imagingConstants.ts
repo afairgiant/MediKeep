@@ -8,6 +8,9 @@ type TFunc = (_key: string, _fallback: string) => string;
 export const IMAGING_NOTES_MAX_LENGTH = 5000;
 export const IMAGING_REPORT_MAX_LENGTH = 50000;
 
+/** The server's default IMAGING_MAX_UPLOAD_SIZE; a server set higher also needs this raised. */
+export const IMAGING_MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
+
 const MODALITY_COLORS: Record<string, string> = {
   CT: 'blue',
   MR: 'violet',

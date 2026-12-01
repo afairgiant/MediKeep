@@ -44,6 +44,7 @@ import {
   IconBandage,
   IconDeviceDesktop,
   IconDroplet,
+  IconBodyScan,
 } from '@tabler/icons-react';
 import { PageHeader } from '../components';
 import { PatientSelector } from '../components/medical';
@@ -306,6 +307,12 @@ const Dashboard = () => {
       icon: IconMedicalCross,
       color: 'indigo',
       link: '/procedures',
+    },
+    {
+      title: t('shared:categories.imaging_studies', 'Imaging Studies'),
+      icon: IconBodyScan,
+      color: 'indigo',
+      link: '/imaging-studies',
     },
   ];
 
@@ -872,7 +879,7 @@ const Dashboard = () => {
                     'Treatments and Procedures'
                   )}
                 </Text>
-                <SimpleGrid cols={2} spacing={12}>
+                <SimpleGrid cols={{ base: 2, sm: 3 }} spacing={12}>
                   {treatmentModules.map((module, index) => (
                     <ModuleCard key={index} module={module} />
                   ))}
