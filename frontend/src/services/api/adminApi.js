@@ -347,8 +347,7 @@ class AdminApiService extends BaseApiService {
   // User Management endpoints
   async getUserLoginHistory(userId, page = 1, perPage = 20) {
     return this.get(`/user-management/users/${userId}/login-history`, {
-      page,
-      per_page: perPage,
+      params: { page, per_page: perPage },
     });
   }
 
@@ -377,7 +376,7 @@ class AdminApiService extends BaseApiService {
   }
 
   async getUsers(params = {}) {
-    return this.get('/models/user/', params);
+    return this.get('/models/user/', { params });
   }
 
   // Test Library Maintenance endpoints

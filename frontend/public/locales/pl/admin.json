@@ -79,6 +79,11 @@
     "filterByEntityType": "Filtruj według typu encji",
     "filterByUser": "Filtruj według użytkownika",
     "loading": "Ładowanie dziennika audytu...",
+    "lockoutEnded": {
+      "admin": "Blokada logowania zdjęta przez administratora: {{username}}",
+      "expired": "Blokada logowania wygasła automatycznie: {{username}}",
+      "restart": "Blokada logowania zakończona przez restart serwera: {{username}}"
+    },
     "noLogs": "Nie znaleziono dzienników aktywności",
     "pageInfo": "strona {{page}} z {{totalPages}}",
     "searchAriaLabel": "Szukaj w dzienniku aktywności",
@@ -470,7 +475,7 @@
     "loadFailed": "Nie udało się wczytać ustawień MCP",
     "preview": "Wersja zapoznawcza",
     "subtitle": "Dostęp do dokumentacji medycznej dla agentów AI przez Model Context Protocol",
-    "title": "MCP",
+    "title": "Dostęp AI (MCP)",
     "tokenLifetime": {
       "label": "Maksymalna ważność tokenów (dni)",
       "description": "Od 1 do {{limit}} dni. Dotyczy to także istniejących tokenów, więc obniżenie limitu może od razu unieważnić niektóre z nich. Wygasłego tokenu nie można przywrócić.",
@@ -685,7 +690,7 @@
     "items": {
       "analytics": "Analityka",
       "maintenance": "Konserwacja",
-      "mcp": "MCP",
+      "mcp": "Dostęp AI (MCP)",
       "trash": "Kosz"
     },
     "sections": {
@@ -771,7 +776,6 @@
     "trashPurged": "Kosz wyczyszczony"
   },
   "users": {
-    "actionsFor": "Działania dla {{username}}",
     "activate": "Aktywuj",
     "authFilter": {
       "all": "Wszystkie metody uwierzytelniania",
@@ -782,25 +786,34 @@
     "changeRole": "Zmień rolę",
     "clear": "Wyczyść",
     "clearLockout": "Zdejmij blokadę logowania",
+    "dangerZone": "Strefa zagrożenia",
     "deactivate": "Dezaktywuj",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Nie można usunąć ostatniego administratora.",
       "cannotDeleteSelf": "Nie możesz usunąć własnego konta.",
       "title": "Usuń użytkownika",
       "typeUsername": "Wpisz \"{{username}}\" aby potwierdzić",
       "warning": "Tej czynności nie można cofnąć. Wszystkie dane powiązane z tym użytkownikiem zostaną trwale usunięte."
     },
     "deleteUser": "Usuń użytkownika",
-    "justNow": "Właśnie teraz",
+    "detailsDialog": {
+      "loadFailed": "Nie udało się wczytać tego użytkownika. Być może konto zostało usunięte.",
+      "title": "Użytkownik"
+    },
+    "lockout": {
+      "label": "Blokada logowania",
+      "none": "Brak blokady"
+    },
     "loginHistory": "Historia logowań",
     "loginHistoryModal": {
       "dateTime": "Data i godzina",
       "device": "Urządzenie",
       "ipAddress": "Adres IP",
+      "loadFailed": "Nie udało się wczytać historii logowań.",
       "noHistory": "Nie znaleziono historii logowań",
-      "notAvailable": "N/D",
-      "title": "Historia logowań: {{username}}"
+      "notAvailable": "N/D"
     },
+    "manage": "Zarządzaj",
+    "manageUser": "Zarządzaj użytkownikiem {{username}}",
     "never": "Nigdy",
     "noUsersFound": "Nie znaleziono użytkowników",
     "noUsersInSystem": "Brak użytkowników w systemie.",
@@ -816,7 +829,6 @@
       "passwordsDoNotMatch": "Hasła nie pasują",
       "resetFailed": "Nie udało się zresetować hasła. Proszę spróbować ponownie.",
       "resetSuccess": "Hasło zostało pomyślnie zresetowane dla {{username}}!",
-      "resettingFor": "Resetowanie hasła dla <strong>{{username}}</strong>",
       "ssoWarning": "Ten użytkownik uwierzytelnia się przez SSO ({{provider}}). Ustawienie hasła lokalnego umożliwi uwierzytelnianie hybrydowe.",
       "title": "Zresetuj hasło dla {{username}}",
       "userInfo": "Użytkownik: {{username}} (ID: {{userId}})"
@@ -831,31 +843,35 @@
       "all": "Wszystkie role"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Nie można usunąć ostatniej roli administratora.",
-      "changingRole": "Zmiana roli dla <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "Nie możesz odebrać sobie roli administratora.",
       "grantAdmin": "Spowoduje to przyznanie pełnych uprawnień administracyjnych.",
       "revokeAdmin": "Spowoduje to cofnięcie uprawnień administracyjnych.",
       "title": "Zmień rolę użytkownika"
     },
     "searchPlaceholder": "Szukaj użytkowników...",
+    "securityLoadFailed": "Nie udało się wczytać stanu weryfikacji dwuetapowej i blokady.",
+    "signInMethod": "Sposób logowania",
     "statusFilter": {
       "all": "Wszystkie statusy"
     },
     "tableHeaders": {
       "auth": "Uwierzytelnianie",
-      "lastLogin": "Ostatnie logowanie",
-      "twoFactor": "Dwuetapowa"
+      "lastLogin": "Ostatnie logowanie"
+    },
+    "tabs": {
+      "general": "Ogólne",
+      "security": "Bezpieczeństwo"
     },
     "toggleActiveModal": {
       "activateConfirm": "Aktywować \"{{username}}\"? Będą mogli logować się ponownie.",
       "activateTitle": "Aktywuj użytkownika",
-      "cannotDeactivateLastAdmin": "Nie można dezaktywować ostatniego administratora.",
       "cannotDeactivateSelf": "Nie możesz dezaktywować własnego konta.",
       "deactivateConfirm": "Dezaktywować \"{{username}}\"? Nie będą mogli logować się do czasu ponownej aktywacji.",
       "deactivateTitle": "Dezaktywuj użytkownika"
     },
     "twoFactor": {
       "codesLeft": "Pozostałe kody zapasowe: {{count}}",
+      "label": "Uwierzytelnianie dwuskładnikowe",
       "locked": "Zablokowany",
       "off": "Wył.",
       "on": "Wł."

@@ -48,3 +48,34 @@ describe('adminApiService.getModelRecords', () => {
     });
   });
 });
+
+describe('adminApiService.getUserLoginHistory', () => {
+  it('sends the page inside options.params, so later pages can be fetched', async () => {
+    const getSpy = vi
+      .spyOn(BaseApiService.prototype, 'get')
+      .mockResolvedValue({ data: { items: [], total: 0 } });
+
+    await adminApiService.getUserLoginHistory(7, 3, 20);
+
+    expect(getSpy).toHaveBeenCalledWith(
+      '/user-management/users/7/login-history',
+      { params: { page: 3, per_page: 20 } }
+    );
+    getSpy.mockRestore();
+  });
+});
+
+describe('adminApiService.getUsers', () => {
+  it('sends page and search inside options.params, so the server gets them', async () => {
+    const getSpy = vi
+      .spyOn(BaseApiService.prototype, 'get')
+      .mockResolvedValue({ items: [], total: 0 });
+
+    await adminApiService.getUsers({ page: 2, per_page: 20, search: 'jo' });
+
+    expect(getSpy).toHaveBeenCalledWith('/models/user/', {
+      params: { page: 2, per_page: 20, search: 'jo' },
+    });
+    getSpy.mockRestore();
+  });
+});

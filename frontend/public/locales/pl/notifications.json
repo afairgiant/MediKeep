@@ -479,6 +479,19 @@
       "tokenRevoked": "Token unieważniony.",
       "saveFailed": "Nie udało się zapisać ustawień MCP. Spróbuj ponownie.",
       "revokeFailed": "Nie udało się unieważnić tokenu. Spróbuj ponownie."
+    },
+    "adminUsers": {
+      "loadFailed": "Nie udało się wczytać użytkowników. Spróbuj ponownie.",
+      "roleChanged": "Zmieniono rolę użytkownika {{username}}.",
+      "roleChangeFailed": "Nie udało się zmienić roli. Spróbuj ponownie.",
+      "passwordReset": "Zresetowano hasło użytkownika {{username}}.",
+      "passwordResetFailed": "Nie udało się zresetować hasła. Spróbuj ponownie.",
+      "forceChangeFailed": "Hasło zresetowano, ale nie udało się wymusić jego zmiany przy następnym logowaniu.",
+      "activated": "Aktywowano użytkownika {{username}}.",
+      "deactivated": "Dezaktywowano użytkownika {{username}}.",
+      "statusFailed": "Nie udało się zmienić stanu konta. Spróbuj ponownie.",
+      "deleted": "Usunięto użytkownika {{username}}.",
+      "deleteFailed": "Nie udało się usunąć użytkownika. Spróbuj ponownie."
     }
   },
   "validation": {

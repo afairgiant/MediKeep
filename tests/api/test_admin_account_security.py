@@ -1,5 +1,7 @@
-"""Admin two-factor reset, sign-in lockout clearing, security summary and login history."""
+"""Admin two-factor reset, sign-in lockouts and their end, security summary and login history."""
 
+import time
+from datetime import datetime
 from unittest.mock import patch
 
 import pytest
@@ -10,7 +12,7 @@ from app.core.http.auth_codes import AuthErrorCode
 from app.events.security_events import TwoFactorDisabledEvent
 from app.models.activity_log import ActionType, ActivityLog, LoginFailureReason
 from app.models.mfa import UserBackupCode, UserTotp
-from app.services import two_factor_service
+from app.services import lockout_watch, two_factor_service
 from app.services.login_throttle import login_throttle
 from tests.utils.two_factor import (
     code_at,
@@ -279,3 +281,220 @@ class TestLoginHistory:
             ("login_failed", LoginFailureReason.WRONG_PASSWORD),
             ("login", None),
         ]
+
+
+def _after_the_window() -> float:
+    return time.time() + login_throttle.by_username.window_seconds + 1
+
+
+def _unlocks(db: Session) -> list[tuple[str, int, int]]:
+    """(cause, entered under, about) of every ended lockout."""
+    return [
+        (row.event_metadata["cause"], row.user_id, row.entity_id)
+        for row in sorted(
+            _activity(db, ActionType.SIGN_IN_LOCKOUT_CLEARED), key=lambda r: r.id
+        )
+    ]
+
+
+class _UsedUp:
+    """A full limit whose lockout ends when told to."""
+
+    def __init__(self, ends: float):
+        self.ends = ends
+
+    def get_remaining_requests(self, key):
+        return 0
+
+    def get_reset_time(self, key):
+        return self.ends
+
+
+class TestLockoutEnd:
+    """Every recorded lockout gets a matching entry when it ends."""
+
+    def _lock_password(self, client, limiter_ceiling, limiter=None):
+        limiter_ceiling(limiter or login_throttle.by_username, 1)
+        login(client, "recoverme", "wrong-pass1")
+        assert login(client, "recoverme").status_code == 429
+
+    def test_nothing_is_written_while_the_lockout_lasts(
+        self, client: TestClient, db_session, user, limiter_ceiling
+    ):
+        self._lock_password(client, limiter_ceiling)
+
+        lockout_watch.report_ended(db_session)
+
+        assert _unlocks(db_session) == []
+
+    def test_a_lapsed_lockout_is_written_once(
+        self, client: TestClient, db_session, user, limiter_ceiling
+    ):
+        started = time.time()
+        self._lock_password(client, limiter_ceiling)
+
+        with patch.object(lockout_watch.security_logger, "warning") as security:
+            lockout_watch.report_ended(db_session, now=_after_the_window())
+            lockout_watch.report_ended(db_session, now=_after_the_window())
+
+        assert _unlocks(db_session) == [("expired", user.id, user.id)]
+        [row] = _activity(db_session, ActionType.SIGN_IN_LOCKOUT_CLEARED)
+        assert row.description == "Sign-in lockout ended automatically: recoverme"
+        ended = datetime.fromisoformat(row.event_metadata["ended_at"]).timestamp()
+        window = login_throttle.by_username.window_seconds
+        assert started + window - 1 <= ended <= time.time() + window
+        security.assert_called_once()
+        assert security.call_args.kwargs["extra"]["event"] == "sign_in_lockout_expired"
+
+    def test_a_code_lockout_is_written_when_it_lapses(
+        self, client: TestClient, db_session, user, enrolled, limiter_ceiling
+    ):
+        limiter_ceiling(two_factor_service.mfa_verify_limiter, 1)
+        verify(client, request_ticket(client, "recoverme"), "000000")
+
+        lockout_watch.report_ended(db_session, now=_after_the_window())
+
+        assert _unlocks(db_session) == [("expired", user.id, user.id)]
+
+    def test_a_cleared_lockout_is_not_reported_again(
+        self,
+        client: TestClient,
+        admin_token_headers,
+        db_session,
+        test_admin_user,
+        user,
+        limiter_ceiling,
+    ):
+        self._lock_password(client, limiter_ceiling)
+
+        with patch.object(lockout_watch.security_logger, "warning") as security:
+            _as_admin(client, admin_token_headers).delete(_lockout_url(user.id))
+        lockout_watch.report_ended(db_session, now=_after_the_window())
+
+        assert _unlocks(db_session) == [("admin", test_admin_user.id, user.id)]
+        events = [call.kwargs["extra"]["event"] for call in security.call_args_list]
+        assert events == ["sign_in_lockout_cleared_by_admin"]
+
+    def test_an_address_lockout_the_admin_cannot_clear_is_still_reported(
+        self,
+        client: TestClient,
+        admin_token_headers,
+        db_session,
+        test_admin_user,
+        user,
+        limiter_ceiling,
+    ):
+        self._lock_password(client, limiter_ceiling, login_throttle.by_ip)
+
+        _as_admin(client, admin_token_headers).delete(_lockout_url(user.id))
+        lockout_watch.report_ended(db_session, now=_after_the_window())
+
+        assert _unlocks(db_session) == [
+            ("admin", test_admin_user.id, user.id),
+            ("expired", user.id, user.id),
+        ]
+
+    def test_one_that_lapsed_before_the_click_is_still_reported(
+        self, admin_client: TestClient, db_session, test_admin_user, user
+    ):
+        lockout_watch.note_lockout(user.id, [(_UsedUp(time.time() - 1), "k")])
+
+        admin_client.delete(_lockout_url(user.id))
+
+        assert _unlocks(db_session) == [
+            ("expired", user.id, user.id),
+            ("admin", test_admin_user.id, user.id),
+        ]
+
+    def test_two_lockouts_between_checks_are_both_reported(self, db_session, user):
+        lockout_watch.note_lockout(user.id, [(_UsedUp(time.time() - 1), "k")])
+        lockout_watch.note_lockout(user.id, [(_UsedUp(time.time() + 60), "k")])
+
+        lockout_watch.report_ended(db_session, now=time.time() + 120)
+
+        assert len(_unlocks(db_session)) == 2
+
+    def test_a_restart_records_the_lockouts_it_ends(
+        self, client: TestClient, db_session, user, limiter_ceiling
+    ):
+        self._lock_password(client, limiter_ceiling)
+
+        lockout_watch.report_restart(db_session)
+        lockout_watch.report_ended(db_session, now=_after_the_window())
+
+        assert _unlocks(db_session) == [("restart", user.id, user.id)]
+
+    def test_history_shows_how_each_lockout_ended(
+        self,
+        client: TestClient,
+        admin_token_headers,
+        db_session,
+        user,
+        limiter_ceiling,
+    ):
+        other = make_user(db_session, "neighbour")
+        self._lock_password(client, limiter_ceiling)
+        _as_admin(client, admin_token_headers).delete(_lockout_url(user.id))
+        client.delete(_lockout_url(other.id))
+
+        items = client.get(_history_url(user.id)).json()["data"]["items"]
+
+        unlocks = [i for i in items if i["action"] == "sign_in_lockout_cleared"]
+        assert [i["description"] for i in unlocks] == [
+            "Sign-in lockout cleared by an administrator: recoverme"
+        ]
+
+    def test_entries_say_how_and_whose_so_the_screen_can_word_them(
+        self,
+        client: TestClient,
+        admin_token_headers,
+        db_session,
+        test_admin_user,
+        user,
+        limiter_ceiling,
+    ):
+        self._lock_password(client, limiter_ceiling)
+        lockout_watch.report_ended(db_session, now=_after_the_window())
+        # As written before causes were recorded: only an administrator made these
+        db_session.add(
+            ActivityLog(
+                action=ActionType.SIGN_IN_LOCKOUT_CLEARED,
+                entity_type="user",
+                entity_id=user.id,
+                user_id=test_admin_user.id,
+                description="Sign-in lockout cleared by an administrator: recoverme",
+                timestamp=datetime(2026, 1, 1),
+            )
+        )
+        db_session.commit()
+        expected = [("expired", "recoverme"), ("admin", "recoverme")]
+
+        def lockouts(items):
+            return [
+                (i["lockout_end_cause"], i["lockout_username"])
+                for i in items
+                if i["action"] == "sign_in_lockout_cleared"
+            ]
+
+        _as_admin(client, admin_token_headers)
+        history = client.get(_history_url(user.id)).json()["data"]["items"]
+        audit = client.get(
+            "/api/v1/admin/activity-log",
+            params={"action": "sign_in_lockout_cleared"},
+        ).json()["items"]
+        recent = client.get(
+            "/api/v1/admin/dashboard/recent-activity",
+            params={"action_filter": "sign_in_lockout_cleared"},
+        ).json()
+
+        assert lockouts(history) == expected
+        assert lockouts(audit) == expected
+        assert [
+            (i["lockout_end_cause"], i["lockout_username"]) for i in recent
+        ] == expected
+        others = client.get(_history_url(user.id)).json()["data"]["items"]
+        assert all(
+            i["lockout_end_cause"] is None
+            for i in others
+            if i["action"] != "sign_in_lockout_cleared"
+        )

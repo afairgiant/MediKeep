@@ -477,6 +477,19 @@
       "tokenRevoked": "Token revogado.",
       "saveFailed": "Não foi possível guardar as definições MCP. Tente novamente.",
       "revokeFailed": "Não foi possível revogar o token. Tente novamente."
+    },
+    "adminUsers": {
+      "loadFailed": "Não foi possível carregar os usuários. Tente novamente.",
+      "roleChanged": "Função de {{username}} alterada.",
+      "roleChangeFailed": "Não foi possível alterar a função. Tente novamente.",
+      "passwordReset": "Senha de {{username}} redefinida.",
+      "passwordResetFailed": "Não foi possível redefinir a senha. Tente novamente.",
+      "forceChangeFailed": "A senha foi redefinida, mas não foi possível exigir a troca no próximo login.",
+      "activated": "{{username}} foi ativado.",
+      "deactivated": "{{username}} foi desativado.",
+      "statusFailed": "Não foi possível atualizar o estado da conta. Tente novamente.",
+      "deleted": "{{username}} foi excluído.",
+      "deleteFailed": "Não foi possível excluir o usuário. Tente novamente."
     }
   },
   "validation": {

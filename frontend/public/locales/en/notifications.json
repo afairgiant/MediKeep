@@ -477,6 +477,19 @@
       "tokenRevoked": "Token revoked.",
       "saveFailed": "Could not save your MCP settings. Please try again.",
       "revokeFailed": "Could not revoke the token. Please try again."
+    },
+    "adminUsers": {
+      "loadFailed": "Could not load users. Please try again.",
+      "roleChanged": "Role changed for {{username}}.",
+      "roleChangeFailed": "Could not change the role. Please try again.",
+      "passwordReset": "Password reset for {{username}}.",
+      "passwordResetFailed": "Could not reset the password. Please try again.",
+      "forceChangeFailed": "The password was reset, but a change at next sign-in could not be required.",
+      "activated": "{{username}} was activated.",
+      "deactivated": "{{username}} was deactivated.",
+      "statusFailed": "Could not update the account status. Please try again.",
+      "deleted": "{{username}} was deleted.",
+      "deleteFailed": "Could not delete the user. Please try again."
     }
   },
   "validation": {

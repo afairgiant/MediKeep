@@ -8,7 +8,7 @@ searching patients across the system, and recovering users' sign-in.
 from datetime import date
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import func, or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.api.activity_logging import log_create
@@ -38,7 +38,7 @@ from app.schemas.admin import (
     AdminUserCreateRequest,
 )
 from app.schemas.user import UserCreate
-from app.services import two_factor_service
+from app.services import lockout_watch, two_factor_service
 from app.services.account_recovery import clear_sign_in_lockouts, security_summary
 from app.services.auth_session import record_account_change
 from app.services.patient_management import PatientManagementService
@@ -385,6 +385,8 @@ def clear_user_sign_in_lockout(
     Clears this server process only.
     """
     target = _get_user_or_404(request, db, user_id)
+    # One that had already lapsed ended on its own, not by this click
+    lockout_watch.report_ended(db)
     clear_sign_in_lockouts(target)
     record_account_change(
         db,
@@ -394,6 +396,9 @@ def clear_user_sign_in_lockout(
         event="sign_in_lockout_cleared_by_admin",
         message="Sign-in lockout cleared by an administrator",
         actor=admin_user,
+        metadata={"cause": "admin"},
+        # With the refused attempts, in the security log
+        log=lockout_watch.security_logger,
     )
 
 
@@ -406,7 +411,10 @@ def get_user_login_history(
     db: Session = Depends(get_db),
     admin_user: User = Depends(get_current_admin_user),
 ):
-    """A user's sign-ins and failed sign-ins from the activity log, newest first."""
+    """A user's sign-ins, failed sign-ins and ended lockouts from the activity log.
+
+    Newest first.
+    """
     log_endpoint_access(logger, request, admin_user.id, "user_login_history_viewed")
 
     _get_user_or_404(request, db, user_id)
@@ -414,8 +422,18 @@ def get_user_login_history(
     query = (
         db.query(ActivityLog)
         .filter(
-            ActivityLog.user_id == user_id,
-            ActivityLog.action.in_((ActionType.LOGIN, ActionType.LOGIN_FAILED)),
+            or_(
+                and_(
+                    ActivityLog.user_id == user_id,
+                    ActivityLog.action.in_((ActionType.LOGIN, ActionType.LOGIN_FAILED)),
+                ),
+                # About this user: an administrator's clearing is under their name
+                and_(
+                    ActivityLog.action == ActionType.SIGN_IN_LOCKOUT_CLEARED,
+                    ActivityLog.entity_type == EntityType.USER,
+                    ActivityLog.entity_id == user_id,
+                ),
+            )
         )
         .order_by(ActivityLog.timestamp.desc())
     )
@@ -431,6 +449,8 @@ def get_user_login_history(
                     "id": item.id,
                     "action": item.action,
                     "failure_reason": item.failure_reason,
+                    "lockout_end_cause": item.lockout_end_cause,
+                    "lockout_username": item.lockout_username,
                     "timestamp": item.timestamp.isoformat() if item.timestamp else None,
                     "ip_address": item.ip_address,
                     "user_agent": item.user_agent,

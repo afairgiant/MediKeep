@@ -79,6 +79,11 @@
     "filterByEntityType": "กรองตามประเภทเอนทิตี",
     "filterByUser": "กรองตามผู้ใช้",
     "loading": "กำลังโหลดบันทึกการตรวจสอบ...",
+    "lockoutEnded": {
+      "admin": "ผู้ดูแลระบบยกเลิกการล็อกการเข้าสู่ระบบ: {{username}}",
+      "expired": "การล็อกการเข้าสู่ระบบสิ้นสุดโดยอัตโนมัติ: {{username}}",
+      "restart": "การล็อกการเข้าสู่ระบบสิ้นสุดเนื่องจากเซิร์ฟเวอร์รีสตาร์ต: {{username}}"
+    },
     "noLogs": "ไม่พบบันทึกกิจกรรม",
     "pageInfo": "หน้า {{page}} จาก {{totalPages}}",
     "searchAriaLabel": "ค้นหาบันทึกกิจกรรม",
@@ -640,7 +645,7 @@
     "items": {
       "analytics": "การวิเคราะห์",
       "maintenance": "การบำรุงรักษา",
-      "mcp": "MCP",
+      "mcp": "การเข้าถึงของ AI (MCP)",
       "trash": "ถังขยะ"
     },
     "sections": {
@@ -726,7 +731,6 @@
     "trashPurged": "ล้างถังขยะแล้ว"
   },
   "users": {
-    "actionsFor": "การกระทำสำหรับ {{username}}",
     "activate": "เปิดใช้งาน",
     "authFilter": {
       "all": "วิธีการตรวจสอบตัวตนทั้งหมด",
@@ -737,25 +741,34 @@
     "changeRole": "เปลี่ยนบทบาท",
     "clear": "ล้าง",
     "clearLockout": "ยกเลิกการล็อกการเข้าสู่ระบบ",
+    "dangerZone": "พื้นที่อันตราย",
     "deactivate": "ปิดใช้งาน",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "ไม่สามารถลบผู้ดูแลระบบคนสุดท้ายได้",
       "cannotDeleteSelf": "คุณไม่สามารถลบบัญชีตัวเองได้",
       "title": "ลบผู้ใช้",
       "typeUsername": "พิมพ์ \"{{username}}\" เพื่อยืนยัน",
       "warning": "การกระทำนี้ไม่สามารถยกเลิกได้ ข้อมูลทั้งหมดที่เกี่ยวข้องกับผู้ใช้รายนี้จะถูกลบอย่างถาวร"
     },
     "deleteUser": "ลบผู้ใช้",
-    "justNow": "เมื่อกี้",
+    "detailsDialog": {
+      "loadFailed": "ไม่สามารถโหลดผู้ใช้นี้ได้ ผู้ใช้อาจถูกลบไปแล้ว",
+      "title": "ผู้ใช้"
+    },
+    "lockout": {
+      "label": "การล็อกการเข้าสู่ระบบ",
+      "none": "ไม่ถูกล็อก"
+    },
     "loginHistory": "ประวัติการเข้าสู่ระบบ",
     "loginHistoryModal": {
       "dateTime": "วันที่และเวลา",
       "device": "อุปกรณ์",
       "ipAddress": "ที่อยู่ IP",
+      "loadFailed": "ไม่สามารถโหลดประวัติการเข้าสู่ระบบได้",
       "noHistory": "ไม่พบประวัติการเข้าสู่ระบบ",
-      "notAvailable": "ไม่มี",
-      "title": "ประวัติการเข้าสู่ระบบ: {{username}}"
+      "notAvailable": "ไม่มี"
     },
+    "manage": "จัดการ",
+    "manageUser": "จัดการ {{username}}",
     "never": "ไม่เคย",
     "noUsersFound": "ไม่พบผู้ใช้",
     "noUsersInSystem": "ไม่มีผู้ใช้ในระบบ",
@@ -771,7 +784,6 @@
       "passwordsDoNotMatch": "รหัสผ่านไม่ตรงกัน",
       "resetFailed": "ไม่สามารถรีเซ็ตรหัสผ่านได้ กรุณาลองอีกครั้ง",
       "resetSuccess": "รีเซ็ตรหัสผ่านสำหรับ {{username}} เรียบร้อยแล้ว!",
-      "resettingFor": "รีเซ็ตรหัสผ่านสำหรับ <strong>{{username}}</strong>",
       "ssoWarning": "ผู้ใช้รายนี้ตรวจสอบตัวตนผ่าน SSO ({{provider}}) การตั้งรหัสผ่านภายในจะเปิดใช้การตรวจสอบตัวตนแบบผสม",
       "title": "รีเซ็ตรหัสผ่านสำหรับ {{username}}",
       "userInfo": "ผู้ใช้: {{username}} (ID: {{userId}})"
@@ -786,31 +798,35 @@
       "all": "บทบาททั้งหมด"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "ไม่สามารถยกเลิกบทบาทผู้ดูแลระบบคนสุดท้ายได้",
-      "changingRole": "เปลี่ยนบทบาทสำหรับ <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "คุณไม่สามารถยกเลิกบทบาทผู้ดูแลระบบของตัวเองได้",
       "grantAdmin": "จะให้สิทธิ์ผู้ดูแลระบบเต็มรูปแบบ",
       "revokeAdmin": "จะยกเลิกสิทธิ์ผู้ดูแลระบบ",
       "title": "เปลี่ยนบทบาทผู้ใช้"
     },
     "searchPlaceholder": "ค้นหาผู้ใช้...",
+    "securityLoadFailed": "ไม่สามารถโหลดสถานะการยืนยันสองขั้นตอนและการล็อกได้",
+    "signInMethod": "วิธีเข้าสู่ระบบ",
     "statusFilter": {
       "all": "สถานะทั้งหมด"
     },
     "tableHeaders": {
       "auth": "การตรวจสอบ",
-      "lastLogin": "เข้าสู่ระบบล่าสุด",
-      "twoFactor": "สองขั้นตอน"
+      "lastLogin": "เข้าสู่ระบบล่าสุด"
+    },
+    "tabs": {
+      "general": "ทั่วไป",
+      "security": "ความปลอดภัย"
     },
     "toggleActiveModal": {
       "activateConfirm": "เปิดใช้งาน \"{{username}}\"? จะสามารถเข้าสู่ระบบได้อีกครั้ง",
       "activateTitle": "เปิดใช้งานผู้ใช้",
-      "cannotDeactivateLastAdmin": "ไม่สามารถปิดใช้งานผู้ดูแลระบบคนสุดท้ายได้",
       "cannotDeactivateSelf": "คุณไม่สามารถปิดใช้งานบัญชีตัวเองได้",
       "deactivateConfirm": "ปิดใช้งาน \"{{username}}\"? จะไม่สามารถเข้าสู่ระบบได้จนกว่าจะเปิดใช้งานใหม่",
       "deactivateTitle": "ปิดใช้งานผู้ใช้"
     },
     "twoFactor": {
       "codesLeft": "รหัสสำรองที่เหลือ: {{count}}",
+      "label": "การยืนยันตัวตนแบบสองขั้นตอน",
       "locked": "ถูกล็อก",
       "off": "ปิด",
       "on": "เปิด"
@@ -829,7 +845,7 @@
     "loadFailed": "ไม่สามารถโหลดการตั้งค่า MCP ได้",
     "preview": "รุ่นทดลอง",
     "subtitle": "การเข้าถึงเวชระเบียนสำหรับเอเจนต์ AI ผ่าน Model Context Protocol",
-    "title": "MCP",
+    "title": "การเข้าถึงของ AI (MCP)",
     "tokenLifetime": {
       "label": "อายุสูงสุดของโทเค็น (วัน)",
       "description": "ตั้งแต่ 1 ถึง {{limit}} วัน มีผลกับโทเค็นที่มีอยู่ด้วย การลดค่าจึงอาจทำให้บางโทเค็นหมดอายุทันที โทเค็นที่หมดอายุแล้วกู้คืนไม่ได้",

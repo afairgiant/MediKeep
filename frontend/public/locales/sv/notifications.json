@@ -477,6 +477,19 @@
       "tokenRevoked": "Token återkallad.",
       "saveFailed": "Det gick inte att spara MCP-inställningarna. Försök igen.",
       "revokeFailed": "Det gick inte att återkalla token. Försök igen."
+    },
+    "adminUsers": {
+      "loadFailed": "Det gick inte att läsa in användarna. Försök igen.",
+      "roleChanged": "Rollen för {{username}} har ändrats.",
+      "roleChangeFailed": "Det gick inte att ändra rollen. Försök igen.",
+      "passwordReset": "Lösenordet för {{username}} har återställts.",
+      "passwordResetFailed": "Det gick inte att återställa lösenordet. Försök igen.",
+      "forceChangeFailed": "Lösenordet återställdes, men det gick inte att kräva ett byte vid nästa inloggning.",
+      "activated": "{{username}} har aktiverats.",
+      "deactivated": "{{username}} har inaktiverats.",
+      "statusFailed": "Det gick inte att uppdatera kontots status. Försök igen.",
+      "deleted": "{{username}} har raderats.",
+      "deleteFailed": "Det gick inte att radera användaren. Försök igen."
     }
   },
   "validation": {

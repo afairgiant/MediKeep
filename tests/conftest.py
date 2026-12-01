@@ -37,7 +37,7 @@ from app.schemas.user import UserCreate
 from app.schemas.patient import PatientCreate
 from app.core.utils.security import create_access_token
 from app.api.v1.endpoints import frontend_logs
-from app.services import two_factor_service
+from app.services import lockout_watch, two_factor_service
 from app.services.login_throttle import login_throttle
 from tests.utils.user import create_random_user, create_user_authentication_headers
 from app.core.events import setup_event_system
@@ -587,6 +587,7 @@ def cleanup_after_test():
     # Failed logins from the shared test client IP would otherwise add up across tests
     login_throttle.reset()
     two_factor_service.reset_state()
+    lockout_watch.reset()
     frontend_logs._anonymous_limiter.reset()
 
 

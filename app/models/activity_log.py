@@ -71,6 +71,22 @@ class ActivityLog(Base):
             return None
         return (self.event_metadata or {}).get("reason")
 
+    @property
+    def lockout_end_cause(self) -> Optional[str]:
+        """How the lockout of a sign_in_lockout_cleared entry ended, else None."""
+        if self.action != ActionType.SIGN_IN_LOCKOUT_CLEARED:
+            return None
+        # Entries without one are older than the other causes: an administrator's
+        return (self.event_metadata or {}).get("cause", "admin")
+
+    @property
+    def lockout_username(self) -> Optional[str]:
+        """Whose lockout such an entry is about, else None."""
+        if self.action != ActionType.SIGN_IN_LOCKOUT_CLEARED:
+            return None
+        # Whoever writes these ends the description with the account's name
+        return (self.description or "").rpartition(": ")[2] or None
+
     def to_dict(self) -> Dict[str, Any]:
         """Convert activity log to dictionary for API responses"""
         return {

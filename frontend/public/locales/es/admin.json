@@ -79,6 +79,11 @@
     "filterByEntityType": "Filtrar por tipo de entidad",
     "filterByUser": "Filtrar por usuario",
     "loading": "Cargando registro de auditoría...",
+    "lockoutEnded": {
+      "admin": "Un administrador eliminó el bloqueo de inicio de sesión: {{username}}",
+      "expired": "El bloqueo de inicio de sesión terminó automáticamente: {{username}}",
+      "restart": "El bloqueo de inicio de sesión terminó al reiniciarse el servidor: {{username}}"
+    },
     "noLogs": "No se encontraron registros de actividad",
     "pageInfo": "página {{page}} de {{totalPages}}",
     "searchAriaLabel": "Buscar registro de actividad",
@@ -466,7 +471,7 @@
     "loadFailed": "No se pudo cargar la configuración de MCP",
     "preview": "Vista previa",
     "subtitle": "Acceso a los registros médicos para agentes de IA, mediante el Model Context Protocol",
-    "title": "MCP",
+    "title": "Acceso de IA (MCP)",
     "tokenLifetime": {
       "label": "Duración máxima de los tokens (días)",
       "description": "De 1 a {{limit}} días. También se aplica a los tokens existentes, por lo que al bajarlo algunos pueden caducar de inmediato. Un token caducado no se puede recuperar.",
@@ -681,7 +686,7 @@
     "items": {
       "analytics": "Analíticas",
       "maintenance": "Mantenimiento",
-      "mcp": "MCP",
+      "mcp": "Acceso de IA (MCP)",
       "trash": "Papelera"
     },
     "sections": {
@@ -767,7 +772,6 @@
     "trashPurged": "Papelera purgada"
   },
   "users": {
-    "actionsFor": "Acciones para {{username}}",
     "activate": "Activar",
     "authFilter": {
       "all": "Todos los métodos de autenticación",
@@ -778,25 +782,34 @@
     "changeRole": "Cambiar rol",
     "clear": "Limpiar",
     "clearLockout": "Eliminar bloqueo de inicio de sesión",
+    "dangerZone": "Zona de peligro",
     "deactivate": "Desactivar",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "No se puede eliminar al último administrador.",
       "cannotDeleteSelf": "No puede eliminar su propia cuenta.",
       "title": "Eliminar usuario",
       "typeUsername": "Escriba \"{{username}}\" para confirmar",
       "warning": "Esta acción no se puede deshacer. Todos los datos asociados con este usuario serán eliminados permanentemente."
     },
     "deleteUser": "Eliminar usuario",
-    "justNow": "Ahora mismo",
+    "detailsDialog": {
+      "loadFailed": "No se pudo cargar este usuario. Es posible que se haya eliminado.",
+      "title": "Usuario"
+    },
+    "lockout": {
+      "label": "Bloqueo de inicio de sesión",
+      "none": "Sin bloqueo"
+    },
     "loginHistory": "Historial de inicio de sesión",
     "loginHistoryModal": {
       "dateTime": "Fecha y hora",
       "device": "Dispositivo",
       "ipAddress": "Dirección IP",
+      "loadFailed": "No se pudo cargar el historial de inicio de sesión.",
       "noHistory": "No se encontró historial de inicio de sesión",
-      "notAvailable": "N/D",
-      "title": "Historial de inicio de sesión: {{username}}"
+      "notAvailable": "N/D"
     },
+    "manage": "Administrar",
+    "manageUser": "Administrar a {{username}}",
     "never": "Nunca",
     "noUsersFound": "No se encontraron usuarios",
     "noUsersInSystem": "No hay usuarios en el sistema.",
@@ -812,7 +825,6 @@
       "passwordsDoNotMatch": "Las contraseñas no coinciden",
       "resetFailed": "Error al restablecer la contraseña. Inténtelo de nuevo.",
       "resetSuccess": "¡Contraseña restablecida correctamente para {{username}}!",
-      "resettingFor": "Restablecer contraseña para <strong>{{username}}</strong>",
       "ssoWarning": "Este usuario se autentica a través de SSO ({{provider}}). Establecer una contraseña local permitirá la autenticación híbrida.",
       "title": "Restablecer contraseña para {{username}}",
       "userInfo": "Usuario: {{username}} (ID: {{userId}})"
@@ -827,31 +839,35 @@
       "all": "Todos los roles"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "No se puede eliminar el último rol de administrador.",
-      "changingRole": "Cambiando rol para <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "No puede quitarse su propio rol de administrador.",
       "grantAdmin": "Esto otorgará privilegios completos de administrador.",
       "revokeAdmin": "Esto revocará los privilegios de administrador.",
       "title": "Cambiar rol de usuario"
     },
     "searchPlaceholder": "Buscar usuarios...",
+    "securityLoadFailed": "No se pudo cargar el estado de la verificación en dos pasos ni del bloqueo.",
+    "signInMethod": "Método de inicio de sesión",
     "statusFilter": {
       "all": "Todos los estados"
     },
     "tableHeaders": {
       "auth": "Autenticación",
-      "lastLogin": "Último inicio de sesión",
-      "twoFactor": "Dos pasos"
+      "lastLogin": "Último inicio de sesión"
+    },
+    "tabs": {
+      "general": "General",
+      "security": "Seguridad"
     },
     "toggleActiveModal": {
       "activateConfirm": "¿Activar \"{{username}}\"? Podrá iniciar sesión nuevamente.",
       "activateTitle": "Activar usuario",
-      "cannotDeactivateLastAdmin": "No se puede desactivar al último administrador.",
       "cannotDeactivateSelf": "No puede desactivar su propia cuenta.",
       "deactivateConfirm": "¿Desactivar \"{{username}}\"? No podrá iniciar sesión hasta que sea reactivado.",
       "deactivateTitle": "Desactivar usuario"
     },
     "twoFactor": {
       "codesLeft": "Códigos de respaldo restantes: {{count}}",
+      "label": "Autenticación en dos pasos",
       "locked": "Bloqueado",
       "off": "Desactivada",
       "on": "Activada"

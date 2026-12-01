@@ -477,6 +477,19 @@
       "tokenRevoked": "Jeton révoqué.",
       "saveFailed": "Impossible d'enregistrer les réglages MCP. Réessayez.",
       "revokeFailed": "Impossible de révoquer le jeton. Réessayez."
+    },
+    "adminUsers": {
+      "loadFailed": "Impossible de charger les utilisateurs. Veuillez réessayer.",
+      "roleChanged": "Le rôle de {{username}} a été modifié.",
+      "roleChangeFailed": "Impossible de modifier le rôle. Veuillez réessayer.",
+      "passwordReset": "Le mot de passe de {{username}} a été réinitialisé.",
+      "passwordResetFailed": "Impossible de réinitialiser le mot de passe. Veuillez réessayer.",
+      "forceChangeFailed": "Le mot de passe a été réinitialisé, mais son changement à la prochaine connexion n'a pas pu être imposé.",
+      "activated": "{{username}} a été activé.",
+      "deactivated": "{{username}} a été désactivé.",
+      "statusFailed": "Impossible de modifier l'état du compte. Veuillez réessayer.",
+      "deleted": "{{username}} a été supprimé.",
+      "deleteFailed": "Impossible de supprimer l'utilisateur. Veuillez réessayer."
     }
   },
   "validation": {

@@ -7356,13 +7356,21 @@ Base path: `/api/v1/admin/user-management`. Admin only; a non-admin gets `403`.
   two-factor checks, so they can try again now. `204`, also when nothing was locked
 - Clears this server process only. A lock on the address itself
   (`LOGIN_MAX_FAILED_ATTEMPTS_PER_IP`) is not cleared
-- Recorded as `sign_in_lockout_cleared` with the admin as the actor; `404` unknown user
+- Recorded as `sign_in_lockout_cleared` with the admin as the actor, and in the
+  security log; `404` unknown user
+- A lockout that ends without being cleared is recorded too, as
+  `sign_in_lockout_cleared` entered under the locked account: when it lapses (checked
+  every 15 seconds), or when a server shutdown ends it. `description` says which; the
+  entry's metadata holds `cause` (`admin`, `expired` or `restart`) and, for the last
+  two, `ended_at`
 
 `GET /users/{user_id}/login-history?page=1&per_page=20`
 
-- Sign-ins and failed sign-ins, newest first. Each item: `id`, `action` (`login` or
-  `login_failed`), `failure_reason` (null for `login`), `timestamp`,
-  `ip_address`, `user_agent`, `description`
+- Sign-ins, failed sign-ins and ended lockouts, newest first. Each item: `id`,
+  `action` (`login`, `login_failed` or `sign_in_lockout_cleared`), `failure_reason`
+  (set for `login_failed` only), `timestamp`, `ip_address`, `user_agent`,
+  `description`. For a lockout cleared by an administrator, the address and user
+  agent are the administrator's
 
 ### 15.10 Activity Log
 

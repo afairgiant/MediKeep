@@ -77,6 +77,9 @@ class ActivityLogEntry(BaseModel):
     user_agent: Optional[str] = None
     # Set on login_failed entries only
     failure_reason: Optional[str] = None
+    # Set on sign_in_lockout_cleared entries only
+    lockout_end_cause: Optional[str] = None
+    lockout_username: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
@@ -171,6 +174,8 @@ def _log_to_entry(log: ActivityLog) -> ActivityLogEntry:
         ip_address=log.ip_address,
         user_agent=log.user_agent,
         failure_reason=log.failure_reason,
+        lockout_end_cause=log.lockout_end_cause,
+        lockout_username=log.lockout_username,
     )
 
 

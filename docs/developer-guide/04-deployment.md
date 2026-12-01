@@ -844,7 +844,7 @@ MCP lets AI agents reach medical records through the Model Context Protocol at `
 
 | Variable                  | Type    | Default                   | Description |
 | ------------------------- | ------- | ------------------------- | ----------- |
-| `FEATURE_MCP_ENABLED`     | boolean | `false`                   | Preview flag. Off: every MCP route answers 404, the MCP admin page is hidden, and each startup turns the MCP instance switch off. On: an admin can turn MCP on at **Admin → Tools → MCP**. An unreadable value stops the app from starting. |
+| `FEATURE_MCP_ENABLED`     | boolean | `false`                   | Preview flag. Off: every MCP route answers 404, the MCP admin page is hidden, and each startup turns the MCP instance switch off. On: an admin can turn MCP on at **Admin → Tools → AI access (MCP)**. An unreadable value stops the app from starting. |
 | `MCP_ALLOWED_HOSTS`       | list    | `localhost,127.0.0.1,::1` | Comma-separated host names accepted on `/mcp` (protection against DNS rebinding); the port is ignored. Add the name clients use to reach MediKeep, e.g. `medikeep.example.com` or `192.168.1.10`. |
 | `MCP_ALLOW_INSECURE_HTTP` | boolean | `false`                   | Allow MCP over plain HTTP from clients other than the machine MediKeep runs on. Leave off unless the network is trusted: tokens and records would cross it unencrypted. |
 

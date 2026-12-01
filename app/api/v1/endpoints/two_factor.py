@@ -42,7 +42,7 @@ from app.schemas.two_factor import (
     TwoFactorStatus,
     TwoFactorVerifyRequest,
 )
-from app.services import trusted_device_service, two_factor_service
+from app.services import lockout_watch, trusted_device_service, two_factor_service
 from app.services.auth_session import (
     complete_login,
     finish_password_login,
@@ -118,6 +118,7 @@ def _record_code_failure(
         db, request, reason=reason, method=method, user=user, locked=locked
     )
     if locked:
+        lockout_watch.note_lockout(user_id, limits)
         publish_from_thread(TwoFactorFailuresEvent(user_id=user_id))
 
 

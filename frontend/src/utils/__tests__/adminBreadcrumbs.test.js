@@ -14,9 +14,9 @@ test('a settings section shares the Settings crumb', () => {
   ]);
 });
 
-test('the MCP page crumb keeps its acronym', () => {
+test('the MCP page crumb carries the page name', () => {
   expect(generateAdminBreadcrumbs('/admin/mcp')).toEqual([
     { label: 'Admin', path: '/admin' },
-    { label: 'MCP', path: null },
+    { label: 'AI access (MCP)', path: null },
   ]);
 });

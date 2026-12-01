@@ -388,4 +388,11 @@ async def startup_event():
     except Exception as e:
         logger.warning(f"Could not initialize data retention scheduler: {e}")
 
+    try:
+        from app.services.lockout_watch import LockoutWatchService
+
+        await LockoutWatchService.get_instance().start()
+    except Exception as e:
+        logger.warning(f"Could not initialize sign-in lockout watch: {e}")
+
     logger.info("Application startup completed")

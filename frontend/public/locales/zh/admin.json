@@ -79,6 +79,11 @@
     "filterByEntityType": "按实体类型筛选",
     "filterByUser": "按用户筛选",
     "loading": "正在加载审计日志...",
+    "lockoutEnded": {
+      "admin": "管理员解除了登录锁定：{{username}}",
+      "expired": "登录锁定已自动解除：{{username}}",
+      "restart": "服务器重启，登录锁定已解除：{{username}}"
+    },
     "noLogs": "未找到活动日志",
     "pageInfo": "第{{page}}页，共{{totalPages}}页",
     "searchAriaLabel": "搜索活动日志",
@@ -466,7 +471,7 @@
     "loadFailed": "无法加载 MCP 设置",
     "preview": "预览",
     "subtitle": "通过模型上下文协议 (MCP) 为 AI 代理提供医疗记录访问",
-    "title": "MCP",
+    "title": "AI 访问 (MCP)",
     "tokenLifetime": {
       "label": "令牌最长有效期（天）",
       "description": "1 到 {{limit}} 天。此设置也适用于现有令牌，因此调低上限可能会使部分令牌立即过期。已过期的令牌无法恢复。",
@@ -681,7 +686,7 @@
     "items": {
       "analytics": "数据分析",
       "maintenance": "维护",
-      "mcp": "MCP",
+      "mcp": "AI 访问 (MCP)",
       "trash": "垃圾箱"
     },
     "sections": {
@@ -767,7 +772,6 @@
     "trashPurged": "垃圾箱已清理"
   },
   "users": {
-    "actionsFor": "{{username}}的操作",
     "activate": "激活",
     "authFilter": {
       "all": "所有验证方式",
@@ -778,25 +782,34 @@
     "changeRole": "更改角色",
     "clear": "清除",
     "clearLockout": "解除登录锁定",
+    "dangerZone": "危险操作",
     "deactivate": "停用",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "无法删除最后一个管理员。",
       "cannotDeleteSelf": "您无法删除自己的账户。",
       "title": "删除用户",
       "typeUsername": "输入\"{{username}}\"确认",
       "warning": "此操作无法撤销。与此用户关联的所有数据将被永久删除。"
     },
     "deleteUser": "删除用户",
-    "justNow": "刚刚",
+    "detailsDialog": {
+      "loadFailed": "无法加载该用户。该用户可能已被删除。",
+      "title": "用户"
+    },
+    "lockout": {
+      "label": "登录锁定",
+      "none": "未锁定"
+    },
     "loginHistory": "登录历史",
     "loginHistoryModal": {
       "dateTime": "日期时间",
       "device": "设备",
       "ipAddress": "IP地址",
+      "loadFailed": "无法加载登录历史。",
       "noHistory": "未找到登录历史",
-      "notAvailable": "不可用",
-      "title": "登录历史：{{username}}"
+      "notAvailable": "不可用"
     },
+    "manage": "管理",
+    "manageUser": "管理 {{username}}",
     "never": "从未",
     "noUsersFound": "未找到用户",
     "noUsersInSystem": "系统中无用户。",
@@ -812,7 +825,6 @@
       "passwordsDoNotMatch": "密码不匹配",
       "resetFailed": "重置密码失败。请重试。",
       "resetSuccess": "{{username}}的密码重置成功！",
-      "resettingFor": "重置<strong>{{username}}</strong>的密码",
       "ssoWarning": "此用户通过SSO（{{provider}}）验证。设置本地密码将允许混合身份验证。",
       "title": "重置{{username}}的密码",
       "userInfo": "用户：{{username}}（ID：{{userId}}）"
@@ -827,31 +839,35 @@
       "all": "所有角色"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "无法移除最后一个管理员角色。",
-      "changingRole": "更改<strong>{{username}}</strong>的角色",
+      "cannotRemoveOwnRole": "您无法移除自己的管理员角色。",
       "grantAdmin": "这将授予完整的管理员权限。",
       "revokeAdmin": "这将撤销管理员权限。",
       "title": "更改用户角色"
     },
     "searchPlaceholder": "搜索用户...",
+    "securityLoadFailed": "无法加载两步验证和锁定状态。",
+    "signInMethod": "登录方式",
     "statusFilter": {
       "all": "所有状态"
     },
     "tableHeaders": {
       "auth": "验证",
-      "lastLogin": "最后登录",
-      "twoFactor": "两步验证"
+      "lastLogin": "最后登录"
+    },
+    "tabs": {
+      "general": "常规",
+      "security": "安全"
     },
     "toggleActiveModal": {
       "activateConfirm": "激活\"{{username}}\"？他们将能够重新登录。",
       "activateTitle": "激活用户",
-      "cannotDeactivateLastAdmin": "无法停用最后一个管理员。",
       "cannotDeactivateSelf": "您无法停用自己的账户。",
       "deactivateConfirm": "停用\"{{username}}\"？他们将无法登录，直到重新激活。",
       "deactivateTitle": "停用用户"
     },
     "twoFactor": {
       "codesLeft": "剩余备用码：{{count}}",
+      "label": "双重身份验证",
       "locked": "已锁定",
       "off": "关闭",
       "on": "开启"

@@ -38,6 +38,7 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import AdminLayout from '../../components/admin/AdminLayout';
+import { lockoutEndText } from '../../components/admin/lockoutEndText';
 import { useAdminData } from '../../hooks/useAdminData';
 import { adminApiService } from '../../services/api/adminApi';
 import { useDateFormat } from '../../hooks/useDateFormat';
@@ -712,6 +713,7 @@ HealthMetric.propTypes = {
 };
 
 const ActivityItem = ({ activity, iconData }) => {
+  const { t } = useTranslation('admin');
   const { IconComponent, color } = iconData;
   const { formatDateTime } = useDateFormat();
 
@@ -724,7 +726,7 @@ const ActivityItem = ({ activity, iconData }) => {
           </ThemeIcon>
           <div>
             <Text size="sm" fw={500} lineClamp={1}>
-              {activity.description}
+              {lockoutEndText(t, activity) ?? activity.description}
             </Text>
             <Group gap="xs">
               <Text size="xs" c="dimmed">

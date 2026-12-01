@@ -79,6 +79,11 @@
     "filterByEntityType": "Nach Entitätstyp filtern",
     "filterByUser": "Nach Benutzer filtern",
     "loading": "Prüfprotokoll wird geladen...",
+    "lockoutEnded": {
+      "admin": "Anmeldesperre von einem Administrator aufgehoben: {{username}}",
+      "expired": "Anmeldesperre automatisch abgelaufen: {{username}}",
+      "restart": "Anmeldesperre durch einen Serverneustart beendet: {{username}}"
+    },
     "noLogs": "Keine Aktivitätsprotokolle gefunden",
     "pageInfo": "Seite {{page}} von {{totalPages}}",
     "searchAriaLabel": "Aktivitätsprotokoll durchsuchen",
@@ -466,7 +471,7 @@
     "loadFailed": "Die MCP-Einstellungen konnten nicht geladen werden",
     "preview": "Vorschau",
     "subtitle": "Zugriff auf medizinische Unterlagen für KI-Agenten über das Model Context Protocol",
-    "title": "MCP",
+    "title": "KI-Zugriff (MCP)",
     "tokenLifetime": {
       "label": "Längste Gültigkeit von Token (Tage)",
       "description": "Von 1 bis {{limit}} Tagen. Gilt auch für bestehende Token: Eine Senkung kann einige sofort ablaufen lassen. Ein abgelaufenes Token kann nicht wiederhergestellt werden.",
@@ -681,7 +686,7 @@
     "items": {
       "analytics": "Analysen",
       "maintenance": "Wartung",
-      "mcp": "MCP",
+      "mcp": "KI-Zugriff (MCP)",
       "trash": "Papierkorb"
     },
     "sections": {
@@ -767,7 +772,6 @@
     "trashPurged": "Papierkorb bereinigt"
   },
   "users": {
-    "actionsFor": "Aktionen für {{username}}",
     "activate": "Aktivieren",
     "authFilter": {
       "all": "Alle Authentifizierungsmethoden",
@@ -778,25 +782,34 @@
     "changeRole": "Rolle ändern",
     "clear": "Löschen",
     "clearLockout": "Anmeldesperre aufheben",
+    "dangerZone": "Gefahrenbereich",
     "deactivate": "Deaktivieren",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Der letzte Administrator kann nicht gelöscht werden.",
       "cannotDeleteSelf": "Sie können Ihr eigenes Konto nicht löschen.",
       "title": "Benutzer löschen",
       "typeUsername": "Geben Sie \"{{username}}\" zur Bestätigung ein",
       "warning": "Diese Aktion kann nicht rückgängig gemacht werden. Alle mit diesem Benutzer verbundenen Daten werden dauerhaft gelöscht."
     },
     "deleteUser": "Benutzer löschen",
-    "justNow": "Gerade eben",
+    "detailsDialog": {
+      "loadFailed": "Dieser Benutzer konnte nicht geladen werden. Möglicherweise wurde er gelöscht.",
+      "title": "Benutzer"
+    },
+    "lockout": {
+      "label": "Anmeldesperre",
+      "none": "Nicht gesperrt"
+    },
     "loginHistory": "Anmeldeverlauf",
     "loginHistoryModal": {
       "dateTime": "Datum & Uhrzeit",
       "device": "Gerät",
       "ipAddress": "IP-Adresse",
+      "loadFailed": "Der Anmeldeverlauf konnte nicht geladen werden.",
       "noHistory": "Kein Anmeldeverlauf gefunden",
-      "notAvailable": "N/V",
-      "title": "Anmeldeverlauf: {{username}}"
+      "notAvailable": "N/V"
     },
+    "manage": "Verwalten",
+    "manageUser": "{{username}} verwalten",
     "never": "Nie",
     "noUsersFound": "Keine Benutzer gefunden",
     "noUsersInSystem": "Keine Benutzer im System.",
@@ -812,7 +825,6 @@
       "passwordsDoNotMatch": "Passwörter stimmen nicht überein",
       "resetFailed": "Passwort konnte nicht zurückgesetzt werden. Bitte versuchen Sie es erneut.",
       "resetSuccess": "Passwort für {{username}} erfolgreich zurückgesetzt!",
-      "resettingFor": "Passwort für <strong>{{username}}</strong> zurücksetzen",
       "ssoWarning": "Dieser Benutzer authentifiziert sich über SSO ({{provider}}). Das Setzen eines lokalen Passworts ermöglicht die hybride Authentifizierung.",
       "title": "Passwort zurücksetzen für {{username}}",
       "userInfo": "Benutzer: {{username}} (ID: {{userId}})"
@@ -827,31 +839,35 @@
       "all": "Alle Rollen"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Die letzte Administratorrolle kann nicht entfernt werden.",
-      "changingRole": "Rolle für <strong>{{username}}</strong> ändern",
+      "cannotRemoveOwnRole": "Sie können Ihre eigene Administratorrolle nicht entfernen.",
       "grantAdmin": "Dies gewährt volle Administratorrechte.",
       "revokeAdmin": "Dies entzieht die Administratorrechte.",
       "title": "Benutzerrolle ändern"
     },
     "searchPlaceholder": "Benutzer suchen...",
+    "securityLoadFailed": "Der Status von Zwei-Faktor und Sperre konnte nicht geladen werden.",
+    "signInMethod": "Anmeldemethode",
     "statusFilter": {
       "all": "Alle Status"
     },
     "tableHeaders": {
       "auth": "Authentifizierung",
-      "lastLogin": "Letzte Anmeldung",
-      "twoFactor": "Zwei-Faktor"
+      "lastLogin": "Letzte Anmeldung"
+    },
+    "tabs": {
+      "general": "Allgemein",
+      "security": "Sicherheit"
     },
     "toggleActiveModal": {
       "activateConfirm": "\"{{username}}\" aktivieren? Der Benutzer kann sich wieder anmelden.",
       "activateTitle": "Benutzer aktivieren",
-      "cannotDeactivateLastAdmin": "Der letzte Administrator kann nicht deaktiviert werden.",
       "cannotDeactivateSelf": "Sie können Ihr eigenes Konto nicht deaktivieren.",
       "deactivateConfirm": "\"{{username}}\" deaktivieren? Der Benutzer kann sich nicht anmelden, bis er wieder aktiviert wird.",
       "deactivateTitle": "Benutzer deaktivieren"
     },
     "twoFactor": {
       "codesLeft": "Verbleibende Backup-Codes: {{count}}",
+      "label": "Zwei-Faktor-Authentifizierung",
       "locked": "Gesperrt",
       "off": "Aus",
       "on": "Ein"

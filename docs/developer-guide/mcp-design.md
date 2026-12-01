@@ -9,7 +9,7 @@ MediKeep is adding a [Model Context Protocol](https://modelcontextprotocol.io) (
   - personal API tokens;
   - every revocation path;
   - the first two tools, `get_my_access` and `list_patients`.
-- **Phase 3:** the user's side in the UI, **Settings → MCP** (see "User interface"), and the user guide `docs/wiki/MCP-Integration.md`.
+- **Phase 3:** the user's side in the UI, **Settings → AI access (MCP)** (see "User interface"), and the user guide `docs/wiki/MCP-Integration.md`.
 - Only `patient: read` is implemented so far.
 - The admin's per-user controls have no UI yet (phase 5); they are reachable through the API.
 
@@ -27,7 +27,7 @@ Every MCP request must pass all of these. They are evaluated in this order:
 | Control | Set by | Default | When off |
 | --- | --- | --- | --- |
 | `FEATURE_MCP_ENABLED` | Deployment (env, read at startup) | off | Every MCP route answers 404 to every caller; the UI hides MCP; each startup resets all MCP access (see "Resetting all access") |
-| Instance switch | Admin, **Admin → Tools → MCP** | off | `/mcp` answers 404. A pause: takes effect immediately, without a restart; tokens and settings are kept |
+| Instance switch | Admin, **Admin → Tools → AI access (MCP)** | off | `/mcp` answers 404. A pause: takes effect immediately, without a restart; tokens and settings are kept |
 | Admin allows the user | Admin, `/api/v1/admin/mcp/users` | not allowed | The user cannot turn MCP on; disallowing revokes their tokens and turns their switch off |
 | User's own switch | User, `/api/v1/users/me/mcp/enabled` | off | Every token of the user gets the uniform 401 |
 | Token | User, `/api/v1/users/me/mcp/tokens` | none | Uniform 401 |
@@ -62,7 +62,7 @@ One row per user who has ever been touched by MCP; a user without a row has the 
 - `allowed`, with `allowed_changed_by` and `allowed_changed_at`: the admin's decision. "Allow all" covers the users that exist at that moment; new users always start not allowed.
 - `enabled`: the user's switch. It can be turned on only while the user is allowed and the instance is on. Off blocks every token at once.
 - `scopes`: the **access matrix**, `{category: level}`. It is the ceiling for every token of the user.
-- `notice`, `notice_at`: why access was last taken away without the user doing it (`admin_disallowed`, `admin_revoked`, `feature_disabled`, `restore`), shown as a banner on Settings → MCP. Cleared when the user turns MCP on or creates a token.
+- `notice`, `notice_at`: why access was last taken away without the user doing it (`admin_disallowed`, `admin_revoked`, `feature_disabled`, `restore`), shown as a banner on Settings → AI access (MCP). Cleared when the user turns MCP on or creates a token.
 
 ### Scopes (`app/mcp/scopes.py`)
 
@@ -84,7 +84,7 @@ One row per user who has ever been touched by MCP; a user without a row has the 
   - The first six characters of the random part are kept as `token_prefix` for display.
 - **Expiry:** required. Default 1 day, at most the admin's **longest lifetime**. At most 20 active tokens per user.
 - **Longest lifetime** (decided in phase-3 testing):
-  - Set by an admin on Admin → Tools → MCP, from 1 to 9,125 days (25 years); it starts at 365. It replaced the `MCP_TOKEN_MAX_DAYS` environment variable.
+  - Set by an admin on Admin → Tools → AI access (MCP), from 1 to 9,125 days (25 years); it starts at 365. It replaced the `MCP_TOKEN_MAX_DAYS` environment variable.
   - Stored in `system_settings` under `mcp_token_max_days`, outside `PERSISTED_SETTINGS`, and read into `settings.MCP_TOKEN_MAX_DAYS` at startup and after a restore. An unreadable or out-of-range value means 365.
   - It also applies to existing tokens: a token ends at `min(expires_at, created_at + limit)` (`effective_expiry`). While it has not expired, changing the limit moves that date, never past its own expiry.
   - **Expiry is final.** When the limit changes, every token that the old or new limit has ended gets that end written into `expires_at` (`revocation.make_expiry_final`), so raising the limit never revives it. A token expired by the limit is like any other expired token: uniform 401, not counted toward the 20, not listed.
@@ -134,7 +134,7 @@ Users who had MCP on or held an active token get one `mcp_access_reset` notifica
 
 ## User interface
 
-**Settings → MCP** (`frontend/src/components/settings/mcp/`), shown only while the feature flag is on; `/settings?tab=mcp` falls back to General otherwise.
+**Settings → AI access (MCP)** (`frontend/src/components/settings/mcp/`), shown only while the feature flag is on; `/settings?tab=mcp` falls back to General otherwise.
 
 - **Status:** the user's switch (turning on is disabled while the instance is off or the user is not allowed; turning off always works), explanations, and the notice banner.
 - **Access matrix:** one row per record type, grouped, with only the catalog's levels; types with none offered say "Not available yet". While MCP is unavailable to the user, levels can only be lowered. Saving re-authenticates only when the change widens access, and warns first if a multi-patient token would lose `patient: read`.
@@ -142,7 +142,7 @@ Users who had MCP on or held an active token get one `mcp_access_reset` notifica
 - **Wizard:** name and expiry, patients, optional narrowing, re-authentication, then the secret, once.
   - **No connection instructions in the app** (decided in phase-3 testing). An example for one client favours it over the others, a menu of examples would go stale as clients change their configuration, and generic details were judged unhelpful too. The user guide gives the facts any client needs (address, transport, header), without client-specific examples.
 - **HTTP warning:** shown when the page is on plain HTTP and not on this machine.
-- **SSO re-authentication:** accounts without a password are asked to sign in again only when the server refuses (`reauth_required`). The unfinished change is kept in `sessionStorage` (per user, 15 minutes, never a password or secret), the user signs in through the provider, and returns to Settings → MCP with the wizard at its confirm step. The SSO callback route normally sends signed-in users away; `SSOCallbackRoute` lets one through only when the callback's `state` is the one this tab started, so a callback link made by someone else still cannot change who a signed-in user is. This round trip is covered by unit tests but has not been run against a real identity provider. A sign-in with a live provider session may not prompt for credentials, so it proves control of the browser's provider session, not that the person is at the keyboard.
+- **SSO re-authentication:** accounts without a password are asked to sign in again only when the server refuses (`reauth_required`). The unfinished change is kept in `sessionStorage` (per user, 15 minutes, never a password or secret), the user signs in through the provider, and returns to Settings → AI access (MCP) with the wizard at its confirm step. The SSO callback route normally sends signed-in users away; `SSOCallbackRoute` lets one through only when the callback's `state` is the one this tab started, so a callback link made by someone else still cannot change who a signed-in user is. This round trip is covered by unit tests but has not been run against a real identity provider. A sign-in with a live provider session may not prompt for credentials, so it proves control of the browser's provider session, not that the person is at the keyboard.
 - **Change password:** an "Also revoke MCP tokens" checkbox, ticked by default (`revokeMcpTokens`).
 
 MCP response timestamps carry a UTC offset, because browsers read a timestamp without one as local time. In development, Vite proxies `/mcp` to the backend, so clients use the same address as the app, as in a real install.
@@ -295,10 +295,10 @@ Tool arguments and results carry health data, so they are never logged.
 | `app/services/mcp_access_service.py` | Allow and disallow, the user's switch and matrix, bulk actions, the reset |
 | `app/services/mcp_token_service.py` | Token creation, listing and authentication |
 | `app/api/v1/admin/mcp.py` | Admin API under `/api/v1/admin/mcp` |
-| `frontend/src/components/admin/McpTokenLifetimeCard.tsx` | Longest token lifetime on Admin → Tools → MCP |
+| `frontend/src/components/admin/McpTokenLifetimeCard.tsx` | Longest token lifetime on Admin → Tools → AI access (MCP) |
 | `app/api/v1/endpoints/mcp_access.py` | User API under `/api/v1/users/me/mcp` |
 | `app/api/v1/endpoints/features.py` | `GET /api/v1/features` |
 | `frontend/src/hooks/useFeatureFlags.ts` | Feature flags for the UI (all off until loaded, and on failure) |
-| `frontend/src/pages/admin/McpAdmin.tsx` | Admin → Tools → MCP |
-| `frontend/src/components/settings/mcp/` | Settings → MCP |
+| `frontend/src/pages/admin/McpAdmin.tsx` | Admin → Tools → AI access (MCP) |
+| `frontend/src/components/settings/mcp/` | Settings → AI access (MCP) |
 | `frontend/src/services/api/mcpApi.ts` | The user API client |

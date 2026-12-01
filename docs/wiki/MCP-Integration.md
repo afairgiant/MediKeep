@@ -15,8 +15,8 @@ Anything an agent reads is sent to that AI app's provider and handled under **th
 ## Who has to turn it on
 
 1. **The server operator** enables the preview with `FEATURE_MCP_ENABLED=true`.
-2. **An administrator** turns MCP on for the server at **Admin > Tools > MCP**, and allows your account. During the preview, accounts are allowed through the [API](../developer-guide/02-api-reference.md#1511-mcp-preview); the admin screen for it is coming.
-3. **You** turn it on for yourself at **Settings > MCP**.
+2. **An administrator** turns MCP on for the server at **Admin > Tools > AI access (MCP)**, and allows your account. During the preview, accounts are allowed through the [API](../developer-guide/02-api-reference.md#1511-mcp-preview); the admin screen for it is coming.
+3. **You** turn it on for yourself at **Settings > AI access (MCP)**.
 
 The administrator also sets the **longest token lifetime** on that page: 365 days to start with, and up to 25 years. It applies to existing tokens too, so a token can expire sooner than the date it was created with. An expired token never works again: create a new one.
 
@@ -26,7 +26,7 @@ New accounts are never allowed automatically. An administrator can disallow an a
 
 ## Set what agents can access
 
-On **Settings > MCP**:
+On **Settings > AI access (MCP)**:
 
 1. Turn on **Let AI agents use my records**.
 2. Under **What agents can access**, choose a level for each kind of record. **None** is the default.
@@ -95,7 +95,7 @@ Server operators, see [environment variables](../developer-guide/04-deployment.m
 - **Everything, now:** turn off **Let AI agents use my records**.
 - Tokens are also revoked when you **sign out other devices**, when you change your password (unless you untick **Also revoke MCP tokens**), when an administrator disables your account, resets your password or two-factor, disallows MCP or revokes your tokens, when a token's only patient is deleted, and when the server is restored from a backup.
 
-Settings > MCP shows a notice when something other than you took access away.
+Settings > AI access (MCP) shows a notice when something other than you took access away.
 
 Every read an agent makes is recorded in the activity log with the token's name.
 

@@ -280,7 +280,7 @@ def mcp_token_created_template(data: Dict) -> Tuple[str, str]:
         f'An MCP token named "{data.get("token_name", "")}" was created for your '
         "MediKeep account. It lets an AI agent use your records within the access "
         f"you chose, until {data.get('expires_at', 'it expires')}. If this was not "
-        "you, revoke the token in Settings > MCP and change your password.\n\n"
+        "you, revoke the token in Settings > AI access (MCP) and change your password.\n\n"
         f"Time: {_event_time(data)}",
     )
 

@@ -477,6 +477,19 @@
       "tokenRevoked": "令牌已撤销。",
       "saveFailed": "无法保存 MCP 设置，请重试。",
       "revokeFailed": "无法撤销令牌，请重试。"
+    },
+    "adminUsers": {
+      "loadFailed": "无法加载用户，请重试。",
+      "roleChanged": "已更改 {{username}} 的角色。",
+      "roleChangeFailed": "无法更改角色，请重试。",
+      "passwordReset": "已重置 {{username}} 的密码。",
+      "passwordResetFailed": "无法重置密码，请重试。",
+      "forceChangeFailed": "密码已重置，但无法要求在下次登录时更改密码。",
+      "activated": "已启用 {{username}}。",
+      "deactivated": "已停用 {{username}}。",
+      "statusFailed": "无法更新账户状态，请重试。",
+      "deleted": "已删除 {{username}}。",
+      "deleteFailed": "无法删除用户，请重试。"
     }
   },
   "validation": {

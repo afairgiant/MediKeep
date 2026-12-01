@@ -79,6 +79,11 @@
     "filterByEntityType": "Filteren op entiteitstype",
     "filterByUser": "Filteren op gebruiker",
     "loading": "Auditlogboek laden...",
+    "lockoutEnded": {
+      "admin": "Aanmeldblokkade opgeheven door een beheerder: {{username}}",
+      "expired": "Aanmeldblokkade automatisch verlopen: {{username}}",
+      "restart": "Aanmeldblokkade beëindigd door een herstart van de server: {{username}}"
+    },
     "noLogs": "Geen activiteitenlogboeken gevonden",
     "pageInfo": "pagina {{page}} van {{totalPages}}",
     "searchAriaLabel": "Zoeken in activiteitenlogboek",
@@ -466,7 +471,7 @@
     "loadFailed": "De MCP-instellingen konden niet worden geladen",
     "preview": "Voorbeeldversie",
     "subtitle": "Toegang tot medische dossiers voor AI-agents, via het Model Context Protocol",
-    "title": "MCP",
+    "title": "AI-toegang (MCP)",
     "tokenLifetime": {
       "label": "Langste geldigheid van tokens (dagen)",
       "description": "Van 1 tot {{limit}} dagen. Dit geldt ook voor bestaande tokens, dus bij verlagen kunnen sommige meteen verlopen. Een verlopen token kan niet worden hersteld.",
@@ -681,7 +686,7 @@
     "items": {
       "analytics": "Analyse",
       "maintenance": "Onderhoud",
-      "mcp": "MCP",
+      "mcp": "AI-toegang (MCP)",
       "trash": "Prullenbak"
     },
     "sections": {
@@ -767,7 +772,6 @@
     "trashPurged": "Prullenbak opgeschoond"
   },
   "users": {
-    "actionsFor": "Acties voor {{username}}",
     "activate": "Activeren",
     "authFilter": {
       "all": "Alle authenticatiemethoden",
@@ -778,25 +782,34 @@
     "changeRole": "Rol wijzigen",
     "clear": "Wissen",
     "clearLockout": "Aanmeldblokkade opheffen",
+    "dangerZone": "Gevarenzone",
     "deactivate": "Deactiveren",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Kan de laatste beheerder niet verwijderen.",
       "cannotDeleteSelf": "U kunt uw eigen account niet verwijderen.",
       "title": "Gebruiker verwijderen",
       "typeUsername": "Typ \"{{username}}\" om te bevestigen",
       "warning": "Deze actie kan niet ongedaan worden gemaakt. Alle gegevens van deze gebruiker worden permanent verwijderd."
     },
     "deleteUser": "Gebruiker verwijderen",
-    "justNow": "Zojuist",
+    "detailsDialog": {
+      "loadFailed": "Deze gebruiker kon niet worden geladen. Mogelijk is het account verwijderd.",
+      "title": "Gebruiker"
+    },
+    "lockout": {
+      "label": "Aanmeldblokkade",
+      "none": "Niet geblokkeerd"
+    },
     "loginHistory": "Inloggeschiedenis",
     "loginHistoryModal": {
       "dateTime": "Datum & tijd",
       "device": "Apparaat",
       "ipAddress": "IP-adres",
+      "loadFailed": "De inloggeschiedenis kon niet worden geladen.",
       "noHistory": "Geen inloggeschiedenis gevonden",
-      "notAvailable": "N.v.t.",
-      "title": "Inloggeschiedenis: {{username}}"
+      "notAvailable": "N.v.t."
     },
+    "manage": "Beheren",
+    "manageUser": "{{username}} beheren",
     "never": "Nooit",
     "noUsersFound": "Geen gebruikers gevonden",
     "noUsersInSystem": "Geen gebruikers in het systeem.",
@@ -812,7 +825,6 @@
       "passwordsDoNotMatch": "Wachtwoorden komen niet overeen",
       "resetFailed": "Wachtwoord herstellen mislukt. Probeer het opnieuw.",
       "resetSuccess": "Wachtwoord succesvol hersteld voor {{username}}!",
-      "resettingFor": "Wachtwoord herstellen voor <strong>{{username}}</strong>",
       "ssoWarning": "Deze gebruiker authenticeert via SSO ({{provider}}). Het instellen van een lokaal wachtwoord maakt hybride authenticatie mogelijk.",
       "title": "Wachtwoord herstellen voor {{username}}",
       "userInfo": "Gebruiker: {{username}} (ID: {{userId}})"
@@ -827,31 +839,35 @@
       "all": "Alle rollen"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Kan de laatste beheerdersrol niet verwijderen.",
-      "changingRole": "Rol wijzigen voor <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "U kunt uw eigen beheerdersrol niet verwijderen.",
       "grantAdmin": "Dit verleent volledige beheerdersrechten.",
       "revokeAdmin": "Dit trekt beheerdersrechten in.",
       "title": "Gebruikersrol wijzigen"
     },
     "searchPlaceholder": "Gebruikers zoeken...",
+    "securityLoadFailed": "De status van tweestapsverificatie en blokkade kon niet worden geladen.",
+    "signInMethod": "Aanmeldmethode",
     "statusFilter": {
       "all": "Alle statussen"
     },
     "tableHeaders": {
       "auth": "Authenticatie",
-      "lastLogin": "Laatste inlog",
-      "twoFactor": "Tweestaps"
+      "lastLogin": "Laatste inlog"
+    },
+    "tabs": {
+      "general": "Algemeen",
+      "security": "Beveiliging"
     },
     "toggleActiveModal": {
       "activateConfirm": "\"{{username}}\" activeren? Deze gebruiker kan dan weer inloggen.",
       "activateTitle": "Gebruiker activeren",
-      "cannotDeactivateLastAdmin": "Kan de laatste beheerder niet deactiveren.",
       "cannotDeactivateSelf": "U kunt uw eigen account niet deactiveren.",
       "deactivateConfirm": "\"{{username}}\" deactiveren? Deze gebruiker kan niet meer inloggen totdat het account opnieuw wordt geactiveerd.",
       "deactivateTitle": "Gebruiker deactiveren"
     },
     "twoFactor": {
       "codesLeft": "Resterende back-upcodes: {{count}}",
+      "label": "Tweestapsverificatie",
       "locked": "Geblokkeerd",
       "off": "Uit",
       "on": "Aan"

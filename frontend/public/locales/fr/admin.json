@@ -79,6 +79,11 @@
     "filterByEntityType": "Filtrer par type d'entité",
     "filterByUser": "Filtrer par utilisateur",
     "loading": "Chargement du journal d'audit...",
+    "lockoutEnded": {
+      "admin": "Blocage de connexion levé par un administrateur : {{username}}",
+      "expired": "Blocage de connexion terminé automatiquement : {{username}}",
+      "restart": "Blocage de connexion terminé par un redémarrage du serveur : {{username}}"
+    },
     "noLogs": "Aucun journal d'activité trouvé",
     "pageInfo": "page {{page}} sur {{totalPages}}",
     "searchAriaLabel": "Rechercher dans le journal d'activité",
@@ -466,7 +471,7 @@
     "loadFailed": "Impossible de charger les paramètres MCP",
     "preview": "Aperçu",
     "subtitle": "Accès aux dossiers médicaux pour les agents d'IA, via le Model Context Protocol",
-    "title": "MCP",
+    "title": "Accès IA (MCP)",
     "tokenLifetime": {
       "label": "Durée maximale des jetons (jours)",
       "description": "De 1 à {{limit}} jours. S'applique aussi aux jetons existants : l'abaisser peut en faire expirer certains immédiatement. Un jeton expiré ne peut pas être rétabli.",
@@ -681,7 +686,7 @@
     "items": {
       "analytics": "Analyse de données",
       "maintenance": "Maintenance",
-      "mcp": "MCP",
+      "mcp": "Accès IA (MCP)",
       "trash": "Corbeille"
     },
     "sections": {
@@ -767,7 +772,6 @@
     "trashPurged": "Corbeille purgée"
   },
   "users": {
-    "actionsFor": "Actions pour {{username}}",
     "activate": "Activer",
     "authFilter": {
       "all": "Toutes les méthodes d'authentification",
@@ -778,25 +782,34 @@
     "changeRole": "Changer le rôle",
     "clear": "Effacer",
     "clearLockout": "Lever le blocage de connexion",
+    "dangerZone": "Zone de danger",
     "deactivate": "Désactiver",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Impossible de supprimer le dernier administrateur.",
       "cannotDeleteSelf": "Vous ne pouvez pas supprimer votre propre compte.",
       "title": "Supprimer l'utilisateur",
       "typeUsername": "Saisissez \"{{username}}\" pour confirmer",
       "warning": "Cette action est définitive. Toutes les données associées à cet utilisateur seront définitivement supprimées."
     },
     "deleteUser": "Supprimer l'utilisateur",
-    "justNow": "A l'instant",
+    "detailsDialog": {
+      "loadFailed": "Impossible de charger cet utilisateur. Il a peut-être été supprimé.",
+      "title": "Utilisateur"
+    },
+    "lockout": {
+      "label": "Blocage de connexion",
+      "none": "Aucun blocage"
+    },
     "loginHistory": "Historique de connexion",
     "loginHistoryModal": {
       "dateTime": "Date & Heure",
       "device": "Appareil",
       "ipAddress": "Adresse IP",
+      "loadFailed": "Impossible de charger l'historique de connexion.",
       "noHistory": "Aucun historique de connexion trouvé",
-      "notAvailable": "N/A",
-      "title": "Historique de connexion : {{username}}"
+      "notAvailable": "N/A"
     },
+    "manage": "Gérer",
+    "manageUser": "Gérer {{username}}",
     "never": "Jamais",
     "noUsersFound": "Aucun utilisateur trouvé",
     "noUsersInSystem": "Aucun utilisateur dans ce système.",
@@ -812,7 +825,6 @@
       "passwordsDoNotMatch": "Les mots de passe ne correspondent pas",
       "resetFailed": "Echec de réinitialisation du mot de passe. Veuillez réessayer.",
       "resetSuccess": "Mot de passe réinitialisé avec succès pour {{username}} !",
-      "resettingFor": "Réinitialiser le mot de passe pour <strong>{{username}}</strong>",
       "ssoWarning": "Cet utilisateur s'authentifie via SSO ({{provider}}). Définir un mot de passe local permettra l'authentification hybride.",
       "title": "Réinitialiser le mot de passe pour {{username}}",
       "userInfo": "Utilisateur : {{username}} (ID : {{userId}})"
@@ -827,31 +839,35 @@
       "all": "Tous les rôles"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Impossible de supprimer le dernier rôle administrateur.",
-      "changingRole": "Changement du rôle pour <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "Vous ne pouvez pas retirer votre propre rôle d'administrateur.",
       "grantAdmin": "Ceci accordera les pleins privilèges administrateur.",
       "revokeAdmin": "Ceci révoquera les privilèges administrateur.",
       "title": "Changer le rôle de l'utilisateur"
     },
     "searchPlaceholder": "Rechercher dans les utilisateurs...",
+    "securityLoadFailed": "Impossible de charger l'état de la double authentification et du blocage.",
+    "signInMethod": "Méthode de connexion",
     "statusFilter": {
       "all": "Tous les statuts"
     },
     "tableHeaders": {
       "auth": "Authentification",
-      "lastLogin": "Dernière connexion",
-      "twoFactor": "Double authentification"
+      "lastLogin": "Dernière connexion"
+    },
+    "tabs": {
+      "general": "Général",
+      "security": "Sécurité"
     },
     "toggleActiveModal": {
       "activateConfirm": "Activer \"{{username}}\" ? Cet utilisateur pourra à nouveau se connecter.",
       "activateTitle": "Activer l'utilisateur",
-      "cannotDeactivateLastAdmin": "Impossible de désactiver le dernier administrateur.",
       "cannotDeactivateSelf": "Vous ne pouvez pas désactiver votre propre compte.",
       "deactivateConfirm": "Désactiver \"{{username}}\" ? Cet utilisateur ne pourra plus se connecter jusqu'à ce qu'il soit réactivé.",
       "deactivateTitle": "Désactiver l'utilisateur"
     },
     "twoFactor": {
       "codesLeft": "Codes de secours restants : {{count}}",
+      "label": "Authentification à deux facteurs",
       "locked": "Bloqué",
       "off": "Désactivée",
       "on": "Activée"

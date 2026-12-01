@@ -71,6 +71,13 @@ async def lifespan(app: FastAPI):
             logger.warning(f"Error shutting down data retention scheduler: {e}")
 
         try:
+            from app.services.lockout_watch import LockoutWatchService
+
+            await LockoutWatchService.get_instance().shutdown()
+        except Exception as e:
+            logger.warning(f"Error shutting down sign-in lockout watch: {e}")
+
+        try:
             from app.services.imaging_import_jobs import import_jobs
 
             import_jobs.shutdown()

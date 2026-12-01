@@ -79,6 +79,11 @@
     "filterByEntityType": "Filter by entity type",
     "filterByUser": "Filter by user",
     "loading": "Loading audit log...",
+    "lockoutEnded": {
+      "admin": "Sign-in lockout cleared by an administrator: {{username}}",
+      "expired": "Sign-in lockout ended automatically: {{username}}",
+      "restart": "Sign-in lockout ended by a server restart: {{username}}"
+    },
     "noLogs": "No activity logs found",
     "pageInfo": "page {{page}} of {{totalPages}}",
     "searchAriaLabel": "Search activity log",
@@ -466,7 +471,7 @@
     "loadFailed": "Could not load the MCP settings",
     "preview": "Preview",
     "subtitle": "Access to medical records for AI agents, through the Model Context Protocol",
-    "title": "MCP",
+    "title": "AI access (MCP)",
     "tokenLifetime": {
       "label": "Longest token lifetime (days)",
       "description": "From 1 to {{limit}} days. This also applies to existing tokens, so lowering it can expire some at once. An expired token cannot be restored.",
@@ -681,7 +686,7 @@
     "items": {
       "analytics": "Analytics",
       "maintenance": "Maintenance",
-      "mcp": "MCP",
+      "mcp": "AI access (MCP)",
       "trash": "Trash"
     },
     "sections": {
@@ -767,7 +772,6 @@
     "trashPurged": "Trash purged"
   },
   "users": {
-    "actionsFor": "Actions for {{username}}",
     "activate": "Activate",
     "authFilter": {
       "all": "All Auth Methods",
@@ -778,25 +782,34 @@
     "changeRole": "Change Role",
     "clear": "Clear",
     "clearLockout": "Clear sign-in lockout",
+    "dangerZone": "Danger zone",
     "deactivate": "Deactivate",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Cannot delete the last administrator.",
       "cannotDeleteSelf": "You cannot delete your own account.",
       "title": "Delete User",
       "typeUsername": "Type \"{{username}}\" to confirm",
       "warning": "This action cannot be undone. All data associated with this user will be permanently deleted."
     },
     "deleteUser": "Delete User",
-    "justNow": "Just now",
+    "detailsDialog": {
+      "loadFailed": "Could not load this user. They may have been deleted.",
+      "title": "User"
+    },
+    "lockout": {
+      "label": "Sign-in lockout",
+      "none": "Not locked out"
+    },
     "loginHistory": "Login History",
     "loginHistoryModal": {
       "dateTime": "Date & Time",
       "device": "Device",
       "ipAddress": "IP Address",
+      "loadFailed": "Could not load the login history.",
       "noHistory": "No login history found",
-      "notAvailable": "N/A",
-      "title": "Login History: {{username}}"
+      "notAvailable": "N/A"
     },
+    "manage": "Manage",
+    "manageUser": "Manage {{username}}",
     "never": "Never",
     "noUsersFound": "No users found",
     "noUsersInSystem": "No users in the system.",
@@ -812,7 +825,6 @@
       "passwordsDoNotMatch": "Passwords do not match",
       "resetFailed": "Failed to reset password. Please try again.",
       "resetSuccess": "Password reset successfully for {{username}}!",
-      "resettingFor": "Reset password for <strong>{{username}}</strong>",
       "ssoWarning": "This user authenticates via SSO ({{provider}}). Setting a local password will allow hybrid authentication.",
       "title": "Reset Password for {{username}}",
       "userInfo": "User: {{username}} (ID: {{userId}})"
@@ -827,31 +839,35 @@
       "all": "All Roles"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Cannot remove the last administrator role.",
-      "changingRole": "Changing role for <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "You cannot remove your own admin role.",
       "grantAdmin": "This will grant full administrator privileges.",
       "revokeAdmin": "This will revoke administrator privileges.",
       "title": "Change User Role"
     },
     "searchPlaceholder": "Search users...",
+    "securityLoadFailed": "Could not load two-factor and lockout status.",
+    "signInMethod": "Sign-in method",
     "statusFilter": {
       "all": "All Statuses"
     },
     "tableHeaders": {
       "auth": "Auth",
-      "lastLogin": "Last Login",
-      "twoFactor": "Two-Factor"
+      "lastLogin": "Last Login"
+    },
+    "tabs": {
+      "general": "General",
+      "security": "Security"
     },
     "toggleActiveModal": {
       "activateConfirm": "Activate \"{{username}}\"? They will be able to log in again.",
       "activateTitle": "Activate User",
-      "cannotDeactivateLastAdmin": "Cannot deactivate the last administrator.",
       "cannotDeactivateSelf": "You cannot deactivate your own account.",
       "deactivateConfirm": "Deactivate \"{{username}}\"? They will not be able to log in until reactivated.",
       "deactivateTitle": "Deactivate User"
     },
     "twoFactor": {
       "codesLeft": "Backup codes left: {{count}}",
+      "label": "Two-Factor Authentication",
       "locked": "Locked out",
       "off": "Off",
       "on": "On"

@@ -477,6 +477,19 @@
       "tokenRevoked": "Token revocato.",
       "saveFailed": "Impossibile salvare le impostazioni MCP. Riprova.",
       "revokeFailed": "Impossibile revocare il token. Riprova."
+    },
+    "adminUsers": {
+      "loadFailed": "Impossibile caricare gli utenti. Riprova.",
+      "roleChanged": "Ruolo di {{username}} modificato.",
+      "roleChangeFailed": "Impossibile modificare il ruolo. Riprova.",
+      "passwordReset": "Password di {{username}} reimpostata.",
+      "passwordResetFailed": "Impossibile reimpostare la password. Riprova.",
+      "forceChangeFailed": "La password è stata reimpostata, ma non è stato possibile richiederne il cambio al prossimo accesso.",
+      "activated": "{{username}} è stato attivato.",
+      "deactivated": "{{username}} è stato disattivato.",
+      "statusFailed": "Impossibile aggiornare lo stato dell'account. Riprova.",
+      "deleted": "{{username}} è stato eliminato.",
+      "deleteFailed": "Impossibile eliminare l'utente. Riprova."
     }
   },
   "validation": {

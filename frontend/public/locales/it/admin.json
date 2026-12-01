@@ -79,6 +79,11 @@
     "filterByEntityType": "Filtra per tipo di entità",
     "filterByUser": "Filtra per utente",
     "loading": "Caricamento registro attività...",
+    "lockoutEnded": {
+      "admin": "Blocco di accesso rimosso da un amministratore: {{username}}",
+      "expired": "Blocco di accesso terminato automaticamente: {{username}}",
+      "restart": "Blocco di accesso terminato da un riavvio del server: {{username}}"
+    },
     "noLogs": "Nessun registro attività trovato",
     "pageInfo": "pagina {{page}} di {{totalPages}}",
     "searchAriaLabel": "Cerca nel registro attività",
@@ -466,7 +471,7 @@
     "loadFailed": "Impossibile caricare le impostazioni MCP",
     "preview": "Anteprima",
     "subtitle": "Accesso alle cartelle cliniche per gli agenti IA, tramite il Model Context Protocol",
-    "title": "MCP",
+    "title": "Accesso IA (MCP)",
     "tokenLifetime": {
       "label": "Durata massima dei token (giorni)",
       "description": "Da 1 a {{limit}} giorni. Vale anche per i token esistenti, quindi abbassandolo alcuni possono scadere subito. Un token scaduto non può essere ripristinato.",
@@ -681,7 +686,7 @@
     "items": {
       "analytics": "Analisi",
       "maintenance": "Manutenzione",
-      "mcp": "MCP",
+      "mcp": "Accesso IA (MCP)",
       "trash": "Cestino"
     },
     "sections": {
@@ -767,7 +772,6 @@
     "trashPurged": "Cestino svuotato"
   },
   "users": {
-    "actionsFor": "Azioni per {{username}}",
     "activate": "Attiva",
     "authFilter": {
       "all": "Tutti i metodi di autenticazione",
@@ -778,25 +782,34 @@
     "changeRole": "Modifica ruolo",
     "clear": "Cancella",
     "clearLockout": "Rimuovi blocco di accesso",
+    "dangerZone": "Zona pericolosa",
     "deactivate": "Disattiva",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Impossibile eliminare l'ultimo amministratore.",
       "cannotDeleteSelf": "Non puoi eliminare il tuo account.",
       "title": "Elimina utente",
       "typeUsername": "Digita \"{{username}}\" per confermare",
       "warning": "Questa azione non può essere annullata. Tutti i dati associati a questo utente verranno eliminati definitivamente."
     },
     "deleteUser": "Elimina utente",
-    "justNow": "Adesso",
+    "detailsDialog": {
+      "loadFailed": "Impossibile caricare questo utente. Potrebbe essere stato eliminato.",
+      "title": "Utente"
+    },
+    "lockout": {
+      "label": "Blocco di accesso",
+      "none": "Nessun blocco"
+    },
     "loginHistory": "Cronologia accessi",
     "loginHistoryModal": {
       "dateTime": "Data e ora",
       "device": "Dispositivo",
       "ipAddress": "Indirizzo IP",
+      "loadFailed": "Impossibile caricare la cronologia accessi.",
       "noHistory": "Nessuna cronologia accessi trovata",
-      "notAvailable": "N/D",
-      "title": "Cronologia accessi: {{username}}"
+      "notAvailable": "N/D"
     },
+    "manage": "Gestisci",
+    "manageUser": "Gestisci {{username}}",
     "never": "Mai",
     "noUsersFound": "Nessun utente trovato",
     "noUsersInSystem": "Nessun utente nel sistema.",
@@ -812,7 +825,6 @@
       "passwordsDoNotMatch": "Le password non corrispondono",
       "resetFailed": "Impossibile reimpostare la password. Riprova.",
       "resetSuccess": "Password reimpostata con successo per {{username}}!",
-      "resettingFor": "Reimposta la password per <strong>{{username}}</strong>",
       "ssoWarning": "Questo utente si autentica tramite SSO ({{provider}}). L'impostazione di una password locale consentirà l'autenticazione ibrida.",
       "title": "Reimposta password per {{username}}",
       "userInfo": "Utente: {{username}} (ID: {{userId}})"
@@ -827,31 +839,35 @@
       "all": "Tutti i ruoli"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Impossibile rimuovere l'ultimo ruolo di amministratore.",
-      "changingRole": "Modifica del ruolo per <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "Non puoi rimuovere il tuo ruolo di amministratore.",
       "grantAdmin": "Questo concederà tutti i privilegi di amministratore.",
       "revokeAdmin": "Questo revocherà i privilegi di amministratore.",
       "title": "Modifica ruolo utente"
     },
     "searchPlaceholder": "Cerca utenti...",
+    "securityLoadFailed": "Impossibile caricare lo stato della verifica in due passaggi e del blocco.",
+    "signInMethod": "Metodo di accesso",
     "statusFilter": {
       "all": "Tutti gli stati"
     },
     "tableHeaders": {
       "auth": "Autenticazione",
-      "lastLogin": "Ultimo accesso",
-      "twoFactor": "Due passaggi"
+      "lastLogin": "Ultimo accesso"
+    },
+    "tabs": {
+      "general": "Generale",
+      "security": "Sicurezza"
     },
     "toggleActiveModal": {
       "activateConfirm": "Attivare \"{{username}}\"? Potrà accedere nuovamente.",
       "activateTitle": "Attiva utente",
-      "cannotDeactivateLastAdmin": "Impossibile disattivare l'ultimo amministratore.",
       "cannotDeactivateSelf": "Non puoi disattivare il tuo account.",
       "deactivateConfirm": "Disattivare \"{{username}}\"? Non potrà accedere fino alla riattivazione.",
       "deactivateTitle": "Disattiva utente"
     },
     "twoFactor": {
       "codesLeft": "Codici di backup rimasti: {{count}}",
+      "label": "Autenticazione a due fattori",
       "locked": "Bloccato",
       "off": "Disattiva",
       "on": "Attiva"

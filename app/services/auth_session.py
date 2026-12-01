@@ -1,3 +1,4 @@
+import logging
 import time
 from datetime import timedelta
 from typing import Any, Optional
@@ -24,7 +25,7 @@ from app.crud.user_preferences import user_preferences
 from app.models.activity_log import ActionType, EntityType, LoginFailureReason
 from app.models.base import get_utc_now
 from app.models.models import User
-from app.services import trusted_device_service, two_factor_service
+from app.services import lockout_watch, trusted_device_service, two_factor_service
 from app.services.login_throttle import login_throttle
 from app.services.patient_management import PatientManagementService
 
@@ -164,14 +165,19 @@ def record_password_failure(
     reason = (
         LoginFailureReason.WRONG_PASSWORD if known else LoginFailureReason.UNKNOWN_USER
     )
+    # Read before the entry is written, which commits and expires the user
+    known_id = known.id if known else None
+    locked = login_throttle.is_locked(request, username)
     record_login_failure(
         db,
         request,
         reason=reason,
         method=method,
         user=known,
-        locked=login_throttle.is_locked(request, username),
+        locked=locked,
     )
+    if locked and known_id is not None:
+        lockout_watch.note_lockout(known_id, login_throttle.limits(request, username))
 
 
 def record_account_change(
@@ -184,10 +190,12 @@ def record_account_change(
     message: str,
     actor: Optional[User] = None,
     metadata: Optional[dict[str, Any]] = None,
+    log: Optional[logging.Logger] = None,
 ) -> None:
     """Write the activity entry and the security log entry for a change to user.
 
     actor is who made the change when it was not the user, such as an administrator.
+    log picks the log file for the security entry, by default the application log.
     """
     actor_id = actor.id if actor else user.id
     safe_log_activity(
@@ -201,7 +209,7 @@ def record_account_change(
         request=request,
     )
     log_security_event(
-        logger,
+        log or logger,
         event,
         request,
         f"{message}: {user.username}",

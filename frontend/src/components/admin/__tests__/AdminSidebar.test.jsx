@@ -55,12 +55,12 @@ describe('AdminSidebar', () => {
   test('MCP link appears under Tools only when the MCP feature flag is on', () => {
     flags.mcp = false;
     const { unmount } = renderSidebar();
-    expect(screen.queryByRole('link', { name: 'MCP' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'AI access (MCP)' })).not.toBeInTheDocument();
     unmount();
 
     flags.mcp = true;
     renderSidebar();
-    expect(screen.getByRole('link', { name: 'MCP' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'AI access (MCP)' })).toHaveAttribute(
       'href',
       '/admin/mcp'
     );

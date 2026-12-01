@@ -101,7 +101,7 @@ const getNavSections = (t, flags) => [
       ...(flags.mcp
         ? [
             {
-              label: t('sidebar.items.mcp', 'MCP'),
+              label: t('sidebar.items.mcp', 'AI access (MCP)'),
               icon: IconPlugConnected,
               path: '/admin/mcp',
             },

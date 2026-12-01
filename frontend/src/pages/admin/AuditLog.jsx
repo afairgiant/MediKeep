@@ -35,6 +35,7 @@ import {
 import AdminLayout from '../../components/admin/AdminLayout';
 import DeviceLabel from '../../components/admin/DeviceLabel';
 import FailedSignInLabel from '../../components/admin/FailedSignInLabel';
+import { lockoutEndText } from '../../components/admin/lockoutEndText';
 import { adminApiService } from '../../services/api/adminApi';
 import { useDateFormat } from '../../hooks/useDateFormat';
 import { downloadBlob } from '../../utils/downloadUtils';
@@ -462,6 +463,8 @@ const AuditLog = () => {
                   {data.items?.length > 0 ? (
                     data.items.map(entry => {
                       const link = getEntityLink(entry);
+                      const description =
+                        lockoutEndText(t, entry) ?? entry.description;
                       return (
                         <Table.Tr
                           key={entry.id}
@@ -514,13 +517,13 @@ const AuditLog = () => {
                           </Table.Td>
                           <Table.Td style={{ maxWidth: 300 }}>
                             <Tooltip
-                              label={entry.description}
-                              disabled={entry.description.length <= 60}
+                              label={description}
+                              disabled={description.length <= 60}
                               multiline
                               w={300}
                             >
                               <Text size="sm" lineClamp={1}>
-                                {entry.description}
+                                {description}
                               </Text>
                             </Tooltip>
                           </Table.Td>

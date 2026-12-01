@@ -155,7 +155,7 @@ const McpAdmin = () => {
     <AdminLayout>
       <Box mb="lg">
         <Group gap="sm">
-          <Title order={2}>{t('mcp.title', 'MCP')}</Title>
+          <Title order={2}>{t('mcp.title', 'AI access (MCP)')}</Title>
           <Badge variant="light" color="orange">
             {t('mcp.preview', 'Preview')}
           </Badge>

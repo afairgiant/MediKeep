@@ -477,6 +477,19 @@
       "tokenRevoked": "Token ingetrokken.",
       "saveFailed": "De MCP-instellingen konden niet worden opgeslagen. Probeer opnieuw.",
       "revokeFailed": "Het token kon niet worden ingetrokken. Probeer opnieuw."
+    },
+    "adminUsers": {
+      "loadFailed": "Gebruikers konden niet worden geladen. Probeer het opnieuw.",
+      "roleChanged": "De rol van {{username}} is gewijzigd.",
+      "roleChangeFailed": "De rol kon niet worden gewijzigd. Probeer het opnieuw.",
+      "passwordReset": "Het wachtwoord van {{username}} is opnieuw ingesteld.",
+      "passwordResetFailed": "Het wachtwoord kon niet opnieuw worden ingesteld. Probeer het opnieuw.",
+      "forceChangeFailed": "Het wachtwoord is opnieuw ingesteld, maar wijzigen bij de volgende aanmelding kon niet worden verplicht.",
+      "activated": "{{username}} is geactiveerd.",
+      "deactivated": "{{username}} is gedeactiveerd.",
+      "statusFailed": "De accountstatus kon niet worden bijgewerkt. Probeer het opnieuw.",
+      "deleted": "{{username}} is verwijderd.",
+      "deleteFailed": "De gebruiker kon niet worden verwijderd. Probeer het opnieuw."
     }
   },
   "validation": {

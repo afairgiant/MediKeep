@@ -79,6 +79,11 @@
     "filterByEntityType": "Filtrera efter enhetstyp",
     "filterByUser": "Filtrera efter användare",
     "loading": "Laddar granskningslogg...",
+    "lockoutEnded": {
+      "admin": "Inloggningsspärren hävdes av en administratör: {{username}}",
+      "expired": "Inloggningsspärren upphörde automatiskt: {{username}}",
+      "restart": "Inloggningsspärren upphörde vid en omstart av servern: {{username}}"
+    },
     "noLogs": "Inga aktivitetsloggar hittades",
     "pageInfo": "sida {{page}} av {{totalPages}}",
     "searchAriaLabel": "Sök aktivitetslogg",
@@ -466,7 +471,7 @@
     "loadFailed": "Det gick inte att läsa in MCP-inställningarna",
     "preview": "Förhandsversion",
     "subtitle": "Åtkomst till journaler för AI-agenter via Model Context Protocol",
-    "title": "MCP",
+    "title": "AI-åtkomst (MCP)",
     "tokenLifetime": {
       "label": "Längsta giltighetstid för tokens (dagar)",
       "description": "Från 1 till {{limit}} dagar. Gäller även befintliga tokens, så en sänkning kan få vissa att gå ut direkt. En utgången token kan inte återställas.",
@@ -681,7 +686,7 @@
     "items": {
       "analytics": "Analys",
       "maintenance": "Underhåll",
-      "mcp": "MCP",
+      "mcp": "AI-åtkomst (MCP)",
       "trash": "Papperskorg"
     },
     "sections": {
@@ -767,7 +772,6 @@
     "trashPurged": "Papperskorg rensad"
   },
   "users": {
-    "actionsFor": "Åtgärder för {{username}}",
     "activate": "Aktivera",
     "authFilter": {
       "all": "Alla autentiseringsmetoder",
@@ -778,25 +782,34 @@
     "changeRole": "Ändra roll",
     "clear": "Rensa",
     "clearLockout": "Häv inloggningsspärr",
+    "dangerZone": "Riskzon",
     "deactivate": "Inaktivera",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Kan inte radera den sista administratören.",
       "cannotDeleteSelf": "Du kan inte radera ditt eget konto.",
       "title": "Radera användare",
       "typeUsername": "Skriv \"{{username}}\" för att bekräfta",
       "warning": "Denna åtgärd kan inte ångras. All data kopplad till denna användare kommer att raderas permanent."
     },
     "deleteUser": "Radera användare",
-    "justNow": "Just nu",
+    "detailsDialog": {
+      "loadFailed": "Det gick inte att läsa in användaren. Kontot kan ha raderats.",
+      "title": "Användare"
+    },
+    "lockout": {
+      "label": "Inloggningsspärr",
+      "none": "Inte spärrad"
+    },
     "loginHistory": "Inloggningshistorik",
     "loginHistoryModal": {
       "dateTime": "Datum och tid",
       "device": "Enhet",
       "ipAddress": "IP-adress",
+      "loadFailed": "Det gick inte att läsa in inloggningshistoriken.",
       "noHistory": "Ingen inloggningshistorik hittades",
-      "notAvailable": "Ej tillgänglig",
-      "title": "Inloggningshistorik: {{username}}"
+      "notAvailable": "Ej tillgänglig"
     },
+    "manage": "Hantera",
+    "manageUser": "Hantera {{username}}",
     "never": "Aldrig",
     "noUsersFound": "Inga användare hittades",
     "noUsersInSystem": "Inga användare i systemet.",
@@ -812,7 +825,6 @@
       "passwordsDoNotMatch": "Lösenorden stämmer inte överens",
       "resetFailed": "Kunde inte återställa lösenord. Försök igen.",
       "resetSuccess": "Lösenord återställt för {{username}}!",
-      "resettingFor": "Återställ lösenord för <strong>{{username}}</strong>",
       "ssoWarning": "Denna användare autentiseras via SSO ({{provider}}). Att ange ett lokalt lösenord möjliggör hybridautentisering.",
       "title": "Återställ lösenord för {{username}}",
       "userInfo": "Användare: {{username}} (ID: {{userId}})"
@@ -827,31 +839,35 @@
       "all": "Alla roller"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Kan inte ta bort den sista administratörsrollen.",
-      "changingRole": "Ändrar roll för <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "Du kan inte ta bort din egen administratörsroll.",
       "grantAdmin": "Detta ger fullständiga administratörsbehörigheter.",
       "revokeAdmin": "Detta tar bort administratörsbehörigheter.",
       "title": "Ändra användarroll"
     },
     "searchPlaceholder": "Sök användare...",
+    "securityLoadFailed": "Det gick inte att läsa in status för tvåstegsverifiering och spärr.",
+    "signInMethod": "Inloggningsmetod",
     "statusFilter": {
       "all": "Alla statusar"
     },
     "tableHeaders": {
       "auth": "Autentisering",
-      "lastLogin": "Senaste inloggning",
-      "twoFactor": "Tvåsteg"
+      "lastLogin": "Senaste inloggning"
+    },
+    "tabs": {
+      "general": "Allmänt",
+      "security": "Säkerhet"
     },
     "toggleActiveModal": {
       "activateConfirm": "Aktivera \"{{username}}\"? De kommer att kunna logga in igen.",
       "activateTitle": "Aktivera användare",
-      "cannotDeactivateLastAdmin": "Kan inte inaktivera den sista administratören.",
       "cannotDeactivateSelf": "Du kan inte inaktivera ditt eget konto.",
       "deactivateConfirm": "Inaktivera \"{{username}}\"? De kommer inte att kunna logga in förrän kontot återaktiveras.",
       "deactivateTitle": "Inaktivera användare"
     },
     "twoFactor": {
       "codesLeft": "Reservkoder kvar: {{count}}",
+      "label": "Tvåfaktorsautentisering",
       "locked": "Spärrad",
       "off": "Av",
       "on": "På"
