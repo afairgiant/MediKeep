@@ -5,6 +5,7 @@ from pathlib import Path
 
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from sqlalchemy import inspect
 
 VERSIONS_DIR = (
     Path(__file__).resolve().parents[2] / "alembic" / "migrations" / "versions"
@@ -32,3 +33,8 @@ def run_migration(engine, filename: str, direction: str) -> None:
             getattr(module, direction)()
         finally:
             module.op = original_op
+
+
+def table_columns(engine, table: str) -> dict:
+    """A table's columns by name, as SQLAlchemy's inspector reports them."""
+    return {c["name"]: c for c in inspect(engine).get_columns(table)}

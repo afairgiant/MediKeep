@@ -98,6 +98,7 @@ const ResponsiveTable = ResponsiveTableJs as ComponentType<
 >;
 
 const EMPTY_FORM_DATA: ImagingStudyFormData = {
+  title: '',
   notes: '',
   report_text: '',
   procedure_id: '',
@@ -239,6 +240,7 @@ const ImagingStudies = () => {
     () => ({
       filtering: {
         searchFields: [
+          'title',
           'study_description',
           'body_part',
           'institution_name',
@@ -265,8 +267,8 @@ const ImagingStudies = () => {
             label: t('fields.studyDate', 'Study Date'),
           },
           {
-            value: 'study_description',
-            label: t('fields.description', 'Description'),
+            value: 'name',
+            label: t('shared:fields.name', 'Name'),
           },
           {
             value: 'body_part',
@@ -275,10 +277,15 @@ const ImagingStudies = () => {
         ],
         sortTypes: {
           study_date: 'date',
-          study_description: 'string',
           body_part: 'string',
           modalities: 'string',
           instance_count: 'number',
+        },
+        customSortFunctions: {
+          // Sorts by the name shown, which may be the user's title
+          name: (a: ImagingStudy, b: ImagingStudy, order: string) =>
+            (order === 'asc' ? 1 : -1) *
+            getStudyTitle(a, t).localeCompare(getStudyTitle(b, t)),
         },
       },
       filterControls: {
@@ -351,6 +358,7 @@ const ImagingStudies = () => {
   const handleEditStudy = (study: ImagingStudy) => {
     setEditingStudy(study);
     setFormData({
+      title: study.title ?? '',
       notes: study.notes ?? '',
       report_text: study.report_text ?? '',
       procedure_id: toFormId(study.procedure_id),
@@ -378,6 +386,7 @@ const ImagingStudies = () => {
 
     // Cleared fields are sent as null; the API leaves out-of-payload fields unchanged
     const success = await updateItem(submitted.id, {
+      title: toText(formData.title),
       notes: toText(formData.notes),
       report_text: toText(formData.report_text),
       procedure_id: toId(formData.procedure_id),
@@ -519,8 +528,8 @@ const ImagingStudies = () => {
                             value ? formatDate(value) : '',
                         },
                         {
-                          header: t('fields.description', 'Description'),
-                          accessor: 'study_description',
+                          header: t('shared:fields.name', 'Name'),
+                          accessor: 'name',
                           priority: 'high',
                           width: 220,
                           render: (_value: unknown, row: ImagingStudy) =>

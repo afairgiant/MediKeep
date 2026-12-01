@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.schemas.base_tags import TaggedEntityResponseMixin, TaggedEntityUpdateMixin
 from app.schemas.validators import validate_text_field
 
+TITLE_MAX_LENGTH = 255
 NOTES_MAX_LENGTH = 5000
 REPORT_MAX_LENGTH = 50000
 
@@ -15,11 +16,18 @@ REPORT_MAX_LENGTH = 50000
 class ImagingStudyUpdate(TaggedEntityUpdateMixin):
     """User-editable fields; header-derived fields change only through import."""
 
+    # Length is checked after trimming, in validate_title
+    title: Optional[str] = None
     notes: Optional[str] = Field(None, max_length=NOTES_MAX_LENGTH)
     report_text: Optional[str] = Field(None, max_length=REPORT_MAX_LENGTH)
     procedure_id: Optional[int] = Field(None, gt=0)
     encounter_id: Optional[int] = Field(None, gt=0)
     practitioner_id: Optional[int] = Field(None, gt=0)
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, v):
+        return validate_text_field(v, max_length=TITLE_MAX_LENGTH, field_name="Name")
 
     @field_validator("notes")
     @classmethod
@@ -45,6 +53,7 @@ class ImagingStudyResponse(TaggedEntityResponseMixin):
     accession_number: Optional[str] = None
     institution_name: Optional[str] = None
     referring_physician: Optional[str] = None
+    title: Optional[str] = None
     notes: Optional[str] = None
     report_text: Optional[str] = None
     procedure_id: Optional[int] = None

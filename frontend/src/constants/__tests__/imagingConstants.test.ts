@@ -35,7 +35,10 @@ describe('imaging constants', () => {
     ]);
   });
 
-  it('titles a study by description, then modalities, then a generic name', () => {
+  it("titles a study by the user's name, then description, then modalities, then a generic name", () => {
+    expect(getStudyTitle(makeStudy({ title: 'Before surgery' }), t)).toBe(
+      'Before surgery'
+    );
     expect(getStudyTitle(makeStudy(), t)).toBe('CT Chest with contrast');
     expect(
       getStudyTitle(

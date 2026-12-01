@@ -455,6 +455,25 @@ describe('blood donation search results', () => {
   });
 });
 
+describe('imaging study search results', () => {
+  it.each([
+    ['Before surgery', 'Before surgery'],
+    [null, 'CT CHEST'],
+  ])(
+    "titles a study named %s as %s, the files' description standing in",
+    (title, expected) => {
+      const row = textRow('imaging_studies', {
+        id: 6,
+        title,
+        study_description: 'CT CHEST',
+        modalities: ['CT'],
+      });
+
+      expect(row.title).toBe(expected);
+    }
+  );
+});
+
 describe('sortRecordTypesByLabel', () => {
   const labels: Record<string, string> = Object.fromEntries(
     SEARCH_RECORD_TYPES.map(rt => [rt.labelKey, rt.value])

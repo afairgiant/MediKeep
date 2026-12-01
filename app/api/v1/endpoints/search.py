@@ -84,6 +84,7 @@ def _apply_sort(query_obj, sort: str, date_col, title_col=None, nulls_last=False
 
     Set nulls_last for nullable date columns so undated records sort after
     dated ones in both directions (PostgreSQL otherwise puts NULLs first on DESC).
+    Records without a title always sort after titled ones.
     """
     date_asc = date_col.asc()
     date_desc = date_col.desc()
@@ -92,10 +93,9 @@ def _apply_sort(query_obj, sort: str, date_col, title_col=None, nulls_last=False
         date_desc = date_desc.nulls_last()
     if sort == "date_asc":
         return query_obj.order_by(date_asc)
-    if sort == "title" and title_col is not None:
-        return query_obj.order_by(title_col.asc())
-    if sort == "title_desc" and title_col is not None:
-        return query_obj.order_by(title_col.desc())
+    if title_col is not None and sort in ("title", "title_desc"):
+        order = title_col.asc() if sort == "title" else title_col.desc()
+        return query_obj.order_by(order.nulls_last())
     # date_desc is the default (including for "relevance")
     return query_obj.order_by(date_desc)
 
@@ -223,6 +223,7 @@ class BloodDonationSearchItem(SearchItemBase):
 
 
 class ImagingStudySearchItem(SearchItemBase):
+    title: Optional[str]
     study_description: Optional[str]
     modalities: List[str]
     body_part: Optional[str]
@@ -938,6 +939,7 @@ def search_patient_records(
         if query_lower:
             studies_query = studies_query.filter(
                 or_(
+                    contains_ignore_case(ImagingStudy.title, query_lower),
                     contains_ignore_case(ImagingStudy.study_description, query_lower),
                     contains_ignore_case(ImagingStudy.body_part, query_lower),
                     contains_ignore_case(ImagingStudy.institution_name, query_lower),
@@ -954,7 +956,7 @@ def search_patient_records(
             studies_query,
             sort,
             ImagingStudy.study_date,
-            title_col=ImagingStudy.study_description,
+            title_col=func.coalesce(ImagingStudy.title, ImagingStudy.study_description),
             nulls_last=True,
         )
 
@@ -968,6 +970,7 @@ def search_patient_records(
                 ImagingStudySearchItem(
                     id=study.id,
                     type="imaging_study",
+                    title=study.title,
                     study_description=study.study_description,
                     modalities=study.modalities or [],
                     body_part=study.body_part,

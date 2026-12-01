@@ -11,6 +11,7 @@ import {
   Stack,
   Tabs,
   Text,
+  TextInput,
   Textarea,
 } from '@mantine/core';
 import { IconFileText, IconLink, IconNotes } from '@tabler/icons-react';
@@ -26,6 +27,7 @@ import logger from '../../../services/logger';
 import {
   IMAGING_NOTES_MAX_LENGTH,
   IMAGING_REPORT_MAX_LENGTH,
+  IMAGING_TITLE_MAX_LENGTH,
   getStudyTitle,
 } from '../../../constants/imagingConstants';
 import type {
@@ -146,10 +148,24 @@ const ImagingStudyFormWrapper = ({
             <Text size="sm" c="dimmed">
               {t(
                 'form.readOnlyNote',
-                "Study details come from the imported files and can't be edited."
+                "The other study details come from the imported files and can't be edited."
               )}
             </Text>
           </div>
+
+          <TextInput
+            label={t('shared:fields.name', 'Name')}
+            description={t(
+              'form.nameHint',
+              'Leave blank to use the name from the imported files.'
+            )}
+            value={formData.title}
+            onChange={event =>
+              onFieldChange('title', event.currentTarget.value)
+            }
+            placeholder={getStudyTitle({ ...study, title: null }, t)}
+            maxLength={IMAGING_TITLE_MAX_LENGTH}
+          />
 
           <Tabs defaultValue="links">
             <Tabs.List>

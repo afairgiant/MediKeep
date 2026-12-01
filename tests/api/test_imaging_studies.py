@@ -376,6 +376,42 @@ class TestUpdateImagingStudy:
 
         assert response.status_code == 400
 
+    def test_title_is_set_trimmed_and_cleared(
+        self, client, study, authenticated_headers
+    ):
+        named = client.put(
+            f"{URL}{study.id}",
+            json={"title": "  Chest CT before surgery  "},
+            headers=authenticated_headers,
+        )
+        cleared = client.put(
+            f"{URL}{study.id}", json={"title": "   "}, headers=authenticated_headers
+        )
+
+        assert named.status_code == 200, named.text
+        assert named.json()["title"] == "Chest CT before surgery"
+        assert named.json()["study_description"] == "CT CHEST"
+        assert cleared.json()["title"] is None
+
+    def test_title_within_the_limit_once_trimmed_is_accepted(
+        self, client, study, authenticated_headers
+    ):
+        response = client.put(
+            f"{URL}{study.id}",
+            json={"title": "  " + "x" * 255 + "  "},
+            headers=authenticated_headers,
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["title"] == "x" * 255
+
+    def test_title_too_long_is_rejected(self, client, study, authenticated_headers):
+        response = client.put(
+            f"{URL}{study.id}",
+            json={"title": "x" * 256},
+            headers=authenticated_headers,
+        )
+        assert response.status_code == 422
+
     def test_notes_too_long_is_rejected(self, client, study, authenticated_headers):
         response = client.put(
             f"{URL}{study.id}",

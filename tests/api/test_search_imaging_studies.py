@@ -72,6 +72,47 @@ class TestSearchImagingStudies:
 
         assert response.json()["results"]["imaging_studies"]["count"] == expected
 
+    def test_title_is_searched_returned_and_sorted_before_description(
+        self, client, db_session, user_with_patient, authenticated_headers
+    ):
+        patient_id = user_with_patient["patient"].id
+        _make_study(db_session, patient_id, "1.7", title="Zebra scan")
+        _make_study(db_session, patient_id, "1.8", study_description="MR KNEE")
+
+        matched = client.get(
+            URL,
+            params={"q": "zebra", "types": "imaging_studies"},
+            headers=authenticated_headers,
+        ).json()["results"]["imaging_studies"]
+        by_title = client.get(
+            URL,
+            params={"types": "imaging_studies", "sort": "title"},
+            headers=authenticated_headers,
+        ).json()["results"]["imaging_studies"]["items"]
+
+        assert matched["count"] == 1
+        assert matched["items"][0]["title"] == "Zebra scan"
+        assert [item["title"] or item["study_description"] for item in by_title] == [
+            "MR KNEE",
+            "Zebra scan",
+        ]
+
+    @pytest.mark.parametrize("sort", ["title", "title_desc"])
+    def test_unnamed_studies_sort_last_by_title(
+        self, client, db_session, user_with_patient, authenticated_headers, sort
+    ):
+        patient_id = user_with_patient["patient"].id
+        _make_study(db_session, patient_id, "1.9", study_description=None)
+        _make_study(db_session, patient_id, "1.10", title="Named")
+
+        items = client.get(
+            URL,
+            params={"types": "imaging_studies", "sort": sort},
+            headers=authenticated_headers,
+        ).json()["results"]["imaging_studies"]["items"]
+
+        assert [item["title"] for item in items] == ["Named", None]
+
     def test_date_filter_and_undated_last(
         self, client, db_session, user_with_patient, authenticated_headers
     ):

@@ -25,6 +25,7 @@ import {
 import {
   IMAGING_MAX_UPLOAD_BYTES,
   getStudyTitle,
+  type StudyTitleSource,
 } from '../../../constants/imagingConstants';
 import { useImagingImport, type ImportError } from './useImagingImport';
 import type {
@@ -71,7 +72,6 @@ const ACCEPT = {
 };
 
 type Rejection = 'type' | { tooLarge: number };
-type TitleSource = Pick<ImagingStudy, 'study_description' | 'modalities'>;
 
 const fullName = (patient: PatientOption) =>
   `${patient.first_name} ${patient.last_name}`.trim();
@@ -229,9 +229,9 @@ const ImagingImportModal = ({
     cancel,
   } = useImagingImport(onImported);
   const [rejection, setRejection] = useState<Rejection | null>(null);
-  const [titleSources, setTitleSources] = useState<Record<number, TitleSource>>(
-    {}
-  );
+  const [titleSources, setTitleSources] = useState<
+    Record<number, StudyTitleSource>
+  >({});
   const isOpenRef = useRef(isOpen);
 
   const summary = phase === 'completed' ? job?.summary : null;
@@ -256,6 +256,7 @@ const ImagingImportModal = ({
         const study = studies.find(item => item.id === id);
         if (study && !(id in next)) {
           next[id] = {
+            title: study.title,
             study_description: study.study_description,
             modalities: study.modalities,
           };

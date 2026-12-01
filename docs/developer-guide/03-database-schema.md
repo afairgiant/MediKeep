@@ -992,6 +992,7 @@ dots, at most 64 characters) before use. Header values are PHI and are never log
 | accession_number | String(64) | | Accession number |
 | institution_name | String(255) | | Performing institution |
 | referring_physician | String(255) | | Referring physician name |
+| title | String(255) | | User-chosen name, shown instead of study_description when set |
 | notes | Text | | User notes |
 | report_text | Text | | Radiologist's report, pasted by the user |
 | tags | JSON | DEFAULT [] | User tags |
