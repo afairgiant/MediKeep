@@ -1,0 +1,65 @@
+{
+  "loading": "Cargando estudios de imagen...",
+  "entityName": "estudio de imagen",
+  "untitled": "Estudio sin título",
+  "empty": {
+    "title": "No se encontraron estudios de imagen",
+    "noData": "Los estudios de imagen aparecen aquí cuando importa archivos DICOM."
+  },
+  "filters": {
+    "allModalities": "Todas las modalidades"
+  },
+  "fields": {
+    "studyDate": "Fecha del estudio",
+    "modality": "Modalidad",
+    "description": "Descripción",
+    "bodyPart": "Parte del cuerpo",
+    "accessionNumber": "Número de acceso",
+    "institution": "Institución",
+    "referringPhysician": "Médico remitente",
+    "series": "Series",
+    "seriesNumber": "N.º",
+    "images": "Imágenes",
+    "size": "Tamaño",
+    "report": "Informe",
+    "procedure": "Procedimiento",
+    "visit": "Visita",
+    "practitioner": "Profesional"
+  },
+  "view": {
+    "title": "Detalles del estudio de imagen",
+    "fromFiles": "De los archivos importados",
+    "linkedRecords": "Registros vinculados",
+    "seriesList": "Series",
+    "seriesLoading": "Cargando series...",
+    "seriesError": "No se pudo cargar la lista de series."
+  },
+  "form": {
+    "title": "Editar estudio de imagen",
+    "saving": "Guardando estudio...",
+    "save": "Actualizar estudio",
+    "readOnlyNote": "Los datos del estudio provienen de los archivos importados y no se pueden editar.",
+    "notesPlaceholder": "Sus notas sobre este estudio",
+    "reportPlaceholder": "Pegue aquí el informe radiológico",
+    "selectProcedure": "Seleccione un procedimiento",
+    "selectVisit": "Seleccione una visita",
+    "selectPractitioner": "Seleccione un profesional",
+    "noMatches": "Sin coincidencias",
+    "loadingOptions": "Cargando...",
+    "linksError": "No se pudieron cargar sus procedimientos y visitas. Cierre y vuelva a abrir el estudio para intentarlo de nuevo."
+  },
+  "modalities": {
+    "CT": "TC",
+    "MR": "RM",
+    "US": "Ecografía",
+    "CR": "Radiografía",
+    "DX": "Radiografía",
+    "MG": "Mamografía",
+    "PT": "PET",
+    "NM": "Medicina nuclear",
+    "XA": "Angiografía",
+    "RF": "Fluoroscopia",
+    "OT": "Otro",
+    "SR": "Informe estructurado"
+  }
+}

@@ -4074,7 +4074,7 @@ updates and deletes need edit access. A study the user cannot access returns `40
 - **Authentication**: Yes
 - **Query Parameters**:
   - `patient_id` (optional): an accessible patient; defaults to the active patient
-  - `skip` (default 0), `limit` (default 20, max 100)
+  - `skip` (default 0), `limit` (default 10000, max 10000)
   - `tags`, `tag_match_all`: tag filter, as on other record types
 - **Success Response** (200): array of imaging study objects
 - **Error Responses**:

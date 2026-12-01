@@ -1,0 +1,65 @@
+{
+  "loading": "Chargement des examens d'imagerie...",
+  "entityName": "examen d'imagerie",
+  "untitled": "Examen sans titre",
+  "empty": {
+    "title": "Aucun examen d'imagerie trouvé",
+    "noData": "Les examens d'imagerie apparaissent ici une fois les fichiers DICOM importés."
+  },
+  "filters": {
+    "allModalities": "Toutes les modalités"
+  },
+  "fields": {
+    "studyDate": "Date de l'examen",
+    "modality": "Modalité",
+    "description": "Description",
+    "bodyPart": "Région anatomique",
+    "accessionNumber": "Numéro d'accès",
+    "institution": "Établissement",
+    "referringPhysician": "Médecin prescripteur",
+    "series": "Séries",
+    "seriesNumber": "N°",
+    "images": "Images",
+    "size": "Taille",
+    "report": "Compte rendu",
+    "procedure": "Procédure",
+    "visit": "Visite",
+    "practitioner": "Médecin"
+  },
+  "view": {
+    "title": "Détails de l'examen d'imagerie",
+    "fromFiles": "Issu des fichiers importés",
+    "linkedRecords": "Dossiers liés",
+    "seriesList": "Séries",
+    "seriesLoading": "Chargement des séries...",
+    "seriesError": "La liste des séries n'a pas pu être chargée."
+  },
+  "form": {
+    "title": "Modifier l'examen d'imagerie",
+    "saving": "Enregistrement de l'examen...",
+    "save": "Mettre à jour l'examen",
+    "readOnlyNote": "Les détails de l'examen proviennent des fichiers importés et ne peuvent pas être modifiés.",
+    "notesPlaceholder": "Vos notes sur cet examen",
+    "reportPlaceholder": "Collez ici le compte rendu radiologique",
+    "selectProcedure": "Sélectionnez une procédure",
+    "selectVisit": "Sélectionnez une visite",
+    "selectPractitioner": "Sélectionnez un médecin",
+    "noMatches": "Aucun résultat",
+    "loadingOptions": "Chargement...",
+    "linksError": "Vos procédures et visites n'ont pas pu être chargées. Fermez puis rouvrez l'examen pour réessayer."
+  },
+  "modalities": {
+    "CT": "Scanner",
+    "MR": "IRM",
+    "US": "Échographie",
+    "CR": "Radiographie",
+    "DX": "Radiographie",
+    "MG": "Mammographie",
+    "PT": "TEP",
+    "NM": "Médecine nucléaire",
+    "XA": "Angiographie",
+    "RF": "Radioscopie",
+    "OT": "Autre",
+    "SR": "Rapport structuré"
+  }
+}

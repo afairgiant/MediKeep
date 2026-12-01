@@ -1,0 +1,65 @@
+{
+  "loading": "Carregando exames de imagem...",
+  "entityName": "exame de imagem",
+  "untitled": "Exame sem título",
+  "empty": {
+    "title": "Nenhum exame de imagem encontrado",
+    "noData": "Os exames de imagem aparecem aqui depois que você importa arquivos DICOM."
+  },
+  "filters": {
+    "allModalities": "Todas as modalidades"
+  },
+  "fields": {
+    "studyDate": "Data do exame",
+    "modality": "Modalidade",
+    "description": "Descrição",
+    "bodyPart": "Parte do corpo",
+    "accessionNumber": "Número de acesso",
+    "institution": "Instituição",
+    "referringPhysician": "Médico solicitante",
+    "series": "Séries",
+    "seriesNumber": "N.º",
+    "images": "Imagens",
+    "size": "Tamanho",
+    "report": "Laudo",
+    "procedure": "Procedimento",
+    "visit": "Consulta",
+    "practitioner": "Profissional"
+  },
+  "view": {
+    "title": "Detalhes do exame de imagem",
+    "fromFiles": "Dos arquivos importados",
+    "linkedRecords": "Registros vinculados",
+    "seriesList": "Séries",
+    "seriesLoading": "Carregando séries...",
+    "seriesError": "Não foi possível carregar a lista de séries."
+  },
+  "form": {
+    "title": "Editar exame de imagem",
+    "saving": "Salvando exame...",
+    "save": "Atualizar exame",
+    "readOnlyNote": "Os dados do exame vêm dos arquivos importados e não podem ser editados.",
+    "notesPlaceholder": "Suas anotações sobre este exame",
+    "reportPlaceholder": "Cole aqui o laudo radiológico",
+    "selectProcedure": "Selecione um procedimento",
+    "selectVisit": "Selecione uma consulta",
+    "selectPractitioner": "Selecione um profissional",
+    "noMatches": "Nenhuma correspondência",
+    "loadingOptions": "Carregando...",
+    "linksError": "Não foi possível carregar seus procedimentos e consultas. Feche e abra o exame novamente para tentar de novo."
+  },
+  "modalities": {
+    "CT": "TC",
+    "MR": "RM",
+    "US": "Ultrassom",
+    "CR": "Raio-X",
+    "DX": "Raio-X",
+    "MG": "Mamografia",
+    "PT": "PET",
+    "NM": "Medicina nuclear",
+    "XA": "Angiografia",
+    "RF": "Fluoroscopia",
+    "OT": "Outro",
+    "SR": "Relatório estruturado"
+  }
+}

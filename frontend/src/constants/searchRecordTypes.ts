@@ -4,6 +4,7 @@ import React from 'react';
 import {
   IconAlertTriangle,
   IconBandage,
+  IconBodyScan,
   IconCalendarEvent,
   IconDroplet,
   IconFlask,
@@ -140,6 +141,15 @@ export const SEARCH_RECORD_TYPES = [
     labelKey: 'shared:categories.blood_donations',
     icon: IconDroplet,
     color: 'red',
+    taggable: true,
+  },
+  {
+    value: 'imaging_studies',
+    itemType: 'imaging_study',
+    entityType: ENTITY_TYPES.IMAGING_STUDY,
+    labelKey: 'shared:categories.imaging_studies',
+    icon: IconBodyScan,
+    color: 'indigo',
     taggable: true,
   },
   {

@@ -1,0 +1,65 @@
+{
+  "loading": "Laddar bildundersökningar...",
+  "entityName": "bildundersökning",
+  "untitled": "Namnlös undersökning",
+  "empty": {
+    "title": "Inga bildundersökningar hittades",
+    "noData": "Bildundersökningar visas här när du har importerat DICOM-filer."
+  },
+  "filters": {
+    "allModalities": "Alla modaliteter"
+  },
+  "fields": {
+    "studyDate": "Undersökningsdatum",
+    "modality": "Modalitet",
+    "description": "Beskrivning",
+    "bodyPart": "Kroppsdel",
+    "accessionNumber": "Remissnummer",
+    "institution": "Vårdinrättning",
+    "referringPhysician": "Remitterande läkare",
+    "series": "Serier",
+    "seriesNumber": "Nr",
+    "images": "Bilder",
+    "size": "Storlek",
+    "report": "Utlåtande",
+    "procedure": "Ingrepp",
+    "visit": "Besök",
+    "practitioner": "Vårdpersonal"
+  },
+  "view": {
+    "title": "Detaljer om bildundersökning",
+    "fromFiles": "Från de importerade filerna",
+    "linkedRecords": "Länkade poster",
+    "seriesList": "Serier",
+    "seriesLoading": "Laddar serier...",
+    "seriesError": "Det gick inte att läsa in listan över serier."
+  },
+  "form": {
+    "title": "Redigera bildundersökning",
+    "saving": "Sparar undersökning...",
+    "save": "Uppdatera undersökning",
+    "readOnlyNote": "Undersökningens uppgifter kommer från de importerade filerna och kan inte redigeras.",
+    "notesPlaceholder": "Dina anteckningar om den här undersökningen",
+    "reportPlaceholder": "Klistra in röntgenutlåtandet här",
+    "selectProcedure": "Välj ett ingrepp",
+    "selectVisit": "Välj ett besök",
+    "selectPractitioner": "Välj vårdpersonal",
+    "noMatches": "Inga träffar",
+    "loadingOptions": "Laddar...",
+    "linksError": "Dina ingrepp och besök kunde inte läsas in. Stäng och öppna undersökningen igen för att försöka på nytt."
+  },
+  "modalities": {
+    "CT": "DT",
+    "MR": "MR",
+    "US": "Ultraljud",
+    "CR": "Röntgen",
+    "DX": "Röntgen",
+    "MG": "Mammografi",
+    "PT": "PET",
+    "NM": "Nuklearmedicin",
+    "XA": "Angiografi",
+    "RF": "Genomlysning",
+    "OT": "Övrigt",
+    "SR": "Strukturerat utlåtande"
+  }
+}

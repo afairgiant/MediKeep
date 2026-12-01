@@ -27,6 +27,7 @@ const ENTITY_TO_API_PATH = {
   [ENTITY_TYPES.MEDICAL_EQUIPMENT]: 'medical-equipment',
   [ENTITY_TYPES.PRACTICE]: 'practices',
   [ENTITY_TYPES.BLOOD_DONATION]: 'blood-donations',
+  [ENTITY_TYPES.IMAGING_STUDY]: 'imaging-studies',
 };
 
 // Streamlined API service with proper logging integration
@@ -2350,6 +2351,36 @@ class ApiService {
         ? { patient_id: patientId }
         : {};
     return this.get('/blood-donations/eligibility', { params, signal });
+  }
+
+  // Imaging study methods; studies are created only by import
+  getImagingStudies(signal) {
+    return this.getEntities(ENTITY_TYPES.IMAGING_STUDY, signal);
+  }
+
+  getPatientImagingStudies(patientId, signal) {
+    return this.getPatientEntities(
+      ENTITY_TYPES.IMAGING_STUDY,
+      patientId,
+      signal
+    );
+  }
+
+  getImagingStudySeries(studyId, signal) {
+    return this.get(`/imaging-studies/${studyId}/series`, { signal });
+  }
+
+  updateImagingStudy(studyId, studyData, signal) {
+    return this.updateEntity(
+      ENTITY_TYPES.IMAGING_STUDY,
+      studyId,
+      studyData,
+      signal
+    );
+  }
+
+  deleteImagingStudy(studyId, signal) {
+    return this.deleteEntity(ENTITY_TYPES.IMAGING_STUDY, studyId, signal);
   }
 
   // Procedure methods
