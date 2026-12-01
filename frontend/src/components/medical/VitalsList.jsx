@@ -1024,6 +1024,7 @@ const VitalsList = ({
                   color="blue"
                   size="sm"
                   data-disabled={disableActions || undefined}
+                  aria-disabled={disableActions || undefined}
                   onClick={e => {
                     e.stopPropagation();
                     if (!disableActions) onEdit(vital);
@@ -1039,6 +1040,7 @@ const VitalsList = ({
                   color="red"
                   size="sm"
                   data-disabled={disableActions || undefined}
+                  aria-disabled={disableActions || undefined}
                   onClick={e => {
                     e.stopPropagation();
                     if (!disableActions) handleDelete(vital.id);
@@ -1265,6 +1267,7 @@ const VitalsList = ({
                                   color="blue"
                                   size="xs"
                                   data-disabled={disableActions || undefined}
+                                  aria-disabled={disableActions || undefined}
                                   onClick={() => {
                                     if (!disableActions) onEdit(vital);
                                   }}
@@ -1279,6 +1282,7 @@ const VitalsList = ({
                                   color="red"
                                   size="xs"
                                   data-disabled={disableActions || undefined}
+                                  aria-disabled={disableActions || undefined}
                                   onClick={() => {
                                     if (!disableActions)
                                       handleDelete(vital.id, true);
@@ -1392,6 +1396,7 @@ const VitalsList = ({
                       color="blue"
                       size="sm"
                       data-disabled={disableActions || undefined}
+                      aria-disabled={disableActions || undefined}
                       onClick={e => {
                         e.stopPropagation();
                         if (!disableActions) onEdit(item.readings[0]);
@@ -1407,6 +1412,7 @@ const VitalsList = ({
                     color="red"
                     size="sm"
                     data-disabled={disableActions || undefined}
+                    aria-disabled={disableActions || undefined}
                     onClick={e => {
                       e.stopPropagation();
                       if (!disableActions) handleDeleteDay(item);

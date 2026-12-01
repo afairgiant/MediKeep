@@ -72,6 +72,10 @@ describe('VitalsList disableActions', () => {
 
     expect(onEdit).not.toHaveBeenCalled();
     expect(screen.getByTitle('Edit vitals')).toHaveAttribute('data-disabled');
+    expect(screen.getByTitle('Edit vitals')).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
     expect(screen.getByTitle('Delete vitals')).toHaveAttribute('data-disabled');
     expect(screen.getByTitle('View details')).not.toHaveAttribute(
       'data-disabled'
@@ -90,6 +94,10 @@ describe('VitalsList disableActions', () => {
     renderList(importedDay, { disableActions: true });
 
     expect(screen.getByTitle('Delete Day')).toHaveAttribute('data-disabled');
+    expect(screen.getByTitle('Delete Day')).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
     expect(screen.getByTitle('View details')).not.toHaveAttribute(
       'data-disabled'
     );
