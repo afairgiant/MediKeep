@@ -276,7 +276,7 @@ def get_active_treatments(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """Get all active treatments for a patient."""
@@ -304,7 +304,7 @@ def get_patient_treatments(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     skip: int = 0,
     limit: int = Query(default=10000, le=10000),
     current_user_id: int = Depends(deps.get_current_user_id),

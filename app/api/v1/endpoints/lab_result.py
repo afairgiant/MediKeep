@@ -397,7 +397,7 @@ def get_lab_results_by_patient(
         False, description="Match all tags (AND) vs any tag (OR)"
     ),
     db: Session = Depends(get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
 ):
     """Get all lab results for a specific patient."""
     with handle_database_errors(request=request):
@@ -425,7 +425,7 @@ def get_lab_results_by_patient_and_code(
     request: Request,
     code: str,
     db: Session = Depends(get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
 ):
     """Get lab results for a specific patient and test code."""
     with handle_database_errors(request=request):
@@ -829,7 +829,7 @@ def get_patient_lab_result_count(
     *,
     request: Request,
     db: Session = Depends(get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
 ):
     """Get count of lab results for a patient."""
     with handle_database_errors(request=request):
@@ -1940,7 +1940,7 @@ async def parse_lab_pdf_with_ocr(
         handle_not_found(db_lab_result, "Lab result", request)
 
         # Verify patient access through the lab result
-        deps.verify_patient_access(db_lab_result.patient_id, db, current_user)
+        deps.verify_patient_view_access(db_lab_result.patient_id, db, current_user)
 
         # 2. Validate file type (multiple checks to prevent spoofing)
         if not file.filename.lower().endswith(".pdf"):

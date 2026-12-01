@@ -233,7 +233,7 @@ def get_entity_files(
         if entity_patient_id:
             try:
                 # Use the multi-patient access verification system
-                deps.verify_patient_access(entity_patient_id, db, current_user)
+                deps.verify_patient_view_access(entity_patient_id, db, current_user)
             except (HTTPException, NotFoundException, MedicalRecordsAPIException):
                 # Entity exists but user doesn't have access - return empty list
                 return []
@@ -920,7 +920,7 @@ async def download_file(
         # Verify user has access to the patient that owns this entity
         entity_patient_id = getattr(parent_entity, "patient_id", None)
         if entity_patient_id:
-            deps.verify_patient_access(entity_patient_id, db, current_user)
+            deps.verify_patient_view_access(entity_patient_id, db, current_user)
 
         # Get file information
         file_info, filename, content_type = await file_service.get_file_download_info(
@@ -1059,7 +1059,7 @@ async def view_file(
         # Verify user has access to the patient that owns this entity
         entity_patient_id = getattr(parent_entity, "patient_id", None)
         if entity_patient_id:
-            deps.verify_patient_access(entity_patient_id, db, current_user)
+            deps.verify_patient_view_access(entity_patient_id, db, current_user)
 
         # Get file information
         file_info, filename, content_type = await file_service.get_file_view_info(
@@ -1367,7 +1367,9 @@ def get_batch_file_counts(
                     # Verify user has access to the patient that owns this entity
                     entity_patient_id = getattr(parent_entity, "patient_id", None)
                     if entity_patient_id:
-                        deps.verify_patient_access(entity_patient_id, db, current_user)
+                        deps.verify_patient_view_access(
+                            entity_patient_id, db, current_user
+                        )
 
                     authorized_entity_ids.append(entity_id)
                     log_debug(
@@ -1474,7 +1476,7 @@ def get_file_details(
         # Verify user has access to the patient that owns this entity
         entity_patient_id = getattr(parent_entity, "patient_id", None)
         if entity_patient_id:
-            deps.verify_patient_access(entity_patient_id, db, current_user)
+            deps.verify_patient_view_access(entity_patient_id, db, current_user)
 
         return responses_for_viewer(db, current_user.id, [file_record])[0]
 

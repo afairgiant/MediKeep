@@ -895,8 +895,9 @@ Base path: `/api/v1/patients`
 `POST /patients/{patient_id}/medications`
 
 - **Purpose**: Create new medication for a patient
-- **Authentication**: Yes (must have write access to patient)
-- **Request Body**: See Medications section below
+- **Authentication**: Yes (owner, or an `edit`/`full` share; a `view` share gets `403`)
+- **Request Body**: See Medications section below; `patient_id` is taken from the path
+- **Note**: Writes an activity-log entry, like `POST /medications/`
 
 ### Get Patient Conditions
 
@@ -2017,10 +2018,36 @@ Base path: `/api/v1/vitals`
 `POST /vitals/patient/{patient_id}/vitals/`
 
 - **Purpose**: Create a new vitals reading for a specific patient
-- **Authentication**: Yes
+- **Authentication**: Yes (owner, or an `edit`/`full` share; a `view` share gets `403`)
 - **Request Body**: Same as main create endpoint
 - **Note**: Patient ID in URL must match patient_id in request body
-- **Success Response** (201): Created vitals object
+- **Success Response** (200): Created vitals object
+
+#### Preview Vitals Import
+
+`POST /vitals/patient/{patient_id}/import/preview`
+
+- **Purpose**: Parse a device CSV export and report which readings are new or duplicates, without saving
+- **Authentication**: Yes (owner, or an `edit`/`full` share; a `view` share gets `403`)
+- **Request Body** (multipart form): `device_key` (string), `file` (CSV)
+- **Success Response** (200): `device_name`, `total_readings`, `preview_rows`, `duplicate_count`, `new_count`, `skipped_rows`, `errors`, `warnings`, `date_range_start`, `date_range_end`
+
+#### Execute Vitals Import
+
+`POST /vitals/patient/{patient_id}/import/execute`
+
+- **Purpose**: Create vitals from a device CSV export
+- **Authentication**: Yes (owner, or an `edit`/`full` share; a `view` share gets `403`)
+- **Request Body** (multipart form): `device_key` (string), `skip_duplicates` (boolean, default `true`), `file` (CSV)
+- **Success Response** (200): `{"imported_count", "skipped_duplicates", "errors", "total_processed"}`
+
+#### Delete Imported Vitals for a Day
+
+`DELETE /vitals/patient/{patient_id}/import/{import_source}/date/{date}`
+
+- **Purpose**: Delete every vitals reading from one import source on one day (`date` is `YYYY-MM-DD`)
+- **Authentication**: Yes (owner, or an `edit`/`full` share; a `view` share gets `403`)
+- **Success Response** (200): `{"deleted_count": <int>}`
 
 ### 6.6 Lab Results
 
