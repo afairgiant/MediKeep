@@ -257,7 +257,7 @@ def preview_import(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_edit_access),
     device_key: str = Form(...),
     file: UploadFile = File(...),
     current_user_id: int = Depends(deps.get_current_user_id),
@@ -336,7 +336,7 @@ def execute_import(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_edit_access),
     device_key: str = Form(...),
     skip_duplicates: bool = Form(True),
     file: UploadFile = File(...),
@@ -400,7 +400,7 @@ def delete_imported_day(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_edit_access),
     import_source: str,
     date: str,
     current_user_id: int = Depends(deps.get_current_user_id),
@@ -529,7 +529,7 @@ def read_patient_vitals_paginated(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=10, ge=1, le=100),
     vital_type: Optional[str] = Query(
@@ -608,7 +608,7 @@ def read_patient_vitals(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     skip: int = 0,
     limit: int = Query(default=10000, le=10000),
     vital_type: Optional[str] = Query(
@@ -670,7 +670,7 @@ def read_patient_latest_vitals(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """Get the most recent vitals reading for a patient."""
@@ -702,7 +702,7 @@ def read_patient_vitals_stats(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """Get vitals statistics for a patient."""
@@ -727,7 +727,7 @@ def read_patient_vitals_date_range(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     start_date: datetime = Query(..., description="Start date for the range"),
     end_date: datetime = Query(..., description="End date for the range"),
     skip: int = 0,
@@ -782,17 +782,24 @@ def create_patient_vitals(
     vitals_in: VitalsCreate,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
-    current_user_id: int = Depends(deps.get_current_user_id),
+    patient_id: int = Depends(deps.verify_patient_edit_access),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Create a new vitals reading for a specific patient."""
-    # Ensure the patient_id in the URL matches the one in the request body
     if vitals_in.patient_id != patient_id:
         raise BusinessLogicException(
             message="Patient ID in URL does not match patient ID in request body",
             request=request,
         )
 
-    return create_vitals(
-        vitals_in=vitals_in, request=request, db=db, current_user_id=current_user_id
+    return handle_create_with_logging(
+        db=db,
+        crud_obj=vitals,
+        obj_in=vitals_in,
+        entity_type=EntityType.VITALS,
+        user_id=current_user.id,
+        entity_name="Vitals",
+        request=request,
+        current_user_patient_id=patient_id,
+        current_user=current_user,
     )

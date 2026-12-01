@@ -694,12 +694,16 @@ def verify_patient_record_access(
 
 def verify_patient_access(
     patient_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    required_permission: str = "view",
+    db: Session,
+    current_user: User,
+    *,
+    required_permission: str,
 ) -> int:
     """
-    Dependency that verifies the current user can access the specified patient's records.
+    Verify the current user has required_permission on the patient; returns patient_id.
+
+    Call directly; route dependencies are verify_patient_view_access and
+    verify_patient_edit_access.
 
     This function supports Phase 1 patient access including:
     - Own patients (always accessible)
@@ -736,6 +740,28 @@ def verify_patient_access(
         )
 
     return patient_id
+
+
+def verify_patient_view_access(
+    patient_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> int:
+    """Route dependency: the path's patient_id, once the caller may view that patient."""
+    return verify_patient_access(
+        patient_id, db, current_user, required_permission="view"
+    )
+
+
+def verify_patient_edit_access(
+    patient_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> int:
+    """Route dependency: the path's patient_id, once the caller may edit that patient."""
+    return verify_patient_access(
+        patient_id, db, current_user, required_permission="edit"
+    )
 
 
 def get_accessible_patient_id(
@@ -798,6 +824,8 @@ __all__ = [
     "get_current_user_patient_id",
     "verify_patient_record_access",
     "verify_patient_access",
+    "verify_patient_view_access",
+    "verify_patient_edit_access",
     "get_accessible_patient_id",
     # Token validation (internal)
     "TokenValidationResult",

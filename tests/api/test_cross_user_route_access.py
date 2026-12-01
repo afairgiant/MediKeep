@@ -1,6 +1,6 @@
-"""Routes that act on another user's records by id: invitations, file task status, cleanups, stats."""
+"""Routes that act on another user's records by id: invitations, file task status, cleanups, stats, writes."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,6 +10,7 @@ from app.core.utils.datetime_utils import get_utc_now
 from app.api.v1.endpoints.paperless import _update_entity_file_from_task_result
 from app.crud.practitioner import practitioner as practitioner_crud
 from app.main import app
+from app.models.activity_log import ActivityLog, EntityType
 from app.models.models import (
     EntityFile,
     Invitation,
@@ -20,7 +21,11 @@ from app.models.models import (
     Vitals,
 )
 from tests.utils.data import create_sample_practitioner
-from tests.utils.user import create_test_user_with_patient, create_user_token_headers
+from tests.utils.user import (
+    create_test_user_with_patient,
+    create_user_token_headers,
+    share_patient,
+)
 
 
 def _user_with_patient(db_session: Session):
@@ -392,3 +397,147 @@ class TestPatientStatsAccess:
 
         assert self._stats(client, route, owner_user).json()[key] == 1
         assert self._stats(client, route, other_user).json()[key] == 0
+
+
+DEXCOM_CSV = (
+    "Index,Timestamp (YYYY-MM-DDThh:mm:ss),Event Type,Glucose Value (mg/dL)\n"
+    "1,2025-02-23T00:04:27,EGV,120\n"
+)
+
+
+def _create_medication(client, patient_id, headers):
+    return client.post(
+        f"/api/v1/patients/{patient_id}/medications/",
+        json={"medication_name": "Med", "patient_id": patient_id},
+        headers=headers,
+    )
+
+
+def _create_vitals(client, patient_id, headers):
+    return client.post(
+        f"/api/v1/vitals/patient/{patient_id}/vitals/",
+        json={
+            "patient_id": patient_id,
+            "recorded_date": "2025-03-01T09:00:00",
+            "heart_rate": 70,
+        },
+        headers=headers,
+    )
+
+
+def _vitals_csv_upload(client, patient_id, headers, step, **form):
+    return client.post(
+        f"/api/v1/vitals/patient/{patient_id}/import/{step}",
+        data={"device_key": "dexcom_clarity", **form},
+        files={"file": ("clarity.csv", DEXCOM_CSV, "text/csv")},
+        headers=headers,
+    )
+
+
+def _preview_import(client, patient_id, headers):
+    return _vitals_csv_upload(client, patient_id, headers, "preview")
+
+
+def _execute_import(client, patient_id, headers):
+    return _vitals_csv_upload(
+        client, patient_id, headers, "execute", skip_duplicates="false"
+    )
+
+
+def _delete_imported_day(client, patient_id, headers):
+    return client.delete(
+        f"/api/v1/vitals/patient/{patient_id}/import/dexcom_clarity/date/2025-02-23",
+        headers=headers,
+    )
+
+
+# route -> (call, model it writes, row count after a successful call)
+WRITE_ROUTES = {
+    "create_medication": (_create_medication, Medication, 1),
+    "create_vitals": (_create_vitals, Vitals, 2),
+    "preview_import": (_preview_import, Vitals, 1),
+    "execute_import": (_execute_import, Vitals, 2),
+    "delete_imported_day": (_delete_imported_day, Vitals, 0),
+}
+
+
+class TestPatientWriteRoutesNeedEdit:
+    @pytest.fixture(autouse=True)
+    def imported_reading(self, db_session: Session, owner):
+        db_session.add(
+            Vitals(
+                patient_id=owner[1].id,
+                recorded_date=datetime(2025, 2, 23, 8, 0),
+                blood_glucose=110,
+                import_source="dexcom_clarity",
+            )
+        )
+        db_session.commit()
+
+    def _count(self, db_session: Session, model, patient) -> int:
+        db_session.expire_all()
+        return db_session.query(model).filter(model.patient_id == patient.id).count()
+
+    def _headers(self, db_session: Session, owner, level):
+        owner_user, owner_patient = owner
+        if level is None:
+            return create_user_token_headers(owner_user.username)
+        return share_patient(db_session, owner_user, owner_patient.id, level)[1]
+
+    @pytest.mark.parametrize("route", WRITE_ROUTES)
+    def test_view_share_is_refused(
+        self, client: TestClient, db_session: Session, owner, route
+    ):
+        call, model, _ = WRITE_ROUTES[route]
+        owner_patient = owner[1]
+        before = self._count(db_session, model, owner_patient)
+
+        response = call(
+            client, owner_patient.id, self._headers(db_session, owner, "view")
+        )
+
+        assert response.status_code == 403
+        assert self._count(db_session, model, owner_patient) == before
+
+    @pytest.mark.parametrize("level", [None, "edit"], ids=["owner", "edit_share"])
+    @pytest.mark.parametrize("route", WRITE_ROUTES)
+    def test_writers_succeed(
+        self, client: TestClient, db_session: Session, owner, route, level
+    ):
+        call, model, expected = WRITE_ROUTES[route]
+        owner_patient = owner[1]
+
+        response = call(
+            client, owner_patient.id, self._headers(db_session, owner, level)
+        )
+
+        assert response.status_code == 200
+        assert self._count(db_session, model, owner_patient) == expected
+
+    def test_medication_create_is_activity_logged(
+        self, client: TestClient, db_session: Session, owner
+    ):
+        response = _create_medication(
+            client, owner[1].id, self._headers(db_session, owner, "edit")
+        )
+
+        logged = (
+            db_session.query(ActivityLog)
+            .filter(
+                ActivityLog.entity_type == EntityType.MEDICATION,
+                ActivityLog.entity_id == response.json()["id"],
+            )
+            .count()
+        )
+        assert logged == 1
+
+
+def test_no_route_takes_a_permission_level_from_the_client():
+    exposed = [
+        f"{method.upper()} {path}"
+        for path, operations in app.openapi()["paths"].items()
+        for method, operation in operations.items()
+        for param in operation.get("parameters", [])
+        if param["name"] == "required_permission"
+    ]
+    assert exposed == []

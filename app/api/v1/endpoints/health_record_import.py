@@ -12,7 +12,7 @@ from app.api.deps import BusinessLogicException
 from app.core.http.error_handling import handle_database_errors
 from app.core.logging.config import get_logger
 from app.core.logging.helpers import log_data_access
-from app.models.models import Patient, User
+from app.models.models import Patient
 from app.schemas.health_record_import import (
     HealthRecordImportFormatsResponse,
     HealthRecordImportPreviewResponse,
@@ -26,17 +26,6 @@ router = APIRouter()
 
 # Initialize logger
 logger = get_logger(__name__, "app")
-
-
-def verify_import_access(
-    patient_id: int,
-    db: Session = Depends(deps.get_db),
-    current_user: User = Depends(deps.get_current_user),
-) -> int:
-    """Importing writes records, so require edit access rather than view."""
-    return deps.verify_patient_access(
-        patient_id, db, current_user, required_permission="edit"
-    )
 
 
 def _load_bundle(file: UploadFile, format_key: Optional[str], request: Request):
@@ -84,7 +73,7 @@ def preview_import(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(verify_import_access),
+    patient_id: int = Depends(deps.verify_patient_edit_access),
     format_key: Optional[str] = Form(None),
     file: UploadFile = File(...),
     current_user_id: int = Depends(deps.get_current_user_id),
@@ -122,7 +111,7 @@ def execute_import(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(verify_import_access),
+    patient_id: int = Depends(deps.verify_patient_edit_access),
     format_key: Optional[str] = Form(None),
     sections: Optional[str] = Form(None),
     skip_edited: bool = Form(True),
