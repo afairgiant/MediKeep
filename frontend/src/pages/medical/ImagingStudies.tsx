@@ -354,9 +354,10 @@ const ImagingStudies = () => {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!editingStudy) return;
+    const submitted = editingStudy;
 
     // Cleared fields are sent as null; the API leaves out-of-payload fields unchanged
-    const success = await updateItem(editingStudy.id, {
+    const success = await updateItem(submitted.id, {
       notes: toText(formData.notes),
       report_text: toText(formData.report_text),
       procedure_id: toId(formData.procedure_id),
@@ -366,7 +367,8 @@ const ImagingStudies = () => {
     });
 
     if (success) {
-      setEditingStudy(null);
+      // The form may have been closed and another study opened while this saved
+      setEditingStudy(current => (current === submitted ? null : current));
     }
   };
 

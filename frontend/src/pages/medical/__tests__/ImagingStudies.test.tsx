@@ -1,6 +1,6 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import type { FormEvent, ReactNode } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { MantineProvider } from '@mantine/core';
@@ -41,6 +41,7 @@ interface FormStubProps {
   formData: ImagingStudyFormData;
   onFieldChange: (_name: string, _value: string) => void;
   onSubmit: (_event: FormEvent) => void;
+  onClose: () => void;
   procedureOptions: LinkOption[];
   encounterOptions: LinkOption[];
   practitioners: { name: string }[];
@@ -208,6 +209,9 @@ vi.mock('../../../components/medical/imaging', () => ({
           clear-procedure
         </button>
         <button type="submit">submit</button>
+        <button type="button" onClick={props.onClose}>
+          close
+        </button>
       </form>
     ) : null,
 }));
@@ -361,6 +365,30 @@ describe('ImagingStudies page', () => {
     await userEvent.click(screen.getByText('sort-body-part'));
 
     expect(screen.getByTestId('table-rows')).toHaveTextContent('ANKLE|KNEE');
+  });
+
+  it('does not close a newer edit when an earlier save finishes', async () => {
+    let finishSave: (_value: unknown) => void = () => {};
+    updateItem.mockReturnValue(
+      new Promise(resolve => {
+        finishSave = resolve;
+      })
+    );
+    setup({
+      items: [
+        makeStudy({ id: 1, notes: 'First' }),
+        makeStudy({ id: 2, notes: 'Second' }),
+      ],
+    });
+    render(page());
+
+    await userEvent.click(screen.getByText('edit-1'));
+    await userEvent.click(screen.getByText('submit'));
+    await userEvent.click(screen.getByText('close'));
+    await userEvent.click(screen.getByText('edit-2'));
+    await act(async () => finishSave({ id: 1 }));
+
+    expect(screen.getByTestId('input-notes')).toHaveValue('Second');
   });
 
   it('keeps the visits when only the procedures fail to load, and says so', async () => {
