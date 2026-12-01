@@ -48,6 +48,7 @@ const BACKEND_GROUP_TO_ITEM_TYPE: Record<string, string> = {
   symptoms: 'symptom',
   medical_equipment: 'medical_equipment',
   blood_donations: 'blood_donation',
+  imaging_studies: 'imaging_study',
   vitals: 'vital',
 };
 

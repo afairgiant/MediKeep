@@ -1,0 +1,65 @@
+{
+  "loading": "正在加载影像检查...",
+  "entityName": "影像检查",
+  "untitled": "未命名检查",
+  "empty": {
+    "title": "未找到影像检查",
+    "noData": "导入 DICOM 文件后，影像检查会显示在这里。"
+  },
+  "filters": {
+    "allModalities": "所有检查类型"
+  },
+  "fields": {
+    "studyDate": "检查日期",
+    "modality": "检查类型",
+    "description": "描述",
+    "bodyPart": "检查部位",
+    "accessionNumber": "检查号",
+    "institution": "医疗机构",
+    "referringPhysician": "申请医生",
+    "series": "序列",
+    "seriesNumber": "编号",
+    "images": "图像",
+    "size": "大小",
+    "report": "报告",
+    "procedure": "医疗程序",
+    "visit": "就诊",
+    "practitioner": "医师"
+  },
+  "view": {
+    "title": "影像检查详情",
+    "fromFiles": "来自导入的文件",
+    "linkedRecords": "关联记录",
+    "seriesList": "序列",
+    "seriesLoading": "正在加载序列...",
+    "seriesError": "无法加载序列列表。"
+  },
+  "form": {
+    "title": "编辑影像检查",
+    "saving": "正在保存检查...",
+    "save": "更新检查",
+    "readOnlyNote": "检查详情来自导入的文件，无法编辑。",
+    "notesPlaceholder": "您对此检查的备注",
+    "reportPlaceholder": "在此粘贴放射科报告",
+    "selectProcedure": "选择医疗程序",
+    "selectVisit": "选择就诊记录",
+    "selectPractitioner": "选择医师",
+    "noMatches": "无匹配项",
+    "loadingOptions": "正在加载...",
+    "linksError": "无法加载您的医疗程序和就诊记录。请关闭后重新打开此检查再试一次。"
+  },
+  "modalities": {
+    "CT": "CT",
+    "MR": "磁共振",
+    "US": "超声",
+    "CR": "X 光",
+    "DX": "X 光",
+    "MG": "乳腺钼靶",
+    "PT": "PET",
+    "NM": "核医学",
+    "XA": "血管造影",
+    "RF": "透视",
+    "OT": "其他",
+    "SR": "结构化报告"
+  }
+}

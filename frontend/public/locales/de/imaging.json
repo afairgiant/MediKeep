@@ -1,0 +1,65 @@
+{
+  "loading": "Bildgebende Untersuchungen werden geladen...",
+  "entityName": "bildgebende Untersuchung",
+  "untitled": "Unbenannte Untersuchung",
+  "empty": {
+    "title": "Keine bildgebenden Untersuchungen gefunden",
+    "noData": "Bildgebende Untersuchungen erscheinen hier, sobald Sie DICOM-Dateien importieren."
+  },
+  "filters": {
+    "allModalities": "Alle Modalitäten"
+  },
+  "fields": {
+    "studyDate": "Untersuchungsdatum",
+    "modality": "Modalität",
+    "description": "Beschreibung",
+    "bodyPart": "Körperregion",
+    "accessionNumber": "Auftragsnummer",
+    "institution": "Einrichtung",
+    "referringPhysician": "Überweisender Arzt",
+    "series": "Serien",
+    "seriesNumber": "Nr.",
+    "images": "Bilder",
+    "size": "Größe",
+    "report": "Befund",
+    "procedure": "Eingriff",
+    "visit": "Besuch",
+    "practitioner": "Arzt"
+  },
+  "view": {
+    "title": "Details der bildgebenden Untersuchung",
+    "fromFiles": "Aus den importierten Dateien",
+    "linkedRecords": "Verknüpfte Einträge",
+    "seriesList": "Serien",
+    "seriesLoading": "Serien werden geladen...",
+    "seriesError": "Die Serienliste konnte nicht geladen werden."
+  },
+  "form": {
+    "title": "Bildgebende Untersuchung bearbeiten",
+    "saving": "Untersuchung wird gespeichert...",
+    "save": "Untersuchung aktualisieren",
+    "readOnlyNote": "Die Untersuchungsdetails stammen aus den importierten Dateien und können nicht bearbeitet werden.",
+    "notesPlaceholder": "Ihre Notizen zu dieser Untersuchung",
+    "reportPlaceholder": "Radiologischen Befund hier einfügen",
+    "selectProcedure": "Eingriff auswählen",
+    "selectVisit": "Besuch auswählen",
+    "selectPractitioner": "Arzt auswählen",
+    "noMatches": "Keine Treffer",
+    "loadingOptions": "Wird geladen...",
+    "linksError": "Ihre Eingriffe und Besuche konnten nicht geladen werden. Schließen Sie die Untersuchung und öffnen Sie sie erneut, um es noch einmal zu versuchen."
+  },
+  "modalities": {
+    "CT": "CT",
+    "MR": "MRT",
+    "US": "Ultraschall",
+    "CR": "Röntgen",
+    "DX": "Röntgen",
+    "MG": "Mammographie",
+    "PT": "PET",
+    "NM": "Nuklearmedizin",
+    "XA": "Angiographie",
+    "RF": "Durchleuchtung",
+    "OT": "Sonstige",
+    "SR": "Strukturierter Befund"
+  }
+}

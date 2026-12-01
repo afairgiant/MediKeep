@@ -92,6 +92,7 @@
     "Ref",
     "Regional",
     "San Francisco",
+    "Series",
     "Simple",
     "Sublingual",
     "Total",
@@ -132,6 +133,7 @@
     "Fax",
     "HDHP (High Deductible Health Plan)",
     "HMO (Health Maintenance Organization)",
+    "Images",
     "Impact",
     "Inactive",
     "Indication",
@@ -278,7 +280,8 @@
     "{{count}} tests",
     "{{name}} - Details",
     "Checklist",
-    "Link"
+    "Link",
+    "Series"
   ],
   "pl": [
     "Administrator",

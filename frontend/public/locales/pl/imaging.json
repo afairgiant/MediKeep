@@ -1,0 +1,65 @@
+{
+  "loading": "Wczytywanie badań obrazowych...",
+  "entityName": "badanie obrazowe",
+  "untitled": "Badanie bez tytułu",
+  "empty": {
+    "title": "Nie znaleziono badań obrazowych",
+    "noData": "Badania obrazowe pojawią się tutaj po zaimportowaniu plików DICOM."
+  },
+  "filters": {
+    "allModalities": "Wszystkie modalności"
+  },
+  "fields": {
+    "studyDate": "Data badania",
+    "modality": "Modalność",
+    "description": "Opis",
+    "bodyPart": "Część ciała",
+    "accessionNumber": "Numer dostępu",
+    "institution": "Placówka",
+    "referringPhysician": "Lekarz kierujący",
+    "series": "Serie",
+    "seriesNumber": "Nr",
+    "images": "Obrazy",
+    "size": "Rozmiar",
+    "report": "Opis badania",
+    "procedure": "Procedura",
+    "visit": "Wizyta",
+    "practitioner": "Lekarz"
+  },
+  "view": {
+    "title": "Szczegóły badania obrazowego",
+    "fromFiles": "Z zaimportowanych plików",
+    "linkedRecords": "Powiązane rekordy",
+    "seriesList": "Serie",
+    "seriesLoading": "Wczytywanie serii...",
+    "seriesError": "Nie udało się wczytać listy serii."
+  },
+  "form": {
+    "title": "Edytuj badanie obrazowe",
+    "saving": "Zapisywanie badania...",
+    "save": "Zaktualizuj badanie",
+    "readOnlyNote": "Dane badania pochodzą z zaimportowanych plików i nie można ich edytować.",
+    "notesPlaceholder": "Twoje notatki dotyczące tego badania",
+    "reportPlaceholder": "Wklej tutaj opis radiologiczny",
+    "selectProcedure": "Wybierz procedurę",
+    "selectVisit": "Wybierz wizytę",
+    "selectPractitioner": "Wybierz lekarza",
+    "noMatches": "Brak wyników",
+    "loadingOptions": "Wczytywanie...",
+    "linksError": "Nie udało się wczytać Twoich procedur i wizyt. Zamknij i ponownie otwórz badanie, aby spróbować jeszcze raz."
+  },
+  "modalities": {
+    "CT": "TK",
+    "MR": "MR",
+    "US": "USG",
+    "CR": "RTG",
+    "DX": "RTG",
+    "MG": "Mammografia",
+    "PT": "PET",
+    "NM": "Medycyna nuklearna",
+    "XA": "Angiografia",
+    "RF": "Fluoroskopia",
+    "OT": "Inne",
+    "SR": "Raport strukturalny"
+  }
+}
