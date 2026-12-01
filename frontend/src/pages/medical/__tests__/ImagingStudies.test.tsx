@@ -19,6 +19,7 @@ const {
   deleteItem,
   getPatientProcedures,
   getPatientEncounters,
+  view,
 } = vi.hoisted(() => ({
   useMedicalData: vi.fn(),
   useViewModalNavigation: vi.fn(),
@@ -27,6 +28,7 @@ const {
   deleteItem: vi.fn(),
   getPatientProcedures: vi.fn(),
   getPatientEncounters: vi.fn(),
+  view: { mode: 'cards' },
 }));
 
 interface DataManagementStub {
@@ -58,7 +60,23 @@ vi.mock('../../../hooks/useViewModalNavigation', () => ({
   useViewModalNavigation,
 }));
 vi.mock('../../../hooks/usePersistedViewMode', () => ({
-  usePersistedViewMode: () => ['cards', vi.fn()],
+  usePersistedViewMode: () => [view.mode, vi.fn()],
+}));
+vi.mock('../../../components/adapters', () => ({
+  ResponsiveTable: ({
+    data,
+    onSort,
+  }: {
+    data: ImagingStudy[];
+    onSort: (_field: string) => void;
+  }) => (
+    <div>
+      <button onClick={() => onSort('body_part')}>sort-body-part</button>
+      <span data-testid="table-rows">
+        {data.map(row => row.body_part).join('|')}
+      </span>
+    </div>
+  ),
 }));
 vi.mock('../../../hooks/usePagination', () => ({
   usePagination: () => ({
@@ -209,10 +227,11 @@ const study = makeStudy({
 function setup({
   items = [study],
   listLoading = false,
-}: { items?: ImagingStudy[]; listLoading?: boolean } = {}) {
+  patientId = 1,
+}: { items?: ImagingStudy[]; listLoading?: boolean; patientId?: number } = {}) {
   useMedicalData.mockReturnValue({
     items,
-    currentPatient: { id: 1 },
+    currentPatient: { id: patientId },
     listLoading,
     error: null,
     successMessage: null,
@@ -242,6 +261,7 @@ describe('ImagingStudies page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     permissions.isViewOnly = false;
+    view.mode = 'cards';
     updateItem.mockResolvedValue({ id: 1 });
     deleteItem.mockResolvedValue(true);
     getPatientProcedures.mockResolvedValue([
@@ -296,6 +316,51 @@ describe('ImagingStudies page', () => {
       'Dr. Lee'
     );
     expect(screen.getByTestId('links-state')).toBeEmptyDOMElement();
+  });
+
+  it('loads a patient again after switching away and back', async () => {
+    setup();
+    const { rerender } = render(page());
+    await userEvent.click(screen.getByText('edit-1'));
+    await waitFor(() =>
+      expect(screen.getByTestId('procedure-options')).toHaveTextContent(
+        'Knee arthroscopy'
+      )
+    );
+    await userEvent.click(screen.getByText('submit'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('form')).not.toBeInTheDocument()
+    );
+
+    setup({ patientId: 2 });
+    rerender(page());
+    setup({ patientId: 1 });
+    rerender(page());
+    await userEvent.click(screen.getByText('edit-1'));
+
+    expect(getPatientProcedures).toHaveBeenCalledTimes(2);
+    await waitFor(() =>
+      expect(screen.getByTestId('procedure-options')).toHaveTextContent(
+        'Knee arthroscopy'
+      )
+    );
+  });
+
+  it('sorts the whole filtered list when a table column is clicked', async () => {
+    view.mode = 'table';
+    setup({
+      items: [
+        makeStudy({ id: 1, body_part: 'KNEE', study_date: '2026-03-01' }),
+        makeStudy({ id: 2, body_part: 'ANKLE', study_date: '2026-02-01' }),
+      ],
+    });
+    render(page());
+
+    expect(screen.getByTestId('table-rows')).toHaveTextContent('KNEE|ANKLE');
+
+    await userEvent.click(screen.getByText('sort-body-part'));
+
+    expect(screen.getByTestId('table-rows')).toHaveTextContent('ANKLE|KNEE');
   });
 
   it('keeps the visits when only the procedures fail to load, and says so', async () => {

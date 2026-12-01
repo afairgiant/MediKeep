@@ -63,6 +63,9 @@ interface DataManagement {
   hasActiveFilters: boolean;
   filters: { type: string };
   updateFilter: (_key: string, _value: string) => void;
+  sortBy: string;
+  sortOrder: string;
+  handleSortChange: (_field: string) => void;
 }
 
 // The shared page components are untyped JS; these declare the props this page passes
@@ -127,6 +130,7 @@ const useLinkTargets = (patientId: number | undefined, enabled: boolean) => {
     setProcedures([]);
     setEncounters([]);
     setFailed(false);
+    loadedFor.current = null;
     if (!enabled || !patientId) return undefined;
     loadedFor.current = patientId;
     const controller = new AbortController();
@@ -263,6 +267,8 @@ const ImagingStudies = () => {
           study_date: 'date',
           study_description: 'string',
           body_part: 'string',
+          modalities: 'string',
+          instance_count: 'number',
         },
       },
       filterControls: {
@@ -461,6 +467,9 @@ const ImagingStudies = () => {
                     persistKey="imaging-studies"
                     data={paginatedStudies}
                     pagination={false}
+                    sortBy={dataManagement.sortBy}
+                    sortDirection={dataManagement.sortOrder}
+                    onSort={dataManagement.handleSortChange}
                     disableEdit={isViewOnly}
                     disableDelete={isViewOnly}
                     disableActionsTooltip={viewOnlyTooltip}
