@@ -160,8 +160,24 @@ describe('apiService.importImagingFile', () => {
 
     expect(FakeXhr.all).toHaveLength(2);
     expect(FakeXhr.last.url).toMatch(/^https:\/\/fallback\.test\/api\/v1\//);
-    FakeXhr.last.respond(202, { job_id: 'job-1' });
-    await expect(result).resolves.toEqual({ job_id: 'job-1' });
+    FakeXhr.last.respond(202, { job_id: 'job-1', status: 'queued' });
+    await expect(result).resolves.toEqual({
+      job_id: 'job-1',
+      status: 'queued',
+    });
+  });
+
+  it('rejects a success response that carries no import job', async () => {
+    const result = api.importImagingFile(file, 3);
+
+    FakeXhr.last.status = 200;
+    FakeXhr.last.responseText = '<html>proxy page</html>';
+    FakeXhr.last.onload?.();
+
+    await expect(result).rejects.toMatchObject({
+      status: 200,
+      malformed: true,
+    });
   });
 
   it('does not resend an upload that failed part way', async () => {
@@ -181,7 +197,7 @@ describe('apiService.importImagingFile', () => {
       signal: controller.signal,
     });
 
-    FakeXhr.last.respond(202, { job_id: 'job-1' });
+    FakeXhr.last.respond(202, { job_id: 'job-1', status: 'queued' });
     await result;
 
     expect(removed).toHaveBeenCalledWith('abort', expect.any(Function));

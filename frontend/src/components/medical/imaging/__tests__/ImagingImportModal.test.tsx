@@ -70,7 +70,7 @@ const zip = new File(['dicom'], 'scan.zip', { type: 'application/zip' });
 
 interface ModalProps {
   isOpen: boolean;
-  patientId: number;
+  patientId: number | undefined;
   patientName: string;
   studies: ImagingStudy[];
 }
@@ -350,6 +350,20 @@ describe('ImagingImportModal', () => {
     await userEvent.click(
       await screen.findByRole('textbox', { name: 'Move to' })
     );
+    expect(await screen.findByText('Allegra Byron')).toBeInTheDocument();
+    expect(screen.queryByText('Ada Byron')).toBeNull();
+  });
+
+  it('leaves out the patient the server imported into when none was chosen', async () => {
+    importImagingFile.mockResolvedValue(mismatched());
+    const { update } = renderModal();
+    update({ patientId: undefined });
+
+    await chooseFile();
+    await userEvent.click(
+      await screen.findByRole('textbox', { name: 'Move to' })
+    );
+
     expect(await screen.findByText('Allegra Byron')).toBeInTheDocument();
     expect(screen.queryByText('Ada Byron')).toBeNull();
   });

@@ -150,6 +150,9 @@ export const useMedicalData = config => {
           entityName,
         }
       );
+      // The previous patient's records must not show while, or if, this load fails
+      setItems([]);
+      setFilesCounts({});
       refreshData();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-run on patient ID change; full currentPatient object would re-trigger on every parent re-render

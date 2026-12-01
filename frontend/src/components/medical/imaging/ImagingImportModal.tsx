@@ -71,6 +71,7 @@ const ACCEPT = {
 };
 
 type Rejection = 'type' | { tooLarge: number };
+type TitleSource = Pick<ImagingStudy, 'study_description' | 'modalities'>;
 
 const fullName = (patient: PatientOption) =>
   `${patient.first_name} ${patient.last_name}`.trim();
@@ -228,14 +229,16 @@ const ImagingImportModal = ({
     cancel,
   } = useImagingImport(onImported);
   const [rejection, setRejection] = useState<Rejection | null>(null);
-  const [titles, setTitles] = useState<Record<number, string>>({});
+  const [titleSources, setTitleSources] = useState<Record<number, TitleSource>>(
+    {}
+  );
   const isOpenRef = useRef(isOpen);
 
   const summary = phase === 'completed' ? job?.summary : null;
   const counting = !!job && job.total_files > 0;
   const hasMismatch = !!summary?.studies.some(item => item.patient_mismatch);
   const { targets, failed: targetsFailed } = useMoveTargets(
-    patient?.id,
+    job?.patient_id ?? patient?.id,
     hasMismatch
   );
 
@@ -246,19 +249,22 @@ const ImagingImportModal = ({
   // Kept once seen: a study leaves the page's list when it is moved
   useEffect(() => {
     if (!summary) return;
-    setTitles(prev => {
+    setTitleSources(prev => {
       const next = { ...prev };
       let changed = false;
       summary.studies.forEach(({ study_id: id }) => {
         const study = studies.find(item => item.id === id);
         if (study && !(id in next)) {
-          next[id] = getStudyTitle(study, t);
+          next[id] = {
+            study_description: study.study_description,
+            modalities: study.modalities,
+          };
           changed = true;
         }
       });
       return changed ? next : prev;
     });
-  }, [summary, studies, t]);
+  }, [summary, studies]);
 
   // An import that ends while the window is closed would otherwise end unseen
   useEffect(() => {
@@ -271,7 +277,7 @@ const ImagingImportModal = ({
 
   const clearImport = () => {
     cancel();
-    setTitles({});
+    setTitleSources({});
   };
 
   // A finished import starts over next time; one still running keeps its progress
@@ -292,8 +298,10 @@ const ImagingImportModal = ({
     setRejection(tooLarge ? { tooLarge: tooLarge.file.size } : 'type');
   };
 
-  const studyTitle = (studyId: number) =>
-    titles[studyId] ?? t('untitled', 'Untitled study');
+  const studyTitle = (studyId: number) => {
+    const source = titleSources[studyId];
+    return source ? getStudyTitle(source, t) : t('untitled', 'Untitled study');
+  };
 
   const errorMessage = (importError: ImportError | null) => {
     switch (importError?.kind) {

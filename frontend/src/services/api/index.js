@@ -2461,7 +2461,15 @@ class ApiService {
         try {
           body = JSON.parse(xhr.responseText);
         } catch {
-          // A 2xx without a JSON body resolves to null
+          // Not JSON, e.g. a proxy's HTML page; rejected below
+        }
+        if (typeof body?.job_id !== 'string' || typeof body?.status !== 'string') {
+          const error = new Error('The import response had no job');
+          error.status = xhr.status;
+          error.malformed = true;
+          logger.apiError('API Error', 'POST', url, xhr.status, error.message);
+          settle(reject, error);
+          return;
         }
         settle(resolve, body);
       };

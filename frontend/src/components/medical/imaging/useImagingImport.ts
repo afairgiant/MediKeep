@@ -37,6 +37,7 @@ interface ImagingImportState {
 
 interface ApiError extends Error {
   status?: number;
+  malformed?: boolean;
 }
 
 interface ImagingApi {
@@ -80,7 +81,8 @@ const UPLOAD_ERROR_KINDS: Record<number, ImportErrorKind> = {
 
 const uploadError = (error: ApiError): ImportError => ({
   kind: UPLOAD_ERROR_KINDS[error.status ?? -1] ?? 'server',
-  detail: error.message ?? null,
+  // A response with no job has no message worth showing; the generic one applies
+  detail: error.malformed ? null : (error.message ?? null),
 });
 
 const wait = (ms: number, signal: AbortSignal) =>

@@ -176,6 +176,22 @@ describe('useImagingImport', () => {
     }
   );
 
+  it('shows the generic failure for a response with no job', async () => {
+    importImagingFile.mockRejectedValue(
+      Object.assign(new Error('The import response had no job'), {
+        status: 200,
+        malformed: true,
+      })
+    );
+    const { result } = renderHook(() => useImagingImport());
+
+    await act(async () => {
+      await result.current.start(file, ada);
+    });
+
+    expect(result.current.error).toEqual({ kind: 'server', detail: null });
+  });
+
   it('goes back to idle when the upload is cancelled', async () => {
     importImagingFile.mockImplementation(
       (_file, _patient, { signal }: { signal: AbortSignal }) =>
