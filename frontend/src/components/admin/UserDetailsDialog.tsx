@@ -69,6 +69,8 @@ const UserDetailsDialog = ({
   const { user: currentUser } = useAuth() as { user: { id: number } | null };
   const { isMobile } = useResponsive() as { isMobile: boolean };
   const [busy, setBusy] = useState(false);
+  // Counts the actions run, so sections that load their own data reload it
+  const [revision, setRevision] = useState(0);
   // Back can close the dialog while an action is still running
   const open = useRef(true);
   useEffect(() => {
@@ -146,6 +148,7 @@ const UserDetailsDialog = ({
       });
     }
     onChanged();
+    setRevision(value => value + 1);
     if (ok && removesUser) {
       // Closing an already closed dialog would leave the page behind it
       if (open.current) onClose();
@@ -214,6 +217,7 @@ const UserDetailsDialog = ({
             securityFailed={securityFailed}
             busy={busy}
             run={run}
+            revision={revision}
           />
         </Tabs.Panel>
         <Tabs.Panel value="history" pt="md">

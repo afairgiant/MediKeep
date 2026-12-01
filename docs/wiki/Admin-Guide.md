@@ -39,7 +39,7 @@ Choose **Manage**, or the user's name, to open that user. Everything you can do 
 | Tab | Shows | Actions |
 |---|---|---|
 | **General** | Username, email, full name, role, status, when the account was created and when it last signed in | Change role, deactivate or activate, delete |
-| **Security** | Sign-in method (local, SSO or both), password, two-factor and its remaining backup codes, sign-in lockout | Reset password, reset two-factor, clear sign-in lockout |
+| **Security** | Sign-in method (local, SSO or both), password, two-factor and its remaining backup codes, sign-in lockout, and [AI access (MCP)](#ai-access-mcp) while that feature is on | Reset password, reset two-factor, clear sign-in lockout, allow or disallow AI access, revoke tokens |
 | **Login History** | Sign-ins, failed sign-ins and ended lockouts, newest first, 20 to a page, with IP address and device | |
 
 Each change is confirmed inside the dialog before it is made. The address bar follows the dialog (`/admin/users?user=<id>&tab=general`, `security` or `history`), so you can bookmark or share a link to one user. Only administrators can open it. Your browser's Back button closes the dialog.
@@ -109,6 +109,46 @@ Filtering the Audit Log by user shows the automatic and restart entries under th
 **Failed sign-ins in the Audit Log.** Each counted failure appears as a red **Failed sign-in** entry with the reason: wrong password, unknown username, account deactivated, wrong code, code already used, or locked. Filter the Audit Log by the **Failed sign-in** action, or open a user and go to the **Login History** tab to see their failures next to their sign-ins. Both the Audit Log and Login History have a **Device** column naming the browser and system each entry came from, such as "Firefox on Windows"; hover over it for the full user agent the browser sent. The Audit Log's CSV export includes the IP address and full user agent. When the username does not exist the entry shows **Unknown user**, and what was typed is not saved, since people sometimes type a password into that box. Attempts refused during a lockout are not written, so a password-guessing run adds a limited number of entries. The **Activity history** retention setting (Admin Settings > Data and storage) removes them along with other activity.
 
 Backup codes keep working after a `SECRET_KEY` change; authenticator codes do not. Keep `SECRET_KEY` set and stable: while it is unset, nobody can turn two-factor on. Details: [Deployment Guide, Two-Factor Authentication](../developer-guide/04-deployment.md#two-factor-authentication).
+
+---
+
+## AI access (MCP)
+
+AI access lets a user's AI agents work with their medical records through the Model Context Protocol. It is a preview: nothing about it appears unless the server was started with `FEATURE_MCP_ENABLED=true` (see the [Deployment Guide](../developer-guide/04-deployment.md)). What users do with it is in [MCP Integration](MCP-Integration.md).
+
+A user's records are reachable only when all of these hold: AI access is on for the server, an administrator has allowed the account, the user has switched it on, and the user's token permits it. You control the first two.
+
+### The AI access (MCP) page
+
+**Admin > AI access (MCP)** (under **Tools** in the sidebar) has:
+
+- **Allow AI access (MCP) on this instance:** the switch for the whole server. Turning it off refuses every request, and keeps tokens and settings for when it is turned back on.
+- **Longest token lifetime:** from 1 to 9,125 days. Lowering it can expire existing tokens at once, and an expired token cannot be restored.
+- **Users:** every account with its status. Search by name, username or email, or filter by status.
+
+| Status | Meaning |
+|---|---|
+| **Not allowed** | The account cannot use AI access. Every new account starts here. |
+| **Allowed, off** | Allowed, but the user has not switched it on, or has switched it off. A token count means tokens still exist and work again if they switch it back on. |
+| **On, N tokens** | Allowed and switched on, with that many active tokens. |
+
+Tick users to **Allow**, **Disallow** or **Revoke tokens** for several at once. The selection is cleared when you search, filter or change page. The **All users** menu applies to every account that exists at that moment, whatever the search or filter shows, and asks you to confirm. Accounts created later start as not allowed.
+
+**Manage** opens that user's dialog on its **Security** tab.
+
+### One user's AI access
+
+On the **Security** tab of a user's dialog:
+
+- **Allowed to use AI access**, with who last changed it and when.
+- Whether the user has switched it on. Only the user can change that.
+- Their active tokens: name, first characters, when each was created, expires and was last used, and the client name it reported. Revoke one or all of them.
+
+You never see a token's secret, what it may read, or which patients it covers.
+
+**Disallowing** revokes the user's tokens and switches AI access off for them; their access settings are kept. **Revoking** tokens leaves them allowed. Either way, they get a notification if they have that event turned on, and your action is written to the Audit Log and the security log.
+
+Other actions in the same dialog also revoke tokens, and say so before you confirm: **Deactivate**, **Reset password**, and **Reset two-factor**, where you can untick **Also revoke their AI access (MCP) tokens**.
 
 ---
 

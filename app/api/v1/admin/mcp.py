@@ -319,9 +319,9 @@ def _set_allowed(
         result,
         event="mcp_user_allowed" if allowed else "mcp_user_disallowed",
         message=(
-            "MCP allowed by an administrator"
+            "AI access (MCP) allowed by an administrator"
             if allowed
-            else "MCP disallowed by an administrator"
+            else "AI access (MCP) disallowed by an administrator"
         ),
         disallowed=None if allowed else True,
     )

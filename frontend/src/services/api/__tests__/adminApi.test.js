@@ -79,3 +79,20 @@ describe('adminApiService.getUsers', () => {
     getSpy.mockRestore();
   });
 });
+
+describe('adminApiService.resetUserTwoFactor', () => {
+  it.each([
+    [undefined, '/user-management/users/7/two-factor'],
+    [true, '/user-management/users/7/two-factor'],
+    [false, '/user-management/users/7/two-factor?revoke_mcp_tokens=false'],
+  ])('with revoke %s asks %s', async (revoke, address) => {
+    const deleteSpy = vi
+      .spyOn(BaseApiService.prototype, 'delete')
+      .mockResolvedValue(null);
+
+    await adminApiService.resetUserTwoFactor(7, revoke);
+
+    expect(deleteSpy).toHaveBeenCalledWith(address);
+    deleteSpy.mockRestore();
+  });
+});

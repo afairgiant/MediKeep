@@ -464,11 +464,11 @@
   "mcp": {
     "instance": {
       "description": "Si está desactivado, se rechaza toda solicitud MCP. Los tokens y la configuración de los usuarios se conservan y vuelven a funcionar al activarlo de nuevo.",
-      "label": "Permitir MCP en esta instancia",
+      "label": "Permitir el acceso de IA (MCP) en esta instancia",
       "turnedOff": "MCP desactivado para esta instancia",
       "turnedOn": "MCP activado para esta instancia"
     },
-    "loadFailed": "No se pudo cargar la configuración de MCP",
+    "loadFailed": "No se pudo cargar la configuración del acceso de IA (MCP)",
     "preview": "Vista previa",
     "subtitle": "Acceso a los registros médicos para agentes de IA, mediante el Model Context Protocol",
     "title": "Acceso de IA (MCP)",
@@ -477,6 +477,75 @@
       "description": "De 1 a {{limit}} días. También se aplica a los tokens existentes, por lo que al bajarlo algunos pueden caducar de inmediato. Un token caducado no se puede recuperar.",
       "save": "Guardar duración",
       "saved": "Duración máxima de los tokens guardada."
+    },
+    "users": {
+      "title": "Usuarios",
+      "search": "Buscar por nombre, usuario o correo",
+      "statusFilter": {
+        "label": "Filtrar por estado",
+        "all": "Cualquier estado",
+        "allowed": "Permitido",
+        "not_allowed": "No permitido",
+        "with_tokens": "Con tokens activos"
+      },
+      "badge": {
+        "notAllowed": "No permitido",
+        "off": "Permitido, apagado",
+        "on_one": "Activo, {{count}} token",
+        "on_other": "Activo, {{count}} tokens",
+        "offWithTokens_one": "Permitido, apagado, {{count}} token",
+        "offWithTokens_other": "Permitido, apagado, {{count}} tokens"
+      },
+      "selectPage": "Seleccionar todos en esta página",
+      "selectUser": "Seleccionar a {{username}}",
+      "allUsersMenu": "Todos los usuarios",
+      "actions": {
+        "allow": "Permitir",
+        "disallow": "No permitir",
+        "revoke": "Revocar tokens"
+      },
+      "allActions": {
+        "allow": "Permitir a todos",
+        "disallow": "No permitir a ninguno",
+        "revoke": "Revocar todos los tokens"
+      },
+      "confirm": {
+        "allowAll": "Todos los usuarios que existen ahora podrán activar el acceso de IA, incluidos los que la búsqueda o el filtro no muestran. Los que se añadan después empiezan sin permiso.",
+        "disallowAll": "Se aplica a todos los usuarios, incluidos los que la búsqueda o el filtro no muestran. Sus tokens se revocan y el acceso de IA se desactiva. Reciben una notificación si tienen ese evento activado.",
+        "revokeAll": "Se revocan todos los tokens de todos los usuarios, incluidos los que la búsqueda o el filtro no muestran. Sus agentes pierden el acceso de inmediato. Reciben una notificación si tienen ese evento activado.",
+        "disallow_one": "¿No permitir a {{count}} usuario? Sus tokens se revocan y su acceso de IA se desactiva. Recibirá una notificación si tiene ese evento activado.",
+        "disallow_other": "¿No permitir a {{count}} usuarios? Sus tokens se revocan y su acceso de IA se desactiva. Recibirán una notificación si tienen ese evento activado.",
+        "revoke_one": "¿Revocar todos los tokens de {{count}} usuario? Sus agentes pierden el acceso de inmediato. Recibirá una notificación si tiene ese evento activado.",
+        "revoke_other": "¿Revocar todos los tokens de {{count}} usuarios? Sus agentes pierden el acceso de inmediato. Recibirán una notificación si tienen ese evento activado."
+      },
+      "empty": "Ningún usuario coincide.",
+      "loadFailed": "No se pudieron cargar los usuarios.",
+      "selected_one": "{{count}} seleccionado",
+      "selected_other": "{{count}} seleccionados"
+    },
+    "userSection": {
+      "allowedLabel": "Puede usar el acceso de IA",
+      "changedBy": "Último cambio por {{admin}} el {{date}}",
+      "changedOn": "Último cambio el {{date}}",
+      "disallowTitle": "¿No permitir el acceso de IA?",
+      "disallowBody": "Los tokens de {{username}} se revocan y el acceso de IA se desactiva. Sus ajustes de acceso se conservan. Recibirá una notificación si tiene ese evento activado.",
+      "userSwitch": "Activado por el usuario",
+      "on": "Sí",
+      "off": "No",
+      "tokens": "Tokens activos",
+      "noTokens": "Ninguno",
+      "revoke": "Revocar",
+      "revokeNamed": "Revocar {{name}}",
+      "created": "Creado",
+      "expires": "Caduca",
+      "lastUsed": "Último uso",
+      "neverUsed": "Nunca",
+      "client": "Cliente",
+      "clientUnknown": "No informado",
+      "revokeTitle": "¿Revocar el token?",
+      "revokeBody": "El agente que usa «{{name}}» pierde el acceso de inmediato. {{username}} recibirá una notificación si tiene ese evento activado.",
+      "revokeAllBody": "Todos los agentes que usan tokens de {{username}} pierden el acceso de inmediato. Recibirá una notificación si tiene ese evento activado.",
+      "loadFailed": "No se pudo cargar el acceso de IA de este usuario."
     }
   },
   "medicalSpecialty": {
@@ -833,7 +902,8 @@
     "resetTwoFactorModal": {
       "body": "¿Desactivar la verificación en dos pasos de {{username}}? Su aplicación de autenticación y sus códigos de respaldo dejarán de funcionar, y se cerrarán todas sus sesiones.",
       "hint": "Su contraseña no cambia. Puede iniciar sesión con ella y volver a activar la verificación en dos pasos en Configuración.",
-      "title": "Restablecer la verificación en dos pasos"
+      "title": "Restablecer la verificación en dos pasos",
+      "revokeMcp": "Revocar también sus tokens de acceso de IA (MCP)"
     },
     "roleFilter": {
       "all": "Todos los roles"
@@ -874,6 +944,7 @@
     },
     "userCount": "{{count}} usuarios",
     "userCount_one": "{{count}} usuario",
-    "userCount_other": "{{count}} usuarios"
+    "userCount_other": "{{count}} usuarios",
+    "mcpTokensRevoked": "Sus tokens de acceso de IA (MCP) se revocarán."
   }
 }

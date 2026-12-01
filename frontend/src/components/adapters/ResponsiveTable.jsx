@@ -757,6 +757,8 @@ export const ResponsiveTable = memo(
                             fieldKey}
                         </Text>
                         <Text
+                          // A paragraph cannot hold controls such as a checkbox
+                          component={allFieldsOnCards ? 'div' : undefined}
                           size={compactMode ? 'sm' : 'md'}
                           fw={isImportant ? 600 : 400}
                           ta="right"

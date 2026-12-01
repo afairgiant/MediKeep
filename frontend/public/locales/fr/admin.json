@@ -464,11 +464,11 @@
   "mcp": {
     "instance": {
       "description": "Lorsqu'il est désactivé, toute requête MCP est refusée. Les jetons et les paramètres des utilisateurs sont conservés et fonctionnent à nouveau lorsqu'il est réactivé.",
-      "label": "Autoriser MCP sur cette instance",
+      "label": "Autoriser l'accès IA (MCP) sur cette instance",
       "turnedOff": "MCP désactivé pour cette instance",
       "turnedOn": "MCP activé pour cette instance"
     },
-    "loadFailed": "Impossible de charger les paramètres MCP",
+    "loadFailed": "Impossible de charger les paramètres de l'accès IA (MCP)",
     "preview": "Aperçu",
     "subtitle": "Accès aux dossiers médicaux pour les agents d'IA, via le Model Context Protocol",
     "title": "Accès IA (MCP)",
@@ -477,6 +477,75 @@
       "description": "De 1 à {{limit}} jours. S'applique aussi aux jetons existants : l'abaisser peut en faire expirer certains immédiatement. Un jeton expiré ne peut pas être rétabli.",
       "save": "Enregistrer la durée",
       "saved": "Durée maximale des jetons enregistrée."
+    },
+    "users": {
+      "title": "Utilisateurs",
+      "search": "Rechercher par nom, identifiant ou e-mail",
+      "statusFilter": {
+        "label": "Filtrer par statut",
+        "all": "Tous les statuts",
+        "allowed": "Autorisé",
+        "not_allowed": "Non autorisé",
+        "with_tokens": "Avec des jetons actifs"
+      },
+      "badge": {
+        "notAllowed": "Non autorisé",
+        "off": "Autorisé, désactivé",
+        "on_one": "Activé, {{count}} jeton",
+        "on_other": "Activé, {{count}} jetons",
+        "offWithTokens_one": "Autorisé, désactivé, {{count}} jeton",
+        "offWithTokens_other": "Autorisé, désactivé, {{count}} jetons"
+      },
+      "selectPage": "Tout sélectionner sur cette page",
+      "selectUser": "Sélectionner {{username}}",
+      "allUsersMenu": "Tous les utilisateurs",
+      "actions": {
+        "allow": "Autoriser",
+        "disallow": "Interdire",
+        "revoke": "Révoquer les jetons"
+      },
+      "allActions": {
+        "allow": "Autoriser tous les utilisateurs",
+        "disallow": "Interdire tous les utilisateurs",
+        "revoke": "Révoquer tous les jetons"
+      },
+      "confirm": {
+        "allowAll": "Tous les utilisateurs existant actuellement pourront activer l'accès IA, y compris ceux que la recherche ou le filtre n'affiche pas. Les utilisateurs ajoutés ensuite ne sont pas autorisés au départ.",
+        "disallowAll": "Cela concerne tous les utilisateurs, y compris ceux que la recherche ou le filtre n'affiche pas. Leurs jetons sont révoqués et l'accès IA est désactivé. Ils reçoivent une notification si cet événement est activé.",
+        "revokeAll": "Tous les jetons de tous les utilisateurs sont révoqués, y compris ceux que la recherche ou le filtre n'affiche pas. Leurs agents perdent immédiatement l'accès. Ils reçoivent une notification si cet événement est activé.",
+        "disallow_one": "Interdire {{count}} utilisateur ? Ses jetons sont révoqués et son accès IA est désactivé. Une notification lui est envoyée si cet événement est activé.",
+        "disallow_other": "Interdire {{count}} utilisateurs ? Leurs jetons sont révoqués et leur accès IA est désactivé. Ils reçoivent une notification si cet événement est activé.",
+        "revoke_one": "Révoquer tous les jetons de {{count}} utilisateur ? Ses agents perdent immédiatement l'accès. Une notification lui est envoyée si cet événement est activé.",
+        "revoke_other": "Révoquer tous les jetons de {{count}} utilisateurs ? Leurs agents perdent immédiatement l'accès. Ils reçoivent une notification si cet événement est activé."
+      },
+      "empty": "Aucun utilisateur correspondant.",
+      "loadFailed": "Impossible de charger les utilisateurs.",
+      "selected_one": "{{count}} sélectionné",
+      "selected_other": "{{count}} sélectionnés"
+    },
+    "userSection": {
+      "allowedLabel": "Autorisé à utiliser l'accès IA",
+      "changedBy": "Dernière modification par {{admin}} le {{date}}",
+      "changedOn": "Dernière modification le {{date}}",
+      "disallowTitle": "Interdire l'accès IA ?",
+      "disallowBody": "Les jetons de {{username}} sont révoqués et l'accès IA est désactivé. Ses réglages d'accès sont conservés. Une notification lui est envoyée si cet événement est activé.",
+      "userSwitch": "Activé par l'utilisateur",
+      "on": "Oui",
+      "off": "Non",
+      "tokens": "Jetons actifs",
+      "noTokens": "Aucun",
+      "revoke": "Révoquer",
+      "revokeNamed": "Révoquer {{name}}",
+      "created": "Créé",
+      "expires": "Expire",
+      "lastUsed": "Dernière utilisation",
+      "neverUsed": "Jamais",
+      "client": "Client",
+      "clientUnknown": "Non communiqué",
+      "revokeTitle": "Révoquer le jeton ?",
+      "revokeBody": "L'agent qui utilise « {{name}} » perd immédiatement l'accès. {{username}} reçoit une notification si cet événement est activé.",
+      "revokeAllBody": "Tous les agents utilisant les jetons de {{username}} perdent immédiatement l'accès. Une notification lui est envoyée si cet événement est activé.",
+      "loadFailed": "Impossible de charger l'accès IA de cet utilisateur."
     }
   },
   "medicalSpecialty": {
@@ -833,7 +902,8 @@
     "resetTwoFactorModal": {
       "body": "Désactiver la double authentification pour {{username}} ? Son application d'authentification et ses codes de secours ne fonctionneront plus, et l'utilisateur sera déconnecté partout.",
       "hint": "Son mot de passe ne change pas. L'utilisateur peut se connecter avec et réactiver la double authentification dans les Paramètres.",
-      "title": "Réinitialiser la double authentification"
+      "title": "Réinitialiser la double authentification",
+      "revokeMcp": "Révoquer aussi ses jetons d'accès IA (MCP)"
     },
     "roleFilter": {
       "all": "Tous les rôles"
@@ -874,6 +944,7 @@
     },
     "userCount": "{{count}} utilisateurs",
     "userCount_one": "{{count}} utilisateur",
-    "userCount_other": "{{count}} utilisateurs"
+    "userCount_other": "{{count}} utilisateurs",
+    "mcpTokensRevoked": "Ses jetons d'accès IA (MCP) seront révoqués."
   }
 }

@@ -227,11 +227,11 @@
     },
     "mcp_access_reset": {
       "description": "When the server revokes your MCP tokens and resets your MCP access",
-      "name": "MCP Access Reset"
+      "name": "AI Access Reset (MCP)"
     },
     "mcp_access_revoked_by_admin": {
       "description": "When an administrator turns off your MCP access or revokes your MCP tokens",
-      "name": "MCP Access Revoked"
+      "name": "AI Access Revoked (MCP)"
     },
     "mcp_token_created": {
       "description": "When an MCP token is created for your account",
@@ -490,6 +490,18 @@
       "statusFailed": "Could not update the account status. Please try again.",
       "deleted": "{{username}} was deleted.",
       "deleteFailed": "Could not delete the user. Please try again."
+    },
+    "adminMcp": {
+      "failed": "Could not complete that. Please try again.",
+      "userAllowed": "{{username}} can now turn on AI access.",
+      "userDisallowed": "{{username}} can no longer use AI access.",
+      "tokenRevoked": "Token revoked.",
+      "userTokensRevoked": "All of {{username}}'s tokens were revoked.",
+      "bulk": {
+        "allow": "Allowed. Users: {{users}}.",
+        "disallow": "Disallowed. Users: {{users}}. Tokens revoked: {{tokens}}.",
+        "revoke": "Tokens revoked: {{tokens}}."
+      }
     }
   },
   "validation": {

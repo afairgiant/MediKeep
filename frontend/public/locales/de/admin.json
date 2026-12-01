@@ -464,11 +464,11 @@
   "mcp": {
     "instance": {
       "description": "Wenn ausgeschaltet, wird jede MCP-Anfrage abgelehnt. Tokens und Benutzereinstellungen bleiben erhalten und funktionieren wieder, sobald es wieder eingeschaltet wird.",
-      "label": "MCP auf dieser Instanz erlauben",
+      "label": "KI-Zugriff (MCP) auf dieser Instanz erlauben",
       "turnedOff": "MCP für diese Instanz ausgeschaltet",
       "turnedOn": "MCP für diese Instanz eingeschaltet"
     },
-    "loadFailed": "Die MCP-Einstellungen konnten nicht geladen werden",
+    "loadFailed": "Die Einstellungen für den KI-Zugriff (MCP) konnten nicht geladen werden",
     "preview": "Vorschau",
     "subtitle": "Zugriff auf medizinische Unterlagen für KI-Agenten über das Model Context Protocol",
     "title": "KI-Zugriff (MCP)",
@@ -477,6 +477,75 @@
       "description": "Von 1 bis {{limit}} Tagen. Gilt auch für bestehende Token: Eine Senkung kann einige sofort ablaufen lassen. Ein abgelaufenes Token kann nicht wiederhergestellt werden.",
       "save": "Gültigkeit speichern",
       "saved": "Längste Token-Gültigkeit gespeichert."
+    },
+    "users": {
+      "title": "Benutzer",
+      "search": "Nach Name, Benutzername oder E-Mail suchen",
+      "statusFilter": {
+        "label": "Nach Status filtern",
+        "all": "Jeder Status",
+        "allowed": "Erlaubt",
+        "not_allowed": "Nicht erlaubt",
+        "with_tokens": "Mit aktiven Token"
+      },
+      "badge": {
+        "notAllowed": "Nicht erlaubt",
+        "off": "Erlaubt, aus",
+        "on_one": "An, {{count}} Token",
+        "on_other": "An, {{count}} Token",
+        "offWithTokens_one": "Erlaubt, aus, {{count}} Token",
+        "offWithTokens_other": "Erlaubt, aus, {{count}} Token"
+      },
+      "selectPage": "Alle auf dieser Seite auswählen",
+      "selectUser": "{{username}} auswählen",
+      "allUsersMenu": "Alle Benutzer",
+      "actions": {
+        "allow": "Erlauben",
+        "disallow": "Verbieten",
+        "revoke": "Token widerrufen"
+      },
+      "allActions": {
+        "allow": "Alle Benutzer erlauben",
+        "disallow": "Allen Benutzern verbieten",
+        "revoke": "Alle Token widerrufen"
+      },
+      "confirm": {
+        "allowAll": "Alle derzeit vorhandenen Benutzer können dann den KI-Zugriff einschalten, auch diejenigen, die Suche oder Filter nicht anzeigen. Später angelegte Benutzer sind zunächst nicht erlaubt.",
+        "disallowAll": "Dies betrifft alle Benutzer, auch die, die Suche oder Filter nicht anzeigen. Ihre Token werden widerrufen und der KI-Zugriff wird ausgeschaltet. Benutzer werden benachrichtigt, wenn sie dieses Ereignis aktiviert haben.",
+        "revokeAll": "Dies widerruft alle Token aller Benutzer, auch derer, die Suche oder Filter nicht anzeigen. Ihre Agenten verlieren sofort den Zugriff. Benutzer werden benachrichtigt, wenn sie dieses Ereignis aktiviert haben.",
+        "disallow_one": "{{count}} Benutzer den KI-Zugriff verbieten? Die Token werden widerrufen und der KI-Zugriff wird ausgeschaltet. Eine Benachrichtigung folgt, wenn dieses Ereignis aktiviert ist.",
+        "disallow_other": "{{count}} Benutzern den KI-Zugriff verbieten? Ihre Token werden widerrufen und der KI-Zugriff wird ausgeschaltet. Sie werden benachrichtigt, wenn sie dieses Ereignis aktiviert haben.",
+        "revoke_one": "Alle Token von {{count}} Benutzer widerrufen? Die Agenten verlieren sofort den Zugriff. Eine Benachrichtigung folgt, wenn dieses Ereignis aktiviert ist.",
+        "revoke_other": "Alle Token von {{count}} Benutzern widerrufen? Ihre Agenten verlieren sofort den Zugriff. Sie werden benachrichtigt, wenn sie dieses Ereignis aktiviert haben."
+      },
+      "empty": "Keine passenden Benutzer.",
+      "loadFailed": "Die Benutzer konnten nicht geladen werden.",
+      "selected_one": "{{count}} ausgewählt",
+      "selected_other": "{{count}} ausgewählt"
+    },
+    "userSection": {
+      "allowedLabel": "Darf den KI-Zugriff nutzen",
+      "changedBy": "Zuletzt geändert von {{admin}} am {{date}}",
+      "changedOn": "Zuletzt geändert am {{date}}",
+      "disallowTitle": "KI-Zugriff verbieten?",
+      "disallowBody": "Die Token von {{username}} werden widerrufen und der KI-Zugriff wird ausgeschaltet. Die Zugriffseinstellungen bleiben erhalten. Eine Benachrichtigung folgt, wenn dieses Ereignis aktiviert ist.",
+      "userSwitch": "Vom Benutzer eingeschaltet",
+      "on": "Ja",
+      "off": "Nein",
+      "tokens": "Aktive Token",
+      "noTokens": "Keine",
+      "revoke": "Widerrufen",
+      "revokeNamed": "{{name}} widerrufen",
+      "created": "Erstellt",
+      "expires": "Läuft ab",
+      "lastUsed": "Zuletzt verwendet",
+      "neverUsed": "Nie",
+      "client": "Client",
+      "clientUnknown": "Nicht angegeben",
+      "revokeTitle": "Token widerrufen?",
+      "revokeBody": "Der Agent, der „{{name}}“ nutzt, verliert sofort den Zugriff. {{username}} wird benachrichtigt, wenn dieses Ereignis aktiviert ist.",
+      "revokeAllBody": "Alle Agenten, die Token von {{username}} nutzen, verlieren sofort den Zugriff. Eine Benachrichtigung folgt, wenn dieses Ereignis aktiviert ist.",
+      "loadFailed": "Der KI-Zugriff dieses Benutzers konnte nicht geladen werden."
     }
   },
   "medicalSpecialty": {
@@ -833,7 +902,8 @@
     "resetTwoFactorModal": {
       "body": "Zwei-Faktor-Authentifizierung für {{username}} deaktivieren? Authenticator und Backup-Codes funktionieren dann nicht mehr, und alle Sitzungen werden abgemeldet.",
       "hint": "Das Passwort bleibt unverändert. Die Anmeldung damit ist möglich, und Zwei-Faktor kann in den Einstellungen wieder aktiviert werden.",
-      "title": "Zwei-Faktor-Authentifizierung zurücksetzen"
+      "title": "Zwei-Faktor-Authentifizierung zurücksetzen",
+      "revokeMcp": "Auch die Token für den KI-Zugriff (MCP) widerrufen"
     },
     "roleFilter": {
       "all": "Alle Rollen"
@@ -874,6 +944,7 @@
     },
     "userCount": "{{count}} Benutzer",
     "userCount_one": "{{count}} Benutzer",
-    "userCount_other": "{{count}} Benutzer"
+    "userCount_other": "{{count}} Benutzer",
+    "mcpTokensRevoked": "Die Token für den KI-Zugriff (MCP) werden widerrufen."
   }
 }

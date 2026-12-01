@@ -344,13 +344,13 @@
       "title": "Accès des agents IA (MCP)",
       "switchLabel": "Autoriser les agents IA à utiliser mes dossiers",
       "switchDescription": "La désactivation bloque immédiatement tous les jetons.",
-      "instanceOff": "MCP est désactivé sur ce serveur. Un administrateur peut l'activer.",
-      "notAllowed": "Un administrateur n'a pas autorisé MCP pour votre compte."
+      "instanceOff": "L'accès IA (MCP) est désactivé sur ce serveur. Un administrateur peut l'activer.",
+      "notAllowed": "Un administrateur n'a pas autorisé l'accès IA (MCP) pour votre compte."
     },
     "notice": {
-      "admin_disallowed": "Un administrateur a désactivé MCP pour votre compte le {{date}}. Vos jetons ont été révoqués.",
+      "admin_disallowed": "Un administrateur a désactivé l'accès IA (MCP) pour votre compte le {{date}}. Vos jetons MCP ont été révoqués.",
       "admin_revoked": "Un administrateur a révoqué vos jetons MCP le {{date}}.",
-      "feature_disabled": "MCP a été désactivé sur ce serveur le {{date}} : vos jetons ont été révoqués et votre accès réinitialisé.",
+      "feature_disabled": "L'accès IA (MCP) a été désactivé sur ce serveur le {{date}} : vos jetons MCP ont été révoqués et votre accès réinitialisé.",
       "restore": "Ce serveur a été restauré à partir d'une sauvegarde le {{date}} : vos jetons ont été révoqués et votre accès réinitialisé."
     },
     "matrix": {
@@ -377,7 +377,7 @@
       "empty": "Vous n'avez aucun jeton actif.",
       "create": "Créer un jeton",
       "needsInstance": "Des jetons pourront être créés quand MCP sera activé sur ce serveur.",
-      "needsAllowed": "Des jetons pourront être créés quand un administrateur vous autorisera MCP.",
+      "needsAllowed": "Des jetons MCP pourront être créés quand un administrateur vous autorisera l'accès IA (MCP).",
       "needsEnabled": "Activez ci-dessus l'accès des agents IA pour créer des jetons.",
       "needsAccess": "Choisissez d'abord ce à quoi les agents peuvent accéder.",
       "access": "Accès : {{summary}}",
@@ -424,8 +424,8 @@
       "done": "Terminé"
     },
     "errors": {
-      "mcp_instance_off": "MCP est désactivé sur ce serveur.",
-      "mcp_not_allowed": "Un administrateur n'a pas autorisé MCP pour votre compte.",
+      "mcp_instance_off": "L'accès IA (MCP) est désactivé sur ce serveur.",
+      "mcp_not_allowed": "Un administrateur n'a pas autorisé l'accès IA (MCP) pour votre compte.",
       "mcp_off": "Activez l'accès des agents IA avant de créer un jeton.",
       "invalid_scopes": "Ce niveau d'accès n'est pas disponible.",
       "no_access": "Un jeton doit avoir accès à au moins un type de dossier.",

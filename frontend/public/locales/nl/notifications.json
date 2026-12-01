@@ -227,11 +227,11 @@
     },
     "mcp_access_reset": {
       "description": "Wanneer de server uw MCP-tokens intrekt en uw MCP-toegang reset",
-      "name": "MCP-toegang gereset"
+      "name": "AI-toegang gereset (MCP)"
     },
     "mcp_access_revoked_by_admin": {
       "description": "Wanneer een beheerder uw MCP-toegang uitschakelt of uw MCP-tokens intrekt",
-      "name": "MCP-toegang ingetrokken"
+      "name": "AI-toegang ingetrokken (MCP)"
     },
     "mcp_token_created": {
       "description": "Wanneer er een MCP-token voor uw account wordt aangemaakt",
@@ -490,6 +490,18 @@
       "statusFailed": "De accountstatus kon niet worden bijgewerkt. Probeer het opnieuw.",
       "deleted": "{{username}} is verwijderd.",
       "deleteFailed": "De gebruiker kon niet worden verwijderd. Probeer het opnieuw."
+    },
+    "adminMcp": {
+      "failed": "Dat is niet gelukt. Probeer het opnieuw.",
+      "userAllowed": "{{username}} kan nu AI-toegang aanzetten.",
+      "userDisallowed": "{{username}} kan AI-toegang niet meer gebruiken.",
+      "tokenRevoked": "Token ingetrokken.",
+      "userTokensRevoked": "Alle tokens van {{username}} zijn ingetrokken.",
+      "bulk": {
+        "allow": "Toegestaan. Gebruikers: {{users}}.",
+        "disallow": "Niet toegestaan. Gebruikers: {{users}}. Ingetrokken tokens: {{tokens}}.",
+        "revoke": "Ingetrokken tokens: {{tokens}}."
+      }
     }
   },
   "validation": {

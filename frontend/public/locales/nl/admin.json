@@ -464,11 +464,11 @@
   "mcp": {
     "instance": {
       "description": "Wanneer uitgeschakeld, wordt elk MCP-verzoek geweigerd. Tokens en gebruikersinstellingen blijven bewaard en werken weer zodra het opnieuw wordt ingeschakeld.",
-      "label": "MCP toestaan op deze installatie",
+      "label": "AI-toegang (MCP) toestaan op deze installatie",
       "turnedOff": "MCP uitgeschakeld voor deze installatie",
       "turnedOn": "MCP ingeschakeld voor deze installatie"
     },
-    "loadFailed": "De MCP-instellingen konden niet worden geladen",
+    "loadFailed": "De instellingen voor AI-toegang (MCP) konden niet worden geladen",
     "preview": "Voorbeeldversie",
     "subtitle": "Toegang tot medische dossiers voor AI-agents, via het Model Context Protocol",
     "title": "AI-toegang (MCP)",
@@ -477,6 +477,75 @@
       "description": "Van 1 tot {{limit}} dagen. Dit geldt ook voor bestaande tokens, dus bij verlagen kunnen sommige meteen verlopen. Een verlopen token kan niet worden hersteld.",
       "save": "Geldigheid opslaan",
       "saved": "Langste geldigheid van tokens opgeslagen."
+    },
+    "users": {
+      "title": "Gebruikers",
+      "search": "Zoeken op naam, gebruikersnaam of e-mail",
+      "statusFilter": {
+        "label": "Filteren op status",
+        "all": "Elke status",
+        "allowed": "Toegestaan",
+        "not_allowed": "Niet toegestaan",
+        "with_tokens": "Met actieve tokens"
+      },
+      "badge": {
+        "notAllowed": "Niet toegestaan",
+        "off": "Toegestaan, uit",
+        "on_one": "Aan, {{count}} token",
+        "on_other": "Aan, {{count}} tokens",
+        "offWithTokens_one": "Toegestaan, uit, {{count}} token",
+        "offWithTokens_other": "Toegestaan, uit, {{count}} tokens"
+      },
+      "selectPage": "Alles op deze pagina selecteren",
+      "selectUser": "{{username}} selecteren",
+      "allUsersMenu": "Alle gebruikers",
+      "actions": {
+        "allow": "Toestaan",
+        "disallow": "Niet toestaan",
+        "revoke": "Tokens intrekken"
+      },
+      "allActions": {
+        "allow": "Alle gebruikers toestaan",
+        "disallow": "Niemand toestaan",
+        "revoke": "Alle tokens intrekken"
+      },
+      "confirm": {
+        "allowAll": "Elke gebruiker die nu bestaat kan dan AI-toegang aanzetten, ook gebruikers die uw zoekopdracht of filter niet toont. Later toegevoegde gebruikers zijn eerst niet toegestaan.",
+        "disallowAll": "Dit geldt voor alle gebruikers, ook die uw zoekopdracht of filter niet toont. Hun tokens worden ingetrokken en AI-toegang wordt uitgeschakeld. Gebruikers krijgen een melding als ze die gebeurtenis hebben aangezet.",
+        "revokeAll": "Alle tokens van alle gebruikers worden ingetrokken, ook van gebruikers die uw zoekopdracht of filter niet toont. Hun agents verliezen direct de toegang. Gebruikers krijgen een melding als ze die gebeurtenis hebben aangezet.",
+        "disallow_one": "{{count}} gebruiker niet toestaan? De tokens worden ingetrokken en AI-toegang wordt uitgeschakeld. Er volgt een melding als die gebeurtenis aanstaat.",
+        "disallow_other": "{{count}} gebruikers niet toestaan? Hun tokens worden ingetrokken en AI-toegang wordt uitgeschakeld. Ze krijgen een melding als die gebeurtenis aanstaat.",
+        "revoke_one": "Alle tokens van {{count}} gebruiker intrekken? De agents verliezen direct de toegang. Er volgt een melding als die gebeurtenis aanstaat.",
+        "revoke_other": "Alle tokens van {{count}} gebruikers intrekken? Hun agents verliezen direct de toegang. Ze krijgen een melding als die gebeurtenis aanstaat."
+      },
+      "empty": "Geen overeenkomende gebruikers.",
+      "loadFailed": "De gebruikers konden niet worden geladen.",
+      "selected_one": "{{count}} geselecteerd",
+      "selected_other": "{{count}} geselecteerd"
+    },
+    "userSection": {
+      "allowedLabel": "Mag AI-toegang gebruiken",
+      "changedBy": "Laatst gewijzigd door {{admin}} op {{date}}",
+      "changedOn": "Laatst gewijzigd op {{date}}",
+      "disallowTitle": "AI-toegang niet toestaan?",
+      "disallowBody": "De tokens van {{username}} worden ingetrokken en AI-toegang wordt uitgeschakeld. De toegangsinstellingen blijven bewaard. Er volgt een melding als die gebeurtenis aanstaat.",
+      "userSwitch": "Door de gebruiker aangezet",
+      "on": "Ja",
+      "off": "Nee",
+      "tokens": "Actieve tokens",
+      "noTokens": "Geen",
+      "revoke": "Intrekken",
+      "revokeNamed": "{{name}} intrekken",
+      "created": "Aangemaakt",
+      "expires": "Verloopt",
+      "lastUsed": "Laatst gebruikt",
+      "neverUsed": "Nooit",
+      "client": "Client",
+      "clientUnknown": "Niet opgegeven",
+      "revokeTitle": "Token intrekken?",
+      "revokeBody": "De agent die „{{name}}” gebruikt, verliest direct de toegang. {{username}} krijgt een melding als die gebeurtenis aanstaat.",
+      "revokeAllBody": "Alle agents die tokens van {{username}} gebruiken, verliezen direct de toegang. Er volgt een melding als die gebeurtenis aanstaat.",
+      "loadFailed": "De AI-toegang van deze gebruiker kon niet worden geladen."
     }
   },
   "medicalSpecialty": {
@@ -833,7 +902,8 @@
     "resetTwoFactorModal": {
       "body": "Tweestapsverificatie uitzetten voor {{username}}? De authenticator-app en back-upcodes werken dan niet meer, en de gebruiker wordt overal afgemeld.",
       "hint": "Het wachtwoord verandert niet. De gebruiker kan zich ermee aanmelden en tweestapsverificatie opnieuw aanzetten in Instellingen.",
-      "title": "Tweestapsverificatie herstellen"
+      "title": "Tweestapsverificatie herstellen",
+      "revokeMcp": "Ook de tokens voor AI-toegang (MCP) intrekken"
     },
     "roleFilter": {
       "all": "Alle rollen"
@@ -874,6 +944,7 @@
     },
     "userCount": "{{count}} gebruikers",
     "userCount_one": "{{count}} gebruiker",
-    "userCount_other": "{{count}} gebruikers"
+    "userCount_other": "{{count}} gebruikers",
+    "mcpTokensRevoked": "De tokens voor AI-toegang (MCP) worden ingetrokken."
   }
 }

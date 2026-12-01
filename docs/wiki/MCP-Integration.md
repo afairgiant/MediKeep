@@ -15,7 +15,7 @@ Anything an agent reads is sent to that AI app's provider and handled under **th
 ## Who has to turn it on
 
 1. **The server operator** enables the preview with `FEATURE_MCP_ENABLED=true`.
-2. **An administrator** turns MCP on for the server at **Admin > Tools > AI access (MCP)**, and allows your account. During the preview, accounts are allowed through the [API](../developer-guide/02-api-reference.md#1511-mcp-preview); the admin screen for it is coming.
+2. **An administrator** turns MCP on for the server at **Admin > Tools > AI access (MCP)**, and allows your account, there or from the **Security** tab of your account in User Management. See the [Admin Guide](Admin-Guide.md#ai-access-mcp).
 3. **You** turn it on for yourself at **Settings > AI access (MCP)**.
 
 The administrator also sets the **longest token lifetime** on that page: 365 days to start with, and up to 25 years. It applies to existing tokens too, so a token can expire sooner than the date it was created with. An expired token never works again: create a new one.

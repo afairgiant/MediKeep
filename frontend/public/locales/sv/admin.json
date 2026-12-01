@@ -464,11 +464,11 @@
   "mcp": {
     "instance": {
       "description": "När den är avstängd avvisas alla MCP-förfrågningar. Token och användarinställningar behålls och fungerar igen när den slås på igen.",
-      "label": "Tillåt MCP på den här instansen",
+      "label": "Tillåt AI-åtkomst (MCP) på den här instansen",
       "turnedOff": "MCP inaktiverat för den här instansen",
       "turnedOn": "MCP aktiverat för den här instansen"
     },
-    "loadFailed": "Det gick inte att läsa in MCP-inställningarna",
+    "loadFailed": "Det gick inte att läsa in inställningarna för AI-åtkomst (MCP)",
     "preview": "Förhandsversion",
     "subtitle": "Åtkomst till journaler för AI-agenter via Model Context Protocol",
     "title": "AI-åtkomst (MCP)",
@@ -477,6 +477,75 @@
       "description": "Från 1 till {{limit}} dagar. Gäller även befintliga tokens, så en sänkning kan få vissa att gå ut direkt. En utgången token kan inte återställas.",
       "save": "Spara giltighetstid",
       "saved": "Längsta giltighetstid för tokens sparad."
+    },
+    "users": {
+      "title": "Användare",
+      "search": "Sök på namn, användarnamn eller e-post",
+      "statusFilter": {
+        "label": "Filtrera på status",
+        "all": "Alla statusar",
+        "allowed": "Tillåten",
+        "not_allowed": "Inte tillåten",
+        "with_tokens": "Med aktiva tokens"
+      },
+      "badge": {
+        "notAllowed": "Inte tillåten",
+        "off": "Tillåten, av",
+        "on_one": "På, {{count}} token",
+        "on_other": "På, {{count}} tokens",
+        "offWithTokens_one": "Tillåten, av, {{count}} token",
+        "offWithTokens_other": "Tillåten, av, {{count}} tokens"
+      },
+      "selectPage": "Välj alla på den här sidan",
+      "selectUser": "Välj {{username}}",
+      "allUsersMenu": "Alla användare",
+      "actions": {
+        "allow": "Tillåt",
+        "disallow": "Tillåt inte",
+        "revoke": "Återkalla tokens"
+      },
+      "allActions": {
+        "allow": "Tillåt alla användare",
+        "disallow": "Tillåt ingen användare",
+        "revoke": "Återkalla alla tokens"
+      },
+      "confirm": {
+        "allowAll": "Alla användare som finns nu kan då slå på AI-åtkomst, även de som sökningen eller filtret inte visar. Användare som läggs till senare är till att börja med inte tillåtna.",
+        "disallowAll": "Det gäller alla användare, även de som sökningen eller filtret inte visar. Deras tokens återkallas och AI-åtkomsten stängs av. Användare får en avisering om de har den händelsen påslagen.",
+        "revokeAll": "Alla tokens för alla användare återkallas, även för dem som sökningen eller filtret inte visar. Deras agenter förlorar åtkomsten direkt. Användare får en avisering om de har den händelsen påslagen.",
+        "disallow_one": "Tillåt inte {{count}} användare? Användarens tokens återkallas och AI-åtkomsten stängs av. En avisering skickas om händelsen är påslagen.",
+        "disallow_other": "Tillåt inte {{count}} användare? Deras tokens återkallas och AI-åtkomsten stängs av. De får en avisering om händelsen är påslagen.",
+        "revoke_one": "Återkalla alla tokens för {{count}} användare? Agenterna förlorar åtkomsten direkt. En avisering skickas om händelsen är påslagen.",
+        "revoke_other": "Återkalla alla tokens för {{count}} användare? Deras agenter förlorar åtkomsten direkt. De får en avisering om händelsen är påslagen."
+      },
+      "empty": "Inga användare matchar.",
+      "loadFailed": "Det gick inte att läsa in användarna.",
+      "selected_one": "{{count}} vald",
+      "selected_other": "{{count}} valda"
+    },
+    "userSection": {
+      "allowedLabel": "Får använda AI-åtkomst",
+      "changedBy": "Senast ändrad av {{admin}} {{date}}",
+      "changedOn": "Senast ändrad {{date}}",
+      "disallowTitle": "Tillåt inte AI-åtkomst?",
+      "disallowBody": "Tokens för {{username}} återkallas och AI-åtkomsten stängs av. Åtkomstinställningarna sparas. En avisering skickas om händelsen är påslagen.",
+      "userSwitch": "Påslagen av användaren",
+      "on": "Ja",
+      "off": "Nej",
+      "tokens": "Aktiva tokens",
+      "noTokens": "Inga",
+      "revoke": "Återkalla",
+      "revokeNamed": "Återkalla {{name}}",
+      "created": "Skapad",
+      "expires": "Går ut",
+      "lastUsed": "Senast använd",
+      "neverUsed": "Aldrig",
+      "client": "Klient",
+      "clientUnknown": "Inte angiven",
+      "revokeTitle": "Återkalla token?",
+      "revokeBody": "Agenten som använder ”{{name}}” förlorar åtkomsten direkt. {{username}} får en avisering om händelsen är påslagen.",
+      "revokeAllBody": "Alla agenter som använder tokens för {{username}} förlorar åtkomsten direkt. En avisering skickas om händelsen är påslagen.",
+      "loadFailed": "Det gick inte att läsa in användarens AI-åtkomst."
     }
   },
   "medicalSpecialty": {
@@ -833,7 +902,8 @@
     "resetTwoFactorModal": {
       "body": "Stänga av tvåstegsverifiering för {{username}}? Autentiseringsappen och reservkoderna slutar fungera, och användaren loggas ut överallt.",
       "hint": "Lösenordet ändras inte. Användaren kan logga in med det och slå på tvåstegsverifiering igen i Inställningar.",
-      "title": "Återställ tvåstegsverifiering"
+      "title": "Återställ tvåstegsverifiering",
+      "revokeMcp": "Återkalla även tokens för AI-åtkomst (MCP)"
     },
     "roleFilter": {
       "all": "Alla roller"
@@ -874,6 +944,7 @@
     },
     "userCount": "{{count}} användare",
     "userCount_one": "{{count}} användare",
-    "userCount_other": "{{count}} användare"
+    "userCount_other": "{{count}} användare",
+    "mcpTokensRevoked": "Användarens tokens för AI-åtkomst (MCP) återkallas."
   }
 }

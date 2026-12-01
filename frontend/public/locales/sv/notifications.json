@@ -227,11 +227,11 @@
     },
     "mcp_access_reset": {
       "description": "När servern återkallar dina MCP-tokens och återställer din MCP-åtkomst",
-      "name": "MCP-åtkomst återställd"
+      "name": "AI-åtkomst återställd (MCP)"
     },
     "mcp_access_revoked_by_admin": {
       "description": "När en administratör stänger av din MCP-åtkomst eller återkallar dina MCP-tokens",
-      "name": "MCP-åtkomst återkallad"
+      "name": "AI-åtkomst återkallad (MCP)"
     },
     "mcp_token_created": {
       "description": "När en MCP-token skapas för ditt konto",
@@ -490,6 +490,18 @@
       "statusFailed": "Det gick inte att uppdatera kontots status. Försök igen.",
       "deleted": "{{username}} har raderats.",
       "deleteFailed": "Det gick inte att radera användaren. Försök igen."
+    },
+    "adminMcp": {
+      "failed": "Det gick inte. Försök igen.",
+      "userAllowed": "{{username}} kan nu slå på AI-åtkomst.",
+      "userDisallowed": "{{username}} kan inte längre använda AI-åtkomst.",
+      "tokenRevoked": "Token återkallad.",
+      "userTokensRevoked": "Alla tokens för {{username}} har återkallats.",
+      "bulk": {
+        "allow": "Tillåtet. Användare: {{users}}.",
+        "disallow": "Inte tillåtet. Användare: {{users}}. Återkallade tokens: {{tokens}}.",
+        "revoke": "Återkallade tokens: {{tokens}}."
+      }
     }
   },
   "validation": {

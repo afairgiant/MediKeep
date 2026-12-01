@@ -344,13 +344,13 @@
       "title": "Toegang voor AI-agents (MCP)",
       "switchLabel": "AI-agents mijn gegevens laten gebruiken",
       "switchDescription": "Uitschakelen blokkeert direct alle tokens.",
-      "instanceOff": "MCP is uitgeschakeld op deze server. Een beheerder kan het inschakelen.",
-      "notAllowed": "Een beheerder heeft MCP niet toegestaan voor uw account."
+      "instanceOff": "AI-toegang (MCP) is uitgeschakeld op deze server. Een beheerder kan het inschakelen.",
+      "notAllowed": "Een beheerder heeft AI-toegang (MCP) niet toegestaan voor uw account."
     },
     "notice": {
-      "admin_disallowed": "Een beheerder heeft MCP voor uw account uitgeschakeld op {{date}}. Uw tokens zijn ingetrokken.",
+      "admin_disallowed": "Een beheerder heeft AI-toegang (MCP) voor uw account uitgeschakeld op {{date}}. Uw MCP-tokens zijn ingetrokken.",
       "admin_revoked": "Een beheerder heeft uw MCP-tokens ingetrokken op {{date}}.",
-      "feature_disabled": "MCP is op {{date}} uitgeschakeld op deze server; uw tokens zijn ingetrokken en uw toegang is gereset.",
+      "feature_disabled": "AI-toegang (MCP) is op {{date}} uitgeschakeld op deze server; uw MCP-tokens zijn ingetrokken en uw toegang is gereset.",
       "restore": "Deze server is op {{date}} hersteld vanuit een back-up; uw tokens zijn ingetrokken en uw toegang is gereset."
     },
     "matrix": {
@@ -377,7 +377,7 @@
       "empty": "U hebt geen actieve tokens.",
       "create": "Token maken",
       "needsInstance": "Tokens kunnen worden gemaakt zodra MCP op deze server aanstaat.",
-      "needsAllowed": "Tokens kunnen worden gemaakt zodra een beheerder MCP voor u toestaat.",
+      "needsAllowed": "MCP-tokens kunnen worden gemaakt zodra een beheerder AI-toegang (MCP) voor u toestaat.",
       "needsEnabled": "Schakel hierboven de toegang voor AI-agents in om tokens te maken.",
       "needsAccess": "Kies eerst waar agents bij kunnen.",
       "access": "Toegang: {{summary}}",
@@ -424,8 +424,8 @@
       "done": "Klaar"
     },
     "errors": {
-      "mcp_instance_off": "MCP is uitgeschakeld op deze server.",
-      "mcp_not_allowed": "Een beheerder heeft MCP niet toegestaan voor uw account.",
+      "mcp_instance_off": "AI-toegang (MCP) is uitgeschakeld op deze server.",
+      "mcp_not_allowed": "Een beheerder heeft AI-toegang (MCP) niet toegestaan voor uw account.",
       "mcp_off": "Schakel de toegang voor AI-agents in voordat u een token maakt.",
       "invalid_scopes": "Dat toegangsniveau is niet beschikbaar.",
       "no_access": "Een token heeft toegang tot minstens één soort gegevens nodig.",

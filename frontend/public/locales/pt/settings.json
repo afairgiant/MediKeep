@@ -344,13 +344,13 @@
       "title": "Acesso de agentes de IA (MCP)",
       "switchLabel": "Permitir que agentes de IA usem os meus registos",
       "switchDescription": "Desligar bloqueia imediatamente todos os tokens.",
-      "instanceOff": "O MCP está desligado neste servidor. Um administrador pode ligá-lo.",
-      "notAllowed": "Um administrador não permitiu o MCP na sua conta."
+      "instanceOff": "O acesso de IA (MCP) está desligado neste servidor. Um administrador pode ligá-lo.",
+      "notAllowed": "Um administrador não permitiu o acesso de IA (MCP) na sua conta."
     },
     "notice": {
-      "admin_disallowed": "Um administrador desligou o MCP na sua conta em {{date}}. Os seus tokens foram revogados.",
+      "admin_disallowed": "Um administrador desligou o acesso de IA (MCP) na sua conta em {{date}}. Os seus tokens MCP foram revogados.",
       "admin_revoked": "Um administrador revogou os seus tokens MCP em {{date}}.",
-      "feature_disabled": "O MCP foi desligado neste servidor em {{date}}, por isso os seus tokens foram revogados e o acesso reposto.",
+      "feature_disabled": "O acesso de IA (MCP) foi desligado neste servidor em {{date}}, por isso os seus tokens MCP foram revogados e o acesso reposto.",
       "restore": "Este servidor foi restaurado de uma cópia de segurança em {{date}}, por isso os seus tokens foram revogados e o acesso reposto."
     },
     "matrix": {
@@ -377,7 +377,7 @@
       "empty": "Não tem tokens ativos.",
       "create": "Criar token",
       "needsInstance": "Os tokens podem ser criados quando o MCP estiver ligado neste servidor.",
-      "needsAllowed": "Os tokens podem ser criados quando um administrador lhe permitir o MCP.",
+      "needsAllowed": "Os tokens MCP podem ser criados quando um administrador lhe permitir o acesso de IA (MCP).",
       "needsEnabled": "Ligue o acesso de agentes de IA acima para criar tokens.",
       "needsAccess": "Escolha primeiro a que os agentes podem aceder.",
       "access": "Acesso: {{summary}}",
@@ -424,8 +424,8 @@
       "done": "Concluído"
     },
     "errors": {
-      "mcp_instance_off": "O MCP está desligado neste servidor.",
-      "mcp_not_allowed": "Um administrador não permitiu o MCP na sua conta.",
+      "mcp_instance_off": "O acesso de IA (MCP) está desligado neste servidor.",
+      "mcp_not_allowed": "Um administrador não permitiu o acesso de IA (MCP) na sua conta.",
       "mcp_off": "Ligue o acesso de agentes de IA antes de criar um token.",
       "invalid_scopes": "Esse nível de acesso não está disponível.",
       "no_access": "Um token precisa de acesso a pelo menos um tipo de registo.",

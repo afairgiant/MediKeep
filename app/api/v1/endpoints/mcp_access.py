@@ -177,7 +177,11 @@ def set_mcp_enabled(
         current_user,
         action=ActionType.UPDATED,
         event="mcp_user_enabled" if body.enabled else "mcp_user_disabled",
-        message="MCP turned on" if body.enabled else "MCP turned off",
+        message=(
+            "AI access (MCP) turned on"
+            if body.enabled
+            else "AI access (MCP) turned off"
+        ),
     )
     return _status(db, current_user)
 
@@ -221,7 +225,7 @@ def set_mcp_access(
         current_user,
         action=ActionType.UPDATED,
         event="mcp_access_widened" if widening else "mcp_access_changed",
-        message="MCP access settings changed",
+        message="AI access (MCP) settings changed",
     )
     return _status(db, current_user)
 

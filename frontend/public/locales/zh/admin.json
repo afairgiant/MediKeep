@@ -464,11 +464,11 @@
   "mcp": {
     "instance": {
       "description": "关闭后，所有 MCP 请求都会被拒绝。令牌和用户设置会保留，重新开启后即可再次使用。",
-      "label": "允许在此实例上使用 MCP",
+      "label": "允许在此实例上使用 AI 访问 (MCP)",
       "turnedOff": "已为此实例关闭 MCP",
       "turnedOn": "已为此实例开启 MCP"
     },
-    "loadFailed": "无法加载 MCP 设置",
+    "loadFailed": "无法加载 AI 访问 (MCP) 设置",
     "preview": "预览",
     "subtitle": "通过模型上下文协议 (MCP) 为 AI 代理提供医疗记录访问",
     "title": "AI 访问 (MCP)",
@@ -477,6 +477,75 @@
       "description": "1 到 {{limit}} 天。此设置也适用于现有令牌，因此调低上限可能会使部分令牌立即过期。已过期的令牌无法恢复。",
       "save": "保存有效期",
       "saved": "令牌最长有效期已保存。"
+    },
+    "users": {
+      "title": "用户",
+      "search": "按姓名、用户名或邮箱搜索",
+      "statusFilter": {
+        "label": "按状态筛选",
+        "all": "任何状态",
+        "allowed": "已允许",
+        "not_allowed": "未允许",
+        "with_tokens": "有有效令牌"
+      },
+      "badge": {
+        "notAllowed": "未允许",
+        "off": "已允许，未开启",
+        "on_one": "已开启，{{count}} 个令牌",
+        "on_other": "已开启，{{count}} 个令牌",
+        "offWithTokens_one": "已允许，未开启，{{count}} 个令牌",
+        "offWithTokens_other": "已允许，未开启，{{count}} 个令牌"
+      },
+      "selectPage": "选择本页全部",
+      "selectUser": "选择 {{username}}",
+      "allUsersMenu": "所有用户",
+      "actions": {
+        "allow": "允许",
+        "disallow": "禁止",
+        "revoke": "撤销令牌"
+      },
+      "allActions": {
+        "allow": "允许所有用户",
+        "disallow": "禁止所有用户",
+        "revoke": "撤销所有令牌"
+      },
+      "confirm": {
+        "allowAll": "现有的所有用户都将可以开启 AI 访问，包括搜索或筛选未显示的用户。之后添加的用户默认未允许。",
+        "disallowAll": "此操作适用于所有用户，包括搜索或筛选未显示的用户。他们的令牌将被撤销，AI 访问将关闭。已开启该事件通知的用户会收到通知。",
+        "revokeAll": "将撤销所有用户的所有令牌，包括搜索或筛选未显示的用户。他们的代理会立即失去访问权限。已开启该事件通知的用户会收到通知。",
+        "disallow_one": "禁止 {{count}} 个用户？其令牌将被撤销，AI 访问将关闭。已开启该事件通知的用户会收到通知。",
+        "disallow_other": "禁止 {{count}} 个用户？其令牌将被撤销，AI 访问将关闭。已开启该事件通知的用户会收到通知。",
+        "revoke_one": "撤销 {{count}} 个用户的所有令牌？其代理会立即失去访问权限。已开启该事件通知的用户会收到通知。",
+        "revoke_other": "撤销 {{count}} 个用户的所有令牌？其代理会立即失去访问权限。已开启该事件通知的用户会收到通知。"
+      },
+      "empty": "没有匹配的用户。",
+      "loadFailed": "无法加载用户。",
+      "selected_one": "已选择 {{count}} 个",
+      "selected_other": "已选择 {{count}} 个"
+    },
+    "userSection": {
+      "allowedLabel": "允许使用 AI 访问",
+      "changedBy": "最后由 {{admin}} 于 {{date}} 更改",
+      "changedOn": "最后更改于 {{date}}",
+      "disallowTitle": "禁止 AI 访问？",
+      "disallowBody": "{{username}} 的令牌将被撤销，AI 访问将关闭。访问设置会保留。如已开启该事件通知，将收到通知。",
+      "userSwitch": "用户是否已开启",
+      "on": "是",
+      "off": "否",
+      "tokens": "有效令牌",
+      "noTokens": "无",
+      "revoke": "撤销",
+      "revokeNamed": "撤销 {{name}}",
+      "created": "创建时间",
+      "expires": "到期时间",
+      "lastUsed": "上次使用",
+      "neverUsed": "从未",
+      "client": "客户端",
+      "clientUnknown": "未报告",
+      "revokeTitle": "撤销令牌？",
+      "revokeBody": "使用“{{name}}”的代理会立即失去访问权限。如已开启该事件通知，{{username}} 将收到通知。",
+      "revokeAllBody": "使用 {{username}} 令牌的所有代理会立即失去访问权限。如已开启该事件通知，将收到通知。",
+      "loadFailed": "无法加载该用户的 AI 访问信息。"
     }
   },
   "medicalSpecialty": {
@@ -833,7 +902,8 @@
     "resetTwoFactorModal": {
       "body": "要为 {{username}} 关闭两步验证吗？其身份验证器和备用码将失效，并会在所有设备上退出登录。",
       "hint": "密码不会更改。该用户可以用密码登录，并在设置中重新开启两步验证。",
-      "title": "重置两步验证"
+      "title": "重置两步验证",
+      "revokeMcp": "同时撤销其 AI 访问 (MCP) 令牌"
     },
     "roleFilter": {
       "all": "所有角色"
@@ -874,6 +944,7 @@
     },
     "userCount": "{{count}}个用户",
     "userCount_one": "{{count}}个用户",
-    "userCount_other": "{{count}}个用户"
+    "userCount_other": "{{count}}个用户",
+    "mcpTokensRevoked": "该用户的 AI 访问 (MCP) 令牌将被撤销。"
   }
 }

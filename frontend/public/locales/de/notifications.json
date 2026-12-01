@@ -227,11 +227,11 @@
     },
     "mcp_access_reset": {
       "description": "Wenn der Server Ihre MCP-Token widerruft und Ihren MCP-Zugriff zurücksetzt",
-      "name": "MCP-Zugriff zurückgesetzt"
+      "name": "KI-Zugriff zurückgesetzt (MCP)"
     },
     "mcp_access_revoked_by_admin": {
       "description": "Wenn ein Administrator Ihren MCP-Zugriff deaktiviert oder Ihre MCP-Token widerruft",
-      "name": "MCP-Zugriff entzogen"
+      "name": "KI-Zugriff entzogen (MCP)"
     },
     "mcp_token_created": {
       "description": "Wenn ein MCP-Token für Ihr Konto erstellt wird",
@@ -490,6 +490,18 @@
       "statusFailed": "Der Kontostatus konnte nicht geändert werden. Bitte erneut versuchen.",
       "deleted": "{{username}} wurde gelöscht.",
       "deleteFailed": "Der Benutzer konnte nicht gelöscht werden. Bitte erneut versuchen."
+    },
+    "adminMcp": {
+      "failed": "Das hat nicht geklappt. Bitte erneut versuchen.",
+      "userAllowed": "{{username}} kann jetzt den KI-Zugriff einschalten.",
+      "userDisallowed": "{{username}} kann den KI-Zugriff nicht mehr nutzen.",
+      "tokenRevoked": "Token widerrufen.",
+      "userTokensRevoked": "Alle Token von {{username}} wurden widerrufen.",
+      "bulk": {
+        "allow": "Erlaubt. Benutzer: {{users}}.",
+        "disallow": "Verboten. Benutzer: {{users}}. Widerrufene Token: {{tokens}}.",
+        "revoke": "Widerrufene Token: {{tokens}}."
+      }
     }
   },
   "validation": {

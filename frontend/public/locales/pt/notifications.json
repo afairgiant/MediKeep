@@ -227,11 +227,11 @@
     },
     "mcp_access_reset": {
       "description": "Quando o servidor revoga os seus tokens MCP e redefine o seu acesso MCP",
-      "name": "Acesso MCP redefinido"
+      "name": "Acesso de IA redefinido (MCP)"
     },
     "mcp_access_revoked_by_admin": {
       "description": "Quando um administrador desativa o seu acesso MCP ou revoga os seus tokens MCP",
-      "name": "Acesso MCP revogado"
+      "name": "Acesso de IA revogado (MCP)"
     },
     "mcp_token_created": {
       "description": "Quando um token MCP é criado para a sua conta",
@@ -490,6 +490,18 @@
       "statusFailed": "Não foi possível atualizar o estado da conta. Tente novamente.",
       "deleted": "{{username}} foi excluído.",
       "deleteFailed": "Não foi possível excluir o usuário. Tente novamente."
+    },
+    "adminMcp": {
+      "failed": "Não foi possível concluir. Tente novamente.",
+      "userAllowed": "{{username}} agora pode ativar o acesso de IA.",
+      "userDisallowed": "{{username}} não pode mais usar o acesso de IA.",
+      "tokenRevoked": "Token revogado.",
+      "userTokensRevoked": "Todos os tokens de {{username}} foram revogados.",
+      "bulk": {
+        "allow": "Permitido. Usuários: {{users}}.",
+        "disallow": "Não permitido. Usuários: {{users}}. Tokens revogados: {{tokens}}.",
+        "revoke": "Tokens revogados: {{tokens}}."
+      }
     }
   },
   "validation": {

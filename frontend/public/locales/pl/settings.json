@@ -350,13 +350,13 @@
       "title": "Dostęp agentów AI (MCP)",
       "switchLabel": "Zezwalaj agentom AI na korzystanie z moich danych",
       "switchDescription": "Wyłączenie natychmiast blokuje wszystkie tokeny.",
-      "instanceOff": "MCP jest wyłączone na tym serwerze. Administrator może je włączyć.",
-      "notAllowed": "Administrator nie zezwolił na MCP dla Twojego konta."
+      "instanceOff": "Dostęp AI (MCP) jest wyłączony na tym serwerze. Administrator może go włączyć.",
+      "notAllowed": "Administrator nie zezwolił na dostęp AI (MCP) dla Twojego konta."
     },
     "notice": {
-      "admin_disallowed": "Administrator wyłączył MCP dla Twojego konta w dniu {{date}}. Twoje tokeny zostały unieważnione.",
+      "admin_disallowed": "Administrator wyłączył dostęp AI (MCP) dla Twojego konta w dniu {{date}}. Twoje tokeny MCP zostały unieważnione.",
       "admin_revoked": "Administrator unieważnił Twoje tokeny MCP w dniu {{date}}.",
-      "feature_disabled": "MCP wyłączono na tym serwerze w dniu {{date}}, więc Twoje tokeny unieważniono, a dostęp zresetowano.",
+      "feature_disabled": "Dostęp AI (MCP) wyłączono na tym serwerze w dniu {{date}}, więc Twoje tokeny MCP unieważniono, a dostęp zresetowano.",
       "restore": "Ten serwer przywrócono z kopii zapasowej w dniu {{date}}, więc Twoje tokeny unieważniono, a dostęp zresetowano."
     },
     "matrix": {
@@ -383,7 +383,7 @@
       "empty": "Nie masz aktywnych tokenów.",
       "create": "Utwórz token",
       "needsInstance": "Tokeny można tworzyć po włączeniu MCP na tym serwerze.",
-      "needsAllowed": "Tokeny można tworzyć, gdy administrator zezwoli Ci na MCP.",
+      "needsAllowed": "Tokeny MCP można tworzyć, gdy administrator zezwoli Ci na dostęp AI (MCP).",
       "needsEnabled": "Włącz powyżej dostęp agentów AI, aby tworzyć tokeny.",
       "needsAccess": "Najpierw wybierz, do czego mają dostęp agenci.",
       "access": "Dostęp: {{summary}}",
@@ -430,8 +430,8 @@
       "done": "Gotowe"
     },
     "errors": {
-      "mcp_instance_off": "MCP jest wyłączone na tym serwerze.",
-      "mcp_not_allowed": "Administrator nie zezwolił na MCP dla Twojego konta.",
+      "mcp_instance_off": "Dostęp AI (MCP) jest wyłączony na tym serwerze.",
+      "mcp_not_allowed": "Administrator nie zezwolił na dostęp AI (MCP) dla Twojego konta.",
       "mcp_off": "Włącz dostęp agentów AI przed utworzeniem tokenu.",
       "invalid_scopes": "Ten poziom dostępu nie jest dostępny.",
       "no_access": "Token musi mieć dostęp do co najmniej jednego rodzaju danych.",

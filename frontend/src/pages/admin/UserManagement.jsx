@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   Title,
   Text,
@@ -31,17 +31,13 @@ import {
   ROLE_COLORS,
   roleLabel,
 } from '../../components/admin/userDetails/roles';
-import { USER_DIALOG_TABS } from '../../components/admin/userDetails/types';
 import { ResponsiveTable } from '../../components/adapters/ResponsiveTable';
+import { useUserDialogAddress } from '../../hooks/useUserDialogAddress';
 import { adminApiService } from '../../services/api/adminApi';
 import logger from '../../services/logger';
 import { notifyError } from '../../utils/notifyTranslated';
 
 const PER_PAGE = 20;
-
-/** The user id in a deep link, or null when it is not one. */
-const parseUserId = value =>
-  /^[1-9]\d{0,9}$/.test(value || '') ? Number(value) : null;
 
 const getInitials = name => {
   if (!name) return '?';
@@ -54,15 +50,7 @@ const getInitials = name => {
 const UserManagement = () => {
   const { t } = useTranslation(['admin', 'common', 'shared']);
   const navigate = useNavigate();
-  const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
-
-  // The dialog is opened by the address, so it can be linked to
-  const dialogUserId = parseUserId(searchParams.get('user'));
-  const requestedTab = searchParams.get('tab');
-  const dialogTab = USER_DIALOG_TABS.includes(requestedTab)
-    ? requestedTab
-    : USER_DIALOG_TABS[0];
+  const dialog = useUserDialogAddress();
 
   const ROLE_OPTIONS = useMemo(
     () => [
@@ -185,53 +173,6 @@ const UserManagement = () => {
 
   const hasFilters = search || roleFilter || authMethodFilter || statusFilter;
 
-  const withDialog = (userId, tab) => previous => {
-    const next = new URLSearchParams(previous);
-    next.set('user', String(userId));
-    next.set('tab', tab);
-    return next;
-  };
-
-  // A new history entry, so that Back closes the dialog
-  const openDialog = userId => {
-    setSearchParams(withDialog(userId, USER_DIALOG_TABS[0]), {
-      state: { userDialog: true },
-    });
-  };
-
-  const changeTab = tab => {
-    setSearchParams(withDialog(dialogUserId, tab), {
-      replace: true,
-      state: location.state,
-    });
-  };
-
-  // The browser goes back a moment after being asked, so ask only once
-  const closing = useRef(false);
-  useEffect(() => {
-    closing.current = false;
-  }, [location.key]);
-
-  const closeDialog = () => {
-    if (closing.current) return;
-    closing.current = true;
-    // Opened from this list: take its entry off the history again
-    if (location.state?.userDialog) {
-      navigate(-1);
-      return;
-    }
-    // Reached by a link: there is no entry of ours to go back to
-    setSearchParams(
-      previous => {
-        const next = new URLSearchParams(previous);
-        next.delete('user');
-        next.delete('tab');
-        return next;
-      },
-      { replace: true }
-    );
-  };
-
   const refresh = () => {
     fetchUsers({ silent: true });
     fetchSecurity();
@@ -265,7 +206,7 @@ const UserManagement = () => {
               fw={500}
               ta="left"
               p={0}
-              onClick={() => openDialog(account.id)}
+              onClick={() => dialog.open(account.id)}
             >
               {account.full_name || account.username}
             </Anchor>
@@ -339,7 +280,7 @@ const UserManagement = () => {
           aria-label={t('users.manageUser', 'Manage {{username}}', {
             username: account.username,
           })}
-          onClick={() => openDialog(account.id)}
+          onClick={() => dialog.open(account.id)}
         >
           {t('users.manage')}
         </Button>
@@ -472,13 +413,13 @@ const UserManagement = () => {
         )}
       </Stack>
 
-      {dialogUserId !== null && (
+      {dialog.userId !== null && (
         <UserDetailsDialog
-          key={dialogUserId}
-          userId={dialogUserId}
-          tab={dialogTab}
-          onTabChange={changeTab}
-          onClose={closeDialog}
+          key={dialog.userId}
+          userId={dialog.userId}
+          tab={dialog.tab}
+          onTabChange={dialog.changeTab}
+          onClose={dialog.close}
           onChanged={refresh}
         />
       )}

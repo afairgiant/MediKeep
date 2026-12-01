@@ -227,11 +227,11 @@
     },
     "mcp_access_reset": {
       "description": "Gdy serwer unieważni Twoje tokeny MCP i zresetuje Twój dostęp MCP",
-      "name": "Zresetowano dostęp MCP"
+      "name": "Zresetowano dostęp AI (MCP)"
     },
     "mcp_access_revoked_by_admin": {
       "description": "Gdy administrator wyłączy Twój dostęp MCP lub unieważni Twoje tokeny MCP",
-      "name": "Odebrano dostęp MCP"
+      "name": "Odebrano dostęp AI (MCP)"
     },
     "mcp_token_created": {
       "description": "Gdy dla Twojego konta zostanie utworzony token MCP",
@@ -492,6 +492,18 @@
       "statusFailed": "Nie udało się zmienić stanu konta. Spróbuj ponownie.",
       "deleted": "Usunięto użytkownika {{username}}.",
       "deleteFailed": "Nie udało się usunąć użytkownika. Spróbuj ponownie."
+    },
+    "adminMcp": {
+      "failed": "Nie udało się. Spróbuj ponownie.",
+      "userAllowed": "{{username}} może teraz włączyć dostęp AI.",
+      "userDisallowed": "{{username}} nie może już korzystać z dostępu AI.",
+      "tokenRevoked": "Token unieważniony.",
+      "userTokensRevoked": "Unieważniono wszystkie tokeny użytkownika {{username}}.",
+      "bulk": {
+        "allow": "Zezwolono. Użytkownicy: {{users}}.",
+        "disallow": "Zabroniono. Użytkownicy: {{users}}. Unieważnione tokeny: {{tokens}}.",
+        "revoke": "Unieważnione tokeny: {{tokens}}."
+      }
     }
   },
   "validation": {

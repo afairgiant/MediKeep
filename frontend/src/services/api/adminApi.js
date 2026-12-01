@@ -355,8 +355,11 @@ class AdminApiService extends BaseApiService {
     return this.get('/user-management/security-summary');
   }
 
-  async resetUserTwoFactor(userId) {
-    return this.delete(`/user-management/users/${userId}/two-factor`);
+  // The server also revokes the user's MCP tokens unless told not to
+  async resetUserTwoFactor(userId, revokeMcpTokens = true) {
+    // delete() takes no params, so the query goes in the address
+    const query = revokeMcpTokens ? '' : '?revoke_mcp_tokens=false';
+    return this.delete(`/user-management/users/${userId}/two-factor${query}`);
   }
 
   async clearSignInLockout(userId) {

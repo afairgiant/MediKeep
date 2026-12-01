@@ -344,13 +344,13 @@
       "title": "Accesso degli agenti IA (MCP)",
       "switchLabel": "Consenti agli agenti IA di usare i miei dati",
       "switchDescription": "Disattivandolo si bloccano subito tutti i token.",
-      "instanceOff": "MCP è disattivato su questo server. Un amministratore può attivarlo.",
-      "notAllowed": "Un amministratore non ha consentito MCP per il tuo account."
+      "instanceOff": "L'accesso IA (MCP) è disattivato su questo server. Un amministratore può attivarlo.",
+      "notAllowed": "Un amministratore non ha consentito l'accesso IA (MCP) per il tuo account."
     },
     "notice": {
-      "admin_disallowed": "Un amministratore ha disattivato MCP per il tuo account il {{date}}. I tuoi token sono stati revocati.",
+      "admin_disallowed": "Un amministratore ha disattivato l'accesso IA (MCP) per il tuo account il {{date}}. I tuoi token MCP sono stati revocati.",
       "admin_revoked": "Un amministratore ha revocato i tuoi token MCP il {{date}}.",
-      "feature_disabled": "MCP è stato disattivato su questo server il {{date}}: i tuoi token sono stati revocati e l'accesso reimpostato.",
+      "feature_disabled": "L'accesso IA (MCP) è stato disattivato su questo server il {{date}}: i tuoi token MCP sono stati revocati e l'accesso reimpostato.",
       "restore": "Questo server è stato ripristinato da un backup il {{date}}: i tuoi token sono stati revocati e l'accesso reimpostato."
     },
     "matrix": {
@@ -377,7 +377,7 @@
       "empty": "Non hai token attivi.",
       "create": "Crea token",
       "needsInstance": "I token si possono creare quando MCP è attivo su questo server.",
-      "needsAllowed": "I token si possono creare quando un amministratore ti consente MCP.",
+      "needsAllowed": "I token MCP si possono creare quando un amministratore ti consente l'accesso IA (MCP).",
       "needsEnabled": "Attiva sopra l'accesso degli agenti IA per creare token.",
       "needsAccess": "Scegli prima a cosa possono accedere gli agenti.",
       "access": "Accesso: {{summary}}",
@@ -424,8 +424,8 @@
       "done": "Fine"
     },
     "errors": {
-      "mcp_instance_off": "MCP è disattivato su questo server.",
-      "mcp_not_allowed": "Un amministratore non ha consentito MCP per il tuo account.",
+      "mcp_instance_off": "L'accesso IA (MCP) è disattivato su questo server.",
+      "mcp_not_allowed": "Un amministratore non ha consentito l'accesso IA (MCP) per il tuo account.",
       "mcp_off": "Attiva l'accesso degli agenti IA prima di creare un token.",
       "invalid_scopes": "Quel livello di accesso non è disponibile.",
       "no_access": "Un token deve avere accesso ad almeno un tipo di dato.",

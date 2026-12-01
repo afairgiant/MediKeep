@@ -18,6 +18,7 @@ import {
   IconUserOff,
 } from '@tabler/icons-react';
 import { useDateFormat } from '../../../hooks/useDateFormat';
+import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
 import { adminApiService } from '../../../services/api/adminApi';
 import DetailRow from './DetailRow';
 import InlineConfirm from './InlineConfirm';
@@ -50,6 +51,7 @@ const GeneralTab = ({ user, isSelf, busy, run }: GeneralTabProps) => {
   const { formatDateTime } = useDateFormat() as {
     formatDateTime: (_value: string, _options?: object) => string;
   };
+  const { flags } = useFeatureFlags();
   const [step, setStep] = useState<Step>(null);
   const [newRole, setNewRole] = useState(user.role);
   const [confirmText, setConfirmText] = useState('');
@@ -207,7 +209,11 @@ const GeneralTab = ({ user, isSelf, busy, run }: GeneralTabProps) => {
           busy={busy}
           onConfirm={() => void toggleActive()}
           onCancel={close}
-        />
+        >
+          {deactivating && flags.mcp && (
+            <Text>{t('users.mcpTokensRevoked')}</Text>
+          )}
+        </InlineConfirm>
       )}
 
       <DetailRow label={t('shared:labels.created')}>

@@ -344,13 +344,13 @@
       "title": "AI agent access (MCP)",
       "switchLabel": "Let AI agents use my records",
       "switchDescription": "Turning this off blocks every token at once.",
-      "instanceOff": "MCP is turned off on this server. An administrator can turn it on.",
-      "notAllowed": "An administrator has not allowed MCP for your account."
+      "instanceOff": "AI access (MCP) is turned off on this server. An administrator can turn it on.",
+      "notAllowed": "An administrator has not allowed AI access (MCP) for your account."
     },
     "notice": {
-      "admin_disallowed": "An administrator turned off MCP for your account on {{date}}. Your tokens were revoked.",
+      "admin_disallowed": "An administrator turned off AI access (MCP) for your account on {{date}}. Your MCP tokens were revoked.",
       "admin_revoked": "An administrator revoked your MCP tokens on {{date}}.",
-      "feature_disabled": "MCP was turned off on this server on {{date}}, so your tokens were revoked and your access was reset.",
+      "feature_disabled": "AI access (MCP) was turned off on this server on {{date}}, so your MCP tokens were revoked and your access was reset.",
       "restore": "This server was restored from a backup on {{date}}, so your tokens were revoked and your access was reset."
     },
     "matrix": {
@@ -377,7 +377,7 @@
       "empty": "You have no active tokens.",
       "create": "Create token",
       "needsInstance": "Tokens can be created once MCP is turned on for this server.",
-      "needsAllowed": "Tokens can be created once an administrator allows MCP for you.",
+      "needsAllowed": "MCP tokens can be created once an administrator allows AI access (MCP) for you.",
       "needsEnabled": "Turn on AI agent access above to create tokens.",
       "needsAccess": "Choose what agents can access before creating a token.",
       "access": "Access: {{summary}}",
@@ -424,8 +424,8 @@
       "done": "Done"
     },
     "errors": {
-      "mcp_instance_off": "MCP is turned off on this server.",
-      "mcp_not_allowed": "An administrator has not allowed MCP for your account.",
+      "mcp_instance_off": "AI access (MCP) is turned off on this server.",
+      "mcp_not_allowed": "An administrator has not allowed AI access (MCP) for your account.",
       "mcp_off": "Turn on AI agent access before creating a token.",
       "invalid_scopes": "That access level is not available.",
       "no_access": "A token needs access to at least one kind of record.",

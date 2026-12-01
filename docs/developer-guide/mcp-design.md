@@ -2,7 +2,7 @@
 
 MediKeep is adding a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server so AI agents (Claude Code, Claude Desktop, Cursor, VS Code and similar) can read, and where explicitly allowed change, a user's medical records. It is being built in phases behind a preview flag. This document describes what exists and the rules every phase follows.
 
-**Status:** phase 3.
+**Status:** phase 5.
 - **Phase 1:** the `/mcp` endpoint, the feature flag and the admin's instance switch.
 - **Phase 2:**
   - per-user access (the admin's allow, the user's switch and access matrix);
@@ -10,8 +10,9 @@ MediKeep is adding a [Model Context Protocol](https://modelcontextprotocol.io) (
   - every revocation path;
   - the first two tools, `get_my_access` and `list_patients`.
 - **Phase 3:** the user's side in the UI, **Settings → AI access (MCP)** (see "User interface"), and the user guide `docs/wiki/MCP-Integration.md`.
+- **Phase 4:** a slimmer User Management table and a tabbed per-user dialog.
+- **Phase 5:** the admin's per-user controls in the UI: the user list and bulk actions on the admin MCP page, and a section in the dialog's Security tab.
 - Only `patient: read` is implemented so far.
-- The admin's per-user controls have no UI yet (phase 5); they are reachable through the API.
 
 ## Goals
 
@@ -144,6 +145,12 @@ Users who had MCP on or held an active token get one `mcp_access_reset` notifica
 - **HTTP warning:** shown when the page is on plain HTTP and not on this machine.
 - **SSO re-authentication:** accounts without a password are asked to sign in again only when the server refuses (`reauth_required`). The unfinished change is kept in `sessionStorage` (per user, 15 minutes, never a password or secret), the user signs in through the provider, and returns to Settings → AI access (MCP) with the wizard at its confirm step. The SSO callback route normally sends signed-in users away; `SSOCallbackRoute` lets one through only when the callback's `state` is the one this tab started, so a callback link made by someone else still cannot change who a signed-in user is. This round trip is covered by unit tests but has not been run against a real identity provider. A sign-in with a live provider session may not prompt for credentials, so it proves control of the browser's provider session, not that the person is at the keyboard.
 - **Change password:** an "Also revoke MCP tokens" checkbox, ticked by default (`revokeMcpTokens`).
+
+**Admin** (shown only while the feature flag is on):
+
+- **The AI access (MCP) page** lists users (50 to a page) with one status each, searchable (debounced, since every list request is a security-log event) and filterable. Bulk actions apply to ticked rows, and the selection is dropped whenever the page, search or filter changes. "All users" actions send `{"all": true}` and are always confirmed, allowing included.
+- **The per-user dialog** (`UserDetailsDialog`) opens from the page on its Security tab, by the same `?user=&tab=` address User Management uses (`useUserDialogAddress`), so Back closes it. `McpSection` loads `GET /admin/mcp/users/{id}` itself and reloads after any action in the dialog.
+- **Other confirmations** (deactivate, reset password) say tokens will be revoked; the two-factor reset offers `revoke_mcp_tokens`, ticked.
 
 MCP response timestamps carry a UTC offset, because browsers read a timestamp without one as local time. In development, Vite proxies `/mcp` to the backend, so clients use the same address as the app, as in a real install.
 
@@ -300,5 +307,9 @@ Tool arguments and results carry health data, so they are never logged.
 | `app/api/v1/endpoints/features.py` | `GET /api/v1/features` |
 | `frontend/src/hooks/useFeatureFlags.ts` | Feature flags for the UI (all off until loaded, and on failure) |
 | `frontend/src/pages/admin/McpAdmin.tsx` | Admin → Tools → AI access (MCP) |
+| `frontend/src/components/admin/mcp/` | The page's user list, bulk actions and their confirmation |
+| `frontend/src/components/admin/userDetails/McpSection.tsx` | One user's AI access, in the dialog's Security tab |
+| `frontend/src/hooks/useUserDialogAddress.ts` | Opening the per-user dialog from the address |
+| `frontend/src/services/api/mcpAdminApi.ts` | The admin API client |
 | `frontend/src/components/settings/mcp/` | Settings → AI access (MCP) |
 | `frontend/src/services/api/mcpApi.ts` | The user API client |

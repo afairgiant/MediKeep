@@ -344,13 +344,13 @@
       "title": "Åtkomst för AI-agenter (MCP)",
       "switchLabel": "Låt AI-agenter använda mina uppgifter",
       "switchDescription": "Om du stänger av blockeras alla tokens direkt.",
-      "instanceOff": "MCP är avstängt på den här servern. En administratör kan slå på det.",
-      "notAllowed": "En administratör har inte tillåtit MCP för ditt konto."
+      "instanceOff": "AI-åtkomst (MCP) är avstängd på den här servern. En administratör kan slå på den.",
+      "notAllowed": "En administratör har inte tillåtit AI-åtkomst (MCP) för ditt konto."
     },
     "notice": {
-      "admin_disallowed": "En administratör stängde av MCP för ditt konto {{date}}. Dina tokens återkallades.",
+      "admin_disallowed": "En administratör stängde av AI-åtkomst (MCP) för ditt konto {{date}}. Dina MCP-tokens återkallades.",
       "admin_revoked": "En administratör återkallade dina MCP-tokens {{date}}.",
-      "feature_disabled": "MCP stängdes av på servern {{date}}, så dina tokens återkallades och din åtkomst återställdes.",
+      "feature_disabled": "AI-åtkomst (MCP) stängdes av på servern {{date}}, så dina MCP-tokens återkallades och din åtkomst återställdes.",
       "restore": "Servern återställdes från en säkerhetskopia {{date}}, så dina tokens återkallades och din åtkomst återställdes."
     },
     "matrix": {
@@ -377,7 +377,7 @@
       "empty": "Du har inga aktiva tokens.",
       "create": "Skapa token",
       "needsInstance": "Tokens kan skapas när MCP är påslaget på servern.",
-      "needsAllowed": "Tokens kan skapas när en administratör tillåter MCP för dig.",
+      "needsAllowed": "MCP-tokens kan skapas när en administratör tillåter AI-åtkomst (MCP) för dig.",
       "needsEnabled": "Slå på åtkomst för AI-agenter ovan för att skapa tokens.",
       "needsAccess": "Välj först vad agenter får komma åt.",
       "access": "Åtkomst: {{summary}}",
@@ -424,8 +424,8 @@
       "done": "Klar"
     },
     "errors": {
-      "mcp_instance_off": "MCP är avstängt på servern.",
-      "mcp_not_allowed": "En administratör har inte tillåtit MCP för ditt konto.",
+      "mcp_instance_off": "AI-åtkomst (MCP) är avstängd på servern.",
+      "mcp_not_allowed": "En administratör har inte tillåtit AI-åtkomst (MCP) för ditt konto.",
       "mcp_off": "Slå på åtkomst för AI-agenter innan du skapar en token.",
       "invalid_scopes": "Den åtkomstnivån är inte tillgänglig.",
       "no_access": "En token behöver åtkomst till minst en typ av uppgift.",

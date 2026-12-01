@@ -344,13 +344,13 @@
       "title": "Zugriff für KI-Agenten (MCP)",
       "switchLabel": "KI-Agenten dürfen meine Daten nutzen",
       "switchDescription": "Beim Ausschalten werden sofort alle Token gesperrt.",
-      "instanceOff": "MCP ist auf diesem Server deaktiviert. Ein Administrator kann es aktivieren.",
-      "notAllowed": "Ein Administrator hat MCP für Ihr Konto nicht freigegeben."
+      "instanceOff": "KI-Zugriff (MCP) ist auf diesem Server deaktiviert. Ein Administrator kann ihn aktivieren.",
+      "notAllowed": "Ein Administrator hat den KI-Zugriff (MCP) für Ihr Konto nicht freigegeben."
     },
     "notice": {
-      "admin_disallowed": "Ein Administrator hat MCP für Ihr Konto am {{date}} deaktiviert. Ihre Token wurden widerrufen.",
+      "admin_disallowed": "Ein Administrator hat den KI-Zugriff (MCP) für Ihr Konto am {{date}} deaktiviert. Ihre MCP-Token wurden widerrufen.",
       "admin_revoked": "Ein Administrator hat Ihre MCP-Token am {{date}} widerrufen.",
-      "feature_disabled": "MCP wurde am {{date}} auf diesem Server deaktiviert; Ihre Token wurden widerrufen und Ihr Zugriff zurückgesetzt.",
+      "feature_disabled": "KI-Zugriff (MCP) wurde am {{date}} auf diesem Server deaktiviert; Ihre MCP-Token wurden widerrufen und Ihr Zugriff zurückgesetzt.",
       "restore": "Dieser Server wurde am {{date}} aus einer Sicherung wiederhergestellt; Ihre Token wurden widerrufen und Ihr Zugriff zurückgesetzt."
     },
     "matrix": {
@@ -377,7 +377,7 @@
       "empty": "Sie haben keine aktiven Token.",
       "create": "Token erstellen",
       "needsInstance": "Token können erstellt werden, sobald MCP auf diesem Server aktiviert ist.",
-      "needsAllowed": "Token können erstellt werden, sobald ein Administrator MCP für Sie freigibt.",
+      "needsAllowed": "MCP-Token können erstellt werden, sobald ein Administrator den KI-Zugriff (MCP) für Sie freigibt.",
       "needsEnabled": "Aktivieren Sie oben den Zugriff für KI-Agenten, um Token zu erstellen.",
       "needsAccess": "Legen Sie zuerst fest, worauf Agenten zugreifen dürfen.",
       "access": "Zugriff: {{summary}}",
@@ -424,8 +424,8 @@
       "done": "Fertig"
     },
     "errors": {
-      "mcp_instance_off": "MCP ist auf diesem Server deaktiviert.",
-      "mcp_not_allowed": "Ein Administrator hat MCP für Ihr Konto nicht freigegeben.",
+      "mcp_instance_off": "KI-Zugriff (MCP) ist auf diesem Server deaktiviert.",
+      "mcp_not_allowed": "Ein Administrator hat den KI-Zugriff (MCP) für Ihr Konto nicht freigegeben.",
       "mcp_off": "Aktivieren Sie den Zugriff für KI-Agenten, bevor Sie ein Token erstellen.",
       "invalid_scopes": "Diese Zugriffsstufe ist nicht verfügbar.",
       "no_access": "Ein Token braucht Zugriff auf mindestens eine Datenart.",

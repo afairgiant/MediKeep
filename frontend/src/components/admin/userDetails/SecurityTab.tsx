@@ -16,9 +16,11 @@ import {
   IconLockOpen,
   IconShieldOff,
 } from '@tabler/icons-react';
+import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
 import { adminApiService } from '../../../services/api/adminApi';
 import DetailRow from './DetailRow';
 import InlineConfirm from './InlineConfirm';
+import McpSection from './McpSection';
 import type { AdminUser, RunUserAction, UserSecurity } from './types';
 
 type Step = 'password' | 'twoFactor' | null;
@@ -43,6 +45,7 @@ interface SecurityTabProps {
   securityFailed: boolean;
   busy: boolean;
   run: RunUserAction;
+  revision: number;
 }
 
 /** Sign-in method, password, two-factor and lockout. */
@@ -52,8 +55,11 @@ const SecurityTab = ({
   securityFailed,
   busy,
   run,
+  revision,
 }: SecurityTabProps) => {
   const { t } = useTranslation(['admin', 'shared']);
+  const { flags } = useFeatureFlags();
+  const [revokeMcp, setRevokeMcp] = useState(true);
   const [step, setStep] = useState<Step>(null);
   const [password, setPassword] = useState('');
   const [forceChange, setForceChange] = useState(true);
@@ -65,6 +71,7 @@ const SecurityTab = ({
   const open = (next: Step) => {
     setPassword('');
     setForceChange(true);
+    setRevokeMcp(true);
     setStep(next);
   };
   const close = () => {
@@ -99,7 +106,9 @@ const SecurityTab = ({
 
   const resetTwoFactor = async () => {
     const ok = await run({
-      action: () => adminApiService.resetUserTwoFactor(user.id),
+      // With the feature off there is no choice to make, and no token to keep
+      action: () =>
+        adminApiService.resetUserTwoFactor(user.id, !flags.mcp || revokeMcp),
       successKey: 'notifications:toasts.security.twoFactorResetByAdmin',
       errorKey: 'notifications:toasts.security.twoFactorResetFailed',
       event: 'admin_two_factor_reset_failed',
@@ -168,6 +177,7 @@ const SecurityTab = ({
             checked={forceChange}
             onChange={event => setForceChange(event.currentTarget.checked)}
           />
+          {flags.mcp && <Text>{t('users.mcpTokensRevoked')}</Text>}
         </InlineConfirm>
       )}
 
@@ -218,9 +228,14 @@ const SecurityTab = ({
               onConfirm={() => void resetTwoFactor()}
               onCancel={close}
             >
-              <Text size="sm" c="dimmed">
-                {t('users.resetTwoFactorModal.hint')}
-              </Text>
+              <Text c="dimmed">{t('users.resetTwoFactorModal.hint')}</Text>
+              {flags.mcp && (
+                <Checkbox
+                  label={t('users.resetTwoFactorModal.revokeMcp')}
+                  checked={revokeMcp}
+                  onChange={event => setRevokeMcp(event.currentTarget.checked)}
+                />
+              )}
             </InlineConfirm>
           )}
 
@@ -248,6 +263,10 @@ const SecurityTab = ({
             )}
           </DetailRow>
         </>
+      )}
+
+      {flags.mcp && (
+        <McpSection user={user} busy={busy} run={run} revision={revision} />
       )}
     </Stack>
   );

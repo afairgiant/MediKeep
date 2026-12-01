@@ -17,8 +17,11 @@ import {
 import { IconAlertCircle } from '@tabler/icons-react';
 import AdminLayout from '../../components/admin/AdminLayout';
 import McpTokenLifetimeCard from '../../components/admin/McpTokenLifetimeCard';
+import McpUsersPanel from '../../components/admin/mcp/McpUsersPanel';
+import UserDetailsDialog from '../../components/admin/UserDetailsDialog';
 import { getUserFriendlyError } from '../../constants/errorMessages';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
+import { useUserDialogAddress } from '../../hooks/useUserDialogAddress';
 import {
   getMcpAdminStatus,
   setMcpInstanceEnabled,
@@ -36,6 +39,9 @@ const McpAdmin = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const dialog = useUserDialogAddress();
+  // Counts changes made in the per-user dialog, so the list is read again
+  const [revision, setRevision] = useState(0);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -94,7 +100,10 @@ const McpAdmin = () => {
         <Alert
           color="red"
           icon={<IconAlertCircle size={16} />}
-          title={t('mcp.loadFailed', 'Could not load the MCP settings')}
+          title={t(
+            'mcp.loadFailed',
+            'Could not load the AI access (MCP) settings'
+          )}
         >
           <Stack gap="xs" align="flex-start">
             <Text size="sm">{loadError}</Text>
@@ -117,7 +126,10 @@ const McpAdmin = () => {
             <Group justify="space-between" wrap="nowrap" align="flex-start">
               <Box>
                 <Text fw={500}>
-                  {t('mcp.instance.label', 'Allow MCP on this instance')}
+                  {t(
+                    'mcp.instance.label',
+                    'Allow AI access (MCP) on this instance'
+                  )}
                 </Text>
                 <Text size="sm" c="dimmed">
                   {t(
@@ -135,7 +147,7 @@ const McpAdmin = () => {
                 }
                 aria-label={t(
                   'mcp.instance.label',
-                  'Allow MCP on this instance'
+                  'Allow AI access (MCP) on this instance'
                 )}
               />
             </Group>
@@ -147,6 +159,10 @@ const McpAdmin = () => {
           </Stack>
         </Card>
         <McpTokenLifetimeCard status={status} onSaved={setStatus} />
+        <McpUsersPanel
+          revision={revision}
+          onManage={userId => dialog.open(userId, 'security')}
+        />
       </Stack>
     );
   };
@@ -168,6 +184,16 @@ const McpAdmin = () => {
         </Text>
       </Box>
       {renderBody()}
+      {flags.mcp && dialog.userId !== null && (
+        <UserDetailsDialog
+          key={dialog.userId}
+          userId={dialog.userId}
+          tab={dialog.tab}
+          onTabChange={dialog.changeTab}
+          onClose={dialog.close}
+          onChanged={() => setRevision(value => value + 1)}
+        />
+      )}
     </AdminLayout>
   );
 };

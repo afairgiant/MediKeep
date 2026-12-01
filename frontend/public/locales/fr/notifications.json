@@ -227,11 +227,11 @@
     },
     "mcp_access_reset": {
       "description": "Lorsque le serveur révoque vos jetons MCP et réinitialise votre accès MCP",
-      "name": "Accès MCP réinitialisé"
+      "name": "Accès IA réinitialisé (MCP)"
     },
     "mcp_access_revoked_by_admin": {
       "description": "Lorsqu'un administrateur désactive votre accès MCP ou révoque vos jetons MCP",
-      "name": "Accès MCP révoqué"
+      "name": "Accès IA révoqué (MCP)"
     },
     "mcp_token_created": {
       "description": "Lorsqu'un jeton MCP est créé pour votre compte",
@@ -490,6 +490,18 @@
       "statusFailed": "Impossible de modifier l'état du compte. Veuillez réessayer.",
       "deleted": "{{username}} a été supprimé.",
       "deleteFailed": "Impossible de supprimer l'utilisateur. Veuillez réessayer."
+    },
+    "adminMcp": {
+      "failed": "L'opération a échoué. Veuillez réessayer.",
+      "userAllowed": "{{username}} peut désormais activer l'accès IA.",
+      "userDisallowed": "{{username}} ne peut plus utiliser l'accès IA.",
+      "tokenRevoked": "Jeton révoqué.",
+      "userTokensRevoked": "Tous les jetons de {{username}} ont été révoqués.",
+      "bulk": {
+        "allow": "Autorisé. Utilisateurs : {{users}}.",
+        "disallow": "Interdit. Utilisateurs : {{users}}. Jetons révoqués : {{tokens}}.",
+        "revoke": "Jetons révoqués : {{tokens}}."
+      }
     }
   },
   "validation": {

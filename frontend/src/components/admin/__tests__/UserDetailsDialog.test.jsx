@@ -46,6 +46,19 @@ const api = vi.hoisted(() => ({
 
 vi.mock('../../../services/api/adminApi', () => ({ adminApiService: api }));
 
+const flags = vi.hoisted(() => ({ mcp: false }));
+vi.mock('../../../hooks/useFeatureFlags', () => ({
+  useFeatureFlags: () => ({ flags, loading: false }),
+}));
+
+const mcp = vi.hoisted(() => ({
+  getMcpUser: vi.fn(),
+  setMcpUserAllowed: vi.fn(),
+  revokeMcpToken: vi.fn(),
+  revokeMcpUserTokens: vi.fn(),
+}));
+vi.mock('../../../services/api/mcpAdminApi', () => mcp);
+
 import UserDetailsDialog from '../UserDetailsDialog';
 import { formatUtcDateTime } from '../userDetails/formatUtcDateTime';
 import { notifyError } from '../../../utils/notifyTranslated';
@@ -103,6 +116,7 @@ const type = (label, value) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  flags.mcp = false;
   screenSize.isMobile = false;
   Object.values(api).forEach(mock => mock.mockResolvedValue(null));
   api.getModelRecord.mockImplementation((_model, id) =>
@@ -290,7 +304,9 @@ describe('UserDetailsDialog security tab', () => {
 
     await click('users.resetTwoFactor');
 
-    await waitFor(() => expect(api.resetUserTwoFactor).toHaveBeenCalledWith(2));
+    await waitFor(() =>
+      expect(api.resetUserTwoFactor).toHaveBeenCalledWith(2, true)
+    );
     await waitFor(() =>
       expect(api.getSecuritySummary).toHaveBeenCalledTimes(2)
     );
@@ -467,4 +483,187 @@ describe('formatUtcDateTime', () => {
     expect(formatUtcDateTime('2026-02-26T11:00:00+01:00')).toBe(utc);
     expect(formatUtcDateTime('not a date')).toBe('not a date');
   });
+});
+
+describe('UserDetailsDialog with AI access (MCP)', () => {
+  const token = {
+    id: 31,
+    name: 'Laptop agent',
+    token_prefix: 'ab12cd',
+    created_at: '2026-11-30T10:00:00+00:00',
+    expires_at: '2026-12-02T10:00:00+00:00',
+    last_used_at: null,
+    last_client_name: null,
+  };
+  const access = (extra = {}) => ({
+    id: 2,
+    username: 'john_doe',
+    full_name: 'John Doe',
+    allowed: true,
+    allowed_changed_by: 'currentadmin',
+    allowed_changed_at: '2026-11-29T09:00:00+00:00',
+    enabled: true,
+    tokens: [token],
+    ...extra,
+  });
+  const allowSwitch = () =>
+    screen.findByRole('switch', { name: 'mcp.userSection.allowedLabel' });
+
+  beforeEach(() => {
+    flags.mcp = true;
+    mcp.getMcpUser.mockResolvedValue(access());
+    mcp.setMcpUserAllowed.mockResolvedValue(access());
+    mcp.revokeMcpToken.mockResolvedValue(null);
+    mcp.revokeMcpUserTokens.mockResolvedValue({ users: 1, tokens_revoked: 1 });
+  });
+
+  it('is absent, and asks nothing, with the feature off', async () => {
+    flags.mcp = false;
+    open('security');
+    await button('shared:labels.resetPassword');
+
+    expect(screen.queryByText('mcp.title')).not.toBeInTheDocument();
+    expect(mcp.getMcpUser).not.toHaveBeenCalled();
+
+    await click('users.resetTwoFactor');
+
+    expect(
+      screen.queryByRole('checkbox', {
+        name: 'users.resetTwoFactorModal.revokeMcp',
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the user's access and tokens", async () => {
+    open('security');
+
+    expect(await allowSwitch()).toBeChecked();
+    expect(screen.getByText('mcp.userSection.changedBy')).toBeInTheDocument();
+    expect(screen.getByText('Laptop agent')).toBeInTheDocument();
+    // The server sends the characters after mkp_
+    expect(screen.getByText('mkp_ab12cd…')).toBeInTheDocument();
+    expect(
+      screen.getByText('mcp.userSection.clientUnknown')
+    ).toBeInTheDocument();
+  });
+
+  it('allows without asking, then reads the state again', async () => {
+    mcp.getMcpUser.mockResolvedValue(access({ allowed: false, tokens: [] }));
+    open('security');
+
+    fireEvent.click(await allowSwitch());
+
+    await waitFor(() =>
+      expect(mcp.setMcpUserAllowed).toHaveBeenCalledWith(2, true)
+    );
+    await waitFor(() => expect(mcp.getMcpUser).toHaveBeenCalledTimes(2));
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('disallows only once confirmed', async () => {
+    open('security');
+    fireEvent.click(await allowSwitch());
+    expect(mcp.setMcpUserAllowed).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('mcp.userSection.disallowBody')
+    ).toBeInTheDocument();
+
+    await click('mcp.users.actions.disallow');
+
+    await waitFor(() =>
+      expect(mcp.setMcpUserAllowed).toHaveBeenCalledWith(2, false)
+    );
+  });
+
+  it('revokes one token once confirmed', async () => {
+    open('security');
+    await click('Revoke Laptop agent');
+    expect(mcp.revokeMcpToken).not.toHaveBeenCalled();
+
+    await click('mcp.userSection.revoke');
+
+    await waitFor(() => expect(mcp.revokeMcpToken).toHaveBeenCalledWith(31));
+    await waitFor(() => expect(mcp.getMcpUser).toHaveBeenCalledTimes(2));
+  });
+
+  it('revokes every token once confirmed', async () => {
+    open('security');
+    await click('mcp.users.allActions.revoke');
+    expect(mcp.revokeMcpUserTokens).not.toHaveBeenCalled();
+
+    await click('mcp.users.allActions.revoke');
+
+    await waitFor(() =>
+      expect(mcp.revokeMcpUserTokens).toHaveBeenCalledWith(2)
+    );
+  });
+
+  it.each([
+    ['the switch', async () => fireEvent.click(await allowSwitch())],
+    ['one token', () => click('Revoke Laptop agent')],
+    ['all tokens', () => click('mcp.users.allActions.revoke')],
+  ])('changes nothing when %s is cancelled', async (_label, start) => {
+    open('security');
+    await allowSwitch();
+    await start();
+
+    await click('shared:fields.cancel');
+
+    expect(mcp.setMcpUserAllowed).not.toHaveBeenCalled();
+    expect(mcp.revokeMcpToken).not.toHaveBeenCalled();
+    expect(mcp.revokeMcpUserTokens).not.toHaveBeenCalled();
+    expect(await allowSwitch()).toBeChecked();
+  });
+
+  it('leaves the rest of the tab working when it cannot load', async () => {
+    mcp.getMcpUser.mockRejectedValue(new Error('boom'));
+    open('security');
+
+    expect(
+      await screen.findByText('mcp.userSection.loadFailed')
+    ).toBeInTheDocument();
+    expect(await button('shared:labels.resetPassword')).toBeEnabled();
+  });
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    'resets two-factor, revoking tokens when the box is ticked (%s)',
+    async (ticked, expected) => {
+      open('security');
+      await click('users.resetTwoFactor');
+      const box = screen.getByRole('checkbox', {
+        name: 'users.resetTwoFactorModal.revokeMcp',
+      });
+      expect(box).toBeChecked();
+      if (!ticked) fireEvent.click(box);
+
+      await click('users.resetTwoFactor');
+
+      await waitFor(() =>
+        expect(api.resetUserTwoFactor).toHaveBeenCalledWith(2, expected)
+      );
+    }
+  );
+
+  it.each([
+    ['security', 'shared:labels.resetPassword'],
+    ['general', 'users.deactivate'],
+  ])(
+    'says on the %s tab that tokens will be revoked, only with the feature on',
+    async (tab, action) => {
+      const { unmount } = open(tab);
+      await click(action);
+      expect(screen.getByText('users.mcpTokensRevoked')).toBeInTheDocument();
+      unmount();
+
+      flags.mcp = false;
+      open(tab);
+      await click(action);
+      expect(
+        screen.queryByText('users.mcpTokensRevoked')
+      ).not.toBeInTheDocument();
+    }
+  );
 });

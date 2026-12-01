@@ -41,6 +41,10 @@ vi.mock('../../hooks/useDateFormat', () => ({
   useDateFormat: () => ({ formatDateTime: value => value }),
 }));
 
+vi.mock('../../hooks/useFeatureFlags', () => ({
+  useFeatureFlags: () => ({ flags: { mcp: false }, loading: false }),
+}));
+
 const mockGetUsers = vi.fn();
 const mockGetModelRecord = vi.fn();
 const mockGetSecuritySummary = vi.fn();

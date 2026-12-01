@@ -344,13 +344,13 @@
       "title": "AI 代理访问 (MCP)",
       "switchLabel": "允许 AI 代理使用我的记录",
       "switchDescription": "关闭后会立即阻止所有令牌。",
-      "instanceOff": "此服务器已关闭 MCP，管理员可以开启。",
-      "notAllowed": "管理员尚未允许您的账户使用 MCP。"
+      "instanceOff": "此服务器已关闭 AI 访问 (MCP)，管理员可以开启。",
+      "notAllowed": "管理员尚未允许您的账户使用 AI 访问 (MCP)。"
     },
     "notice": {
-      "admin_disallowed": "管理员于 {{date}} 关闭了您账户的 MCP。您的令牌已被撤销。",
+      "admin_disallowed": "管理员于 {{date}} 关闭了您账户的 AI 访问 (MCP)。您的 MCP 令牌已被撤销。",
       "admin_revoked": "管理员于 {{date}} 撤销了您的 MCP 令牌。",
-      "feature_disabled": "此服务器于 {{date}} 关闭了 MCP，因此您的令牌已撤销，访问权限已重置。",
+      "feature_disabled": "此服务器于 {{date}} 关闭了 AI 访问 (MCP)，因此您的 MCP 令牌已撤销，访问权限已重置。",
       "restore": "此服务器于 {{date}} 从备份恢复，因此您的令牌已撤销，访问权限已重置。"
     },
     "matrix": {
@@ -377,7 +377,7 @@
       "empty": "您没有有效的令牌。",
       "create": "创建令牌",
       "needsInstance": "此服务器开启 MCP 后即可创建令牌。",
-      "needsAllowed": "管理员允许您使用 MCP 后即可创建令牌。",
+      "needsAllowed": "管理员允许您使用 AI 访问 (MCP) 后即可创建 MCP 令牌。",
       "needsEnabled": "请先在上方开启 AI 代理访问，再创建令牌。",
       "needsAccess": "请先选择代理可以访问的内容。",
       "access": "权限：{{summary}}",
@@ -424,8 +424,8 @@
       "done": "完成"
     },
     "errors": {
-      "mcp_instance_off": "此服务器已关闭 MCP。",
-      "mcp_not_allowed": "管理员尚未允许您的账户使用 MCP。",
+      "mcp_instance_off": "此服务器已关闭 AI 访问 (MCP)。",
+      "mcp_not_allowed": "管理员尚未允许您的账户使用 AI 访问 (MCP)。",
       "mcp_off": "创建令牌前请先开启 AI 代理访问。",
       "invalid_scopes": "该访问级别不可用。",
       "no_access": "令牌至少需要一种记录的访问权限。",
