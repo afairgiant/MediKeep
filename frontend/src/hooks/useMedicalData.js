@@ -54,17 +54,22 @@ export const useMedicalData = config => {
     try {
       return await execute(
         async signal => {
+          const patientId = currentPatientRef.current?.id;
+          // A response for a patient who is no longer active must not replace the new one's records
+          const isStale = () =>
+            config.requiresPatient &&
+            currentPatientRef.current?.id !== patientId;
           let data = [];
-          if (config.requiresPatient && currentPatientRef.current?.id) {
+          if (config.requiresPatient && patientId) {
             data = await config.apiMethodsConfig.getByPatient(
-              currentPatientRef.current.id,
+              patientId,
               signal
             );
           } else if (!config.requiresPatient) {
             data = await config.apiMethodsConfig.getAll(signal);
           }
 
-          if (data) {
+          if (data && !isStale()) {
             // Extract data array from API response if it's wrapped in a response object
             const extractedData = data?.data || data;
             logger.debug(
@@ -117,7 +122,9 @@ export const useMedicalData = config => {
                 await new Promise(resolve => setTimeout(resolve, 100));
               }
 
-              setFilesCounts(counts);
+              if (!isStale()) {
+                setFilesCounts(counts);
+              }
             }
           }
 
@@ -176,7 +183,10 @@ export const useMedicalData = config => {
           });
           return await apiMethodsConfig.create(data, signal);
         },
-        { errorMessage: `Failed to create ${entityName}`, onError: setFormError }
+        {
+          errorMessage: `Failed to create ${entityName}`,
+          onError: setFormError,
+        }
       );
 
       logger.info('medical_data_create', 'Entity creation completed', {
@@ -203,7 +213,10 @@ export const useMedicalData = config => {
       setFormError(null);
       const result = await execute(
         async signal => await apiMethodsConfig.update(id, data, signal),
-        { errorMessage: `Failed to update ${entityName}`, onError: setFormError }
+        {
+          errorMessage: `Failed to update ${entityName}`,
+          onError: setFormError,
+        }
       );
 
       if (result) {

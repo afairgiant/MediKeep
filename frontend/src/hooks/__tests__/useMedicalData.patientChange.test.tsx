@@ -100,4 +100,39 @@ describe('useMedicalData patient change', () => {
 
     expect(result.current.items).toEqual([{ id: 10 }]);
   });
+
+  it("ignores the previous patient's reload when it answers after the switch", async () => {
+    patientRef.current = { id: 1 };
+    let answerFirst: (_rows: unknown[]) => void = () => {};
+    const getByPatient = vi
+      .fn()
+      .mockReturnValueOnce(
+        new Promise(resolve => {
+          answerFirst = resolve;
+        })
+      )
+      .mockResolvedValue([{ id: 20 }]);
+    const { result, rerender } = renderHook(() =>
+      useMedicalData({
+        entityName: 'injury',
+        requiresPatient: true,
+        apiMethodsConfig: { getByPatient },
+      })
+    );
+    act(() => {
+      result.current.refreshData();
+    });
+
+    patientRef.current = { id: 2 };
+    await act(async () => {
+      rerender();
+    });
+    await waitFor(() => expect(result.current.items).toEqual([{ id: 20 }]));
+
+    await act(async () => {
+      answerFirst([{ id: 10 }]);
+    });
+
+    expect(result.current.items).toEqual([{ id: 20 }]);
+  });
 });
