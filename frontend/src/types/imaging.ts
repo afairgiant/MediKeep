@@ -11,6 +11,7 @@ export interface ImagingStudy {
   accession_number: string | null;
   institution_name: string | null;
   referring_physician: string | null;
+  title: string | null;
   notes: string | null;
   report_text: string | null;
   procedure_id: number | null;
@@ -45,6 +46,7 @@ export interface ImagingSeries {
 
 /** The user-editable fields, as the edit form holds them. */
 export interface ImagingStudyFormData {
+  title: string;
   notes: string;
   report_text: string;
   procedure_id: string;
@@ -64,4 +66,39 @@ export interface Practitioner {
   id: number;
   name: string;
   specialty?: string | null;
+}
+
+export interface ImagingImportStudyResult {
+  study_id: number;
+  created: boolean;
+  series_added: number;
+  instances_added: number;
+  patient_mismatch: boolean;
+}
+
+/** A file left out of an import; reason is a stable code the frontend translates. */
+export interface ImagingImportSkippedFile {
+  name: string;
+  reason: string;
+}
+
+/** skipped is capped by the server; skipped_count counts every skipped file. */
+export interface ImagingImportSummary {
+  studies: ImagingImportStudyResult[];
+  instances_added: number;
+  duplicates_skipped: number;
+  skipped: ImagingImportSkippedFile[];
+  skipped_count: number;
+}
+
+export type ImagingImportStatus = 'queued' | 'running' | 'completed' | 'failed';
+
+export interface ImagingImportJob {
+  job_id: string;
+  status: ImagingImportStatus;
+  patient_id: number;
+  total_files: number;
+  processed_files: number;
+  summary: ImagingImportSummary | null;
+  error: string | null;
 }

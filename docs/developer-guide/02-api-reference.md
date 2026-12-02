@@ -4101,6 +4101,7 @@ updates and deletes need edit access. A study the user cannot access returns `40
   "accession_number": "A12345",
   "institution_name": "General Hospital",
   "referring_physician": "SMITH^JANE",
+  "title": null,
   "notes": null,
   "report_text": null,
   "procedure_id": null,
@@ -4171,6 +4172,7 @@ updates and deletes need edit access. A study the user cannot access returns `40
 
 ```json
 {
+  "title": "Chest CT before surgery",
   "notes": "Follow-up in 6 months",
   "report_text": "Radiologist's report pasted here",
   "procedure_id": 12,
@@ -4181,6 +4183,7 @@ updates and deletes need edit access. A study the user cannot access returns `40
 ```
 
 - **Validation**:
+  - `title`: max 255 characters; blank clears it, so `study_description` shows again
   - `notes`: max 5000 characters, `report_text`: max 50000 characters
   - `procedure_id` and `encounter_id` must belong to the study's patient
 - **Success Response** (200): Imaging study object

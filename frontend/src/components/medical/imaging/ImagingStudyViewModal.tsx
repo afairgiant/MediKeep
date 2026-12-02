@@ -150,6 +150,15 @@ const ImagingStudyViewModal = ({
   };
 
   const fromFiles = [
+    // Only a named study has a heading other than the files' description
+    ...(study.title
+      ? [
+          {
+            label: t('fields.description', 'Description'),
+            value: study.study_description,
+          },
+        ]
+      : []),
     {
       label: t('fields.studyDate', 'Study Date'),
       value: study.study_date ? formatLongDate(study.study_date) : notSpecified,

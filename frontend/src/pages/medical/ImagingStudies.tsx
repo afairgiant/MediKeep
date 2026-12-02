@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentType, FormEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Container, Paper, Stack } from '@mantine/core';
-import { IconBodyScan } from '@tabler/icons-react';
+import { IconBodyScan, IconUpload } from '@tabler/icons-react';
 import { useMedicalData } from '../../hooks/useMedicalData';
 import { useViewModalNavigation } from '../../hooks/useViewModalNavigation';
 import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
@@ -24,6 +24,7 @@ import MedicalPageLoading from '../../components/shared/MedicalPageLoading';
 import AnimatedCardGridJs from '../../components/shared/AnimatedCardGrid';
 import MedicalPageAlerts from '../../components/shared/MedicalPageAlerts';
 import {
+  ImagingImportModal,
   ImagingStudyCard,
   ImagingStudyFormWrapper,
   ImagingStudyViewModal,
@@ -74,6 +75,14 @@ const PageHeader = PageHeaderJs as ComponentType<{
   icon: ReactNode;
 }>;
 const MedicalPageActions = MedicalPageActionsJs as unknown as ComponentType<{
+  primaryAction: {
+    label: string;
+    onClick: () => void;
+    leftSection: ReactNode;
+    size: string;
+    disabled: boolean;
+    tooltip?: string;
+  };
   viewMode: string;
   onViewModeChange: (_mode: string) => void;
   viewToggleSize: string;
@@ -89,6 +98,7 @@ const ResponsiveTable = ResponsiveTableJs as ComponentType<
 >;
 
 const EMPTY_FORM_DATA: ImagingStudyFormData = {
+  title: '',
   notes: '',
   report_text: '',
   procedure_id: '',
@@ -106,12 +116,12 @@ const toFormId = (value: number | null): string =>
 
 const toDatedOptions = (
   records: DatedRecord[],
-  nameKey: 'procedure_name' | 'reason',
+  nameField: 'procedure_name' | 'reason',
   formatDate: DateFormatHook['formatDate']
 ): LinkOption[] =>
   records.map(record => ({
     value: String(record.id),
-    label: [record[nameKey], formatDate(record.date)]
+    label: [record[nameField], formatDate(record.date)]
       .filter(Boolean)
       .join(' - '),
   }));
@@ -202,6 +212,7 @@ const ImagingStudies = () => {
     items,
     currentPatient,
     listLoading,
+    refreshData,
     error,
     successMessage,
     updateItem,
@@ -229,6 +240,7 @@ const ImagingStudies = () => {
     () => ({
       filtering: {
         searchFields: [
+          'title',
           'study_description',
           'body_part',
           'institution_name',
@@ -255,8 +267,8 @@ const ImagingStudies = () => {
             label: t('fields.studyDate', 'Study Date'),
           },
           {
-            value: 'study_description',
-            label: t('fields.description', 'Description'),
+            value: 'name',
+            label: t('shared:fields.name', 'Name'),
           },
           {
             value: 'body_part',
@@ -265,10 +277,15 @@ const ImagingStudies = () => {
         ],
         sortTypes: {
           study_date: 'date',
-          study_description: 'string',
           body_part: 'string',
           modalities: 'string',
           instance_count: 'number',
+        },
+        customSortFunctions: {
+          // Sorts by the name shown, which may be the user's title
+          name: (a: ImagingStudy, b: ImagingStudy, order: string) =>
+            (order === 'asc' ? 1 : -1) *
+            getStudyTitle(a, t).localeCompare(getStudyTitle(b, t)),
         },
       },
       filterControls: {
@@ -298,6 +315,7 @@ const ImagingStudies = () => {
   }) as ViewModalNavigation;
 
   const [editingStudy, setEditingStudy] = useState<ImagingStudy | null>(null);
+  const [showImport, setShowImport] = useState(false);
   const [formData, setFormData] =
     useState<ImagingStudyFormData>(EMPTY_FORM_DATA);
   const editingRef = useRef<ImagingStudy | null>(null);
@@ -340,6 +358,7 @@ const ImagingStudies = () => {
   const handleEditStudy = (study: ImagingStudy) => {
     setEditingStudy(study);
     setFormData({
+      title: study.title ?? '',
       notes: study.notes ?? '',
       report_text: study.report_text ?? '',
       procedure_id: toFormId(study.procedure_id),
@@ -367,6 +386,7 @@ const ImagingStudies = () => {
 
     // Cleared fields are sent as null; the API leaves out-of-payload fields unchanged
     const success = await updateItem(submitted.id, {
+      title: toText(formData.title),
       notes: toText(formData.notes),
       report_text: toText(formData.report_text),
       procedure_id: toId(formData.procedure_id),
@@ -406,152 +426,172 @@ const ImagingStudies = () => {
     clampPage(filteredStudies.length);
   }, [filteredStudies.length, clampPage]);
 
-  if (listLoading) {
-    return (
-      <MedicalPageLoading
-        message={t('loading', 'Loading imaging studies...')}
-        hint={t(
-          'shared:labels.ifThisTakesTooLongPleaseRefreshThePage',
-          'If this takes too long, please refresh the page'
-        )}
-      />
-    );
-  }
+  const patientName = [currentPatient?.first_name, currentPatient?.last_name]
+    .filter(Boolean)
+    .join(' ');
 
+  // A reload keeps the list on screen; the modals stay mounted either way so an import's summary survives
   return (
     <>
-      <Container size="xl" py="sm">
-        <PageHeader
-          title={t('shared:categories.imaging_studies', 'Imaging Studies')}
-          icon={<IconBodyScan size={24} />}
+      {listLoading && studies.length === 0 ? (
+        <MedicalPageLoading
+          message={t('loading', 'Loading imaging studies...')}
+          hint={t(
+            'shared:labels.ifThisTakesTooLongPleaseRefreshThePage',
+            'If this takes too long, please refresh the page'
+          )}
         />
-
-        <Stack gap="sm" mt="md">
-          <MedicalPageAlerts
-            error={error}
-            successMessage={successMessage}
-            onClearError={clearError}
+      ) : (
+        <Container size="xl" py="sm">
+          <PageHeader
+            title={t('shared:categories.imaging_studies', 'Imaging Studies')}
+            icon={<IconBodyScan size={24} />}
           />
 
-          <MedicalPageActions
-            viewMode={viewMode}
-            onViewModeChange={setViewMode}
-            viewToggleSize="sm"
-            mb={0}
-          />
-
-          <MedicalPageFilters
-            dataManagement={dataManagement}
-            config={filterConfig}
-          />
-
-          {filteredStudies.length === 0 ? (
-            <EmptyState
-              icon={IconBodyScan}
-              title={t('empty.title', 'No Imaging Studies Found')}
-              hasActiveFilters={dataManagement.hasActiveFilters}
-              filteredMessage={t(
-                'shared:emptyStates.adjustSearch',
-                'Try adjusting your search or filter criteria.'
-              )}
-              noDataMessage={t(
-                'empty.noData',
-                'Imaging studies appear here once you import DICOM files.'
-              )}
+          <Stack gap="sm" mt="md">
+            <MedicalPageAlerts
+              error={error}
+              successMessage={successMessage}
+              onClearError={clearError}
             />
-          ) : (
-            <>
-              {viewMode === 'cards' ? (
-                <AnimatedCardGrid
-                  items={paginatedStudies}
-                  columns={{ base: 12, sm: 6, lg: 4 }}
-                  renderCard={study => (
-                    <ImagingStudyCard
-                      study={study}
+
+            <MedicalPageActions
+              primaryAction={{
+                label: t('import.button', 'Import Files'),
+                onClick: () => setShowImport(true),
+                leftSection: <IconUpload size={16} />,
+                size: 'sm',
+                disabled: isViewOnly,
+                tooltip: viewOnlyTooltip,
+              }}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+              viewToggleSize="sm"
+              mb={0}
+            />
+
+            <MedicalPageFilters
+              dataManagement={dataManagement}
+              config={filterConfig}
+            />
+
+            {filteredStudies.length === 0 ? (
+              <EmptyState
+                icon={IconBodyScan}
+                title={t('empty.title', 'No Imaging Studies Found')}
+                hasActiveFilters={dataManagement.hasActiveFilters}
+                filteredMessage={t(
+                  'shared:emptyStates.adjustSearch',
+                  'Try adjusting your search or filter criteria.'
+                )}
+                noDataMessage={t(
+                  'empty.noData',
+                  'Imaging studies appear here once you import DICOM files.'
+                )}
+              />
+            ) : (
+              <>
+                {viewMode === 'cards' ? (
+                  <AnimatedCardGrid
+                    items={paginatedStudies}
+                    columns={{ base: 12, sm: 6, lg: 4 }}
+                    renderCard={study => (
+                      <ImagingStudyCard
+                        study={study}
+                        onEdit={handleEditStudy}
+                        onDelete={deleteItem}
+                        onView={handleViewStudy}
+                        disableActions={isViewOnly}
+                        disableActionsTooltip={viewOnlyTooltip}
+                      />
+                    )}
+                  />
+                ) : (
+                  <Paper shadow="sm" radius="md" withBorder>
+                    <ResponsiveTable
+                      persistKey="imaging-studies"
+                      data={paginatedStudies}
+                      pagination={false}
+                      sortBy={dataManagement.sortBy}
+                      sortDirection={dataManagement.sortOrder}
+                      onSort={dataManagement.handleSortChange}
+                      disableEdit={isViewOnly}
+                      disableDelete={isViewOnly}
+                      disableActionsTooltip={viewOnlyTooltip}
+                      columns={[
+                        {
+                          header: t('fields.studyDate', 'Study Date'),
+                          accessor: 'study_date',
+                          priority: 'high',
+                          width: 130,
+                          render: (value: string | null) =>
+                            value ? formatDate(value) : '',
+                        },
+                        {
+                          header: t('shared:fields.name', 'Name'),
+                          accessor: 'name',
+                          priority: 'high',
+                          width: 220,
+                          render: (_value: unknown, row: ImagingStudy) =>
+                            getStudyTitle(row, t),
+                        },
+                        {
+                          header: t('fields.modality', 'Modality'),
+                          accessor: 'modalities',
+                          priority: 'medium',
+                          width: 150,
+                          render: (value: string[] | null) =>
+                            getModalityLabels(value, t),
+                        },
+                        {
+                          header: t('fields.bodyPart', 'Body Part'),
+                          accessor: 'body_part',
+                          priority: 'low',
+                          width: 130,
+                        },
+                        {
+                          header: t('fields.images', 'Images'),
+                          accessor: 'instance_count',
+                          priority: 'low',
+                          width: 90,
+                        },
+                      ]}
+                      patientData={currentPatient}
+                      tableName={t(
+                        'shared:categories.imaging_studies',
+                        'Imaging Studies'
+                      )}
+                      onView={handleViewStudy}
                       onEdit={handleEditStudy}
                       onDelete={deleteItem}
-                      onView={handleViewStudy}
-                      disableActions={isViewOnly}
-                      disableActionsTooltip={viewOnlyTooltip}
+                      dataType="medical"
+                      responsive={responsive}
                     />
-                  )}
+                  </Paper>
+                )}
+                <PaginationControls
+                  page={page}
+                  totalPages={totalPages(filteredStudies.length)}
+                  pageSize={pageSize}
+                  totalRecords={filteredStudies.length}
+                  onPageChange={setPage}
+                  onPageSizeChange={handlePageSizeChange}
+                  pageSizeOptions={PAGE_SIZE_OPTIONS}
                 />
-              ) : (
-                <Paper shadow="sm" radius="md" withBorder>
-                  <ResponsiveTable
-                    persistKey="imaging-studies"
-                    data={paginatedStudies}
-                    pagination={false}
-                    sortBy={dataManagement.sortBy}
-                    sortDirection={dataManagement.sortOrder}
-                    onSort={dataManagement.handleSortChange}
-                    disableEdit={isViewOnly}
-                    disableDelete={isViewOnly}
-                    disableActionsTooltip={viewOnlyTooltip}
-                    columns={[
-                      {
-                        header: t('fields.studyDate', 'Study Date'),
-                        accessor: 'study_date',
-                        priority: 'high',
-                        width: 130,
-                        render: (value: string | null) =>
-                          value ? formatDate(value) : '',
-                      },
-                      {
-                        header: t('fields.description', 'Description'),
-                        accessor: 'study_description',
-                        priority: 'high',
-                        width: 220,
-                        render: (_value: unknown, row: ImagingStudy) =>
-                          getStudyTitle(row, t),
-                      },
-                      {
-                        header: t('fields.modality', 'Modality'),
-                        accessor: 'modalities',
-                        priority: 'medium',
-                        width: 150,
-                        render: (value: string[] | null) =>
-                          getModalityLabels(value, t),
-                      },
-                      {
-                        header: t('fields.bodyPart', 'Body Part'),
-                        accessor: 'body_part',
-                        priority: 'low',
-                        width: 130,
-                      },
-                      {
-                        header: t('fields.images', 'Images'),
-                        accessor: 'instance_count',
-                        priority: 'low',
-                        width: 90,
-                      },
-                    ]}
-                    patientData={currentPatient}
-                    tableName={t(
-                      'shared:categories.imaging_studies',
-                      'Imaging Studies'
-                    )}
-                    onView={handleViewStudy}
-                    onEdit={handleEditStudy}
-                    onDelete={deleteItem}
-                    dataType="medical"
-                    responsive={responsive}
-                  />
-                </Paper>
-              )}
-              <PaginationControls
-                page={page}
-                totalPages={totalPages(filteredStudies.length)}
-                pageSize={pageSize}
-                totalRecords={filteredStudies.length}
-                onPageChange={setPage}
-                onPageSizeChange={handlePageSizeChange}
-                pageSizeOptions={PAGE_SIZE_OPTIONS}
-              />
-            </>
-          )}
-        </Stack>
-      </Container>
+              </>
+            )}
+          </Stack>
+        </Container>
+      )}
+
+      <ImagingImportModal
+        isOpen={showImport}
+        onClose={() => setShowImport(false)}
+        patientId={currentPatient?.id}
+        patientName={patientName}
+        studies={studies}
+        onImported={refreshData}
+      />
 
       <ImagingStudyFormWrapper
         isOpen={editingStudy !== null}

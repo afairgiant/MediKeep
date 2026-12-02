@@ -13,6 +13,7 @@ export const makeStudy = (
   accession_number: 'ACC-77',
   institution_name: 'City Hospital',
   referring_physician: 'Dr. Grey',
+  title: null,
   notes: 'Follow-up in six months',
   report_text: 'No acute findings.',
   procedure_id: null,

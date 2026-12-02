@@ -142,6 +142,7 @@ export function getItemTitle(
     case 'imaging_study':
       return getStudyTitle(
         {
+          title: (item.title as string) || null,
           study_description: (item.study_description as string) || null,
           modalities: modalityCodes(item),
         },

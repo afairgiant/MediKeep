@@ -5,8 +5,12 @@ import type { ImagingStudy } from '../types/imaging';
 type TFunc = (_key: string, _fallback: string) => string;
 
 /** Matches the backend's ImagingStudyUpdate limits. */
+export const IMAGING_TITLE_MAX_LENGTH = 255;
 export const IMAGING_NOTES_MAX_LENGTH = 5000;
 export const IMAGING_REPORT_MAX_LENGTH = 50000;
+
+/** The server's default IMAGING_MAX_UPLOAD_SIZE; a server set higher also needs this raised. */
+export const IMAGING_MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
 
 const MODALITY_COLORS: Record<string, string> = {
   CT: 'blue',
@@ -40,11 +44,15 @@ export const getModalityOptionLabel = (code: string, t: TFunc): string => {
 export const getModalityColor = (code: string): string =>
   MODALITY_COLORS[code] ?? 'gray';
 
-/** The study's description, else its modality names, else a generic title. */
-export const getStudyTitle = (
-  study: Pick<ImagingStudy, 'study_description' | 'modalities'>,
-  t: TFunc
-): string =>
+/** The fields a study's displayed name is built from. */
+export type StudyTitleSource = Pick<
+  ImagingStudy,
+  'title' | 'study_description' | 'modalities'
+>;
+
+/** The user's name for the study, else its description, else its modality names, else a generic title. */
+export const getStudyTitle = (study: StudyTitleSource, t: TFunc): string =>
+  study.title ||
   study.study_description ||
   getModalityLabels(study.modalities, t) ||
   t('imaging:untitled', 'Untitled study');

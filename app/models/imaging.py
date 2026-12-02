@@ -36,6 +36,7 @@ class ImagingStudy(Base):
     institution_name = Column(String(255), nullable=True)
     referring_physician = Column(String(255), nullable=True)
 
+    title = Column(String(255), nullable=True)
     notes = Column(Text, nullable=True)
     report_text = Column(Text, nullable=True)
     tags = Column(JSON, nullable=True, default=list)
