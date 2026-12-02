@@ -2,7 +2,7 @@ import { vi, describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MantineProvider } from '@mantine/core';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import '@testing-library/jest-dom';
 import ImagingStudyCard from '../ImagingStudyCard';
 import { makeStudy } from './fixtures';
@@ -27,7 +27,10 @@ const renderCard = (overrides = {}, handlers = {}) => {
   render(
     <MantineProvider>
       <MemoryRouter>
-        <ImagingStudyCard {...props} />
+        <Routes>
+          <Route path="/" element={<ImagingStudyCard {...props} />} />
+          <Route path="/imaging-studies/:id/viewer" element={<p>viewer</p>} />
+        </Routes>
       </MemoryRouter>
     </MantineProvider>
   );
@@ -52,6 +55,15 @@ describe('ImagingStudyCard', () => {
 
     expect(screen.getByText('CT, SR')).toBeInTheDocument();
     expect(screen.getByText('Not specified')).toBeInTheDocument();
+  });
+
+  it('opens the study in the viewer without opening its details', async () => {
+    const props = renderCard();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Open Viewer' }));
+
+    expect(screen.getByText('viewer')).toBeInTheDocument();
+    expect(props.onView).not.toHaveBeenCalled();
   });
 
   it('passes the study to edit and its id to delete', async () => {

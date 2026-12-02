@@ -1,4 +1,4 @@
-import React, { useEffect, Suspense } from 'react';
+import React, { useEffect, Suspense, lazy } from 'react';
 import {
   BrowserRouter as Router,
   Routes,
@@ -120,6 +120,9 @@ import { apiClient } from './services/apiClient';
 import { useReleaseNotes } from './hooks/useReleaseNotes';
 import WhatsNewModal from './components/settings/WhatsNewModal';
 import './App.css';
+
+// Cornerstone and its decoders are several MB; only the viewer route loads them
+const ImagingViewer = lazy(() => import('./pages/medical/ImagingViewer'));
 
 // Entity to component mapping for dynamic route generation
 const ENTITY_COMPONENT_MAP = {
@@ -484,6 +487,14 @@ function App() {
                           />
                           {/* Generated entity routes */}
                           {generateEntityRoutes()}
+                          <Route
+                            path="/imaging-studies/:studyId/viewer"
+                            element={
+                              <ProtectedRoute>
+                                <ImagingViewer />
+                              </ProtectedRoute>
+                            }
+                          />
                           {/* Symptom Diary Route */}
                           <Route
                             path="/symptoms"

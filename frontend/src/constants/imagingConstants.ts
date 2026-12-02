@@ -57,6 +57,17 @@ export const getStudyTitle = (study: StudyTitleSource, t: TFunc): string =>
   getModalityLabels(study.modalities, t) ||
   t('imaging:untitled', 'Untitled study');
 
+export const getImagingViewerPath = (studyId: number): string =>
+  `/imaging-studies/${studyId}/viewer`;
+
+/** Standard CT window presets in Hounsfield units. */
+export const CT_WINDOW_PRESETS = [
+  { id: 'softTissue', label: 'Soft tissue', width: 400, center: 40 },
+  { id: 'lung', label: 'Lung', width: 1500, center: -600 },
+  { id: 'bone', label: 'Bone', width: 1800, center: 400 },
+  { id: 'brain', label: 'Brain', width: 80, center: 40 },
+] as const;
+
 /** Modality filter options for the codes present in the given studies. */
 export const getModalityFilterOptions = (
   studies: ImagingStudy[],

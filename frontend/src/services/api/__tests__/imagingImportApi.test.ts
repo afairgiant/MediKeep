@@ -215,3 +215,48 @@ describe('apiService.importImagingFile', () => {
     expect(FakeXhr.last.aborted).toBe(true);
   });
 });
+
+describe('apiService.getImagingInstanceFileUrl', () => {
+  const bases = apiService as unknown as {
+    baseURL: string;
+    fallbackURL: string;
+    reachableBaseURL: string;
+  };
+  let saved: typeof bases;
+
+  beforeEach(() => {
+    saved = { ...bases };
+  });
+  afterEach(() => {
+    Object.assign(bases, {
+      baseURL: saved.baseURL,
+      fallbackURL: saved.fallbackURL,
+      reachableBaseURL: saved.reachableBaseURL,
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it('points images at the API base that answered, not one that was unreachable', async () => {
+    bases.baseURL = 'https://unreachable.test/api/v1';
+    bases.fallbackURL = '/api/v1';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.startsWith('https://unreachable.test')
+          ? Promise.reject(new TypeError('Failed to fetch'))
+          : Promise.resolve(
+              new Response(JSON.stringify({ id: 4 }), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+              })
+            )
+      )
+    );
+
+    await apiService.getImagingStudy(4);
+
+    expect(apiService.getImagingInstanceFileUrl(4, 9)).toBe(
+      '/api/v1/imaging-studies/4/instances/9/file'
+    );
+  });
+});

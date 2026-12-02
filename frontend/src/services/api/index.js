@@ -60,6 +60,7 @@ class ApiService {
     this.fallbackURL = isDevelopment()
       ? baseURL // In development, use same URL for fallback
       : '/api/v1'; // In production, use relative path
+    this.reachableBaseURL = baseURL;
   }
 
   getAuthHeaders() {
@@ -215,6 +216,7 @@ class ApiService {
         );
 
         const response = await fetch(fullUrl, config);
+        this.reachableBaseURL = i === 0 ? this.baseURL : this.fallbackURL;
 
         // Handle blob responses specially
         if (responseType === 'blob' && response.ok) {
@@ -2378,8 +2380,20 @@ class ApiService {
     );
   }
 
+  getImagingStudy(studyId, signal) {
+    return this.get(`/imaging-studies/${studyId}`, { signal });
+  }
+
   getImagingStudySeries(studyId, signal) {
     return this.get(`/imaging-studies/${studyId}/series`, { signal });
+  }
+
+  /**
+   * URL of one image's DICOM bytes, on whichever API base last answered a request.
+   * The request must carry the session cookie.
+   */
+  getImagingInstanceFileUrl(studyId, instanceId) {
+    return `${this.reachableBaseURL}/imaging-studies/${studyId}/instances/${instanceId}/file`;
   }
 
   /**

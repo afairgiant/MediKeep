@@ -25,7 +25,7 @@
 - **Frontend**: React 18, Mantine UI 8.x, Vite 7.x
 - **Backend**: FastAPI, Python 3.12+
 - **Database**: PostgreSQL 15-18, SQLAlchemy 2.0, Alembic migrations
-- **Medical imaging**: pydicom (reads DICOM headers on import; images are decoded only in the browser)
+- **Medical imaging**: pydicom (reads DICOM headers on import); Cornerstone3D (`@cornerstonejs/core`, `tools`, `dicom-image-loader`) decodes and shows the images in the browser, loaded only on the viewer route (`/imaging-studies/:studyId/viewer`)
 - **Authentication**: JWT access tokens, SSO (Google, GitHub, Microsoft/Azure AD)
 - **Localization**: i18next (11 languages: en, fr, de, es, it, pt, ru, sv, nl, pl, el)
 - **Deployment**: Docker (single container, frontend + backend)

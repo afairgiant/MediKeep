@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import NotesView from '../../shared/NotesView';
 import ViewModalFooter from '../../shared/ViewModalFooter';
+import OpenViewerButton from './OpenViewerButton';
 import { ClickableTagBadge } from '../../common/ClickableTagBadge';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import { useTagColors } from '../../../hooks/useTagColors';
@@ -341,7 +342,9 @@ const ImagingStudyViewModal = ({
           onEdit={handleEdit}
           disableEdit={disableEdit}
           disableEditTooltip={disableEditTooltip}
-        />
+        >
+          <OpenViewerButton studyId={study.id} variant="light" />
+        </ViewModalFooter>
       </Stack>
     </Modal>
   );

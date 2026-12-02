@@ -154,6 +154,11 @@ export default defineConfig({
     },
   },
 
+  // The DICOM image loader starts its decode worker as an ES module
+  worker: {
+    format: 'es',
+  },
+
   // Optimize dependencies (pre-bundle for faster dev server)
   optimizeDeps: {
     include: [
@@ -164,7 +169,20 @@ export default defineConfig({
       '@mantine/hooks',
       'i18next',
       'react-i18next',
+      // Pre-bundled together so dev has one Cornerstone metadata registry;
+      // two make every image fail with "no pixel data" (cornerstonejs issue #2983)
+      'dicom-parser',
+      '@cornerstonejs/core',
+      '@cornerstonejs/metadata',
+      '@cornerstonejs/tools',
+      '@cornerstonejs/codec-charls/decodewasmjs',
+      '@cornerstonejs/codec-libjpeg-turbo-8bit/decodewasmjs',
+      '@cornerstonejs/codec-libjxl/decodewasmjs',
+      '@cornerstonejs/codec-openjpeg/decodewasmjs',
+      '@cornerstonejs/codec-openjph/wasmjs',
     ],
+    // Pre-bundling breaks its worker and WASM URLs
+    exclude: ['@cornerstonejs/dicom-image-loader'],
   },
 
   // Resolve configuration

@@ -34,6 +34,31 @@
     "seriesLoading": "Cargando series...",
     "seriesError": "No se pudo cargar la lista de series."
   },
+  "viewer": {
+    "open": "Abrir visor",
+    "title": "Visor de imágenes",
+    "back": "Volver a estudios de imagen",
+    "loading": "Cargando estudio...",
+    "notFound": "No se encontró este estudio o no tiene acceso a él.",
+    "loadError": "No se pudo cargar el estudio. Inténtelo más tarde.",
+    "seriesNumber": "Serie {{number}}",
+    "imageCount": "Imágenes: {{total}}",
+    "window": "Ventana",
+    "reset": "Restablecer vista",
+    "unavailable": "El visor no pudo iniciarse en este navegador.",
+    "noImages": "Esta serie no tiene imágenes.",
+    "imageError": "No se pudo mostrar esta imagen.",
+    "position": "Imagen {{current}} de {{total}}",
+    "slider": "Imagen",
+    "controls": "Arrastre para ajustar brillo y contraste, arrastre con el botón derecho para ampliar, con el central para desplazar; desplácese o use las flechas para recorrer las imágenes.",
+    "presets": {
+      "file": "Del archivo",
+      "softTissue": "Tejidos blandos",
+      "lung": "Pulmón",
+      "bone": "Hueso",
+      "brain": "Cerebro"
+    }
+  },
   "form": {
     "title": "Editar estudio de imagen",
     "saving": "Guardando estudio...",

@@ -34,6 +34,31 @@
     "seriesLoading": "Caricamento delle serie...",
     "seriesError": "Impossibile caricare l'elenco delle serie."
   },
+  "viewer": {
+    "open": "Apri visualizzatore",
+    "title": "Visualizzatore immagini",
+    "back": "Torna agli esami di imaging",
+    "loading": "Caricamento esame...",
+    "notFound": "Questo esame non è stato trovato o non hai accesso.",
+    "loadError": "Impossibile caricare l'esame. Riprova più tardi.",
+    "seriesNumber": "Serie {{number}}",
+    "imageCount": "Immagini: {{total}}",
+    "window": "Finestra",
+    "reset": "Ripristina vista",
+    "unavailable": "Il visualizzatore non è riuscito ad avviarsi in questo browser.",
+    "noImages": "Questa serie non contiene immagini.",
+    "imageError": "Impossibile visualizzare questa immagine.",
+    "position": "Immagine {{current}} di {{total}}",
+    "slider": "Immagine",
+    "controls": "Trascina per regolare luminosità e contrasto, trascina con il tasto destro per lo zoom, con il tasto centrale per spostare; scorri o usa le frecce per sfogliare le immagini.",
+    "presets": {
+      "file": "Dal file",
+      "softTissue": "Tessuti molli",
+      "lung": "Polmone",
+      "bone": "Osso",
+      "brain": "Cervello"
+    }
+  },
   "form": {
     "title": "Modifica esame di diagnostica per immagini",
     "saving": "Salvataggio dell'esame...",

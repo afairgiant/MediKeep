@@ -34,6 +34,31 @@
     "seriesLoading": "Loading series...",
     "seriesError": "The series list could not be loaded."
   },
+  "viewer": {
+    "open": "Open Viewer",
+    "title": "Imaging Viewer",
+    "back": "Back to Imaging Studies",
+    "loading": "Loading study...",
+    "notFound": "This study couldn't be found, or you don't have access to it.",
+    "loadError": "The study couldn't be loaded. Try again later.",
+    "seriesNumber": "Series {{number}}",
+    "imageCount": "Images: {{total}}",
+    "window": "Window",
+    "reset": "Reset View",
+    "unavailable": "The viewer couldn't start in this browser.",
+    "noImages": "This series has no images.",
+    "imageError": "This image couldn't be displayed.",
+    "position": "Image {{current}} of {{total}}",
+    "slider": "Image",
+    "controls": "Drag to adjust brightness and contrast, right-drag to zoom, middle-drag to pan, scroll or use the arrow keys to move through images.",
+    "presets": {
+      "file": "From file",
+      "softTissue": "Soft tissue",
+      "lung": "Lung",
+      "bone": "Bone",
+      "brain": "Brain"
+    }
+  },
   "form": {
     "title": "Edit Imaging Study",
     "saving": "Saving study...",

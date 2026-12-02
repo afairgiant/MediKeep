@@ -34,6 +34,31 @@
     "seriesLoading": "正在加载序列...",
     "seriesError": "无法加载序列列表。"
   },
+  "viewer": {
+    "open": "打开查看器",
+    "title": "影像查看器",
+    "back": "返回影像检查",
+    "loading": "正在加载检查...",
+    "notFound": "找不到此检查，或您无权访问。",
+    "loadError": "无法加载检查，请稍后重试。",
+    "seriesNumber": "序列 {{number}}",
+    "imageCount": "图像：{{total}}",
+    "window": "窗口",
+    "reset": "重置视图",
+    "unavailable": "查看器无法在此浏览器中启动。",
+    "noImages": "此序列没有图像。",
+    "imageError": "无法显示此图像。",
+    "position": "第 {{current}} 张，共 {{total}} 张",
+    "slider": "图像",
+    "controls": "拖动以调整亮度和对比度，右键拖动缩放，中键拖动平移；滚动或使用方向键浏览图像。",
+    "presets": {
+      "file": "来自文件",
+      "softTissue": "软组织",
+      "lung": "肺",
+      "bone": "骨",
+      "brain": "脑"
+    }
+  },
   "form": {
     "title": "编辑影像检查",
     "saving": "正在保存检查...",

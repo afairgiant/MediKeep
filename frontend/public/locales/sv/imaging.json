@@ -34,6 +34,31 @@
     "seriesLoading": "Laddar serier...",
     "seriesError": "Det gick inte att läsa in listan över serier."
   },
+  "viewer": {
+    "open": "Öppna visaren",
+    "title": "Bildvisare",
+    "back": "Tillbaka till bildundersökningar",
+    "loading": "Läser in undersökning...",
+    "notFound": "Undersökningen hittades inte eller så har du inte åtkomst till den.",
+    "loadError": "Undersökningen kunde inte läsas in. Försök igen senare.",
+    "seriesNumber": "Serie {{number}}",
+    "imageCount": "Bilder: {{total}}",
+    "window": "Fönster",
+    "reset": "Återställ vy",
+    "unavailable": "Visaren kunde inte starta i den här webbläsaren.",
+    "noImages": "Den här serien har inga bilder.",
+    "imageError": "Bilden kunde inte visas.",
+    "position": "Bild {{current}} av {{total}}",
+    "slider": "Bild",
+    "controls": "Dra för att justera ljusstyrka och kontrast, högerdra för att zooma, mittendra för att panorera; scrolla eller använd piltangenterna för att bläddra bland bilderna.",
+    "presets": {
+      "file": "Från fil",
+      "softTissue": "Mjukvävnad",
+      "lung": "Lunga",
+      "bone": "Skelett",
+      "brain": "Hjärna"
+    }
+  },
   "form": {
     "title": "Redigera bildundersökning",
     "saving": "Sparar undersökning...",

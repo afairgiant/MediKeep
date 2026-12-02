@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
+    "@cornerstonejs/core": "5.15.2",
+    "@cornerstonejs/dicom-image-loader": "5.15.2",
+    "@cornerstonejs/tools": "5.15.2",
     "@mantine/core": "^8.3.18",
     "@mantine/dates": "^8.3.18",
     "@mantine/dropzone": "^8.3.18",
