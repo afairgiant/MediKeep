@@ -120,7 +120,8 @@ export default defineConfig({
   // Build configuration
   build: {
     outDir: 'build',
-    sourcemap: true,
+    // The Docker build turns maps off: they nearly double peak memory and are deleted anyway
+    sourcemap: process.env.GENERATE_SOURCEMAP !== 'false',
 
     // Chunk size warnings
     chunkSizeWarningLimit: 1000,
