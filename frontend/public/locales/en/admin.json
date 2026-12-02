@@ -63,6 +63,8 @@
       "uploaded": "Uploaded",
       "viewed": "Viewed"
     },
+    "actorFilter": "Who acted",
+    "actorMcp": "AI agents only (MCP)",
     "dateRange": "Date range",
     "entityTypeFilter": "Entity Type",
     "errorLoading": "Error loading audit log",
@@ -75,6 +77,7 @@
       "wrong_password": "Wrong password"
     },
     "filterByAction": "Filter by action",
+    "filterByActor": "Filter by who acted",
     "filterByDateRange": "Filter by date range",
     "filterByEntityType": "Filter by entity type",
     "filterByUser": "Filter by user",
@@ -524,7 +527,7 @@
       "selected_other": "{{count}} selected"
     },
     "userSection": {
-      "allowedLabel": "Allowed to use AI access",
+      "allowedLabel": "Allowed to use MCP",
       "changedBy": "Last changed by {{admin}} on {{date}}",
       "changedOn": "Last changed on {{date}}",
       "disallowTitle": "Disallow AI access?",
@@ -545,7 +548,8 @@
       "revokeTitle": "Revoke token?",
       "revokeBody": "The agent using \"{{name}}\" loses access at once. {{username}} gets a notification if they have that event turned on.",
       "revokeAllBody": "Every agent using {{username}}'s tokens loses access at once. They get a notification if they have that event turned on.",
-      "loadFailed": "Could not load this user's AI access."
+      "loadFailed": "Could not load this user's AI access.",
+      "auditLink": "View agent activity in the Audit Log"
     }
   },
   "medicalSpecialty": {

@@ -373,7 +373,7 @@
     },
     "tokens": {
       "title": "Toegangstokens",
-      "description": "Met een token kan één AI-app namens u verbinden. Geef elke app een eigen token.",
+      "description": "Met een token kan een AI-agent namens u verbinden. Geef elke AI-agent een eigen token.",
       "empty": "U hebt geen actieve tokens.",
       "create": "Token maken",
       "needsInstance": "Tokens kunnen worden gemaakt zodra MCP op deze server aanstaat.",

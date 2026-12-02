@@ -63,6 +63,8 @@
       "uploaded": "Uppladdad",
       "viewed": "Visad"
     },
+    "actorFilter": "Vem som agerade",
+    "actorMcp": "Endast AI-agenter (MCP)",
     "dateRange": "Datumintervall",
     "entityTypeFilter": "Enhetstyp",
     "errorLoading": "Fel vid laddning av granskningslogg",
@@ -75,6 +77,7 @@
       "wrong_password": "Fel lösenord"
     },
     "filterByAction": "Filtrera efter åtgärd",
+    "filterByActor": "Filtrera efter vem som agerade",
     "filterByDateRange": "Filtrera efter datumintervall",
     "filterByEntityType": "Filtrera efter enhetstyp",
     "filterByUser": "Filtrera efter användare",
@@ -524,7 +527,7 @@
       "selected_other": "{{count}} valda"
     },
     "userSection": {
-      "allowedLabel": "Får använda AI-åtkomst",
+      "allowedLabel": "Får använda MCP",
       "changedBy": "Senast ändrad av {{admin}} {{date}}",
       "changedOn": "Senast ändrad {{date}}",
       "disallowTitle": "Tillåt inte AI-åtkomst?",
@@ -545,7 +548,8 @@
       "revokeTitle": "Återkalla token?",
       "revokeBody": "Agenten som använder ”{{name}}” förlorar åtkomsten direkt. {{username}} får en avisering om händelsen är påslagen.",
       "revokeAllBody": "Alla agenter som använder tokens för {{username}} förlorar åtkomsten direkt. En avisering skickas om händelsen är påslagen.",
-      "loadFailed": "Det gick inte att läsa in användarens AI-åtkomst."
+      "loadFailed": "Det gick inte att läsa in användarens AI-åtkomst.",
+      "auditLink": "Visa agenternas aktivitet i granskningsloggen"
     }
   },
   "medicalSpecialty": {

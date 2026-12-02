@@ -103,7 +103,8 @@
   },
   "device": {
     "name": "{{browser}} σε {{os}}",
-    "unknown": "Άγνωστο πρόγραμμα περιήγησης"
+    "unknown": "Άγνωστο πρόγραμμα περιήγησης",
+    "mcpClient": "Πελάτης MCP"
   },
   "emergencyContacts": {
     "actions": {

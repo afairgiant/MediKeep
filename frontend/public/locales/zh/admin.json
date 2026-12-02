@@ -63,6 +63,8 @@
       "uploaded": "已上传",
       "viewed": "已查看"
     },
+    "actorFilter": "操作者",
+    "actorMcp": "仅 AI 代理 (MCP)",
     "dateRange": "日期范围",
     "entityTypeFilter": "实体类型",
     "errorLoading": "加载审计日志时出错",
@@ -75,6 +77,7 @@
       "wrong_password": "密码错误"
     },
     "filterByAction": "按操作筛选",
+    "filterByActor": "按操作者筛选",
     "filterByDateRange": "按日期范围筛选",
     "filterByEntityType": "按实体类型筛选",
     "filterByUser": "按用户筛选",
@@ -524,7 +527,7 @@
       "selected_other": "已选择 {{count}} 个"
     },
     "userSection": {
-      "allowedLabel": "允许使用 AI 访问",
+      "allowedLabel": "允许使用 MCP",
       "changedBy": "最后由 {{admin}} 于 {{date}} 更改",
       "changedOn": "最后更改于 {{date}}",
       "disallowTitle": "禁止 AI 访问？",
@@ -545,7 +548,8 @@
       "revokeTitle": "撤销令牌？",
       "revokeBody": "使用“{{name}}”的代理会立即失去访问权限。如已开启该事件通知，{{username}} 将收到通知。",
       "revokeAllBody": "使用 {{username}} 令牌的所有代理会立即失去访问权限。如已开启该事件通知，将收到通知。",
-      "loadFailed": "无法加载该用户的 AI 访问信息。"
+      "loadFailed": "无法加载该用户的 AI 访问信息。",
+      "auditLink": "在审计日志中查看代理活动"
     }
   },
   "medicalSpecialty": {

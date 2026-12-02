@@ -374,5 +374,10 @@
     "unnamedField": "某个字段",
     "popupTitle": "无法保存",
     "ok": "确定"
+  },
+  "agent": {
+    "viaMcp": "通过 MCP：{{token}}",
+    "viaMcpClient": "通过 MCP：{{token}}（{{client}}）",
+    "viaMcpUnknown": "通过 MCP"
   }
 }

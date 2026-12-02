@@ -973,6 +973,8 @@ Base path: `/api/v1/patients`
 ]
 ```
 
+An entry an agent made (AI access, MCP) also carries `actor_type` (`mcp`; null for a person's entry), `agent_token_name` and `agent_client`. `GET /patients/recent-activity/`, which the Dashboard uses and which also takes `patient_id`, gives the token and client names only on the caller's own entries. It also lists other users' entries on a patient the caller can see, and those carry `actor_type` alone, because a token's name is private to its owner.
+
 ### Get Dashboard Statistics
 
 `GET /patients/me/dashboard-stats`
@@ -6410,6 +6412,8 @@ Base path: `/api/v1/admin`
 ]
 ```
 
+An entry an agent made also carries `actor_type`, `agent_token_name` and `agent_client`, as in the activity log (section 15.10).
+
 #### Get System Health
 
 `GET /admin/dashboard/system-health`
@@ -7376,10 +7380,20 @@ Base path: `/api/v1/admin/user-management`. Admin only; a non-admin gets `403`.
 
 Base path: `/api/v1/admin/activity-log`. Each entry carries `ip_address`, `user_agent`
 (as the client sent it, null when none was recorded) and `failure_reason`, set on
-`login_failed` entries only. The CSV export (`GET /export`) ends with `IP Address` and
-`User Agent` columns. In this and every other admin CSV export, a text cell starting
+`login_failed` entries only. The CSV export (`GET /export`) ends with `IP Address`,
+`User Agent` and `Via` columns. In this and every other admin CSV export, a text cell starting
 with `=`, `+`, `-`, `@`, tab, carriage return or line feed (other than a plain number) is
 prefixed with `'` so spreadsheet apps do not run it as a formula.
+
+**Entries made by an agent** (AI access, MCP) carry `actor_type` `mcp`, which is null
+for a person's entry, and `agent_token_name` and `agent_client`: the token's name and the
+client name the agent reported, as they were when the entry was written, so they remain
+after the token is purged. A person's entry has all three null, whatever its metadata
+holds. `GET /` and `GET /export` accept `actor_type=mcp` to return only agent entries,
+and answer `422` to any other value. In the export, `Via` is `MCP: <token>` or
+`MCP: <token> (<client>)` for an agent's entry and empty otherwise. Neither depends on
+`FEATURE_MCP_ENABLED`: entries made earlier are history, and stay attributed after the
+feature is turned off.
 
 **Failed sign-ins** are recorded as `login_failed` with `event_metadata`
 `{"reason": ..., "method": ...}`:

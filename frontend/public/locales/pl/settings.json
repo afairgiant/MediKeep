@@ -379,7 +379,7 @@
     },
     "tokens": {
       "title": "Tokeny dostępu",
-      "description": "Token pozwala jednej aplikacji AI łączyć się w Twoim imieniu. Każdej daj osobny.",
+      "description": "Token pozwala agentowi AI łączyć się w Twoim imieniu. Każdemu agentowi AI daj osobny token.",
       "empty": "Nie masz aktywnych tokenów.",
       "create": "Utwórz token",
       "needsInstance": "Tokeny można tworzyć po włączeniu MCP na tym serwerze.",

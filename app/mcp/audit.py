@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.logging.constants import sanitize_log_input
 from app.crud.activity_log import activity_log
 from app.mcp.principal import McpPrincipal
-from app.models.activity_log import ActionType, ActorType
+from app.models.activity_log import ActionType, ActorType, AgentMetadata
 
 
 def record_tool_use(
@@ -36,9 +36,9 @@ def record_tool_use(
         user_id=principal.user_id,
         metadata={
             "tool": tool,
-            "mcp_token_name": principal.token_name,
-            "mcp_token_prefix": principal.token_prefix,
-            "mcp_client": client_name,
+            AgentMetadata.TOKEN_NAME: principal.token_name,
+            AgentMetadata.TOKEN_PREFIX: principal.token_prefix,
+            AgentMetadata.CLIENT: client_name,
             **(details or {}),
         },
         ip_address=ip_address,

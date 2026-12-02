@@ -375,5 +375,10 @@
     "unnamedField": "Поле",
     "popupTitle": "Не удалось сохранить",
     "ok": "ОК"
+  },
+  "agent": {
+    "viaMcp": "через MCP: {{token}}",
+    "viaMcpClient": "через MCP: {{token}} ({{client}})",
+    "viaMcpUnknown": "через MCP"
   }
 }

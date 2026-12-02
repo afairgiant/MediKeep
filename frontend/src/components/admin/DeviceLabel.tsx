@@ -3,12 +3,15 @@ import { useDeviceName } from '../../hooks/useDeviceName';
 
 interface DeviceLabelProps {
   userAgent: string | null | undefined;
+  /** The entry was made by an agent, not from a browser. */
+  agent?: boolean;
 }
 
 /** The browser and system an entry came from, with the raw user agent on hover. */
-const DeviceLabel = ({ userAgent }: DeviceLabelProps) => {
+const DeviceLabel = ({ userAgent, agent = false }: DeviceLabelProps) => {
   const deviceName = useDeviceName();
-  if (!userAgent) {
+  // An agent is named even when its client sent no user agent at all
+  if (!userAgent && !agent) {
     return (
       <Text size="sm" c="dimmed">
         -
@@ -16,8 +19,12 @@ const DeviceLabel = ({ userAgent }: DeviceLabelProps) => {
     );
   }
   return (
-    <Text size="sm" title={userAgent} style={{ whiteSpace: 'nowrap' }}>
-      {deviceName(userAgent)}
+    <Text
+      size="sm"
+      title={userAgent ?? undefined}
+      style={{ whiteSpace: 'nowrap' }}
+    >
+      {deviceName(userAgent, agent)}
     </Text>
   );
 };

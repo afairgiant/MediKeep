@@ -373,7 +373,7 @@
     },
     "tokens": {
       "title": "Jetons d'accès",
-      "description": "Un jeton permet à une application d'IA de se connecter en votre nom. Donnez-en un à chacune.",
+      "description": "Un jeton permet à un agent IA de se connecter en votre nom. Donnez un jeton distinct à chaque agent IA.",
       "empty": "Vous n'avez aucun jeton actif.",
       "create": "Créer un jeton",
       "needsInstance": "Des jetons pourront être créés quand MCP sera activé sur ce serveur.",

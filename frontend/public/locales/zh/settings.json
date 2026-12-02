@@ -373,7 +373,7 @@
     },
     "tokens": {
       "title": "访问令牌",
-      "description": "令牌让一个 AI 应用以您的身份连接。请为每个应用单独创建。",
+      "description": "令牌让 AI 代理以您的身份连接。请为每个 AI 代理单独创建令牌。",
       "empty": "您没有有效的令牌。",
       "create": "创建令牌",
       "needsInstance": "此服务器开启 MCP 后即可创建令牌。",

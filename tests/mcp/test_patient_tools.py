@@ -226,3 +226,25 @@ class TestClientName:
         )
         assert mcp_server._client_name(ctx) == "Cursor"
         assert mcp_server._client_name(SimpleNamespace(session=None)) is None
+
+    @pytest.mark.parametrize(
+        "reported, expected",
+        [
+            ("Claude\x00 Code\n", "Claude Code"),
+            ("x" * 500, "x" * 100),
+            ("\x07\x1b", None),
+            ("   ", None),
+        ],
+    )
+    def test_the_name_is_cleaned_before_it_reaches_the_audit_trail(
+        self, reported, expected
+    ):
+        # An agent chooses this text and administrators read it in the audit log
+        ctx = SimpleNamespace(
+            session=SimpleNamespace(
+                client_params=SimpleNamespace(
+                    client_info=SimpleNamespace(name=reported)
+                )
+            )
+        )
+        assert mcp_server._client_name(ctx) == expected

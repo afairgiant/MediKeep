@@ -47,7 +47,7 @@ These settings are the **ceiling** for all your tokens:
 
 ## Create a token
 
-A token lets one app connect as you. Give each app its own, so you can revoke one without disturbing the others.
+A token lets an AI agent connect as you through MCP. Use a different token for each agent so that it can be revoked without disturbing other agents.
 
 Under **Access tokens**, choose **Create token** and follow the steps:
 
@@ -91,7 +91,7 @@ Server operators, see [environment variables](../developer-guide/04-deployment.m
 
 ## Stop access
 
-- **One app:** **Revoke** its token under Access tokens.
+- **One agent:** **Revoke** its token under Access tokens.
 - **Everything, now:** turn off **Let AI agents use my records**.
 - Tokens are also revoked when you **sign out other devices**, when you change your password (unless you untick **Also revoke MCP tokens**), when an administrator disables your account, resets your password or two-factor, disallows MCP or revokes your tokens, when a token's only patient is deleted, and when the server is restored from a backup.
 

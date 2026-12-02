@@ -63,6 +63,8 @@
       "uploaded": "Hochgeladen",
       "viewed": "Angesehen"
     },
+    "actorFilter": "Ausgeführt von",
+    "actorMcp": "Nur KI-Agenten (MCP)",
     "dateRange": "Datumsbereich",
     "entityTypeFilter": "Entitätstyp",
     "errorLoading": "Fehler beim Laden des Prüfprotokolls",
@@ -75,6 +77,7 @@
       "wrong_password": "Falsches Passwort"
     },
     "filterByAction": "Nach Aktion filtern",
+    "filterByActor": "Nach Ausführendem filtern",
     "filterByDateRange": "Nach Datumsbereich filtern",
     "filterByEntityType": "Nach Entitätstyp filtern",
     "filterByUser": "Nach Benutzer filtern",
@@ -524,7 +527,7 @@
       "selected_other": "{{count}} ausgewählt"
     },
     "userSection": {
-      "allowedLabel": "Darf den KI-Zugriff nutzen",
+      "allowedLabel": "Darf MCP nutzen",
       "changedBy": "Zuletzt geändert von {{admin}} am {{date}}",
       "changedOn": "Zuletzt geändert am {{date}}",
       "disallowTitle": "KI-Zugriff verbieten?",
@@ -545,7 +548,8 @@
       "revokeTitle": "Token widerrufen?",
       "revokeBody": "Der Agent, der „{{name}}“ nutzt, verliert sofort den Zugriff. {{username}} wird benachrichtigt, wenn dieses Ereignis aktiviert ist.",
       "revokeAllBody": "Alle Agenten, die Token von {{username}} nutzen, verlieren sofort den Zugriff. Eine Benachrichtigung folgt, wenn dieses Ereignis aktiviert ist.",
-      "loadFailed": "Der KI-Zugriff dieses Benutzers konnte nicht geladen werden."
+      "loadFailed": "Der KI-Zugriff dieses Benutzers konnte nicht geladen werden.",
+      "auditLink": "Aktivität der KI-Agenten im Protokoll anzeigen"
     }
   },
   "medicalSpecialty": {

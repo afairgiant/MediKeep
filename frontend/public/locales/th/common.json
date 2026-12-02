@@ -99,7 +99,8 @@
   },
   "device": {
     "name": "{{browser}} บน {{os}}",
-    "unknown": "เบราว์เซอร์ที่ไม่รู้จัก"
+    "unknown": "เบราว์เซอร์ที่ไม่รู้จัก",
+    "mcpClient": "ไคลเอนต์ MCP"
   },
   "emergencyContacts": {
     "actions": {

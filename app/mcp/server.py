@@ -23,7 +23,7 @@ from app.mcp.audit import record_tool_use
 from app.mcp.db import mcp_session
 from app.mcp.principal import McpPrincipal
 from app.mcp.tools import TOOLS, ToolSpec, get_tool
-from app.services.mcp_token_service import record_client_name
+from app.services.mcp_token_service import clean_name, record_client_name
 
 MAX_REQUEST_BODY_BYTES = 1024 * 1024
 # The app runs a single worker, and its database code is synchronous: cap the
@@ -59,7 +59,8 @@ def _client_name(ctx: Any) -> Optional[str]:
     """The client's self-reported name, when this request carries it (2026-07-28 does)."""
     params = getattr(ctx.session, "client_params", None)
     info = getattr(params, "client_info", None)
-    return getattr(info, "name", None)
+    # Agent-controlled text that is shown to administrators: cleaned like token names
+    return clean_name(getattr(info, "name", None)) or None
 
 
 def _run_tool(

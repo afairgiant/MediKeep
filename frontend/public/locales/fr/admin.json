@@ -63,6 +63,8 @@
       "uploaded": "Téléversé",
       "viewed": "Consulté"
     },
+    "actorFilter": "Auteur de l'action",
+    "actorMcp": "Agents IA uniquement (MCP)",
     "dateRange": "Plage temporelle",
     "entityTypeFilter": "Type d'entité",
     "errorLoading": "Erreur lors du chargement du journal d'audit",
@@ -75,6 +77,7 @@
       "wrong_password": "Mot de passe incorrect"
     },
     "filterByAction": "Filtrer par action",
+    "filterByActor": "Filtrer par auteur de l'action",
     "filterByDateRange": "Filtrer par plage temporelle",
     "filterByEntityType": "Filtrer par type d'entité",
     "filterByUser": "Filtrer par utilisateur",
@@ -524,7 +527,7 @@
       "selected_other": "{{count}} sélectionnés"
     },
     "userSection": {
-      "allowedLabel": "Autorisé à utiliser l'accès IA",
+      "allowedLabel": "Autorisé à utiliser MCP",
       "changedBy": "Dernière modification par {{admin}} le {{date}}",
       "changedOn": "Dernière modification le {{date}}",
       "disallowTitle": "Interdire l'accès IA ?",
@@ -545,7 +548,8 @@
       "revokeTitle": "Révoquer le jeton ?",
       "revokeBody": "L'agent qui utilise « {{name}} » perd immédiatement l'accès. {{username}} reçoit une notification si cet événement est activé.",
       "revokeAllBody": "Tous les agents utilisant les jetons de {{username}} perdent immédiatement l'accès. Une notification lui est envoyée si cet événement est activé.",
-      "loadFailed": "Impossible de charger l'accès IA de cet utilisateur."
+      "loadFailed": "Impossible de charger l'accès IA de cet utilisateur.",
+      "auditLink": "Voir l'activité des agents dans le journal d'audit"
     }
   },
   "medicalSpecialty": {

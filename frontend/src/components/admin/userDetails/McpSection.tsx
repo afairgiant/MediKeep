@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import {
   Alert,
+  Anchor,
   Badge,
   Box,
   Button,
@@ -276,6 +278,13 @@ const McpSection = ({ user, busy, run, revision }: McpSectionProps) => {
           />
         )}
         {detail.tokens.map(token)}
+        <Anchor
+          component={Link}
+          to={`/admin/audit-log?user=${user.id}&actor=mcp`}
+          size="sm"
+        >
+          {t('mcp.userSection.auditLink')}
+        </Anchor>
       </>
     );
   };

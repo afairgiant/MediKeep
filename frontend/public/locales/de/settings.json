@@ -373,7 +373,7 @@
     },
     "tokens": {
       "title": "Zugriffstoken",
-      "description": "Mit einem Token kann eine KI-App in Ihrem Namen verbinden. Geben Sie jeder App ein eigenes.",
+      "description": "Mit einem Token kann sich ein KI-Agent in Ihrem Namen verbinden. Geben Sie jedem KI-Agenten ein eigenes Token.",
       "empty": "Sie haben keine aktiven Token.",
       "create": "Token erstellen",
       "needsInstance": "Token können erstellt werden, sobald MCP auf diesem Server aktiviert ist.",

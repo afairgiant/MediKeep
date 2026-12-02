@@ -373,7 +373,7 @@
     },
     "tokens": {
       "title": "Access tokens",
-      "description": "A token lets one AI app connect as you. Give each app its own.",
+      "description": "A token lets an AI agent connect as you. Give each AI agent its own token.",
       "empty": "You have no active tokens.",
       "create": "Create token",
       "needsInstance": "Tokens can be created once MCP is turned on for this server.",

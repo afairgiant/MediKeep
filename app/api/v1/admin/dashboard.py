@@ -89,6 +89,10 @@ class RecentActivity(BaseModel):
     # Set on sign_in_lockout_cleared entries, so the page can word them
     lockout_end_cause: Optional[str] = None
     lockout_username: Optional[str] = None
+    # Set on entries an agent made through a token (never on a person's entries)
+    actor_type: Optional[str] = None
+    agent_token_name: Optional[str] = None
+    agent_client: Optional[str] = None
 
 
 class SystemHealth(BaseModel):
@@ -249,6 +253,9 @@ def get_recent_activity(
                     description=getattr(log, "description", "No description"),
                     lockout_end_cause=log.lockout_end_cause,
                     lockout_username=log.lockout_username,
+                    actor_type=log.actor_type,
+                    agent_token_name=log.agent_token_name,
+                    agent_client=log.agent_client,
                     timestamp=getattr(log, "timestamp", get_utc_now()),
                     user_info=(
                         getattr(log.user, "username", None)

@@ -63,6 +63,8 @@
       "uploaded": "Carregado",
       "viewed": "Visualizado"
     },
+    "actorFilter": "Quem agiu",
+    "actorMcp": "Somente agentes de IA (MCP)",
     "dateRange": "Período",
     "entityTypeFilter": "Tipo de Entidade",
     "errorLoading": "Erro ao carregar log de auditoria",
@@ -75,6 +77,7 @@
       "wrong_password": "Palavra-passe errada"
     },
     "filterByAction": "Filtrar por ação",
+    "filterByActor": "Filtrar por quem agiu",
     "filterByDateRange": "Filtrar por período",
     "filterByEntityType": "Filtrar por tipo de entidade",
     "filterByUser": "Filtrar por usuário",
@@ -524,7 +527,7 @@
       "selected_other": "{{count}} selecionados"
     },
     "userSection": {
-      "allowedLabel": "Pode usar o acesso de IA",
+      "allowedLabel": "Pode usar o MCP",
       "changedBy": "Última alteração por {{admin}} em {{date}}",
       "changedOn": "Última alteração em {{date}}",
       "disallowTitle": "Não permitir o acesso de IA?",
@@ -545,7 +548,8 @@
       "revokeTitle": "Revogar o token?",
       "revokeBody": "O agente que usa “{{name}}” perde o acesso imediatamente. {{username}} recebe uma notificação se esse evento estiver ativado.",
       "revokeAllBody": "Todos os agentes que usam tokens de {{username}} perdem o acesso imediatamente. Haverá uma notificação se esse evento estiver ativado.",
-      "loadFailed": "Não foi possível carregar o acesso de IA deste usuário."
+      "loadFailed": "Não foi possível carregar o acesso de IA deste usuário.",
+      "auditLink": "Ver a atividade dos agentes no Log de Auditoria"
     }
   },
   "medicalSpecialty": {

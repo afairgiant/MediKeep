@@ -373,7 +373,7 @@
     },
     "tokens": {
       "title": "Åtkomsttokens",
-      "description": "En token låter en AI-app ansluta som du. Ge varje app en egen.",
+      "description": "En token låter en AI-agent ansluta som du. Ge varje AI-agent en egen token.",
       "empty": "Du har inga aktiva tokens.",
       "create": "Skapa token",
       "needsInstance": "Tokens kan skapas när MCP är påslaget på servern.",

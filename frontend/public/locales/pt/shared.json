@@ -374,5 +374,10 @@
     "unnamedField": "Um campo",
     "popupTitle": "Não é possível salvar",
     "ok": "OK"
+  },
+  "agent": {
+    "viaMcp": "via MCP: {{token}}",
+    "viaMcpClient": "via MCP: {{token}} ({{client}})",
+    "viaMcpUnknown": "via MCP"
   }
 }

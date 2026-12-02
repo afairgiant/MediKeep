@@ -63,6 +63,8 @@
       "uploaded": "Geüpload",
       "viewed": "Bekeken"
     },
+    "actorFilter": "Wie handelde",
+    "actorMcp": "Alleen AI-agents (MCP)",
     "dateRange": "Datumbereik",
     "entityTypeFilter": "Entiteitstype",
     "errorLoading": "Fout bij laden auditlogboek",
@@ -75,6 +77,7 @@
       "wrong_password": "Verkeerd wachtwoord"
     },
     "filterByAction": "Filteren op actie",
+    "filterByActor": "Filteren op wie handelde",
     "filterByDateRange": "Filteren op datumbereik",
     "filterByEntityType": "Filteren op entiteitstype",
     "filterByUser": "Filteren op gebruiker",
@@ -524,7 +527,7 @@
       "selected_other": "{{count}} geselecteerd"
     },
     "userSection": {
-      "allowedLabel": "Mag AI-toegang gebruiken",
+      "allowedLabel": "Mag MCP gebruiken",
       "changedBy": "Laatst gewijzigd door {{admin}} op {{date}}",
       "changedOn": "Laatst gewijzigd op {{date}}",
       "disallowTitle": "AI-toegang niet toestaan?",
@@ -545,7 +548,8 @@
       "revokeTitle": "Token intrekken?",
       "revokeBody": "De agent die „{{name}}” gebruikt, verliest direct de toegang. {{username}} krijgt een melding als die gebeurtenis aanstaat.",
       "revokeAllBody": "Alle agents die tokens van {{username}} gebruiken, verliezen direct de toegang. Er volgt een melding als die gebeurtenis aanstaat.",
-      "loadFailed": "De AI-toegang van deze gebruiker kon niet worden geladen."
+      "loadFailed": "De AI-toegang van deze gebruiker kon niet worden geladen.",
+      "auditLink": "Activiteit van agents bekijken in het auditlogboek"
     }
   },
   "medicalSpecialty": {

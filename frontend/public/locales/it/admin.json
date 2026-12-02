@@ -63,6 +63,8 @@
       "uploaded": "Caricato",
       "viewed": "Visualizzato"
     },
+    "actorFilter": "Chi ha agito",
+    "actorMcp": "Solo agenti IA (MCP)",
     "dateRange": "Intervallo di date",
     "entityTypeFilter": "Tipo di entità",
     "errorLoading": "Errore durante il caricamento del registro attività",
@@ -75,6 +77,7 @@
       "wrong_password": "Password errata"
     },
     "filterByAction": "Filtra per azione",
+    "filterByActor": "Filtra per chi ha agito",
     "filterByDateRange": "Filtra per intervallo di date",
     "filterByEntityType": "Filtra per tipo di entità",
     "filterByUser": "Filtra per utente",
@@ -524,7 +527,7 @@
       "selected_other": "{{count}} selezionati"
     },
     "userSection": {
-      "allowedLabel": "Può usare l'accesso IA",
+      "allowedLabel": "Può usare MCP",
       "changedBy": "Ultima modifica di {{admin}} il {{date}}",
       "changedOn": "Ultima modifica il {{date}}",
       "disallowTitle": "Negare l'accesso IA?",
@@ -545,7 +548,8 @@
       "revokeTitle": "Revocare il token?",
       "revokeBody": "L'agente che usa «{{name}}» perde subito l'accesso. {{username}} riceve una notifica se ha attivato quell'evento.",
       "revokeAllBody": "Tutti gli agenti che usano i token di {{username}} perdono subito l'accesso. Riceverà una notifica se ha attivato quell'evento.",
-      "loadFailed": "Impossibile caricare l'accesso IA di questo utente."
+      "loadFailed": "Impossibile caricare l'accesso IA di questo utente.",
+      "auditLink": "Visualizza l'attività degli agenti nel registro attività"
     }
   },
   "medicalSpecialty": {

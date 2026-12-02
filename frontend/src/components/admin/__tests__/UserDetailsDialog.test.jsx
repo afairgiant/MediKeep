@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
+import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('../../../services/logger', () => ({
   default: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
@@ -102,9 +103,11 @@ const Harness = ({ userId, initialTab }) => {
 
 const open = (tab = 'general', userId = 2) =>
   render(
-    <MantineProvider env="test">
-      <Harness userId={userId} initialTab={tab} />
-    </MantineProvider>
+    <MemoryRouter>
+      <MantineProvider env="test">
+        <Harness userId={userId} initialTab={tab} />
+      </MantineProvider>
+    </MemoryRouter>
   );
 
 const button = name => screen.findByRole('button', { name });
@@ -517,6 +520,16 @@ describe('UserDetailsDialog with AI access (MCP)', () => {
     mcp.revokeMcpUserTokens.mockResolvedValue({ users: 1, tokens_revoked: 1 });
   });
 
+  it("links to that user's agent activity in the audit log", async () => {
+    open('security');
+
+    const link = await screen.findByRole('link', {
+      name: 'mcp.userSection.auditLink',
+    });
+
+    expect(link).toHaveAttribute('href', '/admin/audit-log?user=2&actor=mcp');
+  });
+
   it('is absent, and asks nothing, with the feature off', async () => {
     flags.mcp = false;
     open('security');
@@ -524,6 +537,9 @@ describe('UserDetailsDialog with AI access (MCP)', () => {
 
     expect(screen.queryByText('mcp.title')).not.toBeInTheDocument();
     expect(mcp.getMcpUser).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('link', { name: 'mcp.userSection.auditLink' })
+    ).not.toBeInTheDocument();
 
     await click('users.resetTwoFactor');
 

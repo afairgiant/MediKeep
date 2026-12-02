@@ -106,7 +106,7 @@ Users turn two-factor authentication on for their own account in Settings. When 
 
 Filtering the Audit Log by user shows the automatic and restart entries under the locked account, but an administrator's clearing under the administrator; the Login History tab shows all three for the account. A server that stops without shutting down cleanly records nothing for the lockouts it held. A lockout on a username that does not exist has no account, so its end is not recorded.
 
-**Failed sign-ins in the Audit Log.** Each counted failure appears as a red **Failed sign-in** entry with the reason: wrong password, unknown username, account deactivated, wrong code, code already used, or locked. Filter the Audit Log by the **Failed sign-in** action, or open a user and go to the **Login History** tab to see their failures next to their sign-ins. Both the Audit Log and Login History have a **Device** column naming the browser and system each entry came from, such as "Firefox on Windows"; hover over it for the full user agent the browser sent. The Audit Log's CSV export includes the IP address and full user agent. When the username does not exist the entry shows **Unknown user**, and what was typed is not saved, since people sometimes type a password into that box. Attempts refused during a lockout are not written, so a password-guessing run adds a limited number of entries. The **Activity history** retention setting (Admin Settings > Data and storage) removes them along with other activity.
+**Failed sign-ins in the Audit Log.** Each counted failure appears as a red **Failed sign-in** entry with the reason: wrong password, unknown username, account deactivated, wrong code, code already used, or locked. Filter the Audit Log by the **Failed sign-in** action, or open a user and go to the **Login History** tab to see their failures next to their sign-ins. Both the Audit Log and Login History have a **Device** column naming the browser and system each entry came from, such as "Firefox on Windows"; hover over it for the full user agent the browser sent. An entry made by an agent shows **MCP client** instead, since no browser was involved. The Audit Log's CSV export includes the IP address and full user agent. When the username does not exist the entry shows **Unknown user**, and what was typed is not saved, since people sometimes type a password into that box. Attempts refused during a lockout are not written, so a password-guessing run adds a limited number of entries. The **Activity history** retention setting (Admin Settings > Data and storage) removes them along with other activity.
 
 Backup codes keep working after a `SECRET_KEY` change; authenticator codes do not. Keep `SECRET_KEY` set and stable: while it is unset, nobody can turn two-factor on. Details: [Deployment Guide, Two-Factor Authentication](../developer-guide/04-deployment.md#two-factor-authentication).
 
@@ -140,7 +140,7 @@ Tick users to **Allow**, **Disallow** or **Revoke tokens** for several at once. 
 
 On the **Security** tab of a user's dialog:
 
-- **Allowed to use AI access**, with who last changed it and when.
+- **Allowed to use MCP**, with who last changed it and when.
 - Whether the user has switched it on. Only the user can change that.
 - Their active tokens: name, first characters, when each was created, expires and was last used, and the client name it reported. Revoke one or all of them.
 
@@ -149,6 +149,17 @@ You never see a token's secret, what it may read, or which patients it covers.
 **Disallowing** revokes the user's tokens and switches AI access off for them; their access settings are kept. **Revoking** tokens leaves them allowed. Either way, they get a notification if they have that event turned on, and your action is written to the Audit Log and the security log.
 
 Other actions in the same dialog also revoke tokens, and say so before you confirm: **Deactivate**, **Reset password**, and **Reset two-factor**, where you can untick **Also revoke their AI access (MCP) tokens**.
+
+### What agents did
+
+Every call an agent makes is recorded in the Audit Log as a **Viewed** entry, under the user whose token it used. Under the username, a grey line says who really acted: **via MCP: token name (client)**. The client is the name the agent reported about itself, so treat it as a label and not as proof of which program it was. Hover over a long line to read all of it. The token's name is kept with the entry, so it is still shown after the token has been removed. Entries never contain record contents.
+
+- With AI access on, the Audit Log has a **Who acted** filter, **AI agents only (MCP)**, and the CSV export has a **Via** column that is empty for a person's own entries.
+- On a user's **Security** tab, **View agent activity in the Audit Log** opens the log for that user with the filter on. If the user has no entries at all, the log is empty and the User filter looks blank; use **Clear Filters** to go back.
+- Entries made earlier keep their line, and stay in the log, when AI access is turned off.
+- Agent entries are kept and removed with all other activity, under the **Activity history** setting. A short setting also removes the record of what agents did, so if you set one, use at least 90 days: that keeps an agent's activity for as long as its token is still listed.
+
+The Dashboard's **Recent activity** lists show the same line under entries an agent made. On a user's own Dashboard, the token and client names appear only on their own agent's entries; entries made by someone else's agent on a patient they share say only that an agent acted.
 
 ---
 

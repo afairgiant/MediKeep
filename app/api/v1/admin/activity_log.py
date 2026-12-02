@@ -6,7 +6,7 @@ the system activity log for compliance and auditing purposes.
 """
 
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
@@ -16,7 +16,7 @@ from app.api import deps
 from app.api.v1.admin.csv_utils import stream_csv
 from app.core.logging.config import get_logger
 from app.core.logging.helpers import log_endpoint_access, log_endpoint_error
-from app.models.activity_log import ActionType, ActivityLog, EntityType
+from app.models.activity_log import ActionType, ActivityLog, ActorType, EntityType
 from app.models.models import User
 
 logger = get_logger(__name__, "app")
@@ -57,6 +57,10 @@ ENTITY_TYPE_DISPLAY = {
 }
 
 
+# Who acted, when it was not the person themselves (ActorType.MCP)
+ActorFilter = Literal["mcp"]
+
+
 # --- Pydantic Schemas ---
 
 
@@ -80,6 +84,10 @@ class ActivityLogEntry(BaseModel):
     # Set on sign_in_lockout_cleared entries only
     lockout_end_cause: Optional[str] = None
     lockout_username: Optional[str] = None
+    # Set on entries an agent made through a token (never on a person's entries)
+    actor_type: Optional[str] = None
+    agent_token_name: Optional[str] = None
+    agent_client: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
@@ -127,6 +135,7 @@ def _build_activity_query(
     user_id: Optional[int] = None,
     start_date: Optional[datetime] = None,
     end_date: Optional[datetime] = None,
+    actor_type: Optional[ActorFilter] = None,
 ):
     """Build a filtered query for activity logs."""
     query = db.query(ActivityLog).options(joinedload(ActivityLog.user))
@@ -139,6 +148,8 @@ def _build_activity_query(
         query = query.filter(ActivityLog.entity_type == entity_type)
     if user_id:
         query = query.filter(ActivityLog.user_id == user_id)
+    if actor_type:
+        query = query.filter(ActivityLog.actor_type == actor_type)
     if start_date:
         query = query.filter(ActivityLog.timestamp >= start_date)
     if end_date:
@@ -152,6 +163,15 @@ def _display_username(log: ActivityLog) -> str:
         return log.user.username
     # A failed sign-in with no user means the username typed did not exist
     return "Unknown user" if log.action == ActionType.LOGIN_FAILED else "System"
+
+
+def _agent_label(log: ActivityLog) -> str:
+    """How the export names the agent behind an entry; empty for a person's entry."""
+    if log.actor_type != ActorType.MCP:
+        return ""
+    token = log.agent_token_name or "unknown token"
+    client = log.agent_client
+    return f"MCP: {token} ({client})" if client else f"MCP: {token}"
 
 
 def _log_to_entry(log: ActivityLog) -> ActivityLogEntry:
@@ -176,6 +196,9 @@ def _log_to_entry(log: ActivityLog) -> ActivityLogEntry:
         failure_reason=log.failure_reason,
         lockout_end_cause=log.lockout_end_cause,
         lockout_username=log.lockout_username,
+        actor_type=log.actor_type,
+        agent_token_name=log.agent_token_name,
+        agent_client=log.agent_client,
     )
 
 
@@ -193,6 +216,7 @@ def get_activity_log(
     user_id: Optional[int] = Query(default=None),
     start_date: Optional[datetime] = Query(default=None),
     end_date: Optional[datetime] = Query(default=None),
+    actor_type: Optional[ActorFilter] = Query(default=None),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_admin_user),
 ):
@@ -208,6 +232,7 @@ def get_activity_log(
             user_id=user_id,
             start_date=start_date,
             end_date=end_date,
+            actor_type=actor_type,
         )
 
         total = query.count()
@@ -244,6 +269,7 @@ def export_activity_log(
     user_id: Optional[int] = Query(default=None),
     start_date: Optional[datetime] = Query(default=None),
     end_date: Optional[datetime] = Query(default=None),
+    actor_type: Optional[ActorFilter] = Query(default=None),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_admin_user),
 ):
@@ -259,6 +285,7 @@ def export_activity_log(
             user_id=user_id,
             start_date=start_date,
             end_date=end_date,
+            actor_type=actor_type,
         )
 
         logs = query.order_by(ActivityLog.timestamp.desc()).all()
@@ -272,6 +299,7 @@ def export_activity_log(
             "Description",
             "IP Address",
             "User Agent",
+            "Via",
         ]
         rows = [
             dict(
@@ -289,6 +317,7 @@ def export_activity_log(
                         log.description,
                         log.ip_address or "",
                         log.user_agent or "",
+                        _agent_label(log),
                     ],
                 )
             )

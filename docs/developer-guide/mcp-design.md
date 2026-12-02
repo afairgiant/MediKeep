@@ -2,7 +2,7 @@
 
 MediKeep is adding a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server so AI agents (Claude Code, Claude Desktop, Cursor, VS Code and similar) can read, and where explicitly allowed change, a user's medical records. It is being built in phases behind a preview flag. This document describes what exists and the rules every phase follows.
 
-**Status:** phase 5.
+**Status:** phase 6.
 - **Phase 1:** the `/mcp` endpoint, the feature flag and the admin's instance switch.
 - **Phase 2:**
   - per-user access (the admin's allow, the user's switch and access matrix);
@@ -12,6 +12,7 @@ MediKeep is adding a [Model Context Protocol](https://modelcontextprotocol.io) (
 - **Phase 3:** the user's side in the UI, **Settings → AI access (MCP)** (see "User interface"), and the user guide `docs/wiki/MCP-Integration.md`.
 - **Phase 4:** a slimmer User Management table and a tabbed per-user dialog.
 - **Phase 5:** the admin's per-user controls in the UI: the user list and bulk actions on the admin MCP page, and a section in the dialog's Security tab.
+- **Phase 6:** agent activity in the admin Audit Log (see "Audit").
 - Only `patient: read` is implemented so far.
 
 ## Goals
@@ -220,6 +221,16 @@ Every tool call writes a `viewed` activity entry in the same session as the tool
 - **Columns:** `actor_type = "mcp"` and `mcp_token_id`. Both are new on `activity_logs`; null means a person.
 - **Snapshot:** the token's name, prefix and the client's name are also copied into the entry's metadata. Token rows are purged 90 days after they end, and the foreign key is then cleared (`SET NULL`), so the copy keeps the attribution for as long as the activity log keeps the entry.
 - **No record contents:** entries never hold patient names or any other record contents.
+- **Key names** live in `AgentMetadata` (`app/models/activity_log.py`), used by every writer and reader of these entries.
+- **Client name:** self-reported, so it is cleaned (`clean_name`: no control characters, at most 100 characters) before it is copied into an entry, as it is for the token's own record. Administrators read it in the Audit Log.
+
+**In the admin Audit Log** (`app/api/v1/admin/activity_log.py`, `frontend/src/pages/admin/AuditLog.jsx`):
+- Entries carry `actor_type`, `agent_token_name` and `agent_client`, read from the snapshot by `ActivityLog` properties that answer only when `actor_type` is `mcp`. The token table is not joined, because its rows are purged. A person's entry cannot pose as an agent's by carrying the keys in its metadata.
+- `actor_type=mcp` filters the list and the CSV export (any other value is `422`). The export has a final `Via` column.
+- The **Device** column says "MCP client" for an agent's entry, whatever user agent it sent (even none, or a browser-like one), with the raw user agent on hover when there is one. The CSV export's `User Agent` column stays raw.
+- The page shows "via MCP: token (client)" under the username, with no extra column, clamped to two lines with the full text on hover. The **Who acted** filter and the Security tab's link (`/admin/audit-log?user=<id>&actor=mcp`) belong to the feature and are hidden with the flag off; past attribution is shown whatever the flag says, because it is history.
+- The page waits for the feature flags before its first load, so a filtered link never shows unfiltered entries first. Values in the address that are not understood are ignored.
+- **Dashboards:** both "Recent activity" lists (the admin's, and the user's own at `/patients/recent-activity/`) show the same line, through the shared `AgentLabel`. The user's list also holds other users' entries on a patient they share, so it gives the token and client names only on the viewer's own entries; for anyone else's it says only that an agent acted. A token's name is private to its owner and to administrators.
 
 Changes to MCP access (by the user or an admin) are recorded with `record_account_change`, as other account changes are: an activity entry on the user, with the admin as actor when it was an admin, plus a security log entry.
 
@@ -238,6 +249,8 @@ With protocol 2026-07-28 each request carries the client's info, and `last_clien
 ## Retention
 
 `run_data_retention` deletes tokens revoked or expired more than 90 days ago. Their patients go with them (foreign-key cascade), and activity entries keep the token's name in their metadata. The MCP tables are not in the admin model editor, because they hold token hashes and scopes.
+
+**Agent entries have no retention of their own.** They follow `ACTIVITY_LOG_RETENTION_DAYS` (default `0`, keep everything), like every other entry. A separate setting would be a second thing to explain for little gain. If an installation sets a retention, a value of at least 90 days keeps an agent's activity for as long as its token is still listed. A shorter value also removes the record of what agents did, which matters for investigating a misbehaving agent.
 
 ### Exposure while the flag is off
 
@@ -292,6 +305,9 @@ Tool arguments and results carry health data, so they are never logged.
 | `app/mcp/scopes.py` | Categories, levels, what is implemented, effective scopes |
 | `app/mcp/ids.py` | Opaque record ids |
 | `app/mcp/audit.py` | Activity entries for tool calls |
+| `app/api/v1/admin/activity_log.py` | Admin Audit Log API: agent fields, the `actor_type` filter, the export's `Via` column |
+| `frontend/src/pages/admin/AuditLog.jsx` | The Audit Log page: the **Who acted** filter, filters from the address |
+| `frontend/src/components/shared/AgentLabel.tsx` | The "via MCP: token (client)" line, in the Audit Log and both Dashboard lists |
 | `app/mcp/revocation.py` | Revoking tokens, without other application imports |
 | `app/mcp/lifecycle.py` | Resetting all access at startup (flag off) and after a restore |
 | `app/mcp/db.py` | Database sessions for the gateway and tools (swapped in tests) |

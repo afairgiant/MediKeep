@@ -63,6 +63,8 @@
       "uploaded": "Przesłano",
       "viewed": "Wyświetlono"
     },
+    "actorFilter": "Kto wykonał",
+    "actorMcp": "Tylko agenci AI (MCP)",
     "dateRange": "Zakres dat",
     "entityTypeFilter": "Typ encji",
     "errorLoading": "Błąd podczas ładowania dziennika audytu",
@@ -75,6 +77,7 @@
       "wrong_password": "Błędne hasło"
     },
     "filterByAction": "Filtruj według działania",
+    "filterByActor": "Filtruj według wykonawcy",
     "filterByDateRange": "Filtruj według zakresu dat",
     "filterByEntityType": "Filtruj według typu encji",
     "filterByUser": "Filtruj według użytkownika",
@@ -538,7 +541,7 @@
       "selected_other": "Zaznaczono {{count}} użytkownika"
     },
     "userSection": {
-      "allowedLabel": "Może korzystać z dostępu AI",
+      "allowedLabel": "Może korzystać z MCP",
       "changedBy": "Ostatnia zmiana: {{admin}}, {{date}}",
       "changedOn": "Ostatnia zmiana {{date}}",
       "disallowTitle": "Zabronić dostępu AI?",
@@ -559,7 +562,8 @@
       "revokeTitle": "Unieważnić token?",
       "revokeBody": "Agent korzystający z „{{name}}” natychmiast traci dostęp. {{username}} dostanie powiadomienie, jeśli to zdarzenie jest włączone.",
       "revokeAllBody": "Wszyscy agenci używający tokenów użytkownika {{username}} natychmiast tracą dostęp. Powiadomienie przyjdzie, jeśli to zdarzenie jest włączone.",
-      "loadFailed": "Nie udało się wczytać dostępu AI tego użytkownika."
+      "loadFailed": "Nie udało się wczytać dostępu AI tego użytkownika.",
+      "auditLink": "Zobacz aktywność agentów w dzienniku audytu"
     }
   },
   "medicalSpecialty": {

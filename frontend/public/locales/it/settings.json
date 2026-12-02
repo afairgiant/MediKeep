@@ -373,7 +373,7 @@
     },
     "tokens": {
       "title": "Token di accesso",
-      "description": "Un token permette a un'app di IA di collegarsi a tuo nome. Dai a ogni app il suo.",
+      "description": "Un token permette a un agente IA di collegarsi a tuo nome. Dai a ogni agente IA il suo token.",
       "empty": "Non hai token attivi.",
       "create": "Crea token",
       "needsInstance": "I token si possono creare quando MCP è attivo su questo server.",

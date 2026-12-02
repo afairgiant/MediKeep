@@ -374,5 +374,10 @@
     "unnamedField": "Ein Feld",
     "popupTitle": "Speichern nicht möglich",
     "ok": "OK"
+  },
+  "agent": {
+    "viaMcp": "über MCP: {{token}}",
+    "viaMcpClient": "über MCP: {{token}} ({{client}})",
+    "viaMcpUnknown": "über MCP"
   }
 }

@@ -103,7 +103,8 @@
   },
   "device": {
     "name": "{{browser}} em {{os}}",
-    "unknown": "Navegador desconhecido"
+    "unknown": "Navegador desconhecido",
+    "mcpClient": "Cliente MCP"
   },
   "emergencyContacts": {
     "actions": {

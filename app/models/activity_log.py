@@ -71,6 +71,22 @@ class ActivityLog(Base):
             return None
         return (self.event_metadata or {}).get("reason")
 
+    def _agent_detail(self, key: str) -> Optional[str]:
+        """One copied detail of an agent entry; None for a person's entry."""
+        if self.actor_type != ActorType.MCP:
+            return None
+        return (self.event_metadata or {}).get(key) or None
+
+    @property
+    def agent_token_name(self) -> Optional[str]:
+        """The name of the token an agent acted through, as it was at the time."""
+        return self._agent_detail(AgentMetadata.TOKEN_NAME)
+
+    @property
+    def agent_client(self) -> Optional[str]:
+        """The client name the agent reported, when it reported one."""
+        return self._agent_detail(AgentMetadata.CLIENT)
+
     @property
     def lockout_end_cause(self) -> Optional[str]:
         """How the lockout of a sign_in_lockout_cleared entry ended, else None."""
@@ -306,6 +322,16 @@ class ActorType:
     """Who performed an action, when it was not the person themselves."""
 
     MCP = "mcp"
+
+
+class AgentMetadata:
+    """Keys of event_metadata under which an agent entry keeps a copy of the token's
+    name, prefix and the client's reported name. Every writer and reader of agent
+    entries goes through these, so a renamed key cannot leave some of them blind."""
+
+    TOKEN_NAME = "mcp_token_name"
+    TOKEN_PREFIX = "mcp_token_prefix"
+    CLIENT = "mcp_client"
 
 
 class LoginFailureReason:
