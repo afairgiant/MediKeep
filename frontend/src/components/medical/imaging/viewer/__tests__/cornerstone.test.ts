@@ -7,6 +7,8 @@ const {
   addTool,
   setMaxCacheSize,
   handleUnauthorized,
+  purgeCache,
+  clearMetadata,
 } = vi.hoisted(() => ({
   initCore: vi.fn(),
   initLoader: vi.fn(),
@@ -14,13 +16,19 @@ const {
   addTool: vi.fn(),
   setMaxCacheSize: vi.fn(),
   handleUnauthorized: vi.fn(),
+  purgeCache: vi.fn(),
+  clearMetadata: vi.fn(),
 }));
 
 vi.mock('@cornerstonejs/core', () => ({
   init: initCore,
-  cache: { setMaxCacheSize },
+  cache: { setMaxCacheSize, purgeCache },
 }));
 vi.mock('@cornerstonejs/dicom-image-loader', () => ({ init: initLoader }));
+vi.mock('@cornerstonejs/metadata', () => ({
+  Enums: { MetadataModules: { NATURALIZED: 'naturalized' } },
+  metaData: { clear: clearMetadata },
+}));
 vi.mock('@cornerstonejs/tools', () => ({
   init: initTools,
   addTool,
@@ -86,6 +94,17 @@ describe('getSeriesImageCount', () => {
         instances: [instance(1), instance(2, 120), instance(3, 0)],
       })
     ).toBe(122);
+  });
+});
+
+describe('releaseImageMemory', () => {
+  it('frees decoded images and the file bytes the loader keeps as metadata', async () => {
+    const { releaseImageMemory } = await import('../cornerstone');
+
+    releaseImageMemory();
+
+    expect(purgeCache).toHaveBeenCalled();
+    expect(clearMetadata).toHaveBeenCalledWith('naturalized');
   });
 });
 

@@ -27,6 +27,7 @@ import type { VoiRange } from '../../components/medical/imaging/viewer/DicomView
 import {
   getSeriesImageCount,
   getSeriesImageIds,
+  releaseImageMemory,
 } from '../../components/medical/imaging/viewer/cornerstone';
 import { useDateFormat } from '../../hooks/useDateFormat';
 import { apiService } from '../../services/api';
@@ -88,6 +89,9 @@ const ImagingViewer = () => {
   const [preset, setPreset] = useState<string>(FROM_FILE);
   const [resetKey, setResetKey] = useState(0);
   const [unavailable, setUnavailable] = useState(false);
+
+  // Decoded images can take hundreds of MB and nothing else frees them in this SPA
+  useEffect(() => releaseImageMemory, []);
 
   useEffect(() => {
     if (!validId) {
@@ -339,6 +343,8 @@ const ImagingViewer = () => {
                 ) : (
                   <>
                     <DicomViewport
+                      // A fresh viewport per series, so a late image from the last one cannot draw
+                      key={seriesId}
                       imageIds={imageIds}
                       index={index}
                       onIndexChange={setIndex}

@@ -3,6 +3,10 @@
 import { cache, init as initCore } from '@cornerstonejs/core';
 import { init as initLoader } from '@cornerstonejs/dicom-image-loader';
 import {
+  Enums as MetadataEnums,
+  metaData as metadataStore,
+} from '@cornerstonejs/metadata';
+import {
   PanTool,
   StackScrollTool,
   WindowLevelTool,
@@ -50,6 +54,13 @@ const setUp = async () => {
   cache.setMaxCacheSize(
     isTouchDevice() ? TOUCH_CACHE_BYTES : DESKTOP_CACHE_BYTES
   );
+};
+
+/** Free decoded images and the loader's copies of the DICOM files. Call only once no viewport is open. */
+export const releaseImageMemory = () => {
+  cache.purgeCache();
+  // The loader keeps each file's bytes as metadata, which purging the image cache leaves behind
+  metadataStore.clear(MetadataEnums.MetadataModules.NATURALIZED);
 };
 
 /** Initialise Cornerstone once per page load; later calls share the first. */

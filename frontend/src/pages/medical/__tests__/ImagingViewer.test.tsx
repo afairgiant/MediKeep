@@ -7,18 +7,25 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MantineProvider } from '@mantine/core';
+import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { makeStudy } from '../../../components/medical/imaging/__tests__/fixtures';
 import type { ImagingSeries } from '../../../types/imaging';
 
-const { getImagingStudy, getImagingStudySeries, viewportProps } = vi.hoisted(
-  () => ({
-    getImagingStudy: vi.fn(),
-    getImagingStudySeries: vi.fn(),
-    viewportProps: { current: null as null | Record<string, any> },
-  })
-);
+const {
+  getImagingStudy,
+  getImagingStudySeries,
+  releaseImageMemory,
+  viewportProps,
+  viewportMounts,
+} = vi.hoisted(() => ({
+  getImagingStudy: vi.fn(),
+  getImagingStudySeries: vi.fn(),
+  releaseImageMemory: vi.fn(),
+  viewportProps: { current: null as null | Record<string, any> },
+  viewportMounts: { count: 0 },
+}));
 
 vi.mock('../../../services/api', () => ({
   apiService: { getImagingStudy, getImagingStudySeries },
@@ -45,9 +52,13 @@ vi.mock('../../../components/medical/imaging/viewer/cornerstone', () => ({
   getSeriesImageIds: (_studyId: number, series: ImagingSeries) =>
     series.instances.map(instance => `img-${instance.id}`),
   getSeriesImageCount: (series: ImagingSeries) => `frames-${series.id}`,
+  releaseImageMemory,
 }));
 vi.mock('../../../components/medical/imaging/viewer/DicomViewport', () => ({
-  default: (props: Record<string, any>) => {
+  default: function MockViewport(props: Record<string, any>) {
+    useEffect(() => {
+      viewportMounts.count += 1;
+    }, []);
     viewportProps.current = props;
     return (
       <div data-testid="viewport" aria-label={props.label}>
@@ -112,6 +123,7 @@ const ready = () => screen.findByTestId('viewport');
 describe('ImagingViewer page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    viewportMounts.count = 0;
     getImagingStudy.mockResolvedValue(makeStudy({ id: 4 }));
     getImagingStudySeries.mockResolvedValue([axial, scout]);
   });
@@ -187,6 +199,19 @@ describe('ImagingViewer page', () => {
     await userEvent.click(screen.getByRole('button', { name: /Series 3/ }));
 
     expect(viewport()).toHaveTextContent('img-200|index:0');
+    // A new viewport, so a late image from the previous series cannot draw
+    expect(viewportMounts.count).toBe(2);
+  });
+
+  it('frees image memory only when the viewer closes', async () => {
+    const { unmount } = renderPage();
+    await ready();
+    await userEvent.click(screen.getByRole('button', { name: /Series 3/ }));
+    expect(releaseImageMemory).not.toHaveBeenCalled();
+
+    unmount();
+
+    expect(releaseImageMemory).toHaveBeenCalledTimes(1);
   });
 
   it('moves through images with the keyboard, staying in range', async () => {

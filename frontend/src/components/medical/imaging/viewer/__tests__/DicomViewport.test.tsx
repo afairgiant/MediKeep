@@ -1,8 +1,8 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { viewport, engine, toolGroup, initCornerstone, events, purgeCache } =
-  vi.hoisted(() => {
+const { viewport, engine, toolGroup, initCornerstone, events } = vi.hoisted(
+  () => {
     const viewport = {
       setStack: vi.fn(),
       setImageIdIndex: vi.fn(),
@@ -27,16 +27,15 @@ const { viewport, engine, toolGroup, initCornerstone, events, purgeCache } =
       },
       initCornerstone: vi.fn(),
       events: new EventTarget(),
-      purgeCache: vi.fn(),
     };
-  });
+  }
+);
 
 vi.mock('@cornerstonejs/core', () => ({
   RenderingEngine: vi.fn(function () {
     return engine;
   }),
   eventTarget: events,
-  cache: { purgeCache },
   Enums: {
     ViewportType: { STACK: 'stack' },
     Events: {
@@ -245,7 +244,6 @@ describe('DicomViewport', () => {
 
     expect(engine.destroy).toHaveBeenCalled();
     expect(ToolGroupManager.destroyToolGroup).toHaveBeenCalled();
-    expect(purgeCache).toHaveBeenCalled();
     expect(onImageFailed).not.toHaveBeenCalled();
   });
 });

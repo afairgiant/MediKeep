@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Enums,
   RenderingEngine,
-  cache,
   eventTarget,
   type Types,
 } from '@cornerstonejs/core';
@@ -102,7 +101,7 @@ const DicomViewport = ({
       if (failed !== -1) callbacks.current.onImageFailed(failed);
     };
     const resizeObserver = new ResizeObserver(() =>
-      engineRef.current?.resize(false, true)
+      engineRef.current?.resize(true, true)
     );
     const teardown = () => {
       ToolGroupManager.destroyToolGroup(engineId);
@@ -174,8 +173,6 @@ const DicomViewport = ({
         handleFailure
       );
       teardown();
-      // Decoded images can take hundreds of MB and nothing else frees them in this SPA
-      cache.purgeCache();
     };
   }, []);
 
