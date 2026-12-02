@@ -34,6 +34,31 @@
     "seriesLoading": "Chargement des séries...",
     "seriesError": "La liste des séries n'a pas pu être chargée."
   },
+  "viewer": {
+    "open": "Ouvrir la visionneuse",
+    "title": "Visionneuse d'imagerie",
+    "back": "Retour aux examens d'imagerie",
+    "loading": "Chargement de l'examen...",
+    "notFound": "Cet examen est introuvable ou vous n'y avez pas accès.",
+    "loadError": "L'examen n'a pas pu être chargé. Réessayez plus tard.",
+    "seriesNumber": "Série {{number}}",
+    "imageCount": "Images : {{total}}",
+    "window": "Fenêtre",
+    "reset": "Réinitialiser la vue",
+    "unavailable": "La visionneuse n'a pas pu démarrer dans ce navigateur.",
+    "noImages": "Cette série ne contient aucune image.",
+    "imageError": "Cette image n'a pas pu être affichée.",
+    "position": "Image {{current}} sur {{total}}",
+    "slider": "Image",
+    "controls": "Faites glisser pour régler la luminosité et le contraste, glisser avec le bouton droit pour zoomer, avec le bouton du milieu pour déplacer ; faites défiler ou utilisez les flèches pour parcourir les images.",
+    "presets": {
+      "file": "Du fichier",
+      "softTissue": "Tissus mous",
+      "lung": "Poumon",
+      "bone": "Os",
+      "brain": "Cerveau"
+    }
+  },
   "form": {
     "title": "Modifier l'examen d'imagerie",
     "saving": "Enregistrement de l'examen...",

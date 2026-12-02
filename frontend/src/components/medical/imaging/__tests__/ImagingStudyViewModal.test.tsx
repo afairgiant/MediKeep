@@ -147,6 +147,15 @@ describe('ImagingStudyViewModal', () => {
     await screen.findByText('Axial 5mm');
   });
 
+  it('opens the study in the viewer', async () => {
+    renderModal();
+
+    expect(screen.getByRole('link', { name: 'Open Viewer' })).toHaveAttribute(
+      'href',
+      '/imaging-studies/4/viewer'
+    );
+  });
+
   it('hands the study to edit and closes', async () => {
     const { onEdit, onClose } = renderModal();
 

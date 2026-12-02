@@ -34,6 +34,31 @@
     "seriesLoading": "Carregando séries...",
     "seriesError": "Não foi possível carregar a lista de séries."
   },
+  "viewer": {
+    "open": "Abrir visualizador",
+    "title": "Visualizador de imagens",
+    "back": "Voltar aos exames de imagem",
+    "loading": "Carregando exame...",
+    "notFound": "Este exame não foi encontrado ou você não tem acesso a ele.",
+    "loadError": "Não foi possível carregar o exame. Tente novamente mais tarde.",
+    "seriesNumber": "Série {{number}}",
+    "imageCount": "Imagens: {{total}}",
+    "window": "Janela",
+    "reset": "Redefinir visualização",
+    "unavailable": "O visualizador não pôde iniciar neste navegador.",
+    "noImages": "Esta série não tem imagens.",
+    "imageError": "Não foi possível exibir esta imagem.",
+    "position": "Imagem {{current}} de {{total}}",
+    "slider": "Imagem",
+    "controls": "Arraste para ajustar brilho e contraste, arraste com o botão direito para ampliar, com o do meio para mover; role ou use as setas para percorrer as imagens.",
+    "presets": {
+      "file": "Do arquivo",
+      "softTissue": "Tecidos moles",
+      "lung": "Pulmão",
+      "bone": "Osso",
+      "brain": "Cérebro"
+    }
+  },
   "form": {
     "title": "Editar exame de imagem",
     "saving": "Salvando exame...",

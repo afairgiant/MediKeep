@@ -34,6 +34,31 @@
     "seriesLoading": "Serien werden geladen...",
     "seriesError": "Die Serienliste konnte nicht geladen werden."
   },
+  "viewer": {
+    "open": "Viewer öffnen",
+    "title": "Bildbetrachter",
+    "back": "Zurück zu den Bildgebungsuntersuchungen",
+    "loading": "Untersuchung wird geladen...",
+    "notFound": "Diese Untersuchung wurde nicht gefunden oder Sie haben keinen Zugriff darauf.",
+    "loadError": "Die Untersuchung konnte nicht geladen werden. Versuchen Sie es später erneut.",
+    "seriesNumber": "Serie {{number}}",
+    "imageCount": "Bilder: {{total}}",
+    "window": "Fenster",
+    "reset": "Ansicht zurücksetzen",
+    "unavailable": "Der Viewer konnte in diesem Browser nicht starten.",
+    "noImages": "Diese Serie enthält keine Bilder.",
+    "imageError": "Dieses Bild konnte nicht angezeigt werden.",
+    "position": "Bild {{current}} von {{total}}",
+    "slider": "Bild",
+    "controls": "Ziehen, um Helligkeit und Kontrast anzupassen, mit rechter Maustaste ziehen zum Zoomen, mit mittlerer zum Verschieben; scrollen oder Pfeiltasten verwenden, um durch die Bilder zu blättern.",
+    "presets": {
+      "file": "Aus Datei",
+      "softTissue": "Weichteile",
+      "lung": "Lunge",
+      "bone": "Knochen",
+      "brain": "Gehirn"
+    }
+  },
   "form": {
     "title": "Bildgebende Untersuchung bearbeiten",
     "saving": "Untersuchung wird gespeichert...",
