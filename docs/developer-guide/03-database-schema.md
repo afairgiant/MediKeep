@@ -1861,7 +1861,7 @@ dots, at most 64 characters) before use. Header values are PHI and are never log
 | record_id | Integer | NOT NULL | ID in that record type's table |
 | source | String | NOT NULL | Importer source (fhir, ccda) |
 | external_id | String | | Resource id in the source file |
-| content_hash | String(64) | NOT NULL | sha256 of the fields the import wrote |
+| content_hash | String(64) | NOT NULL | sha256 of the values the last file written to the record gave (a visit with no storable start time hashes with none, even when the row keeps a stored time) |
 | import_batch_id | String(32) | NOT NULL | One id per execute call |
 | imported_at | DateTime | NOT NULL | When the row was imported |
 
@@ -1873,7 +1873,7 @@ dots, at most 64 characters) before use. Header values are PHI and are never log
 
 **Business Rules**:
 - A record is matched on (source, external_id) first, then on content_hash, since source ids change between exports
-- A row whose current content hash differs from content_hash was edited in MediKeep and is skipped on re-import by default
+- A row whose current content hash differs from content_hash was edited in MediKeep and is skipped on re-import by default, except that a visit's stored `visit_time` is left out of the comparison when content_hash was taken from a file that gave no storable time
 - There is no FK on record_id because it spans several tables; a provenance row whose record the user deleted is replaced on the next import that recreates that record
 - Vitals keep their own `import_source` column from the CSV import
 

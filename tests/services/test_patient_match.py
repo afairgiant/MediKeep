@@ -12,6 +12,7 @@ from app.services.importers.mappers import (
     AllergyMapper,
     BaseResourceMapper,
     ConditionMapper,
+    EncounterMapper,
     MedicationRequestMapper,
     MedicationStatementMapper,
     resource_mapper_registry,
@@ -1097,7 +1098,13 @@ class TestOtherPeopleInTheFile:
     @pytest.mark.parametrize("fields", [{}, {"subject": None}, {"patient": None}])
     @pytest.mark.parametrize(
         "resource_type",
-        ["Condition", "AllergyIntolerance", "MedicationStatement", "MedicationRequest"],
+        [
+            "Condition",
+            "AllergyIntolerance",
+            "MedicationStatement",
+            "MedicationRequest",
+            "Encounter",
+        ],
     )
     def test_record_of_an_imported_type_that_names_no_patient_is_left_out(
         self, resource_type, fields
@@ -1147,7 +1154,7 @@ class TestOtherPeopleInTheFile:
         "resource",
         [
             {"resourceType": "Observation", "id": "kept"},
-            {"resourceType": "Encounter", "id": "kept", "subject": None},
+            {"resourceType": "Basic", "id": "kept", "subject": None},
             {"resourceType": "Patient", "id": "kept", "birthDate": "1980-04-12"},
             {"resourceType": ["Condition"], "id": "kept"},
             {"id": "kept"},
@@ -1383,12 +1390,14 @@ class TestOtherPeopleInTheFile:
             "AllergyIntolerance": "patient",
             "MedicationStatement": "subject",
             "MedicationRequest": "subject",
+            "Encounter": "subject",
         }
         for mapper_type in (
             ConditionMapper,
             AllergyMapper,
             MedicationStatementMapper,
             MedicationRequestMapper,
+            EncounterMapper,
         ):
             assert "PATIENT_REFERENCE_FIELD" in vars(mapper_type)
 

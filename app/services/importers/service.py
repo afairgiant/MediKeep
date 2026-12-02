@@ -56,6 +56,8 @@ class _PlannedRow:
     locally_edited: bool = False
     stale: Optional[ImportProvenance] = None  # Provenance whose record is gone
     record: Any = None  # The existing row, fetched once with the plan
+    # preserve_when_missing columns an update leaves as stored
+    kept: Tuple[str, ...] = ()
 
 
 @dataclass
@@ -376,6 +378,26 @@ class HealthRecordImportService:
 
         current_hash = prov.content_hash(mapper.hash_parts_for_row(row))
         locally_edited = prov.is_locally_edited(existing, current_hash)
+        # kept: the columns _update_row leaves as stored, because the file has no value for them
+        kept = tuple(
+            name
+            for name in mapper.preserve_when_missing
+            if mapped.data.get(name) is None and getattr(row, name, None) is not None
+        )
+        # masked: every such column the row has a value for, whether or not this file gives one
+        masked = tuple(
+            name
+            for name in mapper.preserve_when_missing
+            if getattr(row, name, None) is not None
+        )
+        if locally_edited and masked:
+            # Ignore a stored value in these columns when the last written file gave none:
+            # compare the row without them
+            as_file = {name: getattr(row, name) for name in mapped.data}
+            as_file.update(dict.fromkeys(masked))
+            locally_edited = prov.is_locally_edited(
+                existing, prov.content_hash(mapper.hash_parts_for_data(as_file))
+            )
         if locally_edited or existing.content_hash != incoming_hash:
             return _PlannedRow(
                 mapped,
@@ -386,6 +408,7 @@ class HealthRecordImportService:
                 locally_edited,
                 None,
                 row,
+                kept=kept,
             )
         return _PlannedRow(
             mapped, mapper, incoming_hash, DUPLICATE, existing, False, None, row
@@ -439,7 +462,7 @@ class HealthRecordImportService:
         """Copy the new values onto the existing row, keeping user-owned fields."""
         db_obj = row.record
         for field_name, value in row.mapped.data.items():
-            if field_name in row.mapper.preserve_on_update:
+            if field_name in row.mapper.preserve_on_update or field_name in row.kept:
                 continue
             if hasattr(db_obj, field_name):
                 setattr(db_obj, field_name, value)

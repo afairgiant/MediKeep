@@ -10,6 +10,7 @@ from typing import Dict, List, Optional, Set, Tuple
 from .allergy_mapper import AllergyMapper
 from .base_mapper import BaseResourceMapper, MappedRecord, Skipped
 from .condition_mapper import ConditionMapper
+from .encounter_mapper import EncounterMapper
 from .medication_mapper import MedicationRequestMapper, MedicationStatementMapper
 
 
@@ -26,6 +27,7 @@ class ResourceMapperRegistry:
         self.register(AllergyMapper())
         self.register(MedicationStatementMapper())
         self.register(MedicationRequestMapper())
+        self.register(EncounterMapper())
 
     def register(self, mapper: BaseResourceMapper):
         """Register a mapper by its RESOURCE_TYPE."""
@@ -67,6 +69,7 @@ __all__ = [
     "AllergyMapper",
     "BaseResourceMapper",
     "ConditionMapper",
+    "EncounterMapper",
     "MappedRecord",
     "MedicationRequestMapper",
     "MedicationStatementMapper",
