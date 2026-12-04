@@ -1,35 +1,62 @@
+import { createRef } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { viewport, engine, toolGroup, initCornerstone, events } = vi.hoisted(
-  () => {
-    const viewport = {
-      setStack: vi.fn(),
-      setImageIdIndex: vi.fn(),
-      getCurrentImageIdIndex: vi.fn(),
-      setProperties: vi.fn(),
-      resetProperties: vi.fn(),
-      resetCamera: vi.fn(),
-      render: vi.fn(),
-    };
-    return {
-      viewport,
-      engine: {
-        enableElement: vi.fn(),
-        getViewport: vi.fn(() => viewport),
-        resize: vi.fn(),
-        destroy: vi.fn(),
-      },
-      toolGroup: {
-        addTool: vi.fn(),
-        setToolActive: vi.fn(),
-        addViewport: vi.fn(),
-      },
-      initCornerstone: vi.fn(),
-      events: new EventTarget(),
-    };
-  }
-);
+const {
+  viewport,
+  display,
+  engine,
+  toolGroup,
+  initCornerstone,
+  events,
+  cine,
+  stackPrefetch,
+} = vi.hoisted(() => {
+  const viewport = {
+    setStack: vi.fn(),
+    setImageIdIndex: vi.fn(),
+    getCurrentImageIdIndex: vi.fn(),
+    getCornerstoneImage: vi.fn(),
+    getProperties: vi.fn(),
+    setProperties: vi.fn(),
+    getRotation: vi.fn(),
+    setViewPresentation: vi.fn(),
+    getCamera: vi.fn(),
+    setCamera: vi.fn(),
+    resetProperties: vi.fn(),
+    resetCamera: vi.fn(),
+    render: vi.fn(),
+  };
+  return {
+    viewport,
+    // What the fake viewport shows: the file's photometric interpretation, invert and flips
+    display: {
+      photometric: 'MONOCHROME2',
+      invert: false,
+      flipHorizontal: false,
+      flipVertical: false,
+    },
+    engine: {
+      enableElement: vi.fn(),
+      getViewport: vi.fn(() => viewport),
+      resize: vi.fn(),
+      destroy: vi.fn(),
+    },
+    toolGroup: {
+      addTool: vi.fn(),
+      setToolActive: vi.fn(),
+      addViewport: vi.fn(),
+    },
+    initCornerstone: vi.fn(),
+    events: new EventTarget(),
+    cine: {
+      playClip: vi.fn(),
+      stopClip: vi.fn(),
+      Events: { CLIP_STOPPED: 'clip-stopped' },
+    },
+    stackPrefetch: { enable: vi.fn(), disable: vi.fn() },
+  };
+});
 
 vi.mock('@cornerstonejs/core', () => ({
   RenderingEngine: vi.fn(function () {
@@ -58,6 +85,7 @@ vi.mock('@cornerstonejs/tools', () => ({
   StackScrollTool: { toolName: 'StackScroll' },
   WindowLevelTool: { toolName: 'WindowLevel' },
   ZoomTool: { toolName: 'Zoom' },
+  utilities: { cine, stackPrefetch },
 }));
 vi.mock('../cornerstone', () => ({ initCornerstone }));
 vi.mock('../../../../../services/logger', () => ({
@@ -65,7 +93,7 @@ vi.mock('../../../../../services/logger', () => ({
 }));
 
 import { ToolGroupManager } from '@cornerstonejs/tools';
-import DicomViewport from '../DicomViewport';
+import DicomViewport, { type DicomViewportHandle } from '../DicomViewport';
 
 const IDS = ['wadouri:a', 'wadouri:b', 'wadouri:c'];
 
@@ -75,21 +103,26 @@ const renderViewport = (props = {}) => {
     onImageFailed: vi.fn(),
     onImageShown: vi.fn(),
     onUnavailable: vi.fn(),
+    onPlaybackStopped: vi.fn(),
   };
   const all = {
     imageIds: IDS,
     index: 0,
     voiRange: null,
-    resetKey: 0,
+    inverted: false,
+    playing: false,
+    framesPerSecond: 15,
     label: 'Axial, image 1 of 3',
     ...callbacks,
     ...props,
   };
-  const view = render(<DicomViewport {...all} />);
+  const ref = createRef<DicomViewportHandle>();
+  const view = render(<DicomViewport ref={ref} {...all} />);
   return {
     ...callbacks,
+    ref,
     rerender: (next = {}) =>
-      view.rerender(<DicomViewport {...all} {...next} />),
+      view.rerender(<DicomViewport ref={ref} {...all} {...next} />),
     unmount: view.unmount,
   };
 };
@@ -106,7 +139,39 @@ describe('DicomViewport', () => {
     viewport.setStack.mockResolvedValue('wadouri:a');
     viewport.setImageIdIndex.mockResolvedValue('wadouri:b');
     viewport.getCurrentImageIdIndex.mockReturnValue(0);
+    display.photometric = 'MONOCHROME2';
+    display.invert = false;
+    viewport.getCornerstoneImage.mockImplementation(() => ({
+      photometricInterpretation: display.photometric,
+    }));
+    viewport.getProperties.mockImplementation(() => ({
+      invert: display.invert,
+    }));
+    viewport.setProperties.mockImplementation((props: { invert?: boolean }) => {
+      if (props.invert !== undefined) display.invert = props.invert;
+    });
+    viewport.resetProperties.mockImplementation(() => {
+      display.invert = display.photometric === 'MONOCHROME1';
+    });
+    viewport.getRotation.mockReturnValue(0);
+    display.flipHorizontal = false;
+    display.flipVertical = false;
+    viewport.getCamera.mockImplementation(() => ({
+      flipHorizontal: display.flipHorizontal,
+      flipVertical: display.flipVertical,
+    }));
+    viewport.setCamera.mockImplementation(
+      (camera: { flipHorizontal?: boolean; flipVertical?: boolean }) =>
+        Object.assign(display, camera)
+    );
   });
+
+  const showFirstImage = async (props = {}) => {
+    const view = renderViewport(props);
+    await waitFor(() => expect(viewport.setStack).toHaveBeenCalled());
+    fire(screen.getByRole('img'), 'new-image', { imageIdIndex: 0 });
+    return view;
+  };
 
   it('shows the stack with window/level, pan, zoom and wheel scrolling bound', async () => {
     renderViewport();
@@ -172,23 +237,49 @@ describe('DicomViewport', () => {
     expect(onImageFailed.mock.calls).toEqual([[2]]);
   });
 
-  it('leaves the window and view alone until an image is shown', async () => {
+  it('asks again for an image it has not shown, such as one that failed', async () => {
     const { rerender } = renderViewport();
     await waitFor(() => expect(viewport.setStack).toHaveBeenCalled());
+    rerender({ index: 2 });
+    rerender({ index: 1 });
+    viewport.getCurrentImageIdIndex.mockReturnValue(1);
+    viewport.setImageIdIndex.mockClear();
 
-    rerender({ voiRange: { lower: -160, upper: 240 }, resetKey: 1 });
+    rerender({ index: 2 });
+
+    expect(viewport.setImageIdIndex).toHaveBeenCalledWith(2);
+  });
+
+  it('does not ask for the image already on screen', async () => {
+    const { rerender } = renderViewport();
+    await waitFor(() => expect(viewport.setStack).toHaveBeenCalled());
+    viewport.getCurrentImageIdIndex.mockReturnValue(2);
+
+    rerender({ index: 2 });
+
+    expect(viewport.setImageIdIndex).not.toHaveBeenCalled();
+  });
+
+  it('leaves the window and view alone until an image is shown', async () => {
+    const { rerender, ref } = renderViewport();
+    await waitFor(() => expect(viewport.setStack).toHaveBeenCalled());
+
+    rerender({ voiRange: { lower: -160, upper: 240 }, inverted: true });
+    act(() => {
+      ref.current!.reset();
+      ref.current!.rotate();
+    });
     expect(viewport.setProperties).not.toHaveBeenCalled();
     expect(viewport.resetProperties).not.toHaveBeenCalled();
     expect(viewport.resetCamera).not.toHaveBeenCalled();
+    expect(viewport.setViewPresentation).not.toHaveBeenCalled();
+    expect(viewport.setCamera).not.toHaveBeenCalled();
 
     fire(screen.getByRole('img'), 'new-image', { imageIdIndex: 0 });
     expect(viewport.setProperties).toHaveBeenCalledWith({
       voiRange: { lower: -160, upper: 240 },
     });
-    // The reset on first show must come before the chosen window, not undo it
-    expect(viewport.resetProperties.mock.invocationCallOrder[0]).toBeLessThan(
-      viewport.setProperties.mock.invocationCallOrder[0]
-    );
+    expect(display.invert).toBe(true);
   });
 
   it('applies a fixed window, and returns to the stored one when cleared', async () => {
@@ -206,15 +297,175 @@ describe('DicomViewport', () => {
     expect(viewport.resetProperties).toHaveBeenCalled();
   });
 
-  it('resets zoom, pan and window when the reset key changes', async () => {
-    const { rerender } = renderViewport();
-    await waitFor(() => expect(viewport.setStack).toHaveBeenCalled());
-    fire(screen.getByRole('img'), 'new-image', { imageIdIndex: 0 });
-    viewport.resetCamera.mockClear();
+  it('resets zoom, pan, rotation, flips, window and invert', async () => {
+    display.photometric = 'MONOCHROME1';
+    const { ref, rerender } = await showFirstImage({ inverted: true });
+    expect(display.invert).toBe(false);
+    act(() => {
+      ref.current!.flipHorizontal();
+      ref.current!.flipVertical();
+    });
 
-    rerender({ resetKey: 1 });
+    act(() => ref.current!.reset());
+    rerender({ inverted: false });
 
+    expect(viewport.setViewPresentation).toHaveBeenCalledWith({ rotation: 0 });
+    expect(display.flipHorizontal).toBe(false);
+    expect(display.flipVertical).toBe(false);
     expect(viewport.resetCamera).toHaveBeenCalled();
+    expect(viewport.resetProperties).toHaveBeenCalled();
+    // Back to how the file shows it, a negative stored as one
+    expect(display.invert).toBe(true);
+    expect(viewport.render).toHaveBeenCalled();
+  });
+
+  it('rotates a quarter turn clockwise, wrapping at a full turn', async () => {
+    const { ref } = await showFirstImage();
+    viewport.getRotation.mockReturnValue(270);
+
+    act(() => ref.current!.rotate());
+
+    expect(viewport.setViewPresentation).toHaveBeenCalledWith({ rotation: 0 });
+  });
+
+  it('flips each way, and back again', async () => {
+    const { ref } = await showFirstImage();
+
+    act(() => ref.current!.flipHorizontal());
+    expect(display).toMatchObject({
+      flipHorizontal: true,
+      flipVertical: false,
+    });
+
+    act(() => ref.current!.flipVertical());
+    act(() => ref.current!.flipHorizontal());
+    expect(display).toMatchObject({
+      flipHorizontal: false,
+      flipVertical: true,
+    });
+
+    act(() => ref.current!.flipVertical());
+    expect(display.flipVertical).toBe(false);
+  });
+
+  it('inverts relative to the file, so an image stored as a negative turns positive', async () => {
+    display.photometric = 'MONOCHROME1';
+    display.invert = true;
+    const { rerender } = await showFirstImage();
+    expect(display.invert).toBe(true);
+
+    rerender({ inverted: true });
+
+    expect(display.invert).toBe(false);
+  });
+
+  it('keeps the invert when a later image makes Cornerstone restore the file invert', async () => {
+    display.photometric = 'MONOCHROME1';
+    const { onImageShown } = await showFirstImage({ inverted: true });
+    expect(display.invert).toBe(false);
+
+    // An image of another size rebuilds the display, which inverts a MONOCHROME1 image again
+    display.invert = true;
+    fire(screen.getByRole('img'), 'new-image', { imageIdIndex: 1 });
+
+    expect(display.invert).toBe(false);
+    expect(onImageShown).toHaveBeenLastCalledWith(1);
+  });
+
+  it('follows each image, not only the first, when files in a series differ', async () => {
+    const { rerender } = await showFirstImage();
+    rerender({ inverted: true });
+    expect(display.invert).toBe(true);
+
+    display.photometric = 'MONOCHROME1';
+    fire(screen.getByRole('img'), 'new-image', { imageIdIndex: 1 });
+
+    expect(display.invert).toBe(false);
+  });
+
+  it('keeps the invert when returning to the file window', async () => {
+    const { rerender } = await showFirstImage({
+      inverted: true,
+      voiRange: { lower: -160, upper: 240 },
+    });
+
+    rerender({ inverted: true, voiRange: null });
+
+    expect(viewport.resetProperties).toHaveBeenCalled();
+    expect(display.invert).toBe(true);
+  });
+
+  it('plays the stack at the chosen speed, and stops when asked', async () => {
+    const { rerender } = await showFirstImage();
+    const element = screen.getByRole('img');
+    expect(cine.playClip).not.toHaveBeenCalled();
+
+    rerender({ playing: true, framesPerSecond: 24 });
+    expect(cine.playClip).toHaveBeenCalledWith(element, {
+      framesPerSecond: 24,
+      loop: true,
+    });
+
+    rerender({ playing: false });
+    expect(cine.stopClip).toHaveBeenCalledWith(element);
+  });
+
+  it('does not play before an image is shown', async () => {
+    renderViewport({ playing: true });
+    await waitFor(() => expect(viewport.setStack).toHaveBeenCalled());
+
+    expect(cine.playClip).not.toHaveBeenCalled();
+  });
+
+  it('reports playback that stops on its own', async () => {
+    const { onPlaybackStopped } = await showFirstImage({ playing: true });
+
+    fire(screen.getByRole('img'), 'clip-stopped', {});
+
+    expect(onPlaybackStopped).toHaveBeenCalled();
+  });
+
+  it('stops playback before freeing the engine when it unmounts', async () => {
+    const { unmount } = await showFirstImage({ playing: true });
+
+    unmount();
+
+    expect(cine.stopClip).toHaveBeenCalled();
+    expect(cine.stopClip.mock.invocationCallOrder[0]).toBeLessThan(
+      engine.destroy.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('loads the rest of the series ahead once an image is shown', async () => {
+    renderViewport();
+    await waitFor(() => expect(viewport.setStack).toHaveBeenCalled());
+    expect(stackPrefetch.enable).not.toHaveBeenCalled();
+
+    fire(screen.getByRole('img'), 'new-image', { imageIdIndex: 0 });
+
+    expect(stackPrefetch.enable).toHaveBeenCalledWith(screen.getByRole('img'));
+  });
+
+  it('loads ahead in the new series once it changes', async () => {
+    const { rerender } = await showFirstImage();
+
+    rerender({ imageIds: ['wadouri:x', 'wadouri:y'] });
+    expect(stackPrefetch.disable).toHaveBeenCalledTimes(1);
+    expect(stackPrefetch.enable).toHaveBeenCalledTimes(1);
+
+    fire(screen.getByRole('img'), 'new-image', { imageIdIndex: 0 });
+    expect(stackPrefetch.enable).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops loading ahead before freeing the engine when it unmounts', async () => {
+    const { unmount } = await showFirstImage();
+
+    unmount();
+
+    expect(stackPrefetch.disable).toHaveBeenCalled();
+    expect(stackPrefetch.disable.mock.invocationCallOrder[0]).toBeLessThan(
+      engine.destroy.mock.invocationCallOrder[0]
+    );
   });
 
   it('says so when Cornerstone cannot start', async () => {

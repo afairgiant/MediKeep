@@ -57,6 +57,20 @@
       "lung": "Long",
       "bone": "Bot",
       "brain": "Hersenen"
+    },
+    "tools": {
+      "label": "Afbeeldingshulpmiddelen",
+      "rotate": "Draaien",
+      "flipHorizontal": "Horizontaal spiegelen",
+      "flipVertical": "Verticaal spiegelen",
+      "invert": "Omkeren",
+      "play": "Afspelen",
+      "pause": "Pauzeren",
+      "speed": "Afspeelsnelheid",
+      "fps": "{{fps}} fps",
+      "fullscreen": "Volledig scherm",
+      "exitFullscreen": "Volledig scherm afsluiten",
+      "space": "Spatie"
     }
   },
   "form": {

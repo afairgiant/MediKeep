@@ -57,6 +57,20 @@
       "lung": "ปอด",
       "bone": "กระดูก",
       "brain": "สมอง"
+    },
+    "tools": {
+      "label": "เครื่องมือภาพ",
+      "rotate": "หมุน",
+      "flipHorizontal": "พลิกแนวนอน",
+      "flipVertical": "พลิกแนวตั้ง",
+      "invert": "กลับสี",
+      "play": "เล่น",
+      "pause": "หยุดชั่วคราว",
+      "speed": "ความเร็วในการเล่น",
+      "fps": "{{fps}} fps",
+      "fullscreen": "เต็มจอ",
+      "exitFullscreen": "ออกจากโหมดเต็มจอ",
+      "space": "สเปซบาร์"
     }
   },
   "form": {

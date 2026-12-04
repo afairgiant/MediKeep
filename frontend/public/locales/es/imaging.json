@@ -57,6 +57,20 @@
       "lung": "Pulmón",
       "bone": "Hueso",
       "brain": "Cerebro"
+    },
+    "tools": {
+      "label": "Herramientas de imagen",
+      "rotate": "Girar",
+      "flipHorizontal": "Voltear horizontalmente",
+      "flipVertical": "Voltear verticalmente",
+      "invert": "Invertir",
+      "play": "Reproducir",
+      "pause": "Pausa",
+      "speed": "Velocidad de reproducción",
+      "fps": "{{fps}} fps",
+      "fullscreen": "Pantalla completa",
+      "exitFullscreen": "Salir de pantalla completa",
+      "space": "Espacio"
     }
   },
   "form": {

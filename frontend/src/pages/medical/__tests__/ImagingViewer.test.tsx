@@ -7,9 +7,9 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MantineProvider } from '@mantine/core';
-import { useEffect } from 'react';
+import { forwardRef, useEffect, useImperativeHandle } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { makeStudy } from '../../../components/medical/imaging/__tests__/fixtures';
 import type { ImagingSeries } from '../../../types/imaging';
 
@@ -19,12 +19,19 @@ const {
   releaseImageMemory,
   viewportProps,
   viewportMounts,
+  handle,
 } = vi.hoisted(() => ({
   getImagingStudy: vi.fn(),
   getImagingStudySeries: vi.fn(),
   releaseImageMemory: vi.fn(),
   viewportProps: { current: null as null | Record<string, any> },
   viewportMounts: { count: 0 },
+  handle: {
+    reset: vi.fn(),
+    rotate: vi.fn(),
+    flipHorizontal: vi.fn(),
+    flipVertical: vi.fn(),
+  },
 }));
 
 vi.mock('../../../services/api', () => ({
@@ -55,23 +62,26 @@ vi.mock('../../../components/medical/imaging/viewer/cornerstone', () => ({
   releaseImageMemory,
 }));
 vi.mock('../../../components/medical/imaging/viewer/DicomViewport', () => ({
-  default: function MockViewport(props: Record<string, any>) {
+  default: forwardRef(function MockViewport(props: Record<string, any>, ref) {
     useEffect(() => {
       viewportMounts.count += 1;
     }, []);
+    useImperativeHandle(ref, () => handle);
     viewportProps.current = props;
     return (
       <div data-testid="viewport" aria-label={props.label}>
-        {props.imageIds.join(',')}|index:{props.index}|reset:{props.resetKey}
-        |voi:
+        {props.imageIds.join(',')}|index:{props.index}|voi:
         {props.voiRange
           ? `${props.voiRange.lower},${props.voiRange.upper}`
           : 'file'}
+        |inverted:{String(props.inverted)}|playing:{String(props.playing)}
+        |fps:{props.framesPerSecond}
       </div>
     );
-  },
+  }),
 }));
 
+import { stubFullscreen } from '../../../test-utils/browserStubs';
 import ImagingViewer from '../ImagingViewer';
 
 const instances = (from: number, count: number) =>
@@ -119,6 +129,12 @@ const renderPage = (path = '/imaging-studies/4/viewer') =>
 
 const viewport = () => screen.getByTestId('viewport');
 const ready = () => screen.findByTestId('viewport');
+const imageBox = () => viewport().parentElement!;
+const showImage = async () => {
+  await ready();
+  act(() => viewportProps.current!.onImageShown(0));
+};
+const tool = (name: string) => screen.getByRole('button', { name });
 
 describe('ImagingViewer page', () => {
   beforeEach(() => {
@@ -257,15 +273,219 @@ describe('ImagingViewer page', () => {
     expect(screen.queryByText('Lung')).not.toBeInTheDocument();
   });
 
-  it('resets the view and the window together', async () => {
+  it('resets the view, the window and the invert together', async () => {
+    renderPage();
+    await showImage();
+    await userEvent.click(screen.getByText('Bone'));
+    await userEvent.click(tool('Invert'));
+
+    await userEvent.click(tool('Reset View'));
+
+    expect(handle.reset).toHaveBeenCalledTimes(1);
+    expect(viewport()).toHaveTextContent('voi:file');
+    expect(viewport()).toHaveTextContent('inverted:false');
+  });
+
+  it('keeps the image tools off until the first image is on screen', async () => {
     renderPage();
     await ready();
-    await userEvent.click(screen.getByText('Bone'));
 
-    await userEvent.click(screen.getByRole('button', { name: 'Reset View' }));
+    expect(
+      screen.getByRole('toolbar', { name: 'Image tools' })
+    ).toBeInTheDocument();
+    expect(tool('Rotate')).toBeDisabled();
+    fireEvent.keyDown(imageBox(), { key: 'r' });
+    expect(handle.rotate).not.toHaveBeenCalled();
 
-    expect(viewport()).toHaveTextContent('reset:1');
-    expect(viewport()).toHaveTextContent('voi:file');
+    act(() => viewportProps.current!.onImageShown(0));
+
+    expect(tool('Rotate')).toBeEnabled();
+  });
+
+  it('rotates and flips from the toolbar and the keyboard', async () => {
+    renderPage();
+    await showImage();
+
+    await userEvent.click(tool('Rotate'));
+    await userEvent.click(tool('Flip horizontally'));
+    await userEvent.click(tool('Flip vertically'));
+    fireEvent.keyDown(imageBox(), { key: 'R' });
+    fireEvent.keyDown(imageBox(), { key: 'h' });
+    fireEvent.keyDown(imageBox(), { key: 'v' });
+
+    expect(handle.rotate).toHaveBeenCalledTimes(2);
+    expect(handle.flipHorizontal).toHaveBeenCalledTimes(2);
+    expect(handle.flipVertical).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves browser shortcuts such as Ctrl+R alone', async () => {
+    renderPage();
+    await showImage();
+
+    fireEvent.keyDown(imageBox(), { key: 'r', ctrlKey: true });
+
+    expect(handle.rotate).not.toHaveBeenCalled();
+  });
+
+  it('turns invert on and off, showing it as pressed', async () => {
+    renderPage();
+    await showImage();
+
+    await userEvent.click(tool('Invert'));
+    expect(tool('Invert')).toHaveAttribute('aria-pressed', 'true');
+    expect(viewport()).toHaveTextContent('inverted:true');
+
+    fireEvent.keyDown(imageBox(), { key: 'i' });
+    expect(tool('Invert')).toHaveAttribute('aria-pressed', 'false');
+    expect(viewport()).toHaveTextContent('inverted:false');
+  });
+
+  it('plays and pauses the series, at the chosen speed', async () => {
+    renderPage();
+    await showImage();
+
+    await userEvent.click(tool('Play'));
+    expect(viewport()).toHaveTextContent('playing:true');
+    expect(viewport()).toHaveTextContent('fps:15');
+
+    await userEvent.click(
+      screen.getByRole('textbox', { name: 'Playback speed' })
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: '30 fps', hidden: true })
+    );
+    expect(viewport()).toHaveTextContent('fps:30');
+
+    fireEvent.keyDown(imageBox(), { key: ' ' });
+    expect(viewport()).toHaveTextContent('playing:false');
+    expect(tool('Play')).toBeInTheDocument();
+  });
+
+  it('follows playback through the series', async () => {
+    renderPage();
+    await showImage();
+    await userEvent.click(tool('Play'));
+
+    act(() => viewportProps.current!.onIndexChange(4));
+
+    expect(screen.getByText('Image 5 of 30')).toBeInTheDocument();
+    expect(viewport()).toHaveTextContent('playing:true');
+  });
+
+  it('pauses when moving through images by hand', async () => {
+    renderPage();
+    await showImage();
+    await userEvent.click(tool('Play'));
+
+    fireEvent.keyDown(imageBox(), { key: 'ArrowDown' });
+
+    expect(viewport()).toHaveTextContent('playing:false');
+  });
+
+  it('shows playback as paused when it stops on its own', async () => {
+    renderPage();
+    await showImage();
+    await userEvent.click(tool('Play'));
+
+    act(() => viewportProps.current!.onPlaybackStopped());
+
+    expect(tool('Play')).toBeInTheDocument();
+  });
+
+  it('pauses when scrolling through images with the wheel', async () => {
+    renderPage();
+    await showImage();
+    await userEvent.click(tool('Play'));
+
+    fireEvent.wheel(viewport(), { deltaY: 100 });
+
+    expect(viewport()).toHaveTextContent('playing:false');
+  });
+
+  it('toggles once for a held key, but keeps rotating', async () => {
+    renderPage();
+    await showImage();
+
+    fireEvent.keyDown(imageBox(), { key: 'i' });
+    fireEvent.keyDown(imageBox(), { key: 'i', repeat: true });
+    fireEvent.keyDown(imageBox(), { key: ' ' });
+    fireEvent.keyDown(imageBox(), { key: ' ', repeat: true });
+    fireEvent.keyDown(imageBox(), { key: 'r' });
+    fireEvent.keyDown(imageBox(), { key: 'r', repeat: true });
+
+    expect(viewport()).toHaveTextContent('inverted:true|playing:true');
+    expect(handle.rotate).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers no playback for a single image', async () => {
+    getImagingStudySeries.mockResolvedValue([scout]);
+    renderPage();
+    await showImage();
+
+    expect(
+      screen.queryByRole('button', { name: 'Play' })
+    ).not.toBeInTheDocument();
+    fireEvent.keyDown(imageBox(), { key: ' ' });
+    expect(viewport()).toHaveTextContent('playing:false');
+  });
+
+  it('starts a new series upright, positive and paused, with the tools waiting for its image', async () => {
+    renderPage();
+    await showImage();
+    await userEvent.click(tool('Invert'));
+    await userEvent.click(tool('Play'));
+
+    await userEvent.click(screen.getByRole('button', { name: /Series 3/ }));
+
+    expect(viewport()).toHaveTextContent('inverted:false|playing:false');
+    expect(tool('Rotate')).toBeDisabled();
+  });
+
+  it('offers no fullscreen where the browser cannot do it', async () => {
+    renderPage();
+    await showImage();
+
+    expect(
+      screen.queryByRole('button', { name: 'Fullscreen' })
+    ).not.toBeInTheDocument();
+  });
+
+  describe('fullscreen', () => {
+    let fullscreen: ReturnType<typeof stubFullscreen>;
+
+    beforeEach(() => {
+      fullscreen = stubFullscreen();
+    });
+
+    afterEach(() => fullscreen.restore());
+
+    it('shows the image, its tools and its slider fullscreen, and leaves again', async () => {
+      renderPage();
+      await showImage();
+
+      await userEvent.click(tool('Fullscreen'));
+
+      const shown = fullscreen.requestFullscreen.mock
+        .contexts[0] as HTMLElement;
+      expect(shown).toContainElement(viewport());
+      expect(shown).toContainElement(screen.getByRole('toolbar'));
+      expect(shown).toContainElement(screen.getByRole('slider'));
+      expect(tool('Exit fullscreen')).toBeInTheDocument();
+
+      fireEvent.keyDown(imageBox(), { key: 'f' });
+      expect(fullscreen.exitFullscreen).toHaveBeenCalled();
+      expect(tool('Fullscreen')).toBeInTheDocument();
+    });
+
+    it('notices leaving fullscreen with Esc', async () => {
+      renderPage();
+      await showImage();
+      await userEvent.click(tool('Fullscreen'));
+
+      act(() => fullscreen.change(null));
+
+      expect(tool('Fullscreen')).toBeInTheDocument();
+    });
   });
 
   it('marks only the image that failed, and keeps the rest usable', async () => {
