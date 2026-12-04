@@ -1,6 +1,7 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import BaseMedicalCardJs from '../base/BaseMedicalCard';
+import OpenViewerButton from './OpenViewerButton';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import { formatFileSize } from '../../../utils/helpers';
 import logger from '../../../services/logger';
@@ -12,7 +13,7 @@ import {
 import type { ImagingStudy } from '../../../types/imaging';
 
 // BaseMedicalCard is untyped JS; this declares the props this card passes
-const BaseMedicalCard = BaseMedicalCardJs as ComponentType<{
+const BaseMedicalCard = BaseMedicalCardJs as unknown as ComponentType<{
   title: string;
   subtitle: string;
   badges: { label: string; color: string }[];
@@ -25,6 +26,7 @@ const BaseMedicalCard = BaseMedicalCardJs as ComponentType<{
   disableActions: boolean;
   disableActionsTooltip?: string;
   onError: (_error: Error) => void;
+  actions?: ReactNode;
 }>;
 
 interface ImagingStudyCardProps {
@@ -96,6 +98,9 @@ const ImagingStudyCard = ({
       disableActions={disableActions}
       disableActionsTooltip={disableActionsTooltip}
       onError={handleError}
+      actions={
+        <OpenViewerButton studyId={study.id} variant="filled" size="xs" />
+      }
     />
   );
 };

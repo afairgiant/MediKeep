@@ -34,6 +34,31 @@
     "seriesLoading": "Series laden...",
     "seriesError": "De lijst met series kon niet worden geladen."
   },
+  "viewer": {
+    "open": "Viewer openen",
+    "title": "Beeldviewer",
+    "back": "Terug naar beeldvormend onderzoek",
+    "loading": "Onderzoek laden...",
+    "notFound": "Dit onderzoek is niet gevonden of u hebt er geen toegang toe.",
+    "loadError": "Het onderzoek kon niet worden geladen. Probeer het later opnieuw.",
+    "seriesNumber": "Serie {{number}}",
+    "imageCount": "Beelden: {{total}}",
+    "window": "Venster",
+    "reset": "Weergave herstellen",
+    "unavailable": "De viewer kon niet starten in deze browser.",
+    "noImages": "Deze serie bevat geen beelden.",
+    "imageError": "Dit beeld kon niet worden weergegeven.",
+    "position": "Beeld {{current}} van {{total}}",
+    "slider": "Beeld",
+    "controls": "Sleep om helderheid en contrast aan te passen, sleep met rechts om te zoomen, met de middelste knop om te verschuiven; scroll of gebruik de pijltjestoetsen om door de beelden te gaan.",
+    "presets": {
+      "file": "Uit bestand",
+      "softTissue": "Weke delen",
+      "lung": "Long",
+      "bone": "Bot",
+      "brain": "Hersenen"
+    }
+  },
   "form": {
     "title": "Beeldvormend onderzoek bewerken",
     "saving": "Onderzoek opslaan...",

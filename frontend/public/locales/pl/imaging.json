@@ -34,6 +34,31 @@
     "seriesLoading": "Wczytywanie serii...",
     "seriesError": "Nie udało się wczytać listy serii."
   },
+  "viewer": {
+    "open": "Otwórz przeglądarkę",
+    "title": "Przeglądarka obrazów",
+    "back": "Powrót do badań obrazowych",
+    "loading": "Wczytywanie badania...",
+    "notFound": "Nie znaleziono tego badania lub nie masz do niego dostępu.",
+    "loadError": "Nie udało się wczytać badania. Spróbuj ponownie później.",
+    "seriesNumber": "Seria {{number}}",
+    "imageCount": "Obrazy: {{total}}",
+    "window": "Okno",
+    "reset": "Resetuj widok",
+    "unavailable": "Nie udało się uruchomić przeglądarki w tej przeglądarce internetowej.",
+    "noImages": "Ta seria nie zawiera obrazów.",
+    "imageError": "Nie udało się wyświetlić tego obrazu.",
+    "position": "Obraz {{current}} z {{total}}",
+    "slider": "Obraz",
+    "controls": "Przeciągnij, aby zmienić jasność i kontrast, przeciągnij prawym przyciskiem, aby powiększyć, środkowym, aby przesunąć; przewijaj lub używaj strzałek, aby przechodzić między obrazami.",
+    "presets": {
+      "file": "Z pliku",
+      "softTissue": "Tkanki miękkie",
+      "lung": "Płuca",
+      "bone": "Kości",
+      "brain": "Mózg"
+    }
+  },
   "form": {
     "title": "Edytuj badanie obrazowe",
     "saving": "Zapisywanie badania...",
