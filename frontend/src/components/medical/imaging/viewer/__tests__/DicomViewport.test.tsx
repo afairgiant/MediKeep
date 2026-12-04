@@ -14,6 +14,7 @@ const {
   events,
   cine,
   stackPrefetch,
+  releaseSeriesImages,
 } = vi.hoisted(() => {
   const viewport = {
     setStack: vi.fn(),
@@ -68,13 +69,19 @@ const {
       addViewport: vi.fn(),
     },
     initCornerstone: vi.fn(),
+    releaseSeriesImages: vi.fn(),
     events: new EventTarget(),
     cine: {
       playClip: vi.fn(),
       stopClip: vi.fn(),
       Events: { CLIP_STOPPED: 'clip-stopped' },
     },
-    stackPrefetch: { enable: vi.fn(), disable: vi.fn() },
+    stackPrefetch: {
+      enable: vi.fn(),
+      disable: vi.fn(),
+      getConfiguration: vi.fn(() => ({ preserveExistingPool: true })),
+      setConfiguration: vi.fn(),
+    },
   };
 });
 
@@ -108,7 +115,11 @@ vi.mock('@cornerstonejs/tools', () => ({
   ZoomTool: { toolName: 'Zoom' },
   utilities: { cine, stackPrefetch },
 }));
-vi.mock('../cornerstone', () => ({ initCornerstone }));
+vi.mock('../cornerstone', () => ({
+  initCornerstone,
+  releaseSeriesImages,
+  getPrefetchReach: (imageBytes: number) => `reach-for-${imageBytes}`,
+}));
 vi.mock('../../../../../services/logger', () => ({
   default: { error: vi.fn() },
 }));
@@ -171,6 +182,7 @@ describe('DicomViewport', () => {
     // Shaped like the DICOM loader's image, which keeps the interpretation on the frame
     viewport.getCornerstoneImage.mockImplementation(() => ({
       invert: display.photometric === 'MONOCHROME1',
+      sizeInBytes: 512,
       imageFrame: { photometricInterpretation: display.photometric },
     }));
     viewport.getProperties.mockImplementation(() => ({
@@ -442,6 +454,23 @@ describe('DicomViewport', () => {
     expect(onImageShown).toHaveBeenLastCalledWith(1);
   });
 
+  it('keeps the invert when the CPU renderer resets the display after announcing an image', async () => {
+    const { rerender } = await showFirstImage();
+    rerender({ inverted: true });
+
+    await act(async () => {
+      screen
+        .getByRole('img')
+        .dispatchEvent(
+          new CustomEvent('new-image', { detail: { imageIdIndex: 1 } })
+        );
+      // Its defaults for an image of another size
+      display.invert = false;
+    });
+
+    expect(display.invert).toBe(true);
+  });
+
   it('follows each image, not only the first, when files in a series differ', async () => {
     const { rerender } = await showFirstImage();
     rerender({ inverted: true });
@@ -516,6 +545,18 @@ describe('DicomViewport', () => {
     expect(stackPrefetch.enable).toHaveBeenCalledWith(screen.getByRole('img'));
   });
 
+  it('loads ahead only as far as images the size of the shown one fit', async () => {
+    await showFirstImage();
+
+    expect(stackPrefetch.setConfiguration).toHaveBeenCalledWith({
+      preserveExistingPool: true,
+      maxImagesToPrefetch: 'reach-for-512',
+    });
+    expect(
+      stackPrefetch.setConfiguration.mock.invocationCallOrder[0]
+    ).toBeLessThan(stackPrefetch.enable.mock.invocationCallOrder[0]);
+  });
+
   it('loads ahead in the new series once it changes', async () => {
     const { rerender } = await showFirstImage();
 
@@ -535,6 +576,18 @@ describe('DicomViewport', () => {
     expect(stackPrefetch.disable).toHaveBeenCalled();
     expect(stackPrefetch.disable.mock.invocationCallOrder[0]).toBeLessThan(
       engine.destroy.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('frees its series once loading ahead has stopped', async () => {
+    const { unmount } = await showFirstImage();
+    expect(releaseSeriesImages).not.toHaveBeenCalled();
+
+    unmount();
+
+    expect(releaseSeriesImages).toHaveBeenCalledWith(IDS);
+    expect(stackPrefetch.disable.mock.invocationCallOrder[0]).toBeLessThan(
+      releaseSeriesImages.mock.invocationCallOrder[0]
     );
   });
 

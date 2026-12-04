@@ -82,14 +82,14 @@ export type ViewerTool =
  */
 export const VIEWER_TOOL_KEYS: Record<
   ViewerTool,
-  { key: string; label: string; repeatable?: boolean }
+  { key: string; code: string; label: string; repeatable?: boolean }
 > = {
-  rotate: { key: 'r', label: 'R', repeatable: true },
-  flipHorizontal: { key: 'h', label: 'H' },
-  flipVertical: { key: 'v', label: 'V' },
-  invert: { key: 'i', label: 'I' },
-  play: { key: ' ', label: 'Space' },
-  fullscreen: { key: 'f', label: 'F' },
+  rotate: { key: 'r', code: 'KeyR', label: 'R', repeatable: true },
+  flipHorizontal: { key: 'h', code: 'KeyH', label: 'H' },
+  flipVertical: { key: 'v', code: 'KeyV', label: 'V' },
+  invert: { key: 'i', code: 'KeyI', label: 'I' },
+  play: { key: ' ', code: 'Space', label: 'Space' },
+  fullscreen: { key: 'f', code: 'KeyF', label: 'F' },
 };
 
 /** Playback speeds offered, in frames per second. */

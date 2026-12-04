@@ -23,7 +23,11 @@ import {
   utilities as toolUtilities,
 } from '@cornerstonejs/tools';
 import logger from '../../../../services/logger';
-import { initCornerstone } from './cornerstone';
+import {
+  getPrefetchReach,
+  initCornerstone,
+  releaseSeriesImages,
+} from './cornerstone';
 
 export interface VoiRange {
   lower: number;
@@ -202,9 +206,14 @@ const DicomViewport = (
     const handleShown = (event: Event) => {
       setShown(true);
       // Cornerstone restores the file's invert when an image of another size or format replaces the last
-      if (viewportRef.current) {
-        applyInvert(viewportRef.current, invertedRef.current);
-      }
+      const keepInvert = () => {
+        if (viewportRef.current) {
+          applyInvert(viewportRef.current, invertedRef.current);
+        }
+      };
+      keepInvert();
+      // The CPU renderer restores it only after announcing the image
+      queueMicrotask(keepInvert);
       callbacks.current.onImageShown((event as IndexEvent).detail.imageIdIndex);
     };
     const handleFailure = (event: Event) => {
@@ -223,6 +232,8 @@ const DicomViewport = (
         toolUtilities.cine.stopClip(element);
         toolUtilities.stackPrefetch.disable(element);
       }
+      // After prefetch stops, so it cannot start loading the series again
+      releaseSeriesImages(imageIdsRef.current);
       ToolGroupManager.destroyToolGroup(engineId);
       engineRef.current?.destroy();
       engineRef.current = null;
@@ -314,7 +325,7 @@ const DicomViewport = (
 
   useEffect(() => {
     const viewport = viewportRef.current;
-    // The shown image, not the target, so an image that failed to load is asked for again
+    // Cornerstone records the index when asked, so this skips the index it reported itself
     if (!ready || !viewport || viewport.getCurrentImageIdIndex() === index) {
       return;
     }
@@ -343,7 +354,13 @@ const DicomViewport = (
   useEffect(() => {
     const element = elementRef.current;
     if (!shown || !element) return undefined;
-    // Loading the rest of the series ahead lets the slider and cine show each image as they pass it
+    const imageBytes =
+      viewportRef.current?.getCornerstoneImage()?.sizeInBytes ?? 0;
+    toolUtilities.stackPrefetch.setConfiguration({
+      ...toolUtilities.stackPrefetch.getConfiguration(),
+      maxImagesToPrefetch: getPrefetchReach(imageBytes),
+    });
+    // Loading the series ahead lets the slider and cine show each image as they pass it
     toolUtilities.stackPrefetch.enable(element);
     return () => {
       if (viewportRef.current) toolUtilities.stackPrefetch.disable(element);

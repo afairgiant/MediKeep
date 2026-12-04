@@ -9,6 +9,9 @@ const {
   handleUnauthorized,
   purgeCache,
   clearMetadata,
+  clearQuery,
+  cachedImages,
+  imageEvents,
 } = vi.hoisted(() => ({
   initCore: vi.fn(),
   initLoader: vi.fn(),
@@ -18,16 +21,40 @@ const {
   handleUnauthorized: vi.fn(),
   purgeCache: vi.fn(),
   clearMetadata: vi.fn(),
+  clearQuery: vi.fn(),
+  cachedImages: new Set<string>(),
+  imageEvents: new EventTarget(),
 }));
 
 vi.mock('@cornerstonejs/core', () => ({
   init: initCore,
-  cache: { setMaxCacheSize, purgeCache },
+  Enums: {
+    Events: {
+      IMAGE_CACHE_IMAGE_ADDED: 'added',
+      IMAGE_CACHE_IMAGE_REMOVED: 'removed',
+      IMAGE_LOADED: 'loaded',
+      IMAGE_LOAD_FAILED: 'failed',
+    },
+  },
+  eventTarget: imageEvents,
+  cache: {
+    setMaxCacheSize,
+    purgeCache,
+    getMaxCacheSize: () => 1024 * 1024 * 1024,
+    getImageLoadObject: (imageId: string) =>
+      cachedImages.has(imageId) ? {} : undefined,
+    removeImageLoadObject: (imageId: string) => {
+      cachedImages.delete(imageId);
+      imageEvents.dispatchEvent(
+        new CustomEvent('removed', { detail: { imageId } })
+      );
+    },
+  },
 }));
 vi.mock('@cornerstonejs/dicom-image-loader', () => ({ init: initLoader }));
 vi.mock('@cornerstonejs/metadata', () => ({
   Enums: { MetadataModules: { NATURALIZED: 'naturalized' } },
-  metaData: { clear: clearMetadata },
+  metaData: { clear: clearMetadata, clearQuery },
 }));
 vi.mock('@cornerstonejs/tools', () => ({
   init: initTools,
@@ -105,6 +132,112 @@ describe('releaseImageMemory', () => {
 
     expect(purgeCache).toHaveBeenCalled();
     expect(clearMetadata).toHaveBeenCalledWith('naturalized');
+  });
+});
+
+const FILE = 'wadouri:/api/v1/imaging-studies/3/instances/5/file';
+
+const cacheImage = (imageId: string) => {
+  cachedImages.add(imageId);
+  imageEvents.dispatchEvent(
+    new CustomEvent('added', { detail: { image: { imageId } } })
+  );
+};
+
+const evict = (imageId: string) => {
+  cachedImages.delete(imageId);
+  imageEvents.dispatchEvent(
+    new CustomEvent('removed', { detail: { imageId } })
+  );
+};
+
+const clearedFiles = () =>
+  clearQuery.mock.calls
+    .filter(([type]) => type === 'naturalized')
+    .map(([, query]) => query);
+
+describe('file bytes kept by the loader', () => {
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
+    cachedImages.clear();
+    setPointer(false);
+    const { initCornerstone } = await import('../cornerstone');
+    await initCornerstone();
+  });
+
+  it('are freed when the image from that file leaves the cache', () => {
+    cacheImage(FILE);
+    expect(clearQuery).not.toHaveBeenCalled();
+
+    evict(FILE);
+
+    expect(clearedFiles()).toContain(FILE);
+  });
+
+  it('are kept for a multi-frame file until its last cached frame goes', () => {
+    cacheImage(`${FILE}?frame=1`);
+    cacheImage(`${FILE}?frame=2`);
+
+    evict(`${FILE}?frame=1`);
+    expect(clearedFiles()).not.toContain(FILE);
+
+    evict(`${FILE}?frame=2`);
+    expect(clearedFiles()).toContain(FILE);
+  });
+
+  it('are freed with a released series, along with its decoded images', async () => {
+    const { releaseSeriesImages } = await import('../cornerstone');
+    const other = 'wadouri:/api/v1/imaging-studies/3/instances/6/file';
+    cacheImage(FILE);
+
+    releaseSeriesImages([FILE, other]);
+
+    expect(cachedImages.has(FILE)).toBe(false);
+    expect(clearedFiles()).toEqual(expect.arrayContaining([FILE, other]));
+  });
+
+  it('are freed when a load finishes after its image was released', () => {
+    const loaded = (imageId: string) =>
+      imageEvents.dispatchEvent(
+        new CustomEvent('loaded', { detail: { image: { imageId } } })
+      );
+    cachedImages.add(FILE);
+    loaded(FILE);
+    expect(clearedFiles()).not.toContain(FILE);
+
+    cachedImages.delete(FILE);
+    loaded(FILE);
+
+    expect(clearedFiles()).toContain(FILE);
+  });
+
+  it('are freed when a load fails', () => {
+    imageEvents.dispatchEvent(
+      new CustomEvent('failed', { detail: { imageId: FILE } })
+    );
+
+    expect(clearedFiles()).toContain(FILE);
+  });
+});
+
+describe('getPrefetchReach', () => {
+  it('keeps the prefetch window to half the image cache', async () => {
+    const { getPrefetchReach } = await import('../cornerstone');
+    const halfMb = 512 * 1024;
+
+    const reach = getPrefetchReach(halfMb);
+
+    expect((2 * reach + 1) * halfMb).toBeLessThanOrEqual(512 * 1024 * 1024);
+    expect((2 * reach + 3) * halfMb).toBeGreaterThan(512 * 1024 * 1024);
+  });
+
+  it('still prefetches the neighbours of an image too big for the window', async () => {
+    const { getPrefetchReach } = await import('../cornerstone');
+
+    expect(getPrefetchReach(2 * 1024 * 1024 * 1024)).toBe(1);
+    expect(getPrefetchReach(0)).toBeGreaterThan(1);
   });
 });
 

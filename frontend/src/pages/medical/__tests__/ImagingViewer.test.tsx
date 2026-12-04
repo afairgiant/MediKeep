@@ -318,6 +318,20 @@ describe('ImagingViewer page', () => {
     expect(handle.flipVertical).toHaveBeenCalledTimes(2);
   });
 
+  it('finds the shortcut by key position on layouts without Latin letters', async () => {
+    renderPage();
+    await showImage();
+
+    // The R key on a Russian layout
+    fireEvent.keyDown(imageBox(), { key: 'к', code: 'KeyR' });
+    // A Latin layout that puts its letters elsewhere goes by the letter
+    fireEvent.keyDown(imageBox(), { key: 'o', code: 'KeyR' });
+    fireEvent.keyDown(imageBox(), { key: 'h', code: 'KeyJ' });
+
+    expect(handle.rotate).toHaveBeenCalledTimes(1);
+    expect(handle.flipHorizontal).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves browser shortcuts such as Ctrl+R alone', async () => {
     renderPage();
     await showImage();
@@ -427,6 +441,18 @@ describe('ImagingViewer page', () => {
     ).not.toBeInTheDocument();
     fireEvent.keyDown(imageBox(), { key: ' ' });
     expect(viewport()).toHaveTextContent('playing:false');
+  });
+
+  it('announces only the shortcuts of tools on offer', async () => {
+    getImagingStudySeries.mockResolvedValue([scout]);
+    renderPage();
+    await showImage();
+
+    const shortcuts = imageBox().getAttribute('aria-keyshortcuts')!.split(' ');
+
+    expect(shortcuts).toEqual(expect.arrayContaining(['ArrowDown', 'R', 'I']));
+    expect(shortcuts).not.toContain('Space');
+    expect(shortcuts).not.toContain('F');
   });
 
   it('starts a new series upright, positive and paused, with the tools waiting for its image', async () => {

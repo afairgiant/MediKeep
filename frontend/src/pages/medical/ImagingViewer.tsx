@@ -71,16 +71,19 @@ const KEY_MOVES: Record<string, number> = {
   PageUp: -PAGE_STEP,
   PageDown: PAGE_STEP,
 };
-const KEY_SHORTCUTS = [
-  ...Object.keys(KEY_MOVES),
-  'Home',
-  'End',
-  ...Object.values(VIEWER_TOOL_KEYS).map(item => item.label),
-].join(' ');
+const MOVE_SHORTCUTS = [...Object.keys(KEY_MOVES), 'Home', 'End'];
 const ALL_TOOLS = Object.keys(VIEWER_TOOL_KEYS) as ViewerTool[];
 const TOOL_BY_KEY = new Map(
   ALL_TOOLS.map(tool => [VIEWER_TOOL_KEYS[tool].key, tool])
 );
+const TOOL_BY_CODE = new Map(
+  ALL_TOOLS.map(tool => [VIEWER_TOOL_KEYS[tool].code, tool])
+);
+
+const toolForKey = (event: KeyboardEvent) =>
+  TOOL_BY_KEY.get(event.key.toLowerCase()) ??
+  // Layouts without Latin letters type another character, so the key's position stands in
+  (/^[a-z]$/i.test(event.key) ? undefined : TOOL_BY_CODE.get(event.code));
 
 const toVoiRange = (presetId: string): VoiRange | null => {
   const preset = CT_WINDOW_PRESETS.find(item => item.id === presetId);
@@ -197,6 +200,16 @@ const ImagingViewer = () => {
       ),
     [total, canFullscreen]
   );
+  const keyShortcuts = useMemo(
+    () =>
+      [
+        ...MOVE_SHORTCUTS,
+        ...ALL_TOOLS.filter(tool => tools.has(tool)).map(
+          tool => VIEWER_TOOL_KEYS[tool].label
+        ),
+      ].join(' '),
+    [tools]
+  );
 
   // Moving by hand pauses playback, which would otherwise carry on from elsewhere
   const goTo = (next: number) => {
@@ -221,7 +234,7 @@ const ImagingViewer = () => {
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const tool = TOOL_BY_KEY.get(event.key.toLowerCase());
+    const tool = toolForKey(event);
     if (event.key in KEY_MOVES) goTo(index + KEY_MOVES[event.key]);
     else if (event.key === 'Home') goTo(0);
     else if (event.key === 'End') goTo(total - 1);
@@ -403,7 +416,7 @@ const ImagingViewer = () => {
                 onKeyDown={handleKeyDown}
                 // The wheel moves through images, which pauses playback like the other ways of moving
                 onWheel={() => setPlaying(false)}
-                aria-keyshortcuts={KEY_SHORTCUTS}
+                aria-keyshortcuts={keyShortcuts}
                 pos="relative"
                 h={fullscreen ? undefined : { base: 360, md: 560 }}
                 bg="black"
