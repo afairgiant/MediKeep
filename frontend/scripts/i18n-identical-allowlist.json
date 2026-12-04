@@ -55,7 +55,8 @@
     "lbs",
     "mmHg",
     "{{name}} - Details",
-    "Link"
+    "Link",
+    "Pause"
   ],
   "el": [
     "Email",
@@ -100,7 +101,8 @@
     "kg",
     "lbs",
     "mmHg",
-    "{{count}} Error"
+    "{{count}} Error",
+    "{{fps}} fps"
   ],
   "fr": [
     "1 dose",
@@ -158,6 +160,7 @@
     "Panel",
     "Parent",
     "Patients",
+    "Pause",
     "Permission",
     "Pharmacies",
     "Plan",
@@ -223,7 +226,8 @@
     "{{count}} file",
     "{{count}} record",
     "{{count}} test",
-    "Link"
+    "Link",
+    "{{fps}} fps"
   ],
   "nl": [
     "Account",
@@ -282,7 +286,8 @@
     "{{name}} - Details",
     "Checklist",
     "Link",
-    "Series"
+    "Series",
+    "{{fps}} fps"
   ],
   "pl": [
     "Administrator",
@@ -338,7 +343,8 @@
     "{{count}} backups",
     "{{count}} doses",
     "{{count}} total",
-    "Link"
+    "Link",
+    "{{fps}} fps"
   ],
   "ru": [
     "GitHub ID:"
