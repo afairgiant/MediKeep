@@ -5,6 +5,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const {
   viewport,
   display,
+  tableBrightToDark,
+  lookupTable,
+  invertRgbTransferFunction,
   engine,
   toolGroup,
   initCornerstone,
@@ -26,16 +29,33 @@ const {
     resetProperties: vi.fn(),
     resetCamera: vi.fn(),
     render: vi.fn(),
+    getDefaultActor: vi.fn(),
   };
+  // GPU lookup table direction; null while it agrees with the invert flag, as Cornerstone keeps it
+  const display = {
+    photometric: 'MONOCHROME2',
+    invert: false,
+    table: null as 'brightToDark' | 'darkToBright' | null,
+    flipHorizontal: false,
+    flipVertical: false,
+  };
+  const tableBrightToDark = () =>
+    display.table ? display.table === 'brightToDark' : display.invert;
   return {
     viewport,
-    // What the fake viewport shows: the file's photometric interpretation, invert and flips
-    display: {
-      photometric: 'MONOCHROME2',
-      invert: false,
-      flipHorizontal: false,
-      flipVertical: false,
+    // What the fake viewport shows: the file's photometric interpretation, invert, table and flips
+    display,
+    tableBrightToDark,
+    lookupTable: {
+      getSize: () => 2,
+      getNodeValue: (index: number, value: number[]) => {
+        const bright = (index === 0) === tableBrightToDark();
+        value.push(index, bright ? 1 : 0, bright ? 1 : 0, bright ? 1 : 0);
+      },
     },
+    invertRgbTransferFunction: vi.fn(() => {
+      display.table = tableBrightToDark() ? 'darkToBright' : 'brightToDark';
+    }),
     engine: {
       enableElement: vi.fn(),
       getViewport: vi.fn(() => viewport),
@@ -63,6 +83,7 @@ vi.mock('@cornerstonejs/core', () => ({
     return engine;
   }),
   eventTarget: events,
+  utilities: { invertRgbTransferFunction },
   Enums: {
     ViewportType: { STACK: 'stack' },
     Events: {
@@ -141,6 +162,12 @@ describe('DicomViewport', () => {
     viewport.getCurrentImageIdIndex.mockReturnValue(0);
     display.photometric = 'MONOCHROME2';
     display.invert = false;
+    display.table = null;
+    viewport.getDefaultActor.mockReturnValue({
+      actor: {
+        getProperty: () => ({ getRGBTransferFunction: () => lookupTable }),
+      },
+    });
     // Shaped like the DICOM loader's image, which keeps the interpretation on the frame
     viewport.getCornerstoneImage.mockImplementation(() => ({
       invert: display.photometric === 'MONOCHROME1',
@@ -149,11 +176,19 @@ describe('DicomViewport', () => {
     viewport.getProperties.mockImplementation(() => ({
       invert: display.invert,
     }));
+    // Like Cornerstone, a change of flag turns the table round whatever way it runs
     viewport.setProperties.mockImplementation((props: { invert?: boolean }) => {
-      if (props.invert !== undefined) display.invert = props.invert;
+      if (props.invert === undefined || props.invert === display.invert) return;
+      if (display.table) {
+        display.table =
+          display.table === 'brightToDark' ? 'darkToBright' : 'brightToDark';
+      }
+      display.invert = props.invert;
     });
+    // Like Cornerstone, the table goes back to how it was before the file's invert
     viewport.resetProperties.mockImplementation(() => {
       display.invert = display.photometric === 'MONOCHROME1';
+      display.table = 'darkToBright';
     });
     viewport.getRotation.mockReturnValue(0);
     display.flipHorizontal = false;
@@ -319,6 +354,39 @@ describe('DicomViewport', () => {
     // Back to how the file shows it, a negative stored as one
     expect(display.invert).toBe(true);
     expect(viewport.render).toHaveBeenCalled();
+  });
+
+  it('shows a negative-stored image positive again after reset', async () => {
+    display.photometric = 'MONOCHROME1';
+    display.invert = true;
+    const { ref } = await showFirstImage();
+
+    act(() => ref.current!.reset());
+
+    expect(display.invert).toBe(true);
+    expect(tableBrightToDark()).toBe(true);
+  });
+
+  it('shows a negative-stored image positive again when the window preset is cleared', async () => {
+    display.photometric = 'MONOCHROME1';
+    display.invert = true;
+    const { rerender } = await showFirstImage({
+      voiRange: { lower: -160, upper: 240 },
+    });
+
+    rerender({ voiRange: null });
+
+    expect(tableBrightToDark()).toBe(true);
+  });
+
+  it('leaves a table that already agrees alone', async () => {
+    const { ref } = await showFirstImage();
+    display.table = null;
+    viewport.resetProperties.mockImplementation(() => undefined);
+
+    act(() => ref.current!.reset());
+
+    expect(invertRgbTransferFunction).not.toHaveBeenCalled();
   });
 
   it('rotates a quarter turn clockwise, wrapping at a full turn', async () => {

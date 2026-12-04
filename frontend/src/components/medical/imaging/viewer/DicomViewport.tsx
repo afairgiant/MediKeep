@@ -10,6 +10,7 @@ import {
   Enums,
   RenderingEngine,
   eventTarget,
+  utilities as coreUtilities,
   type Types,
 } from '@cornerstonejs/core';
 import {
@@ -68,14 +69,47 @@ const VIEWPORT_ID = 'imaging-stack';
 const QUARTER_TURN = 90;
 let engineCount = 0;
 
+type LookupTable = Parameters<
+  typeof coreUtilities.invertRgbTransferFunction
+>[0];
+
+/** The GPU renderer's greyscale lookup table; undefined on the CPU renderer. */
+const lookupTable = (viewport: Types.IStackViewport) => {
+  const actor = viewport.getDefaultActor()?.actor as
+    | {
+        getProperty?: () => {
+          getRGBTransferFunction?: (_index: number) => LookupTable | null;
+        };
+      }
+    | undefined;
+  return actor?.getProperty?.().getRGBTransferFunction?.(0) ?? undefined;
+};
+
+const runsBrightToDark = (table: LookupTable) => {
+  const first: number[] = [];
+  const last: number[] = [];
+  table.getNodeValue(0, first);
+  table.getNodeValue(table.getSize() - 1, last);
+  return first[1] > last[1];
+};
+
 /** Inverts the shown image relative to how its file displays it, rendering only on a change. */
 const applyInvert = (viewport: Types.IStackViewport, inverted: boolean) => {
   // The loader sets this for a MONOCHROME1 file, which stores a negative
   const fileInvert = Boolean(viewport.getCornerstoneImage()?.invert);
   const invert = fileInvert !== inverted;
-  if (viewport.getProperties().invert === invert) return;
-  viewport.setProperties({ invert });
-  viewport.render();
+  let changed = false;
+  if (viewport.getProperties().invert !== invert) {
+    viewport.setProperties({ invert });
+    changed = true;
+  }
+  // resetProperties restores the table from before the file's invert but keeps the flag
+  const table = lookupTable(viewport);
+  if (table && table.getSize() > 1 && runsBrightToDark(table) !== invert) {
+    coreUtilities.invertRgbTransferFunction(table);
+    changed = true;
+  }
+  if (changed) viewport.render();
 };
 
 /** A Cornerstone stack viewport: drag for window/level, right-drag zoom, middle-drag pan, wheel scrolls. */
@@ -143,6 +177,7 @@ const DicomViewport = (
         viewport.setCamera({ flipHorizontal: false, flipVertical: false });
         viewport.resetCamera();
         viewport.resetProperties();
+        applyInvert(viewport, false);
       }),
       rotate: withShown(viewport =>
         viewport.setViewPresentation({
