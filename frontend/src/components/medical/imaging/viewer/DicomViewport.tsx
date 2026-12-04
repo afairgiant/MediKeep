@@ -70,9 +70,8 @@ let engineCount = 0;
 
 /** Inverts the shown image relative to how its file displays it, rendering only on a change. */
 const applyInvert = (viewport: Types.IStackViewport, inverted: boolean) => {
-  // A MONOCHROME1 file stores a negative, which Cornerstone inverts to show
-  const fileInvert =
-    viewport.getCornerstoneImage()?.photometricInterpretation === 'MONOCHROME1';
+  // The loader sets this for a MONOCHROME1 file, which stores a negative
+  const fileInvert = Boolean(viewport.getCornerstoneImage()?.invert);
   const invert = fileInvert !== inverted;
   if (viewport.getProperties().invert === invert) return;
   viewport.setProperties({ invert });

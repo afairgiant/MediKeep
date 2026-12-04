@@ -141,8 +141,10 @@ describe('DicomViewport', () => {
     viewport.getCurrentImageIdIndex.mockReturnValue(0);
     display.photometric = 'MONOCHROME2';
     display.invert = false;
+    // Shaped like the DICOM loader's image, which keeps the interpretation on the frame
     viewport.getCornerstoneImage.mockImplementation(() => ({
-      photometricInterpretation: display.photometric,
+      invert: display.photometric === 'MONOCHROME1',
+      imageFrame: { photometricInterpretation: display.photometric },
     }));
     viewport.getProperties.mockImplementation(() => ({
       invert: display.invert,
