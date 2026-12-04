@@ -1,8 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import {
+  forwardRef,
+  type ForwardedRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import {
   Enums,
   RenderingEngine,
   eventTarget,
+  utilities as coreUtilities,
   type Types,
 } from '@cornerstonejs/core';
 import {
@@ -12,9 +20,14 @@ import {
   ToolGroupManager,
   WindowLevelTool,
   ZoomTool,
+  utilities as toolUtilities,
 } from '@cornerstonejs/tools';
 import logger from '../../../../services/logger';
-import { initCornerstone } from './cornerstone';
+import {
+  getPrefetchReach,
+  initCornerstone,
+  releaseSeriesImages,
+} from './cornerstone';
 
 export interface VoiRange {
   lower: number;
@@ -34,29 +47,93 @@ interface DicomViewportProps {
   onUnavailable: () => void;
   /** A fixed window, or null for the one stored in each image. */
   voiRange: VoiRange | null;
-  /** Changing it resets zoom, pan and window. */
-  resetKey: number;
+  /** Shows the greyscale negative of what the file would show. */
+  inverted: boolean;
+  /** Loops through the stack, reporting each image through onIndexChange. */
+  playing: boolean;
+  framesPerSecond: number;
+  /** Playback stopped on its own, e.g. an image could not be scrolled to. */
+  onPlaybackStopped: () => void;
   label: string;
+}
+
+/** Commands that act on the view once; each does nothing until an image is shown. */
+export interface DicomViewportHandle {
+  /** Clears zoom, pan, rotation, flips, the window and invert; set `inverted` to false with it. */
+  reset: () => void;
+  rotate: () => void;
+  flipHorizontal: () => void;
+  flipVertical: () => void;
 }
 
 type IndexEvent = CustomEvent<{ imageIdIndex: number }>;
 type ImageEvent = CustomEvent<{ imageId: string }>;
 
 const VIEWPORT_ID = 'imaging-stack';
+const QUARTER_TURN = 90;
 let engineCount = 0;
 
+type LookupTable = Parameters<
+  typeof coreUtilities.invertRgbTransferFunction
+>[0];
+
+/** The GPU renderer's greyscale lookup table; undefined on the CPU renderer. */
+const lookupTable = (viewport: Types.IStackViewport) => {
+  const actor = viewport.getDefaultActor()?.actor as
+    | {
+        getProperty?: () => {
+          getRGBTransferFunction?: (_index: number) => LookupTable | null;
+        };
+      }
+    | undefined;
+  return actor?.getProperty?.().getRGBTransferFunction?.(0) ?? undefined;
+};
+
+const runsBrightToDark = (table: LookupTable) => {
+  const first: number[] = [];
+  const last: number[] = [];
+  table.getNodeValue(0, first);
+  table.getNodeValue(table.getSize() - 1, last);
+  return first[1] > last[1];
+};
+
+/** Inverts the shown image relative to how its file displays it, rendering only on a change. */
+const applyInvert = (viewport: Types.IStackViewport, inverted: boolean) => {
+  // The loader sets this for a MONOCHROME1 file, which stores a negative
+  const fileInvert = Boolean(viewport.getCornerstoneImage()?.invert);
+  const invert = fileInvert !== inverted;
+  let changed = false;
+  if (viewport.getProperties().invert !== invert) {
+    viewport.setProperties({ invert });
+    changed = true;
+  }
+  // resetProperties restores the table from before the file's invert but keeps the flag
+  const table = lookupTable(viewport);
+  if (table && table.getSize() > 1 && runsBrightToDark(table) !== invert) {
+    coreUtilities.invertRgbTransferFunction(table);
+    changed = true;
+  }
+  if (changed) viewport.render();
+};
+
 /** A Cornerstone stack viewport: drag for window/level, right-drag zoom, middle-drag pan, wheel scrolls. */
-const DicomViewport = ({
-  imageIds,
-  index,
-  onIndexChange,
-  onImageFailed,
-  onImageShown,
-  onUnavailable,
-  voiRange,
-  resetKey,
-  label,
-}: DicomViewportProps) => {
+const DicomViewport = (
+  {
+    imageIds,
+    index,
+    onIndexChange,
+    onImageFailed,
+    onImageShown,
+    onUnavailable,
+    voiRange,
+    inverted,
+    playing,
+    framesPerSecond,
+    onPlaybackStopped,
+    label,
+  }: DicomViewportProps,
+  ref: ForwardedRef<DicomViewportHandle>
+) => {
   const elementRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<RenderingEngine | null>(null);
   const viewportRef = useRef<Types.IStackViewport | null>(null);
@@ -66,7 +143,9 @@ const DicomViewport = ({
     onImageFailed,
     onImageShown,
     onUnavailable,
+    onPlaybackStopped,
   });
+  const invertedRef = useRef(inverted);
   const [ready, setReady] = useState(false);
   // Cornerstone reads the window from the shown image, so changing it earlier throws
   const [shown, setShown] = useState(false);
@@ -77,8 +156,42 @@ const DicomViewport = ({
       onImageFailed,
       onImageShown,
       onUnavailable,
+      onPlaybackStopped,
     };
+    invertedRef.current = inverted;
   });
+
+  useImperativeHandle(ref, () => {
+    const withShown =
+      (command: (_viewport: Types.IStackViewport) => void) => () => {
+        const viewport = viewportRef.current;
+        if (!shown || !viewport) return;
+        command(viewport);
+        viewport.render();
+      };
+    // setViewPresentation can turn a flip on but not off; setCamera does both
+    const flip = (axis: 'flipHorizontal' | 'flipVertical') =>
+      withShown(viewport =>
+        viewport.setCamera({ [axis]: !viewport.getCamera()[axis] })
+      );
+    return {
+      reset: withShown(viewport => {
+        viewport.setViewPresentation({ rotation: 0 });
+        // The CPU renderer's camera reset leaves rotation and flips alone
+        viewport.setCamera({ flipHorizontal: false, flipVertical: false });
+        viewport.resetCamera();
+        viewport.resetProperties();
+        applyInvert(viewport, false);
+      }),
+      rotate: withShown(viewport =>
+        viewport.setViewPresentation({
+          rotation: (viewport.getRotation() + QUARTER_TURN) % 360,
+        })
+      ),
+      flipHorizontal: flip('flipHorizontal'),
+      flipVertical: flip('flipVertical'),
+    };
+  }, [shown]);
 
   useEffect(() => {
     const element = elementRef.current;
@@ -92,6 +205,15 @@ const DicomViewport = ({
       );
     const handleShown = (event: Event) => {
       setShown(true);
+      // Cornerstone restores the file's invert when an image of another size or format replaces the last
+      const keepInvert = () => {
+        if (viewportRef.current) {
+          applyInvert(viewportRef.current, invertedRef.current);
+        }
+      };
+      keepInvert();
+      // The CPU renderer restores it only after announcing the image
+      queueMicrotask(keepInvert);
       callbacks.current.onImageShown((event as IndexEvent).detail.imageIdIndex);
     };
     const handleFailure = (event: Event) => {
@@ -100,10 +222,18 @@ const DicomViewport = ({
       );
       if (failed !== -1) callbacks.current.onImageFailed(failed);
     };
+    const handlePlaybackStopped = () => callbacks.current.onPlaybackStopped();
     const resizeObserver = new ResizeObserver(() =>
       engineRef.current?.resize(true, true)
     );
     const teardown = () => {
+      // Both need the enabled element, so they must come before the engine goes
+      if (viewportRef.current) {
+        toolUtilities.cine.stopClip(element);
+        toolUtilities.stackPrefetch.disable(element);
+      }
+      // After prefetch stops, so it cannot start loading the series again
+      releaseSeriesImages(imageIdsRef.current);
       ToolGroupManager.destroyToolGroup(engineId);
       engineRef.current?.destroy();
       engineRef.current = null;
@@ -140,6 +270,10 @@ const DicomViewport = ({
         ) as Types.IStackViewport;
         element.addEventListener(Enums.Events.PRE_STACK_NEW_IMAGE, handleIndex);
         element.addEventListener(Enums.Events.STACK_NEW_IMAGE, handleShown);
+        element.addEventListener(
+          toolUtilities.cine.Events.CLIP_STOPPED,
+          handlePlaybackStopped
+        );
         resizeObserver.observe(element);
         setReady(true);
       })
@@ -164,6 +298,10 @@ const DicomViewport = ({
         handleIndex
       );
       element.removeEventListener(Enums.Events.STACK_NEW_IMAGE, handleShown);
+      element.removeEventListener(
+        toolUtilities.cine.Events.CLIP_STOPPED,
+        handlePlaybackStopped
+      );
       eventTarget.removeEventListener(
         Enums.Events.IMAGE_LOAD_ERROR,
         handleFailure
@@ -187,20 +325,12 @@ const DicomViewport = ({
 
   useEffect(() => {
     const viewport = viewportRef.current;
+    // Cornerstone records the index when asked, so this skips the index it reported itself
     if (!ready || !viewport || viewport.getCurrentImageIdIndex() === index) {
       return;
     }
     viewport.setImageIdIndex(index).catch(() => undefined);
   }, [ready, index]);
-
-  // Before the window effect, so a reset on first show does not undo a chosen window
-  useEffect(() => {
-    const viewport = viewportRef.current;
-    if (!shown || !viewport) return;
-    viewport.resetProperties();
-    viewport.resetCamera();
-    viewport.render();
-  }, [shown, resetKey]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -209,9 +339,42 @@ const DicomViewport = ({
       viewport.setProperties({ voiRange });
     } else {
       viewport.resetProperties();
+      // Clearing the window also restores the file's invert
+      applyInvert(viewport, invertedRef.current);
     }
     viewport.render();
   }, [shown, voiRange]);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!shown || !viewport) return;
+    applyInvert(viewport, inverted);
+  }, [shown, inverted]);
+
+  useEffect(() => {
+    const element = elementRef.current;
+    if (!shown || !element) return undefined;
+    const imageBytes =
+      viewportRef.current?.getCornerstoneImage()?.sizeInBytes ?? 0;
+    toolUtilities.stackPrefetch.setConfiguration({
+      ...toolUtilities.stackPrefetch.getConfiguration(),
+      maxImagesToPrefetch: getPrefetchReach(imageBytes),
+    });
+    // Loading the series ahead lets the slider and cine show each image as they pass it
+    toolUtilities.stackPrefetch.enable(element);
+    return () => {
+      if (viewportRef.current) toolUtilities.stackPrefetch.disable(element);
+    };
+  }, [shown]);
+
+  useEffect(() => {
+    const element = elementRef.current;
+    if (!shown || !playing || !element) return undefined;
+    toolUtilities.cine.playClip(element, { framesPerSecond, loop: true });
+    return () => {
+      if (engineRef.current) toolUtilities.cine.stopClip(element);
+    };
+  }, [shown, playing, framesPerSecond]);
 
   return (
     <div
@@ -225,4 +388,4 @@ const DicomViewport = ({
   );
 };
 
-export default DicomViewport;
+export default forwardRef(DicomViewport);

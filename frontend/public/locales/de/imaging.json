@@ -57,6 +57,20 @@
       "lung": "Lunge",
       "bone": "Knochen",
       "brain": "Gehirn"
+    },
+    "tools": {
+      "label": "Bildwerkzeuge",
+      "rotate": "Drehen",
+      "flipHorizontal": "Horizontal spiegeln",
+      "flipVertical": "Vertikal spiegeln",
+      "invert": "Invertieren",
+      "play": "Abspielen",
+      "pause": "Pause",
+      "speed": "Wiedergabegeschwindigkeit",
+      "fps": "{{fps}} B/s",
+      "fullscreen": "Vollbild",
+      "exitFullscreen": "Vollbild beenden",
+      "space": "Leertaste"
     }
   },
   "form": {

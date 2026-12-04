@@ -57,6 +57,20 @@
       "lung": "Poumon",
       "bone": "Os",
       "brain": "Cerveau"
+    },
+    "tools": {
+      "label": "Outils d'image",
+      "rotate": "Pivoter",
+      "flipHorizontal": "Retourner horizontalement",
+      "flipVertical": "Retourner verticalement",
+      "invert": "Inverser",
+      "play": "Lire",
+      "pause": "Pause",
+      "speed": "Vitesse de lecture",
+      "fps": "{{fps}} img/s",
+      "fullscreen": "Plein écran",
+      "exitFullscreen": "Quitter le plein écran",
+      "space": "Espace"
     }
   },
   "form": {

@@ -68,6 +68,34 @@ export const CT_WINDOW_PRESETS = [
   { id: 'brain', label: 'Brain', width: 80, center: 40 },
 ] as const;
 
+export type ViewerTool =
+  | 'rotate'
+  | 'flipHorizontal'
+  | 'flipVertical'
+  | 'invert'
+  | 'play'
+  | 'fullscreen';
+
+/**
+ * Keys that run each viewer tool while the image has focus, as `KeyboardEvent.key`
+ * and as named in `aria-keyshortcuts`. Only a `repeatable` tool runs again while its key is held.
+ */
+export const VIEWER_TOOL_KEYS: Record<
+  ViewerTool,
+  { key: string; code: string; label: string; repeatable?: boolean }
+> = {
+  rotate: { key: 'r', code: 'KeyR', label: 'R', repeatable: true },
+  flipHorizontal: { key: 'h', code: 'KeyH', label: 'H' },
+  flipVertical: { key: 'v', code: 'KeyV', label: 'V' },
+  invert: { key: 'i', code: 'KeyI', label: 'I' },
+  play: { key: ' ', code: 'Space', label: 'Space' },
+  fullscreen: { key: 'f', code: 'KeyF', label: 'F' },
+};
+
+/** Playback speeds offered, in frames per second. */
+export const FRAME_RATES = [5, 10, 15, 24, 30];
+export const DEFAULT_FRAME_RATE = 15;
+
 /** Modality filter options for the codes present in the given studies. */
 export const getModalityFilterOptions = (
   studies: ImagingStudy[],

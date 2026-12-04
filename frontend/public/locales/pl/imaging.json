@@ -57,6 +57,20 @@
       "lung": "Płuca",
       "bone": "Kości",
       "brain": "Mózg"
+    },
+    "tools": {
+      "label": "Narzędzia obrazu",
+      "rotate": "Obróć",
+      "flipHorizontal": "Odbij w poziomie",
+      "flipVertical": "Odbij w pionie",
+      "invert": "Odwróć kolory",
+      "play": "Odtwórz",
+      "pause": "Wstrzymaj",
+      "speed": "Prędkość odtwarzania",
+      "fps": "{{fps}} kl./s",
+      "fullscreen": "Pełny ekran",
+      "exitFullscreen": "Zamknij pełny ekran",
+      "space": "Spacja"
     }
   },
   "form": {

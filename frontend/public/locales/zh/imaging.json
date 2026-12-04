@@ -57,6 +57,20 @@
       "lung": "肺",
       "bone": "骨",
       "brain": "脑"
+    },
+    "tools": {
+      "label": "图像工具",
+      "rotate": "旋转",
+      "flipHorizontal": "水平翻转",
+      "flipVertical": "垂直翻转",
+      "invert": "反色",
+      "play": "播放",
+      "pause": "暂停",
+      "speed": "播放速度",
+      "fps": "{{fps}} 帧/秒",
+      "fullscreen": "全屏",
+      "exitFullscreen": "退出全屏",
+      "space": "空格键"
     }
   },
   "form": {
