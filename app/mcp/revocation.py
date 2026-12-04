@@ -7,7 +7,7 @@ when an account is deactivated without an import cycle.
 from datetime import datetime, timedelta
 from typing import Iterable, Optional
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.models.base import get_utc_now
@@ -27,6 +27,7 @@ class RevokeReason:
     FEATURE_DISABLED = "feature_disabled"
     RESTORE = "restore"
     PATIENT_DELETED = "patient_deleted"
+    PATIENT_TRANSFERRED = "patient_transferred"
 
 
 def utcnow() -> datetime:
@@ -59,11 +60,11 @@ def revoke_all_for_user(db: Session, user_id: int, reason: str) -> int:
     return revoke_all_for_users(db, [user_id], reason)
 
 
-def revoke_tokens_left_without(db: Session, patient_id: int) -> int:
+def revoke_tokens_left_without(db: Session, patient_id: int, reason: str) -> int:
     """Revoke the tokens whose only patient is patient_id. Does not commit.
 
-    Call before deleting the patient: the deletion removes it from every token, and a
-    token left with no patient could never be used again.
+    Call before the patient leaves its tokens: a token left with no patient could
+    never be used again.
     """
     others = (
         select(McpTokenPatient.token_id)
@@ -79,9 +80,25 @@ def revoke_tokens_left_without(db: Session, patient_id: int) -> int:
         .where(
             McpToken.id.in_(only_this.scalar_subquery()), McpToken.revoked_at.is_(None)
         )
-        .values(revoked_at=utcnow(), revoked_reason=RevokeReason.PATIENT_DELETED)
+        .values(revoked_at=utcnow(), revoked_reason=reason)
         .execution_options(synchronize_session=False)
     ).rowcount
+
+
+def take_patient_off_tokens(db: Session, patient_id: int, reason: str) -> int:
+    """Remove patient_id from every token, revoking those left with none. Does not commit.
+
+    For a patient that changes owner: tokens reach only their owner's patients, so
+    left in place it would come back to the token if the patient ever returned.
+    Returns the number of tokens revoked.
+    """
+    revoked = revoke_tokens_left_without(db, patient_id, reason)
+    db.execute(
+        delete(McpTokenPatient)
+        .where(McpTokenPatient.patient_id == patient_id)
+        .execution_options(synchronize_session=False)
+    )
+    return revoked
 
 
 def make_expiry_final(db: Session, old_days: int, new_days: int) -> None:

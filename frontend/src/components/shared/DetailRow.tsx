@@ -10,7 +10,7 @@ interface DetailRowProps {
   note?: string;
 }
 
-/** One labelled value of a user, with the action that changes it. */
+/** One labelled value, with the action that changes it. */
 const DetailRow = ({ label, children, action, note }: DetailRowProps) => (
   <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs">
     <Box style={{ flex: 1, minWidth: 160 }}>

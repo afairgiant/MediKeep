@@ -252,8 +252,13 @@ def create_token(
     return token, secret
 
 
-def revoke_token(db: Session, user_id: int, token_id: int, reason: str) -> bool:
-    """Revoke one of user_id's active tokens; False if there is no such token."""
+def revoke_token(
+    db: Session, user_id: int, token_id: int, reason: str, *, commit: bool = True
+) -> bool:
+    """Revoke one of user_id's active tokens; False if there is no such token.
+
+    With commit false the caller commits, with its own changes.
+    """
     revoked = db.execute(
         update(McpToken)
         .where(
@@ -264,7 +269,8 @@ def revoke_token(db: Session, user_id: int, token_id: int, reason: str) -> bool:
         .values(revoked_at=utcnow(), revoked_reason=reason)
         .execution_options(synchronize_session=False)
     ).rowcount
-    db.commit()
+    if commit:
+        db.commit()
     return revoked == 1
 
 

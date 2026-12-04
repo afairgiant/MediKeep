@@ -3,7 +3,7 @@
 Runs before the MCP SDK sees a request, in this order:
 1. feature flag and instance switch -> 404 (configuration, not data)
 2. Host and Origin, HTTPS, declared body size
-3. per-IP limit on failed authentication -> 429
+3. per-IP limit on failed authentication (a wrong token, not a missing one) -> 429
 4. bearer token -> one uniform 401 for every failure
 5. per-token request limit -> 429
 6. concurrency cap, then the SDK
@@ -136,7 +136,9 @@ class McpGateway:
             return
 
         if result.principal is None:
-            failed_auth_limiter.is_allowed(client_ip)
+            if token:
+                # A request without a token guesses nothing, so only a wrong one counts
+                failed_auth_limiter.is_allowed(client_ip)
             log_security_event(
                 logger,
                 "mcp_auth_failed",

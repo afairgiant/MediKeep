@@ -208,10 +208,10 @@ class TestAccessMatrix:
     @pytest.mark.parametrize(
         "access",
         [
-            {"patient": "write"},
-            {"directory": "read"},  # not offered yet
-            {"documents": "read"},
-            {"vitals": "read"},
+            {"patient": "write"},  # read only
+            {"directory": "write"},  # read only
+            {"documents": "delete"},  # read only
+            {"vitals": "write"},  # not offered yet
             {"unknown": "read"},
             {"patient": "everything"},
         ],

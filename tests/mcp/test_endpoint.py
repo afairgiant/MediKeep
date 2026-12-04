@@ -196,6 +196,15 @@ class TestFailedAuthLimit:
         assert int(limited.headers["retry-after"]) >= 1
         assert "mcp_auth_rate_limited" in calls
 
+    def test_a_request_without_a_token_is_not_a_failed_attempt(
+        self, gateway_client, monkeypatch
+    ):
+        # Clients may probe without one first; that guesses nothing
+        monkeypatch.setattr(failed_auth_limiter, "max_requests", 1)
+        statuses = [_post(gateway_client, {}).status_code for _ in range(3)]
+        assert statuses == [401, 401, 401]
+        assert failed_auth_limiter.get_remaining_requests("testclient") == 1
+
 
 class TestForwardingToTheSdk:
     def test_authenticated_initialize_reaches_the_sdk(self, sdk_client):

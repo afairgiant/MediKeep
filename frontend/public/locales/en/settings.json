@@ -349,13 +349,13 @@
     },
     "notice": {
       "admin_disallowed": "An administrator turned off AI access (MCP) for your account on {{date}}. Your MCP tokens were revoked.",
-      "admin_revoked": "An administrator revoked your MCP tokens on {{date}}.",
+      "admin_revoked": "An administrator revoked one or more of your MCP tokens on {{date}}.",
       "feature_disabled": "AI access (MCP) was turned off on this server on {{date}}, so your MCP tokens were revoked and your access was reset.",
       "restore": "This server was restored from a backup on {{date}}, so your tokens were revoked and your access was reset."
     },
     "matrix": {
       "title": "What agents can access",
-      "description": "The most any of your tokens can do. Records an agent reads are sent to its AI provider.",
+      "description": "Set the highest access of any of your MCP tokens",
       "setAll": "Set all:",
       "readOnly": "Read only",
       "notAvailable": "Not available yet",
@@ -380,10 +380,8 @@
       "needsAllowed": "MCP tokens can be created once an administrator allows AI access (MCP) for you.",
       "needsEnabled": "Turn on AI agent access above to create tokens.",
       "needsAccess": "Choose what agents can access before creating a token.",
-      "access": "Access: {{summary}}",
       "accessSame": "Same as your access",
       "accessNothing": "Nothing: your access settings block it",
-      "patients": "Patients: {{names}}",
       "unknownPatient": "Unknown patient",
       "expires": "Expires {{date}}",
       "neverUsed": "Never used",
@@ -393,7 +391,35 @@
       "revokeNamed": "Revoke {{name}}",
       "revokeTitle": "Revoke token?",
       "revokeBody": "Apps using \"{{name}}\" lose access immediately.",
-      "expired": "Expired {{date}}"
+      "expired": "Expired {{date}}",
+      "details": "Details",
+      "detailsNamed": "Details of {{name}}",
+      "accessRestricted": "Restricted: {{count}} of {{total}} types",
+      "patientCount": "{{count}} patient(s)",
+      "patientCount_one": "{{count}} patient",
+      "patientCount_other": "{{count}} patients"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "Overview",
+        "access": "Access"
+      },
+      "fields": {
+        "token": "Token",
+        "created": "Created",
+        "expires": "Expires",
+        "lastUsed": "Last used",
+        "client": "Client",
+        "patients": "Patients"
+      },
+      "clientNote": "Reported by the app itself, so it is not verified.",
+      "intro": {
+        "restricted": "This token was limited when it was created. It reaches only the record types below.",
+        "nothing": "Your current access settings block everything this token was given, so it cannot read anything."
+      },
+      "noAccess": "No access",
+      "blocked": "Blocked by your access settings",
+      "blockedNote": "Given to this token, but your access settings are lower now. Raising them again restores it, up to what the token was given."
     },
     "wizard": {
       "title": "Create access token",

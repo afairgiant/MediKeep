@@ -22,7 +22,11 @@ from app.mcp.revocation import (
     revoke_all_for_users,
     utcnow,
 )
-from app.services.mcp_token_service import McpRefusal, count_active_by_user
+from app.services.mcp_token_service import (
+    McpRefusal,
+    count_active_by_user,
+    revoke_token,
+)
 
 
 class Notice:
@@ -207,6 +211,27 @@ def revoke_tokens(db: Session, user_ids: Optional[Sequence[int]]) -> BulkResult:
         db.rollback()
         raise
     return BulkResult(len(ids), revoked, active)
+
+
+def revoke_one_token(db: Session, token: McpToken) -> bool:
+    """Revoke one token for an administrator, with the notice its owner sees.
+
+    False, changing nothing, if the token is already revoked.
+    """
+    try:
+        if not revoke_token(
+            db, token.user_id, token.id, RevokeReason.ADMIN, commit=False
+        ):
+            db.rollback()
+            return False
+        row = _get_or_create(db, token.user_id)
+        row.notice = Notice.ADMIN_REVOKED
+        row.notice_at = utcnow()
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return True
 
 
 def reset_all(db: Session, reason: str, notice: str) -> BulkResult:

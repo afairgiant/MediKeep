@@ -349,13 +349,13 @@
     },
     "notice": {
       "admin_disallowed": "管理员于 {{date}} 关闭了您账户的 AI 访问 (MCP)。您的 MCP 令牌已被撤销。",
-      "admin_revoked": "管理员于 {{date}} 撤销了您的 MCP 令牌。",
+      "admin_revoked": "管理员于 {{date}} 撤销了您的一个或多个 MCP 令牌。",
       "feature_disabled": "此服务器于 {{date}} 关闭了 AI 访问 (MCP)，因此您的 MCP 令牌已撤销，访问权限已重置。",
       "restore": "此服务器于 {{date}} 从备份恢复，因此您的令牌已撤销，访问权限已重置。"
     },
     "matrix": {
       "title": "代理可以访问的内容",
-      "description": "您任一令牌的最大权限。代理读取的记录会发送给其 AI 提供商。",
+      "description": "设置您任一 MCP 令牌的最高访问权限",
       "setAll": "全部设置：",
       "readOnly": "只读",
       "notAvailable": "暂不可用",
@@ -380,10 +380,8 @@
       "needsAllowed": "管理员允许您使用 AI 访问 (MCP) 后即可创建 MCP 令牌。",
       "needsEnabled": "请先在上方开启 AI 代理访问，再创建令牌。",
       "needsAccess": "请先选择代理可以访问的内容。",
-      "access": "权限：{{summary}}",
       "accessSame": "与您的设置相同",
       "accessNothing": "无：您的访问设置已阻止",
-      "patients": "患者：{{names}}",
       "unknownPatient": "未知患者",
       "expires": "{{date}} 到期",
       "neverUsed": "从未使用",
@@ -393,7 +391,35 @@
       "revokeNamed": "撤销 {{name}}",
       "revokeTitle": "撤销令牌？",
       "revokeBody": "使用\"{{name}}\"的应用将立即失去访问权限。",
-      "expired": "{{date}} 已过期"
+      "expired": "{{date}} 已过期",
+      "details": "详情",
+      "detailsNamed": "{{name}} 的详情",
+      "accessRestricted": "受限：{{count}} / {{total}} 种类型",
+      "patientCount": "{{count}} 位患者",
+      "patientCount_one": "{{count}} 位患者",
+      "patientCount_other": "{{count}} 位患者"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "概览",
+        "access": "权限"
+      },
+      "fields": {
+        "token": "令牌",
+        "created": "创建于",
+        "expires": "到期",
+        "lastUsed": "上次使用",
+        "client": "客户端",
+        "patients": "患者"
+      },
+      "clientNote": "由应用自行报告，因此未经验证。",
+      "intro": {
+        "restricted": "此令牌在创建时已受限，只能访问下面列出的记录类型。",
+        "nothing": "您当前的访问设置阻止了授予此令牌的全部权限，因此它无法读取任何内容。"
+      },
+      "noAccess": "无权限",
+      "blocked": "被您的访问设置阻止",
+      "blockedNote": "已授予此令牌，但您的访问设置现在更低。再次调高后即可恢复，最高不超过授予令牌的权限。"
     },
     "wizard": {
       "title": "创建访问令牌",

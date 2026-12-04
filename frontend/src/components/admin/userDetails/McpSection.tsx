@@ -28,8 +28,8 @@ import {
   type McpAdminUserDetail,
 } from '../../../services/api/mcpAdminApi';
 import logger from '../../../services/logger';
-import DetailRow from './DetailRow';
-import InlineConfirm from './InlineConfirm';
+import DetailRow from '../../shared/DetailRow';
+import InlineConfirm from '../../shared/InlineConfirm';
 import type { AdminUser, RunUserAction } from './types';
 
 /** What is waiting to be confirmed; a number is the one token to revoke. */

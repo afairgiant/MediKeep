@@ -973,7 +973,7 @@ Base path: `/api/v1/patients`
 ]
 ```
 
-An entry an agent made (AI access, MCP) also carries `actor_type` (`mcp`; null for a person's entry), `agent_token_name` and `agent_client`. `GET /patients/recent-activity/`, which the Dashboard uses and which also takes `patient_id`, gives the token and client names only on the caller's own entries. It also lists other users' entries on a patient the caller can see, and those carry `actor_type` alone, because a token's name is private to its owner.
+Entries an agent only read (`actor_type` `mcp`, action `viewed`) are left out of this list, of `GET /patients/recent-activity/` and of `GET /admin/dashboard/recent-activity`; they are in the Audit Log. An entry an agent made (AI access, MCP) also carries `actor_type` (`mcp`; null for a person's entry), `agent_token_name` and `agent_client`. `GET /patients/recent-activity/`, which the Dashboard uses and which also takes `patient_id`, gives the token and client names only on the caller's own entries. It also lists other users' entries on a patient the caller can see, and those carry `actor_type` alone, because a token's name is private to its owner.
 
 ### Get Dashboard Statistics
 

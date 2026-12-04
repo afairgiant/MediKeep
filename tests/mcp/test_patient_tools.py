@@ -2,6 +2,7 @@
 
 # pylint: disable=redefined-outer-name,unused-argument
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -11,7 +12,13 @@ from app.mcp.ids import decode_id
 from app.models.activity_log import ActivityLog, ActorType
 from app.models.mcp import McpToken
 from app.services import mcp_token_service
-from tests.mcp.conftest import MCP_HEADERS, grant_access, issue_token, make_patient
+from tests.mcp.conftest import (
+    MCP_HEADERS,
+    JsonLog,
+    grant_access,
+    issue_token,
+    make_patient,
+)
 from tests.utils.two_factor import make_user
 
 
@@ -157,11 +164,21 @@ class TestErrors:
             "list_patients",
             SimpleNamespace(**{**spec.__dict__, "run": broken}),
         )
-        result = _call(mcp_client, secret, "list_patients")["result"]
+        log = JsonLog()
+        mcp_server.logger.addHandler(log)
+        try:
+            result = _call(mcp_client, secret, "list_patients")["result"]
+        finally:
+            mcp_server.logger.removeHandler(log)
         assert result["isError"] is True
         text = result["content"][0]["text"]
         assert text.startswith("Something went wrong (reference ")
         assert "first_name" not in text
+        # The reference the user is given can be found in the log file
+        (line,) = [x for x in log.lines if x.get("event") == "mcp_tool_failed"]
+        assert f"(reference {line['mcp_error_reference']})" in text
+        assert (line["mcp_tool"], line["error"]) == ("list_patients", "RuntimeError")
+        assert "first_name" not in json.dumps(line)
         db_session.expire_all()
         assert (
             db_session.query(ActivityLog)

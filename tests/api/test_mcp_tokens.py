@@ -9,9 +9,7 @@ import pytest
 from app.api.v1.endpoints import mcp_access
 from app.core.config import settings
 from app.core.utils.security import create_access_token
-from app.mcp import scopes
 from app.mcp.instance import set_token_max_days
-from app.mcp.scopes import AccessLevel
 from app.crud.user import user as user_crud
 from app.models.mcp import McpToken
 from app.models.models import PatientShare
@@ -182,14 +180,9 @@ class TestCreate:
         assert response.json()["error_code"] == "patient_not_found"
 
     def test_several_patients_need_patient_read(
-        self, authenticated_client, db_session, test_user, ready, monkeypatch
+        self, authenticated_client, db_session, test_user, ready
     ):
-        # As if vitals:read existed, so a token can leave patient details out
-        monkeypatch.setattr(
-            scopes,
-            "IMPLEMENTED_LEVELS",
-            {"patient": AccessLevel.READ, "vitals": AccessLevel.READ},
-        )
+        # A token can leave patient details out
         grant_access(db_session, test_user, {"patient": "read", "vitals": "read"})
         second = make_patient(db_session, test_user, "Second")
 
@@ -363,6 +356,24 @@ class TestOtherRevocations:
         assert db_session.get(McpToken, token.id).revoked_reason == "patient_deleted"
         survivor = db_session.get(McpToken, both.id)
         assert survivor.revoked_at is None
+        assert [p.patient_id for p in survivor.patients] == [second.id]
+
+    def test_transferring_a_patient_takes_it_off_the_old_owners_tokens(
+        self, db_session, test_user, test_admin_user, ready, token
+    ):
+        second = make_patient(db_session, test_user, "Second")
+        both, _ = issue_token(db_session, test_user, [ready, second], name="both")
+        new_owner = make_user(db_session, "newowner")
+        PatientManagementService(db_session).transfer_patient_ownership(
+            patient_id=ready.id, new_owner=new_owner, admin_user=test_admin_user
+        )
+        db_session.expire_all()
+        only = db_session.get(McpToken, token.id)
+        assert only.revoked_reason == "patient_transferred"
+        assert only.patients == []
+        survivor = db_session.get(McpToken, both.id)
+        assert survivor.revoked_at is None
+        # Gone from the token, so the patient coming back would not return it
         assert [p.patient_id for p in survivor.patients] == [second.id]
 
     def test_deleting_the_account_deletes_its_mcp_rows(

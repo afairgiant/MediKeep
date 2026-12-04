@@ -295,8 +295,8 @@ def mcp_access_revoked_by_admin_template(data: Dict) -> Tuple[str, str]:
         )
     else:
         body = (
-            "An administrator revoked your MCP tokens "
-            f"({revoked}). AI agents using them can no longer use your records."
+            f"An administrator revoked {revoked} of your MCP tokens. "
+            "AI agents using them can no longer use your records."
         )
     return ("AI Access Revoked (MCP)", f"{body}\n\nTime: {_event_time(data)}")
 

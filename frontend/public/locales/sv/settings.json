@@ -349,13 +349,13 @@
     },
     "notice": {
       "admin_disallowed": "En administratör stängde av AI-åtkomst (MCP) för ditt konto {{date}}. Dina MCP-tokens återkallades.",
-      "admin_revoked": "En administratör återkallade dina MCP-tokens {{date}}.",
+      "admin_revoked": "En administratör återkallade en eller flera av dina MCP-tokens {{date}}.",
       "feature_disabled": "AI-åtkomst (MCP) stängdes av på servern {{date}}, så dina MCP-tokens återkallades och din åtkomst återställdes.",
       "restore": "Servern återställdes från en säkerhetskopia {{date}}, så dina tokens återkallades och din åtkomst återställdes."
     },
     "matrix": {
       "title": "Vad agenter får komma åt",
-      "description": "Det mesta någon av dina tokens får göra. Uppgifter som en agent läser skickas till dess AI-leverantör.",
+      "description": "Ställ in den högsta åtkomsten för alla dina MCP-tokens",
       "setAll": "Ange alla:",
       "readOnly": "Endast läsning",
       "notAvailable": "Inte tillgängligt än",
@@ -380,10 +380,8 @@
       "needsAllowed": "MCP-tokens kan skapas när en administratör tillåter AI-åtkomst (MCP) för dig.",
       "needsEnabled": "Slå på åtkomst för AI-agenter ovan för att skapa tokens.",
       "needsAccess": "Välj först vad agenter får komma åt.",
-      "access": "Åtkomst: {{summary}}",
       "accessSame": "Samma som din åtkomst",
       "accessNothing": "Inget: dina inställningar blockerar det",
-      "patients": "Patienter: {{names}}",
       "unknownPatient": "Okänd patient",
       "expires": "Går ut {{date}}",
       "neverUsed": "Aldrig använd",
@@ -393,7 +391,35 @@
       "revokeNamed": "Återkalla {{name}}",
       "revokeTitle": "Återkalla token?",
       "revokeBody": "Appar som använder \"{{name}}\" förlorar åtkomsten direkt.",
-      "expired": "Gick ut {{date}}"
+      "expired": "Gick ut {{date}}",
+      "details": "Detaljer",
+      "detailsNamed": "Detaljer för {{name}}",
+      "accessRestricted": "Begränsad: {{count}} av {{total}} typer",
+      "patientCount": "{{count}} patient(er)",
+      "patientCount_one": "{{count}} patient",
+      "patientCount_other": "{{count}} patienter"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "Översikt",
+        "access": "Åtkomst"
+      },
+      "fields": {
+        "token": "Token",
+        "created": "Skapad",
+        "expires": "Går ut",
+        "lastUsed": "Senast använd",
+        "client": "Klient",
+        "patients": "Patienter"
+      },
+      "clientNote": "Anges av appen själv och är därför inte verifierat.",
+      "intro": {
+        "restricted": "Den här token begränsades när den skapades. Den når bara de posttyper som visas nedan.",
+        "nothing": "Dina nuvarande åtkomstinställningar blockerar allt som den här token fick, så den kan inte läsa något."
+      },
+      "noAccess": "Ingen åtkomst",
+      "blocked": "Blockerat av dina åtkomstinställningar",
+      "blockedNote": "Gavs till den här token, men dina åtkomstinställningar är nu lägre. Höjer du dem igen återställs det, upp till det token fick."
     },
     "wizard": {
       "title": "Skapa åtkomsttoken",

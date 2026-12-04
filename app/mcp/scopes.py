@@ -48,9 +48,10 @@ CATEGORIES: tuple[str, ...] = (
 READ_ONLY_CATEGORIES = frozenset({"patient", "documents", "directory"})
 
 # The highest level each category's tools implement. Grows as tools are added;
-# anything above it is refused when set and ignored when stored.
+# anything above it is refused when set and ignored when stored. Every category
+# can be read; write and delete tools come in later phases.
 IMPLEMENTED_LEVELS: Mapping[str, AccessLevel] = {
-    "patient": AccessLevel.READ,
+    category: AccessLevel.READ for category in CATEGORIES
 }
 
 

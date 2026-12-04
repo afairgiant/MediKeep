@@ -193,6 +193,7 @@
     "{{count}} doses",
     "{{count}} patient",
     "{{count}} patients",
+    "{{count}} patient(s)",
     "{{count}} test",
     "{{count}} tests",
     "{{count}} total",

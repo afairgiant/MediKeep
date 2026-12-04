@@ -349,13 +349,13 @@
     },
     "notice": {
       "admin_disallowed": "Un administrador desactivó el acceso de IA (MCP) en su cuenta el {{date}}. Sus tokens MCP se revocaron.",
-      "admin_revoked": "Un administrador revocó sus tokens MCP el {{date}}.",
+      "admin_revoked": "Un administrador revocó uno o más de sus tokens MCP el {{date}}.",
       "feature_disabled": "El acceso de IA (MCP) se desactivó en este servidor el {{date}}, por lo que sus tokens MCP se revocaron y su acceso se restableció.",
       "restore": "Este servidor se restauró desde una copia de seguridad el {{date}}, por lo que sus tokens se revocaron y su acceso se restableció."
     },
     "matrix": {
       "title": "A qué pueden acceder los agentes",
-      "description": "Lo máximo que puede hacer cualquiera de sus tokens. Los registros que lee un agente se envían a su proveedor de IA.",
+      "description": "Establezca el acceso máximo de cualquiera de sus tokens MCP",
       "setAll": "Establecer todo:",
       "readOnly": "Solo lectura",
       "notAvailable": "Aún no disponible",
@@ -380,10 +380,8 @@
       "needsAllowed": "Se pueden crear tokens MCP cuando un administrador le permita usar el acceso de IA (MCP).",
       "needsEnabled": "Active arriba el acceso de agentes de IA para crear tokens.",
       "needsAccess": "Elija primero a qué pueden acceder los agentes.",
-      "access": "Acceso: {{summary}}",
       "accessSame": "Igual que su acceso",
       "accessNothing": "Nada: su configuración de acceso lo bloquea",
-      "patients": "Pacientes: {{names}}",
       "unknownPatient": "Paciente desconocido",
       "expires": "Caduca el {{date}}",
       "neverUsed": "Nunca usado",
@@ -393,7 +391,35 @@
       "revokeNamed": "Revocar {{name}}",
       "revokeTitle": "¿Revocar el token?",
       "revokeBody": "Las apps que usan \"{{name}}\" pierden el acceso de inmediato.",
-      "expired": "Caducó el {{date}}"
+      "expired": "Caducó el {{date}}",
+      "details": "Detalles",
+      "detailsNamed": "Detalles de {{name}}",
+      "accessRestricted": "Restringido: {{count}} de {{total}} tipos",
+      "patientCount": "{{count}} paciente(s)",
+      "patientCount_one": "{{count}} paciente",
+      "patientCount_other": "{{count}} pacientes"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "Resumen",
+        "access": "Acceso"
+      },
+      "fields": {
+        "token": "Token",
+        "created": "Creado",
+        "expires": "Caduca",
+        "lastUsed": "Último uso",
+        "client": "Cliente",
+        "patients": "Pacientes"
+      },
+      "clientNote": "Lo comunica la propia aplicación, por lo que no está verificado.",
+      "intro": {
+        "restricted": "Este token se limitó al crearlo. Solo alcanza los tipos de registro indicados abajo.",
+        "nothing": "Su configuración de acceso actual bloquea todo lo que se concedió a este token, así que no puede leer nada."
+      },
+      "noAccess": "Sin acceso",
+      "blocked": "Bloqueado por su configuración de acceso",
+      "blockedNote": "Concedido a este token, pero su configuración de acceso es ahora más baja. Si la sube de nuevo, se restablece, hasta lo que se concedió al token."
     },
     "wizard": {
       "title": "Crear token de acceso",

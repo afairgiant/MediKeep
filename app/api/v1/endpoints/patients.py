@@ -494,7 +494,9 @@ def get_my_recent_activity(
         # Query the activity log for the user's recent activities
         activities = (
             db.query(ActivityLog)
-            .filter(ActivityLog.user_id == user_id)
+            .filter(
+                ActivityLog.user_id == user_id, ActivityLog.excluding_agent_reads()
+            )
             .order_by(desc(ActivityLog.timestamp))
             .limit(limit)
             .all()
@@ -724,7 +726,11 @@ def get_user_recent_activity(
         activity_logs = (
             db.query(ActivityLog)
             .options(joinedload(ActivityLog.user), joinedload(ActivityLog.patient))
-            .filter(ActivityLog.entity_type.in_(medical_entity_types), main_filter)
+            .filter(
+                ActivityLog.entity_type.in_(medical_entity_types),
+                main_filter,
+                ActivityLog.excluding_agent_reads(),
+            )
             .order_by(desc(ActivityLog.timestamp))
             .limit(limit)
             .all()

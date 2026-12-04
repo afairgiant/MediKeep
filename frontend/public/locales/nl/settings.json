@@ -349,13 +349,13 @@
     },
     "notice": {
       "admin_disallowed": "Een beheerder heeft AI-toegang (MCP) voor uw account uitgeschakeld op {{date}}. Uw MCP-tokens zijn ingetrokken.",
-      "admin_revoked": "Een beheerder heeft uw MCP-tokens ingetrokken op {{date}}.",
+      "admin_revoked": "Een beheerder heeft op {{date}} een of meer van uw MCP-tokens ingetrokken.",
       "feature_disabled": "AI-toegang (MCP) is op {{date}} uitgeschakeld op deze server; uw MCP-tokens zijn ingetrokken en uw toegang is gereset.",
       "restore": "Deze server is op {{date}} hersteld vanuit een back-up; uw tokens zijn ingetrokken en uw toegang is gereset."
     },
     "matrix": {
       "title": "Waar agents bij kunnen",
-      "description": "Het maximum voor al uw tokens. Gegevens die een agent leest, gaan naar diens AI-aanbieder.",
+      "description": "Stel de hoogste toegang in voor al uw MCP-tokens",
       "setAll": "Alles instellen:",
       "readOnly": "Alleen lezen",
       "notAvailable": "Nog niet beschikbaar",
@@ -380,10 +380,8 @@
       "needsAllowed": "MCP-tokens kunnen worden gemaakt zodra een beheerder AI-toegang (MCP) voor u toestaat.",
       "needsEnabled": "Schakel hierboven de toegang voor AI-agents in om tokens te maken.",
       "needsAccess": "Kies eerst waar agents bij kunnen.",
-      "access": "Toegang: {{summary}}",
       "accessSame": "Gelijk aan uw toegang",
       "accessNothing": "Niets: uw instellingen blokkeren het",
-      "patients": "Patiënten: {{names}}",
       "unknownPatient": "Onbekende patiënt",
       "expires": "Verloopt op {{date}}",
       "neverUsed": "Nooit gebruikt",
@@ -393,7 +391,35 @@
       "revokeNamed": "{{name}} intrekken",
       "revokeTitle": "Token intrekken?",
       "revokeBody": "Apps die \"{{name}}\" gebruiken verliezen direct toegang.",
-      "expired": "Verlopen op {{date}}"
+      "expired": "Verlopen op {{date}}",
+      "details": "Details",
+      "detailsNamed": "Details van {{name}}",
+      "accessRestricted": "Beperkt: {{count}} van {{total}} soorten",
+      "patientCount": "{{count}} patiënt(en)",
+      "patientCount_one": "{{count}} patiënt",
+      "patientCount_other": "{{count}} patiënten"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "Overzicht",
+        "access": "Toegang"
+      },
+      "fields": {
+        "token": "Token",
+        "created": "Aangemaakt",
+        "expires": "Verloopt",
+        "lastUsed": "Laatst gebruikt",
+        "client": "Client",
+        "patients": "Patiënten"
+      },
+      "clientNote": "Opgegeven door de app zelf, dus niet gecontroleerd.",
+      "intro": {
+        "restricted": "Dit token is bij het aanmaken beperkt. Het bereikt alleen de hieronder genoemde soorten gegevens.",
+        "nothing": "Uw huidige toegangsinstellingen blokkeren alles wat dit token kreeg, dus het kan niets lezen."
+      },
+      "noAccess": "Geen toegang",
+      "blocked": "Geblokkeerd door uw toegangsinstellingen",
+      "blockedNote": "Aan dit token gegeven, maar uw toegangsinstellingen zijn nu lager. Weer verhogen herstelt het, tot wat het token kreeg."
     },
     "wizard": {
       "title": "Toegangstoken maken",

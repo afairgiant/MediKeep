@@ -349,13 +349,13 @@
     },
     "notice": {
       "admin_disallowed": "Un amministratore ha disattivato l'accesso IA (MCP) per il tuo account il {{date}}. I tuoi token MCP sono stati revocati.",
-      "admin_revoked": "Un amministratore ha revocato i tuoi token MCP il {{date}}.",
+      "admin_revoked": "Un amministratore ha revocato uno o più dei tuoi token MCP il {{date}}.",
       "feature_disabled": "L'accesso IA (MCP) è stato disattivato su questo server il {{date}}: i tuoi token MCP sono stati revocati e l'accesso reimpostato.",
       "restore": "Questo server è stato ripristinato da un backup il {{date}}: i tuoi token sono stati revocati e l'accesso reimpostato."
     },
     "matrix": {
       "title": "A cosa possono accedere gli agenti",
-      "description": "Il massimo consentito a ogni tuo token. I dati letti da un agente vengono inviati al suo fornitore di IA.",
+      "description": "Imposta l'accesso massimo di qualsiasi tuo token MCP",
       "setAll": "Imposta tutto:",
       "readOnly": "Sola lettura",
       "notAvailable": "Non ancora disponibile",
@@ -380,10 +380,8 @@
       "needsAllowed": "I token MCP si possono creare quando un amministratore ti consente l'accesso IA (MCP).",
       "needsEnabled": "Attiva sopra l'accesso degli agenti IA per creare token.",
       "needsAccess": "Scegli prima a cosa possono accedere gli agenti.",
-      "access": "Accesso: {{summary}}",
       "accessSame": "Uguale ai tuoi accessi",
       "accessNothing": "Niente: le tue impostazioni lo bloccano",
-      "patients": "Pazienti: {{names}}",
       "unknownPatient": "Paziente sconosciuto",
       "expires": "Scade il {{date}}",
       "neverUsed": "Mai usato",
@@ -393,7 +391,35 @@
       "revokeNamed": "Revoca {{name}}",
       "revokeTitle": "Revocare il token?",
       "revokeBody": "Le app che usano \"{{name}}\" perdono subito l'accesso.",
-      "expired": "Scaduto il {{date}}"
+      "expired": "Scaduto il {{date}}",
+      "details": "Dettagli",
+      "detailsNamed": "Dettagli di {{name}}",
+      "accessRestricted": "Limitato: {{count}} tipi su {{total}}",
+      "patientCount": "{{count}} paziente/i",
+      "patientCount_one": "{{count}} paziente",
+      "patientCount_other": "{{count}} pazienti"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "Panoramica",
+        "access": "Accesso"
+      },
+      "fields": {
+        "token": "Token",
+        "created": "Creato",
+        "expires": "Scade",
+        "lastUsed": "Ultimo utilizzo",
+        "client": "Client",
+        "patients": "Pazienti"
+      },
+      "clientNote": "Indicato dall'app stessa, quindi non verificato.",
+      "intro": {
+        "restricted": "Questo token è stato limitato alla creazione. Raggiunge solo i tipi di dati elencati sotto.",
+        "nothing": "Le tue impostazioni di accesso attuali bloccano tutto ciò che è stato concesso a questo token, quindi non può leggere nulla."
+      },
+      "noAccess": "Nessun accesso",
+      "blocked": "Bloccato dalle tue impostazioni di accesso",
+      "blockedNote": "Concesso a questo token, ma le tue impostazioni di accesso ora sono più basse. Rialzarle lo ripristina, fino a ciò che era stato concesso al token."
     },
     "wizard": {
       "title": "Crea token di accesso",

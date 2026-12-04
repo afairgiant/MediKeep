@@ -2,7 +2,7 @@
 
 MediKeep can let AI apps read your medical records through the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), within limits you choose.
 
-> **Preview.** MCP is off unless the server operator sets `FEATURE_MCP_ENABLED=true` and restarts MediKeep. It is still being built: today an agent can only see **patient details** (names and birth dates) and its own access. Other record types will follow.
+> **Preview.** MCP is off unless the server operator sets `FEATURE_MCP_ENABLED=true` and restarts MediKeep. It is still being built: today an agent can **read** your records (see [What agents can read](#what-agents-can-read)) but cannot add, change or delete anything.
 
 ---
 
@@ -45,11 +45,34 @@ These settings are the **ceiling** for all your tokens:
 
 ---
 
+## What agents can read
+
+An agent lists the records of one kind for one patient, and opens a single record in full. It only ever sees kinds you set to **Read** (or higher), and only for the patients on its token.
+
+| Access setting | What an agent sees |
+| --- | --- |
+| Patient details | First and last name and birth date, from the list of patients |
+| Allergies, Conditions, Medications, Lab Results, Immunizations, Procedures, Injuries, Symptoms, Vitals, Visit History, Treatments, Medical Equipment, Imaging studies, Blood Donations | The records of that kind, with their notes and tags. A lab result includes its individual test results, a symptom its occurrences, an imaging study its report |
+| Insurance | The records, including member and group numbers |
+| Emergency Contacts, Family History | The records; a family member includes their conditions |
+| Documents | The name, type, size and description of files attached to records the agent can read, and whether each is held in MediKeep (`local`), Paperless or Papra. Never the file itself |
+| Doctors and pharmacies | The shared directory of doctors, pharmacies and practices, which every MediKeep user can already see, not only yours |
+
+- **Links between records** show a name only when the agent can also read what is linked. A medication shows its doctor and pharmacy only with **Doctors and pharmacies**, and a visit shows its condition only with **Conditions**. Otherwise the field is simply missing.
+- **Never returned:** the contents of files, their file paths or Paperless and Papra identifiers, reminder settings, internal numbers and the links that connect records to each other (for example, which conditions a visit is linked to).
+- **Pages:** 20 records at a time, at most 50. An agent can filter on the text, number, date and yes/no fields in a list (not on tags or links to other records) and can sort by date, number, yes/no and name.
+- **Units** are those MediKeep stores: weight in pounds, height in inches, temperature in degrees Fahrenheit, blood glucose in mg/dL.
+- **Nothing is revealed about what it cannot read.** If a record, a kind of record or a patient is out of reach, the agent gets the same answer as for something that does not exist: an empty list for a kind of record, or "could not be found or does not exist" for a record or a patient. A record in a patient you share with someone, or that belongs to another user, can never be reached.
+
+---
+
 ## Create a token
 
 A token lets an AI agent connect as you through MCP. Use a different token for each agent so that it can be revoked without disturbing other agents.
 
-Under **Access tokens**, choose **Create token** and follow the steps:
+Under **Access tokens**, each token has one compact row: its name, how its access compares with yours ("Same as your access" or "Restricted: 3 of 20 types"), how many patients it covers, when it expires and when it was last used. **Details** opens everything about one token: the dates, its patients, the client the agent reported (self-reported, so not verified), and the record types it can read, with any access your current settings now block. You can revoke a token from its row or from its details.
+
+Choose **Create token** and follow the steps:
 
 1. **Name and expiry.** Tokens always expire. The form starts at 1 day, so choose how long the token is really needed; the longest you can choose is set by your administrator.
 2. **Patients.** Only patients you own can be chosen; patients shared with you cannot. Choosing more than one requires read access to patient details.
@@ -75,6 +98,27 @@ Save the token in the app's own settings, or its secret store if it has one, so 
 
 An app must be able to send that header. Cloud-hosted assistants, which connect from their provider's servers, have not been tested with MediKeep, and some cannot send an access token at all.
 
+### Example: Claude Code (command line)
+
+This is one example; other apps ask for the same three settings in their own way. With the `claude` command line tool, type the token at a prompt rather than writing it in the command, so it never appears in your shell history:
+
+```bash
+read -rsp "MediKeep token: " MEDIKEEP_TOKEN; echo
+claude mcp add --transport http medikeep https://medikeep.example.com/mcp \
+  --header "Authorization: Bearer $MEDIKEEP_TOKEN"
+unset MEDIKEEP_TOKEN
+```
+
+1. Run the first line, paste the token and press Enter. Nothing is shown as you paste.
+2. Replace `https://medikeep.example.com` with the address you use for MediKeep. The address must end in `/mcp`. See [HTTPS and reverse proxies](#https-and-reverse-proxies) for what is allowed.
+3. The shell stores only the command as you typed it, with the variable's name and not the token. Claude Code keeps the token in its own configuration, so you do not need the variable again; the last line removes it from your shell.
+
+Notes:
+
+- **Use the default scope.** Do not add `--scope project`: that writes the header, token included, to a file in the project folder that is meant to be shared and committed.
+- **zsh:** its `read` takes the prompt differently. Use `read -rs "MEDIKEEP_TOKEN?MediKeep token: "` for the first line.
+- **Check it** with `claude mcp list`, or `/mcp` inside Claude Code. **Remove it** with `claude mcp remove medikeep`, and revoke the token in MediKeep too (see [Stop access](#stop-access)).
+
 ---
 
 ## HTTPS and reverse proxies
@@ -97,7 +141,7 @@ Server operators, see [environment variables](../developer-guide/04-deployment.m
 
 Settings > AI access (MCP) shows a notice when something other than you took access away.
 
-Every read an agent makes is recorded in the activity log with the token's name.
+Every read an agent makes is recorded in the activity log with the token's name. Administrators see it in **Admin > Audit Log**; it does not appear in the Recent activity lists on the Dashboard, which show what agents change.
 
 ---
 
@@ -116,4 +160,5 @@ Notes, scanned documents and imported files can contain text written to steer an
 | `421 invalid_host` | The host name is missing from `MCP_ALLOWED_HOSTS` |
 | `403 https_required` | The connection is plain HTTP from another machine |
 | `429` | Too many requests, or too many failed sign-in attempts from your address |
+| "... could not be found or does not exist" | The record, kind of record or patient does not exist, or is out of reach for this token. MediKeep deliberately does not say which |
 | It asks you to sign in with OAuth, or reports a rejected `Authorization` header | The app did not send your token. Check the header holds the token itself, not a placeholder or variable name |

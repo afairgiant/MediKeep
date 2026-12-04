@@ -37,7 +37,12 @@ class TestValidToken:
         response = _post(mcp_client, secret, TOOLS_LIST)
         assert response.status_code == 200, response.text
         names = {tool["name"] for tool in response.json()["result"]["tools"]}
-        assert names == {"get_my_access", "list_patients"}
+        assert names == {
+            "get_my_access",
+            "list_patients",
+            "list_records",
+            "get_record",
+        }
 
     def test_use_is_recorded_on_the_token(self, mcp_client, issued_token, db_session):
         token, secret, _, _ = issued_token

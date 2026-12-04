@@ -92,6 +92,41 @@ export const tokensLosingPatients = (
       rank(intersect(token.scopes, next).patient) < rank('read')
   );
 
+export interface TokenAccess {
+  /** What the token can do now: its own scopes within today's access settings. */
+  effective: McpScopes;
+  kind: 'nothing' | 'same' | 'restricted';
+  /** Record types the token reaches, and how many the server can grant at all. */
+  count: number;
+  total: number;
+  /** Record types the token was given that the access settings now block. */
+  blocked: string[];
+}
+
+export const tokenAccess = (
+  token: McpToken,
+  access: McpScopes,
+  catalog: McpCatalogEntry[]
+): TokenAccess => {
+  const effective = intersect(token.scopes, access);
+  const count = Object.keys(effective).length;
+  const kind =
+    count === 0
+      ? 'nothing'
+      : sameScopes(effective, access)
+        ? 'same'
+        : 'restricted';
+  return {
+    effective,
+    kind,
+    count,
+    total: catalog.filter(entry => maxLevel(entry) !== 'none').length,
+    blocked: Object.keys(normalize(token.scopes)).filter(
+      category => rank(token.scopes[category]) > rank(effective[category])
+    ),
+  };
+};
+
 const GROUPS: Record<string, string[]> = {
   patient: ['patient'],
   other: ['insurance', 'emergency_contacts', 'documents', 'directory'],

@@ -11,7 +11,8 @@ import {
 } from '../../../services/api/mcpApi';
 import logger from '../../../services/logger';
 import { notifyError, notifySuccess } from '../../../utils/notifyTranslated';
-import { categoryLabelKey, intersect, levelOf, sameScopes } from './mcpAccess';
+import { tokenAccess } from './mcpAccess';
+import McpTokenDetails from './McpTokenDetails';
 
 export interface McpPatient {
   id: number;
@@ -39,6 +40,7 @@ const McpTokenList = ({
   const { t } = useTranslation(['settings', 'shared']);
   const { formatDate, formatDateTime } = useDateFormat();
   const [revoking, setRevoking] = useState<McpToken | null>(null);
+  const [viewing, setViewing] = useState<McpToken | null>(null);
   const [busy, setBusy] = useState(false);
 
   const blocked = !status.instance_enabled
@@ -51,30 +53,21 @@ const McpTokenList = ({
           ? 'settings:mcp.tokens.needsAccess'
           : null;
 
-  const patientNames = (ids: number[]) =>
-    ids
-      .map(id => {
-        const patient = patients.find(p => p.id === id);
-        return patient
-          ? `${patient.first_name} ${patient.last_name}`
-          : t('settings:mcp.tokens.unknownPatient');
-      })
-      .join(', ');
-
-  // What the token can do now: its own scopes within today's access settings
-  const accessSummary = (token: McpToken) => {
-    const effective = intersect(token.scopes, status.access);
-    const categories = Object.keys(effective);
-    if (categories.length === 0) return t('settings:mcp.tokens.accessNothing');
-    if (sameScopes(effective, status.access)) {
-      return t('settings:mcp.tokens.accessSame');
-    }
-    return categories
-      .map(
-        category =>
-          `${t(categoryLabelKey(category), { defaultValue: category })}: ${t(`settings:mcp.levels.${levelOf(effective, category)}`)}`
-      )
-      .join(', ');
+  // One short line; the full list of record types is in the token's details
+  const accessLine = (token: McpToken) => {
+    const access = tokenAccess(token, status.access, status.catalog);
+    const summary =
+      access.kind === 'nothing'
+        ? t('settings:mcp.tokens.accessNothing')
+        : access.kind === 'same'
+          ? t('settings:mcp.tokens.accessSame')
+          : t('settings:mcp.tokens.accessRestricted', {
+              count: access.count,
+              total: access.total,
+            });
+    return `${summary} · ${t('settings:mcp.tokens.patientCount', {
+      count: token.patient_ids.length,
+    })}`;
   };
 
   const lastUse = (token: McpToken) => {
@@ -142,16 +135,7 @@ const McpTokenList = ({
                         </Text>
                         <Code>{`mkp_${token.token_prefix}…`}</Code>
                       </Group>
-                      <Text size="xs">
-                        {t('settings:mcp.tokens.access', {
-                          summary: accessSummary(token),
-                        })}
-                      </Text>
-                      <Text size="xs">
-                        {t('settings:mcp.tokens.patients', {
-                          names: patientNames(token.patient_ids),
-                        })}
-                      </Text>
+                      <Text size="xs">{accessLine(token)}</Text>
                       <Text
                         size="xs"
                         c={hasExpired(token) ? 'orange' : 'dimmed'}
@@ -166,17 +150,29 @@ const McpTokenList = ({
                         {lastUse(token)}
                       </Text>
                     </div>
-                    <Button
-                      size="xs"
-                      variant="light"
-                      color="red"
-                      onClick={() => setRevoking(token)}
-                      aria-label={t('settings:mcp.tokens.revokeNamed', {
-                        name: token.name,
-                      })}
-                    >
-                      {t('settings:mcp.tokens.revoke')}
-                    </Button>
+                    <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
+                      <Button
+                        size="xs"
+                        variant="default"
+                        onClick={() => setViewing(token)}
+                        aria-label={t('settings:mcp.tokens.detailsNamed', {
+                          name: token.name,
+                        })}
+                      >
+                        {t('settings:mcp.tokens.details')}
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="light"
+                        color="red"
+                        onClick={() => setRevoking(token)}
+                        aria-label={t('settings:mcp.tokens.revokeNamed', {
+                          name: token.name,
+                        })}
+                      >
+                        {t('settings:mcp.tokens.revoke')}
+                      </Button>
+                    </Group>
                   </Group>
                 </Box>
               ))}
@@ -194,6 +190,17 @@ const McpTokenList = ({
           </Group>
         </Stack>
       </div>
+
+      {viewing && (
+        <McpTokenDetails
+          key={viewing.id}
+          token={viewing}
+          status={status}
+          patients={patients}
+          onClose={() => setViewing(null)}
+          onRevoked={onRevoked}
+        />
+      )}
 
       <ResponsiveModal
         opened={revoking !== null}

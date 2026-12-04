@@ -1,6 +1,16 @@
 from typing import Any, Dict, Optional
 
-from sqlalchemy import JSON, Column, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    or_,
+)
 from sqlalchemy.orm import relationship as orm_relationship
 
 from app.models.base import Base, get_utc_now
@@ -76,6 +86,20 @@ class ActivityLog(Base):
         if self.actor_type != ActorType.MCP:
             return None
         return (self.event_metadata or {}).get(key) or None
+
+    @classmethod
+    def excluding_agent_reads(cls):
+        """A filter for Recent activity lists that leaves out what agents only read.
+
+        One agent conversation writes an entry for every call, so these would fill a
+        short feed. They stay in the admin Audit Log. Written to keep rows with no
+        actor: a plain != would also drop them (NULL is not unequal to anything).
+        """
+        return or_(
+            cls.actor_type.is_(None),
+            cls.actor_type != ActorType.MCP,
+            cls.action != ActionType.VIEWED,
+        )
 
     @property
     def agent_token_name(self) -> Optional[str]:

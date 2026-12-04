@@ -19,7 +19,7 @@ from app.core.logging.helpers import log_endpoint_error, log_security_event
 from app.events.security_events import McpAccessRevokedByAdminEvent
 from app.mcp.dependencies import require_mcp_feature
 from app.mcp.instance import set_instance_enabled, set_token_max_days
-from app.mcp.revocation import RevokeReason, utcnow
+from app.mcp.revocation import utcnow
 from app.models.activity_log import ActionType
 from app.models.mcp import McpToken, McpUserAccess
 from app.models.models import User
@@ -383,9 +383,7 @@ def revoke_mcp_token(
 ) -> Response:
     """Revoke one token. 404 if there is no such active token."""
     token = db.get(McpToken, token_id)
-    if token is None or not mcp_token_service.revoke_token(
-        db, token.user_id, token.id, RevokeReason.ADMIN
-    ):
+    if token is None or not mcp_access_service.revoke_one_token(db, token):
         raise NotFoundException(message="Token not found", request=request)
     _record_changes(
         db,

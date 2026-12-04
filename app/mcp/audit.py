@@ -26,14 +26,22 @@ def record_tool_use(
     ip_address: Optional[str],
     user_agent: Optional[str],
     details: Optional[dict[str, Any]] = None,
+    patient_id: Optional[int] = None,
+    entity_id: Optional[int] = None,
 ) -> None:
-    """Write a VIEWED entry for a read tool call and commit it."""
+    """Write a VIEWED entry for a read tool call and commit it.
+
+    patient_id and entity_id are for reads that succeeded: a call that was denied, or
+    that named a patient the token cannot reach, must not be tied to a patient.
+    """
     activity_log.log_activity(
         db,
         action=ActionType.VIEWED,
         entity_type=entity_type,
         description=description,
         user_id=principal.user_id,
+        patient_id=patient_id,
+        entity_id=entity_id,
         metadata={
             "tool": tool,
             AgentMetadata.TOKEN_NAME: principal.token_name,

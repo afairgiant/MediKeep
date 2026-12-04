@@ -60,6 +60,7 @@ import {
   revokeMcpToken,
   setMcpAccess,
   setMcpEnabled,
+  type McpScopes,
   type McpStatus,
   type McpToken,
 } from '../../../services/api/mcpApi';
@@ -287,7 +288,7 @@ describe('access matrix', () => {
 });
 
 describe('tokens', () => {
-  test('lists what each token can do now and revokes it', async () => {
+  test('shows each token as one compact row and revokes it from there', async () => {
     setup(status({ access: { patient: 'read' } }), [
       token({ last_used_at: '2026-11-02T10:00:00Z', last_client_name: 'cli' }),
     ]);
@@ -297,7 +298,8 @@ describe('tokens', () => {
 
     const item = screen.getByTestId('mcp-token-7');
     expect(item).toHaveTextContent('mkp_abc123');
-    expect(item).toHaveTextContent('settings:mcp.tokens.access');
+    expect(item).toHaveTextContent('settings:mcp.tokens.accessSame');
+    expect(item).toHaveTextContent('settings:mcp.tokens.patientCount');
     expect(item).toHaveTextContent('settings:mcp.tokens.lastUsedBy');
 
     await click('settings:mcp.tokens.revokeNamed');
@@ -309,6 +311,198 @@ describe('tokens', () => {
 
     expect(revokeMcpToken).toHaveBeenCalledWith(7);
     await screen.findByText('settings:mcp.tokens.empty');
+  });
+
+  const SUMMARIES: [string, McpScopes, McpScopes, string][] = [
+    [
+      'the same as the access settings',
+      { patient: 'read' },
+      { patient: 'read' },
+      'accessSame',
+    ],
+    [
+      'narrower than them',
+      { patient: 'read', vitals: 'write' },
+      { patient: 'read' },
+      'accessRestricted',
+    ],
+    [
+      'blocked entirely by them',
+      { patient: 'read' },
+      { vitals: 'read' },
+      'accessNothing',
+    ],
+  ];
+
+  test.each(SUMMARIES)(
+    'summarises a token that is %s',
+    async (_label, access, scopes, expected) => {
+      setup(status({ access }), [token({ scopes })]);
+      await loaded();
+
+      expect(screen.getByTestId('mcp-token-7')).toHaveTextContent(
+        `settings:mcp.tokens.${expected}`
+      );
+    }
+  );
+
+  describe('details', () => {
+    const openDetails = async () => {
+      await loaded();
+      await click('settings:mcp.tokens.detailsNamed');
+      return screen.findByRole('dialog', { name: 'Laptop' });
+    };
+
+    test('the overview names the patients, dates and client', async () => {
+      setup(
+        status(),
+        [
+          token({
+            patient_ids: [1, 2],
+            last_used_at: '2026-11-02T10:00:00Z',
+            last_client_name: 'Some Client',
+          }),
+        ],
+        PATIENTS
+      );
+      const details = await openDetails();
+
+      expect(within(details).getByText('mkp_abc123…')).toBeInTheDocument();
+      expect(within(details).getByText('Ann One')).toBeInTheDocument();
+      expect(within(details).getByText('Bo Two')).toBeInTheDocument();
+      expect(within(details).getByText('Some Client')).toBeInTheDocument();
+      expect(
+        within(details).getByText('settings:mcp.tokenDetails.clientNote')
+      ).toBeInTheDocument();
+    });
+
+    test('a token that never connected has no client to show', async () => {
+      setup(status(), [token()]);
+      const details = await openDetails();
+
+      expect(
+        within(details).getByText('settings:mcp.tokens.neverUsed')
+      ).toBeInTheDocument();
+      expect(
+        within(details).queryByText('settings:mcp.tokenDetails.clientNote')
+      ).not.toBeInTheDocument();
+    });
+
+    test('the access tab lists record types by what the token can do', async () => {
+      setup(status(), [token()]);
+      const details = await openDetails();
+      await userEvent.click(
+        within(details).getByRole('tab', {
+          name: /settings:mcp.tokenDetails.tabs.access/,
+        })
+      );
+
+      const panel = within(details).getByRole('tabpanel');
+      // A token that matches the user's access needs no explanation
+      expect(
+        within(panel).queryByText(/settings:mcp.tokenDetails.intro/)
+      ).not.toBeInTheDocument();
+      expect(
+        within(panel).getByText('settings:mcp.levels.write')
+      ).toBeInTheDocument();
+      expect(
+        within(panel).getByText('settings:mcp.levels.read')
+      ).toBeInTheDocument();
+      // Directory could be granted but is not; allergies cannot be granted at all
+      expect(
+        within(panel).getByText('settings:mcp.tokenDetails.noAccess')
+      ).toBeInTheDocument();
+      expect(within(panel).getByText(/directory/)).toBeInTheDocument();
+      expect(within(panel).queryByText(/allergies/)).not.toBeInTheDocument();
+    });
+
+    test.each([
+      ['narrower than the access settings', { patient: 'read' }, 'restricted'],
+      ['blocked entirely by them', { allergies: 'read' }, 'nothing'],
+    ] as [string, McpScopes, string][])(
+      'a token that is %s says so on the access tab',
+      async (_label, scopes, kind) => {
+        setup(status({ access: { patient: 'read', vitals: 'write' } }), [
+          token({ scopes }),
+        ]);
+        const details = await openDetails();
+        await userEvent.click(
+          within(details).getByRole('tab', {
+            name: /settings:mcp.tokenDetails.tabs.access/,
+          })
+        );
+
+        expect(
+          within(details).getByText(`settings:mcp.tokenDetails.intro.${kind}`)
+        ).toBeInTheDocument();
+      }
+    );
+
+    test('it says which access the settings now block, apart from what it was given', async () => {
+      setup(status({ access: { patient: 'read', vitals: 'read' } }), [token()]);
+      const details = await openDetails();
+      await userEvent.click(
+        within(details).getByRole('tab', {
+          name: /settings:mcp.tokenDetails.tabs.access/,
+        })
+      );
+
+      expect(
+        within(details).getByText('settings:mcp.tokenDetails.blocked')
+      ).toBeInTheDocument();
+    });
+
+    test('revoking asks inside the dialog, and cancelling changes nothing', async () => {
+      setup(status(), [token()]);
+      const details = await openDetails();
+
+      await userEvent.click(
+        within(details).getByRole('button', {
+          name: 'settings:mcp.tokens.revoke',
+        })
+      );
+      const confirm = within(details).getByRole('group', {
+        name: 'settings:mcp.tokens.revokeTitle',
+      });
+      await userEvent.click(
+        within(confirm).getByRole('button', { name: 'shared:fields.cancel' })
+      );
+
+      expect(revokeMcpToken).not.toHaveBeenCalled();
+      expect(
+        within(details).queryByRole('group', {
+          name: 'settings:mcp.tokens.revokeTitle',
+        })
+      ).not.toBeInTheDocument();
+    });
+
+    test('confirming revokes the token, closes the dialog and refreshes the list', async () => {
+      setup(status(), [token()]);
+      const details = await openDetails();
+      vi.mocked(revokeMcpToken).mockResolvedValue({});
+      vi.mocked(getMcpTokens).mockResolvedValue([]);
+
+      await userEvent.click(
+        within(details).getByRole('button', {
+          name: 'settings:mcp.tokens.revoke',
+        })
+      );
+      await userEvent.click(
+        within(
+          within(details).getByRole('group', {
+            name: 'settings:mcp.tokens.revokeTitle',
+          })
+        ).getByRole('button', { name: 'settings:mcp.tokens.revoke' })
+      );
+
+      expect(revokeMcpToken).toHaveBeenCalledWith(7);
+      await screen.findByText('settings:mcp.tokens.empty');
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Laptop' })
+        ).not.toBeInTheDocument()
+      );
+    });
   });
 
   test('shows a token whose expiry has passed since loading as expired', async () => {

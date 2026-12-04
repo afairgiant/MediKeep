@@ -392,6 +392,8 @@ class TestRevokeByAdmin:
             == 204
         )
         assert _token_reasons(db_session, user) == ["active", "admin_revoked"]
+        # The user is told why, as for revoking all of their tokens
+        assert _access(db_session, user).notice == "admin_revoked"
         assert len(admin_events) == 1
         assert (
             admin_client.post(f"/api/v1/admin/mcp/tokens/{token.id}/revoke").status_code

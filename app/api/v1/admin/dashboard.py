@@ -205,7 +205,12 @@ def get_recent_activity(
 
     try:
         # Build query for ActivityLog
-        query = db.query(ActivityLog).order_by(desc(ActivityLog.timestamp))
+        # What agents only read stays in the Audit Log, out of this short list
+        query = (
+            db.query(ActivityLog)
+            .filter(ActivityLog.excluding_agent_reads())
+            .order_by(desc(ActivityLog.timestamp))
+        )
 
         # Apply filters if provided
         if action_filter:

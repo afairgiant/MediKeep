@@ -18,8 +18,8 @@ import {
 } from '@tabler/icons-react';
 import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
 import { adminApiService } from '../../../services/api/adminApi';
-import DetailRow from './DetailRow';
-import InlineConfirm from './InlineConfirm';
+import DetailRow from '../../shared/DetailRow';
+import InlineConfirm from '../../shared/InlineConfirm';
 import McpSection from './McpSection';
 import type { AdminUser, RunUserAction, UserSecurity } from './types';
 

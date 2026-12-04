@@ -24,14 +24,9 @@ def everything_implemented(monkeypatch):
 
 
 class TestCatalog:
-    def test_only_patient_read_is_offered_so_far(self):
+    def test_only_read_is_offered_so_far(self):
         offered = {entry["category"]: entry["levels"] for entry in catalog()}
-        assert offered["patient"] == ["none", "read"]
-        assert all(
-            levels == ["none"]
-            for category, levels in offered.items()
-            if category != "patient"
-        )
+        assert all(levels == ["none", "read"] for levels in offered.values())
         assert list(offered) == list(scopes.CATEGORIES)
 
     @pytest.mark.usefixtures("everything_implemented")
@@ -50,7 +45,7 @@ class TestParse:
         "raw",
         [
             {"patient": "write"},  # read only
-            {"vitals": "read"},  # not implemented yet
+            {"vitals": "write"},  # not implemented yet
             {"secrets": "read"},  # unknown category
             {"patient": "admin"},  # unknown level
             {"patient": 1},
@@ -77,7 +72,7 @@ class TestLoad:
         """Fail closed: a stored level above what exists now grants only what exists."""
         assert load_scopes(
             {"patient": "delete", "vitals": "write", "bogus": "read"}
-        ) == {"patient": R}
+        ) == {"patient": R, "vitals": R}
 
     @pytest.mark.parametrize("stored", [None, [], "patient:read", {"patient": "x"}])
     def test_malformed_storage_grants_nothing(self, stored):

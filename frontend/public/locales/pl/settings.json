@@ -355,13 +355,13 @@
     },
     "notice": {
       "admin_disallowed": "Administrator wyłączył dostęp AI (MCP) dla Twojego konta w dniu {{date}}. Twoje tokeny MCP zostały unieważnione.",
-      "admin_revoked": "Administrator unieważnił Twoje tokeny MCP w dniu {{date}}.",
+      "admin_revoked": "Administrator unieważnił co najmniej jeden z Twoich tokenów MCP w dniu {{date}}.",
       "feature_disabled": "Dostęp AI (MCP) wyłączono na tym serwerze w dniu {{date}}, więc Twoje tokeny MCP unieważniono, a dostęp zresetowano.",
       "restore": "Ten serwer przywrócono z kopii zapasowej w dniu {{date}}, więc Twoje tokeny unieważniono, a dostęp zresetowano."
     },
     "matrix": {
       "title": "Do czego mają dostęp agenci",
-      "description": "Najwięcej, co może zrobić którykolwiek z Twoich tokenów. Dane odczytane przez agenta trafiają do jego dostawcy AI.",
+      "description": "Ustaw najwyższy poziom dostępu dla każdego z Twoich tokenów MCP",
       "setAll": "Ustaw wszystko:",
       "readOnly": "Tylko odczyt",
       "notAvailable": "Jeszcze niedostępne",
@@ -386,10 +386,8 @@
       "needsAllowed": "Tokeny MCP można tworzyć, gdy administrator zezwoli Ci na dostęp AI (MCP).",
       "needsEnabled": "Włącz powyżej dostęp agentów AI, aby tworzyć tokeny.",
       "needsAccess": "Najpierw wybierz, do czego mają dostęp agenci.",
-      "access": "Dostęp: {{summary}}",
       "accessSame": "Taki jak Twój",
       "accessNothing": "Nic: blokują go Twoje ustawienia",
-      "patients": "Pacjenci: {{names}}",
       "unknownPatient": "Nieznany pacjent",
       "expires": "Wygasa {{date}}",
       "neverUsed": "Nigdy nie użyty",
@@ -399,7 +397,35 @@
       "revokeNamed": "Unieważnij {{name}}",
       "revokeTitle": "Unieważnić token?",
       "revokeBody": "Aplikacje używające \"{{name}}\" natychmiast tracą dostęp.",
-      "expired": "Wygasł {{date}}"
+      "expired": "Wygasł {{date}}",
+      "details": "Szczegóły",
+      "detailsNamed": "Szczegóły: {{name}}",
+      "accessRestricted": "Ograniczony: {{count}} z {{total}} typów",
+      "patientCount": "{{count}} pacjent(ów)",
+      "patientCount_one": "{{count}} pacjent",
+      "patientCount_other": "{{count}} pacjentów"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "Przegląd",
+        "access": "Dostęp"
+      },
+      "fields": {
+        "token": "Token",
+        "created": "Utworzono",
+        "expires": "Wygasa",
+        "lastUsed": "Ostatnio użyty",
+        "client": "Klient",
+        "patients": "Pacjenci"
+      },
+      "clientNote": "Podane przez samą aplikację, więc niezweryfikowane.",
+      "intro": {
+        "restricted": "Ten token został ograniczony przy tworzeniu. Obejmuje tylko typy danych poniżej.",
+        "nothing": "Twoje obecne ustawienia dostępu blokują wszystko, co przyznano temu tokenowi, więc nie może niczego odczytać."
+      },
+      "noAccess": "Brak dostępu",
+      "blocked": "Zablokowane przez Twoje ustawienia dostępu",
+      "blockedNote": "Przyznane temu tokenowi, ale Twoje ustawienia dostępu są teraz niższe. Ich podniesienie przywraca dostęp, do tego, co przyznano tokenowi."
     },
     "wizard": {
       "title": "Utwórz token dostępu",

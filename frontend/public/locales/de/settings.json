@@ -349,13 +349,13 @@
     },
     "notice": {
       "admin_disallowed": "Ein Administrator hat den KI-Zugriff (MCP) für Ihr Konto am {{date}} deaktiviert. Ihre MCP-Token wurden widerrufen.",
-      "admin_revoked": "Ein Administrator hat Ihre MCP-Token am {{date}} widerrufen.",
+      "admin_revoked": "Ein Administrator hat am {{date}} eines oder mehrere Ihrer MCP-Token widerrufen.",
       "feature_disabled": "KI-Zugriff (MCP) wurde am {{date}} auf diesem Server deaktiviert; Ihre MCP-Token wurden widerrufen und Ihr Zugriff zurückgesetzt.",
       "restore": "Dieser Server wurde am {{date}} aus einer Sicherung wiederhergestellt; Ihre Token wurden widerrufen und Ihr Zugriff zurückgesetzt."
     },
     "matrix": {
       "title": "Worauf Agenten zugreifen dürfen",
-      "description": "Das Maximum für alle Ihre Token. Daten, die ein Agent liest, werden an seinen KI-Anbieter gesendet.",
+      "description": "Legen Sie den höchsten Zugriff fest, den eines Ihrer MCP-Token haben kann",
       "setAll": "Alle setzen:",
       "readOnly": "Nur lesen",
       "notAvailable": "Noch nicht verfügbar",
@@ -380,10 +380,8 @@
       "needsAllowed": "MCP-Token können erstellt werden, sobald ein Administrator den KI-Zugriff (MCP) für Sie freigibt.",
       "needsEnabled": "Aktivieren Sie oben den Zugriff für KI-Agenten, um Token zu erstellen.",
       "needsAccess": "Legen Sie zuerst fest, worauf Agenten zugreifen dürfen.",
-      "access": "Zugriff: {{summary}}",
       "accessSame": "Wie Ihre Einstellungen",
       "accessNothing": "Nichts: Ihre Einstellungen blockieren es",
-      "patients": "Patienten: {{names}}",
       "unknownPatient": "Unbekannter Patient",
       "expires": "Läuft ab am {{date}}",
       "neverUsed": "Nie verwendet",
@@ -393,7 +391,35 @@
       "revokeNamed": "{{name}} widerrufen",
       "revokeTitle": "Token widerrufen?",
       "revokeBody": "Apps mit \"{{name}}\" verlieren sofort den Zugriff.",
-      "expired": "Abgelaufen am {{date}}"
+      "expired": "Abgelaufen am {{date}}",
+      "details": "Details",
+      "detailsNamed": "Details zu {{name}}",
+      "accessRestricted": "Eingeschränkt: {{count}} von {{total}} Arten",
+      "patientCount": "{{count}} Patient(en)",
+      "patientCount_one": "{{count}} Patient",
+      "patientCount_other": "{{count}} Patienten"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "Übersicht",
+        "access": "Zugriff"
+      },
+      "fields": {
+        "token": "Token",
+        "created": "Erstellt",
+        "expires": "Läuft ab",
+        "lastUsed": "Zuletzt verwendet",
+        "client": "Client",
+        "patients": "Patienten"
+      },
+      "clientNote": "Von der App selbst gemeldet, daher nicht überprüft.",
+      "intro": {
+        "restricted": "Dieses Token wurde beim Erstellen eingeschränkt. Es erreicht nur die unten aufgeführten Datenarten.",
+        "nothing": "Ihre aktuellen Zugriffseinstellungen blockieren alles, was diesem Token erteilt wurde. Es kann nichts lesen."
+      },
+      "noAccess": "Kein Zugriff",
+      "blocked": "Durch Ihre Zugriffseinstellungen blockiert",
+      "blockedNote": "Diesem Token erteilt, aber Ihre Zugriffseinstellungen sind jetzt niedriger. Wenn Sie sie wieder erhöhen, wird es wiederhergestellt, höchstens bis zu dem, was dem Token erteilt wurde."
     },
     "wizard": {
       "title": "Zugriffstoken erstellen",

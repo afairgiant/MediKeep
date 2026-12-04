@@ -152,14 +152,14 @@ Other actions in the same dialog also revoke tokens, and say so before you confi
 
 ### What agents did
 
-Every call an agent makes is recorded in the Audit Log as a **Viewed** entry, under the user whose token it used. Under the username, a grey line says who really acted: **via MCP: token name (client)**. The client is the name the agent reported about itself, so treat it as a label and not as proof of which program it was. Hover over a long line to read all of it. The token's name is kept with the entry, so it is still shown after the token has been removed. Entries never contain record contents.
+Every call an agent makes is recorded in the Audit Log as a **Viewed** entry, under the user whose token it used. A list of one kind of record is one entry, and so is opening a single record; a call that is refused is not an entry (it goes to the security log). Under the username, a grey line says who really acted: **via MCP: token name (client)**. The client is the name the agent reported about itself, so treat it as a label and not as proof of which program it was. Hover over a long line to read all of it. The token's name is kept with the entry, so it is still shown after the token has been removed. Entries never contain record contents.
 
 - With AI access on, the Audit Log has a **Who acted** filter, **AI agents only (MCP)**, and the CSV export has a **Via** column that is empty for a person's own entries.
 - On a user's **Security** tab, **View agent activity in the Audit Log** opens the log for that user with the filter on. If the user has no entries at all, the log is empty and the User filter looks blank; use **Clear Filters** to go back.
 - Entries made earlier keep their line, and stay in the log, when AI access is turned off.
 - Agent entries are kept and removed with all other activity, under the **Activity history** setting. A short setting also removes the record of what agents did, so if you set one, use at least 90 days: that keeps an agent's activity for as long as its token is still listed.
 
-The Dashboard's **Recent activity** lists show the same line under entries an agent made. On a user's own Dashboard, the token and client names appear only on their own agent's entries; entries made by someone else's agent on a patient they share say only that an agent acted.
+The Dashboard's **Recent activity** lists show the same line under entries an agent made, but they leave out what agents only read: one conversation would fill them, so reads are in the Audit Log only. On a user's own Dashboard, the token and client names appear only on their own agent's entries; entries made by someone else's agent on a patient they share say only that an agent acted.
 
 ---
 

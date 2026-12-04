@@ -18,10 +18,12 @@ from mcp.shared.exceptions import MCPError
 from app.core.config import settings
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
+from app.core.logging.helpers import log_security_event
 from app.core.utils.client_ip import get_client_ip
 from app.mcp.audit import record_tool_use
 from app.mcp.db import mcp_session
 from app.mcp.principal import McpPrincipal
+from app.mcp.result import NotFound, ToolError, ToolResult
 from app.mcp.tools import TOOLS, ToolSpec, get_tool
 from app.services.mcp_token_service import clean_name, record_client_name
 
@@ -45,6 +47,7 @@ PRINCIPAL_SCOPE_KEY = "mcp.principal"
 logging.getLogger("mcp").setLevel(logging.WARNING)
 
 logger = get_logger(__name__, "app")
+security_logger = get_logger(__name__, "security")
 
 
 def _principal(ctx: Any) -> McpPrincipal:
@@ -66,26 +69,60 @@ def _client_name(ctx: Any) -> Optional[str]:
 def _run_tool(
     spec: ToolSpec,
     principal: McpPrincipal,
+    arguments: dict[str, Any],
     client_name: Optional[str],
     ip_address: Optional[str],
     user_agent: Optional[str],
-) -> dict[str, Any]:
-    """Run a tool and audit it in one session; a failed audit fails the call."""
+) -> ToolResult:
+    """Run a tool and audit it in one session; a failed audit fails the call.
+
+    A call whose empty answer hides a denial is not written to the activity log:
+    it goes to the security log instead (see _call_tool).
+    """
     with mcp_session() as db:
-        result = spec.run(db, principal)
-        record_tool_use(
-            db,
-            principal,
-            tool=spec.definition.name,
-            entity_type=spec.entity_type,
-            description=spec.description,
-            client_name=client_name,
-            ip_address=ip_address,
-            user_agent=user_agent,
-        )
-        if client_name:
-            record_client_name(db, principal.token_id, client_name)
+        result = spec.run(db, principal, arguments)
+        if result.denied is None:
+            record_tool_use(
+                db,
+                principal,
+                tool=spec.definition.name,
+                entity_type=result.entity_type or spec.entity_type,
+                description=result.description or spec.description,
+                client_name=client_name,
+                ip_address=ip_address,
+                user_agent=user_agent,
+                details=result.details,
+                patient_id=result.patient_id,
+                entity_id=result.entity_id,
+            )
+            if client_name:
+                record_client_name(db, principal.token_id, client_name)
     return result
+
+
+def _log_denied(
+    request: Any, principal: McpPrincipal, tool: str, kind: str, reason: str
+) -> None:
+    """The real reason for an answer that told the agent only "nothing there"."""
+    log_security_event(
+        security_logger,
+        "mcp_access_denied",
+        request,
+        "MCP tool call was not allowed",
+        user_id=principal.user_id,
+        **{
+            LogFields.MCP_TOKEN_ID: principal.token_id,
+            LogFields.MCP_TOOL: tool,
+            LogFields.MCP_RECORD_KIND: kind,
+            LogFields.MCP_DENIAL_REASON: reason,
+        },
+    )
+
+
+def _tool_error(text: str) -> mcp_types.CallToolResult:
+    return mcp_types.CallToolResult(
+        content=[mcp_types.TextContent(type="text", text=text)], is_error=True
+    )
 
 
 async def _list_tools(ctx: Any, _params: Any) -> mcp_types.ListToolsResult:
@@ -100,7 +137,7 @@ async def _call_tool(
     spec = get_tool(params.name)
     if spec is None:
         raise MCPError(mcp_types.INVALID_PARAMS, f"Unknown tool: {params.name}")
-    if params.arguments:
+    if params.arguments and not spec.takes_arguments:
         raise MCPError(mcp_types.INVALID_PARAMS, f"{params.name} takes no arguments")
 
     request = ctx.request
@@ -109,10 +146,16 @@ async def _call_tool(
             _run_tool,
             spec,
             principal,
+            dict(params.arguments or {}),
             _client_name(ctx),
             get_client_ip(request),
             request.headers.get("user-agent"),
         )
+    except NotFound as e:
+        _log_denied(request, principal, spec.definition.name, e.kind, e.reason)
+        return _tool_error(str(e))
+    except ToolError as e:
+        return _tool_error(str(e))
     except Exception as e:
         reference = uuid.uuid4().hex[:12]
         # The type only: a database error's text can quote record values
@@ -122,23 +165,19 @@ async def _call_tool(
                 LogFields.CATEGORY: "app",
                 LogFields.EVENT: "mcp_tool_failed",
                 LogFields.USER_ID: principal.user_id,
-                "tool": spec.definition.name,
-                "reference": reference,
+                LogFields.MCP_TOKEN_ID: principal.token_id,
+                LogFields.MCP_TOOL: spec.definition.name,
+                LogFields.MCP_ERROR_REFERENCE: reference,
                 LogFields.ERROR: type(e).__name__,
             },
         )
-        return mcp_types.CallToolResult(
-            content=[
-                mcp_types.TextContent(
-                    type="text",
-                    text=f"Something went wrong (reference {reference}).",
-                )
-            ],
-            is_error=True,
-        )
+        return _tool_error(f"Something went wrong (reference {reference}).")
+    if result.denied is not None:
+        category = (result.data or {}).get("category", "")
+        _log_denied(request, principal, spec.definition.name, category, result.denied)
     return mcp_types.CallToolResult(
-        content=[mcp_types.TextContent(type="text", text=json.dumps(result))],
-        structured_content=result,
+        content=[mcp_types.TextContent(type="text", text=json.dumps(result.data))],
+        structured_content=result.data,
     )
 
 

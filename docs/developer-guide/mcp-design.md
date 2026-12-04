@@ -2,7 +2,7 @@
 
 MediKeep is adding a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server so AI agents (Claude Code, Claude Desktop, Cursor, VS Code and similar) can read, and where explicitly allowed change, a user's medical records. It is being built in phases behind a preview flag. This document describes what exists and the rules every phase follows.
 
-**Status:** phase 6.
+**Status:** phase 7.
 - **Phase 1:** the `/mcp` endpoint, the feature flag and the admin's instance switch.
 - **Phase 2:**
   - per-user access (the admin's allow, the user's switch and access matrix);
@@ -13,7 +13,8 @@ MediKeep is adding a [Model Context Protocol](https://modelcontextprotocol.io) (
 - **Phase 4:** a slimmer User Management table and a tabbed per-user dialog.
 - **Phase 5:** the admin's per-user controls in the UI: the user list and bulk actions on the admin MCP page, and a section in the dialog's Security tab.
 - **Phase 6:** agent activity in the admin Audit Log (see "Audit").
-- Only `patient: read` is implemented so far.
+- **Phase 7:** read tools for every record type (see "Tools"), and a compact token list with a Details dialog.
+- Only reading is implemented so far: every category offers None and Read.
 
 ## Goals
 
@@ -70,7 +71,7 @@ One row per user who has ever been touched by MCP; a user without a row has the 
 
 - **Levels:** `none < read < write < delete`. A higher level implies the lower ones.
 - **Read-only categories:** `patient`, `documents` and `directory` never go above read.
-- **What is offered:** `IMPLEMENTED_LEVELS` caps every category at what its tools implement. Phase 2 implements `patient: read` only.
+- **What is offered:** `IMPLEMENTED_LEVELS` caps every category at what its tools implement. Phase 7 implements read for every category; write and delete follow in later phases.
   - `parse_scopes` refuses anything above the cap.
   - `load_scopes` cuts stored values back to it, so it fails closed if code is rolled back.
 - **Effective scopes** are the token's scopes intersected with the user's current matrix, computed on every request. Narrowing the matrix narrows every token at once. Widening it never widens a token, because a token's scopes are a snapshot taken at creation.
@@ -118,6 +119,7 @@ Revoking sets `revoked_at` and `revoked_reason`. Rows are kept for the audit tra
 | Admin resets the password | all of the user's | `admin_password_reset` |
 | Admin resets two-factor, unless `revoke_mcp_tokens=false` | all of the user's | `two_factor_reset` |
 | A token's last patient is deleted (`PatientManagementService.delete_patient`) | that token | `patient_deleted` |
+| A token's last patient moves to another owner (`PatientManagementService.transfer_patient_ownership`); the patient also leaves every other token | that token | `patient_transferred` |
 | Startup with the flag off | everyone's | `feature_disabled` |
 | A database or full backup restore | everyone's | `restore` |
 
@@ -130,7 +132,7 @@ The revocation primitives live in `app/mcp/revocation.py`, which imports nothing
 `app/mcp/lifecycle.py` revokes every token, turns the instance switch off and puts every user's access back to the defaults (not allowed, off, all-None matrix). It runs:
 
 - **at startup with `FEATURE_MCP_ENABLED` off** (`sync_at_startup`). The flag is read only at startup, so a restart is the only point where it can go from on to off. It is idempotent: a second run changes nothing, and a token already revoked keeps its original reason.
-- **after a database or full restore**, whatever the flag (`RestoreService._reset_mcp_access`). A restored database could otherwise bring back revoked tokens or a switched-on instance. The running process is switched off first. If the reset fails (a dump made before the MCP tables existed, say), MCP stays off and the restore still succeeds.
+- **after a database or full restore**, whatever the flag (`RestoreService._reset_mcp_access`). A restored database could otherwise bring back revoked tokens or a switched-on instance. The running process is switched off first. If the reset fails (a dump made before the MCP tables existed, say), MCP stays off and the restore still succeeds. The restore CLI (`app/scripts/restore_cli.py`) runs in its own process, so the running server keeps its loaded instance switch and token lifetime until it restarts; the CLI says to restart. The CLI registers no notification handlers, so it sends no `mcp_access_reset` notification; users see the restore notice in Settings.
 
 Users who had MCP on or held an active token get one `mcp_access_reset` notification, published in the background once the reset has committed. Notifications reach only users who enabled that event for a channel; preferences default to off.
 
@@ -164,7 +166,7 @@ MCP response timestamps carry a UTC offset, because browsers read a timestamp wi
 3. **Origin**, when present, must be in `CORS_ALLOWED_ORIGINS` → `403 invalid_origin`. Non-browser clients send none.
 4. **HTTPS** (see below) → `403 https_required`.
 5. **Declared body size** over 1 MB → `413`. Streamed bodies are capped by the SDK's own limit, set to the same 1 MB.
-6. **Failed-authentication limit** per client IP, using the login throttle's numbers (`LOGIN_MAX_FAILED_ATTEMPTS_PER_IP` per `LOGIN_FAILED_WINDOW_MINUTES`) → `429` with `Retry-After`.
+6. **Failed-authentication limit** per client IP, using the login throttle's numbers (`LOGIN_MAX_FAILED_ATTEMPTS_PER_IP` per `LOGIN_FAILED_WINDOW_MINUTES`) → `429` with `Retry-After`. Only a wrong token counts: a request without one guesses nothing, and clients may probe without one first.
 7. **Bearer token** from the `Authorization` header only; session cookies and `?token=` are never credentials here. `mcp_token_service.authenticate` runs in a worker thread on its own session and checks, in order:
    - the format;
    - the hash lookup;
@@ -197,26 +199,60 @@ Until MediKeep becomes an OAuth authorization server (a later phase), `/.well-kn
 
 ## Tools
 
-`app/mcp/tools.py`. Each tool runs with the request's principal, in a worker thread with its own session. Outputs contain allowed fields only; a field the token may not see is left out, never set to null.
+`app/mcp/tools.py`. Each tool runs with the request's principal, in a worker thread with its own session. Outputs are allowlists written by hand; a field the token may not see is left out, never set to null.
 
 | Tool | Returns |
 | --- | --- |
 | `get_my_access` | The token's name and expiry and its effective access per category. With `patient: read`, also the patients it can reach |
 | `list_patients` | The token's owned patients: opaque id, first and last name, birth date. Empty without `patient: read` |
+| `list_records` | One page of one kind of record for one patient (or the whole directory) |
+| `get_record` | One record in full, by the opaque id `list_records` gave |
 
-- Both are marked `readOnlyHint`, take no arguments and refuse any (JSON-RPC `-32602`, as for an unknown tool).
-- An unexpected failure returns a tool error, "Something went wrong (reference …)". The server log gets the reference and the exception type only, because a database error's text can quote record values.
+- All four are marked `readOnlyHint`. `get_my_access` and `list_patients` take no arguments and refuse any (JSON-RPC `-32602`, as for an unknown tool); the record tools check their own arguments (see "Arguments").
+- An unexpected failure returns a tool error, "Something went wrong (reference …)". The server log (`mcp_tool_failed`) gets the reference (`mcp_error_reference`), the tool and the exception type only, because a database error's text can quote record values.
+- A tool returns a `ToolResult` (`app/mcp/result.py`): its data, what to write in the activity log, and, when an empty answer hides a denial, the real reason.
+
+### Record kinds (`app/mcp/registry.py`)
+
+A *kind* is what the tools call a category. There are 21: the 17 patient record types, `documents`, and the three directory kinds `practitioners`, `pharmacies` and `practices` (all under the `directory` scope). Patient details are served by `list_patients`, not by these tools.
+
+- **Allowlists:** each kind names its output fields. A column that is not named is never returned, however the model changes. Names are checked against the real columns when the module loads, so a typo fails at startup. `tests/mcp/test_read_tools.py` also refuses any field that looks like a link, path, sync detail or credential (the deliberate exceptions are `insurance.member_id` and `documents.storage_backend`).
+- **Left out on purpose:** reminder settings, import sources, imaging UIDs and sizes, every `*_id`, stored file paths, Paperless and Papra ids and sync details (a document does name its `storage_backend`), who uploaded a file and the legacy `practitioners.practice` text (replaced by `linked_practice`).
+- **Values:** times stored in UTC without a zone (`recorded_date`, `updated_at`, `uploaded_at`) are written with `Z`. List fields that are empty in the database (`tags`, a symptom's and its occurrences' lists, imaging `modalities`, a practice's `locations`) come out as `[]`.
+- **Long text** (an imaging report) is only in `get_record`, so a page stays small. **Inner rows** (a lab result's components, a symptom's occurrences, a family member's conditions) are also only in `get_record`, and have no ids of their own.
+- **Links** (a medication's practitioner and pharmacy, an encounter's condition, an imaging study's procedure) are shown as `{"id", "name"}` only to a token that can read the target's scope; otherwise the key is absent, because null and present would reveal whether a link exists. A link is followed only when the target is in the same patient as the record. A global lookup name (an injury's type, a practitioner's specialty) is shown inline.
+- **Not exposed:** the association tables that link records to each other (an encounter's linked conditions, a lab result's linked medications) are record links, which the plan excludes from MCP.
+- **Units:** values are stored in imperial units and the web UI converts them for display, so agents get the stored ones: weight in pounds, height in inches, temperature in degrees Fahrenheit, blood glucose in mg/dL. The tool description says so.
+
+### Scoping (`app/mcp/records.py`)
+
+- The access rules are in the query: records of the token's patients that its user still owns, and only for a category the effective scopes can read. A record that is missing and one that is not allowed take the same path, so they give the same answer.
+- **A denial looks like "nothing there".** `get_record` gives the same tool error for a nonexistent id, a forged id, another token's id, another user's record, a shared patient's record, a patient outside the token, and a category at none in the token or in the matrix: "<Category> record could not be found or does not exist." `list_records` for a category the token cannot read gives an empty page, byte-identical to a patient with no records (same keys, `total: 0`, `next_cursor: null`). The real reason goes only to the security log (`mcp_access_denied`, with `mcp_token_id`, `mcp_tool`, `mcp_record_kind` and `mcp_denial_reason`, never a patient). These fields have their own names because the file formatter writes only the fields it lists.
+- **Which patient:** a token for one patient acts on it without being told. A token for several must name one (`patient_id`, from `list_patients`), and without `patient: read` it cannot name one, so its record tools fail closed to empty. A `patient_id` the token cannot use is the tool error "Patient could not be found or does not exist.", so a mistyped id does not read as a patient with no records. It is the same for a forged id, another token's id, a patient outside the token, a shared patient, a patient the user no longer owns and a token without `patient: read`, whatever the category's access, and it is logged as `mcp_access_denied`. Directory kinds ignore it.
+- **Documents** are visible only through a parent: with `documents: read` and read on the category of the record the file is attached to. The parents and their entity-type names come from the export's `ATTACHMENT_SOURCES`, so the two cannot drift. Metadata only: name, type, size, description, category, `storage_backend`, upload time and `attached_to`. `storage_backend` is `local`, `paperless` or `papra`; no path or external id goes with it, and it does not say whose Paperless or Papra holds the file. Files not yet copied from the legacy lab-result file table (`LabResultFile`, copied to `entity_files` at each startup) are not listed.
+- **Totals** count only what the token can see.
+
+### Arguments (`app/mcp/record_args.py`)
+
+- Every argument is checked before any query: type, length, and for filters and sorts the field, operator and value type. Errors name the argument and the rule and never repeat what the agent sent. They are tool results, so the agent can read them. Text holding a null character is refused, as is a time whose offset moves it outside the years 1 to 9999 in UTC.
+- `limit` is 1 to 50 (default 20). `filters` is at most 5 of `{field, op, value}`, all of which must match; text takes `eq` (case-insensitive) or `contains` (`%` and `_` are literal), numbers, dates and times take `eq`, `gte` and `lte`, flags take `eq`. A date given for a date-and-time field covers the whole UTC day; a time zone is converted to UTC. Only fields that are in the list output can be filtered or sorted on, so a hidden field is never an oracle. `sort` is a field name, `-` for descending; text sorts ignore case, empty values sort last and ties break on the record's own id. Without `sort`, emergency contacts, family history and the directory kinds are by name and everything else is newest first; lab results use `completed_date`, falling back to `ordered_date` (a named `sort=completed_date` does not fall back).
+- **Cursors** are opaque: the offset and a fingerprint of the request (kind, patient, filters, order), sealed with the token's key. A cursor from another request, another token or a forged one is refused.
 
 ### Opaque ids (`app/mcp/ids.py`)
 
 - Database ids are sequential, so an agent that saw two of them could tell how many records were created in between. MCP never shows them.
-- An id is `<prefix>_<base64url>` (`pat_…` for patients). The second part is deterministic AES-SIV encryption of `category:id` under a key derived per token: HKDF from `SECRET_KEY`, with the `MCP_IDS_SALT` setting as salt.
-- Ids are stable for one token, differ between tokens and reveal no order or count. A forged id, or one from another token, fails to decrypt.
+- An id is `<prefix>_<base64url>` (`pat_…` for patients, `med_…` for medications, one prefix per kind; `app/mcp/registry.py` checks that each kind has exactly one). The second part is deterministic AES-SIV encryption of `category:` followed by the id in 8 bytes, under a key derived per token: HKDF from `SECRET_KEY`, with the `MCP_IDS_SALT` setting as salt.
+- Ids are stable for one token, differ between tokens and reveal no order or count: all ids of a kind are the same length. A forged id, or one from another token, fails to decrypt.
+- Only the exact string that was issued is accepted, for ids and cursors alike. A base64 decoder reads other spellings (extra characters, padding, spare trailing bits) as the same bytes, so the decoded bytes are encoded again and compared.
 - If `SECRET_KEY` is ephemeral, ids change on restart and agents must list again.
 
 ### Audit (`app/mcp/audit.py`)
 
-Every tool call writes a `viewed` activity entry in the same session as the tool's work; if the entry cannot be written the call fails, so no read goes unaudited.
+Every successful tool call writes a `viewed` activity entry in the same session as the tool's work; if the entry cannot be written the call fails, so no read goes unaudited.
+
+- **What an entry holds:** the kind, how many records a list returned, and for `get_record` the record's id. A call is tied to a patient (`patient_id`) only when it read from one the token reaches; the directory is never tied to a patient.
+- **Documents:** the entries say only what was read, "Agent listed documents" and "Agent viewed document metadata", because the file itself is never served. A list is tied to its patient; viewing one document's metadata is not.
+- **A denied call is not an activity entry.** It goes to the security log (`mcp_access_denied`), so probing cannot appear in a collaborator's feed.
 
 - **Columns:** `actor_type = "mcp"` and `mcp_token_id`. Both are new on `activity_logs`; null means a person.
 - **Snapshot:** the token's name, prefix and the client's name are also copied into the entry's metadata. Token rows are purged 90 days after they end, and the foreign key is then cleared (`SET NULL`), so the copy keeps the attribution for as long as the activity log keeps the entry.
@@ -230,7 +266,7 @@ Every tool call writes a `viewed` activity entry in the same session as the tool
 - The **Device** column says "MCP client" for an agent's entry, whatever user agent it sent (even none, or a browser-like one), with the raw user agent on hover when there is one. The CSV export's `User Agent` column stays raw.
 - The page shows "via MCP: token (client)" under the username, with no extra column, clamped to two lines with the full text on hover. The **Who acted** filter and the Security tab's link (`/admin/audit-log?user=<id>&actor=mcp`) belong to the feature and are hidden with the flag off; past attribution is shown whatever the flag says, because it is history.
 - The page waits for the feature flags before its first load, so a filtered link never shows unfiltered entries first. Values in the address that are not understood are ignored.
-- **Dashboards:** both "Recent activity" lists (the admin's, and the user's own at `/patients/recent-activity/`) show the same line, through the shared `AgentLabel`. The user's list also holds other users' entries on a patient they share, so it gives the token and client names only on the viewer's own entries; for anyone else's it says only that an agent acted. A token's name is private to its owner and to administrators.
+- **Dashboards list what agents change, not what they read** (user decision, phase 7). A person's own views are never logged, so agent reads would be the only "viewed" rows, and one agent conversation would fill a short feed. `ActivityLog.excluding_agent_reads()` leaves them out of the admin list and of both user lists (`/patients/recent-activity/` and `/patients/me/recent-activity`); they stay in the Audit Log, filterable with **Who acted**. This also keeps a directory read from reaching every user's list, which always adds doctors and pharmacies. The lines below apply to entries that do show (agent changes, from phase 8). Both "Recent activity" lists (the admin's, and the user's own at `/patients/recent-activity/`) show the same line, through the shared `AgentLabel`. The user's list also holds other users' entries on a patient they share, so it gives the token and client names only on the viewer's own entries; for anyone else's it says only that an agent acted. A token's name is private to its owner and to administrators.
 
 Changes to MCP access (by the user or an admin) are recorded with `record_account_change`, as other account changes are: an activity entry on the user, with the admin as actor when it was an admin, plus a security log entry.
 
@@ -301,6 +337,10 @@ Tool arguments and results carry health data, so they are never logged.
 | `app/mcp/transport.py` | Host, Origin and HTTPS checks |
 | `app/mcp/server.py` | SDK server, tool handlers, session manager runtime, `mcp_lifespan()` |
 | `app/mcp/tools.py` | Tool definitions and what each returns |
+| `app/mcp/registry.py` | Each record kind: model, allowlisted fields, links, inner rows |
+| `app/mcp/records.py` | `list_records` and `get_record`: scoped queries, filters, paging, output |
+| `app/mcp/record_args.py` | Checking the record tools' arguments |
+| `app/mcp/result.py` | `ToolResult`, `ToolError` and the uniform `NotFound` |
 | `app/mcp/principal.py` | `McpPrincipal`: who a request acts for, with what access |
 | `app/mcp/scopes.py` | Categories, levels, what is implemented, effective scopes |
 | `app/mcp/ids.py` | Opaque record ids |
@@ -327,5 +367,6 @@ Tool arguments and results carry health data, so they are never logged.
 | `frontend/src/components/admin/userDetails/McpSection.tsx` | One user's AI access, in the dialog's Security tab |
 | `frontend/src/hooks/useUserDialogAddress.ts` | Opening the per-user dialog from the address |
 | `frontend/src/services/api/mcpAdminApi.ts` | The admin API client |
-| `frontend/src/components/settings/mcp/` | Settings → AI access (MCP) |
+| `frontend/src/components/settings/mcp/` | Settings → AI access (MCP): compact token rows (`McpTokenList`) and the Details dialog (`McpTokenDetails`) |
+| `frontend/src/components/shared/DetailRow.tsx`, `InlineConfirm.tsx` | Labelled values and inline confirmations in dialogs, shared by the per-user and token dialogs |
 | `frontend/src/services/api/mcpApi.ts` | The user API client |

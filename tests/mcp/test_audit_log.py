@@ -16,6 +16,7 @@ from app.models.activity_log import ActionType, ActivityLog, ActorType
 from app.models.mcp import McpToken
 from tests.mcp.conftest import (
     MCP_HEADERS,
+    call_tool,
     grant_access,
     issue_token,
     make_patient,
@@ -218,19 +219,32 @@ class TestAfterTheFeatureIsTurnedOff:
 
 
 class TestDashboardLists:
-    """The two Recent activity lists name an agent too, and keep a token's names private."""
+    """The two Recent activity lists name an agent too, and keep a token's names private.
+
+    They list what agents change, so these tests turn the trail's entries into changes
+    (the write tools of a later phase will write them); reads are tested further down.
+    """
 
     ADMIN_URL = "/api/v1/admin/dashboard/recent-activity"
     USER_URL = "/api/v1/patients/recent-activity/"
 
-    def _link_to_patient(self, db, patient):
-        # Reads that name a patient, as the record tools will write them
+    def _as_changes(self, db):
         db.query(ActivityLog).filter(ActivityLog.actor_type == ActorType.MCP).update(
-            {ActivityLog.patient_id: patient.id}
+            {ActivityLog.action: ActionType.CREATED}
         )
         db.commit()
 
-    def test_the_admin_list_names_the_token_and_client(self, admin_client, trail):
+    def _link_to_patient(self, db, patient):
+        # Entries that name a patient, as the record tools write them
+        db.query(ActivityLog).filter(ActivityLog.actor_type == ActorType.MCP).update(
+            {ActivityLog.patient_id: patient.id}
+        )
+        self._as_changes(db)
+
+    def test_the_admin_list_names_the_token_and_client(
+        self, db_session, admin_client, trail
+    ):
+        self._as_changes(db_session)
         response = admin_client.get(self.ADMIN_URL, params={"limit": 20})
         assert response.status_code == 200, response.text
 
@@ -307,3 +321,84 @@ class TestDashboardLists:
         )
 
         assert [e["actor_type"] for e in response.json()] == [None]
+
+
+class TestAgentReadsStayOutOfFeeds:
+    """Reads fill the Audit Log, not the Recent activity lists (user decision, phase 7)."""
+
+    ADMIN_URL = TestDashboardLists.ADMIN_URL
+    USER_URL = TestDashboardLists.USER_URL
+    OWN_URL = "/api/v1/patients/me/recent-activity"
+
+    def _read_everything(self, world):
+        # Patient-linked reads, and a read of the shared directory
+        for kind in ("medications", "allergies", "practitioners", "pharmacies"):
+            call_tool(world.client, world.secret, "list_records", {"category": kind})
+        call_tool(world.client, world.secret, "list_patients")
+
+    def _agent_rows(self, entries):
+        return [e for e in entries if e.get("actor_type") == ActorType.MCP]
+
+    def test_the_admin_list_leaves_out_reads(self, world, admin_client):
+        self._read_everything(world)
+
+        entries = admin_client.get(self.ADMIN_URL, params={"limit": 50}).json()
+
+        assert self._agent_rows(entries) == []
+
+    def test_the_users_lists_leave_out_reads_and_never_show_directory_reads(
+        self, world, authenticated_client
+    ):
+        self._read_everything(world)
+
+        by_patient = authenticated_client.get(
+            self.USER_URL, params={"patient_id": world.patient.id, "limit": 50}
+        ).json()
+        own = authenticated_client.get(self.OWN_URL, params={"limit": 50}).json()
+
+        assert self._agent_rows(by_patient) == []
+        assert self._agent_rows(own) == []
+
+    def _turn_medication_reads_into_changes(self, db):
+        db.query(ActivityLog).filter(
+            ActivityLog.entity_type == "medication",
+            ActivityLog.actor_type == ActorType.MCP,
+        ).update({ActivityLog.action: ActionType.CREATED})
+        db.commit()
+
+    def test_changes_made_by_an_agent_still_show_to_the_admin(
+        self, db_session, world, admin_client
+    ):
+        self._read_everything(world)
+        self._turn_medication_reads_into_changes(db_session)
+
+        entries = admin_client.get(self.ADMIN_URL, params={"limit": 50}).json()
+
+        assert len(self._agent_rows(entries)) == 1
+
+    def test_changes_made_by_an_agent_still_show_to_the_user(
+        self, db_session, world, authenticated_client
+    ):
+        self._read_everything(world)
+        self._turn_medication_reads_into_changes(db_session)
+
+        entries = authenticated_client.get(
+            self.USER_URL, params={"patient_id": world.patient.id, "limit": 50}
+        ).json()
+
+        assert len(self._agent_rows(entries)) == 1
+
+    def test_people_entries_are_not_dropped(self, db_session, world, admin_client):
+        # NULL actor: a careless "!= mcp" filter would hide these too
+        _person_entry(db_session, world.user)
+
+        entries = admin_client.get(self.ADMIN_URL, params={"limit": 50}).json()
+
+        assert [e["actor_type"] for e in entries] == [None]
+
+    def test_the_audit_log_keeps_every_read(self, world, admin_client):
+        self._read_everything(world)
+
+        agents = _items(admin_client, actor_type="mcp")
+
+        assert agents["total"] == 5

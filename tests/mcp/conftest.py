@@ -3,6 +3,8 @@
 # Fixtures request other fixtures for their side effects, by name.
 # pylint: disable=unused-argument,redefined-outer-name
 
+import json
+import logging
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from typing import Optional
@@ -14,6 +16,7 @@ from starlette.routing import Route
 from starlette.testclient import TestClient
 
 from app.core.config import settings
+from app.core.logging.config import MedicalRecordsJSONFormatter
 from app.mcp import db as mcp_db
 from app.mcp.auth import McpGateway, failed_auth_limiter, token_request_limiter
 from app.mcp.principal import McpPrincipal
@@ -46,6 +49,18 @@ STUB_PRINCIPAL = McpPrincipal(
     scopes={"patient": AccessLevel.READ},
     patient_ids=(1,),
 )
+
+
+class JsonLog(logging.Handler):
+    """The lines a logger writes with the file formatter, which drops unlisted fields."""
+
+    def __init__(self):
+        super().__init__()
+        self.setFormatter(MedicalRecordsJSONFormatter())
+        self.lines = []
+
+    def emit(self, record):
+        self.lines.append(json.loads(self.format(record)))
 
 
 class AcceptingGateway(McpGateway):
@@ -184,3 +199,83 @@ def issued_token(db_session, mcp_user):
 def expire(db: Session, token, days_ago: int = 1) -> None:
     token.expires_at = mcp_token_service.utcnow() - timedelta(days=days_ago)
     db.commit()
+
+
+# ---------------------------------------------------------------------------
+# A user with one of every record, for the read-tool tests
+# ---------------------------------------------------------------------------
+
+
+def call_tool(client, secret, tool, arguments=None):
+    """tools/call through the SDK; returns the JSON-RPC result (isError, content, ...)."""
+    response = client.post(
+        "/mcp",
+        json={
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {"name": tool, "arguments": arguments or {}},
+        },
+        headers={
+            **MCP_HEADERS,
+            "MCP-Protocol-Version": "2025-11-25",
+            "Authorization": f"Bearer {secret}",
+        },
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["result"]
+
+
+def tool_data(client, secret, tool, arguments=None):
+    """A tool's structured output, asserting the call succeeded."""
+    result = call_tool(client, secret, tool, arguments)
+    assert result.get("isError") is not True, result
+    return result["structuredContent"]
+
+
+def tool_error(client, secret, tool, arguments=None):
+    """A tool's error text, asserting the call failed as a tool result."""
+    result = call_tool(client, secret, tool, arguments)
+    assert result.get("isError") is True, result
+    return result["content"][0]["text"]
+
+
+class World:
+    """mcp_user's patient with one of every record, and a token that reads them all."""
+
+    def __init__(self, db, user, patient, directory, records, token, secret):
+        self.db = db
+        self.user = user
+        self.patient = patient
+        self.directory = directory
+        self.records = records
+        self.token = token
+        self.secret = secret
+
+    def token_with(self, scopes, patients=None, name="Narrow"):
+        """Another token of the same user, with these scopes (within the matrix)."""
+        return mcp_token_service.create_token(
+            self.db,
+            self.user,
+            name=name,
+            expires_in_days=30,
+            patient_ids=[p.id for p in (patients or [self.patient])],
+            scopes=scopes,
+        )
+
+    def set_matrix(self, scopes):
+        grant_access(self.db, self.user, scopes)
+
+
+@pytest.fixture
+def world(db_session, mcp_user, mcp_client):
+    from tests.mcp.factories import READ_EVERYTHING, make_directory, make_records
+
+    user, patient = mcp_user
+    grant_access(db_session, user, dict(READ_EVERYTHING))
+    directory = make_directory(db_session)
+    records = make_records(db_session, patient, directory)
+    token, secret = issue_token(db_session, user, [patient])
+    built = World(db_session, user, patient, directory, records, token, secret)
+    built.client = mcp_client
+    return built
