@@ -124,10 +124,12 @@ export const releaseImageMemory = () => {
   cachedFrames.clear();
 };
 
-/** Free one series' decoded images and file bytes; loads still running free theirs when they finish. */
+/** Free one series' loaded images and their file bytes; loads still running are cached and evicted as usual. */
 export const releaseSeriesImages = (imageIds: string[]) => {
   imageIds.forEach(imageId => {
-    if (cache.getImageLoadObject(imageId)) cache.removeImageLoadObject(imageId);
+    // Dropping a pending entry lets its late result be charged to the cache again if the ID is reloaded
+    if (!cache.isLoaded(imageId)) return;
+    cache.removeImageLoadObject(imageId);
     forgetFrame(imageId);
   });
 };

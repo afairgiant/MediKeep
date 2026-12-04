@@ -11,6 +11,7 @@ const {
   clearMetadata,
   clearQuery,
   cachedImages,
+  pendingImages,
   imageEvents,
 } = vi.hoisted(() => ({
   initCore: vi.fn(),
@@ -23,6 +24,7 @@ const {
   clearMetadata: vi.fn(),
   clearQuery: vi.fn(),
   cachedImages: new Set<string>(),
+  pendingImages: new Set<string>(),
   imageEvents: new EventTarget(),
 }));
 
@@ -42,7 +44,8 @@ vi.mock('@cornerstonejs/core', () => ({
     purgeCache,
     getMaxCacheSize: () => 1024 * 1024 * 1024,
     getImageLoadObject: (imageId: string) =>
-      cachedImages.has(imageId) ? {} : undefined,
+      cachedImages.has(imageId) || pendingImages.has(imageId) ? {} : undefined,
+    isLoaded: (imageId: string) => cachedImages.has(imageId),
     removeImageLoadObject: (imageId: string) => {
       cachedImages.delete(imageId);
       imageEvents.dispatchEvent(
@@ -162,6 +165,7 @@ describe('file bytes kept by the loader', () => {
     vi.clearAllMocks();
     vi.restoreAllMocks();
     cachedImages.clear();
+    pendingImages.clear();
     setPointer(false);
     const { initCornerstone } = await import('../cornerstone');
     await initCornerstone();
@@ -189,13 +193,22 @@ describe('file bytes kept by the loader', () => {
 
   it('are freed with a released series, along with its decoded images', async () => {
     const { releaseSeriesImages } = await import('../cornerstone');
-    const other = 'wadouri:/api/v1/imaging-studies/3/instances/6/file';
     cacheImage(FILE);
 
-    releaseSeriesImages([FILE, other]);
+    releaseSeriesImages([FILE]);
 
     expect(cachedImages.has(FILE)).toBe(false);
-    expect(clearedFiles()).toEqual(expect.arrayContaining([FILE, other]));
+    expect(clearedFiles()).toContain(FILE);
+  });
+
+  it('leave a released image still loading in the cache, to settle and be evicted as usual', async () => {
+    const { releaseSeriesImages } = await import('../cornerstone');
+    pendingImages.add(FILE);
+
+    releaseSeriesImages([FILE]);
+
+    expect(pendingImages.has(FILE)).toBe(true);
+    expect(clearedFiles()).not.toContain(FILE);
   });
 
   it('are freed when a load finishes after its image was released', () => {
