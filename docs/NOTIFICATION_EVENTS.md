@@ -195,7 +195,7 @@ title, message = registry.get_template("event_type", data)
 | `two_factor_failures` | security | The correct password was followed by enough wrong codes to lock the code step |
 | `mcp_token_created` | security | An MCP token was created for the user (`token_name`, `expires_at`) |
 | `mcp_access_revoked_by_admin` | security | An admin disallowed AI access (MCP) for the user (`disallowed`) or revoked their tokens (`tokens_revoked`) |
-| `mcp_access_reset` | security | The server revoked every MCP token and reset MCP access (`reason`: `feature_disabled` at startup, or `restore`) |
+| `mcp_access_reset` | security | All MCP Tokens Revoked: the server revoked every MCP token (`reason`: `feature_disabled` at startup, or `restore`). No other MCP setting is reset; after a restore they are as they were in the backup |
 | `medication_reminder_due` | medical | A scheduled medication reminder time has arrived (fired by the per-minute `MedicationReminderSchedulerService`; idempotent via `NotificationHistory` dedup) |
 | `visit_reminder_due` | medical | A reminder for an upcoming visit is due (fired by the per-minute `VisitReminderSchedulerService`; dedup on `encounter_id` + `scheduled_fire_local`) |
 

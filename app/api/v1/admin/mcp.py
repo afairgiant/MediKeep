@@ -16,9 +16,13 @@ from app.core.config import MAX_MCP_TOKEN_DAYS, settings
 from app.core.events import publish_from_thread
 from app.core.logging.config import get_logger
 from app.core.logging.helpers import log_endpoint_error, log_security_event
-from app.events.security_events import McpAccessRevokedByAdminEvent
+from app.events.security_events import (
+    McpAccessResetEvent,
+    McpAccessRevokedByAdminEvent,
+)
 from app.mcp.dependencies import require_mcp_feature
 from app.mcp.instance import set_instance_enabled, set_token_max_days
+from app.mcp.lifecycle import apply_pending_kill_switch
 from app.mcp.revocation import utcnow
 from app.models.activity_log import ActionType
 from app.models.mcp import McpToken, McpUserAccess
@@ -37,7 +41,7 @@ from app.schemas.mcp import (
 )
 from app.services import mcp_access_service, mcp_token_service
 from app.services.auth_session import record_account_change
-from app.services.mcp_access_service import BulkResult
+from app.services.mcp_access_service import BulkResult, Notice
 from app.services.mcp_token_service import active_token_condition
 
 logger = get_logger(__name__, "security")
@@ -108,8 +112,15 @@ def set_mcp_instance(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> McpAdminStatus:
-    """Turn MCP on or off for the whole instance. Takes effect immediately."""
+    """Turn MCP on or off for the whole instance. Takes effect immediately.
+
+    Turning it on first applies a kill switch that a failed startup left pending, so
+    tokens it should have revoked cannot come back.
+    """
+    revoked_for: tuple[int, ...] = ()
     try:
+        if update.enabled:
+            revoked_for = apply_pending_kill_switch(db)
         set_instance_enabled(db, update.enabled)
     except Exception as exc:
         log_endpoint_error(
@@ -133,6 +144,10 @@ def set_mcp_instance(
         username=current_user.username,
         enabled=update.enabled,
     )
+    for user_id in revoked_for:
+        publish_from_thread(
+            McpAccessResetEvent(user_id=user_id, reason=Notice.FEATURE_DISABLED)
+        )
     return _admin_status()
 
 

@@ -226,8 +226,8 @@
       "name": "New Device Login"
     },
     "mcp_access_reset": {
-      "description": "When the server revokes your MCP tokens and resets your MCP access",
-      "name": "AI Access Reset (MCP)"
+      "description": "When the server revokes all MCP tokens: MCP was turned off on the server, or a backup was restored",
+      "name": "All MCP Tokens Revoked"
     },
     "mcp_access_revoked_by_admin": {
       "description": "When an administrator turns off your MCP access or revokes your MCP tokens",

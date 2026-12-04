@@ -8,8 +8,9 @@ from app.crud.system_setting import system_setting
 from app.mcp.instance import (
     INSTANCE_SETTING_KEY,
     TOKEN_MAX_DAYS_SETTING_KEY,
-    sync_instance_state_at_startup,
+    load_instance_state,
 )
+from app.mcp.lifecycle import KILL_SWITCH_PENDING_KEY
 from app.models.activity_log import ActivityLog
 from app.models.mcp import McpToken, McpUserAccess
 from app.models.models import Patient
@@ -88,6 +89,39 @@ class TestInstanceSwitch:
         assert [name for name, _ in events] == ["mcp_instance_toggled"] * 2
         assert [kw["enabled"] for _, kw in events] == [True, False]
 
+    def test_turning_on_first_applies_a_pending_kill_switch(
+        self, admin_client, db_session, holder, admin_events, monkeypatch
+    ):
+        # A startup with the flag off could not finish revoking; the flag is on again
+        user, _ = holder
+        monkeypatch.setattr(settings, "MCP_INSTANCE_ENABLED", False)
+        system_setting.set_setting(db_session, KILL_SWITCH_PENDING_KEY, "true")
+
+        assert admin_client.put(INSTANCE_URL, json={"enabled": True}).status_code == 200
+
+        assert _token_reasons(db_session, user) == ["feature_disabled"]
+        assert system_setting.get_setting(db_session, KILL_SWITCH_PENDING_KEY) is None
+        assert settings.MCP_INSTANCE_ENABLED is True
+        assert [(e.user_id, e.reason) for e in admin_events] == [
+            (user.id, "feature_disabled")
+        ]
+
+    def test_turning_on_stays_off_if_the_pending_kill_switch_fails(
+        self, admin_client, db_session, holder, monkeypatch
+    ):
+        def broken(_db):
+            raise RuntimeError("database went away")
+
+        monkeypatch.setattr(settings, "MCP_INSTANCE_ENABLED", False)
+        monkeypatch.setattr(admin_mcp, "apply_pending_kill_switch", broken)
+        system_setting.set_setting(db_session, KILL_SWITCH_PENDING_KEY, "true")
+
+        assert admin_client.put(INSTANCE_URL, json={"enabled": True}).status_code == 500
+
+        assert settings.MCP_INSTANCE_ENABLED is False
+        assert system_setting.get_setting(db_session, INSTANCE_SETTING_KEY) != "true"
+        assert system_setting.get_setting(db_session, KILL_SWITCH_PENDING_KEY) == "true"
+
     @pytest.mark.parametrize(
         "body",
         [{"enabled": "true"}, {"enabled": 1}, {}, {"enabled": True, "extra": 1}, []],
@@ -123,7 +157,9 @@ class TestStartupSync:
     @pytest.mark.parametrize(
         "flag, stored, expected_setting, expected_stored",
         [
-            (False, "true", False, "false"),  # flag off: fail closed, overwrite
+            # Flag off: off in this process, the stored value untouched (the kill
+            # switch turns it off at startup, and a restore keeps the backup's)
+            (False, "true", False, "true"),
             (False, "false", False, "false"),
             (False, None, False, None),  # nothing stored: nothing written
             (True, "true", True, "true"),
@@ -140,7 +176,7 @@ class TestStartupSync:
         if stored is not None:
             system_setting.set_setting(db_session, INSTANCE_SETTING_KEY, stored)
 
-        sync_instance_state_at_startup(db_session)
+        load_instance_state(db_session)
 
         assert settings.MCP_INSTANCE_ENABLED is expected_setting
         assert (
@@ -553,5 +589,5 @@ class TestTokenLifetime:
     def test_startup_loads_the_stored_limit(self, db_session, stored, expected):
         if stored is not None:
             system_setting.set_setting(db_session, TOKEN_MAX_DAYS_SETTING_KEY, stored)
-        sync_instance_state_at_startup(db_session)
+        load_instance_state(db_session)
         assert settings.MCP_TOKEN_MAX_DAYS == expected

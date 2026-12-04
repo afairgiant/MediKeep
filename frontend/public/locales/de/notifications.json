@@ -226,8 +226,8 @@
       "name": "Anmeldung von neuem Gerät"
     },
     "mcp_access_reset": {
-      "description": "Wenn der Server Ihre MCP-Token widerruft und Ihren MCP-Zugriff zurücksetzt",
-      "name": "KI-Zugriff zurückgesetzt (MCP)"
+      "description": "Wenn der Server alle MCP-Token widerruft: MCP wurde auf dem Server deaktiviert oder eine Sicherung wiederhergestellt",
+      "name": "Alle MCP-Token widerrufen"
     },
     "mcp_access_revoked_by_admin": {
       "description": "Wenn ein Administrator Ihren MCP-Zugriff deaktiviert oder Ihre MCP-Token widerruft",

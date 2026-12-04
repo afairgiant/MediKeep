@@ -356,8 +356,8 @@
     "notice": {
       "admin_disallowed": "Administrator wyłączył dostęp AI (MCP) dla Twojego konta w dniu {{date}}. Twoje tokeny MCP zostały unieważnione.",
       "admin_revoked": "Administrator unieważnił co najmniej jeden z Twoich tokenów MCP w dniu {{date}}.",
-      "feature_disabled": "Dostęp AI (MCP) wyłączono na tym serwerze w dniu {{date}}, więc Twoje tokeny MCP unieważniono, a dostęp zresetowano.",
-      "restore": "Ten serwer przywrócono z kopii zapasowej w dniu {{date}}, więc Twoje tokeny unieważniono, a dostęp zresetowano."
+      "feature_disabled": "Dostęp AI (MCP) wyłączono na tym serwerze w dniu {{date}}, więc Twoje tokeny MCP unieważniono.",
+      "restore": "Ten serwer przywrócono z kopii zapasowej w dniu {{date}}, więc Twoje tokeny MCP unieważniono."
     },
     "matrix": {
       "title": "Do czego mają dostęp agenci",

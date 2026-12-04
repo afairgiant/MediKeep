@@ -226,8 +226,8 @@
       "name": "新设备登录"
     },
     "mcp_access_reset": {
-      "description": "当服务器撤销您的 MCP 令牌并重置您的 MCP 访问时",
-      "name": "AI 访问已重置 (MCP)"
+      "description": "当服务器撤销所有 MCP 令牌时：服务器关闭了 MCP，或恢复了备份",
+      "name": "所有 MCP 令牌已撤销"
     },
     "mcp_access_revoked_by_admin": {
       "description": "当管理员关闭您的 MCP 访问或撤销您的 MCP 令牌时",

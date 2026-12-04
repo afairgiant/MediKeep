@@ -302,15 +302,15 @@ def mcp_access_revoked_by_admin_template(data: Dict) -> Tuple[str, str]:
 
 
 def mcp_access_reset_template(data: Dict) -> Tuple[str, str]:
-    """The server reset MCP access; data carries reason and occurred_at."""
+    """The server revoked every MCP token; data carries reason and occurred_at."""
     if data.get("reason") == "restore":
         cause = "This MediKeep server was restored from a backup."
     else:
         cause = "AI access (MCP) was turned off on this MediKeep server."
     return (
-        "AI Access Reset (MCP)",
-        f"{cause} Your MCP tokens were revoked and your AI access (MCP) settings were "
-        f"reset, so AI agents can no longer use your records.\n\n"
+        "All MCP Tokens Revoked",
+        f"{cause} Your MCP tokens were revoked, so AI agents using them can no longer "
+        "use your records.\n\n"
         f"Time: {_event_time(data)}",
     )
 

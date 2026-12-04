@@ -226,8 +226,8 @@
       "name": "Inicio de sesión desde nuevo dispositivo"
     },
     "mcp_access_reset": {
-      "description": "Cuando el servidor revoca sus tokens MCP y restablece su acceso MCP",
-      "name": "Acceso de IA restablecido (MCP)"
+      "description": "Cuando el servidor revoca todos los tokens MCP: se desactivó MCP en el servidor o se restauró una copia de seguridad",
+      "name": "Todos los tokens MCP revocados"
     },
     "mcp_access_revoked_by_admin": {
       "description": "Cuando un administrador desactiva su acceso MCP o revoca sus tokens MCP",

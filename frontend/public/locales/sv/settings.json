@@ -350,8 +350,8 @@
     "notice": {
       "admin_disallowed": "En administratör stängde av AI-åtkomst (MCP) för ditt konto {{date}}. Dina MCP-tokens återkallades.",
       "admin_revoked": "En administratör återkallade en eller flera av dina MCP-tokens {{date}}.",
-      "feature_disabled": "AI-åtkomst (MCP) stängdes av på servern {{date}}, så dina MCP-tokens återkallades och din åtkomst återställdes.",
-      "restore": "Servern återställdes från en säkerhetskopia {{date}}, så dina tokens återkallades och din åtkomst återställdes."
+      "feature_disabled": "AI-åtkomst (MCP) stängdes av på servern {{date}}, så dina MCP-tokens återkallades.",
+      "restore": "Servern återställdes från en säkerhetskopia {{date}}, så dina MCP-tokens återkallades."
     },
     "matrix": {
       "title": "Vad agenter får komma åt",

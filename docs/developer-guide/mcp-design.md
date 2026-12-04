@@ -127,14 +127,15 @@ Deactivated, password-reset and two-factor-reset accounts are refused by the tok
 
 The revocation primitives live in `app/mcp/revocation.py`, which imports nothing but models, so `CRUDUser` can use them without an import cycle.
 
-### Resetting all access
+### Revoking every token: the kill switch and restores
 
-`app/mcp/lifecycle.py` revokes every token, turns the instance switch off and puts every user's access back to the defaults (not allowed, off, all-None matrix). It runs:
+`app/mcp/lifecycle.py` revokes every token in two cases. Users' MCP settings (the admin's allow, their own switch and matrix) are never cleared.
 
-- **at startup with `FEATURE_MCP_ENABLED` off** (`sync_at_startup`). The flag is read only at startup, so a restart is the only point where it can go from on to off. It is idempotent: a second run changes nothing, and a token already revoked keeps its original reason.
-- **after a database or full restore**, whatever the flag (`RestoreService._reset_mcp_access`). A restored database could otherwise bring back revoked tokens or a switched-on instance. The running process is switched off first. If the reset fails (a dump made before the MCP tables existed, say), MCP stays off and the restore still succeeds. The restore CLI (`app/scripts/restore_cli.py`) runs in its own process, so the running server keeps its loaded instance switch and token lifetime until it restarts; the CLI says to restart. The CLI registers no notification handlers, so it sends no `mcp_access_reset` notification; users see the restore notice in Settings.
+- **The kill switch: a startup with `FEATURE_MCP_ENABLED` off** (`sync_at_startup`). The flag is read only at startup, so a restart is the only point where it can go from on to off. Every token is revoked (`feature_disabled`) and the instance switch is turned off; everything else is kept, so with the flag back on an admin turns the instance on and users create new tokens. It is idempotent: a second run changes nothing, and a token already revoked keeps its original reason.
+  - **It cannot be lost.** The startup first commits a marker (`mcp_kill_switch_pending` in system settings), then revokes the tokens and turns the instance off, clearing the marker in that same commit. If that fails, startup carries on with MCP off in memory, and the marker stays. The next startup applies it whatever the flag, and so does an administrator turning the instance on (`PUT /admin/mcp/instance`), which fails rather than turn MCP on if it cannot. So a failed kill switch cannot leave tokens that work again later. The one gap: if the database cannot be written at all during that startup, there is nothing to record.
+- **After a database or full restore**, whatever the flag (`RestoreService._revoke_mcp_tokens`). Every token is revoked (`restore`), because a restored token may have been revoked or may have expired after the backup was made (user decision, 2026-12-04). Every other MCP setting, the admin's (instance switch, token lifetime, per-user allow) and each user's (switch, matrix), is restored data like any other, which keeps the restore consistent. The running process is switched off first and loads the restored switch and lifetime once the tokens are revoked, as at startup, so the feature flag still applies in memory. Nothing is written: with the flag off, the stored switch stays as it was in the backup, and the next startup's kill switch turns it off. A restored kill-switch marker is cleared, since the tokens it would revoke are already revoked. If revoking fails (a dump made before the MCP tables existed, say), MCP stays off in that process and the restore still succeeds. The restore CLI (`app/scripts/restore_cli.py`) runs in its own process, so the running server keeps its loaded instance switch and token lifetime until it restarts; the CLI says to restart. The CLI registers no notification handlers, so it sends no `mcp_access_reset` notification; users see the restore notice in Settings.
 
-Users who had MCP on or held an active token get one `mcp_access_reset` notification, published in the background once the reset has committed. Notifications reach only users who enabled that event for a channel; preferences default to off.
+Users who held an active token get the matching Settings notice and one `mcp_access_reset` notification, published in the background once the revocation has committed. Notifications reach only users who enabled that event for a channel; preferences default to off.
 
 ## User interface
 
@@ -280,7 +281,7 @@ With protocol 2026-07-28 each request carries the client's info, and `last_clien
 | --- | --- |
 | `mcp_token_created` | A token is created |
 | `mcp_access_revoked_by_admin` | An admin disallows the user or revokes their tokens |
-| `mcp_access_reset` | The flag-off startup or a restore reset all access |
+| `mcp_access_reset` | The kill switch (flag-off startup) or a restore revoked every token; no setting is reset |
 
 ## Retention
 
@@ -349,7 +350,7 @@ Tool arguments and results carry health data, so they are never logged.
 | `frontend/src/pages/admin/AuditLog.jsx` | The Audit Log page: the **Who acted** filter, filters from the address |
 | `frontend/src/components/shared/AgentLabel.tsx` | The "via MCP: token (client)" line, in the Audit Log and both Dashboard lists |
 | `app/mcp/revocation.py` | Revoking tokens, without other application imports |
-| `app/mcp/lifecycle.py` | Resetting all access at startup (flag off) and after a restore |
+| `app/mcp/lifecycle.py` | Revoking every token: the kill switch (flag off at startup) and after a restore |
 | `app/mcp/db.py` | Database sessions for the gateway and tools (swapped in tests) |
 | `app/mcp/instance.py` | Instance switch storage and startup sync |
 | `app/mcp/dependencies.py` | `require_mcp_feature` for MCP REST routes |

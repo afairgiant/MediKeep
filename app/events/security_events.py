@@ -64,7 +64,7 @@ class McpAccessRevokedByAdminEvent(DomainEvent):
 
 @dataclass(frozen=True)
 class McpAccessResetEvent(DomainEvent):
-    """The server revoked every MCP token of user_id and reset their MCP access.
+    """The server revoked every MCP token, including user_id's; their settings are kept.
 
     reason is "feature_disabled" (MCP turned off for this server) or "restore".
     """

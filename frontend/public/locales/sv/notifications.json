@@ -226,8 +226,8 @@
       "name": "Inloggning från ny enhet"
     },
     "mcp_access_reset": {
-      "description": "När servern återkallar dina MCP-tokens och återställer din MCP-åtkomst",
-      "name": "AI-åtkomst återställd (MCP)"
+      "description": "När servern återkallar alla MCP-tokens: MCP stängdes av på servern eller en säkerhetskopia återställdes",
+      "name": "Alla MCP-tokens återkallade"
     },
     "mcp_access_revoked_by_admin": {
       "description": "När en administratör stänger av din MCP-åtkomst eller återkallar dina MCP-tokens",

@@ -226,8 +226,8 @@
       "name": "Connexion depuis un nouvel appareil"
     },
     "mcp_access_reset": {
-      "description": "Lorsque le serveur révoque vos jetons MCP et réinitialise votre accès MCP",
-      "name": "Accès IA réinitialisé (MCP)"
+      "description": "Lorsque le serveur révoque tous les jetons MCP : MCP a été désactivé sur le serveur ou une sauvegarde a été restaurée",
+      "name": "Tous les jetons MCP révoqués"
     },
     "mcp_access_revoked_by_admin": {
       "description": "Lorsqu'un administrateur désactive votre accès MCP ou révoque vos jetons MCP",

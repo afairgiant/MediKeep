@@ -137,7 +137,7 @@ Server operators, see [environment variables](../developer-guide/04-deployment.m
 
 - **One agent:** **Revoke** its token under Access tokens.
 - **Everything, now:** turn off **Let AI agents use my records**.
-- Tokens are also revoked when you **sign out other devices**, when you change your password (unless you untick **Also revoke MCP tokens**), when an administrator disables your account, resets your password or two-factor, disallows MCP or revokes your tokens, when a token's only patient is deleted, and when the server is restored from a backup.
+- Tokens are also revoked when you **sign out other devices**, when you change your password (unless you untick **Also revoke MCP tokens**), when an administrator disables your account, resets your password or two-factor, disallows MCP or revokes your tokens, when a token's only patient is deleted or moved to another account, when the server operator turns AI access off, and when the server is restored from a backup. When the operator turns AI access off, your other AI access (MCP) settings are kept, so afterwards you need only new tokens.
 
 Settings > AI access (MCP) shows a notice when something other than you took access away.
 

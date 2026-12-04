@@ -350,8 +350,8 @@
     "notice": {
       "admin_disallowed": "Ein Administrator hat den KI-Zugriff (MCP) für Ihr Konto am {{date}} deaktiviert. Ihre MCP-Token wurden widerrufen.",
       "admin_revoked": "Ein Administrator hat am {{date}} eines oder mehrere Ihrer MCP-Token widerrufen.",
-      "feature_disabled": "KI-Zugriff (MCP) wurde am {{date}} auf diesem Server deaktiviert; Ihre MCP-Token wurden widerrufen und Ihr Zugriff zurückgesetzt.",
-      "restore": "Dieser Server wurde am {{date}} aus einer Sicherung wiederhergestellt; Ihre Token wurden widerrufen und Ihr Zugriff zurückgesetzt."
+      "feature_disabled": "KI-Zugriff (MCP) wurde am {{date}} auf diesem Server deaktiviert; Ihre MCP-Token wurden widerrufen.",
+      "restore": "Dieser Server wurde am {{date}} aus einer Sicherung wiederhergestellt; Ihre MCP-Token wurden widerrufen."
     },
     "matrix": {
       "title": "Worauf Agenten zugreifen dürfen",

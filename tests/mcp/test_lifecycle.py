@@ -1,4 +1,4 @@
-"""Resetting all MCP access (flag off at startup, after a restore), retention, notifications."""
+"""The kill switch (flag off at startup), tokens after a restore, retention, notifications."""
 
 # pylint: disable=redefined-outer-name,unused-argument
 
@@ -48,10 +48,11 @@ def _access_rows(db_session):
 
 
 class TestStartupWithTheFlagOff:
-    def test_revokes_every_token_and_resets_every_user(
+    def test_revokes_every_token_and_keeps_every_users_settings(
         self, db_session, household, monkeypatch
     ):
-        holder, token, _, idle = household
+        holder, token, _, _ = household
+        before = _access_rows(db_session)
         monkeypatch.setattr(settings, "FEATURE_MCP_ENABLED", False)
         system_setting.set_setting(db_session, INSTANCE_SETTING_KEY, "true")
 
@@ -60,12 +61,14 @@ class TestStartupWithTheFlagOff:
         assert affected == (holder.id,)
         db_session.expire_all()
         assert db_session.get(McpToken, token.id).revoked_reason == "feature_disabled"
+        # Only the token holder is told why; nobody's allow, switch or matrix changes
         assert _access_rows(db_session) == {
-            holder.id: (False, False, {}, "feature_disabled"),
-            idle.id: (False, False, {}, None),
+            **before,
+            holder.id: (*before[holder.id][:3], "feature_disabled"),
         }
         assert settings.MCP_INSTANCE_ENABLED is False
         assert system_setting.get_setting(db_session, INSTANCE_SETTING_KEY) == "false"
+        assert not lifecycle.is_kill_switch_pending(db_session)
 
     def test_an_already_revoked_token_keeps_its_reason_and_a_rerun_changes_nothing(
         self, db_session, household, monkeypatch
@@ -83,11 +86,36 @@ class TestStartupWithTheFlagOff:
         assert db_session.get(McpToken, token.id).revoked_reason == "user_revoked"
         assert _access_rows(db_session) == first
 
-    def test_with_the_flag_on_nothing_is_reset(self, db_session, household):
+    def test_with_the_flag_on_nothing_is_revoked(self, db_session, household):
         holder, token, _, _ = household
         assert lifecycle.sync_at_startup(db_session) == ()
         db_session.expire_all()
         assert db_session.get(McpToken, token.id).revoked_at is None
+
+    def test_a_failed_kill_switch_is_applied_at_the_next_startup_whatever_the_flag(
+        self, db_session, household, monkeypatch
+    ):
+        holder, token, _, _ = household
+        real = lifecycle.revoke_every_token
+
+        def broken(*_args):
+            raise RuntimeError("database went away")
+
+        monkeypatch.setattr(lifecycle, "revoke_every_token", broken)
+        monkeypatch.setattr(settings, "FEATURE_MCP_ENABLED", False)
+        with pytest.raises(RuntimeError):
+            lifecycle.sync_at_startup(db_session)
+        db_session.expire_all()
+        assert db_session.get(McpToken, token.id).revoked_at is None
+        assert lifecycle.is_kill_switch_pending(db_session)
+
+        monkeypatch.setattr(lifecycle, "revoke_every_token", real)
+        monkeypatch.setattr(settings, "FEATURE_MCP_ENABLED", True)
+        assert lifecycle.sync_at_startup(db_session) == (holder.id,)
+        db_session.expire_all()
+        assert db_session.get(McpToken, token.id).revoked_reason == "feature_disabled"
+        assert settings.MCP_INSTANCE_ENABLED is False
+        assert not lifecycle.is_kill_switch_pending(db_session)
 
     def test_affected_users_are_notified_once(self, household, notified):
         holder, _, _, _ = household
@@ -96,7 +124,7 @@ class TestStartupWithTheFlagOff:
             (holder.id, "feature_disabled")
         ]
 
-    def test_turning_the_flag_back_on_starts_from_a_clean_slate(
+    def test_turning_the_flag_back_on_needs_only_new_tokens(
         self, db_session, household, mcp_client, monkeypatch
     ):
         holder, _, secret, _ = household
@@ -105,7 +133,7 @@ class TestStartupWithTheFlagOff:
         monkeypatch.setattr(settings, "FEATURE_MCP_ENABLED", True)
         monkeypatch.setattr(settings, "MCP_INSTANCE_ENABLED", True)
 
-        grant_access(db_session, holder)  # allowed and switched on again
+        # No access granted again: the user's allow, switch and matrix were kept
         old = mcp_client.post(
             "/mcp",
             json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
@@ -128,29 +156,47 @@ class TestStartupWithTheFlagOff:
 
 
 class TestAfterARestore:
-    def test_resets_everything_whatever_the_flag(
-        self, db_session, household, mcp_db_sessions, notified
+    @pytest.mark.parametrize("flag, instance_on", [(True, True), (False, False)])
+    def test_revokes_every_token_and_keeps_the_restored_settings(
+        self,
+        db_session,
+        household,
+        mcp_db_sessions,
+        notified,
+        monkeypatch,
+        flag,
+        instance_on,
     ):
-        holder, token, _, idle = household
+        holder, token, _, _ = household
+        before = _access_rows(db_session)
         system_setting.set_setting(db_session, INSTANCE_SETTING_KEY, "true")
+        system_setting.set_setting(
+            db_session, lifecycle.KILL_SWITCH_PENDING_KEY, "true"
+        )
+        monkeypatch.setattr(settings, "FEATURE_MCP_ENABLED", flag)
 
-        RestoreService._reset_mcp_access()
+        RestoreService._revoke_mcp_tokens()
 
         db_session.expire_all()
         assert db_session.get(McpToken, token.id).revoked_reason == "restore"
-        assert _access_rows(db_session)[idle.id][:3] == (False, False, {})
-        assert settings.MCP_INSTANCE_ENABLED is False
-        assert system_setting.get_setting(db_session, INSTANCE_SETTING_KEY) == "false"
+        assert _access_rows(db_session) == {
+            **before,
+            holder.id: (*before[holder.id][:3], "restore"),
+        }
+        # The backup's switch is kept; the feature flag still applies in this process
+        assert system_setting.get_setting(db_session, INSTANCE_SETTING_KEY) == "true"
+        assert settings.MCP_INSTANCE_ENABLED is instance_on
+        assert not lifecycle.is_kill_switch_pending(db_session)
         assert [(e.user_id, e.reason) for e in notified] == [(holder.id, "restore")]
 
-    def test_a_failed_reset_leaves_mcp_off_without_failing_the_restore(
+    def test_a_failed_revocation_leaves_mcp_off_without_failing_the_restore(
         self, mcp_enabled, monkeypatch, notified
     ):
         def broken(_db):
             raise RuntimeError("no such table: mcp_tokens")
 
-        monkeypatch.setattr("app.services.restore_service.reset_after_restore", broken)
-        RestoreService._reset_mcp_access()
+        monkeypatch.setattr("app.services.restore_service.revoke_after_restore", broken)
+        RestoreService._revoke_mcp_tokens()
         assert settings.MCP_INSTANCE_ENABLED is False
         assert notified == []
 
@@ -161,7 +207,7 @@ class TestRestoredLifetimeLimit:
     ):
         monkeypatch.setattr(settings, "MCP_TOKEN_MAX_DAYS", 9125)
         system_setting.set_setting(db_session, TOKEN_MAX_DAYS_SETTING_KEY, "30")
-        RestoreService._reset_mcp_access()
+        RestoreService._revoke_mcp_tokens()
         assert settings.MCP_TOKEN_MAX_DAYS == 30
 
 

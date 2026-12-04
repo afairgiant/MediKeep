@@ -50,7 +50,7 @@ from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
 from app.core.utils.security import SecurityValidator
 from app.mcp.db import mcp_session
-from app.mcp.lifecycle import notify_reset, reset_after_restore
+from app.mcp.lifecycle import notify_reset, revoke_after_restore
 from app.models.models import BackupRecord
 from app.services.mcp_access_service import Notice
 from app.services.backup_service import (
@@ -897,7 +897,7 @@ class RestoreService:
                 raise ValueError(f"Unsupported backup type: {backup_type}")
 
             if backup_type in ("database", "full"):
-                self._reset_mcp_access()
+                self._revoke_mcp_tokens()
 
             result.update(
                 {
@@ -931,22 +931,22 @@ class RestoreService:
             raise Exception(f"Failed to execute restore: {str(e)}")
 
     @staticmethod
-    def _reset_mcp_access() -> None:
-        """Revoke every MCP token and reset MCP access in the restored database.
+    def _revoke_mcp_tokens() -> None:
+        """Revoke every MCP token in the restored database, and load its MCP settings.
 
         Never raises: the restore itself succeeded. MCP is switched off in this process
-        first, so if the reset fails (a dump older than the MCP tables, say) it stays off.
+        first, so if revoking fails (a dump older than the MCP tables, say) it stays off.
         """
         settings.MCP_INSTANCE_ENABLED = False
         try:
             with mcp_session() as db:
-                affected = reset_after_restore(db)
+                affected = revoke_after_restore(db)
         except Exception as e:
             logger.error(
-                "Could not reset MCP access after the restore; MCP stays off",
+                "Could not revoke MCP tokens after the restore; MCP stays off",
                 extra={
                     LogFields.CATEGORY: "security",
-                    LogFields.EVENT: "mcp_restore_reset_failed",
+                    LogFields.EVENT: "mcp_restore_revoke_failed",
                     LogFields.ERROR: type(e).__name__,
                 },
             )

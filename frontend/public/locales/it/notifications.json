@@ -226,8 +226,8 @@
       "name": "Accesso da nuovo dispositivo"
     },
     "mcp_access_reset": {
-      "description": "Quando il server revoca i tuoi token MCP e reimposta il tuo accesso MCP",
-      "name": "Accesso IA reimpostato (MCP)"
+      "description": "Quando il server revoca tutti i token MCP: MCP è stato disattivato sul server o è stato ripristinato un backup",
+      "name": "Tutti i token MCP revocati"
     },
     "mcp_access_revoked_by_admin": {
       "description": "Quando un amministratore disattiva il tuo accesso MCP o revoca i tuoi token MCP",

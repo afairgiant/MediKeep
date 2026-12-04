@@ -350,8 +350,8 @@
     "notice": {
       "admin_disallowed": "Un amministratore ha disattivato l'accesso IA (MCP) per il tuo account il {{date}}. I tuoi token MCP sono stati revocati.",
       "admin_revoked": "Un amministratore ha revocato uno o più dei tuoi token MCP il {{date}}.",
-      "feature_disabled": "L'accesso IA (MCP) è stato disattivato su questo server il {{date}}: i tuoi token MCP sono stati revocati e l'accesso reimpostato.",
-      "restore": "Questo server è stato ripristinato da un backup il {{date}}: i tuoi token sono stati revocati e l'accesso reimpostato."
+      "feature_disabled": "L'accesso IA (MCP) è stato disattivato su questo server il {{date}}: i tuoi token MCP sono stati revocati.",
+      "restore": "Questo server è stato ripristinato da un backup il {{date}}: i tuoi token MCP sono stati revocati."
     },
     "matrix": {
       "title": "A cosa possono accedere gli agenti",

@@ -192,20 +192,39 @@ def set_allowed(
     return BulkResult(len(ids), tokens_revoked, changed)
 
 
+def _revoke_with_notice(
+    db: Session, user_ids: Optional[Sequence[int]], reason: str, notice: str
+) -> tuple[int, dict[int, int]]:
+    """Revoke the tokens of user_ids (None: everyone's) and tell their holders why.
+
+    The notice goes to each user who held an active token. Does not commit. Returns
+    the number of tokens revoked, and those users with the active tokens each lost.
+    """
+    holder_ids = (
+        user_ids
+        if user_ids is not None
+        else db.scalars(select(McpToken.user_id).distinct()).all()
+    )
+    active = count_active_by_user(db, holder_ids)
+    revoked = revoke_all_for_users(db, user_ids, reason)
+    now = utcnow()
+    for user_id in active:
+        row = _get_or_create(db, user_id)
+        row.notice = notice
+        row.notice_at = now
+    return revoked, active
+
+
 def revoke_tokens(db: Session, user_ids: Optional[Sequence[int]]) -> BulkResult:
     """Revoke the tokens of users (None: every user), leaving their allow state alone.
 
     Raises LookupError, changing nothing, if a user id does not exist.
     """
     ids = _existing_user_ids(db, user_ids)
-    now = utcnow()
-    active = count_active_by_user(db, ids)
     try:
-        revoked = revoke_all_for_users(db, ids, RevokeReason.ADMIN)
-        for user_id in active:
-            row = _get_or_create(db, user_id)
-            row.notice = Notice.ADMIN_REVOKED
-            row.notice_at = now
+        revoked, active = _revoke_with_notice(
+            db, ids, RevokeReason.ADMIN, Notice.ADMIN_REVOKED
+        )
         db.commit()
     except Exception:
         db.rollback()
@@ -234,34 +253,10 @@ def revoke_one_token(db: Session, token: McpToken) -> bool:
     return True
 
 
-def reset_all(db: Session, reason: str, notice: str) -> BulkResult:
-    """Revoke every token and put every user's MCP access back to the defaults.
+def revoke_every_token(db: Session, reason: str, notice: str) -> BulkResult:
+    """Revoke every token, telling each user who held an active one why. Does not commit.
 
-    Used when the feature flag is off at startup and after a backup restore. Returns
-    the users who had MCP on or held an active token, for notifying them.
+    Users' MCP settings are left as they are. For the kill switch and after a restore.
     """
-    now = utcnow()
-    try:
-        all_ids = list(db.scalars(select(McpToken.user_id).distinct()).all())
-        holders = count_active_by_user(db, all_ids)
-        switched_on = set(
-            db.scalars(select(McpUserAccess.user_id).where(McpUserAccess.enabled)).all()
-        )
-        revoked = revoke_all_for_users(db, None, reason)
-        changed = {
-            user_id: holders.get(user_id, 0) for user_id in holders.keys() | switched_on
-        }
-        # Few rows (one per user who ever touched MCP), and JSON cannot be compared in SQL
-        for row in db.query(McpUserAccess).all():
-            if row.allowed or row.enabled or row.scopes:
-                row.allowed = False
-                row.enabled = False
-                row.scopes = {}
-            if row.user_id in changed:
-                row.notice = notice
-                row.notice_at = now
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-    return BulkResult(0, revoked, changed)
+    revoked, active = _revoke_with_notice(db, None, reason, notice)
+    return BulkResult(0, revoked, active)

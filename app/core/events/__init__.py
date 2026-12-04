@@ -156,8 +156,11 @@ def register_all_events() -> None:
 
     registry.register(
         event_type="mcp_access_reset",
-        label="MCP Access Reset",
-        description="When the server revokes your MCP tokens and resets your MCP access",
+        label="All MCP Tokens Revoked",
+        description=(
+            "When the server revokes all MCP tokens: MCP was turned off on the "
+            "server, or a backup was restored"
+        ),
         category="security",
         template_fn=mcp_access_reset_template,
         is_implemented=True,

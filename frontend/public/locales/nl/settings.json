@@ -350,8 +350,8 @@
     "notice": {
       "admin_disallowed": "Een beheerder heeft AI-toegang (MCP) voor uw account uitgeschakeld op {{date}}. Uw MCP-tokens zijn ingetrokken.",
       "admin_revoked": "Een beheerder heeft op {{date}} een of meer van uw MCP-tokens ingetrokken.",
-      "feature_disabled": "AI-toegang (MCP) is op {{date}} uitgeschakeld op deze server; uw MCP-tokens zijn ingetrokken en uw toegang is gereset.",
-      "restore": "Deze server is op {{date}} hersteld vanuit een back-up; uw tokens zijn ingetrokken en uw toegang is gereset."
+      "feature_disabled": "AI-toegang (MCP) is op {{date}} uitgeschakeld op deze server; uw MCP-tokens zijn ingetrokken.",
+      "restore": "Deze server is op {{date}} hersteld vanuit een back-up; uw MCP-tokens zijn ingetrokken."
     },
     "matrix": {
       "title": "Waar agents bij kunnen",

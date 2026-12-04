@@ -350,8 +350,8 @@
     "notice": {
       "admin_disallowed": "Un administrateur a désactivé l'accès IA (MCP) pour votre compte le {{date}}. Vos jetons MCP ont été révoqués.",
       "admin_revoked": "Un administrateur a révoqué un ou plusieurs de vos jetons MCP le {{date}}.",
-      "feature_disabled": "L'accès IA (MCP) a été désactivé sur ce serveur le {{date}} : vos jetons MCP ont été révoqués et votre accès réinitialisé.",
-      "restore": "Ce serveur a été restauré à partir d'une sauvegarde le {{date}} : vos jetons ont été révoqués et votre accès réinitialisé."
+      "feature_disabled": "L'accès IA (MCP) a été désactivé sur ce serveur le {{date}} : vos jetons MCP ont été révoqués.",
+      "restore": "Ce serveur a été restauré à partir d'une sauvegarde le {{date}} : vos jetons MCP ont été révoqués."
     },
     "matrix": {
       "title": "Ce à quoi les agents peuvent accéder",

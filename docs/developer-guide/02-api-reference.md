@@ -7472,8 +7472,11 @@ user's access is recorded in the activity log with the admin as the actor.
 - **Body**: `{"enabled": true}`. A strict boolean; any other field is rejected.
 - **Purpose**: Turns MCP on or off for the whole instance, immediately and without a restart.
   Off pauses MCP: `/mcp` answers 404. Logged as the security event `mcp_instance_toggled`.
+  Turning it on first finishes a kill switch that a startup with `FEATURE_MCP_ENABLED` off
+  could not complete: every token is revoked (`feature_disabled`) and their holders notified.
 - **Success Response** (200): the new status, as for `GET /admin/mcp`.
-- **Errors**: `422` for an invalid body, `500` if it could not be saved.
+- **Errors**: `422` for an invalid body, `500` if it could not be saved, or if a pending kill
+  switch could not be completed (MCP then stays off).
 
 #### List Users' MCP Access
 

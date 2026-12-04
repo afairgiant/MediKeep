@@ -8,12 +8,8 @@ through /api/v1/admin/mcp, which answers 404 while the feature flag is off.
 from sqlalchemy.orm import Session
 
 from app.core.config import DEFAULT_MCP_TOKEN_MAX_DAYS, MAX_MCP_TOKEN_DAYS, settings
-from app.core.logging.config import get_logger
-from app.core.logging.constants import LogFields
 from app.crud.system_setting import system_setting
 from app.mcp.revocation import make_expiry_final
-
-logger = get_logger(__name__, "security")
 
 INSTANCE_SETTING_KEY = "mcp_enabled"
 TOKEN_MAX_DAYS_SETTING_KEY = "mcp_token_max_days"
@@ -54,27 +50,14 @@ def load_token_max_days(db: Session) -> None:
     settings.MCP_TOKEN_MAX_DAYS = days
 
 
-def sync_instance_state_at_startup(db: Session) -> None:
-    """Load the stored settings, turning the switch off when the feature flag is off.
+def load_instance_state(db: Session) -> None:
+    """Load the stored switch and lifetime into this process, at startup and after a restore.
 
-    Fails closed: with the flag off, a stored "on" is overwritten, so turning the
-    flag back on later starts from a clean slate.
+    Reads only: with the feature flag off MCP stays off in memory, whatever is stored.
+    Turning the stored switch off is the kill switch's job (app.mcp.lifecycle), so a
+    restore keeps the switch as it was in the backup.
     """
     load_token_max_days(db)
     stored = system_setting.get_setting(db, INSTANCE_SETTING_KEY)
     stored_on = stored is not None and stored.strip().lower() == "true"
-
-    if not settings.FEATURE_MCP_ENABLED:
-        settings.MCP_INSTANCE_ENABLED = False
-        if stored_on:
-            system_setting.set_setting(db, INSTANCE_SETTING_KEY, "false")
-            logger.warning(
-                "MCP feature flag is off: instance switch turned off",
-                extra={
-                    LogFields.CATEGORY: "security",
-                    LogFields.EVENT: "mcp_feature_disabled_reset",
-                },
-            )
-        return
-
-    settings.MCP_INSTANCE_ENABLED = stored_on
+    settings.MCP_INSTANCE_ENABLED = settings.FEATURE_MCP_ENABLED and stored_on

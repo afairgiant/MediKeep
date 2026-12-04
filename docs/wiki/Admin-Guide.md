@@ -118,6 +118,11 @@ AI access lets a user's AI agents work with their medical records through the Mo
 
 A user's records are reachable only when all of these hold: AI access is on for the server, an administrator has allowed the account, the user has switched it on, and the user's token permits it. You control the first two.
 
+Two things revoke every token on the server without clearing any other AI access setting:
+
+- **Restarting with `FEATURE_MCP_ENABLED=false`**, which also turns AI access off for the server. After restarting with the flag on, turn it back on at **Admin > AI access (MCP)**; users need only new tokens.
+- **Restoring a database or full backup.** The other AI access settings, yours and your users', come back as they were in the backup. After a restore from the command line, restart MediKeep.
+
 ### The AI access (MCP) page
 
 **Admin > AI access (MCP)** (under **Tools** in the sidebar) has:

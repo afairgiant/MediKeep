@@ -226,8 +226,8 @@
       "name": "Login de Novo Dispositivo"
     },
     "mcp_access_reset": {
-      "description": "Quando o servidor revoga os seus tokens MCP e redefine o seu acesso MCP",
-      "name": "Acesso de IA redefinido (MCP)"
+      "description": "Quando o servidor revoga todos os tokens MCP: o MCP foi desligado no servidor ou foi restaurada uma cópia de segurança",
+      "name": "Todos os tokens MCP revogados"
     },
     "mcp_access_revoked_by_admin": {
       "description": "Quando um administrador desativa o seu acesso MCP ou revoga os seus tokens MCP",

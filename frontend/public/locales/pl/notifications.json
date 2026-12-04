@@ -226,8 +226,8 @@
       "name": "Logowanie z nowego urządzenia"
     },
     "mcp_access_reset": {
-      "description": "Gdy serwer unieważni Twoje tokeny MCP i zresetuje Twój dostęp MCP",
-      "name": "Zresetowano dostęp AI (MCP)"
+      "description": "Gdy serwer unieważni wszystkie tokeny MCP: MCP wyłączono na serwerze lub przywrócono kopię zapasową",
+      "name": "Unieważniono wszystkie tokeny MCP"
     },
     "mcp_access_revoked_by_admin": {
       "description": "Gdy administrator wyłączy Twój dostęp MCP lub unieważni Twoje tokeny MCP",

@@ -350,8 +350,8 @@
     "notice": {
       "admin_disallowed": "An administrator turned off AI access (MCP) for your account on {{date}}. Your MCP tokens were revoked.",
       "admin_revoked": "An administrator revoked one or more of your MCP tokens on {{date}}.",
-      "feature_disabled": "AI access (MCP) was turned off on this server on {{date}}, so your MCP tokens were revoked and your access was reset.",
-      "restore": "This server was restored from a backup on {{date}}, so your tokens were revoked and your access was reset."
+      "feature_disabled": "AI access (MCP) was turned off on this server on {{date}}, so your MCP tokens were revoked.",
+      "restore": "This server was restored from a backup on {{date}}, so your MCP tokens were revoked."
     },
     "matrix": {
       "title": "What agents can access",

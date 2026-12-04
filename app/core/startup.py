@@ -329,8 +329,9 @@ async def startup_event():
         if db is not None:
             mcp_reset_user_ids = sync_at_startup(db)
     except Exception as e:
-        # Non-fatal, and closed: MCP_INSTANCE_ENABLED keeps its default of off
-        logger.warning(f"Could not load the MCP instance switch: {e}")
+        # Non-fatal, and closed: MCP_INSTANCE_ENABLED keeps its default of off, and a
+        # pending kill switch is applied before an administrator can turn MCP on
+        logger.warning(f"Could not apply the MCP kill switch or load its settings: {e}")
     try:
         _emit_auth_mode_warnings(db)
         _log_effective_auth_mode()

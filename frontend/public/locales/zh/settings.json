@@ -350,8 +350,8 @@
     "notice": {
       "admin_disallowed": "管理员于 {{date}} 关闭了您账户的 AI 访问 (MCP)。您的 MCP 令牌已被撤销。",
       "admin_revoked": "管理员于 {{date}} 撤销了您的一个或多个 MCP 令牌。",
-      "feature_disabled": "此服务器于 {{date}} 关闭了 AI 访问 (MCP)，因此您的 MCP 令牌已撤销，访问权限已重置。",
-      "restore": "此服务器于 {{date}} 从备份恢复，因此您的令牌已撤销，访问权限已重置。"
+      "feature_disabled": "此服务器于 {{date}} 关闭了 AI 访问 (MCP)，因此您的 MCP 令牌已撤销。",
+      "restore": "此服务器于 {{date}} 从备份恢复，因此您的 MCP 令牌已撤销。"
     },
     "matrix": {
       "title": "代理可以访问的内容",
