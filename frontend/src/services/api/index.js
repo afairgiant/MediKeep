@@ -2445,6 +2445,13 @@ class ApiService {
     return this.get(`/imaging-studies/${studyId}/series`, { signal });
   }
 
+  getImagingInstanceTags(studyId, instanceId, signal) {
+    return this.get(
+      `/imaging-studies/${studyId}/instances/${instanceId}/tags`,
+      { signal }
+    );
+  }
+
   /**
    * URL of one image's DICOM bytes, on whichever API base last answered a request.
    * The request must carry the session cookie.

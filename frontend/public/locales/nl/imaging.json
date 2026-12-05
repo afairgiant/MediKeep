@@ -73,7 +73,20 @@
       "length": "Lengte meten",
       "angle": "Hoek meten",
       "rectangle": "Oppervlakte meten",
-      "clearMeasurements": "Metingen wissen"
+      "clearMeasurements": "Metingen wissen",
+      "tags": "DICOM-tags"
+    },
+    "tagPanel": {
+      "search": "Tags zoeken",
+      "loading": "Tags laden...",
+      "loadError": "De tags konden niet worden geladen.",
+      "noMatches": "Geen tags komen overeen met uw zoekopdracht.",
+      "truncated": "Deze afbeelding heeft meer tags dan er getoond kunnen worden, dus sommige zijn weggelaten.",
+      "binary": "Binaire gegevens, {{size}}",
+      "itemCount": "Elementen: {{count}}",
+      "item": "Element {{number}}",
+      "privateTag": "Privétag",
+      "unknownTag": "Onbekende tag"
     }
   },
   "form": {

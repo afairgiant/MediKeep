@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import aiofiles
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
@@ -33,6 +33,7 @@ from app.core.http.error_handling import (
     handle_database_errors,
 )
 from app.core.logging.config import get_logger
+from app.core.logging.constants import LogFields
 from app.core.logging.helpers import log_data_access, log_endpoint_access
 from app.core.utils.rate_limit import SlidingWindowRateLimiter
 from app.core.utils.stored_files import resolve_stored_file
@@ -43,6 +44,7 @@ from app.models.models import User
 from app.schemas.imaging_study import (
     ImagingImportJobResponse,
     ImagingImportSummary,
+    ImagingInstanceTagsResponse,
     ImagingSeriesResponse,
     ImagingStudyMove,
     ImagingStudyResponse,
@@ -58,6 +60,7 @@ from app.services.imaging_import_service import (
     validate_upload,
 )
 from app.services.imaging_storage import create_import_staging_dir
+from app.services.imaging_tags import read_dicom_tags
 
 router = APIRouter()
 
@@ -72,17 +75,17 @@ _import_limiter = SlidingWindowRateLimiter(max_requests=10, window_seconds=3600)
 # The viewer fetches every image of a study, so image reads are logged once per window
 FILE_ACCESS_LOG_WINDOW_SECONDS = 15 * 60
 _FILE_ACCESS_LOG_MAX_ENTRIES = 10_000
-_file_access_logged_at: Dict[Tuple[int, int], float] = {}
+_file_access_logged_at: Dict[Tuple[int, int, str], float] = {}
 _file_access_log_lock = threading.Lock()
 
 
-def _should_log_file_access(user_id: int, study_id: int) -> bool:
-    """True for the first image read of a study by a user within the window.
+def _should_log_file_access(user_id: int, study_id: int, model: str) -> bool:
+    """True for the first read of a study's images, as model, by a user within the window.
 
     Per process: with several workers each logs its own first read.
     """
     now = time.monotonic()
-    key = (user_id, study_id)
+    key = (user_id, study_id, model)
     # Sync endpoints run on threadpool threads; pruning must not race inserts
     with _file_access_log_lock:
         last = _file_access_logged_at.get(key)
@@ -393,6 +396,42 @@ def read_imaging_study_series(
         return series
 
 
+def _read_instance_path(
+    db: Session,
+    request: Request,
+    current_user: User,
+    study_id: int,
+    instance_id: int,
+    model: str,
+) -> Path:
+    """The stored file of an image the user can view, access-logged once per window as model."""
+    row = imaging_study.get_instance_with_patient(
+        db, study_id=study_id, instance_id=instance_id
+    )
+    handle_not_found(row, "ImagingInstance", request)
+    instance, patient_id = row
+    deps.verify_patient_record_access(
+        record_patient_id=patient_id,
+        current_user_patient_id=None,
+        record_type="imaging study",
+        db=db,
+        current_user=current_user,
+    )
+    path = resolve_stored_file(instance)
+    handle_not_found(path, "ImagingInstance", request)
+    if _should_log_file_access(current_user.id, study_id, model):
+        log_data_access(
+            logger,
+            request,
+            current_user.id,
+            "read",
+            model,
+            record_id=study_id,
+            patient_id=patient_id,
+        )
+    return path
+
+
 @router.get("/{study_id}/instances/{instance_id}/file")
 def read_imaging_instance_file(
     *,
@@ -404,30 +443,9 @@ def read_imaging_instance_file(
 ) -> Any:
     """Raw DICOM bytes of one image."""
     with handle_database_errors(request=request):
-        row = imaging_study.get_instance_with_patient(
-            db, study_id=study_id, instance_id=instance_id
+        path = _read_instance_path(
+            db, request, current_user, study_id, instance_id, "ImagingInstanceFile"
         )
-        handle_not_found(row, "ImagingInstance", request)
-        instance, patient_id = row
-        deps.verify_patient_record_access(
-            record_patient_id=patient_id,
-            current_user_patient_id=None,
-            record_type="imaging study",
-            db=db,
-            current_user=current_user,
-        )
-        path = resolve_stored_file(instance)
-        handle_not_found(path, "ImagingInstance", request)
-        if _should_log_file_access(current_user.id, study_id):
-            log_data_access(
-                logger,
-                request,
-                current_user.id,
-                "read",
-                "ImagingInstanceFile",
-                record_id=study_id,
-                patient_id=patient_id,
-            )
 
     return FileResponse(
         path=path,
@@ -437,6 +455,44 @@ def read_imaging_instance_file(
             "Cache-Control": "private, no-store",
         },
     )
+
+
+@router.get(
+    "/{study_id}/instances/{instance_id}/tags",
+    response_model=ImagingInstanceTagsResponse,
+)
+def read_imaging_instance_tags(
+    *,
+    study_id: int,
+    instance_id: int,
+    request: Request,
+    response: Response,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """Header tags of one image, for the viewer's tag panel."""
+    with handle_database_errors(request=request):
+        path = _read_instance_path(
+            db, request, current_user, study_id, instance_id, "ImagingInstanceTags"
+        )
+    try:
+        tags = read_dicom_tags(path)
+    except Exception as exc:  # pydicom raises many types for a damaged file
+        logger.warning(
+            "Could not read the tags of a stored DICOM file",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "imaging_tags_read_failed",
+                LogFields.USER_ID: current_user.id,
+                LogFields.RECORD_ID: study_id,
+                LogFields.ERROR: type(exc).__name__,
+            },
+        )
+        raise BusinessLogicException(
+            message="This image's tags couldn't be read.", request=request
+        ) from exc
+    response.headers["Cache-Control"] = "private, no-store"
+    return tags
 
 
 @router.put("/{study_id}", response_model=ImagingStudyResponse)

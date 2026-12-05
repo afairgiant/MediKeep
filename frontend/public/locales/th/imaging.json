@@ -73,7 +73,20 @@
       "length": "วัดความยาว",
       "angle": "วัดมุม",
       "rectangle": "วัดพื้นที่",
-      "clearMeasurements": "ล้างการวัด"
+      "clearMeasurements": "ล้างการวัด",
+      "tags": "แท็ก DICOM"
+    },
+    "tagPanel": {
+      "search": "ค้นหาแท็ก",
+      "loading": "กำลังโหลดแท็ก...",
+      "loadError": "ไม่สามารถโหลดแท็กได้",
+      "noMatches": "ไม่มีแท็กที่ตรงกับการค้นหา",
+      "truncated": "ภาพนี้มีแท็กมากกว่าที่แสดงได้ จึงละบางแท็กไว้",
+      "binary": "ข้อมูลไบนารี {{size}}",
+      "itemCount": "รายการ: {{count}}",
+      "item": "รายการที่ {{number}}",
+      "privateTag": "แท็กส่วนตัว",
+      "unknownTag": "แท็กที่ไม่รู้จัก"
     }
   },
   "form": {

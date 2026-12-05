@@ -73,7 +73,20 @@
       "length": "Mät längd",
       "angle": "Mät vinkel",
       "rectangle": "Mät area",
-      "clearMeasurements": "Rensa mätningar"
+      "clearMeasurements": "Rensa mätningar",
+      "tags": "DICOM-taggar"
+    },
+    "tagPanel": {
+      "search": "Sök taggar",
+      "loading": "Läser in taggar...",
+      "loadError": "Taggarna kunde inte läsas in.",
+      "noMatches": "Inga taggar matchar sökningen.",
+      "truncated": "Bilden har fler taggar än som kan visas, så några utelämnas.",
+      "binary": "Binära data, {{size}}",
+      "itemCount": "Objekt: {{count}}",
+      "item": "Objekt {{number}}",
+      "privateTag": "Privat tagg",
+      "unknownTag": "Okänd tagg"
     }
   },
   "form": {

@@ -88,7 +88,8 @@ export type ViewerTool =
   | 'flipVertical'
   | 'invert'
   | 'play'
-  | 'fullscreen';
+  | 'fullscreen'
+  | 'tags';
 
 /**
  * Keys that run each viewer tool while the image has focus, as `KeyboardEvent.key`
@@ -108,6 +109,7 @@ export const VIEWER_TOOL_KEYS: Record<
   invert: { key: 'i', code: 'KeyI', label: 'I' },
   play: { key: ' ', code: 'Space', label: 'Space' },
   fullscreen: { key: 'f', code: 'KeyF', label: 'F' },
+  tags: { key: 't', code: 'KeyT', label: 'T' },
 };
 
 /** Playback speeds offered, in frames per second. */

@@ -19,6 +19,7 @@ import {
   Text,
   Title,
 } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { IconArrowLeft, IconBodyScan } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader as PageHeaderJs } from '../../components';
@@ -27,12 +28,16 @@ import type {
   DicomViewportHandle,
   VoiRange,
 } from '../../components/medical/imaging/viewer/DicomViewport';
+import DicomTagPanel from '../../components/medical/imaging/viewer/DicomTagPanel';
+import SeriesThumbnail from '../../components/medical/imaging/viewer/SeriesThumbnail';
 import ViewerToolbar from '../../components/medical/imaging/viewer/ViewerToolbar';
 import { useFullscreen } from '../../components/medical/imaging/viewer/useFullscreen';
 import {
   clearAllMeasurements,
   getSeriesImageCount,
   getSeriesImageIds,
+  getSeriesInstanceAt,
+  getSeriesThumbnailImageId,
   releaseImageMemory,
 } from '../../components/medical/imaging/viewer/cornerstone';
 import { useDateFormat } from '../../hooks/useDateFormat';
@@ -65,6 +70,9 @@ type LoadState =
   | { status: 'ready'; study: ImagingStudy; series: ImagingSeries[] };
 
 const FROM_FILE = 'file';
+const THUMBNAIL_SIZE = 56;
+// Matches the md breakpoint the series list is shown from; the phone layout uses a menu instead
+const WIDE_SCREEN = '(min-width: 62em)';
 const PAGE_STEP = 10;
 const KEY_MOVES: Record<string, number> = {
   ArrowUp: -1,
@@ -115,6 +123,9 @@ const ImagingViewer = () => {
   const [playing, setPlaying] = useState(false);
   const [framesPerSecond, setFramesPerSecond] = useState(DEFAULT_FRAME_RATE);
   const [pointerTool, setPointerTool] = useState<PointerTool>('windowLevel');
+  const [tagsOpen, setTagsOpen] = useState(false);
+  // Thumbnails cost a download each, so they load only where the series list is shown
+  const wide = useMediaQuery(WIDE_SCREEN);
   // The tools act on the shown image, so they wait for the series' first one
   const [hasImage, setHasImage] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -174,6 +185,16 @@ const ImagingViewer = () => {
     () => new Map(series.map(item => [item.id, getSeriesImageCount(item)])),
     [series]
   );
+  const thumbnailIds = useMemo(
+    () =>
+      new Map(
+        series.map(item => [item.id, getSeriesThumbnailImageId(studyId, item)])
+      ),
+    [studyId, series]
+  );
+  const shownInstanceId = current
+    ? (getSeriesInstanceAt(current, index)?.id ?? null)
+    : null;
 
   const seriesName = (item: ImagingSeries) =>
     item.series_description ||
@@ -232,6 +253,7 @@ const ImagingViewer = () => {
     invert: () => setInverted(value => !value),
     play: () => setPlaying(value => !value),
     fullscreen: toggleFullscreen,
+    tags: () => setTagsOpen(value => !value),
   };
   const runTool = (tool: ViewerTool) =>
     isPointerTool(tool) ? setPointerTool(tool) : toolActions[tool]();
@@ -358,6 +380,14 @@ const ImagingViewer = () => {
                   key={item.id}
                   component="button"
                   active={item.id === seriesId}
+                  leftSection={
+                    wide && (
+                      <SeriesThumbnail
+                        imageId={thumbnailIds.get(item.id) ?? null}
+                        size={THUMBNAIL_SIZE}
+                      />
+                    )
+                  }
                   label={seriesName(item)}
                   description={[
                     item.modality && getModalityLabel(item.modality, t),
@@ -413,6 +443,7 @@ const ImagingViewer = () => {
                     viewportRef.current?.clearMeasurements()
                   }
                   pointerTool={pointerTool}
+                  tagsOpen={tagsOpen}
                   tools={tools}
                   inverted={inverted}
                   playing={playing}
@@ -524,6 +555,12 @@ const ImagingViewer = () => {
                       )}
                 </Text>
               </Group>
+              <DicomTagPanel
+                studyId={studyId}
+                instanceId={shownInstanceId}
+                opened={tagsOpen}
+                onClose={() => setTagsOpen(false)}
+              />
             </Stack>
           </Grid.Col>
         </Grid>
