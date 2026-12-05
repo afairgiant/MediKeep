@@ -24,7 +24,10 @@ from sqlalchemy.orm import Session
 
 from app.core.logging.constants import LogFields
 from app.core.utils import datetime_utils
-from app.core.utils.visit_reminders import check_offsets_fit_visit_time
+from app.core.utils.visit_reminders import (
+    check_offsets_fit_visit_time,
+    reminder_fire_times,
+)
 from app.crud.patient import patient as patient_crud
 from app.models.activity_log import ActivityLog
 from app.models.models import (
@@ -2967,7 +2970,7 @@ class TestEncounterFixture:
         assert response.status_code == 200, response.text
 
     def _visit_whose_time_was_kept(self, client, db_session, patient_id, headers):
-        """Import a visit at 2999-01-01 09:00, then a date-only file for the 2nd that keeps the time."""
+        """Import a visit at 2999-01-01 09:00, then a date-only file for the same day that keeps the time."""
         row = self._timed_visit_with_offsets(
             client,
             db_session,
@@ -2981,10 +2984,10 @@ class TestEncounterFixture:
             client,
             patient_id,
             headers,
-            _visits_bundle(_visit("appt6", "2999-01-02", status="planned")),
+            _visits_bundle(_visit("appt6", "2999-01-01", status="planned")),
         )
         assert body["counts"]["encounter"] == self._ex(updated=1)
-        assert self._stored(db_session, row) == (date(2999, 1, 2), clock_time(9, 0))
+        assert self._stored(db_session, row) == (date(2999, 1, 1), clock_time(9, 0))
         return row
 
     def _timed_visit_with_offsets(
@@ -3028,12 +3031,12 @@ class TestEncounterFixture:
     @pytest.mark.parametrize(
         "start, offsets, skip_edited",
         [
-            ("2999-01-02", [60], "true"),
-            ("2999-01-02T15:00:00", [60], "true"),
-            ("2999-01-02T25:00:00-06:00", [60], "true"),
-            ("2999-01-02", [60], "false"),
-            ("2999-01-02", [1440], "true"),
-            ("2999-01-02", None, "true"),
+            ("2999-01-01", [60], "true"),
+            ("2999-01-01T15:00:00", [60], "true"),
+            ("2999-01-01T25:00:00-06:00", [60], "true"),
+            ("2999-01-01", [60], "false"),
+            ("2999-01-01", [1440], "true"),
+            ("2999-01-01", None, "true"),
         ],
         ids=[
             "date-only",
@@ -3054,9 +3057,9 @@ class TestEncounterFixture:
         offsets,
         skip_edited,
     ):
-        """Test that a file with no storable start time moves the date and keeps the stored time.
+        """Test that a file with no storable start time keeps the stored time on the same date.
 
-        The kept time means the import never leaves hour offsets without a time.
+        Reminder settings are left as they are.
         """
         patient_id = user_with_patient["patient"].id
         headers = authenticated_headers
@@ -3088,7 +3091,7 @@ class TestEncounterFixture:
             "skipped_edited": 0,
         }
         assert not any("appt2" in w for w in preview["warnings"] + body["warnings"])
-        self._assert_kept(client, headers, db_session, row, date(2999, 1, 2), offsets)
+        self._assert_kept(client, headers, db_session, row, date(2999, 1, 1), offsets)
         # The next import of the same file finds nothing changed or edited
         again = self._post(client, _preview_url(patient_id), headers, data)
         assert again["counts"]["encounter"] == {
@@ -3150,19 +3153,19 @@ class TestEncounterFixture:
         assert body["counts"]["encounter"]["skipped_duplicate"] == 1
         assert body["counts"]["encounter"]["updated"] == 0
 
-    def test_a_kept_time_follows_the_written_date_after_a_shifted_conversion(
+    def test_a_date_only_file_after_a_shifted_conversion_clears_the_time(
         self,
         client: TestClient,
         db_session: Session,
         user_with_patient,
         authenticated_headers,
     ):
-        """Test the accepted limitation (plan Risk 7) and that a later file giving the time corrects it.
+        """Test that after a shifted conversion a date-only file clears the time; a timed file restores date and time.
 
         01:30 UTC on the 2nd is stored as the 1st at 19:30. A later file with the date-only
-        2nd drops the time, so the kept 19:30 lands on the file's date, the 2nd: not desired
-        behaviour, but accepted. When a later file gives the time again, the visit goes back
-        to the 1st at 19:30, and the next import finds nothing changed.
+        2nd moves the visit to the 2nd and clears the time. When a later file gives the time
+        again, the visit goes back to the 1st at 19:30, and the next import finds nothing
+        changed.
         """
         patient_id = user_with_patient["patient"].id
         headers = authenticated_headers
@@ -3180,9 +3183,9 @@ class TestEncounterFixture:
         assert body["counts"]["encounter"]["updated"] == 1
         db_session.expire_all()
         db_session.refresh(row)
-        assert (row.date, row.visit_time) == (date(2999, 1, 2), clock_time(19, 30))
+        assert (row.date, row.visit_time) == (date(2999, 1, 2), None)
 
-        # The file gives the time again: the shifted kept time corrects itself
+        # The file gives the time again: the visit goes back to the converted date and time
         data = _visits_bundle(_visit("appt", "2999-01-02T01:30:00Z", status="planned"))
         preview = self._post(client, _preview_url(patient_id), headers, data)
         assert preview["counts"]["encounter"] == self._pv(changed=1)
@@ -3193,6 +3196,164 @@ class TestEncounterFixture:
         assert (row.date, row.visit_time) == (date(2999, 1, 1), clock_time(19, 30))
         again = self._post(client, _preview_url(patient_id), headers, data)
         assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    def test_a_date_only_file_for_another_day_clears_the_converted_time(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a date-only file for another day than the converted date clears the stored time."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        body = self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(_visit("v", "2026-03-01T01:30:00Z")),
+        )
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        row = _encounters(db_session, patient_id)[0]
+        assert self._stored(db_session, row) == (date(2026, 2, 28), clock_time(19, 30))
+        data = _visits_bundle(_visit("v", "2026-03-01"))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert self._stored(db_session, row) == (date(2026, 3, 1), None)
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    @pytest.mark.parametrize(
+        "start, offsets, skip_edited, fires",
+        [
+            ("2999-01-02", [60], "true", []),
+            ("2999-01-02T15:00:00", [60], "true", []),
+            ("2999-01-02T25:00:00-06:00", [60], "true", []),
+            ("2999-01-02", [60], "false", []),
+            ("2999-01-02", [1440], "true", [1440]),
+            ("2999-01-02", None, "true", []),
+        ],
+        ids=[
+            "date-only",
+            "no-offset",
+            "unparseable-time",
+            "skip-edited-off",
+            "day-offset",
+            "no-offsets",
+        ],
+    )
+    def test_reimport_moving_the_date_without_a_start_time_clears_the_time(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+        start,
+        offsets,
+        skip_edited,
+        fires,
+    ):
+        """Test that a file with no storable start time for another date clears the time, not the reminders."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._timed_visit_with_offsets(
+            client,
+            db_session,
+            patient_id,
+            headers,
+            "appt2",
+            "2999-01-01T09:00:00-06:00",
+            offsets,
+        )
+        assert row.visit_time == clock_time(9, 0)
+        data = _visits_bundle(_visit("appt2", start, status="planned"))
+        form = {"skip_edited": skip_edited}
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data, form=form)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        for warning in preview["warnings"] + body["warnings"]:
+            assert "appt2" not in warning
+            assert "remind" not in warning.lower()
+        db_session.expire_all()
+        db_session.refresh(row)
+        assert row.date == date(2999, 1, 2)
+        assert row.visit_time is None
+        assert row.reminder_enabled is True
+        assert row.reminder_offsets == offsets
+        fire_offsets = [
+            o
+            for o, _ in reminder_fire_times(
+                row.date, row.visit_time, row.reminder_offsets
+            )
+        ]
+        assert fire_offsets == fires
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+        body = self._post(client, _execute_url(patient_id), headers, data, form=form)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        response = client.put(
+            f"/api/v1/encounters/{row.id}",
+            json={"reason": "Checked by hand"},
+            headers=headers,
+        )
+        assert response.status_code == 200, response.text
+
+    def test_a_moved_date_clears_a_time_added_by_hand(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a date-only file for another day clears a start time that was added in MediKeep."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row, _ = self._visit_with_user_added_time(
+            client, db_session, patient_id, headers
+        )
+        data = _visits_bundle(_visit("appt3", "2999-03-02", status="planned"))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert self._stored(db_session, row) == (date(2999, 3, 2), None)
+        assert row.reminder_offsets == [60]
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    def test_a_same_day_date_only_file_keeps_a_converted_time(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a date-only file for the converted date keeps the converted time."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        body = self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(_visit("v", "2026-03-01T01:30:00Z")),
+        )
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        row = _encounters(db_session, patient_id)[0]
+        assert self._stored(db_session, row) == (date(2026, 2, 28), clock_time(19, 30))
+        data = _visits_bundle(_visit("v", "2026-02-28", reasons=("Fever",)))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert self._stored(db_session, row) == (date(2026, 2, 28), clock_time(19, 30))
+        assert row.reason == "Fever"
 
     def _visit_with_user_added_time(
         self, client, db_session, patient_id, headers, hand_time="09:00"
@@ -3466,14 +3627,14 @@ class TestEncounterFixture:
         headers = authenticated_headers
         row = self._visit_whose_time_was_kept(client, db_session, patient_id, headers)
         data = _visits_bundle(
-            _visit("appt6", "2999-01-02T09:00:00-06:00", status="planned")
+            _visit("appt6", "2999-01-01T09:00:00-06:00", status="planned")
         )
 
         preview = self._post(client, _preview_url(patient_id), headers, data)
         assert preview["counts"]["encounter"] == self._pv(changed=1)
         body = self._post(client, _execute_url(patient_id), headers, data)
         assert body["counts"]["encounter"] == self._ex(updated=1)
-        assert self._stored(db_session, row) == (date(2999, 1, 2), clock_time(9, 0))
+        assert self._stored(db_session, row) == (date(2999, 1, 1), clock_time(9, 0))
         again = self._post(client, _preview_url(patient_id), headers, data)
         assert again["counts"]["encounter"] == self._pv(duplicate=1)
 
@@ -3552,7 +3713,7 @@ class TestEncounterFixture:
         row = self._visit_whose_time_was_kept(client, db_session, patient_id, headers)
         self._hand_edit(client, headers, row, reason="Edited by hand")
         data = _visits_bundle(
-            _visit("appt6", "2999-01-02T09:00:00-06:00", status="planned")
+            _visit("appt6", "2999-01-01T09:00:00-06:00", status="planned")
         )
 
         preview = self._post(client, _preview_url(patient_id), headers, data)
@@ -3562,7 +3723,7 @@ class TestEncounterFixture:
         db_session.expire_all()
         db_session.refresh(row)
         assert row.reason == "Edited by hand"
-        assert (row.date, row.visit_time) == (date(2999, 1, 2), clock_time(9, 0))
+        assert (row.date, row.visit_time) == (date(2999, 1, 1), clock_time(9, 0))
         again = self._post(client, _preview_url(patient_id), headers, data)
         assert again["counts"]["encounter"] == self._pv(changed=1, edited=1)
 

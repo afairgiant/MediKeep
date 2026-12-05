@@ -60,11 +60,11 @@ class BaseResourceMapper(ABC):
 
     # Fields the user owns once a row exists; never overwritten on re-import
     preserve_on_update: Tuple[str, ...] = ("notes", "tags")
-    # Columns a re-import leaves as stored when the file has no value for them (None).
-    # Edit detection also ignores a stored value in them when the last file written to
-    # the row gave none; otherwise a change to it counts as an edit. The columns are
-    # masked together, so list one column (as EncounterMapper does) or columns the file
-    # always gives or omits together.
+    # Columns a re-import leaves as stored when the file has no value for them (None);
+    # kept_columns can narrow them per row. Edit detection also ignores a stored value
+    # in them when the last file written to the row gave none; otherwise a change to it
+    # counts as an edit. The columns are masked together, so list one column (as
+    # EncounterMapper does) or columns the file always gives or omits together.
     preserve_when_missing: Tuple[str, ...] = ()
     # Two records from the same source whose ids differ are different records, even
     # when their content hash is equal (see the service for the exceptions)
@@ -86,6 +86,14 @@ class BaseResourceMapper(ABC):
         """hash_parts for mapped column values, read from an unsaved row like a stored one."""
         row = self.MODEL(**data) if self.MODEL is not None else SimpleNamespace(**data)
         return self.hash_parts_for_row(row)
+
+    def kept_columns(self, data: dict, row: Any) -> Tuple[str, ...]:
+        """Columns an update leaves as stored: the file has no value for them and the row has one."""
+        return tuple(
+            name
+            for name in self.preserve_when_missing
+            if data.get(name) is None and getattr(row, name, None) is not None
+        )
 
     def covered(
         self, mapped: List[Tuple[MappedRecord, "BaseResourceMapper"]]

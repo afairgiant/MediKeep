@@ -424,11 +424,7 @@ class HealthRecordImportService:
         current_hash = prov.content_hash(mapper.hash_parts_for_row(row))
         locally_edited = prov.is_locally_edited(existing, current_hash)
         # kept: the columns _update_row leaves as stored, because the file has no value for them
-        kept = tuple(
-            name
-            for name in mapper.preserve_when_missing
-            if mapped.data.get(name) is None and getattr(row, name, None) is not None
-        )
+        kept = mapper.kept_columns(mapped.data, row)
         # masked: every such column the row has a value for, whether or not this file gives one
         masked = tuple(
             name
