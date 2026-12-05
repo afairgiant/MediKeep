@@ -13,11 +13,15 @@ import {
   metaData as metadataStore,
 } from '@cornerstonejs/metadata';
 import {
+  AngleTool,
+  LengthTool,
   PanTool,
+  RectangleROITool,
   StackScrollTool,
   WindowLevelTool,
   ZoomTool,
   addTool,
+  annotation,
   init as initTools,
 } from '@cornerstonejs/tools';
 import { apiService } from '../../../../services/api';
@@ -97,9 +101,15 @@ const setUp = async () => {
     },
   });
   initTools();
-  [WindowLevelTool, PanTool, ZoomTool, StackScrollTool].forEach(tool =>
-    addTool(tool)
-  );
+  [
+    WindowLevelTool,
+    PanTool,
+    ZoomTool,
+    StackScrollTool,
+    LengthTool,
+    AngleTool,
+    RectangleROITool,
+  ].forEach(tool => addTool(tool));
   cache.setMaxCacheSize(
     isTouchDevice() ? TOUCH_CACHE_BYTES : DESKTOP_CACHE_BYTES
   );
@@ -122,6 +132,11 @@ export const releaseImageMemory = () => {
   // The loader keeps each file's bytes as metadata, which purging the image cache leaves behind
   metadataStore.clear(NATURALIZED);
   cachedFrames.clear();
+};
+
+/** Remove every measurement; they last only while the viewer is open. */
+export const clearAllMeasurements = () => {
+  annotation.state.removeAllAnnotations();
 };
 
 /** Free one series' loaded images and their file bytes; loads still running are cached and evicted as usual. */

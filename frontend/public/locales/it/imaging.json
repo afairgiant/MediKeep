@@ -48,6 +48,7 @@
     "position": "Immagine {{current}} di {{total}}",
     "slider": "Immagine",
     "controls": "Trascina per regolare luminosità e contrasto, trascina con il tasto destro per lo zoom, con il tasto centrale per spostare; scorri o usa le frecce per sfogliare le immagini.",
+    "measureControls": "Trascina per misurare; per un angolo, fai clic ancora una volta per posizionare il secondo lato. Fai clic su una misura per selezionarla e premi Canc per rimuoverla. Trascina con il tasto destro per lo zoom, con il tasto centrale per spostare; scorri o usa le frecce per sfogliare le immagini. Le misure non vengono salvate.",
     "presets": {
       "file": "Dal file",
       "softTissue": "Tessuti molli",
@@ -67,7 +68,12 @@
       "fps": "{{fps}} fps",
       "fullscreen": "Schermo intero",
       "exitFullscreen": "Esci da schermo intero",
-      "space": "Spazio"
+      "space": "Spazio",
+      "windowLevel": "Luminosità e contrasto",
+      "length": "Misura lunghezza",
+      "angle": "Misura angolo",
+      "rectangle": "Misura area",
+      "clearMeasurements": "Cancella misure"
     }
   },
   "form": {

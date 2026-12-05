@@ -14,14 +14,24 @@ import {
   type Types,
 } from '@cornerstonejs/core';
 import {
+  AngleTool,
   Enums as ToolEnums,
+  LengthTool,
   PanTool,
+  RectangleROITool,
   StackScrollTool,
   ToolGroupManager,
   WindowLevelTool,
   ZoomTool,
+  annotation,
+  cancelActiveManipulations,
   utilities as toolUtilities,
+  type Types as ToolTypes,
 } from '@cornerstonejs/tools';
+import {
+  POINTER_TOOLS,
+  type PointerTool,
+} from '../../../../constants/imagingConstants';
 import logger from '../../../../services/logger';
 import {
   getPrefetchReach,
@@ -54,6 +64,8 @@ interface DicomViewportProps {
   framesPerSecond: number;
   /** Playback stopped on its own, e.g. an image could not be scrolled to. */
   onPlaybackStopped: () => void;
+  /** What a left-drag does: adjust the window or draw a measurement. */
+  pointerTool: PointerTool;
   label: string;
 }
 
@@ -64,12 +76,22 @@ export interface DicomViewportHandle {
   rotate: () => void;
   flipHorizontal: () => void;
   flipVertical: () => void;
+  /** Removes the measurements on this series' images. */
+  clearMeasurements: () => void;
+  /** Removes the measurements the user has selected by clicking them. */
+  deleteSelectedMeasurements: () => void;
 }
 
 type IndexEvent = CustomEvent<{ imageIdIndex: number }>;
 type ImageEvent = CustomEvent<{ imageId: string }>;
 
 const VIEWPORT_ID = 'imaging-stack';
+const POINTER_TOOL_NAMES: Record<PointerTool, string> = {
+  windowLevel: WindowLevelTool.toolName,
+  length: LengthTool.toolName,
+  angle: AngleTool.toolName,
+  rectangle: RectangleROITool.toolName,
+};
 const QUARTER_TURN = 90;
 let engineCount = 0;
 
@@ -116,7 +138,7 @@ const applyInvert = (viewport: Types.IStackViewport, inverted: boolean) => {
   if (changed) viewport.render();
 };
 
-/** A Cornerstone stack viewport: drag for window/level, right-drag zoom, middle-drag pan, wheel scrolls. */
+/** A Cornerstone stack viewport: drag for the pointer tool, right-drag zoom, middle-drag pan, wheel scrolls. */
 const DicomViewport = (
   {
     imageIds,
@@ -130,6 +152,7 @@ const DicomViewport = (
     playing,
     framesPerSecond,
     onPlaybackStopped,
+    pointerTool,
     label,
   }: DicomViewportProps,
   ref: ForwardedRef<DicomViewportHandle>
@@ -137,6 +160,7 @@ const DicomViewport = (
   const elementRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<RenderingEngine | null>(null);
   const viewportRef = useRef<Types.IStackViewport | null>(null);
+  const toolGroupRef = useRef<ToolTypes.IToolGroup | null>(null);
   const imageIdsRef = useRef(imageIds);
   const callbacks = useRef({
     onIndexChange,
@@ -174,7 +198,25 @@ const DicomViewport = (
       withShown(viewport =>
         viewport.setCamera({ [axis]: !viewport.getCamera()[axis] })
       );
+    const removeMeasurements = (uids: string[]) => {
+      const element = elementRef.current;
+      // A half-drawn angle would otherwise keep drawing the removed measurement
+      if (element && viewportRef.current) cancelActiveManipulations(element);
+      uids.forEach(uid => annotation.state.removeAnnotation(uid));
+      viewportRef.current?.render();
+    };
     return {
+      clearMeasurements: () => {
+        const ids = new Set(imageIdsRef.current);
+        removeMeasurements(
+          annotation.state
+            .getAllAnnotations()
+            .filter(item => ids.has(item.metadata?.referencedImageId ?? ''))
+            .map(item => item.annotationUID as string)
+        );
+      },
+      deleteSelectedMeasurements: () =>
+        removeMeasurements(annotation.selection.getAnnotationsSelected()),
       reset: withShown(viewport => {
         viewport.setViewPresentation({ rotation: 0 });
         // The CPU renderer's camera reset leaves rotation and flips alone
@@ -227,14 +269,19 @@ const DicomViewport = (
       engineRef.current?.resize(true, true)
     );
     const teardown = () => {
-      // Both need the enabled element, so they must come before the engine goes
+      // All need the enabled element, so they must come before the engine goes
       if (viewportRef.current) {
+        // An unfinished angle leaves Cornerstone ignoring the mouse everywhere until it ends
+        cancelActiveManipulations(element);
         toolUtilities.cine.stopClip(element);
+        // Cornerstone keeps the selection otherwise, so Delete would reach this series' measurements
+        annotation.selection.deselectAnnotation();
         toolUtilities.stackPrefetch.disable(element);
       }
       // After prefetch stops, so it cannot start loading the series again
       releaseSeriesImages(imageIdsRef.current);
       ToolGroupManager.destroyToolGroup(engineId);
+      toolGroupRef.current = null;
       engineRef.current?.destroy();
       engineRef.current = null;
       viewportRef.current = null;
@@ -254,7 +301,6 @@ const DicomViewport = (
         const toolGroup = ToolGroupManager.createToolGroup(engineId);
         if (!toolGroup) throw new Error('Tool group already exists');
         const bindings: [string, ToolEnums.MouseBindings][] = [
-          [WindowLevelTool.toolName, ToolEnums.MouseBindings.Primary],
           [PanTool.toolName, ToolEnums.MouseBindings.Auxiliary],
           [ZoomTool.toolName, ToolEnums.MouseBindings.Secondary],
           [StackScrollTool.toolName, ToolEnums.MouseBindings.Wheel],
@@ -263,7 +309,13 @@ const DicomViewport = (
           toolGroup.addTool(toolName);
           toolGroup.setToolActive(toolName, { bindings: [{ mouseButton }] });
         });
+        // Passive measurement tools still show their measurements and let them be moved
+        POINTER_TOOLS.forEach(tool => {
+          toolGroup.addTool(POINTER_TOOL_NAMES[tool]);
+          toolGroup.setToolPassive(POINTER_TOOL_NAMES[tool]);
+        });
         toolGroup.addViewport(VIEWPORT_ID, engineId);
+        toolGroupRef.current = toolGroup;
 
         viewportRef.current = engine.getViewport(
           VIEWPORT_ID
@@ -313,6 +365,21 @@ const DicomViewport = (
       teardown();
     };
   }, []);
+
+  useEffect(() => {
+    const toolGroup = toolGroupRef.current;
+    const element = elementRef.current;
+    if (!ready || !toolGroup || !element) return;
+    // Otherwise the next click would finish a half-drawn angle
+    cancelActiveManipulations(element);
+    // A tool keeps the left button until it is made passive, so the others go first
+    POINTER_TOOLS.filter(tool => tool !== pointerTool).forEach(tool =>
+      toolGroup.setToolPassive(POINTER_TOOL_NAMES[tool])
+    );
+    toolGroup.setToolActive(POINTER_TOOL_NAMES[pointerTool], {
+      bindings: [{ mouseButton: ToolEnums.MouseBindings.Primary }],
+    });
+  }, [ready, pointerTool]);
 
   useEffect(() => {
     imageIdsRef.current = imageIds;

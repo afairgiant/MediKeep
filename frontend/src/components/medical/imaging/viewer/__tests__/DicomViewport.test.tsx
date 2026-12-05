@@ -15,6 +15,10 @@ const {
   cine,
   stackPrefetch,
   releaseSeriesImages,
+  primaryHolders,
+  annotations,
+  selectedAnnotations,
+  cancelActiveManipulations,
 } = vi.hoisted(() => {
   const viewport = {
     setStack: vi.fn(),
@@ -66,8 +70,17 @@ const {
     toolGroup: {
       addTool: vi.fn(),
       setToolActive: vi.fn(),
+      setToolPassive: vi.fn(),
       addViewport: vi.fn(),
     },
+    // Tools holding the left button; Cornerstone lets several hold it until one is made passive
+    primaryHolders: new Set<string>(),
+    annotations: [] as {
+      annotationUID: string;
+      metadata: { referencedImageId: string };
+    }[],
+    selectedAnnotations: [] as string[],
+    cancelActiveManipulations: vi.fn(),
     initCornerstone: vi.fn(),
     releaseSeriesImages: vi.fn(),
     events: new EventTarget(),
@@ -102,6 +115,25 @@ vi.mock('@cornerstonejs/core', () => ({
   },
 }));
 vi.mock('@cornerstonejs/tools', () => ({
+  annotation: {
+    state: {
+      getAllAnnotations: () => annotations,
+      getAnnotation: (uid: string) =>
+        annotations.find(item => item.annotationUID === uid),
+      removeAnnotation: (uid: string) => {
+        const at = annotations.findIndex(item => item.annotationUID === uid);
+        if (at !== -1) annotations.splice(at, 1);
+      },
+    },
+    selection: {
+      getAnnotationsSelected: () => selectedAnnotations,
+      deselectAnnotation: () => selectedAnnotations.splice(0),
+    },
+  },
+  AngleTool: { toolName: 'Angle' },
+  cancelActiveManipulations,
+  LengthTool: { toolName: 'Length' },
+  RectangleROITool: { toolName: 'RectangleROI' },
   Enums: {
     MouseBindings: { Primary: 1, Secondary: 2, Auxiliary: 4, Wheel: 524288 },
   },
@@ -144,6 +176,7 @@ const renderViewport = (props = {}) => {
     inverted: false,
     playing: false,
     framesPerSecond: 15,
+    pointerTool: 'windowLevel' as const,
     label: 'Axial, image 1 of 3',
     ...callbacks,
     ...props,
@@ -213,6 +246,19 @@ describe('DicomViewport', () => {
       (camera: { flipHorizontal?: boolean; flipVertical?: boolean }) =>
         Object.assign(display, camera)
     );
+    primaryHolders.clear();
+    toolGroup.setToolActive.mockImplementation(
+      (name: string, options: { bindings: { mouseButton: number }[] }) => {
+        if (options.bindings.some(binding => binding.mouseButton === 1)) {
+          primaryHolders.add(name);
+        }
+      }
+    );
+    toolGroup.setToolPassive.mockImplementation((name: string) =>
+      primaryHolders.delete(name)
+    );
+    annotations.splice(0);
+    selectedAnnotations.splice(0);
   });
 
   const showFirstImage = async (props = {}) => {
@@ -238,11 +284,104 @@ describe('DicomViewport', () => {
         options.bindings[0].mouseButton,
       ])
     ).toEqual([
-      ['WindowLevel', 1],
       ['Pan', 4],
       ['Zoom', 2],
       ['StackScroll', 524288],
+      ['WindowLevel', 1],
     ]);
+    expect([...primaryHolders]).toEqual(['WindowLevel']);
+  });
+
+  it('gives the left button to the chosen measurement tool alone, and back', async () => {
+    const { rerender } = renderViewport();
+    await waitFor(() => expect(primaryHolders.has('WindowLevel')).toBe(true));
+
+    rerender({ pointerTool: 'length' });
+    expect([...primaryHolders]).toEqual(['Length']);
+    rerender({ pointerTool: 'angle' });
+    expect([...primaryHolders]).toEqual(['Angle']);
+    rerender({ pointerTool: 'rectangle' });
+    expect([...primaryHolders]).toEqual(['RectangleROI']);
+    rerender({ pointerTool: 'windowLevel' });
+    expect([...primaryHolders]).toEqual(['WindowLevel']);
+  });
+
+  it('keeps every measurement tool in the group, so earlier measurements stay shown', async () => {
+    renderViewport();
+    await waitFor(() => expect(viewport.setStack).toHaveBeenCalled());
+
+    const added = toolGroup.addTool.mock.calls.map(([name]) => name);
+    expect(added).toEqual(
+      expect.arrayContaining(['Length', 'Angle', 'RectangleROI'])
+    );
+  });
+
+  it("clears only this series' measurements", async () => {
+    const { ref } = await showFirstImage();
+    annotations.push(
+      { annotationUID: 'here', metadata: { referencedImageId: IDS[1] } },
+      { annotationUID: 'elsewhere', metadata: { referencedImageId: 'other' } }
+    );
+
+    act(() => ref.current!.clearMeasurements());
+
+    expect(annotations.map(item => item.annotationUID)).toEqual(['elsewhere']);
+    expect(viewport.render).toHaveBeenCalled();
+  });
+
+  it('ends a half-drawn measurement before handing the left button to another tool', async () => {
+    const { rerender } = renderViewport({ pointerTool: 'angle' });
+    await waitFor(() => expect(primaryHolders.has('Angle')).toBe(true));
+    cancelActiveManipulations.mockClear();
+    toolGroup.setToolPassive.mockClear();
+
+    rerender({ pointerTool: 'length' });
+
+    expect(cancelActiveManipulations).toHaveBeenCalledWith(
+      screen.getByRole('img')
+    );
+    expect(cancelActiveManipulations.mock.invocationCallOrder[0]).toBeLessThan(
+      toolGroup.setToolPassive.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('ends a half-drawn measurement before removing measurements', async () => {
+    const { ref } = await showFirstImage();
+    annotations.push({
+      annotationUID: 'half',
+      metadata: { referencedImageId: IDS[0] },
+    });
+    const removeSpy = vi.spyOn(annotations, 'splice');
+    cancelActiveManipulations.mockClear();
+
+    act(() => ref.current!.clearMeasurements());
+
+    expect(cancelActiveManipulations.mock.invocationCallOrder[0]).toBeLessThan(
+      removeSpy.mock.invocationCallOrder[0]
+    );
+    removeSpy.mockRestore();
+  });
+
+  it('forgets the selection when it closes, so Delete on the next series cannot reach it', async () => {
+    const { unmount } = await showFirstImage();
+    selectedAnnotations.push('picked');
+
+    unmount();
+
+    expect(selectedAnnotations).toEqual([]);
+  });
+
+  it('removes the selected measurements and keeps the rest', async () => {
+    const { ref } = await showFirstImage();
+    annotations.push(
+      { annotationUID: 'kept', metadata: { referencedImageId: IDS[0] } },
+      { annotationUID: 'picked', metadata: { referencedImageId: IDS[0] } }
+    );
+    selectedAnnotations.push('picked');
+
+    act(() => ref.current!.deleteSelectedMeasurements());
+
+    expect(annotations.map(item => item.annotationUID)).toEqual(['kept']);
   });
 
   it('moves to the requested image', async () => {
@@ -607,6 +746,18 @@ describe('DicomViewport', () => {
 
     await waitFor(() => expect(onUnavailable).toHaveBeenCalled());
     expect(engine.destroy).toHaveBeenCalled();
+  });
+
+  it('ends a half-drawn measurement before freeing the engine, so the mouse keeps working', async () => {
+    const { unmount } = await showFirstImage();
+    cancelActiveManipulations.mockClear();
+
+    unmount();
+
+    expect(cancelActiveManipulations).toHaveBeenCalled();
+    expect(cancelActiveManipulations.mock.invocationCallOrder[0]).toBeLessThan(
+      engine.destroy.mock.invocationCallOrder[0]
+    );
   });
 
   it('frees the rendering engine and its tools when it unmounts', async () => {

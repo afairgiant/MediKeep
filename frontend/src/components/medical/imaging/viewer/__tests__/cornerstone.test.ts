@@ -5,6 +5,7 @@ const {
   initLoader,
   initTools,
   addTool,
+  removeAllAnnotations,
   setMaxCacheSize,
   handleUnauthorized,
   purgeCache,
@@ -18,6 +19,7 @@ const {
   initLoader: vi.fn(),
   initTools: vi.fn(),
   addTool: vi.fn(),
+  removeAllAnnotations: vi.fn(),
   setMaxCacheSize: vi.fn(),
   handleUnauthorized: vi.fn(),
   purgeCache: vi.fn(),
@@ -62,6 +64,10 @@ vi.mock('@cornerstonejs/metadata', () => ({
 vi.mock('@cornerstonejs/tools', () => ({
   init: initTools,
   addTool,
+  annotation: { state: { removeAllAnnotations } },
+  AngleTool: { toolName: 'Angle' },
+  LengthTool: { toolName: 'Length' },
+  RectangleROITool: { toolName: 'RectangleROI' },
   PanTool: { toolName: 'Pan' },
   StackScrollTool: { toolName: 'StackScroll' },
   WindowLevelTool: { toolName: 'WindowLevel' },
@@ -235,6 +241,16 @@ describe('file bytes kept by the loader', () => {
   });
 });
 
+describe('clearAllMeasurements', () => {
+  it('removes every measurement', async () => {
+    const { clearAllMeasurements } = await import('../cornerstone');
+
+    clearAllMeasurements();
+
+    expect(removeAllAnnotations).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('getPrefetchReach', () => {
   it('keeps the prefetch window to half the image cache', async () => {
     const { getPrefetchReach } = await import('../cornerstone');
@@ -270,7 +286,15 @@ describe('initCornerstone', () => {
 
     expect(initCore).toHaveBeenCalledTimes(1);
     expect(initLoader).toHaveBeenCalledTimes(1);
-    expect(addTool).toHaveBeenCalledTimes(4);
+    expect(addTool.mock.calls.map(([tool]) => tool.toolName)).toEqual([
+      'WindowLevel',
+      'Pan',
+      'Zoom',
+      'StackScroll',
+      'Length',
+      'Angle',
+      'RectangleROI',
+    ]);
     expect(setMaxCacheSize).toHaveBeenCalledWith(1024 * 1024 * 1024);
   });
 

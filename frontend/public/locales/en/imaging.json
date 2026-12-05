@@ -48,6 +48,7 @@
     "position": "Image {{current}} of {{total}}",
     "slider": "Image",
     "controls": "Drag to adjust brightness and contrast, right-drag to zoom, middle-drag to pan, scroll or use the arrow keys to move through images.",
+    "measureControls": "Drag to measure; for an angle, click once more to place its second arm. Click a measurement to select it and press Delete to remove it. Right-drag to zoom, middle-drag to pan, scroll or use the arrow keys to move through images. Measurements are not saved.",
     "presets": {
       "file": "From file",
       "softTissue": "Soft tissue",
@@ -67,7 +68,12 @@
       "fps": "{{fps}} fps",
       "fullscreen": "Fullscreen",
       "exitFullscreen": "Exit fullscreen",
-      "space": "Space"
+      "space": "Space",
+      "windowLevel": "Brightness and contrast",
+      "length": "Measure length",
+      "angle": "Measure angle",
+      "rectangle": "Measure area",
+      "clearMeasurements": "Clear measurements"
     }
   },
   "form": {
