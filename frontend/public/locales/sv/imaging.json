@@ -57,6 +57,20 @@
       "lung": "Lunga",
       "bone": "Skelett",
       "brain": "Hjärna"
+    },
+    "tools": {
+      "label": "Bildverktyg",
+      "rotate": "Rotera",
+      "flipHorizontal": "Vänd horisontellt",
+      "flipVertical": "Vänd vertikalt",
+      "invert": "Invertera",
+      "play": "Spela upp",
+      "pause": "Pausa",
+      "speed": "Uppspelningshastighet",
+      "fps": "{{fps}} bilder/s",
+      "fullscreen": "Helskärm",
+      "exitFullscreen": "Avsluta helskärm",
+      "space": "Mellanslag"
     }
   },
   "form": {

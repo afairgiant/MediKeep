@@ -57,6 +57,20 @@
       "lung": "Lung",
       "bone": "Bone",
       "brain": "Brain"
+    },
+    "tools": {
+      "label": "Image tools",
+      "rotate": "Rotate",
+      "flipHorizontal": "Flip horizontally",
+      "flipVertical": "Flip vertically",
+      "invert": "Invert",
+      "play": "Play",
+      "pause": "Pause",
+      "speed": "Playback speed",
+      "fps": "{{fps}} fps",
+      "fullscreen": "Fullscreen",
+      "exitFullscreen": "Exit fullscreen",
+      "space": "Space"
     }
   },
   "form": {

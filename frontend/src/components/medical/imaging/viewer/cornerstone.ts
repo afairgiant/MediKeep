@@ -1,6 +1,12 @@
 /** One-time Cornerstone setup and the image IDs the viewer loads. */
 
-import { cache, init as initCore } from '@cornerstonejs/core';
+import {
+  Enums,
+  cache,
+  eventTarget,
+  init as initCore,
+  type Types,
+} from '@cornerstonejs/core';
 import { init as initLoader } from '@cornerstonejs/dicom-image-loader';
 import {
   Enums as MetadataEnums,
@@ -24,12 +30,55 @@ const DESKTOP_CACHE_BYTES = 1024 * MB;
 const TOUCH_CACHE_BYTES = 256 * MB;
 // Each decode worker holds its own WASM decoders in memory
 const MAX_DECODE_WORKERS = 2;
+const NATURALIZED = MetadataEnums.MetadataModules.NATURALIZED;
 
 let ready: Promise<void> | null = null;
 
 const isTouchDevice = () =>
   typeof window !== 'undefined' &&
   window.matchMedia?.('(pointer: coarse)').matches === true;
+
+// Cached frames per DICOM file, so a multi-frame file is kept until its last frame leaves the cache
+const cachedFrames = new Map<string, Set<string>>();
+
+// The loader stores each file's bytes under its image ID without the frame number
+const fileImageId = (imageId: string) => imageId.replace(/[?&]frame=\d+$/, '');
+
+const onImageCached = (event: Event) => {
+  const { imageId } = (event as Types.EventTypes.ImageCacheImageAddedEvent)
+    .detail.image;
+  const file = fileImageId(imageId);
+  const frames = cachedFrames.get(file) ?? new Set<string>();
+  frames.add(imageId);
+  cachedFrames.set(file, frames);
+};
+
+const forgetFrame = (imageId: string) => {
+  const file = fileImageId(imageId);
+  const frames = cachedFrames.get(file);
+  frames?.delete(imageId);
+  // Metadata derived for a frame can hold the file's contents too
+  metadataStore.clearQuery(NATURALIZED, imageId);
+  if (frames?.size) return;
+  cachedFrames.delete(file);
+  metadataStore.clearQuery(NATURALIZED, file);
+};
+
+// A load that finishes after its cache entry was released still stores the file
+const onImageLoaded = (event: Event) => {
+  const { imageId } = (event as Types.EventTypes.ImageLoadedEvent).detail.image;
+  if (!cache.getImageLoadObject(imageId)) forgetFrame(imageId);
+};
+
+const onImageFailed = (event: Event) =>
+  forgetFrame(
+    (event as Types.EventTypes.ImageLoadedFailedEvent).detail.imageId
+  );
+
+const onImageRemoved = (event: Event) =>
+  forgetFrame(
+    (event as Types.EventTypes.ImageCacheImageRemovedEvent).detail.imageId
+  );
 
 const setUp = async () => {
   await initCore();
@@ -54,13 +103,44 @@ const setUp = async () => {
   cache.setMaxCacheSize(
     isTouchDevice() ? TOUCH_CACHE_BYTES : DESKTOP_CACHE_BYTES
   );
+  // The loader never frees a file's bytes itself, so they go when its decoded images do
+  eventTarget.addEventListener(
+    Enums.Events.IMAGE_CACHE_IMAGE_ADDED,
+    onImageCached
+  );
+  eventTarget.addEventListener(
+    Enums.Events.IMAGE_CACHE_IMAGE_REMOVED,
+    onImageRemoved
+  );
+  eventTarget.addEventListener(Enums.Events.IMAGE_LOADED, onImageLoaded);
+  eventTarget.addEventListener(Enums.Events.IMAGE_LOAD_FAILED, onImageFailed);
 };
 
 /** Free decoded images and the loader's copies of the DICOM files. Call only once no viewport is open. */
 export const releaseImageMemory = () => {
   cache.purgeCache();
   // The loader keeps each file's bytes as metadata, which purging the image cache leaves behind
-  metadataStore.clear(MetadataEnums.MetadataModules.NATURALIZED);
+  metadataStore.clear(NATURALIZED);
+  cachedFrames.clear();
+};
+
+/** Free one series' loaded images and their file bytes; loads still running are cached and evicted as usual. */
+export const releaseSeriesImages = (imageIds: string[]) => {
+  imageIds.forEach(imageId => {
+    // Dropping a pending entry lets its late result be charged to the cache again if the ID is reloaded
+    if (!cache.isLoaded(imageId)) return;
+    cache.removeImageLoadObject(imageId);
+    forgetFrame(imageId);
+  });
+};
+
+/** Images either side of the current one that prefetch may load, given the size of one decoded image. */
+export const getPrefetchReach = (imageBytes: number): number => {
+  // A window over half the cache would evict the images it just loaded
+  const windowImages = Math.floor(
+    cache.getMaxCacheSize() / 2 / Math.max(imageBytes, 1)
+  );
+  return Math.max(1, Math.floor((windowImages - 1) / 2));
 };
 
 /** Initialise Cornerstone once per page load; later calls share the first. */

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentType, KeyboardEvent, ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -19,11 +19,16 @@ import {
   Text,
   Title,
 } from '@mantine/core';
-import { IconArrowLeft, IconBodyScan, IconRefresh } from '@tabler/icons-react';
+import { IconArrowLeft, IconBodyScan } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader as PageHeaderJs } from '../../components';
 import DicomViewport from '../../components/medical/imaging/viewer/DicomViewport';
-import type { VoiRange } from '../../components/medical/imaging/viewer/DicomViewport';
+import type {
+  DicomViewportHandle,
+  VoiRange,
+} from '../../components/medical/imaging/viewer/DicomViewport';
+import ViewerToolbar from '../../components/medical/imaging/viewer/ViewerToolbar';
+import { useFullscreen } from '../../components/medical/imaging/viewer/useFullscreen';
 import {
   getSeriesImageCount,
   getSeriesImageIds,
@@ -34,6 +39,9 @@ import { apiService } from '../../services/api';
 import logger from '../../services/logger';
 import {
   CT_WINDOW_PRESETS,
+  DEFAULT_FRAME_RATE,
+  VIEWER_TOOL_KEYS,
+  type ViewerTool,
   getModalityColor,
   getModalityLabel,
   getStudyTitle,
@@ -63,7 +71,19 @@ const KEY_MOVES: Record<string, number> = {
   PageUp: -PAGE_STEP,
   PageDown: PAGE_STEP,
 };
-const KEY_SHORTCUTS = [...Object.keys(KEY_MOVES), 'Home', 'End'].join(' ');
+const MOVE_SHORTCUTS = [...Object.keys(KEY_MOVES), 'Home', 'End'];
+const ALL_TOOLS = Object.keys(VIEWER_TOOL_KEYS) as ViewerTool[];
+const TOOL_BY_KEY = new Map(
+  ALL_TOOLS.map(tool => [VIEWER_TOOL_KEYS[tool].key, tool])
+);
+const TOOL_BY_CODE = new Map(
+  ALL_TOOLS.map(tool => [VIEWER_TOOL_KEYS[tool].code, tool])
+);
+
+const toolForKey = (event: KeyboardEvent) =>
+  TOOL_BY_KEY.get(event.key.toLowerCase()) ??
+  // Layouts without Latin letters type another character, so the key's position stands in
+  (/^[a-z]$/i.test(event.key) ? undefined : TOOL_BY_CODE.get(event.code));
 
 const toVoiRange = (presetId: string): VoiRange | null => {
   const preset = CT_WINDOW_PRESETS.find(item => item.id === presetId);
@@ -87,8 +107,19 @@ const ImagingViewer = () => {
   const [index, setIndex] = useState(0);
   const [failed, setFailed] = useState<ReadonlySet<number>>(new Set());
   const [preset, setPreset] = useState<string>(FROM_FILE);
-  const [resetKey, setResetKey] = useState(0);
+  const [inverted, setInverted] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [framesPerSecond, setFramesPerSecond] = useState(DEFAULT_FRAME_RATE);
+  // The tools act on the shown image, so they wait for the series' first one
+  const [hasImage, setHasImage] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const viewportRef = useRef<DicomViewportHandle>(null);
+  const {
+    ref: fullscreenRef,
+    fullscreen,
+    supported: canFullscreen,
+    toggle: toggleFullscreen,
+  } = useFullscreen<HTMLDivElement>();
 
   // Decoded images can take hundreds of MB and nothing else frees them in this SPA
   useEffect(() => releaseImageMemory, []);
@@ -151,16 +182,71 @@ const ImagingViewer = () => {
     setIndex(0);
     setFailed(new Set());
     setPreset(FROM_FILE);
+    setInverted(false);
+    setPlaying(false);
+    setHasImage(false);
   };
 
-  const goTo = (next: number) =>
+  const tools = useMemo(
+    () =>
+      new Set(
+        ALL_TOOLS.filter(tool =>
+          tool === 'play'
+            ? total > 1
+            : tool === 'fullscreen'
+              ? canFullscreen
+              : true
+        )
+      ),
+    [total, canFullscreen]
+  );
+  const keyShortcuts = useMemo(
+    () =>
+      [
+        ...MOVE_SHORTCUTS,
+        ...ALL_TOOLS.filter(tool => tools.has(tool)).map(
+          tool => VIEWER_TOOL_KEYS[tool].label
+        ),
+      ].join(' '),
+    [tools]
+  );
+
+  // Moving by hand pauses playback, which would otherwise carry on from elsewhere
+  const goTo = (next: number) => {
+    setPlaying(false);
     setIndex(Math.min(Math.max(next, 0), Math.max(total - 1, 0)));
+  };
+
+  const toolActions: Record<ViewerTool, () => void> = {
+    rotate: () => viewportRef.current?.rotate(),
+    flipHorizontal: () => viewportRef.current?.flipHorizontal(),
+    flipVertical: () => viewportRef.current?.flipVertical(),
+    invert: () => setInverted(value => !value),
+    play: () => setPlaying(value => !value),
+    fullscreen: toggleFullscreen,
+  };
+  const runTool = (tool: ViewerTool) => toolActions[tool]();
+
+  const resetView = () => {
+    viewportRef.current?.reset();
+    setPreset(FROM_FILE);
+    setInverted(false);
+  };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const tool = toolForKey(event);
     if (event.key in KEY_MOVES) goTo(index + KEY_MOVES[event.key]);
     else if (event.key === 'Home') goTo(0);
     else if (event.key === 'End') goTo(total - 1);
-    else return;
+    else if (
+      tool &&
+      tools.has(tool) &&
+      hasImage &&
+      // Leaves browser shortcuts such as Ctrl+R alone
+      !(event.ctrlKey || event.metaKey || event.altKey)
+    ) {
+      if (!event.repeat || VIEWER_TOOL_KEYS[tool].repeatable) runTool(tool);
+    } else return;
     event.preventDefault();
   };
 
@@ -281,7 +367,16 @@ const ImagingViewer = () => {
           </Grid.Col>
 
           <Grid.Col span={{ base: 12, md: 9 }}>
-            <Stack gap="xs">
+            <Stack
+              ref={fullscreenRef}
+              gap="xs"
+              // The browser draws only this element in fullscreen, on a black backdrop
+              {...(fullscreen && {
+                h: '100%',
+                p: 'md',
+                bg: 'var(--mantine-color-body)',
+              })}
+            >
               <Group justify="space-between" gap="xs">
                 {isCt ? (
                   <SegmentedControl
@@ -303,27 +398,33 @@ const ImagingViewer = () => {
                 ) : (
                   <span />
                 )}
-                <Button
-                  size="xs"
-                  variant="default"
-                  leftSection={<IconRefresh size={14} aria-hidden="true" />}
-                  onClick={() => {
-                    setPreset(FROM_FILE);
-                    setResetKey(key => key + 1);
-                  }}
-                >
-                  {t('viewer.reset', 'Reset View')}
-                </Button>
+                <ViewerToolbar
+                  disabled={!hasImage}
+                  onTool={runTool}
+                  onReset={resetView}
+                  tools={tools}
+                  inverted={inverted}
+                  playing={playing}
+                  framesPerSecond={framesPerSecond}
+                  onFramesPerSecondChange={setFramesPerSecond}
+                  fullscreen={fullscreen}
+                />
               </Group>
 
               <Box
                 tabIndex={0}
                 onKeyDown={handleKeyDown}
-                aria-keyshortcuts={KEY_SHORTCUTS}
+                // The wheel moves through images, which pauses playback like the other ways of moving
+                onWheel={() => setPlaying(false)}
+                aria-keyshortcuts={keyShortcuts}
                 pos="relative"
-                h={{ base: 360, md: 560 }}
+                h={fullscreen ? undefined : { base: 360, md: 560 }}
                 bg="black"
-                style={{ borderRadius: 4, overflow: 'hidden' }}
+                style={{
+                  borderRadius: 4,
+                  overflow: 'hidden',
+                  ...(fullscreen && { flex: 1, minHeight: 0 }),
+                }}
               >
                 {unavailable ? (
                   <Center h="100%" p="md">
@@ -345,23 +446,28 @@ const ImagingViewer = () => {
                     <DicomViewport
                       // A fresh viewport per series, so a late image from the last one cannot draw
                       key={seriesId}
+                      ref={viewportRef}
                       imageIds={imageIds}
                       index={index}
                       onIndexChange={setIndex}
                       onImageFailed={failedIndex =>
                         setFailed(prev => new Set(prev).add(failedIndex))
                       }
-                      onImageShown={shownIndex =>
+                      onImageShown={shownIndex => {
+                        setHasImage(true);
                         setFailed(prev => {
                           if (!prev.has(shownIndex)) return prev;
                           const next = new Set(prev);
                           next.delete(shownIndex);
                           return next;
-                        })
-                      }
+                        });
+                      }}
                       onUnavailable={() => setUnavailable(true)}
                       voiRange={voiRange}
-                      resetKey={resetKey}
+                      inverted={inverted}
+                      playing={playing}
+                      framesPerSecond={framesPerSecond}
+                      onPlaybackStopped={() => setPlaying(false)}
                       label={`${current ? seriesName(current) : ''}, ${position}`}
                     />
                     {failed.has(index) && (

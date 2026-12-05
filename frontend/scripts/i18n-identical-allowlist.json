@@ -58,7 +58,8 @@
     "{{name}} - Details",
     "Link",
     "Patient",
-    "Token"
+    "Token",
+    "Pause"
   ],
   "el": [
     "Email",
@@ -104,7 +105,8 @@
     "lbs",
     "mmHg",
     "{{count}} Error",
-    "Token"
+    "Token",
+    "{{fps}} fps"
   ],
   "fr": [
     "1 dose",
@@ -163,6 +165,7 @@
     "Panel",
     "Parent",
     "Patients",
+    "Pause",
     "Permission",
     "Pharmacies",
     "Plan",
@@ -233,7 +236,8 @@
     "{{count}} record",
     "{{count}} test",
     "Link",
-    "Token"
+    "Token",
+    "{{fps}} fps"
   ],
   "nl": [
     "Account",
@@ -298,7 +302,8 @@
     "Link",
     "Preview",
     "Token",
-    "Series"
+    "Series",
+    "{{fps}} fps"
   ],
   "pl": [
     "Administrator",
@@ -359,7 +364,8 @@
     "{{count}} doses",
     "{{count}} total",
     "Link",
-    "Token"
+    "Token",
+    "{{fps}} fps"
   ],
   "ru": [
     "GitHub ID:"
