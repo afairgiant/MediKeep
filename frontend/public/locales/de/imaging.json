@@ -48,6 +48,7 @@
     "position": "Bild {{current}} von {{total}}",
     "slider": "Bild",
     "controls": "Ziehen, um Helligkeit und Kontrast anzupassen, mit rechter Maustaste ziehen zum Zoomen, mit mittlerer zum Verschieben; scrollen oder Pfeiltasten verwenden, um durch die Bilder zu blättern.",
+    "measureControls": "Zum Messen ziehen; bei einem Winkel noch einmal klicken, um den zweiten Schenkel zu setzen. Eine Messung anklicken, um sie auszuwählen, und mit Entf entfernen. Mit rechter Maustaste ziehen zum Zoomen, mit mittlerer zum Verschieben; scrollen oder Pfeiltasten verwenden, um durch die Bilder zu blättern. Messungen werden nicht gespeichert.",
     "presets": {
       "file": "Aus Datei",
       "softTissue": "Weichteile",
@@ -67,7 +68,12 @@
       "fps": "{{fps}} B/s",
       "fullscreen": "Vollbild",
       "exitFullscreen": "Vollbild beenden",
-      "space": "Leertaste"
+      "space": "Leertaste",
+      "windowLevel": "Helligkeit und Kontrast",
+      "length": "Länge messen",
+      "angle": "Winkel messen",
+      "rectangle": "Fläche messen",
+      "clearMeasurements": "Messungen löschen"
     }
   },
   "form": {

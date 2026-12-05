@@ -48,6 +48,7 @@
     "position": "Imagen {{current}} de {{total}}",
     "slider": "Imagen",
     "controls": "Arrastre para ajustar brillo y contraste, arrastre con el botón derecho para ampliar, con el central para desplazar; desplácese o use las flechas para recorrer las imágenes.",
+    "measureControls": "Arrastre para medir; para un ángulo, haga clic una vez más para colocar el segundo lado. Haga clic en una medida para seleccionarla y pulse Supr para quitarla. Arrastre con el botón derecho para ampliar, con el central para desplazar; desplácese o use las flechas para recorrer las imágenes. Las medidas no se guardan.",
     "presets": {
       "file": "Del archivo",
       "softTissue": "Tejidos blandos",
@@ -67,7 +68,12 @@
       "fps": "{{fps}} fps",
       "fullscreen": "Pantalla completa",
       "exitFullscreen": "Salir de pantalla completa",
-      "space": "Espacio"
+      "space": "Espacio",
+      "windowLevel": "Brillo y contraste",
+      "length": "Medir longitud",
+      "angle": "Medir ángulo",
+      "rectangle": "Medir área",
+      "clearMeasurements": "Borrar medidas"
     }
   },
   "form": {

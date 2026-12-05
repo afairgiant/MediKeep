@@ -17,6 +17,7 @@ const {
   getImagingStudy,
   getImagingStudySeries,
   releaseImageMemory,
+  clearAllMeasurements,
   viewportProps,
   viewportMounts,
   handle,
@@ -24,6 +25,7 @@ const {
   getImagingStudy: vi.fn(),
   getImagingStudySeries: vi.fn(),
   releaseImageMemory: vi.fn(),
+  clearAllMeasurements: vi.fn(),
   viewportProps: { current: null as null | Record<string, any> },
   viewportMounts: { count: 0 },
   handle: {
@@ -31,6 +33,8 @@ const {
     rotate: vi.fn(),
     flipHorizontal: vi.fn(),
     flipVertical: vi.fn(),
+    clearMeasurements: vi.fn(),
+    deleteSelectedMeasurements: vi.fn(),
   },
 }));
 
@@ -60,6 +64,7 @@ vi.mock('../../../components/medical/imaging/viewer/cornerstone', () => ({
     series.instances.map(instance => `img-${instance.id}`),
   getSeriesImageCount: (series: ImagingSeries) => `frames-${series.id}`,
   releaseImageMemory,
+  clearAllMeasurements,
 }));
 vi.mock('../../../components/medical/imaging/viewer/DicomViewport', () => ({
   default: forwardRef(function MockViewport(props: Record<string, any>, ref) {
@@ -75,7 +80,7 @@ vi.mock('../../../components/medical/imaging/viewer/DicomViewport', () => ({
           ? `${props.voiRange.lower},${props.voiRange.upper}`
           : 'file'}
         |inverted:{String(props.inverted)}|playing:{String(props.playing)}
-        |fps:{props.framesPerSecond}
+        |fps:{props.framesPerSecond}|pointer:{props.pointerTool}
       </div>
     );
   }),
@@ -228,6 +233,70 @@ describe('ImagingViewer page', () => {
     unmount();
 
     expect(releaseImageMemory).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgets the measurements only when the viewer closes', async () => {
+    const { unmount } = renderPage();
+    await ready();
+    await userEvent.click(screen.getByRole('button', { name: /Series 3/ }));
+    expect(clearAllMeasurements).not.toHaveBeenCalled();
+
+    unmount();
+
+    expect(clearAllMeasurements).toHaveBeenCalledTimes(1);
+  });
+
+  it('picks the pointer tool from the toolbar and the keyboard, and keeps it across series', async () => {
+    renderPage();
+    await showImage();
+    expect(viewport()).toHaveTextContent('pointer:windowLevel');
+    expect(
+      screen.getByText(/Drag to adjust brightness and contrast/)
+    ).toBeInTheDocument();
+
+    await userEvent.click(tool('Measure length'));
+    expect(viewport()).toHaveTextContent('pointer:length');
+    expect(
+      screen.getByText(/for an angle, click once more.*Right-drag to zoom/)
+    ).toBeInTheDocument();
+
+    fireEvent.keyDown(imageBox(), { key: 'a' });
+    expect(viewport()).toHaveTextContent('pointer:angle');
+    fireEvent.keyDown(imageBox(), { key: 'b' });
+    expect(viewport()).toHaveTextContent('pointer:rectangle');
+
+    await userEvent.click(screen.getByRole('button', { name: /Series 3/ }));
+    expect(viewport()).toHaveTextContent('pointer:rectangle');
+
+    act(() => viewportProps.current!.onImageShown(0));
+    fireEvent.keyDown(imageBox(), { key: 'w' });
+    expect(viewport()).toHaveTextContent('pointer:windowLevel');
+  });
+
+  it('removes the selected measurement with Delete or Backspace, and clears them from the toolbar', async () => {
+    renderPage();
+    await showImage();
+
+    fireEvent.keyDown(imageBox(), { key: 'Delete' });
+    fireEvent.keyDown(imageBox(), { key: 'Backspace' });
+    await userEvent.click(tool('Clear measurements'));
+
+    expect(handle.deleteSelectedMeasurements).toHaveBeenCalledTimes(2);
+    expect(handle.clearMeasurements).toHaveBeenCalledTimes(1);
+    expect(imageBox().getAttribute('aria-keyshortcuts')!.split(' ')).toEqual(
+      expect.arrayContaining(['Delete', 'Backspace'])
+    );
+  });
+
+  it('leaves Delete and Backspace with Ctrl, Cmd or Alt to the browser', async () => {
+    renderPage();
+    await showImage();
+
+    for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+      fireEvent.keyDown(imageBox(), { key: 'Backspace', [modifier]: true });
+    }
+
+    expect(handle.deleteSelectedMeasurements).not.toHaveBeenCalled();
   });
 
   it('moves through images with the keyboard, staying in range', async () => {

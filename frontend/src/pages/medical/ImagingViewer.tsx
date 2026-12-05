@@ -30,6 +30,7 @@ import type {
 import ViewerToolbar from '../../components/medical/imaging/viewer/ViewerToolbar';
 import { useFullscreen } from '../../components/medical/imaging/viewer/useFullscreen';
 import {
+  clearAllMeasurements,
   getSeriesImageCount,
   getSeriesImageIds,
   releaseImageMemory,
@@ -41,6 +42,8 @@ import {
   CT_WINDOW_PRESETS,
   DEFAULT_FRAME_RATE,
   VIEWER_TOOL_KEYS,
+  isPointerTool,
+  type PointerTool,
   type ViewerTool,
   getModalityColor,
   getModalityLabel,
@@ -71,6 +74,7 @@ const KEY_MOVES: Record<string, number> = {
   PageUp: -PAGE_STEP,
   PageDown: PAGE_STEP,
 };
+const DELETE_KEYS = ['Delete', 'Backspace'];
 const MOVE_SHORTCUTS = [...Object.keys(KEY_MOVES), 'Home', 'End'];
 const ALL_TOOLS = Object.keys(VIEWER_TOOL_KEYS) as ViewerTool[];
 const TOOL_BY_KEY = new Map(
@@ -110,6 +114,7 @@ const ImagingViewer = () => {
   const [inverted, setInverted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [framesPerSecond, setFramesPerSecond] = useState(DEFAULT_FRAME_RATE);
+  const [pointerTool, setPointerTool] = useState<PointerTool>('windowLevel');
   // The tools act on the shown image, so they wait for the series' first one
   const [hasImage, setHasImage] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -123,6 +128,8 @@ const ImagingViewer = () => {
 
   // Decoded images can take hundreds of MB and nothing else frees them in this SPA
   useEffect(() => releaseImageMemory, []);
+  // Measurements are not saved, so they go when the viewer closes
+  useEffect(() => clearAllMeasurements, []);
 
   useEffect(() => {
     if (!validId) {
@@ -204,6 +211,7 @@ const ImagingViewer = () => {
     () =>
       [
         ...MOVE_SHORTCUTS,
+        ...DELETE_KEYS,
         ...ALL_TOOLS.filter(tool => tools.has(tool)).map(
           tool => VIEWER_TOOL_KEYS[tool].label
         ),
@@ -217,7 +225,7 @@ const ImagingViewer = () => {
     setIndex(Math.min(Math.max(next, 0), Math.max(total - 1, 0)));
   };
 
-  const toolActions: Record<ViewerTool, () => void> = {
+  const toolActions: Record<Exclude<ViewerTool, PointerTool>, () => void> = {
     rotate: () => viewportRef.current?.rotate(),
     flipHorizontal: () => viewportRef.current?.flipHorizontal(),
     flipVertical: () => viewportRef.current?.flipVertical(),
@@ -225,7 +233,8 @@ const ImagingViewer = () => {
     play: () => setPlaying(value => !value),
     fullscreen: toggleFullscreen,
   };
-  const runTool = (tool: ViewerTool) => toolActions[tool]();
+  const runTool = (tool: ViewerTool) =>
+    isPointerTool(tool) ? setPointerTool(tool) : toolActions[tool]();
 
   const resetView = () => {
     viewportRef.current?.reset();
@@ -235,16 +244,14 @@ const ImagingViewer = () => {
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const tool = toolForKey(event);
+    // Leaves browser shortcuts such as Ctrl+R alone
+    const modified = event.ctrlKey || event.metaKey || event.altKey;
     if (event.key in KEY_MOVES) goTo(index + KEY_MOVES[event.key]);
     else if (event.key === 'Home') goTo(0);
     else if (event.key === 'End') goTo(total - 1);
-    else if (
-      tool &&
-      tools.has(tool) &&
-      hasImage &&
-      // Leaves browser shortcuts such as Ctrl+R alone
-      !(event.ctrlKey || event.metaKey || event.altKey)
-    ) {
+    else if (DELETE_KEYS.includes(event.key) && !modified) {
+      viewportRef.current?.deleteSelectedMeasurements();
+    } else if (tool && tools.has(tool) && hasImage && !modified) {
       if (!event.repeat || VIEWER_TOOL_KEYS[tool].repeatable) runTool(tool);
     } else return;
     event.preventDefault();
@@ -402,6 +409,10 @@ const ImagingViewer = () => {
                   disabled={!hasImage}
                   onTool={runTool}
                   onReset={resetView}
+                  onClearMeasurements={() =>
+                    viewportRef.current?.clearMeasurements()
+                  }
+                  pointerTool={pointerTool}
                   tools={tools}
                   inverted={inverted}
                   playing={playing}
@@ -468,6 +479,7 @@ const ImagingViewer = () => {
                       playing={playing}
                       framesPerSecond={framesPerSecond}
                       onPlaybackStopped={() => setPlaying(false)}
+                      pointerTool={pointerTool}
                       label={`${current ? seriesName(current) : ''}, ${position}`}
                     />
                     {failed.has(index) && (
@@ -501,10 +513,15 @@ const ImagingViewer = () => {
               <Group justify="space-between" gap="xs">
                 <Text size="sm">{position}</Text>
                 <Text size="xs" c="dimmed">
-                  {t(
-                    'viewer.controls',
-                    'Drag to adjust brightness and contrast, right-drag to zoom, middle-drag to pan, scroll or use the arrow keys to move through images.'
-                  )}
+                  {pointerTool === 'windowLevel'
+                    ? t(
+                        'viewer.controls',
+                        'Drag to adjust brightness and contrast, right-drag to zoom, middle-drag to pan, scroll or use the arrow keys to move through images.'
+                      )
+                    : t(
+                        'viewer.measureControls',
+                        'Drag to measure; for an angle, click once more to place its second arm. Click a measurement to select it and press Delete to remove it. Right-drag to zoom, middle-drag to pan, scroll or use the arrow keys to move through images. Measurements are not saved.'
+                      )}
                 </Text>
               </Group>
             </Stack>

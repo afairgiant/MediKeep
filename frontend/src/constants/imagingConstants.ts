@@ -68,7 +68,21 @@ export const CT_WINDOW_PRESETS = [
   { id: 'brain', label: 'Brain', width: 80, center: 40 },
 ] as const;
 
+/** What a left-drag on the image can do. */
+export const POINTER_TOOLS = [
+  'windowLevel',
+  'length',
+  'angle',
+  'rectangle',
+] as const;
+
+export type PointerTool = (typeof POINTER_TOOLS)[number];
+
+export const isPointerTool = (tool: string): tool is PointerTool =>
+  (POINTER_TOOLS as readonly string[]).includes(tool);
+
 export type ViewerTool =
+  | PointerTool
   | 'rotate'
   | 'flipHorizontal'
   | 'flipVertical'
@@ -84,6 +98,10 @@ export const VIEWER_TOOL_KEYS: Record<
   ViewerTool,
   { key: string; code: string; label: string; repeatable?: boolean }
 > = {
+  windowLevel: { key: 'w', code: 'KeyW', label: 'W' },
+  length: { key: 'l', code: 'KeyL', label: 'L' },
+  angle: { key: 'a', code: 'KeyA', label: 'A' },
+  rectangle: { key: 'b', code: 'KeyB', label: 'B' },
   rotate: { key: 'r', code: 'KeyR', label: 'R', repeatable: true },
   flipHorizontal: { key: 'h', code: 'KeyH', label: 'H' },
   flipVertical: { key: 'v', code: 'KeyV', label: 'V' },
