@@ -2986,7 +2986,7 @@ class TestEncounterFixture:
             headers,
             _visits_bundle(_visit("appt6", "2999-01-01", status="planned")),
         )
-        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
         assert self._stored(db_session, row) == (date(2999, 1, 1), clock_time(9, 0))
         return row
 
@@ -3073,23 +3073,25 @@ class TestEncounterFixture:
             offsets,
         )
         assert row.visit_time == clock_time(9, 0)
+        hash_before = _provenance_hash(db_session, row)
         data = _visits_bundle(_visit("appt2", start, status="planned"))
         form = {"skip_edited": skip_edited}
 
         preview = self._post(client, _preview_url(patient_id), headers, data)
         assert preview["counts"]["encounter"] == {
             "new": 0,
-            "duplicate": 0,
-            "changed": 1,
+            "duplicate": 1,
+            "changed": 0,
             "edited": 0,
         }
         body = self._post(client, _execute_url(patient_id), headers, data, form=form)
         assert body["counts"]["encounter"] == {
             "created": 0,
-            "updated": 1,
-            "skipped_duplicate": 0,
+            "updated": 0,
+            "skipped_duplicate": 1,
             "skipped_edited": 0,
         }
+        assert _provenance_hash(db_session, row) != hash_before
         assert not any("appt2" in w for w in preview["warnings"] + body["warnings"])
         self._assert_kept(client, headers, db_session, row, date(2999, 1, 1), offsets)
         # The next import of the same file finds nothing changed or edited
@@ -3124,22 +3126,24 @@ class TestEncounterFixture:
             [60],
         )
         assert row.visit_time == clock_time(9, 0)
+        hash_before = _provenance_hash(db_session, row)
         data = _visits_bundle(_visit("appt2", "2999-01-01", status="planned"))
 
         preview = self._post(client, _preview_url(patient_id), headers, data)
         assert preview["counts"]["encounter"] == {
             "new": 0,
-            "duplicate": 0,
-            "changed": 1,
+            "duplicate": 1,
+            "changed": 0,
             "edited": 0,
         }
         body = self._post(client, _execute_url(patient_id), headers, data)
         assert body["counts"]["encounter"] == {
             "created": 0,
-            "updated": 1,
-            "skipped_duplicate": 0,
+            "updated": 0,
+            "skipped_duplicate": 1,
             "skipped_edited": 0,
         }
+        assert _provenance_hash(db_session, row) != hash_before
         self._assert_kept(client, headers, db_session, row, date(2999, 1, 1), [60])
         # The next import of the same file finds nothing changed or edited
         again = self._post(client, _preview_url(patient_id), headers, data)
@@ -3622,7 +3626,7 @@ class TestEncounterFixture:
         user_with_patient,
         authenticated_headers,
     ):
-        """Test that a file giving back the kept time changes nothing visible and then settles (F2)."""
+        """Test that a file giving back the kept time is a duplicate, and its time then counts as the file's (F2)."""
         patient_id = user_with_patient["patient"].id
         headers = authenticated_headers
         row = self._visit_whose_time_was_kept(client, db_session, patient_id, headers)
@@ -3631,12 +3635,56 @@ class TestEncounterFixture:
         )
 
         preview = self._post(client, _preview_url(patient_id), headers, data)
-        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        assert preview["counts"]["encounter"] == self._pv(duplicate=1)
         body = self._post(client, _execute_url(patient_id), headers, data)
-        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
         assert self._stored(db_session, row) == (date(2999, 1, 1), clock_time(9, 0))
         again = self._post(client, _preview_url(patient_id), headers, data)
         assert again["counts"]["encounter"] == self._pv(duplicate=1)
+        self._hand_edit(client, headers, row, visit_time="11:00")
+        edited = self._post(client, _preview_url(patient_id), headers, data)
+        assert edited["counts"]["encounter"] == self._pv(changed=1, edited=1)
+
+    def test_alternating_files_with_and_without_the_time_are_duplicates(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that files giving the time and files without it, alternating, are duplicates and keep the time."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        timed = _visits_bundle(_visit("a", "2024-05-01T09:00:00-05:00"))
+        dated = _visits_bundle(_visit("a", "2024-05-01"))
+        kept = (date(2024, 5, 1), clock_time(9, 0))
+
+        body = self._execute(client, patient_id, headers, timed)
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        row = _encounters(db_session, patient_id)[0]
+        assert self._stored(db_session, row) == kept
+        h_timed = _provenance_hash(db_session, row)
+
+        preview = self._post(client, _preview_url(patient_id), headers, dated)
+        assert preview["counts"]["encounter"] == self._pv(duplicate=1)
+        assert _provenance_hash(db_session, row) == h_timed
+        body = self._execute(client, patient_id, headers, dated)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        h_dated = _provenance_hash(db_session, row)
+        assert h_dated != h_timed
+        assert self._stored(db_session, row) == kept
+
+        preview = self._post(client, _preview_url(patient_id), headers, timed)
+        assert preview["counts"]["encounter"] == self._pv(duplicate=1)
+        assert _provenance_hash(db_session, row) == h_dated
+        body = self._execute(client, patient_id, headers, timed)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        assert _provenance_hash(db_session, row) == h_timed
+        assert self._stored(db_session, row) == kept
+
+        body = self._execute(client, patient_id, headers, dated)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        assert self._stored(db_session, row) == kept
 
     def test_a_file_time_replaces_a_time_added_by_hand(
         self,
@@ -3752,7 +3800,7 @@ class TestEncounterFixture:
         )
         dropped = _visits_bundle(_visit("appt8", "2999-01-01", status="planned"))
         body = self._post(client, _execute_url(patient_id), headers, dropped)
-        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
         self._hand_edit(client, headers, row, visit_time="11:00")
         assert self._stored(db_session, row) == (date(2999, 1, 1), clock_time(11, 0))
         data = _visits_bundle(

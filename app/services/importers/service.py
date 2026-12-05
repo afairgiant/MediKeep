@@ -64,6 +64,8 @@ class _PlannedRow:
     record: Any = None  # The existing row, fetched once with the plan
     # preserve_when_missing columns an update leaves as stored
     kept: Tuple[str, ...] = ()
+    # On a duplicate, execute stores this file's hash because the stored one differs
+    refresh_hash: bool = False
 
 
 @dataclass
@@ -439,20 +441,40 @@ class HealthRecordImportService:
             locally_edited = prov.is_locally_edited(
                 existing, prov.content_hash(mapper.hash_parts_for_data(as_file))
             )
-        if locally_edited or existing.content_hash != incoming_hash:
+        # Not edited and the update would change no hashed value (the file differs from
+        # the row at most in kept columns): a duplicate; execute stores the file's hash
+        # when the stored one differs
+        after_hash = (
+            incoming_hash
+            if not kept
+            else prov.content_hash(
+                mapper.hash_parts_for_data(
+                    {**mapped.data, **{name: getattr(row, name) for name in kept}}
+                )
+            )
+        )
+        if not locally_edited and after_hash == current_hash:
             return _PlannedRow(
                 mapped,
                 mapper,
                 incoming_hash,
-                CHANGED,
+                DUPLICATE,
                 existing,
-                locally_edited,
+                False,
                 None,
                 row,
-                kept=kept,
+                refresh_hash=existing.content_hash != incoming_hash,
             )
         return _PlannedRow(
-            mapped, mapper, incoming_hash, DUPLICATE, existing, False, None, row
+            mapped,
+            mapper,
+            incoming_hash,
+            CHANGED,
+            existing,
+            locally_edited,
+            None,
+            row,
+            kept=kept,
         )
 
     def _apply(
@@ -466,6 +488,9 @@ class HealthRecordImportService:
     ) -> None:
         """Write or skip one planned row and count what happened."""
         if row.status == DUPLICATE:
+            # The file becomes the last file written to the row
+            if row.refresh_hash:
+                row.existing.content_hash = row.content_hash
             self._refresh_external_id(row, source)
             section.skipped_duplicate += 1
         elif row.status == CHANGED and row.locally_edited and skip_edited:
