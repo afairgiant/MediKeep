@@ -131,33 +131,42 @@ const setUp = async () => {
 };
 
 // Finished and running thumbnail renders by image ID; Cornerstone cannot run two for one image at once
-const thumbnails = new Map<string, Promise<HTMLCanvasElement>>();
+const thumbnails = new Map<
+  string,
+  { render: Promise<HTMLCanvasElement>; settled: boolean }
+>();
 let freeThumbnailSlots = THUMBNAIL_CONCURRENCY;
-const thumbnailQueue: (() => void)[] = [];
+const thumbnailQueue: { start: () => void; cancel: () => void }[] = [];
 
-const takeThumbnailSlot = () => {
-  if (freeThumbnailSlots > 0) {
-    freeThumbnailSlots -= 1;
-    return Promise.resolve();
-  }
-  return new Promise<void>(resolve => thumbnailQueue.push(resolve));
-};
+const takeThumbnailSlot = () =>
+  new Promise<void>((resolve, reject) => {
+    if (freeThumbnailSlots > 0) {
+      freeThumbnailSlots -= 1;
+      resolve();
+      return;
+    }
+    thumbnailQueue.push({
+      start: resolve,
+      cancel: () => reject(new Error('Thumbnail cancelled')),
+    });
+  });
 
 const freeThumbnailSlot = () => {
   const next = thumbnailQueue.shift();
-  if (next) next();
+  if (next) next.start();
   else freeThumbnailSlots += 1;
 };
 
 /**
  * A 256-pixel square canvas showing the image, drawn at most a few at a time and once per
- * image until releaseImageMemory. Do not draw on the returned canvas; copy it.
+ * image until releaseImageMemory, which rejects the ones not yet started. Do not draw on
+ * the returned canvas; copy it.
  */
 export const renderThumbnail = (
   imageId: string
 ): Promise<HTMLCanvasElement> => {
   const existing = thumbnails.get(imageId);
-  if (existing) return existing;
+  if (existing) return existing.render;
   const render = takeThumbnailSlot().then(async () => {
     try {
       await initCornerstone();
@@ -173,11 +182,18 @@ export const renderThumbnail = (
       freeThumbnailSlot();
     }
   });
-  thumbnails.set(imageId, render);
-  // A failed render is tried again the next time it is asked for
-  render.catch(() => {
-    if (thumbnails.get(imageId) === render) thumbnails.delete(imageId);
-  });
+  const entry = { render, settled: false };
+  thumbnails.set(imageId, entry);
+  render.then(
+    () => {
+      entry.settled = true;
+    },
+    () => {
+      entry.settled = true;
+      // A failed render is tried again the next time it is asked for
+      if (thumbnails.get(imageId) === entry) thumbnails.delete(imageId);
+    }
+  );
   return render;
 };
 
@@ -187,7 +203,12 @@ export const releaseImageMemory = () => {
   // The loader keeps each file's bytes as metadata, which purging the image cache leaves behind
   metadataStore.clear(NATURALIZED);
   cachedFrames.clear();
-  thumbnails.clear();
+  // Waiting thumbnails would load images for a viewer that has closed
+  thumbnailQueue.splice(0).forEach(job => job.cancel());
+  // A running render stays listed, so reopening the viewer waits for it rather than starting another
+  thumbnails.forEach((entry, imageId) => {
+    if (entry.settled) thumbnails.delete(imageId);
+  });
 };
 
 /** Remove every measurement; they last only while the viewer is open. */

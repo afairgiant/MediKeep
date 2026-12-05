@@ -95,6 +95,53 @@ def test_multiple_values_are_joined_and_long_text_is_cut(tmp_path):
     assert comment.endswith("…")
 
 
+def _forbid_full_reads(monkeypatch):
+    def no_deferred_read(*_args, **_kwargs):
+        raise AssertionError("a whole long value was read")
+
+    monkeypatch.setattr(filereader, "read_deferred_data_element", no_deferred_read)
+
+
+def test_long_text_is_read_only_as_far_as_shown(tmp_path, monkeypatch):
+    def build(ds):
+        ds.ImageComments = "ab" * 5000
+
+    path = _file(tmp_path, build)
+    _forbid_full_reads(monkeypatch)
+
+    comment = _by_keyword(read_dicom_tags(path)["tags"])["ImageComments"]["value"]
+
+    assert comment == "ab" * (imaging_tags.MAX_VALUE_LENGTH // 2) + "…"
+
+
+def test_long_number_lists_show_their_first_values(tmp_path, monkeypatch):
+    def build(ds):
+        ds.add_new(0x00189219, "FD", [float(n) for n in range(1000)])
+
+    path = _file(tmp_path, build)
+    _forbid_full_reads(monkeypatch)
+
+    tags = read_dicom_tags(path)["tags"]
+    values = next(t for t in tags if t["tag"] == "0018,9219")["value"]
+
+    assert values.startswith("0.0\\1.0\\2.0\\")
+    assert values.endswith("127.0…")
+
+
+def test_long_text_keeps_its_character_set(tmp_path, monkeypatch):
+    def build(ds):
+        ds.SpecificCharacterSet = "ISO_IR 192"
+        ds.ImageComments = "é" * 2000
+
+    path = _file(tmp_path, build)
+    _forbid_full_reads(monkeypatch)
+
+    comment = _by_keyword(read_dicom_tags(path)["tags"])["ImageComments"]["value"]
+
+    assert comment.startswith("é" * 100)
+    assert comment.endswith("…")
+
+
 def test_sequences_nest_their_items(tmp_path):
     def build(ds):
         item = Dataset()

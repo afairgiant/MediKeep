@@ -4,11 +4,13 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pydicom
+from pydicom.charset import convert_encodings
 from pydicom.datadict import dictionary_description, dictionary_VR, keyword_for_tag
 from pydicom.dataelem import RawDataElement
 from pydicom.dataset import Dataset
 from pydicom.multival import MultiValue
 from pydicom.tag import BaseTag
+from pydicom.values import convert_value
 
 MAX_VALUE_LENGTH = 1024
 MAX_SEQUENCE_ITEMS = 50
@@ -20,9 +22,11 @@ _ELLIPSIS = "…"
 class _Budget:
     """Tags left to return; once spent, the rest of the file is left out."""
 
-    def __init__(self, tags: int):
+    def __init__(self, tags: int, path: Path, encodings: List[str]):
         self.left = tags
         self.truncated = False
+        self.path = path
+        self.encodings = encodings
 
     def take(self) -> bool:
         if self.left <= 0:
@@ -35,12 +39,18 @@ class _Budget:
 def read_dicom_tags(path: Path) -> Dict[str, Any]:
     """Every header tag of the file, file meta first, as {"tags": [...], "truncated": bool}.
 
-    Binary values are reported by length only and are not read. Raises pydicom or
-    OS errors for a file that cannot be parsed.
+    Binary values are reported by length only and are not read; other values over
+    MAX_VALUE_LENGTH bytes are read only that far. Raises pydicom or OS errors for a
+    file that cannot be parsed.
     """
     # Larger values stay on disk until asked for, so binary ones are never read
     ds = pydicom.dcmread(path, stop_before_pixels=True, defer_size=MAX_VALUE_LENGTH)
-    budget = _Budget(MAX_TAGS)
+    # Sequence items inherit the top-level character set
+    budget = _Budget(
+        MAX_TAGS,
+        path,
+        convert_encodings(ds.get("SpecificCharacterSet", "ISO_IR 6")),
+    )
     tags = []
     file_meta = getattr(ds, "file_meta", None)
     if file_meta is not None:
@@ -79,6 +89,8 @@ def _tag(ds: Dataset, tag: BaseTag, budget: _Budget) -> Dict[str, Any]:
         node["items"] = [
             _dataset_tags(item, budget) for item in items[:MAX_SEQUENCE_ITEMS]
         ]
+    elif isinstance(raw, RawDataElement) and raw.value is None:
+        node["value"] = _preview(raw, vr.split(" or ")[0], budget)
     else:
         elem = ds[tag]
         # Reading settles a dictionary VR such as "US or SS" from the rest of the file
@@ -86,6 +98,18 @@ def _tag(ds: Dataset, tag: BaseTag, budget: _Budget) -> Dict[str, Any]:
             node["vr"] = str(elem.VR)
         node["value"] = _text(elem.value)
     return node
+
+
+def _preview(raw: RawDataElement, vr: str, budget: _Budget) -> str:
+    """The start of a value left on disk, read without loading the rest of it."""
+    with open(budget.path, "rb") as fp:
+        fp.seek(raw.value_tell)
+        # The cut is a whole number of values for every fixed-size VR
+        head = fp.read(MAX_VALUE_LENGTH)
+    value = convert_value(
+        vr, raw._replace(VR=vr, value=head, length=len(head)), budget.encodings
+    )
+    return _text(value, cut=True)
 
 
 def _is_binary(vr: str) -> bool:
@@ -122,7 +146,8 @@ def _length(raw: Any) -> int:
     return len(value) if value is not None else 0
 
 
-def _text(value: Any) -> str:
+def _text(value: Any, cut: bool = False) -> str:
+    """The value as display text; cut marks a value already shortened."""
     if value is None:
         return ""
     if isinstance(value, (MultiValue, list, tuple)):
@@ -132,6 +157,6 @@ def _text(value: Any) -> str:
     else:
         text = str(value)
     text = text.replace("\x00", "").strip()
-    if len(text) > MAX_VALUE_LENGTH:
+    if cut or len(text) > MAX_VALUE_LENGTH:
         return text[:MAX_VALUE_LENGTH] + _ELLIPSIS
     return text

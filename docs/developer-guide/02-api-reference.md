@@ -4167,7 +4167,8 @@ updates and deletes need edit access. A study the user cannot access returns `40
 - **Purpose**: The image file's header tags (file meta first, pixel data left out), for
   the viewer's tag panel. Binary values (VR OB, OD, OF, OL, OV, OW, UN, or an
   implicit-VR dictionary choice such as `OB or OW`) give only `binary_length`; sequences give their item datasets in `items`. Values over 1024
-  characters are cut and end in an ellipsis. At most 5000 tags and 50 items per
+  characters are cut and end in an ellipsis; values over 1024 bytes are read only
+  that far. At most 5000 tags and 50 items per
   sequence are returned; `truncated` is true when any were left out. Reads are
   access-logged like file reads, separately from them.
 - **Authentication**: Yes

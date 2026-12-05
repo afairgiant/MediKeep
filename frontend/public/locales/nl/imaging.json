@@ -81,7 +81,7 @@
       "loading": "Tags laden...",
       "loadError": "De tags konden niet worden geladen.",
       "noMatches": "Geen tags komen overeen met uw zoekopdracht.",
-      "truncated": "Deze afbeelding heeft meer tags dan er getoond kunnen worden, dus sommige zijn weggelaten.",
+      "truncated": "Deze afbeelding heeft meer tags of sequentie-elementen dan er getoond kunnen worden, dus sommige zijn weggelaten.",
       "binary": "Binaire gegevens, {{size}}",
       "itemCount": "Elementen: {{count}}",
       "item": "Element {{number}}",

@@ -141,10 +141,13 @@ const DicomTagPanel = ({
           if (cache.current.size > MAX_CACHED_IMAGES) {
             cache.current.delete(cache.current.keys().next().value!);
           }
-          setState({ status: 'ready', data, instanceId });
+          // A reply that lands after the image changed must not replace the newer one
+          if (!controller.signal.aborted) {
+            setState({ status: 'ready', data, instanceId });
+          }
         })
         .catch((error: { name?: string; message?: string }) => {
-          if (error?.name === 'AbortError') return;
+          if (error?.name === 'AbortError' || controller.signal.aborted) return;
           logger.error('imaging_tags_load_failed', {
             message: 'Failed to load the DICOM tags of an image',
             studyId,
@@ -261,7 +264,7 @@ const DicomTagPanel = ({
           <Alert color="yellow" variant="light">
             {t(
               'viewer.tagPanel.truncated',
-              'This image has more tags than can be shown, so some are left out.'
+              'This image has more tags or sequence items than can be shown, so some are left out.'
             )}
           </Alert>
         )}

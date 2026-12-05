@@ -81,7 +81,7 @@
       "loading": "Caricamento dei tag...",
       "loadError": "Impossibile caricare i tag.",
       "noMatches": "Nessun tag corrisponde alla ricerca.",
-      "truncated": "Questa immagine ha più tag di quanti se ne possano mostrare, quindi alcuni sono omessi.",
+      "truncated": "Questa immagine ha più tag o elementi di sequenza di quanti se ne possano mostrare, quindi alcuni sono omessi.",
       "binary": "Dati binari, {{size}}",
       "itemCount": "Elementi: {{count}}",
       "item": "Elemento {{number}}",

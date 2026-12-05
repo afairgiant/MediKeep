@@ -81,7 +81,7 @@
       "loading": "Tags werden geladen...",
       "loadError": "Die Tags konnten nicht geladen werden.",
       "noMatches": "Keine Tags entsprechen Ihrer Suche.",
-      "truncated": "Dieses Bild hat mehr Tags, als angezeigt werden können; einige werden ausgelassen.",
+      "truncated": "Dieses Bild hat mehr Tags oder Sequenzelemente, als angezeigt werden können; einige werden ausgelassen.",
       "binary": "Binärdaten, {{size}}",
       "itemCount": "Elemente: {{count}}",
       "item": "Element {{number}}",

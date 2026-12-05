@@ -81,7 +81,7 @@
       "loading": "Cargando etiquetas...",
       "loadError": "No se pudieron cargar las etiquetas.",
       "noMatches": "Ninguna etiqueta coincide con su búsqueda.",
-      "truncated": "Esta imagen tiene más etiquetas de las que se pueden mostrar, así que algunas se omiten.",
+      "truncated": "Esta imagen tiene más etiquetas o elementos de secuencia de los que se pueden mostrar, así que algunos se omiten.",
       "binary": "Datos binarios, {{size}}",
       "itemCount": "Elementos: {{count}}",
       "item": "Elemento {{number}}",

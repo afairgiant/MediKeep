@@ -81,7 +81,7 @@
       "loading": "Wczytywanie tagów...",
       "loadError": "Nie udało się wczytać tagów.",
       "noMatches": "Żaden tag nie pasuje do wyszukiwania.",
-      "truncated": "Ten obraz ma więcej tagów, niż można pokazać, więc niektóre pominięto.",
+      "truncated": "Ten obraz ma więcej tagów lub elementów sekwencji, niż można pokazać, więc niektóre pominięto.",
       "binary": "Dane binarne, {{size}}",
       "itemCount": "Elementy: {{count}}",
       "item": "Element {{number}}",

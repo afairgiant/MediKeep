@@ -21,6 +21,11 @@ vi.mock('../../../../../services/logger', () => ({
 
 import DicomTagPanel from '../DicomTagPanel';
 
+type Settle = {
+  resolve: (_value: ImagingInstanceTags) => void;
+  reject: (_error: Error) => void;
+};
+
 const tag = (overrides: Partial<DicomTag>): DicomTag => ({
   tag: '0008,0060',
   keyword: 'Modality',
@@ -222,6 +227,42 @@ describe('DicomTagPanel', () => {
     expect(signals[0].aborted).toBe(true);
   });
 
+  it.each([
+    [
+      'answers',
+      (settle: Settle) => settle.resolve(response([tag({ value: 'image 2' })])),
+    ],
+    ['fails', (settle: Settle) => settle.reject(new Error('late'))],
+  ])(
+    'keeps the shown image’s tags when a cancelled request still %s',
+    async (_outcome, finish) => {
+      let late: Settle | undefined;
+      getImagingInstanceTags.mockImplementation((_study, instanceId) =>
+        instanceId === 1
+          ? Promise.resolve(response([tag({ value: 'image 1' })]))
+          : new Promise((resolve, reject) => {
+              late = { resolve, reject };
+            })
+      );
+      const { rerender } = renderPanel({ instanceId: 1 });
+      await screen.findByText('image 1');
+      rerender({ instanceId: 2 });
+      await waitFor(() => expect(late).toBeDefined());
+
+      rerender({ instanceId: 1 });
+      await act(async () => finish(late!));
+
+      expect(screen.getByText('image 1')).toBeInTheDocument();
+      expect(screen.queryByText('image 2')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText("The tags couldn't be loaded.")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByLabelText('Loading tags...')
+      ).not.toBeInTheDocument();
+    }
+  );
+
   it('fetches nothing while closed', async () => {
     renderPanel({ opened: false });
 
@@ -250,7 +291,7 @@ describe('DicomTagPanel', () => {
 
     expect(
       await screen.findByText(
-        'This image has more tags than can be shown, so some are left out.'
+        'This image has more tags or sequence items than can be shown, so some are left out.'
       )
     ).toBeInTheDocument();
   });

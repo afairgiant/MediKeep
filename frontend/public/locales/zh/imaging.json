@@ -81,7 +81,7 @@
       "loading": "正在加载标签...",
       "loadError": "无法加载标签。",
       "noMatches": "没有与搜索匹配的标签。",
-      "truncated": "此图像的标签超出可显示的数量，部分标签已省略。",
+      "truncated": "此图像的标签或序列项超出可显示的数量，部分内容已省略。",
       "binary": "二进制数据，{{size}}",
       "itemCount": "项目：{{count}}",
       "item": "第 {{number}} 项",

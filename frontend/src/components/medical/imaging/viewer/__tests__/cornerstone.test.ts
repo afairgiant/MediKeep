@@ -448,6 +448,43 @@ describe('renderThumbnail', () => {
     expect(loadImageToCanvas).toHaveBeenCalledTimes(4);
   });
 
+  it('drops thumbnails still waiting when the viewer frees its memory, without loading them', async () => {
+    const { renderThumbnail, releaseImageMemory } =
+      await import('../cornerstone');
+    renderThumbnail('a');
+    renderThumbnail('b');
+    const waiting = renderThumbnail('c');
+    await settle();
+
+    releaseImageMemory();
+    await expect(waiting).rejects.toThrow('Thumbnail cancelled');
+    finish.get('a')!.resolve();
+    finish.get('b')!.resolve();
+    await settle();
+
+    expect(loadImageToCanvas.mock.calls.map(([o]) => o.imageId)).toEqual([
+      'a',
+      'b',
+    ]);
+    renderThumbnail('c');
+    await settle();
+    expect(loadImageToCanvas).toHaveBeenCalledTimes(3);
+  });
+
+  it('reuses a render still running when the viewer frees its memory', async () => {
+    const { renderThumbnail, releaseImageMemory } =
+      await import('../cornerstone');
+    const first = renderThumbnail('a');
+    await settle();
+
+    releaseImageMemory();
+    const again = renderThumbnail('a');
+    finish.get('a')!.resolve();
+
+    expect(await again).toBe(await first);
+    expect(loadImageToCanvas).toHaveBeenCalledTimes(1);
+  });
+
   it('draws again after the viewer frees its memory', async () => {
     const { renderThumbnail, releaseImageMemory } =
       await import('../cornerstone');
