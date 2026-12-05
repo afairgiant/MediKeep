@@ -48,6 +48,7 @@
     "position": "Image {{current}} sur {{total}}",
     "slider": "Image",
     "controls": "Faites glisser pour régler la luminosité et le contraste, glisser avec le bouton droit pour zoomer, avec le bouton du milieu pour déplacer ; faites défiler ou utilisez les flèches pour parcourir les images.",
+    "measureControls": "Faites glisser pour mesurer ; pour un angle, cliquez une fois de plus pour placer le second côté. Cliquez sur une mesure pour la sélectionner et appuyez sur Suppr pour la retirer. Glisser avec le bouton droit pour zoomer, avec le bouton du milieu pour déplacer ; faites défiler ou utilisez les flèches pour parcourir les images. Les mesures ne sont pas enregistrées.",
     "presets": {
       "file": "Du fichier",
       "softTissue": "Tissus mous",
@@ -67,7 +68,12 @@
       "fps": "{{fps}} img/s",
       "fullscreen": "Plein écran",
       "exitFullscreen": "Quitter le plein écran",
-      "space": "Espace"
+      "space": "Espace",
+      "windowLevel": "Luminosité et contraste",
+      "length": "Mesurer une longueur",
+      "angle": "Mesurer un angle",
+      "rectangle": "Mesurer une surface",
+      "clearMeasurements": "Effacer les mesures"
     }
   },
   "form": {

@@ -15,22 +15,19 @@ vi.mock('react-i18next', async () => {
   return i18nKeyMock(KEYS);
 });
 
-import type { ViewerTool } from '../../../../../constants/imagingConstants';
+import {
+  VIEWER_TOOL_KEYS,
+  type ViewerTool,
+} from '../../../../../constants/imagingConstants';
 import ViewerToolbar from '../ViewerToolbar';
 
-const ALL_TOOLS: ViewerTool[] = [
-  'rotate',
-  'flipHorizontal',
-  'flipVertical',
-  'invert',
-  'play',
-  'fullscreen',
-];
+const ALL_TOOLS = Object.keys(VIEWER_TOOL_KEYS) as ViewerTool[];
 
 const renderToolbar = (props = {}) => {
   const handlers = {
     onTool: vi.fn(),
     onReset: vi.fn(),
+    onClearMeasurements: vi.fn(),
     onFramesPerSecondChange: vi.fn(),
   };
   render(
@@ -42,6 +39,7 @@ const renderToolbar = (props = {}) => {
         playing={false}
         framesPerSecond={15}
         fullscreen={false}
+        pointerTool="windowLevel"
         {...handlers}
         {...props}
       />
@@ -75,6 +73,40 @@ describe('ViewerToolbar', () => {
       'fullscreen',
     ]);
     expect(onReset).toHaveBeenCalledTimes(1);
+  });
+
+  it('picks a pointer tool, shows the chosen one as pressed, and clears measurements', async () => {
+    const { onTool, onClearMeasurements } = renderToolbar({
+      pointerTool: 'angle',
+    });
+
+    for (const name of [
+      'Brightness and contrast',
+      'Measure length',
+      'Measure angle',
+      'Measure area',
+    ]) {
+      await userEvent.click(screen.getByRole('button', { name }));
+    }
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Clear measurements' })
+    );
+
+    expect(onTool.mock.calls.map(([name]) => name)).toEqual([
+      'windowLevel',
+      'length',
+      'angle',
+      'rectangle',
+    ]);
+    expect(onClearMeasurements).toHaveBeenCalledTimes(1);
+    expect(
+      screen
+        .getAllByRole('button', { pressed: true })
+        .map(button => button.getAttribute('aria-label'))
+    ).toEqual(['Measure angle']);
+    expect(
+      screen.getByRole('button', { name: 'Measure length' })
+    ).toHaveAttribute('aria-keyshortcuts', 'L');
   });
 
   it('names each key for assistive tech', () => {

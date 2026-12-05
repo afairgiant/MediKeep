@@ -48,6 +48,7 @@
     "position": "第 {{current}} 张，共 {{total}} 张",
     "slider": "图像",
     "controls": "拖动以调整亮度和对比度，右键拖动缩放，中键拖动平移；滚动或使用方向键浏览图像。",
+    "measureControls": "拖动以测量；测量角度时，再单击一次以放置第二条边。单击某个测量将其选中，然后按 Delete 删除。右键拖动缩放，中键拖动平移；滚动或使用方向键浏览图像。测量不会被保存。",
     "presets": {
       "file": "来自文件",
       "softTissue": "软组织",
@@ -67,7 +68,12 @@
       "fps": "{{fps}} 帧/秒",
       "fullscreen": "全屏",
       "exitFullscreen": "退出全屏",
-      "space": "空格键"
+      "space": "空格键",
+      "windowLevel": "亮度和对比度",
+      "length": "测量长度",
+      "angle": "测量角度",
+      "rectangle": "测量面积",
+      "clearMeasurements": "清除测量"
     }
   },
   "form": {

@@ -48,6 +48,7 @@
     "position": "Bild {{current}} av {{total}}",
     "slider": "Bild",
     "controls": "Dra för att justera ljusstyrka och kontrast, högerdra för att zooma, mittendra för att panorera; scrolla eller använd piltangenterna för att bläddra bland bilderna.",
+    "measureControls": "Dra för att mäta; för en vinkel, klicka en gång till för att placera den andra sidan. Klicka på en mätning för att markera den och tryck på Delete för att ta bort den. Högerdra för att zooma, mittendra för att panorera; scrolla eller använd piltangenterna för att bläddra bland bilderna. Mätningar sparas inte.",
     "presets": {
       "file": "Från fil",
       "softTissue": "Mjukvävnad",
@@ -67,7 +68,12 @@
       "fps": "{{fps}} bilder/s",
       "fullscreen": "Helskärm",
       "exitFullscreen": "Avsluta helskärm",
-      "space": "Mellanslag"
+      "space": "Mellanslag",
+      "windowLevel": "Ljusstyrka och kontrast",
+      "length": "Mät längd",
+      "angle": "Mät vinkel",
+      "rectangle": "Mät area",
+      "clearMeasurements": "Rensa mätningar"
     }
   },
   "form": {
