@@ -5,8 +5,9 @@ This module provides reusable functions and decorators to eliminate duplicate
 activity logging code across all API endpoints.
 """
 
+from dataclasses import dataclass, field
 from functools import wraps
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Mapping, Optional
 
 from fastapi import Request
 from sqlalchemy.orm import Session
@@ -18,6 +19,20 @@ from app.crud.activity_log import activity_log
 from app.models.activity_log import ActionType, EntityType
 
 logger = get_logger(__name__, "activity_logging")
+
+
+@dataclass(frozen=True)
+class ActivityActor:
+    """Who made a change when it was not the signed-in person: an agent, through an
+    MCP token. Its address and client come from the agent's own request."""
+
+    actor_type: str
+    mcp_token_id: int
+    ip_address: Optional[str] = None
+    user_agent: Optional[str] = None
+    # Copied onto the entry as given: the caller has already cleaned these, and the
+    # sensitive-field filter would redact the token's name and prefix
+    metadata: Mapping[str, Any] = field(default_factory=dict)
 
 
 def _is_sensitive_field(field_name: str) -> bool:
@@ -224,6 +239,7 @@ def log_crud_activity(
     metadata: Optional[Dict[str, Any]] = None,
     request: Optional[Request] = None,
     commit: bool = True,
+    actor: Optional[ActivityActor] = None,
 ) -> bool:
     """
     Log a CRUD activity for an entity object.
@@ -241,6 +257,8 @@ def log_crud_activity(
             not committed), so it lands or rolls back with the caller's work.
             True also commits the caller's pending work. A failed audit write
             leaves that work pending; only a failed commit rolls it back.
+        actor: An agent that made the change, in place of request's address and
+            client; None for a person
 
     Returns:
         True if logging succeeded, False otherwise
@@ -266,18 +284,6 @@ def log_crud_activity(
         entity_id = getattr(entity_obj, "id", None)
         patient_id = getattr(entity_obj, "patient_id", None)
 
-        ip_address, user_agent = request_audit_fields(request)
-
-        # Sanitize metadata to prevent sensitive data exposure
-        safe_metadata = None
-        if metadata:
-            safe_metadata = {}
-            for key, value in metadata.items():
-                # Sanitize both keys and values
-                safe_key = sanitize_log_input(str(key))
-                safe_value = _sanitize_entity_value(key, value)
-                safe_metadata[safe_key] = safe_value
-
         log_kwargs = {
             "db": db,
             "action": action,
@@ -286,9 +292,8 @@ def log_crud_activity(
             "user_id": user_id,
             "patient_id": patient_id,
             "entity_id": entity_id,
-            "metadata": safe_metadata,
-            "ip_address": ip_address,
-            "user_agent": user_agent,
+            "metadata": _safe_metadata(metadata, actor),
+            **_origin_fields(request, actor),
         }
 
         connection = db.connection()
@@ -313,6 +318,38 @@ def log_crud_activity(
             return False
 
     return True
+
+
+def _safe_metadata(
+    metadata: Optional[Dict[str, Any]], actor: Optional[ActivityActor]
+) -> Optional[Dict[str, Any]]:
+    """metadata with sensitive keys and values sanitized, then the actor's own."""
+    safe_metadata = None
+    if metadata:
+        safe_metadata = {}
+        for key, value in metadata.items():
+            # Sanitize both keys and values
+            safe_key = sanitize_log_input(str(key))
+            safe_value = _sanitize_entity_value(key, value)
+            safe_metadata[safe_key] = safe_value
+    if actor is not None and actor.metadata:
+        safe_metadata = {**(safe_metadata or {}), **actor.metadata}
+    return safe_metadata
+
+
+def _origin_fields(
+    request: Optional[Request], actor: Optional[ActivityActor]
+) -> Dict[str, Any]:
+    """Where a change came from: the request, or the agent that made it."""
+    if actor is None:
+        ip_address, user_agent = request_audit_fields(request)
+        return {"ip_address": ip_address, "user_agent": user_agent}
+    return {
+        "ip_address": actor.ip_address,
+        "user_agent": actor.user_agent,
+        "actor_type": actor.actor_type,
+        "mcp_token_id": actor.mcp_token_id,
+    }
 
 
 def _log_activity_failure(

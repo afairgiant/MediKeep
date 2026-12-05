@@ -1880,6 +1880,7 @@ Base path: `/api/v1/vitals`
 
 - **Note**: Temperature stored in Fahrenheit, weight in pounds, height in inches
 - **Validation**:
+  - Recorded date: not in the future (5 minutes are allowed for clock differences); a time without a zone is read in the server's `TZ` zone
   - Systolic BP: 60-250 mmHg
   - Diastolic BP: 30-150 mmHg
   - Heart Rate: 30-250 bpm
@@ -1914,8 +1915,10 @@ Base path: `/api/v1/vitals`
 `PUT /vitals/{vitals_id}`
 
 - **Authentication**: Yes
-- **Request Body**: Same as create (all fields optional)
+- **Request Body**: Same as create (all fields optional; `patient_id` cannot be changed)
+- **Validation**: The same field rules as create, applied to the fields sent
 - **Success Response** (200): Updated vitals object
+- **Error Response** (422): A field outside its range
 
 #### Delete Vitals
 

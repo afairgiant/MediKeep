@@ -47,11 +47,17 @@ CATEGORIES: tuple[str, ...] = (
 # document's metadata deletes the file, and the directory is shared by every user.
 READ_ONLY_CATEGORIES = frozenset({"patient", "documents", "directory"})
 
+# Categories with create and update tools (app.mcp.writes checks it has exactly these)
+WRITABLE_CATEGORIES = frozenset({"vitals"})
+
 # The highest level each category's tools implement. Grows as tools are added;
 # anything above it is refused when set and ignored when stored. Every category
-# can be read; write and delete tools come in later phases.
+# can be read; delete tools come in a later phase.
 IMPLEMENTED_LEVELS: Mapping[str, AccessLevel] = {
-    category: AccessLevel.READ for category in CATEGORIES
+    category: (
+        AccessLevel.WRITE if category in WRITABLE_CATEGORIES else AccessLevel.READ
+    )
+    for category in CATEGORIES
 }
 
 

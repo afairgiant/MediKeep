@@ -190,6 +190,52 @@ def _document_scope(
     return or_(*clauses) if clauses else None
 
 
+def record_statement(principal: McpPrincipal, spec: Category, record_id: int):
+    """One record of a kind, only if it belongs to one of the token's patients.
+
+    Missing and not allowed are the same empty result: the scope is in the query.
+    """
+    statement = select(spec.model).where(spec.model.id == record_id)
+    if spec.patient_scoped:
+        statement = statement.where(
+            spec.model.patient_id.in_(_visible_patients(principal))
+        )
+    if spec.load:
+        statement = statement.options(*spec.load)
+    return statement
+
+
+def patient_to_write(
+    db: Session, principal: McpPrincipal, kind: str, raw: Optional[str]
+) -> int:
+    """The patient a write names, or the token's only patient, still the user's own.
+
+    Raises:
+        NotFound: the patient cannot be used, for whatever reason; all read the same.
+        ToolError: a token for several patients was not told which one.
+    """
+    if raw is not None:
+        patient_id = _named_patient(principal, kind, raw)
+    else:
+        patient_id, denial = _implicit_patient(principal)
+        if denial:
+            raise NotFound("Patient", kind, denial)
+    # Locked so the patient cannot be deleted or handed over before the write lands
+    visible = _visible_patients(principal, patient_id).with_for_update(
+        read=True, key_share=True
+    )
+    if db.scalar(visible) is None:
+        raise NotFound("Patient", kind, "patient_not_owned")
+    return patient_id
+
+
+def render_record(
+    db: Session, principal: McpPrincipal, spec: Category, row: Any
+) -> dict[str, Any]:
+    """A record in full, as get_record shows it."""
+    return _render(db, principal, spec, [row], detail=True)[0]
+
+
 def _fingerprint(args: ListArgs, patient_id: Optional[int]) -> str:
     """Identifies a query, so a cursor from another one is refused."""
     query = [
@@ -429,19 +475,13 @@ def get_record(
     if record_id is None:
         raise NotFound(subject, kind, "invalid_id")
 
-    model = DOCUMENT_MODEL if documents else spec.model
-    conditions = [model.id == record_id]
     if documents:
         scope = _document_scope(principal, None)
         if scope is None:
             raise NotFound(subject, kind, "documents_parents_not_readable")
-        conditions.append(scope)
-    elif spec.patient_scoped:
-        conditions.append(model.patient_id.in_(_visible_patients(principal)))
-
-    statement = select(model).where(*conditions)
-    if spec is not None and spec.load:
-        statement = statement.options(*spec.load)
+        statement = select(DOCUMENT_MODEL).where(DOCUMENT_MODEL.id == record_id, scope)
+    else:
+        statement = record_statement(principal, spec, record_id)
     row = db.scalars(statement).first()
     if row is None:
         raise NotFound(subject, kind, "not_found_or_not_allowed")
@@ -449,7 +489,7 @@ def get_record(
     record = (
         _render_documents(principal, [row])[0]
         if documents
-        else _render(db, principal, spec, [row], detail=True)[0]
+        else render_record(db, principal, spec, row)
     )
     return ToolResult(
         {"category": kind, "record": record},

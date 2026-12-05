@@ -1,0 +1,559 @@
+"""create_vitals and update_vitals: what they save, what they refuse, and what they log."""
+
+# pylint: disable=redefined-outer-name,unused-argument
+
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from app.core.utils import datetime_utils
+from app.core.utils.rate_limit import SlidingWindowRateLimiter
+from app.mcp import audit as mcp_audit
+from app.mcp import server as mcp_server
+from app.mcp.ids import decode_id, encode_id
+from app.models.activity_log import ActionType, ActivityLog, ActorType, AgentMetadata
+from app.models.clinical import Vitals
+from tests.mcp.conftest import (
+    MCP_HEADERS,
+    call_tool,
+    make_patient,
+    tool_data,
+    tool_error,
+)
+from tests.mcp.factories import READ_EVERYTHING
+
+WRITE_VITALS = {**READ_EVERYTHING, "vitals": "write"}
+READING = {
+    "recorded_date": "2025-03-05T08:30:00-05:00",
+    "systolic_bp": 121,
+    "diastolic_bp": 79,
+    "heart_rate": 64,
+    "temperature": 98.6,
+    "weight": 180.0,
+    "notes": "After a walk",
+}
+NOT_FOUND = "Vitals record could not be found or does not exist."
+PATIENT_NOT_FOUND = "Patient could not be found or does not exist."
+PRACTITIONER_NOT_FOUND = (
+    "Referenced practitioner record could not be found or does not exist."
+)
+
+
+@pytest.fixture
+def writer(world):
+    """(token, secret) that may write vitals and read everything else."""
+    world.set_matrix(WRITE_VITALS)
+    return world.token_with(None, name="Writer")
+
+
+def _rpc(client, secret, method, params):
+    response = client.post(
+        "/mcp",
+        json={"jsonrpc": "2.0", "id": 4, "method": method, "params": params},
+        headers={
+            **MCP_HEADERS,
+            "MCP-Protocol-Version": "2025-11-25",
+            "Authorization": f"Bearer {secret}",
+        },
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _tools(client, secret):
+    listed = _rpc(client, secret, "tools/list", {})["result"]["tools"]
+    return {tool["name"]: tool for tool in listed}
+
+
+def _create(world, secret, **record):
+    return call_tool(
+        world.client, secret, "create_vitals", {"record": {**READING, **record}}
+    )
+
+
+def _created(world, writer, **record):
+    """A reading created through the tool, as it came back."""
+    result = _create(world, writer[1], **record)
+    assert result.get("isError") is not True, result
+    return result["structuredContent"]["record"]
+
+
+def _row(db, token, opaque_id):
+    db.expire_all()
+    return db.get(Vitals, decode_id(token.id, "vitals", opaque_id))
+
+
+def _vitals_count(db):
+    db.expire_all()
+    return db.query(Vitals).count()
+
+
+def _agent_entries(db):
+    db.expire_all()
+    return (
+        db.query(ActivityLog)
+        .filter(ActivityLog.actor_type == ActorType.MCP)
+        .order_by(ActivityLog.id)
+        .all()
+    )
+
+
+def _update(world, secret, record, changes, updated_at=None):
+    return call_tool(
+        world.client,
+        secret,
+        "update_vitals",
+        {
+            "id": record["id"],
+            "updated_at": updated_at or record["updated_at"],
+            "changes": changes,
+        },
+    )
+
+
+class TestWhoSeesTheTools:
+    def test_they_are_listed_only_for_a_token_that_may_write(self, world, writer):
+        assert "create_vitals" not in _tools(world.client, world.secret)
+        listed = _tools(world.client, writer[1])
+
+        assert listed["create_vitals"]["annotations"]["destructiveHint"] is False
+        assert listed["update_vitals"]["annotations"]["destructiveHint"] is True
+        assert listed["update_vitals"]["annotations"]["readOnlyHint"] is False
+
+    def test_without_write_a_call_reads_exactly_like_an_unknown_tool(self, world):
+        arguments = {"record": dict(READING)}
+
+        denied = _rpc(
+            world.client,
+            world.secret,
+            "tools/call",
+            {"name": "create_vitals", "arguments": arguments},
+        )
+        unknown = _rpc(
+            world.client,
+            world.secret,
+            "tools/call",
+            {"name": "create_nothing", "arguments": arguments},
+        )
+
+        assert denied["error"]["code"] == unknown["error"]["code"]
+        assert denied["error"]["message"] == "Unknown tool: create_vitals"
+        assert unknown["error"]["message"] == "Unknown tool: create_nothing"
+
+    def test_lowering_the_users_access_takes_them_from_an_issued_token(
+        self, world, writer
+    ):
+        world.set_matrix(READ_EVERYTHING)
+
+        assert "update_vitals" not in _tools(world.client, writer[1])
+        answer = _rpc(
+            world.client,
+            writer[1],
+            "tools/call",
+            {"name": "create_vitals", "arguments": {"record": dict(READING)}},
+        )
+        assert answer["error"]["message"] == "Unknown tool: create_vitals"
+        assert _vitals_count(world.db) == 1  # the factory's reading only
+
+
+class TestCreate:
+    def test_a_reading_is_saved_in_utc_with_the_profiles_height(
+        self, world, writer, db_session
+    ):
+        world.patient.height = 70.0
+        db_session.commit()
+
+        record = _created(world, writer)
+        row = _row(db_session, writer[0], record["id"])
+
+        assert row.patient_id == world.patient.id
+        assert row.recorded_date == datetime(2025, 3, 5, 13, 30)
+        assert record["recorded_date"] == "2025-03-05T13:30:00Z"
+        assert (row.heart_rate, row.temperature, row.notes) == (
+            64,
+            98.6,
+            "After a walk",
+        )
+        assert row.height == 70.0
+        assert row.import_source is None
+        assert record["updated_at"]
+
+    @pytest.mark.parametrize("name", ["patient_id", "id"])
+    def test_the_record_never_names_its_patient_or_id(self, world, writer, name):
+        error = tool_error(
+            world.client,
+            writer[1],
+            "create_vitals",
+            {"record": {**READING, name: "pat_x"}},
+        )
+
+        assert error.startswith(f"{name} cannot be set in record")
+        assert _vitals_count(world.db) == 1
+
+    @pytest.mark.parametrize(
+        "change, expected",
+        [
+            ({"recorded_date": "2025-03-05T08:30:00"}, "recorded_date must be an ISO"),
+            (
+                {"recorded_date": "2099-01-01T09:00:00Z"},
+                "recorded_date: Date cannot be in the future",
+            ),
+            ({"recorded_date": "yesterday"}, "recorded_date must be an ISO"),
+            ({"heart_rate": True}, "heart_rate must be a whole number"),
+            ({"heart_rate": 64.5}, "heart_rate must be a whole number"),
+            ({"temperature": "98.6"}, "temperature must be a number"),
+            ({"systolic_bp": 400}, "systolic_bp:"),
+            ({"glucose_context": "bedtime"}, "glucose_context:"),
+            ({"notes": "x" * 5001}, "notes must be at most 5000 characters"),
+            ({"bmi": 22.0}, "Unknown field in record"),
+            ({"height": 70.0}, "Unknown field in record"),
+        ],
+    )
+    def test_bad_values_are_refused_without_echoing_them(
+        self, world, writer, change, expected
+    ):
+        error = tool_error(
+            world.client, writer[1], "create_vitals", {"record": {**READING, **change}}
+        )
+
+        assert error.startswith(expected), error
+        assert "400" not in error and "bedtime" not in error
+        assert _vitals_count(world.db) == 1
+
+    def test_text_length_is_measured_without_outer_spaces(
+        self, world, writer, db_session
+    ):
+        """The schemas trim before their length rules, so MCP refuses no more than the web API."""
+        record = _created(world, writer, location="  " + "x" * 100 + "  ")
+
+        assert _row(db_session, writer[0], record["id"]).location == "x" * 100
+        error = tool_error(
+            world.client,
+            writer[1],
+            "create_vitals",
+            {"record": {**READING, "location": "  " + "x" * 101 + "  "}},
+        )
+        assert error.startswith("location must be at most 100 characters"), error
+
+    def test_a_reading_needs_a_time(self, world, writer):
+        record = {k: v for k, v in READING.items() if k != "recorded_date"}
+
+        error = tool_error(world.client, writer[1], "create_vitals", {"record": record})
+
+        assert error.startswith("recorded_date:")
+
+    def test_a_patient_outside_the_token_reads_like_a_forged_id(
+        self, world, writer, db_session
+    ):
+        outside = make_patient(db_session, world.user, "Outside")
+        token = writer[0]
+
+        answers = [
+            tool_error(
+                world.client,
+                writer[1],
+                "create_vitals",
+                {"patient_id": patient_id, "record": dict(READING)},
+            )
+            for patient_id in (encode_id(token.id, "patient", outside.id), "pat_x")
+        ]
+
+        assert answers == [PATIENT_NOT_FOUND, PATIENT_NOT_FOUND]
+        assert _vitals_count(db_session) == 1
+
+    def test_a_token_for_two_patients_must_say_which(self, world, db_session):
+        second = make_patient(db_session, world.user, "Second")
+        world.set_matrix(WRITE_VITALS)
+        token, secret = world.token_with(None, patients=[world.patient, second])
+
+        error = tool_error(
+            world.client, secret, "create_vitals", {"record": dict(READING)}
+        )
+        record = tool_data(
+            world.client,
+            secret,
+            "create_vitals",
+            {
+                "patient_id": encode_id(token.id, "patient", second.id),
+                "record": dict(READING),
+            },
+        )["record"]
+
+        assert error.startswith("patient_id is required")
+        assert _row(db_session, token, record["id"]).patient_id == second.id
+
+    def test_a_practitioner_is_linked_by_the_id_list_records_gave(
+        self, world, writer, db_session
+    ):
+        (doctor,) = tool_data(
+            world.client, writer[1], "list_records", {"category": "practitioners"}
+        )["items"]
+
+        record = _created(world, writer, practitioner=doctor["id"])
+
+        row = _row(db_session, writer[0], record["id"])
+        assert row.practitioner_id == world.directory["practitioners"].id
+
+    def test_a_practitioner_the_token_cannot_read_reads_like_a_forged_id(
+        self, world, db_session
+    ):
+        world.set_matrix({**WRITE_VITALS, "directory": "none"})
+        token, secret = world.token_with(None)
+        real = encode_id(token.id, "practitioners", world.directory["practitioners"].id)
+
+        answers = [
+            tool_error(
+                world.client,
+                secret,
+                "create_vitals",
+                {"record": {**READING, "practitioner": practitioner}},
+            )
+            for practitioner in (real, "prc_x")
+        ]
+
+        assert answers == [PRACTITIONER_NOT_FOUND, PRACTITIONER_NOT_FOUND]
+        assert _vitals_count(db_session) == 1
+
+
+class TestAudit:
+    def test_a_change_is_logged_as_the_agents_in_place_of_a_read(
+        self, world, writer, db_session
+    ):
+        record = _created(world, writer)
+
+        (entry,) = _agent_entries(db_session)
+        assert entry.action == ActionType.CREATED
+        assert entry.entity_type == "vitals"
+        assert entry.entity_id == _row(db_session, writer[0], record["id"]).id
+        assert entry.patient_id == world.patient.id
+        assert entry.mcp_token_id == writer[0].id
+        assert entry.event_metadata["tool"] == "create_vitals"
+        assert entry.event_metadata[AgentMetadata.TOKEN_NAME] == "Writer"
+        assert entry.event_metadata[AgentMetadata.TOKEN_PREFIX] == (
+            writer[0].token_prefix
+        )
+        assert "After a walk" not in str(entry.event_metadata)
+
+    def test_when_the_entry_cannot_be_written_nothing_is_saved(
+        self, world, writer, db_session, monkeypatch
+    ):
+        monkeypatch.setattr(mcp_audit, "log_crud_activity", lambda *a, **k: False)
+
+        error = tool_error(
+            world.client, writer[1], "create_vitals", {"record": dict(READING)}
+        )
+
+        assert error.startswith("Something went wrong")
+        assert _vitals_count(db_session) == 1
+        assert _agent_entries(db_session) == []
+
+
+class TestUpdate:
+    def test_only_the_fields_sent_change(self, world, writer, db_session):
+        record = _created(world, writer)
+
+        result = _update(world, writer[1], record, {"heart_rate": 72})
+
+        updated = result["structuredContent"]["record"]
+        assert (updated["heart_rate"], updated["systolic_bp"]) == (72, 121)
+        assert updated["updated_at"] != record["updated_at"]
+        row = _row(db_session, writer[0], record["id"])
+        assert (row.heart_rate, row.notes) == (72, "After a walk")
+        assert [e.action for e in _agent_entries(db_session)] == [
+            ActionType.CREATED,
+            ActionType.UPDATED,
+        ]
+
+    def test_null_clears_a_field_but_not_the_time(self, world, writer, db_session):
+        record = _created(world, writer)
+
+        cleared = _update(world, writer[1], record, {"notes": None})
+        refused = _update(
+            world,
+            writer[1],
+            cleared["structuredContent"]["record"],
+            {"recorded_date": None},
+        )
+
+        assert _row(db_session, writer[0], record["id"]).notes is None
+        assert refused["content"][0]["text"] == "recorded_date cannot be cleared."
+
+    def test_a_change_made_since_the_read_writes_nothing(
+        self, world, writer, db_session
+    ):
+        record = _created(world, writer)
+        _update(world, writer[1], record, {"heart_rate": 72})
+
+        stale = _update(world, writer[1], record, {"heart_rate": 90})
+
+        assert stale["isError"] is True
+        assert stale["content"][0]["text"].startswith("The record changed since")
+        assert _row(db_session, writer[0], record["id"]).heart_rate == 72
+
+    def test_a_change_breaking_a_rule_is_refused(self, world, writer, db_session):
+        record = _created(world, writer)
+
+        error = _update(world, writer[1], record, {"systolic_bp": 400})
+
+        assert error["content"][0]["text"].startswith("systolic_bp:")
+        assert _row(db_session, writer[0], record["id"]).systolic_bp == 121
+
+    def test_a_bad_stored_value_does_not_block_other_changes(
+        self, world, writer, db_session
+    ):
+        record = _created(world, writer)
+        row = _row(db_session, writer[0], record["id"])
+        row.heart_rate = 10  # below the schema's minimum, saved before it had one
+        db_session.commit()
+        fresh = tool_data(
+            world.client,
+            writer[1],
+            "get_record",
+            {"category": "vitals", "id": record["id"]},
+        )["record"]
+
+        result = _update(world, writer[1], fresh, {"notes": "Rested"})
+
+        assert result.get("isError") is not True, result
+        row = _row(db_session, writer[0], record["id"])
+        assert (row.notes, row.heart_rate) == ("Rested", 10)
+
+    def test_another_patients_reading_reads_like_a_forged_id(
+        self, world, writer, db_session
+    ):
+        outside = make_patient(db_session, world.user, "Outside")
+        theirs = Vitals(patient_id=outside.id, recorded_date=datetime(2026, 1, 1))
+        db_session.add(theirs)
+        db_session.commit()
+        record = _created(world, writer)
+
+        answers = [
+            _update(
+                world,
+                writer[1],
+                {**record, "id": opaque},
+                {"heart_rate": 70},
+            )[
+                "content"
+            ][0]["text"]
+            for opaque in (encode_id(writer[0].id, "vitals", theirs.id), "vit_x")
+        ]
+
+        assert answers == [NOT_FOUND, NOT_FOUND]
+        db_session.refresh(theirs)
+        assert theirs.heart_rate is None
+
+    @pytest.mark.parametrize(
+        "changes, expected",
+        [
+            ({}, "changes must name at least one field."),
+            ({"patient_id": "pat_x"}, "patient_id cannot be set in changes"),
+            ({"id": "vit_x"}, "id cannot be set in changes"),
+        ],
+    )
+    def test_changes_must_name_fields_of_the_record(
+        self, world, writer, changes, expected
+    ):
+        record = _created(world, writer)
+
+        error = _update(world, writer[1], record, changes)["content"][0]["text"]
+
+        assert error.startswith(expected)
+
+
+@pytest.fixture
+def facility_west_of_utc(monkeypatch):
+    """A zone in which a stored (UTC) time, read as local, would be hours later."""
+    monkeypatch.setattr(
+        datetime_utils, "FACILITY_TIMEZONE", ZoneInfo("America/New_York")
+    )
+
+
+def _hours_from_now(hours):
+    return (datetime.now(timezone.utc) + timedelta(hours=hours)).isoformat()
+
+
+def _reading_stored_at(world, writer, db, hours):
+    """A reading dated hours from now, saved directly as a row from before the rule
+    would be, and read back through get_record."""
+    record = _created(world, writer)
+    row = _row(db, writer[0], record["id"])
+    moment = datetime.now(timezone.utc) + timedelta(hours=hours)
+    row.recorded_date = moment.replace(tzinfo=None)
+    db.commit()
+    return tool_data(
+        world.client,
+        writer[1],
+        "get_record",
+        {"category": "vitals", "id": record["id"]},
+    )["record"]
+
+
+@pytest.mark.usefixtures("facility_west_of_utc")
+class TestUpdateChecksOnlyWhatWasSent:
+    """The stored record is checked with the changes, but must not block them."""
+
+    @pytest.mark.parametrize(
+        "hours",
+        [
+            -1,  # recent: stored as UTC, so it must not be read as facility time
+            48,  # saved before the rule: a required field that now breaks it
+        ],
+    )
+    def test_the_stored_time_does_not_block_other_changes(
+        self, world, writer, db_session, hours
+    ):
+        record = _reading_stored_at(world, writer, db_session, hours)
+        stored = _row(db_session, writer[0], record["id"]).recorded_date
+
+        result = _update(world, writer[1], record, {"notes": "  Rested  "})
+
+        assert result.get("isError") is not True, result
+        row = _row(db_session, writer[0], record["id"])
+        assert (row.notes, row.recorded_date) == ("Rested", stored)
+
+    @pytest.mark.parametrize("hours", [-1, 48])
+    def test_a_time_that_is_sent_still_meets_the_rule(
+        self, world, writer, db_session, hours
+    ):
+        record = _reading_stored_at(world, writer, db_session, hours)
+
+        result = _update(
+            world, writer[1], record, {"recorded_date": _hours_from_now(1)}
+        )
+
+        assert result["content"][0]["text"] == (
+            "recorded_date: Date cannot be in the future"
+        )
+
+    def test_an_error_names_only_what_was_sent(self, world, writer, db_session):
+        record = _reading_stored_at(world, writer, db_session, 48)
+
+        result = _update(world, writer[1], record, {"heart_rate": 10})
+
+        error = result["content"][0]["text"]
+        assert error.startswith("heart_rate:") and "recorded_date" not in error
+        assert _row(db_session, writer[0], record["id"]).heart_rate == 64
+
+
+class TestWriteLimit:
+    def test_writes_past_the_limit_are_refused_with_a_wait(
+        self, world, writer, db_session, monkeypatch
+    ):
+        monkeypatch.setattr(
+            mcp_server,
+            "write_limiter",
+            SlidingWindowRateLimiter(max_requests=2, window_seconds=60),
+        )
+        _created(world, writer)
+        _created(world, writer)
+
+        error = tool_error(
+            world.client, writer[1], "create_vitals", {"record": dict(READING)}
+        )
+
+        assert error.startswith("Too many changes from this token. Try again in")
+        assert _vitals_count(db_session) == 3  # the factory's and two
+        # Reading is limited separately
+        tool_data(world.client, writer[1], "list_records", {"category": "vitals"})

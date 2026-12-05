@@ -20,11 +20,12 @@ from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
 from app.core.logging.helpers import log_security_event
 from app.core.utils.client_ip import get_client_ip
-from app.mcp.audit import record_tool_use
-from app.mcp.db import mcp_session
+from app.mcp.audit import record_change, record_tool_use
+from app.mcp.db import mcp_session, mcp_write_session
 from app.mcp.principal import McpPrincipal
 from app.mcp.result import NotFound, ToolError, ToolResult
 from app.mcp.tools import TOOLS, ToolSpec, get_tool
+from app.mcp.writes import write_limiter
 from app.services.mcp_token_service import clean_name, record_client_name
 
 MAX_REQUEST_BODY_BYTES = 1024 * 1024
@@ -77,8 +78,26 @@ def _run_tool(
     """Run a tool and audit it in one session; a failed audit fails the call.
 
     A call whose empty answer hides a denial is not written to the activity log:
-    it goes to the security log instead (see _call_tool).
+    it goes to the security log instead (see _call_tool). A write and its CREATED
+    or UPDATED entry land in one transaction, or neither does.
     """
+    if spec.writes:
+        with mcp_write_session() as db:
+            result = spec.run(db, principal, arguments)
+            record_change(
+                db,
+                principal,
+                tool=spec.definition.name,
+                action=result.action,
+                entity_type=result.entity_type or spec.entity_type,
+                entity=result.entity,
+                client_name=client_name,
+                ip_address=ip_address,
+                user_agent=user_agent,
+            )
+            if client_name:
+                record_client_name(db, principal.token_id, client_name)
+        return result
     with mcp_session() as db:
         result = spec.run(db, principal, arguments)
         if result.denied is None:
@@ -126,8 +145,10 @@ def _tool_error(text: str) -> mcp_types.CallToolResult:
 
 
 async def _list_tools(ctx: Any, _params: Any) -> mcp_types.ListToolsResult:
-    _principal(ctx)
-    return mcp_types.ListToolsResult(tools=[spec.definition for spec in TOOLS.values()])
+    principal = _principal(ctx)
+    return mcp_types.ListToolsResult(
+        tools=[spec.definition for spec in TOOLS.values() if spec.granted(principal)]
+    )
 
 
 async def _call_tool(
@@ -135,10 +156,16 @@ async def _call_tool(
 ) -> mcp_types.CallToolResult:
     principal = _principal(ctx)
     spec = get_tool(params.name)
-    if spec is None:
+    # A tool the token was not granted is answered as one that does not exist
+    if spec is None or not spec.granted(principal):
         raise MCPError(mcp_types.INVALID_PARAMS, f"Unknown tool: {params.name}")
     if params.arguments and not spec.takes_arguments:
         raise MCPError(mcp_types.INVALID_PARAMS, f"{params.name} takes no arguments")
+    if spec.writes and not write_limiter.is_allowed(principal.token_id):
+        seconds = write_limiter.get_retry_after(principal.token_id)
+        return _tool_error(
+            f"Too many changes from this token. Try again in {seconds} seconds."
+        )
 
     request = ctx.request
     try:

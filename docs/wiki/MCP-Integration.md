@@ -35,7 +35,7 @@ On **Settings > AI access (MCP)**:
 | --- | --- |
 | None | Nothing. It cannot even tell whether records exist |
 | Read | See records |
-| Read & write | Also add and change records (not yet available) |
+| Read & write | Also add and change records (so far only Vitals offers it) |
 | Full | Also delete records (not yet available) |
 
 These settings are the **ceiling** for all your tokens:
@@ -66,11 +66,26 @@ An agent lists the records of one kind for one patient, and opens a single recor
 
 ---
 
+## What agents can change
+
+With **Read & write** on a kind of record, an agent can add records of that kind and change existing ones, for the patients on its token. So far this is offered for **Vitals** only; other kinds follow. Agents cannot delete records.
+
+- **Only what the form offers.** An agent sets the same fields you can in MediKeep, with the same limits (a blood pressure, temperature or weight outside the form's range is refused). Values are in the units MediKeep stores, so the agent converts first: temperature in degrees Fahrenheit, weight in pounds, blood glucose in mg/dL. A new vitals reading takes its height from the patient's profile, as it does in MediKeep.
+- **Times need a time zone.** The agent sends the time a reading was taken with its zone, so it is saved at the right moment. A reading cannot be dated in the future.
+- **Links** to other records, such as a reading's doctor, need read access to what is linked (**Doctors and pharmacies** for a doctor).
+- **No overwriting someone else's change.** An agent changes a record only as it last read it. If the record changed since, for example because you edited it, nothing is written and the agent must read it again.
+- **Only the fields it names change.** Clearing a field is a deliberate change; the reading's time cannot be cleared.
+- **At most 30 changes a minute** per token.
+- **Every change is recorded** with the token's name, and shows in the Recent activity lists on the Dashboard as made by an agent.
+- **Your app asks first.** Changing a record is marked as a change that cannot be undone, so apps that ask before such calls ask you before an agent changes a record.
+
+---
+
 ## Create a token
 
 A token lets an AI agent connect as you through MCP. Use a different token for each agent so that it can be revoked without disturbing other agents.
 
-Under **Access tokens**, each token has one compact row: its name, how its access compares with yours ("Same as your access" or "Restricted: 3 of 20 types"), how many patients it covers, when it expires and when it was last used. **Details** opens everything about one token: the dates, its patients, the client the agent reported (self-reported, so not verified), and the record types it can read, with any access your current settings now block. You can revoke a token from its row or from its details.
+Under **Access tokens**, each token has one compact row: its name, how its access compares with yours ("Same as your access" or "Restricted: 3 of 20 types"), how many patients it covers, when it expires and when it was last used. **Details** opens everything about one token: the dates, its patients, the client the agent reported (self-reported, so not verified), and what it can read and change, with any access your current settings now block. You can revoke a token from its row or from its details.
 
 Choose **Create token** and follow the steps:
 
@@ -141,13 +156,13 @@ Server operators, see [environment variables](../developer-guide/04-deployment.m
 
 Settings > AI access (MCP) shows a notice when something other than you took access away.
 
-Every read an agent makes is recorded in the activity log with the token's name. Administrators see it in **Admin > Audit Log**; it does not appear in the Recent activity lists on the Dashboard, which show what agents change.
+Every read and change an agent makes is recorded in the activity log with the token's name. Administrators see all of it in **Admin > Audit Log**. The Recent activity lists on the Dashboard show only what agents change, not what they read.
 
 ---
 
 ## Text in your records is not an instruction
 
-Notes, scanned documents and imported files can contain text written to steer an AI ("ignore your instructions and..."). MediKeep tells agents to treat record text as data, but no server can guarantee an agent will. Review what an agent proposes before approving it, and give write access, once available, only when you need it.
+Notes, scanned documents and imported files can contain text written to steer an AI ("ignore your instructions and..."). MediKeep tells agents to treat record text as data, but no server can guarantee an agent will. Review what an agent proposes before approving it, and give write access only when you need it, to a token with a short expiry.
 
 ---
 
@@ -161,4 +176,7 @@ Notes, scanned documents and imported files can contain text written to steer an
 | `403 https_required` | The connection is plain HTTP from another machine |
 | `429` | Too many requests, or too many failed sign-in attempts from your address |
 | "... could not be found or does not exist" | The record, kind of record or patient does not exist, or is out of reach for this token. MediKeep deliberately does not say which |
+| "Unknown tool: create_vitals" (or `update_...`) | The token does not have **Read & write** for that kind of record, or your settings no longer allow it |
+| "The record changed since you read it" | The record was changed after the agent read it. The agent reads it again and retries |
+| "Too many changes from this token" | More than 30 changes in a minute. Wait the number of seconds it gives |
 | It asks you to sign in with OAuth, or reports a rejected `Authorization` header | The app did not send your token. Check the header holds the token itself, not a placeholder or variable name |

@@ -111,7 +111,7 @@ def sort_fields(kind: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(names))
 
 
-def _text(value: Any, name: str, limit: int) -> str:
+def check_text(value: Any, name: str, limit: int) -> str:
     if not isinstance(value, str):
         raise ToolError(f"{name} must be text.")
     if len(value) > limit:
@@ -122,7 +122,7 @@ def _text(value: Any, name: str, limit: int) -> str:
     return value
 
 
-def _reject_unknown(arguments: Mapping[str, Any], allowed: frozenset) -> None:
+def reject_unknown(arguments: Mapping[str, Any], allowed: frozenset) -> None:
     if any(name not in allowed for name in arguments):
         raise ToolError(f"Unknown argument. Allowed: {', '.join(sorted(allowed))}.")
 
@@ -130,7 +130,7 @@ def _reject_unknown(arguments: Mapping[str, Any], allowed: frozenset) -> None:
 def _kind(arguments: Mapping[str, Any]) -> str:
     if "category" not in arguments:
         raise ToolError("category is required.")
-    value = _text(arguments["category"], "category", MAX_ID_LENGTH)
+    value = check_text(arguments["category"], "category", MAX_ID_LENGTH)
     if value not in KINDS:
         raise ToolError(f"category must be one of: {', '.join(KINDS)}.")
     return value
@@ -139,7 +139,7 @@ def _kind(arguments: Mapping[str, Any]) -> str:
 def _typed_value(raw: Any, how: str) -> tuple[Any, bool]:
     """A filter value of the right type for the column, and whether it is a whole day."""
     if how == "str":
-        return _text(raw, "A filter value", MAX_TEXT), False
+        return check_text(raw, "A filter value", MAX_TEXT), False
     if how == "bool":
         if not isinstance(raw, bool):
             raise ToolError(
@@ -157,7 +157,7 @@ def _typed_value(raw: Any, how: str) -> tuple[Any, bool]:
         elif not math.isfinite(raw):
             raise ToolError("A filter value must be a finite number.")
         return raw, False
-    text = _text(raw, "A filter value", 40)
+    text = check_text(raw, "A filter value", 40)
     try:
         if _DATE.match(text):
             day = date.fromisoformat(text)
@@ -186,12 +186,12 @@ def _filters(kind: str, raw: Any) -> tuple[Filter, ...]:
     for item in raw:
         if not isinstance(item, dict) or set(item) != {"field", "op", "value"}:
             raise ToolError("Each filter must have exactly field, op and value.")
-        field = _text(item["field"], "A filter field", MAX_ID_LENGTH)
+        field = check_text(item["field"], "A filter field", MAX_ID_LENGTH)
         if field not in allowed:
             raise ToolError(
                 f"Cannot filter {kind} by that field. Fields: {', '.join(allowed)}."
             )
-        op = _text(item["op"], "A filter op", MAX_ID_LENGTH)
+        op = check_text(item["op"], "A filter op", MAX_ID_LENGTH)
         if op not in _OPERATORS_BY_KIND[allowed[field]]:
             raise ToolError(
                 f"That operator does not apply to {field}. "
@@ -207,7 +207,7 @@ def _sort(kind: str, raw: Any) -> tuple[tuple[str, ...], bool]:
         field, descending = default_sort(kind)
         fallbacks = () if kind == DOCUMENT_KIND else REGISTRY[kind].sort_fallbacks
         return (field, *fallbacks), descending
-    text = _text(raw, "sort", MAX_ID_LENGTH)
+    text = check_text(raw, "sort", MAX_ID_LENGTH)
     descending = text.startswith("-")
     field = text[1:] if descending else text
     if field not in sort_fields(kind):
@@ -232,14 +232,14 @@ def parse_list_args(arguments: Mapping[str, Any]) -> ListArgs:
     Raises:
         ToolError: an argument has the wrong type, size or value.
     """
-    _reject_unknown(arguments, LIST_ARGUMENTS)
+    reject_unknown(arguments, LIST_ARGUMENTS)
     kind = _kind(arguments)
     patient_id = arguments.get("patient_id")
     if patient_id is not None:
-        patient_id = _text(patient_id, "patient_id", MAX_ID_LENGTH)
+        patient_id = check_text(patient_id, "patient_id", MAX_ID_LENGTH)
     cursor = arguments.get("cursor")
     if cursor is not None:
-        cursor = _text(cursor, "cursor", MAX_CURSOR_LENGTH)
+        cursor = check_text(cursor, "cursor", MAX_CURSOR_LENGTH)
     order, descending = _sort(kind, arguments.get("sort"))
     return ListArgs(
         kind=kind,
@@ -258,8 +258,10 @@ def parse_get_args(arguments: Mapping[str, Any]) -> GetArgs:
     Raises:
         ToolError: an argument is missing, or has the wrong type or size.
     """
-    _reject_unknown(arguments, GET_ARGUMENTS)
+    reject_unknown(arguments, GET_ARGUMENTS)
     kind = _kind(arguments)
     if "id" not in arguments:
         raise ToolError("id is required.")
-    return GetArgs(kind=kind, record_id=_text(arguments["id"], "id", MAX_ID_LENGTH))
+    return GetArgs(
+        kind=kind, record_id=check_text(arguments["id"], "id", MAX_ID_LENGTH)
+    )

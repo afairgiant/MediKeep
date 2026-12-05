@@ -25,7 +25,7 @@ class NotFound(ToolError):
 
 
 @dataclass
-class ToolResult:
+class ToolResult:  # pylint: disable=too-many-instance-attributes
     """A tool's output, and what to put in the activity log about the call."""
 
     data: dict[str, Any]
@@ -40,3 +40,7 @@ class ToolResult:
     # Set when an empty answer hides a denial: the real reason, for the security log.
     # Such a call is not written to the activity log.
     denied: Optional[str] = None
+    # A write tool's change: CREATED or UPDATED, and the record it saved. The
+    # activity entry for it is written in the same transaction, in place of VIEWED.
+    action: Optional[str] = None
+    entity: Any = None

@@ -7,6 +7,7 @@ set to null.
 """
 
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Callable, Optional
 
 import mcp_types
@@ -20,6 +21,13 @@ from app.mcp.records import get_record, list_records
 from app.mcp.registry import KINDS, REGISTRY
 from app.mcp.result import ToolResult
 from app.mcp.scopes import AccessLevel, dump_scopes, level_of
+from app.mcp.writes import (
+    WRITABLES,
+    create_definition,
+    create_record,
+    update_definition,
+    update_record,
+)
 from app.models.activity_log import EntityType
 from app.models.patient import Patient
 
@@ -38,6 +46,17 @@ class ToolSpec:
     description: str
     # False: any argument is refused. True: run checks them itself.
     takes_arguments: bool = False
+    # Listed and callable only with at least this level for the scope; a token
+    # without it gets exactly the answer for a tool that does not exist
+    requires: Optional[tuple[str, AccessLevel]] = None
+    # Changes a record: runs in one transaction, which also holds its activity entry
+    writes: bool = False
+
+    def granted(self, principal: McpPrincipal) -> bool:
+        if self.requires is None:
+            return True
+        scope, level = self.requires
+        return level_of(principal.scopes, scope) >= level
 
 
 def _patients(db: Session, principal: McpPrincipal) -> list[dict[str, Any]]:
@@ -174,6 +193,29 @@ _GET_SCHEMA = {
 }
 
 
+def _write_tools() -> list[ToolSpec]:
+    """create_<kind> and update_<kind> for every writable kind."""
+    tools = []
+    for spec in WRITABLES.values():
+        category = REGISTRY[spec.kind]
+        for definition, run, verb in (
+            (create_definition(spec), create_record, "created"),
+            (update_definition(spec), update_record, "updated"),
+        ):
+            tools.append(
+                ToolSpec(
+                    definition=definition,
+                    run=partial(run, spec),
+                    entity_type=category.entity_type,
+                    description=f"Agent {verb} {category.label.lower()} record",
+                    takes_arguments=True,
+                    requires=(spec.kind, AccessLevel.WRITE),
+                    writes=True,
+                )
+            )
+    return tools
+
+
 TOOLS: dict[str, ToolSpec] = {
     spec.definition.name: spec
     for spec in (
@@ -235,6 +277,7 @@ TOOLS: dict[str, ToolSpec] = {
             description="Agent viewed a record",
             takes_arguments=True,
         ),
+        *_write_tools(),
     )
 }
 

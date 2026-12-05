@@ -2,6 +2,7 @@
 
 # pylint: disable=redefined-outer-name,unused-argument
 
+import dataclasses
 import json
 from types import SimpleNamespace
 
@@ -162,7 +163,7 @@ class TestErrors:
         monkeypatch.setitem(
             mcp_server.TOOLS,
             "list_patients",
-            SimpleNamespace(**{**spec.__dict__, "run": broken}),
+            dataclasses.replace(spec, run=broken),
         )
         log = JsonLog()
         mcp_server.logger.addHandler(log)

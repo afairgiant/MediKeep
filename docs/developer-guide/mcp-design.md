@@ -2,7 +2,7 @@
 
 MediKeep is adding a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server so AI agents (Claude Code, Claude Desktop, Cursor, VS Code and similar) can read, and where explicitly allowed change, a user's medical records. It is being built in phases behind a preview flag. This document describes what exists and the rules every phase follows.
 
-**Status:** phase 7.
+**Status:** phase 8 (in progress).
 - **Phase 1:** the `/mcp` endpoint, the feature flag and the admin's instance switch.
 - **Phase 2:**
   - per-user access (the admin's allow, the user's switch and access matrix);
@@ -14,7 +14,7 @@ MediKeep is adding a [Model Context Protocol](https://modelcontextprotocol.io) (
 - **Phase 5:** the admin's per-user controls in the UI: the user list and bulk actions on the admin MCP page, and a section in the dialog's Security tab.
 - **Phase 6:** agent activity in the admin Audit Log (see "Audit").
 - **Phase 7:** read tools for every record type (see "Tools"), and a compact token list with a Details dialog.
-- Only reading is implemented so far: every category offers None and Read.
+- **Phase 8 (in progress):** create and update tools (see "Writes"). So far only vitals: it offers None, Read and Write, and every other category offers None and Read.
 
 ## Goals
 
@@ -71,7 +71,7 @@ One row per user who has ever been touched by MCP; a user without a row has the 
 
 - **Levels:** `none < read < write < delete`. A higher level implies the lower ones.
 - **Read-only categories:** `patient`, `documents` and `directory` never go above read.
-- **What is offered:** `IMPLEMENTED_LEVELS` caps every category at what its tools implement. Phase 7 implements read for every category; write and delete follow in later phases.
+- **What is offered:** `IMPLEMENTED_LEVELS` caps every category at what its tools implement: read for every category, and write for those in `WRITABLE_CATEGORIES` (vitals so far). Delete follows in a later phase.
   - `parse_scopes` refuses anything above the cap.
   - `load_scopes` cuts stored values back to it, so it fails closed if code is rolled back.
 - **Effective scopes** are the token's scopes intersected with the user's current matrix, computed on every request. Narrowing the matrix narrows every token at once. Widening it never widens a token, because a token's scopes are a snapshot taken at creation.
@@ -208,10 +208,29 @@ Until MediKeep becomes an OAuth authorization server (a later phase), `/.well-kn
 | `list_patients` | The token's owned patients: opaque id, first and last name, birth date. Empty without `patient: read` |
 | `list_records` | One page of one kind of record for one patient (or the whole directory) |
 | `get_record` | One record in full, by the opaque id `list_records` gave |
+| `create_<kind>` | A new record, in full as `get_record` shows it. Only for a token with write on the kind's category |
+| `update_<kind>` | The changed record, in full. Only for a token with write on the kind's category |
 
-- All four are marked `readOnlyHint`. `get_my_access` and `list_patients` take no arguments and refuse any (JSON-RPC `-32602`, as for an unknown tool); the record tools check their own arguments (see "Arguments").
+- The four read tools are marked `readOnlyHint`. `get_my_access` and `list_patients` take no arguments and refuse any (JSON-RPC `-32602`, as for an unknown tool); the record tools check their own arguments (see "Arguments").
 - An unexpected failure returns a tool error, "Something went wrong (reference …)". The server log (`mcp_tool_failed`) gets the reference (`mcp_error_reference`), the tool and the exception type only, because a database error's text can quote record values.
 - A tool returns a `ToolResult` (`app/mcp/result.py`): its data, what to write in the activity log, and, when an empty answer hides a denial, the real reason.
+
+### Writes (`app/mcp/writes.py`)
+
+`create_<kind>` and `update_<kind>` exist for each kind in `WRITABLES`, which must match `WRITABLE_CATEGORIES` (checked at import). Vitals is the first; the other kinds, and the inner rows (lab components, symptom occurrences, family members' conditions) as tools of their own under the parent's scope, follow in phase 8.
+
+- **Granted or absent.** `tools/list` shows a write tool only to a token whose effective scopes include write on its category, so narrowing the user's matrix takes the tools from tokens already issued. A call to a tool the token was not granted gets exactly the JSON-RPC error for a tool that does not exist ("Unknown tool: …"), checked before anything else about the call.
+- **Shape.** Create takes an optional top-level `patient_id` (needed when the token covers several patients) and a `record` object. Update takes the record's `id`, the `updated_at` it was read with, and a `changes` object; only the fields in `changes` are written and null clears one. Both objects refuse unknown fields; `patient_id` or `id` inside them is refused with an error naming the field, because where a record lives is never taken from the record.
+- **What can be set** is a hand-written list per kind: the fields the web form offers, with their units and ranges in the tool's input schema. For vitals: the reading's time, blood pressure, heart rate, temperature (°F), weight (lb), oxygen saturation, respiratory rate, blood glucose (mg/dL), A1C, glucose context, pain, location, device, notes and the practitioner. Not height (copied from the patient's profile on create, as the web form does; update leaves it alone), BMI or the import source. Names are checked against the model's columns and both schemas at import.
+- **Checks, in order:** the arguments' shape; each value's JSON type (a bool is not a number, a number is finite and within the integer bound); text length, measured without outer spaces as the schemas measure it, while the text itself goes on untouched for the schema to trim; times must carry a zone or `Z`, because a time without one would be read as the facility's local time; the patient (named, or the token's only one, still owned by the user); references; then the kind's own Create schema (ranges, lengths, choices and other rules). Errors name the field and the rule ("systolic_bp: …") and never repeat what was sent.
+- **Updates meet the create rules.** The stored record with the changes laid over it is validated against the Create schema, so an update cannot save what a create would refuse, including rules that span fields or that an Update schema lacks. Only what the agent sent can fail that check: a stored value that breaks a rule (saved before the rule existed, say) does not block the write, even a required one such as the reading's time, and errors do not name it; it is not written either way. Stored times, which are UTC without a zone, are marked as UTC first, so that a rule does not read them as facility time. Only the sent fields reach the CRUD layer, as an Update schema with just those fields set, so `MERGED_RULES` still apply.
+- **References** use the opaque id from `list_records` (`practitioner` for vitals). The token must be able to read the target's scope, and a patient record must belong to the same patient. Otherwise, as for a forged id, the answer is "Referenced <kind> record could not be found or does not exist."
+- **Stale writes.** Update locks the row (`FOR UPDATE`, inside the token's patient scope) and compares its `updated_at` with the one sent. If they differ nothing is written: "The record changed since you read it". The patient and referenced rows are locked with `FOR KEY SHARE` so they cannot be deleted before the write lands.
+- **One transaction.** `mcp_write_session()` (`app/mcp/db.py`) runs the CRUD layer with `join_transaction_mode="create_savepoint"`, so its commits only release savepoints inside one outer transaction. The record and its activity entry are committed together; if the entry cannot be written, nothing is saved and the agent gets the "Something went wrong" error. The CRUD layer is used directly rather than the endpoints' `handle_*_with_logging`, so the entry can be written with the agent as actor.
+- **Rate limit.** At most 30 writes per minute per token (`write_limiter`), counted per attempt before any checks, on top of the 120 requests per minute. Past it the tool error says how many seconds to wait. Reads are not counted.
+- **Annotations.** `readOnlyHint` false on both; `destructiveHint` false on create and true on update, so clients that ask before risky calls ask before an update.
+- **Returns** the record in full, as `get_record` shows it, including the new `updated_at` for the next update.
+- **Unique constraints:** none on vitals; each kind is reviewed as it is added.
 
 ### Record kinds (`app/mcp/registry.py`)
 
@@ -249,7 +268,9 @@ A *kind* is what the tools call a category. There are 21: the 17 patient record 
 
 ### Audit (`app/mcp/audit.py`)
 
-Every successful tool call writes a `viewed` activity entry in the same session as the tool's work; if the entry cannot be written the call fails, so no read goes unaudited.
+Every successful tool call writes a `viewed` activity entry in the same session as the tool's work; if the entry cannot be written the call fails, so no read goes unaudited. A successful write instead writes a `created` or `updated` entry, in the same transaction as the change (see "Writes"), with the record's id and patient and the tool's name.
+
+- **Agent as actor:** `log_crud_activity` takes an `ActivityActor` (`app/api/activity_logging.py`) with the actor type, the token, the agent's own address and client, and the snapshot metadata. That metadata is copied as given, because the sensitive-field filter would redact `mcp_token_name` and `mcp_token_prefix`.
 
 - **What an entry holds:** the kind, how many records a list returned, and for `get_record` the record's id. A call is tied to a patient (`patient_id`) only when it read from one the token reaches; the directory is never tied to a patient.
 - **Documents:** the entries say only what was read, "Agent listed documents" and "Agent viewed document metadata", because the file itself is never served. A list is tied to its patient; viewing one document's metadata is not.
@@ -325,7 +346,7 @@ Tool arguments and results carry health data, so they are never logged.
 - **Data leaves MediKeep.** Anything a tool returns enters the agent's context and goes to that model provider under its own terms. MediKeep's levers are minimisation: scopes, field allowlists, one patient at a time, no bulk export, and audit.
 - **Prompt injection.** Free text in records (notes, OCR'd lab PDFs) is untrusted input to the agent.
   - The server instructions and tool descriptions state that record text is data, not instructions.
-  - From the write phases: tool annotations so clients prompt the user, no bulk tools, stricter rate limits for writes and deletes, and every write audited.
+  - For writes (phase 8 on): tool annotations so clients prompt the user, no bulk tools, a stricter rate limit for writes, and every write audited in its own transaction.
 - **No existence leakage.** Without read access, nothing may reveal whether data exists: denials look like "not found" or an empty list, never "permission denied".
   - Phase 2 applies this to authentication (one 401), token creation (one answer for missing and foreign patients) and `list_patients` (empty without `patient: read`).
 - **Never more than the user's own access** to a patient: tokens reach only owned patients, re-checked on every request.
@@ -340,18 +361,19 @@ Tool arguments and results carry health data, so they are never logged.
 | `app/mcp/tools.py` | Tool definitions and what each returns |
 | `app/mcp/registry.py` | Each record kind: model, allowlisted fields, links, inner rows |
 | `app/mcp/records.py` | `list_records` and `get_record`: scoped queries, filters, paging, output |
+| `app/mcp/writes.py` | Create and update tools: writable fields per kind, checks, the write limit |
 | `app/mcp/record_args.py` | Checking the record tools' arguments |
 | `app/mcp/result.py` | `ToolResult`, `ToolError` and the uniform `NotFound` |
 | `app/mcp/principal.py` | `McpPrincipal`: who a request acts for, with what access |
 | `app/mcp/scopes.py` | Categories, levels, what is implemented, effective scopes |
 | `app/mcp/ids.py` | Opaque record ids |
-| `app/mcp/audit.py` | Activity entries for tool calls |
+| `app/mcp/audit.py` | Activity entries for tool calls and agents' changes |
 | `app/api/v1/admin/activity_log.py` | Admin Audit Log API: agent fields, the `actor_type` filter, the export's `Via` column |
 | `frontend/src/pages/admin/AuditLog.jsx` | The Audit Log page: the **Who acted** filter, filters from the address |
 | `frontend/src/components/shared/AgentLabel.tsx` | The "via MCP: token (client)" line, in the Audit Log and both Dashboard lists |
 | `app/mcp/revocation.py` | Revoking tokens, without other application imports |
 | `app/mcp/lifecycle.py` | Revoking every token: the kill switch (flag off at startup) and after a restore |
-| `app/mcp/db.py` | Database sessions for the gateway and tools (swapped in tests) |
+| `app/mcp/db.py` | Database sessions for the gateway and tools (swapped in tests), and the one-transaction write session |
 | `app/mcp/instance.py` | Instance switch storage and startup sync |
 | `app/mcp/dependencies.py` | `require_mcp_feature` for MCP REST routes |
 | `app/mcp/routes.py` | Registers `/mcp` and the OAuth discovery stubs |
