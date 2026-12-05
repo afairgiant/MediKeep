@@ -24,7 +24,6 @@ import {
   WindowLevelTool,
   ZoomTool,
   annotation,
-  cancelActiveManipulations,
   utilities as toolUtilities,
   type Types as ToolTypes,
 } from '@cornerstonejs/tools';
@@ -94,6 +93,20 @@ const POINTER_TOOL_NAMES: Record<PointerTool, string> = {
 };
 const QUARTER_TURN = 90;
 let engineCount = 0;
+
+/**
+ * Ends a half-drawn measurement, which otherwise leaves Cornerstone ignoring the mouse
+ * everywhere. Unlike cancelActiveManipulations it does not skip a tool whose measurement
+ * is off the shown image or already removed.
+ */
+const cancelDrawing = (
+  toolGroup: ToolTypes.IToolGroup | null,
+  element: HTMLDivElement
+) =>
+  POINTER_TOOLS.forEach(tool => {
+    const instance = toolGroup?.getToolInstance(POINTER_TOOL_NAMES[tool]);
+    if (typeof instance?.cancel === 'function') instance.cancel(element);
+  });
 
 type LookupTable = Parameters<
   typeof coreUtilities.invertRgbTransferFunction
@@ -201,7 +214,7 @@ const DicomViewport = (
     const removeMeasurements = (uids: string[]) => {
       const element = elementRef.current;
       // A half-drawn angle would otherwise keep drawing the removed measurement
-      if (element && viewportRef.current) cancelActiveManipulations(element);
+      if (element) cancelDrawing(toolGroupRef.current, element);
       uids.forEach(uid => annotation.state.removeAnnotation(uid));
       viewportRef.current?.render();
     };
@@ -271,8 +284,7 @@ const DicomViewport = (
     const teardown = () => {
       // All need the enabled element, so they must come before the engine goes
       if (viewportRef.current) {
-        // An unfinished angle leaves Cornerstone ignoring the mouse everywhere until it ends
-        cancelActiveManipulations(element);
+        cancelDrawing(toolGroupRef.current, element);
         toolUtilities.cine.stopClip(element);
         // Cornerstone keeps the selection otherwise, so Delete would reach this series' measurements
         annotation.selection.deselectAnnotation();
@@ -371,7 +383,7 @@ const DicomViewport = (
     const element = elementRef.current;
     if (!ready || !toolGroup || !element) return;
     // Otherwise the next click would finish a half-drawn angle
-    cancelActiveManipulations(element);
+    cancelDrawing(toolGroup, element);
     // A tool keeps the left button until it is made passive, so the others go first
     POINTER_TOOLS.filter(tool => tool !== pointerTool).forEach(tool =>
       toolGroup.setToolPassive(POINTER_TOOL_NAMES[tool])

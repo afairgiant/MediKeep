@@ -18,7 +18,7 @@ const {
   primaryHolders,
   annotations,
   selectedAnnotations,
-  cancelActiveManipulations,
+  toolInstances,
 } = vi.hoisted(() => {
   const viewport = {
     setStack: vi.fn(),
@@ -72,6 +72,7 @@ const {
       setToolActive: vi.fn(),
       setToolPassive: vi.fn(),
       addViewport: vi.fn(),
+      getToolInstance: vi.fn(),
     },
     // Tools holding the left button; Cornerstone lets several hold it until one is made passive
     primaryHolders: new Set<string>(),
@@ -80,7 +81,13 @@ const {
       metadata: { referencedImageId: string };
     }[],
     selectedAnnotations: [] as string[],
-    cancelActiveManipulations: vi.fn(),
+    // Only the measurement tools can be part-way through drawing
+    toolInstances: {
+      WindowLevel: {},
+      Length: { cancel: vi.fn() },
+      Angle: { cancel: vi.fn() },
+      RectangleROI: { cancel: vi.fn() },
+    } as Record<string, { cancel?: ReturnType<typeof vi.fn> }>,
     initCornerstone: vi.fn(),
     releaseSeriesImages: vi.fn(),
     events: new EventTarget(),
@@ -131,7 +138,6 @@ vi.mock('@cornerstonejs/tools', () => ({
     },
   },
   AngleTool: { toolName: 'Angle' },
-  cancelActiveManipulations,
   LengthTool: { toolName: 'Length' },
   RectangleROITool: { toolName: 'RectangleROI' },
   Enums: {
@@ -259,6 +265,9 @@ describe('DicomViewport', () => {
     );
     annotations.splice(0);
     selectedAnnotations.splice(0);
+    toolGroup.getToolInstance.mockImplementation(
+      (name: string) => toolInstances[name]
+    );
   });
 
   const showFirstImage = async (props = {}) => {
@@ -332,17 +341,17 @@ describe('DicomViewport', () => {
   it('ends a half-drawn measurement before handing the left button to another tool', async () => {
     const { rerender } = renderViewport({ pointerTool: 'angle' });
     await waitFor(() => expect(primaryHolders.has('Angle')).toBe(true));
-    cancelActiveManipulations.mockClear();
+    toolInstances.Angle.cancel!.mockClear();
     toolGroup.setToolPassive.mockClear();
 
     rerender({ pointerTool: 'length' });
 
-    expect(cancelActiveManipulations).toHaveBeenCalledWith(
+    expect(toolInstances.Angle.cancel).toHaveBeenCalledWith(
       screen.getByRole('img')
     );
-    expect(cancelActiveManipulations.mock.invocationCallOrder[0]).toBeLessThan(
-      toolGroup.setToolPassive.mock.invocationCallOrder[0]
-    );
+    expect(
+      toolInstances.Angle.cancel!.mock.invocationCallOrder[0]
+    ).toBeLessThan(toolGroup.setToolPassive.mock.invocationCallOrder[0]);
   });
 
   it('ends a half-drawn measurement before removing measurements', async () => {
@@ -352,13 +361,13 @@ describe('DicomViewport', () => {
       metadata: { referencedImageId: IDS[0] },
     });
     const removeSpy = vi.spyOn(annotations, 'splice');
-    cancelActiveManipulations.mockClear();
+    toolInstances.Angle.cancel!.mockClear();
 
     act(() => ref.current!.clearMeasurements());
 
-    expect(cancelActiveManipulations.mock.invocationCallOrder[0]).toBeLessThan(
-      removeSpy.mock.invocationCallOrder[0]
-    );
+    expect(
+      toolInstances.Angle.cancel!.mock.invocationCallOrder[0]
+    ).toBeLessThan(removeSpy.mock.invocationCallOrder[0]);
     removeSpy.mockRestore();
   });
 
@@ -750,14 +759,26 @@ describe('DicomViewport', () => {
 
   it('ends a half-drawn measurement before freeing the engine, so the mouse keeps working', async () => {
     const { unmount } = await showFirstImage();
-    cancelActiveManipulations.mockClear();
+    toolInstances.Angle.cancel!.mockClear();
 
     unmount();
 
-    expect(cancelActiveManipulations).toHaveBeenCalled();
-    expect(cancelActiveManipulations.mock.invocationCallOrder[0]).toBeLessThan(
-      engine.destroy.mock.invocationCallOrder[0]
-    );
+    expect(toolInstances.Angle.cancel).toHaveBeenCalled();
+    expect(
+      toolInstances.Angle.cancel!.mock.invocationCallOrder[0]
+    ).toBeLessThan(engine.destroy.mock.invocationCallOrder[0]);
+  });
+
+  it('asks every measurement tool to end its drawing on unmount, even with no measurements left', async () => {
+    const { unmount } = await showFirstImage();
+    const element = screen.getByRole('img');
+
+    unmount();
+
+    expect(annotations).toEqual([]);
+    for (const name of ['Length', 'Angle', 'RectangleROI']) {
+      expect(toolInstances[name].cancel).toHaveBeenCalledWith(element);
+    }
   });
 
   it('frees the rendering engine and its tools when it unmounts', async () => {
