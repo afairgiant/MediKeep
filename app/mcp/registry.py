@@ -575,11 +575,9 @@ REGISTRY: dict[str, Category] = {
             default_sort="study_date",
             descending=True,
             name_fields=("title", "study_description"),
-            refs=(
-                PRACTITIONER_REF,
-                Ref("procedure", "procedure_id", "procedures"),
-                Ref("encounter", "encounter_id", "encounters"),
-            ),
+            # Its visits, procedures and conditions are record links (association
+            # tables), which MCP does not expose
+            refs=(PRACTITIONER_REF,),
         ),
         Category(
             kind="blood_donations",
