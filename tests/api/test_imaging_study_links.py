@@ -295,7 +295,8 @@ class TestStudySide:
         self, client, db_session, study_id, make_record, link_type
     ):
         record_id = make_record(link_type)
-        stranger = create_random_user(db_session)
+        # With a patient of their own, so the request reaches the access check
+        stranger = create_test_user_with_patient(db_session)
         headers = create_user_token_headers(stranger["user"].username)
 
         assert client.get(_url(study_id, link_type), headers=headers).status_code in (
@@ -656,3 +657,79 @@ def test_a_study_moved_before_its_lock_is_granted_is_not_linked(
         EncounterImagingStudy,
     ):
         assert db_session.query(link_model).count() == 0
+
+
+@pytest.fixture
+def lock_order(monkeypatch):
+    """The study ids locked, in the order the locks were taken."""
+    locked = []
+    original = CRUDImagingStudy.lock_for_update
+
+    def recording_lock(self, db, study_id):
+        locked.append(study_id)
+        return original(self, db, study_id)
+
+    monkeypatch.setattr(CRUDImagingStudy, "lock_for_update", recording_lock)
+    return locked
+
+
+def test_bulk_links_lock_studies_in_id_order_and_keep_the_request_order(
+    client, db_session, authenticated_headers, patient_id, make_record, lock_order
+):
+    first, second = _new_study(db_session, patient_id), _new_study(
+        db_session, patient_id
+    )
+    procedure_id = make_record("procedures")
+    encounter = Encounter(reason="Checkup", date=TODAY, patient_id=patient_id)
+    db_session.add(encounter)
+    db_session.commit()
+
+    record_side = client.post(
+        _record_url("procedures", procedure_id, "/bulk"),
+        json={"imaging_study_ids": [second, first]},
+        headers=authenticated_headers,
+    )
+    visit_side = client.post(
+        f"/api/v1/encounters/{encounter.id}/imaging-studies/bulk",
+        json={"entity_ids": [second, first]},
+        headers=authenticated_headers,
+    )
+
+    assert lock_order == [first, second, first, second]
+    assert [r["imaging_study_id"] for r in record_side.json()] == [second, first]
+    assert [r["entity_id"] for r in visit_side.json()] == [second, first]
+
+
+def test_update_locks_the_study(client, authenticated_headers, study_id, lock_order):
+    response = client.put(
+        f"/api/v1/imaging-studies/{study_id}",
+        json={"title": "Renamed"},
+        headers=authenticated_headers,
+    )
+
+    assert response.status_code == 200, response.text
+    assert lock_order == [study_id]
+
+
+@pytest.mark.parametrize("link_type", list(LINK_TYPES))
+def test_lists_leave_out_links_to_another_patients_records(
+    client,
+    db_session,
+    authenticated_headers,
+    study_id,
+    make_record,
+    other_patient_id,
+    link_type,
+):
+    _, link_model, _, _ = LINK_TYPES[link_type]
+    own = make_record(link_type)
+    foreign = make_record(link_type, for_patient_id=other_patient_id)
+    entity_fk = f"{link_type[:-1]}_id"
+    # As left by a move that lands between a list's access check and its read
+    for record_id in (own, foreign):
+        db_session.add(link_model(imaging_study_id=study_id, **{entity_fk: record_id}))
+    db_session.commit()
+
+    listed = client.get(_url(study_id, link_type), headers=authenticated_headers)
+
+    assert [row["entity_id"] for row in listed.json()] == [own]

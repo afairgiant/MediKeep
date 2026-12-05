@@ -215,7 +215,12 @@ def _register_study_routes(router: APIRouter, config: ImagingStudyLinkConfig) ->
             rows = config.crud.get_by_study_with_details(
                 db, imaging_study_id=imaging_study_id
             )
-            return [_serialize(config, link, ent, db_study) for link, ent in rows]
+            # The study can move to another patient between the access check and this read
+            return [
+                _serialize(config, link, ent, db_study)
+                for link, ent in rows
+                if ent.patient_id == db_study.patient_id
+            ]
 
     def create_link(
         request: Request,
@@ -396,7 +401,12 @@ def _register_record_routes(router: APIRouter, config: ImagingStudyLinkConfig) -
                 "view",
             )
             rows = config.crud.get_by_entity_with_details(db, entity_id=entity_id)
-            return [_serialize(config, link, entity, study) for link, study in rows]
+            # A study can move to another patient between the access check and this read
+            return [
+                _serialize(config, link, entity, study)
+                for link, study in rows
+                if study.patient_id == entity.patient_id
+            ]
 
     def _get_same_patient_study(
         db, request, entity, imaging_study_id, current_user_patient_id, current_user
@@ -463,6 +473,7 @@ def _register_record_routes(router: APIRouter, config: ImagingStudyLinkConfig) -
                 current_user,
                 "edit",
             )
+            # Sorted, so concurrent requests lock studies in the same order
             studies = {
                 imaging_study_id: _get_same_patient_study(
                     db,
@@ -472,13 +483,13 @@ def _register_record_routes(router: APIRouter, config: ImagingStudyLinkConfig) -
                     current_user_patient_id,
                     current_user,
                 )
-                for imaging_study_id in bulk_in.imaging_study_ids
+                for imaging_study_id in sorted(set(bulk_in.imaging_study_ids))
             }
             # One commit, so the study locks are held until every link is saved
             created = config.crud.create_bulk_for_entity(
                 db,
                 entity_id=entity_id,
-                imaging_study_ids=list(studies),
+                imaging_study_ids=list(dict.fromkeys(bulk_in.imaging_study_ids)),
                 relevance_note=bulk_in.relevance_note,
             )
             for link in created:

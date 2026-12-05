@@ -258,7 +258,12 @@ def _register_visit_routes(router: APIRouter, config: EncounterLinkConfig) -> No
             rows = config.crud.get_by_encounter_with_details(
                 db, encounter_id=encounter_id
             )
-            return [_serialize(config, link, ent, db_encounter) for link, ent in rows]
+            # A study can move to another patient between the access check and this read
+            return [
+                _serialize(config, link, ent, db_encounter)
+                for link, ent in rows
+                if ent.patient_id == db_encounter.patient_id
+            ]
 
     def create_link(
         request: Request,
@@ -302,7 +307,8 @@ def _register_visit_routes(router: APIRouter, config: EncounterLinkConfig) -> No
                 db, request, encounter_id, current_user_patient_id, current_user, "edit"
             )
             entities = {}
-            for entity_id in bulk_in.entity_ids:
+            # Sorted, so concurrent requests lock studies in the same order
+            for entity_id in sorted(set(bulk_in.entity_ids)):
                 entity = _get_entity(
                     db,
                     request,
@@ -417,7 +423,12 @@ def _register_record_routes(router: APIRouter, config: EncounterLinkConfig) -> N
                 "view",
             )
             rows = config.crud.get_by_entity_with_details(db, entity_id=entity_id)
-            return [_serialize(config, link, entity, enc) for link, enc in rows]
+            # A study can move to another patient between the access check and this read
+            return [
+                _serialize(config, link, entity, enc)
+                for link, enc in rows
+                if enc.patient_id == entity.patient_id
+            ]
 
     def _get_same_patient_encounter(
         db, request, entity, encounter_id, current_user_patient_id, current_user

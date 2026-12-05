@@ -451,6 +451,8 @@ def update_imaging_study(
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
     """Update the user-editable fields of an imaging study."""
+    # Held until the update commits, so a move can't change the owner after the access check
+    imaging_study.lock_for_update(db, study_id)
     return handle_update_with_logging(
         db=db,
         crud_obj=imaging_study,
