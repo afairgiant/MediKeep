@@ -452,7 +452,8 @@ def update_imaging_study(
 ) -> Any:
     """Update the user-editable fields of an imaging study."""
     # Held until the update commits, so a move can't change the owner after the access check
-    imaging_study.lock_for_update(db, study_id)
+    with handle_database_errors(request=request):
+        imaging_study.lock_for_update(db, study_id)
     return handle_update_with_logging(
         db=db,
         crud_obj=imaging_study,
