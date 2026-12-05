@@ -5,6 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.api.v1.endpoints.encounter_links import register_record_encounter_routes
+from app.api.v1.endpoints.imaging_study_links import (
+    register_record_imaging_study_routes,
+)
 from app.api.v1.endpoints.record_lab_result_links import (
     register_record_lab_result_routes,
 )
@@ -286,3 +289,4 @@ def get_patient_procedures(
 
 register_record_encounter_routes(router, "procedures")
 register_record_lab_result_routes(router, "procedures")
+register_record_imaging_study_routes(router, "procedures")

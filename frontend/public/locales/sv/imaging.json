@@ -22,14 +22,11 @@
     "images": "Bilder",
     "size": "Storlek",
     "report": "Utlåtande",
-    "procedure": "Ingrepp",
-    "visit": "Besök",
     "practitioner": "Vårdpersonal"
   },
   "view": {
     "title": "Detaljer om bildundersökning",
     "fromFiles": "Från de importerade filerna",
-    "linkedRecords": "Länkade poster",
     "seriesList": "Serier",
     "seriesLoading": "Laddar serier...",
     "seriesError": "Det gick inte att läsa in listan över serier."
@@ -81,12 +78,7 @@
     "nameHint": "Lämna tomt för att använda namnet från de importerade filerna.",
     "notesPlaceholder": "Dina anteckningar om den här undersökningen",
     "reportPlaceholder": "Klistra in röntgenutlåtandet här",
-    "selectProcedure": "Välj ett ingrepp",
-    "selectVisit": "Välj ett besök",
-    "selectPractitioner": "Välj vårdpersonal",
-    "noMatches": "Inga träffar",
-    "loadingOptions": "Laddar...",
-    "linksError": "Dina ingrepp och besök kunde inte läsas in. Stäng och öppna undersökningen igen för att försöka på nytt."
+    "selectPractitioner": "Välj vårdpersonal"
   },
   "modalities": {
     "CT": "DT",

@@ -194,6 +194,11 @@ class Encounter(Base):
     procedure_relationships = orm_relationship(
         "EncounterProcedure", back_populates="encounter", cascade="all, delete-orphan"
     )
+    imaging_study_relationships = orm_relationship(
+        "EncounterImagingStudy",
+        back_populates="encounter",
+        cascade="all, delete-orphan",
+    )
 
     # Many-to-Many relationship with symptoms through junction table
     symptom_relationships = orm_relationship(
@@ -264,6 +269,11 @@ class Condition(Base):
     # Many-to-Many relationship with encounters (visits) through junction table
     encounter_relationships = orm_relationship(
         "EncounterCondition", back_populates="condition", cascade="all, delete-orphan"
+    )
+    imaging_study_relationships = orm_relationship(
+        "ImagingStudyCondition",
+        back_populates="condition",
+        cascade="all, delete-orphan",
     )
 
     patient = orm_relationship("Patient", back_populates="conditions")

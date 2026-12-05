@@ -11,7 +11,8 @@ export type LinkPanelItems =
   | 'injuries'
   | 'symptoms'
   | 'conditions'
-  | 'equipment';
+  | 'equipment'
+  | 'imagingStudies';
 
 /** The kinds of record that own a link panel. */
 export type LinkPanelRecord =
@@ -22,7 +23,8 @@ export type LinkPanelRecord =
   | 'condition'
   | 'treatment'
   | 'injury'
-  | 'symptom';
+  | 'symptom'
+  | 'imagingStudy';
 
 /**
  * The line shown under a link panel's title, e.g. "Add Lab Results related to this

@@ -1,12 +1,13 @@
 """
 Tests for note-only encounter links (procedures, symptoms, injuries,
-medications, conditions, treatments).
+medications, conditions, imaging studies, treatments).
 
 Covers visit-side (/encounters/{id}/<type>) endpoints for all six types and the
 record-side (/<type>/{id}/encounters) endpoints for the five new types.
 """
 
 from datetime import date, timedelta
+from uuid import uuid4
 
 import pytest
 
@@ -15,10 +16,12 @@ from app.models.models import (
     Condition,
     Encounter,
     EncounterCondition,
+    EncounterImagingStudy,
     EncounterInjury,
     EncounterMedication,
     EncounterProcedure,
     EncounterSymptom,
+    ImagingStudy,
     Injury,
     Medication,
     Patient,
@@ -80,6 +83,16 @@ def _make_condition(patient_id):
     )
 
 
+def _make_imaging_study(patient_id):
+    return ImagingStudy(
+        study_instance_uid=f"1.2.840.{uuid4().int}",
+        study_date=TODAY - timedelta(days=12),
+        modalities=["CT"],
+        study_description="CT CHEST",
+        patient_id=patient_id,
+    )
+
+
 def _make_treatment(patient_id):
     return Treatment(
         treatment_name="Physio plan",
@@ -111,9 +124,24 @@ LINK_TYPES = {
         "condition_id",
         "Hypertension",
     ),
+    "imaging-studies": (
+        _make_imaging_study,
+        EncounterImagingStudy,
+        "imaging_study_id",
+        "CT CHEST",
+    ),
     "treatments": (_make_treatment, TreatmentEncounter, "treatment_id", "Physio plan"),
 }
-REVERSE_TYPES = ["procedures", "symptoms", "injuries", "medications", "conditions"]
+REVERSE_TYPES = [
+    "procedures",
+    "symptoms",
+    "injuries",
+    "medications",
+    "conditions",
+    "imaging-studies",
+]
+# Imaging studies have no status
+STATUSLESS_TYPES = {"imaging-studies"}
 
 
 @pytest.fixture
@@ -211,7 +239,8 @@ class TestEncounterLinks:
         assert created["relevance_note"] == "seen at visit"
         assert created["entity_name"] == LINK_TYPES[link_type][3]
         assert created["entity_date"] is not None
-        assert created["entity_status"] is not None
+        if link_type not in STATUSLESS_TYPES:
+            assert created["entity_status"] is not None
         assert created["encounter_reason"] == "Annual checkup"
 
         listed = client.get(
@@ -389,6 +418,7 @@ class TestEncounterLinks:
             "injuries": Injury,
             "medications": Medication,
             "conditions": Condition,
+            "imaging-studies": ImagingStudy,
             "treatments": Treatment,
         }[link_type]
         assert db_session.get(record_model, record_id) is not None

@@ -189,6 +189,7 @@ const ProcedureFormWrapper = ({
                   pendingLinks={{
                     visits: formData.pending_visit_links,
                     labResults: formData.pending_lab_result_links,
+                    imagingStudies: formData.pending_imaging_study_links,
                   }}
                   activeTab={activeTab}
                   onSelectTab={setActiveTab}
@@ -402,7 +403,10 @@ const ProcedureFormWrapper = ({
                       }
                       onChange={value =>
                         onInputChange({
-                          target: { name: 'practitioner_id', value: value || '' },
+                          target: {
+                            name: 'practitioner_id',
+                            value: value || '',
+                          },
                         })
                       }
                       practitioners={practitioners}
@@ -606,13 +610,46 @@ const ProcedureFormWrapper = ({
                       kind="labResults"
                       recordPath="procedures"
                       recordId={editingItem?.id}
-                      description={linkPanelDescription('labResults', 'procedure')}
+                      description={linkPanelDescription(
+                        'labResults',
+                        'procedure'
+                      )}
                       patientId={patientId}
                       pendingLinks={formData.pending_lab_result_links}
                       onPendingChange={next =>
                         onInputChange({
                           target: {
                             name: 'pending_lab_result_links',
+                            value: next,
+                          },
+                        })
+                      }
+                      navigate={navigate}
+                    />
+                  )}
+                </Box>
+              </Tabs.Panel>
+            )}
+
+            {/* Imaging Studies Tab (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <Tabs.Panel value="imagingStudies">
+                <Box mt="md">
+                  {activeTab === 'imagingStudies' && (
+                    <RecordLinkCard
+                      kind="imagingStudies"
+                      recordPath="procedures"
+                      recordId={editingItem?.id}
+                      description={linkPanelDescription(
+                        'imagingStudies',
+                        'procedure'
+                      )}
+                      patientId={patientId}
+                      pendingLinks={formData.pending_imaging_study_links}
+                      onPendingChange={next =>
+                        onInputChange({
+                          target: {
+                            name: 'pending_imaging_study_links',
                             value: next,
                           },
                         })

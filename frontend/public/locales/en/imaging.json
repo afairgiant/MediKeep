@@ -22,14 +22,11 @@
     "images": "Images",
     "size": "Size",
     "report": "Report",
-    "procedure": "Procedure",
-    "visit": "Visit",
     "practitioner": "Practitioner"
   },
   "view": {
     "title": "Imaging Study Details",
     "fromFiles": "From the Imported Files",
-    "linkedRecords": "Linked Records",
     "seriesList": "Series",
     "seriesLoading": "Loading series...",
     "seriesError": "The series list could not be loaded."
@@ -81,12 +78,7 @@
     "nameHint": "Leave blank to use the name from the imported files.",
     "notesPlaceholder": "Your notes about this study",
     "reportPlaceholder": "Paste the radiology report here",
-    "selectProcedure": "Select a procedure",
-    "selectVisit": "Select a visit",
-    "selectPractitioner": "Select a practitioner",
-    "noMatches": "No matches",
-    "loadingOptions": "Loading...",
-    "linksError": "Your procedures and visits could not be loaded. Close and reopen the study to try again."
+    "selectPractitioner": "Select a practitioner"
   },
   "modalities": {
     "CT": "CT",

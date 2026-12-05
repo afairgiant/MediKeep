@@ -4099,8 +4099,6 @@ updates and deletes need edit access. A study the user cannot access returns `40
   "title": null,
   "notes": null,
   "report_text": null,
-  "procedure_id": null,
-  "encounter_id": null,
   "practitioner_id": null,
   "series_count": 2,
   "instance_count": 412,
@@ -4170,8 +4168,6 @@ updates and deletes need edit access. A study the user cannot access returns `40
   "title": "Chest CT before surgery",
   "notes": "Follow-up in 6 months",
   "report_text": "Radiologist's report pasted here",
-  "procedure_id": 12,
-  "encounter_id": 40,
   "practitioner_id": 3,
   "tags": ["chest"]
 }
@@ -4180,10 +4176,9 @@ updates and deletes need edit access. A study the user cannot access returns `40
 - **Validation**:
   - `title`: max 255 characters; blank clears it, so `study_description` shows again
   - `notes`: max 5000 characters, `report_text`: max 50000 characters
-  - `procedure_id` and `encounter_id` must belong to the study's patient
+  - Visits, procedures and conditions are linked through the link routes below
 - **Success Response** (200): Imaging study object
 - **Error Responses**:
-  - `400`: Linked procedure or encounter belongs to another patient
   - `404`: Study not found or no edit access
   - `422`: Validation error
 
@@ -4204,8 +4199,8 @@ updates and deletes need edit access. A study the user cannot access returns `40
 `POST /imaging-studies/{study_id}/move`
 
 - **Purpose**: Move a study, with its files, to another patient, typically after an
-  import flagged `patient_mismatch` because a family shared one CD. The procedure and
-  encounter links are cleared, since they belong to the old patient.
+  import flagged `patient_mismatch` because a family shared one CD. The study's visit,
+  procedure and condition links are removed, since they belong to the old patient.
 - **Authentication**: Yes (edit access to both patients)
 - **Request Body**: `{"target_patient_id": 2}`
 - **Success Response** (200): Imaging study object
@@ -4215,6 +4210,77 @@ updates and deletes need edit access. A study the user cannot access returns `40
   - `404`: Study not found or no edit access to it
   - `409`: The target patient already has this study, or an import or a backup
     restore is running
+
+#### Imaging Study Links
+
+A study links to any number of visits, procedures and conditions of its own patient, and
+each link can carry a relevance note. Every link can be listed, made, edited and removed
+from either side; both sides see the same link rows.
+
+| Linked record | Study side | Record side |
+|---|---|---|
+| Procedure | `/imaging-studies/{id}/procedures` | `/procedures/{id}/imaging-studies` |
+| Condition | `/imaging-studies/{id}/conditions` | `/conditions/{id}/imaging-studies` |
+| Visit | `/imaging-studies/{id}/encounters` | `/encounters/{id}/imaging-studies` |
+
+Visit links are encounter links (the same routes and response shape as a visit's
+procedure or condition links, with `entity_*` naming the study). Procedure and condition
+links use the routes below; `{type}` is `procedures` or `conditions`.
+
+`GET /imaging-studies/{id}/{type}` and `GET /{type}/{id}/imaging-studies`
+
+- **Authentication**: Yes (view access to the patient)
+- **Success Response** (200): Array of link objects, from the study side in link order
+  and from the record side newest study first:
+
+```json
+[
+  {
+    "id": 11,
+    "imaging_study_id": 3,
+    "entity_id": 8,
+    "relevance_note": "Pre-operative scan",
+    "created_at": "2026-12-04T12:00:00Z",
+    "updated_at": "2026-12-04T12:00:00Z",
+    "entity_name": "Knee arthroscopy",
+    "entity_date": "2026-05-02",
+    "entity_status": "completed",
+    "imaging_study_name": "MR KNEE",
+    "imaging_study_date": "2026-05-01"
+  }
+]
+```
+
+`entity_*` describes the procedure or condition; `imaging_study_name` is the study's
+title, else its description, else its modality codes.
+
+`POST /imaging-studies/{id}/{type}` and `POST /{type}/{id}/imaging-studies`
+
+- **Purpose**: Make one link
+- **Authentication**: Yes (edit access to the record in the path, view access to the other)
+- **Request Body**: study side `{"entity_id": 8, "relevance_note": "optional"}`, record side
+  `{"imaging_study_id": 3, "relevance_note": "optional"}`; the note is at most 500 characters
+- **Success Response** (200): The link object above
+- **Errors**: `400` if the records belong to different patients or are already linked,
+  `404` if either does not exist or is not accessible, `422` for an invalid body
+
+`POST /imaging-studies/{id}/{type}/bulk` and `POST /{type}/{id}/imaging-studies/bulk`
+
+- **Purpose**: Link several records at once, skipping pairs already linked
+- **Request Body**: study side `{"entity_ids": [8, 9], "relevance_note": null}`, record side
+  `{"imaging_study_ids": [3, 4], "relevance_note": null}`
+- **Success Response** (200): The links made
+
+`PUT /imaging-studies/{id}/{type}/{relationship_id}` and `PUT /{type}/{id}/imaging-studies/{relationship_id}`
+
+- **Purpose**: Update the note: `{"relevance_note": "text or null"}`
+- **Success Response** (200): The updated link object
+- **Errors**: `400` if the link belongs to another record, `404` if it does not exist
+
+`DELETE /imaging-studies/{id}/{type}/{relationship_id}` and `DELETE /{type}/{id}/imaging-studies/{relationship_id}`
+
+- **Purpose**: Remove the link (neither record is deleted)
+- **Success Response** (200): `{"message": "Imaging study procedure link deleted successfully"}`
 
 ---
 

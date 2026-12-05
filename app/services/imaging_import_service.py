@@ -649,9 +649,9 @@ def patient_mismatch(header: _Header, patient: Patient) -> bool:
 def move_study(db: Session, study: ImagingStudy, target_patient_id: int) -> None:
     """Move a study and its files to another patient and commit.
 
-    Caller holds IMAGING_WRITE_LOCK and has checked access. Procedure and encounter
-    links are cleared: they belong to the old patient. Orphaned files already at the
-    target location are trashed.
+    Caller holds IMAGING_WRITE_LOCK and the study's row lock, and has checked access.
+    All of the study's visit, procedure and condition links are removed: they belong to
+    the old patient. Orphaned files already at the target location are trashed.
 
     Raises:
         StudyConflictError: the target patient already has this study.
@@ -695,8 +695,9 @@ def move_study(db: Session, study: ImagingStudy, target_patient_id: int) -> None
                     )
                 )
         study.patient_id = target_patient_id
-        study.procedure_id = None
-        study.encounter_id = None
+        study.encounter_relationships.clear()
+        study.procedure_relationships.clear()
+        study.condition_relationships.clear()
         db.commit()
     except BaseException:
         db.rollback()

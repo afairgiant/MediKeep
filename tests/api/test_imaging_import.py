@@ -10,9 +10,15 @@ from sqlalchemy.orm import sessionmaker
 from app.api.v1.endpoints import imaging_study as imaging_endpoints
 from app.core.config import settings
 from app.core.utils.rate_limit import SlidingWindowRateLimiter
-from app.models.clinical import Encounter
+from app.models.associations import (
+    EncounterImagingStudy,
+    ImagingStudyCondition,
+    ImagingStudyProcedure,
+)
+from app.models.clinical import Condition, Encounter
 from app.models.imaging import ImagingInstance, ImagingStudy
 from app.models.patient import Patient
+from app.models.procedures import Procedure
 from app.services import imaging_import_jobs
 from app.services.imaging_import_service import IMAGING_WRITE_LOCK, SkipReason
 from app.services.imaging_storage import import_staging_root, study_directory
@@ -294,9 +300,25 @@ class TestMove:
         encounter = Encounter(
             patient_id=source.id, reason="Visit", date=date(2026, 1, 15)
         )
-        db_session.add(encounter)
+        procedure = Procedure(
+            patient_id=source.id, procedure_name="CT", date=date(2026, 1, 15)
+        )
+        condition = Condition(patient_id=source.id, diagnosis="Nodule", status="active")
+        db_session.add_all([encounter, procedure, condition])
         db_session.flush()
-        imported.encounter_id = encounter.id
+        db_session.add_all(
+            [
+                EncounterImagingStudy(
+                    encounter_id=encounter.id, imaging_study_id=imported.id
+                ),
+                ImagingStudyProcedure(
+                    procedure_id=procedure.id, imaging_study_id=imported.id
+                ),
+                ImagingStudyCondition(
+                    condition_id=condition.id, imaging_study_id=imported.id
+                ),
+            ]
+        )
         db_session.commit()
 
         response = _move(client, authenticated_headers, imported.id, sibling.id)
@@ -304,7 +326,12 @@ class TestMove:
         assert response.status_code == 200
         body = response.json()
         assert body["patient_id"] == sibling.id
-        assert body["encounter_id"] is None
+        for link_model in (
+            EncounterImagingStudy,
+            ImagingStudyProcedure,
+            ImagingStudyCondition,
+        ):
+            assert db_session.query(link_model).count() == 0
         assert not study_directory(source.id, STUDY_UID).exists()
         db_session.expire_all()
         for instance in db_session.query(ImagingInstance).all():

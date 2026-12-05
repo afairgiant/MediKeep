@@ -6,14 +6,36 @@ import { MemoryRouter } from 'react-router-dom';
 import '@testing-library/jest-dom';
 import ImagingStudyViewModal from '../ImagingStudyViewModal';
 import { makeStudy } from './fixtures';
+import { getRememberedEditTab } from '../../../../utils/editTabHandoff';
 
-const { getImagingStudySeries, navigate } = vi.hoisted(() => ({
+const {
+  getImagingStudySeries,
+  getRecordEncounterLinks,
+  getImagingStudyLinks,
+  navigate,
+} = vi.hoisted(() => ({
   getImagingStudySeries: vi.fn(),
+  getRecordEncounterLinks: vi.fn(),
+  getImagingStudyLinks: vi.fn(),
   navigate: vi.fn(),
 }));
 
 vi.mock('../../../../services/api', () => ({
-  apiService: { getImagingStudySeries },
+  apiService: {
+    getImagingStudySeries,
+    getRecordEncounterLinks,
+    getImagingStudyLinks,
+  },
+}));
+vi.mock('../../../shared/RecordLinkCard', () => ({
+  default: (props: Record<string, unknown>) => (
+    <div data-testid="link-card">{JSON.stringify(props)}</div>
+  ),
+}));
+vi.mock('../../../shared/RecordVisitsTab', () => ({
+  default: (props: Record<string, unknown>) => (
+    <div data-testid="visits-card">{JSON.stringify(props)}</div>
+  ),
 }));
 vi.mock('../../../../services/logger', () => ({
   default: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
@@ -54,7 +76,7 @@ const renderModal = (overrides = {}, props = {}) => {
           onClose={onClose}
           study={makeStudy(overrides)}
           onEdit={onEdit}
-          procedureOptions={[{ value: '7', label: 'Knee arthroscopy' }]}
+          practitionerOptions={[{ value: '3', label: 'Dr. House' }]}
           {...props}
         />
       </MemoryRouter>
@@ -67,6 +89,8 @@ describe('ImagingStudyViewModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getImagingStudySeries.mockResolvedValue(series);
+    getRecordEncounterLinks.mockResolvedValue([]);
+    getImagingStudyLinks.mockResolvedValue([]);
   });
 
   it('renders nothing without a study', () => {
@@ -124,27 +148,57 @@ describe('ImagingStudyViewModal', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens a linked procedure by its label', async () => {
-    renderModal({ procedure_id: 7 });
+  it('opens the practitioner by name', async () => {
+    renderModal({ practitioner_id: 3 });
 
-    await userEvent.click(screen.getByText('Knee arthroscopy'));
+    await userEvent.click(screen.getByText('Dr. House'));
 
-    expect(navigate).toHaveBeenCalledWith('/procedures?view=7');
+    expect(navigate).toHaveBeenCalledWith('/practitioners?view=3');
     await waitFor(() => expect(getImagingStudySeries).toHaveBeenCalled());
   });
 
-  it('shows a linked record as loading until its label arrives', async () => {
-    renderModal({ encounter_id: 9 }, { linksLoading: true });
+  it('shows "Not specified" when no practitioner is set', async () => {
+    renderModal();
 
-    expect(screen.getByText('Loading...')).toBeInTheDocument();
+    expect(screen.getByText('Not specified')).toBeInTheDocument();
     await screen.findByText('Axial 5mm');
   });
 
-  it('shows "Not specified" for links that are not set', async () => {
+  it('shows a tab only for the kinds of record the study is linked to', async () => {
+    getImagingStudyLinks.mockImplementation((_id: number, linkType: string) =>
+      Promise.resolve(linkType === 'conditions' ? [{ id: 1 }] : [])
+    );
     renderModal();
 
-    expect(screen.getAllByText('Not specified')).toHaveLength(3);
-    await screen.findByText('Axial 5mm');
+    expect(
+      await screen.findByRole('tab', {
+        name: 'shared:categories.conditions (1)',
+      })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Visits/ })).toBeNull();
+    expect(
+      screen.queryByRole('tab', { name: /shared:categories\.procedures/ })
+    ).toBeNull();
+  });
+
+  it("opens the read-only card of the study's linked conditions", async () => {
+    getImagingStudyLinks.mockImplementation((_id: number, linkType: string) =>
+      Promise.resolve(linkType === 'conditions' ? [{ id: 1 }] : [])
+    );
+    renderModal();
+
+    await userEvent.click(
+      await screen.findByRole('tab', { name: /shared:categories\.conditions/ })
+    );
+
+    expect(
+      JSON.parse(screen.getByTestId('link-card').textContent ?? '{}')
+    ).toMatchObject({
+      kind: 'conditions',
+      recordPath: 'imaging-studies',
+      recordId: 4,
+      isViewMode: true,
+    });
   });
 
   it('opens the study in the viewer', async () => {
@@ -163,5 +217,21 @@ describe('ImagingStudyViewModal', () => {
 
     expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: 4 }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('hands the open link tab to the edit form', async () => {
+    getImagingStudyLinks.mockImplementation((_id: number, linkType: string) =>
+      Promise.resolve(linkType === 'conditions' ? [{ id: 1 }] : [])
+    );
+    renderModal();
+    await userEvent.click(
+      await screen.findByRole('tab', { name: /shared:categories\.conditions/ })
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: /edit/i }));
+
+    expect(getRememberedEditTab('imagingStudies', 'details')).toBe(
+      'conditions'
+    );
   });
 });

@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.crud.activity_log import activity_log as activity_log_crud
 from app.crud.patient import patient as patient_crud
 from app.models.activity_log import EntityType
-from app.models.clinical import Encounter
+from app.models.associations import ImagingStudyProcedure
 from app.models.imaging import ImagingInstance, ImagingSeries, ImagingStudy
 from app.models.procedures import Procedure
 from app.models.sharing import PatientShare
@@ -331,50 +331,24 @@ class TestUpdateImagingStudy:
         )
         assert any(log.action == "updated" for log in logs)
 
-    def test_link_own_procedure_and_encounter(
+    def test_link_fields_are_no_longer_set_on_the_study(
         self, client, db_session, patient_id, study, authenticated_headers
     ):
         procedure = Procedure(
             procedure_name="CT scan", date=date(2026, 5, 1), patient_id=patient_id
         )
-        encounter = Encounter(
-            reason="Cough", date=date(2026, 4, 30), patient_id=patient_id
-        )
-        db_session.add_all([procedure, encounter])
+        db_session.add(procedure)
         db_session.commit()
 
         response = client.put(
             f"{URL}{study.id}",
-            json={"procedure_id": procedure.id, "encounter_id": encounter.id},
+            json={"procedure_id": procedure.id, "notes": "n"},
             headers=authenticated_headers,
         )
 
         assert response.status_code == 200, response.text
-        assert response.json()["procedure_id"] == procedure.id
-        assert response.json()["encounter_id"] == encounter.id
-
-    @pytest.mark.parametrize("field", ["procedure_id", "encounter_id"])
-    def test_link_to_other_patients_record_is_rejected(
-        self, client, db_session, study, authenticated_headers, field
-    ):
-        _, other_patient, _ = _user_with_patient(db_session)
-        record = (
-            Procedure(
-                procedure_name="X", date=date(2026, 1, 1), patient_id=other_patient.id
-            )
-            if field == "procedure_id"
-            else Encounter(
-                reason="X", date=date(2026, 1, 1), patient_id=other_patient.id
-            )
-        )
-        db_session.add(record)
-        db_session.commit()
-
-        response = client.put(
-            f"{URL}{study.id}", json={field: record.id}, headers=authenticated_headers
-        )
-
-        assert response.status_code == 400
+        assert "procedure_id" not in response.json()
+        assert db_session.query(ImagingStudyProcedure).count() == 0
 
     def test_title_is_set_trimmed_and_cleared(
         self, client, study, authenticated_headers

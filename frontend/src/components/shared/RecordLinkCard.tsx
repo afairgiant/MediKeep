@@ -1,44 +1,22 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { conditionMedicationLinkSource } from '../../constants/conditionMedicationLinks';
 import { ENCOUNTER_LINK_TYPE_BY_KEY } from '../../constants/encounterLinkTypes';
 import { LAB_RESULT_LINK_PURPOSES } from '../../constants/labResultLinkPurposes';
-import { medicationConditionLinkSource } from '../../constants/medicationConditionLinks';
 import {
   RECORD_LINK_KIND_CONFIG,
   type RecordLinkKind,
   type RecordLinkPath,
 } from '../../constants/recordLinkKinds';
-import {
-  recordLabResultLinkSource,
-  recordLabResultsHavePurpose,
-} from '../../constants/recordLabResultLinks';
+import { recordLabResultsHavePurpose } from '../../constants/recordLabResultLinks';
+import { recordLinkSource } from '../../constants/recordLinkSources';
 import { recordLinkCountKey } from '../../hooks/useRecordLinkCounts';
 import { setLinkCount } from '../../utils/linkCountStore';
 import LinkedRecordsSection from './LinkedRecordsSection';
-import type { LinkSource, PendingLink } from '../../types/encounterLinks';
+import type { PendingLink } from '../../types/encounterLinks';
 
 /** The kinds this card shows (visits have their own card, RecordVisitsCard). */
 export type RecordLinkCardKind = Exclude<RecordLinkKind, 'visits'>;
-
-type SourceBuilder = (
-  _path: RecordLinkPath,
-  _recordId: number,
-  _patientId: number | null | undefined
-) => LinkSource;
-
-/** Where each kind's links are read and written. */
-const SOURCES: Record<RecordLinkCardKind, SourceBuilder> = {
-  // Medication, procedure and condition links to lab results share the record routes
-  labResults: (path, id, patientId) =>
-    recordLabResultLinkSource(path as 'medications', id, patientId),
-  // The condition's medications and the medication's conditions are the same links
-  medications: (_path, id, patientId) =>
-    conditionMedicationLinkSource(id, patientId),
-  conditions: (_path, id, patientId) =>
-    medicationConditionLinkSource(id, patientId),
-};
 
 export interface RecordLinkCardProps {
   /** Which kind of record the card links to */
@@ -58,9 +36,10 @@ export interface RecordLinkCardProps {
 }
 
 /**
- * The card of a record's Lab Results, Medications or Conditions tab: the same card as
- * its Visits tab, including "+ Add <type>" and "+ Link". The link is the same one the
- * other record edits, so it is seen and managed from both sides.
+ * The card of a record's Lab Results, Medications, Conditions, Procedures or Imaging
+ * Studies tab: the same card as its Visits tab, including "+ Add <type>" and "+ Link".
+ * The link is the same one the other record edits, so it is seen and managed from both
+ * sides.
  */
 const RecordLinkCard = ({
   kind,
@@ -81,7 +60,7 @@ const RecordLinkCard = ({
     recordLabResultsHavePurpose(recordPath as 'medications');
 
   const source = useMemo(
-    () => SOURCES[kind](recordPath, recordId ?? 0, patientId),
+    () => recordLinkSource(kind, recordPath, recordId ?? 0, patientId),
     [kind, recordPath, recordId, patientId]
   );
 

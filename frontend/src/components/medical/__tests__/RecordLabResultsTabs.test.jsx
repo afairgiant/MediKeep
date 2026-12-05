@@ -156,7 +156,11 @@ const FORMS = [
     name: 'Procedure',
     path: 'procedures',
     record: 'procedure',
-    menu: ['Visits', 'shared:tabs.labResults'],
+    menu: [
+      'Visits',
+      'shared:tabs.labResults',
+      'shared:categories.imaging_studies',
+    ],
     Form: ProcedureFormWrapper,
     props: procedureForm,
     saved: { editingItem: { id: 42, procedure_name: 'x' } },

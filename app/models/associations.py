@@ -660,6 +660,31 @@ class EncounterMedication(EncounterLinkMixin, Base):
     )
 
 
+class EncounterImagingStudy(EncounterLinkMixin, Base):
+    """Junction table linking encounters (visits) to imaging studies."""
+
+    __tablename__ = "encounter_imaging_studies"
+
+    imaging_study_id = Column(
+        Integer, ForeignKey("imaging_studies.id", ondelete="CASCADE"), nullable=False
+    )
+
+    encounter = orm_relationship(
+        "Encounter", back_populates="imaging_study_relationships"
+    )
+    imaging_study = orm_relationship(
+        "ImagingStudy", back_populates="encounter_relationships"
+    )
+
+    __table_args__ = (
+        Index("idx_encounter_imaging_study_encounter_id", "encounter_id"),
+        Index("idx_encounter_imaging_study_imaging_study_id", "imaging_study_id"),
+        UniqueConstraint(
+            "encounter_id", "imaging_study_id", name="uq_encounter_imaging_study"
+        ),
+    )
+
+
 class EncounterCondition(EncounterLinkMixin, Base):
     """Junction table linking encounters (visits) to conditions."""
 
@@ -760,12 +785,8 @@ class LabResultProcedure(Base):
     )
 
     # Table Relationships
-    lab_result = orm_relationship(
-        "LabResult", back_populates="procedure_relationships"
-    )
-    procedure = orm_relationship(
-        "Procedure", back_populates="lab_result_relationships"
-    )
+    lab_result = orm_relationship("LabResult", back_populates="procedure_relationships")
+    procedure = orm_relationship("Procedure", back_populates="lab_result_relationships")
 
     # Indexes and constraints
     __table_args__ = (
@@ -773,5 +794,79 @@ class LabResultProcedure(Base):
         Index("idx_lab_result_procedure_procedure_id", "procedure_id"),
         UniqueConstraint(
             "lab_result_id", "procedure_id", name="uq_lab_result_procedure"
+        ),
+    )
+
+
+# =============================================================================
+# Imaging Study - Procedure / Condition Link Tables
+# =============================================================================
+
+
+class ImagingStudyLinkMixin:
+    """Columns shared by the note-only imaging study link junction tables."""
+
+    id = Column(Integer, primary_key=True)
+    relevance_note = Column(String, nullable=True)
+    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    updated_at = Column(
+        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+    )
+
+    @declared_attr
+    def imaging_study_id(cls):  # pylint: disable=no-self-argument
+        return Column(
+            Integer,
+            ForeignKey("imaging_studies.id", ondelete="CASCADE"),
+            nullable=False,
+        )
+
+
+class ImagingStudyProcedure(ImagingStudyLinkMixin, Base):
+    """Junction table linking imaging studies to procedures."""
+
+    __tablename__ = "imaging_study_procedures"
+
+    procedure_id = Column(
+        Integer, ForeignKey("procedures.id", ondelete="CASCADE"), nullable=False
+    )
+
+    imaging_study = orm_relationship(
+        "ImagingStudy", back_populates="procedure_relationships"
+    )
+    procedure = orm_relationship(
+        "Procedure", back_populates="imaging_study_relationships"
+    )
+
+    __table_args__ = (
+        Index("idx_imaging_study_procedure_imaging_study_id", "imaging_study_id"),
+        Index("idx_imaging_study_procedure_procedure_id", "procedure_id"),
+        UniqueConstraint(
+            "imaging_study_id", "procedure_id", name="uq_imaging_study_procedure"
+        ),
+    )
+
+
+class ImagingStudyCondition(ImagingStudyLinkMixin, Base):
+    """Junction table linking imaging studies to conditions."""
+
+    __tablename__ = "imaging_study_conditions"
+
+    condition_id = Column(
+        Integer, ForeignKey("conditions.id", ondelete="CASCADE"), nullable=False
+    )
+
+    imaging_study = orm_relationship(
+        "ImagingStudy", back_populates="condition_relationships"
+    )
+    condition = orm_relationship(
+        "Condition", back_populates="imaging_study_relationships"
+    )
+
+    __table_args__ = (
+        Index("idx_imaging_study_condition_imaging_study_id", "imaging_study_id"),
+        Index("idx_imaging_study_condition_condition_id", "condition_id"),
+        UniqueConstraint(
+            "imaging_study_id", "condition_id", name="uq_imaging_study_condition"
         ),
     )

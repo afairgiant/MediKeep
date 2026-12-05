@@ -22,14 +22,11 @@
     "images": "Immagini",
     "size": "Dimensione",
     "report": "Referto",
-    "procedure": "Procedura",
-    "visit": "Visita",
     "practitioner": "Professionista"
   },
   "view": {
     "title": "Dettagli dell'esame di diagnostica per immagini",
     "fromFiles": "Dai file importati",
-    "linkedRecords": "Record collegati",
     "seriesList": "Serie",
     "seriesLoading": "Caricamento delle serie...",
     "seriesError": "Impossibile caricare l'elenco delle serie."
@@ -81,12 +78,7 @@
     "nameHint": "Lascia vuoto per usare il nome dei file importati.",
     "notesPlaceholder": "Le tue note su questo esame",
     "reportPlaceholder": "Incolla qui il referto radiologico",
-    "selectProcedure": "Seleziona una procedura",
-    "selectVisit": "Seleziona una visita",
-    "selectPractitioner": "Seleziona un professionista",
-    "noMatches": "Nessuna corrispondenza",
-    "loadingOptions": "Caricamento...",
-    "linksError": "Impossibile caricare le tue procedure e visite. Chiudi e riapri l'esame per riprovare."
+    "selectPractitioner": "Seleziona un professionista"
   },
   "modalities": {
     "CT": "TC",

@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   getRecordLabResultLinks: vi.fn(),
   getConditionMedicationLinks: vi.fn(),
   getMedicationConditions: vi.fn(),
+  getRecordImagingStudyLinks: vi.fn(),
+  getImagingStudyLinks: vi.fn(),
 }));
 vi.mock('../../../services/api', () => ({ apiService: api }));
 
@@ -54,6 +56,17 @@ describe('RecordLinkTabButtons - saved record', () => {
     ['medications', 'getRecordLabResultLinks', 'shared:tabs.labResults'],
     ['procedures', 'getRecordLabResultLinks', 'shared:tabs.labResults'],
     ['conditions', 'getRecordEncounterLinks', 'Visits'],
+    [
+      'procedures',
+      'getRecordImagingStudyLinks',
+      'shared:categories.imaging_studies',
+    ],
+    [
+      'conditions',
+      'getRecordImagingStudyLinks',
+      'shared:categories.imaging_studies',
+    ],
+    ['imaging-studies', 'getRecordEncounterLinks', 'Visits'],
   ] as const)(
     'shows the number of links of a %s record before a tab is opened (%s)',
     async (path, method, label) => {
@@ -91,6 +104,7 @@ describe('RecordLinkTabButtons - saved record', () => {
       'shared:categories.medications',
       'shared:tabs.labResults',
       'Visits',
+      'shared:categories.imaging_studies',
     ]);
     expect(await order('medications')).toEqual([
       'shared:categories.conditions',
@@ -100,7 +114,38 @@ describe('RecordLinkTabButtons - saved record', () => {
     expect(await order('procedures')).toEqual([
       'Visits',
       'shared:tabs.labResults',
+      'shared:categories.imaging_studies',
     ]);
+    expect(await order('imaging-studies')).toEqual([
+      'Visits',
+      'shared:categories.procedures',
+      'shared:categories.conditions',
+    ]);
+  });
+
+  it("counts an imaging study's procedures and conditions from the study's own links", async () => {
+    api.getImagingStudyLinks.mockImplementation((_id, linkType) =>
+      Promise.resolve(
+        linkType === 'procedures' ? [{ id: 1 }] : [{ id: 1 }, { id: 2 }]
+      )
+    );
+    renderTabs('imaging-studies', { recordId: 7 });
+
+    expect(
+      await screen.findByRole('tab', {
+        name: 'shared:categories.procedures (1)',
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('tab', { name: 'shared:categories.conditions (2)' })
+    ).toBeInTheDocument();
+    expect(api.getImagingStudyLinks).toHaveBeenCalledWith(
+      7,
+      'conditions',
+      expect.anything()
+    );
+    expect(api.getMedicationConditions).not.toHaveBeenCalled();
+    expect(api.getRecordImagingStudyLinks).not.toHaveBeenCalled();
   });
 });
 

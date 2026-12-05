@@ -953,7 +953,8 @@
       "injuries": "外伤史",
       "symptoms": "症状",
       "conditions": "疾病状况",
-      "equipment": "医疗设备"
+      "equipment": "医疗设备",
+      "imagingStudies": "影像检查"
     },
     "records": {
       "visit": "此就诊",
@@ -963,12 +964,14 @@
       "condition": "此疾病状况",
       "treatment": "此治疗",
       "injury": "此外伤史",
-      "symptom": "此症状"
+      "symptom": "此症状",
+      "imagingStudy": "此影像检查"
     }
   },
   "recordRelationships": {
     "linkFailed": "记录已创建，但部分就诊关联未能保存。您可以通过编辑记录来添加。",
-    "labResultLinkFailed": "记录已创建，但部分化验结果关联未能保存。您可以通过编辑记录来添加。"
+    "labResultLinkFailed": "记录已创建，但部分化验结果关联未能保存。您可以通过编辑记录来添加。",
+    "imagingStudyLinkFailed": "记录已创建，但部分影像检查关联未能保存。您可以通过编辑记录来添加。"
   },
   "search": {
     "activeFilterCount": "{{count}}个激活筛选",

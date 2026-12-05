@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   getPatientConditions: vi.fn(),
   getPatientMedications: vi.fn(),
   getPatientLabResults: vi.fn(),
+  getPatientImagingStudies: vi.fn(),
   getSymptoms: vi.fn(),
 }));
 
@@ -67,6 +68,13 @@ const records: Record<string, Record<string, unknown>> = {
     ordered_date: '2026-01-15',
     status: 'completed',
   },
+  imagingStudies: {
+    id: 8,
+    title: null,
+    study_description: 'CT CHEST',
+    modalities: ['CT'],
+    study_date: '2026-01-16',
+  },
 };
 
 const expectedLabel: Record<string, string> = {
@@ -77,6 +85,7 @@ const expectedLabel: Record<string, string> = {
   conditions: 'Hypertension (2026-01-14, active)',
   medications: 'Ibuprofen (200mg, active)',
   labResults: 'Complete Blood Count (2026-01-15, completed)',
+  imagingStudies: 'CT CHEST (2026-01-16)',
 };
 
 const listMock: Record<string, ReturnType<typeof vi.fn>> = {
@@ -87,6 +96,7 @@ const listMock: Record<string, ReturnType<typeof vi.fn>> = {
   conditions: api.getPatientConditions,
   medications: api.getPatientMedications,
   labResults: api.getPatientLabResults,
+  imagingStudies: api.getPatientImagingStudies,
 };
 
 describe('ENCOUNTER_LINK_TYPES', () => {
@@ -104,9 +114,10 @@ describe('ENCOUNTER_LINK_TYPES', () => {
       'conditions',
       'medications',
       'labResults',
+      'imagingStudies',
     ]);
-    expect(new Set(ENCOUNTER_LINK_TYPES.map(c => c.apiPath)).size).toBe(7);
-    expect(Object.keys(ENCOUNTER_LINK_TYPE_BY_KEY)).toHaveLength(7);
+    expect(new Set(ENCOUNTER_LINK_TYPES.map(c => c.apiPath)).size).toBe(8);
+    expect(Object.keys(ENCOUNTER_LINK_TYPE_BY_KEY)).toHaveLength(8);
   });
 
   it.each(ENCOUNTER_LINK_TYPES.map(c => [c.key]))(
@@ -137,7 +148,26 @@ describe('ENCOUNTER_LINK_TYPES', () => {
     }
   );
 
-  it('offers creating a new record for every linked type, each with its own create dialog', () => {
+  it('names a study by its title, else its description, else its modalities', () => {
+    const { candidateLabel } = ENCOUNTER_LINK_TYPE_BY_KEY.imagingStudies;
+    const study = records.imagingStudies;
+
+    expect(candidateLabel({ ...study, title: 'My scan' })).toBe(
+      'My scan (2026-01-16)'
+    );
+    expect(
+      candidateLabel({
+        ...study,
+        study_description: null,
+        modalities: ['CT', 'MR'],
+      })
+    ).toBe('CT, MR (2026-01-16)');
+    expect(
+      candidateLabel({ id: 8, study_description: null, modalities: [] })
+    ).toBe('Untitled study');
+  });
+
+  it('offers creating a new record for every linked type but imaging studies, which only come from import', () => {
     expect(
       ENCOUNTER_LINK_TYPES.filter(c => c.createType).map(c => [
         c.key,

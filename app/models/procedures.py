@@ -86,6 +86,11 @@ class Procedure(Base):
     lab_result_relationships = orm_relationship(
         "LabResultProcedure", back_populates="procedure", cascade="all, delete-orphan"
     )
+    imaging_study_relationships = orm_relationship(
+        "ImagingStudyProcedure",
+        back_populates="procedure",
+        cascade="all, delete-orphan",
+    )
 
     # Indexes for performance
     __table_args__ = (Index("idx_procedures_patient_id", "patient_id"),)

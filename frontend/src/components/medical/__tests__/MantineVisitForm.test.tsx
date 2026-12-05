@@ -178,6 +178,7 @@ describe('MantineVisitForm — linked record tabs', () => {
     'shared:categories.conditions',
     'shared:categories.medications',
     'shared:categories.lab_results',
+    'shared:categories.imaging_studies',
   ];
 
   const linkMenuButton = () =>

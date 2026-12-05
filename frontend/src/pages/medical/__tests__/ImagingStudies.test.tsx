@@ -7,7 +7,6 @@ import { MantineProvider } from '@mantine/core';
 import type {
   ImagingStudy,
   ImagingStudyFormData,
-  LinkOption,
 } from '../../../types/imaging';
 import { makeStudy } from '../../../components/medical/imaging/__tests__/fixtures';
 
@@ -17,8 +16,6 @@ const {
   permissions,
   updateItem,
   deleteItem,
-  getPatientProcedures,
-  getPatientEncounters,
   view,
   setFormError,
   refreshData,
@@ -28,8 +25,6 @@ const {
   permissions: { isViewOnly: false, viewOnlyTooltip: undefined },
   updateItem: vi.fn(),
   deleteItem: vi.fn(),
-  getPatientProcedures: vi.fn(),
-  getPatientEncounters: vi.fn(),
   view: { mode: 'cards' },
   setFormError: vi.fn(),
   refreshData: vi.fn(),
@@ -46,11 +41,8 @@ interface FormStubProps {
   onFieldChange: (_name: string, _value: string) => void;
   onSubmit: (_event: FormEvent) => void;
   onClose: () => void;
-  procedureOptions: LinkOption[];
-  encounterOptions: LinkOption[];
   practitioners: { name: string }[];
-  linksLoading: boolean;
-  linksFailed: boolean;
+  patientId?: number | null;
 }
 
 interface CardStubProps {
@@ -114,8 +106,6 @@ vi.mock('../../../services/api', () => ({
     getPatientImagingStudies: vi.fn(),
     updateImagingStudy: vi.fn(),
     deleteImagingStudy: vi.fn(),
-    getPatientProcedures,
-    getPatientEncounters,
   },
 }));
 vi.mock('../../../services/logger', () => ({
@@ -209,16 +199,7 @@ vi.mock('../../../components/medical/imaging', () => ({
   ImagingStudyFormWrapper: (props: FormStubProps) =>
     props.isOpen ? (
       <form data-testid="form" onSubmit={props.onSubmit}>
-        <span data-testid="links-state">
-          {props.linksLoading ? 'loading' : ''}
-          {props.linksFailed ? 'failed' : ''}
-        </span>
-        <span data-testid="procedure-options">
-          {props.procedureOptions.map(o => o.label).join('|')}
-        </span>
-        <span data-testid="encounter-options">
-          {props.encounterOptions.map(o => o.label).join('|')}
-        </span>
+        <span data-testid="form-patient">{props.patientId}</span>
         <span data-testid="practitioner-options">
           {props.practitioners.map(p => p.name).join('|')}
         </span>
@@ -232,12 +213,6 @@ vi.mock('../../../components/medical/imaging', () => ({
           value={props.formData.notes}
           onChange={e => props.onFieldChange('notes', e.target.value)}
         />
-        <button
-          type="button"
-          onClick={() => props.onFieldChange('procedure_id', '')}
-        >
-          clear-procedure
-        </button>
         <button type="submit">submit</button>
         <button type="button" onClick={props.onClose}>
           close
@@ -254,7 +229,6 @@ const study = makeStudy({
   modalities: ['CT'],
   notes: 'Old note',
   report_text: 'Report',
-  procedure_id: 7,
   practitioner_id: 5,
 });
 
@@ -299,12 +273,6 @@ describe('ImagingStudies page', () => {
     view.mode = 'cards';
     updateItem.mockResolvedValue({ id: 1 });
     deleteItem.mockResolvedValue(true);
-    getPatientProcedures.mockResolvedValue([
-      { id: 7, procedure_name: 'Knee arthroscopy', date: '2026-03-04' },
-    ]);
-    getPatientEncounters.mockResolvedValue([
-      { id: 9, reason: 'Ortho follow-up', date: '2026-03-10' },
-    ]);
   });
 
   it('shows the loader while the list loads', () => {
@@ -332,52 +300,15 @@ describe('ImagingStudies page', () => {
     );
   });
 
-  it('loads procedures and visits only once a study is opened', async () => {
+  it("gives the form the practitioners and the study's patient for its link tabs", async () => {
     setup();
     render(page());
 
-    expect(getPatientProcedures).not.toHaveBeenCalled();
-
     await userEvent.click(screen.getByText('edit-1'));
 
-    expect(getPatientProcedures).toHaveBeenCalledWith(1, expect.anything());
-    expect(getPatientEncounters).toHaveBeenCalledWith(1, expect.anything());
-    await waitFor(() =>
-      expect(screen.getByTestId('procedure-options')).toHaveTextContent(
-        'Knee arthroscopy - 2026-03-04'
-      )
-    );
+    expect(screen.getByTestId('form-patient')).toHaveTextContent('1');
     expect(screen.getByTestId('practitioner-options')).toHaveTextContent(
       'Dr. Lee'
-    );
-    expect(screen.getByTestId('links-state')).toBeEmptyDOMElement();
-  });
-
-  it('loads a patient again after switching away and back', async () => {
-    setup();
-    const { rerender } = render(page());
-    await userEvent.click(screen.getByText('edit-1'));
-    await waitFor(() =>
-      expect(screen.getByTestId('procedure-options')).toHaveTextContent(
-        'Knee arthroscopy'
-      )
-    );
-    await userEvent.click(screen.getByText('submit'));
-    await waitFor(() =>
-      expect(screen.queryByTestId('form')).not.toBeInTheDocument()
-    );
-
-    setup({ patientId: 2 });
-    rerender(page());
-    setup({ patientId: 1 });
-    rerender(page());
-    await userEvent.click(screen.getByText('edit-1'));
-
-    expect(getPatientProcedures).toHaveBeenCalledTimes(2);
-    await waitFor(() =>
-      expect(screen.getByTestId('procedure-options')).toHaveTextContent(
-        'Knee arthroscopy'
-      )
     );
   });
 
@@ -499,23 +430,7 @@ describe('ImagingStudies page', () => {
     expect(screen.queryByTestId('form')).not.toBeInTheDocument();
   });
 
-  it('keeps the visits when only the procedures fail to load, and says so', async () => {
-    getPatientProcedures.mockRejectedValue(new Error('down'));
-    setup();
-    render(page());
-
-    await userEvent.click(screen.getByText('edit-1'));
-
-    await waitFor(() =>
-      expect(screen.getByTestId('links-state')).toHaveTextContent('failed')
-    );
-    expect(screen.getByTestId('encounter-options')).toHaveTextContent(
-      'Ortho follow-up'
-    );
-    expect(screen.getByTestId('procedure-options')).toBeEmptyDOMElement();
-  });
-
-  it('sends edited fields and a cleared link as null, without reloading the list', async () => {
+  it('sends the edited fields, without reloading the list', async () => {
     setup();
     render(page());
 
@@ -524,7 +439,6 @@ describe('ImagingStudies page', () => {
     await userEvent.clear(notes);
     await userEvent.type(notes, 'New note');
     await userEvent.type(screen.getByTestId('input-title'), 'Before surgery');
-    await userEvent.click(screen.getByText('clear-procedure'));
     await userEvent.click(screen.getByText('submit'));
 
     await waitFor(() =>
@@ -532,8 +446,6 @@ describe('ImagingStudies page', () => {
         title: 'Before surgery',
         notes: 'New note',
         report_text: 'Report',
-        procedure_id: null,
-        encounter_id: null,
         practitioner_id: 5,
         tags: ['scan'],
       })
