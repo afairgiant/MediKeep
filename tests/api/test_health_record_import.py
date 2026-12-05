@@ -1432,6 +1432,45 @@ class TestExecute:
         ).json()
         assert preview["counts"]["condition"] == expected
 
+    def test_conditions_with_different_ids_and_equal_content_are_one_row(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that only visits keep different ids apart: conditions with equal content are one row."""
+        patient_id = user_with_patient["patient"].id
+        bundle = json.loads(FIXTURE.read_text())
+        copy = json.loads(json.dumps(bundle["entry"][1]))
+        copy["resource"]["id"] = "cond-1-copy"
+        bundle["entry"] = [
+            bundle["entry"][0],
+            bundle["entry"][1],
+            copy,
+            bundle["entry"][2],
+        ]
+        data = json.dumps(bundle).encode()
+        preview = client.post(
+            _preview_url(patient_id), files=_upload(data), headers=authenticated_headers
+        ).json()
+        assert preview["counts"]["condition"] == {
+            "new": 2,
+            "duplicate": 1,
+            "changed": 0,
+            "edited": 0,
+        }
+        response = client.post(
+            _execute_url(patient_id), files=_upload(data), headers=authenticated_headers
+        )
+        counts = response.json()["counts"]["condition"]
+        assert counts["created"] == 2
+        assert counts["skipped_duplicate"] == 1
+        assert len(_conditions(db_session, patient_id)) == 2
+        assert "cond-1-copy" not in {
+            p.external_id for p in _provenance(db_session, patient_id)
+        }
+
     def test_external_id_is_unique_per_patient_type_and_source(
         self, db_session: Session, user_with_patient
     ):
@@ -2085,12 +2124,13 @@ class TestEncounterFixture:
         authenticated_headers,
         second_reason,
     ):
-        """Test that visits that differ only in notes are one row, with the first one's notes."""
+        """Test that a copy without an id that differs only in notes is one row, with the first one's notes."""
         patient_id = user_with_patient["patient"].id
         # The notes list the reasons after the main one: equal in the first case
         # of the parameter and different in the second
         first = _visit("v1", "2024-03-01", reasons=("Cough", "Fever"))
-        second = _visit("v2", "2024-03-01", reasons=("Cough", second_reason))
+        second = _visit("unused", "2024-03-01", reasons=("Cough", second_reason))
+        del second["resource"]["id"]
         body = self._execute(
             client, patient_id, authenticated_headers, _visits_bundle(first, second)
         )
@@ -2099,6 +2139,624 @@ class TestEncounterFixture:
         rows = _encounters(db_session, patient_id)
         assert [row.notes for row in rows] == ["Reasons: Fever"]
         assert [p.external_id for p in _provenance(db_session, patient_id)] == ["v1"]
+
+    # Visits with different ids
+
+    @staticmethod
+    def _idless(start):
+        """A visit entry without an id."""
+        entry = _visit("unused", start)
+        del entry["resource"]["id"]
+        return entry
+
+    def _service(
+        self, db_session, user_with_patient, source, *entries, real_ids=True
+    ):
+        """Execute the visits through the service as the given source; return the visit counts.
+
+        A C-CDA visit counts as having an id only with an identifier, so with real_ids
+        each entry that has none gets one equal to its id.
+        """
+        for entry in entries:
+            resource = entry["resource"]
+            if real_ids and "identifier" not in resource:
+                resource["identifier"] = [{"system": "urn:x", "value": resource["id"]}]
+        result = HealthRecordImportService(db_session).execute(
+            json.loads(_visits_bundle(*entries)),
+            user_with_patient["patient"],
+            source,
+            source,
+            user_id=user_with_patient["user"].id,
+        )
+        return result.counts["encounter"]
+
+    def _both(self, client, patient_id, headers, entries, preview, execute):
+        """Preview, then execute, the visits and check both counts."""
+        data = _visits_bundle(*entries)
+        got = self._post(client, _preview_url(patient_id), headers, data)
+        assert got["counts"]["encounter"] == preview
+        body = self._execute(client, patient_id, headers, data)
+        assert body["counts"]["encounter"] == execute
+
+    @staticmethod
+    def _visit_provenance(db_session, patient_id):
+        """The provenance rows of the visits, read fresh."""
+        db_session.expire_all()
+        return [
+            p
+            for p in _provenance(db_session, patient_id)
+            if p.record_type == "encounter"
+        ]
+
+    def _ids(self, db_session, patient_id):
+        """The set of source ids stored for the visits (None for a visit without one)."""
+        return {
+            p.external_id for p in self._visit_provenance(db_session, patient_id)
+        }
+
+    def _id_map(self, db_session, patient_id):
+        """Source id -> record id for the visits."""
+        return {
+            p.external_id: p.record_id
+            for p in self._visit_provenance(db_session, patient_id)
+        }
+
+    def _delete_visit(self, db_session, patient_id, source, external_id):
+        """Delete the visit row of one provenance row; the provenance stays, as after a user delete."""
+        found = [
+            p
+            for p in self._visit_provenance(db_session, patient_id)
+            if p.source == source and p.external_id == external_id
+        ]
+        assert len(found) == 1
+        row = db_session.get(Encounter, found[0].record_id)
+        db_session.delete(row)
+        db_session.commit()
+
+    def test_same_day_date_only_visits_with_different_ids_are_two_rows(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that two date-only visits on one day under different ids stay two visits."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        entries = [_visit("v1", "2024-03-01"), _visit("v2", "2024-03-01")]
+        self._both(
+            client,
+            patient_id,
+            headers,
+            entries,
+            self._pv(new=2),
+            self._ex(created=2),
+        )
+        ids = self._id_map(db_session, patient_id)
+        assert set(ids) == {"v1", "v2"}
+        assert ids["v1"] != ids["v2"]
+        assert sorted(
+            (e.date, e.visit_time) for e in _encounters(db_session, patient_id)
+        ) == [(date(2024, 3, 1), None)] * 2
+        self._both(
+            client,
+            patient_id,
+            headers,
+            entries,
+            self._pv(duplicate=2),
+            self._ex(skipped_duplicate=2),
+        )
+        assert len(_encounters(db_session, patient_id)) == 2
+
+    def test_a_later_file_with_only_the_second_visit_adds_it(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a later file with a new id and the same content adds a visit."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        first = [_visit("v1", "2024-03-01")]
+        self._execute(client, patient_id, headers, _visits_bundle(*first))
+        first_row = self._id_map(db_session, patient_id)["v1"]
+        self._both(
+            client,
+            patient_id,
+            headers,
+            [_visit("v2", "2024-03-01")],
+            self._pv(new=1),
+            self._ex(created=1),
+        )
+        ids = self._id_map(db_session, patient_id)
+        assert set(ids) == {"v1", "v2"}
+        assert ids["v1"] == first_row
+        assert ids["v2"] != first_row
+        assert len(_encounters(db_session, patient_id)) == 2
+        self._both(
+            client,
+            patient_id,
+            headers,
+            first,
+            self._pv(duplicate=1),
+            self._ex(skipped_duplicate=1),
+        )
+        assert self._id_map(db_session, patient_id) == ids
+
+    def test_a_visit_before_an_id_matched_equal_visit_is_not_dropped(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a new id listed before an id-matched visit with equal content is a new visit."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(_visit("v2", "2024-03-01")),
+        )
+        v2_row = self._id_map(db_session, patient_id)["v2"]
+        self._both(
+            client,
+            patient_id,
+            headers,
+            [_visit("v1", "2024-03-01"), _visit("v2", "2024-03-01")],
+            self._pv(new=1, duplicate=1),
+            self._ex(created=1, skipped_duplicate=1),
+        )
+        ids = self._id_map(db_session, patient_id)
+        assert set(ids) == {"v1", "v2"}
+        assert ids["v2"] == v2_row
+        assert len(_encounters(db_session, patient_id)) == 2
+
+    def test_an_id_matched_visit_after_an_equal_visit_is_still_updated(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a visit matched by id after a visit with its new content is not dropped."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(
+                _visit("v1", "2024-03-01"),
+                _visit("v2", "2024-03-01", reasons=("Fever",)),
+            ),
+        )
+        self._both(
+            client,
+            patient_id,
+            headers,
+            [_visit("v1", "2024-03-01"), _visit("v2", "2024-03-01")],
+            self._pv(duplicate=1, changed=1),
+            self._ex(updated=1, skipped_duplicate=1),
+        )
+        v2_row = self._id_map(db_session, patient_id)["v2"]
+        assert db_session.get(Encounter, v2_row).reason == "Cough"
+        assert len(_encounters(db_session, patient_id)) == 2
+
+    def test_a_visit_under_a_renamed_id_is_a_second_visit(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a visit under a renamed id is added and leaves the stored visit as it is."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row, hash_before = self._visit_with_user_added_time(
+            client, db_session, patient_id, headers
+        )
+        self._both(
+            client,
+            patient_id,
+            headers,
+            [_visit("appt3-renamed", "2999-03-01", status="planned")],
+            self._pv(new=1),
+            self._ex(created=1),
+        )
+        self._assert_kept(client, headers, db_session, row, date(2999, 3, 1), [60])
+        assert _provenance_hash(db_session, row) == hash_before
+        assert self._provenance_external_id(db_session, row) == "appt3"
+        rows = _encounters(db_session, patient_id)
+        assert len(rows) == 2
+        assert [r.visit_time for r in rows if r.id != row.id] == [None]
+
+    def test_two_new_ids_do_not_both_claim_one_stored_id_less_visit(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that one stored visit without an id takes one new id, and the other id is a new visit."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(self._idless("2024-03-01")),
+        )
+        assert self._ids(db_session, patient_id) == {None}
+        entries = [_visit("v1", "2024-03-01"), _visit("v2", "2024-03-01")]
+        self._both(
+            client,
+            patient_id,
+            headers,
+            entries,
+            self._pv(new=1, duplicate=1),
+            self._ex(created=1, skipped_duplicate=1),
+        )
+        assert self._ids(db_session, patient_id) == {"v1", "v2"}
+        assert len(_encounters(db_session, patient_id)) == 2
+        self._both(
+            client,
+            patient_id,
+            headers,
+            entries,
+            self._pv(duplicate=2),
+            self._ex(skipped_duplicate=2),
+        )
+        assert self._ids(db_session, patient_id) == {"v1", "v2"}
+
+    def test_two_new_visits_matching_one_deleted_visit_are_both_created(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that two new visits matching one deleted visit are both created, and its provenance is deleted once."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        counts = self._service(
+            db_session, user_with_patient, "ccda", _visit("c1", "2024-03-01")
+        )
+        assert counts.created == 1
+        self._execute(
+            client, patient_id, headers, _visits_bundle(_visit("x", "2024-04-01"))
+        )
+        x_row = next(
+            e for e in _encounters(db_session, patient_id) if e.date == date(2024, 4, 1)
+        )
+        x_hash = _provenance_hash(db_session, x_row)
+        self._delete_visit(db_session, patient_id, "ccda", "c1")
+        deletes = []
+
+        def record(conn, cursor, statement, parameters, context, executemany):
+            if statement.lstrip().upper().startswith("DELETE FROM IMPORT_PROVENANCE"):
+                deletes.append(statement)
+
+        engine = db_session.get_bind()
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            self._both(
+                client,
+                patient_id,
+                headers,
+                [_visit("f1", "2024-03-01"), _visit("f2", "2024-03-01")],
+                self._pv(new=2),
+                self._ex(created=2),
+            )
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+        assert len(deletes) == 1
+        assert len(_encounters(db_session, patient_id)) == 3
+        assert {
+            (p.source, p.external_id)
+            for p in self._visit_provenance(db_session, patient_id)
+        } == {("fhir", "f1"), ("fhir", "f2"), ("fhir", "x")}
+        db_session.refresh(x_row)
+        assert x_row.date == date(2024, 4, 1)
+        assert x_row.visit_time is None
+        assert x_row.reason == "Cough"
+        assert x_row.visit_type == "Office visit"
+        assert _provenance_hash(db_session, x_row) == x_hash
+
+    @pytest.mark.parametrize(
+        "order",
+        ["idless-then-v1", "v1-then-idless", "v1-twice"],
+    )
+    def test_in_file_copies_of_a_visit(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+        order,
+    ):
+        """Test that an id-less copy before a copy with an id can add a second visit, which later imports keep."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        idless = self._idless("2024-03-01")
+        v1 = _visit("v1", "2024-03-01")
+        entries = {
+            "idless-then-v1": [idless, v1],
+            "v1-then-idless": [v1, idless],
+            "v1-twice": [v1, _visit("v1", "2024-03-01")],
+        }[order]
+        if order == "idless-then-v1":
+            self._both(
+                client,
+                patient_id,
+                headers,
+                entries,
+                self._pv(new=2),
+                self._ex(created=2),
+            )
+            assert self._ids(db_session, patient_id) == {None, "v1"}
+            assert len(_encounters(db_session, patient_id)) == 2
+        else:
+            self._both(
+                client,
+                patient_id,
+                headers,
+                entries,
+                self._pv(new=1, duplicate=1),
+                self._ex(created=1, skipped_duplicate=1),
+            )
+            assert self._ids(db_session, patient_id) == {"v1"}
+            assert len(_encounters(db_session, patient_id)) == 1
+        rows = len(_encounters(db_session, patient_id))
+        ids = self._ids(db_session, patient_id)
+        self._both(
+            client,
+            patient_id,
+            headers,
+            entries,
+            self._pv(duplicate=2),
+            self._ex(skipped_duplicate=2),
+        )
+        assert len(_encounters(db_session, patient_id)) == rows
+        assert self._ids(db_session, patient_id) == ids
+
+    def test_a_visit_kept_apart_from_its_own_source_is_new_even_with_another_sources_visit_stored(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a visit kept apart from a same-source visit can be new even with another source's visit stored."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        self._execute(
+            client, patient_id, headers, _visits_bundle(_visit("v1", "2024-03-01"))
+        )
+        counts = self._service(
+            db_session,
+            user_with_patient,
+            "ccda",
+            _visit("c1", "2024-03-01", reasons=("Fever",)),
+        )
+        assert counts.created == 1
+        counts = self._service(
+            db_session, user_with_patient, "ccda", _visit("c1", "2024-03-01")
+        )
+        assert counts.updated == 1
+        self._both(
+            client,
+            patient_id,
+            headers,
+            [_visit("v3", "2024-03-01")],
+            self._pv(new=1),
+            self._ex(created=1),
+        )
+        assert len(_encounters(db_session, patient_id)) == 3
+        assert {
+            (p.source, p.external_id)
+            for p in self._visit_provenance(db_session, patient_id)
+        } == {("fhir", "v1"), ("ccda", "c1"), ("fhir", "v3")}
+
+    @pytest.mark.parametrize("edited", [False, True], ids=["unedited", "edited"])
+    def test_two_visits_matching_one_visit_from_another_source(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+        edited,
+    ):
+        """Test that two visits both match one stored visit from another source, and an edited one is counted for each."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        counts = self._service(
+            db_session, user_with_patient, "ccda", _visit("c1", "2024-03-01")
+        )
+        assert counts.created == 1
+        row = _encounters(db_session, patient_id)[0]
+        if edited:
+            self._hand_edit(client, headers, row, reason="Edited by hand")
+        entries = [_visit("f1", "2024-03-01"), _visit("f2", "2024-03-01")]
+        if edited:
+            self._both(
+                client,
+                patient_id,
+                headers,
+                entries,
+                self._pv(changed=2, edited=2),
+                self._ex(skipped_edited=2),
+            )
+            db_session.expire_all()
+            db_session.refresh(row)
+            assert row.reason == "Edited by hand"
+        else:
+            self._both(
+                client,
+                patient_id,
+                headers,
+                entries,
+                self._pv(duplicate=2),
+                self._ex(skipped_duplicate=2),
+            )
+        assert len(_encounters(db_session, patient_id)) == 1
+        assert {
+            (p.source, p.external_id)
+            for p in self._visit_provenance(db_session, patient_id)
+        } == {("ccda", "c1")}
+
+    def test_a_visit_skipped_as_edited_leaves_the_stored_visit_without_an_id(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a visit skipped as edited does not give the stored visit its id, so a later visit with another id matches it too."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        self._execute(
+            client, patient_id, headers, _visits_bundle(self._idless("2024-03-01"))
+        )
+        row = _encounters(db_session, patient_id)[0]
+        self._hand_edit(client, headers, row, reason="Edited by hand")
+        body = self._execute(
+            client, patient_id, headers, _visits_bundle(_visit("v1", "2024-03-01"))
+        )
+        assert body["counts"]["encounter"] == self._ex(skipped_edited=1)
+        assert self._provenance_external_id(db_session, row) is None
+        self._both(
+            client,
+            patient_id,
+            headers,
+            [_visit("v2", "2024-03-01")],
+            self._pv(changed=1, edited=1),
+            self._ex(skipped_edited=1),
+        )
+        assert len(_encounters(db_session, patient_id)) == 1
+        assert self._ids(db_session, patient_id) == {None}
+        db_session.expire_all()
+        db_session.refresh(row)
+        assert row.reason == "Edited by hand"
+
+    def test_an_id_less_visit_takes_a_deleted_visit_ahead_of_a_live_one(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that an id-less visit matches the first stored visit with its content, here a deleted one, before a live one."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(_visit("v9", "2024-03-01", reasons=("Fever",))),
+        )
+        body = self._execute(
+            client, patient_id, headers, _visits_bundle(self._idless("2024-03-01"))
+        )
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        body = self._execute(
+            client, patient_id, headers, _visits_bundle(_visit("v9", "2024-03-01"))
+        )
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        live_id = self._id_map(db_session, patient_id)[None]
+        self._delete_visit(db_session, patient_id, "fhir", "v9")
+        self._both(
+            client,
+            patient_id,
+            headers,
+            [self._idless("2024-03-01")],
+            self._pv(new=1),
+            self._ex(created=1),
+        )
+        rows = _encounters(db_session, patient_id)
+        assert len(rows) == 2
+        assert live_id in {r.id for r in rows}
+        provenance = self._visit_provenance(db_session, patient_id)
+        assert len(provenance) == 2
+        assert all(p.external_id is None for p in provenance)
+
+    def test_ccda_visits_are_separated_only_by_real_identifiers(
+        self,
+        db_session: Session,
+        user_with_patient,
+    ):
+        """Test that a C-CDA visit counts as having an id only with an identifier of its own."""
+        a = _visit("a", "2024-03-01")
+        b = _visit("b", "2024-03-01")
+        a["resource"]["identifier"] = [{"system": "urn:x", "value": "A"}]
+        b["resource"]["identifier"] = [{"system": "urn:x", "value": "B"}]
+        counts = self._service(db_session, user_with_patient, "ccda", a, b)
+        assert counts.created == 2
+        counts = self._service(
+            db_session,
+            user_with_patient,
+            "ccda",
+            _visit("c", "2024-03-02"),
+            _visit("d", "2024-03-02"),
+            real_ids=False,
+        )
+        assert counts.created == 1
+        assert counts.skipped_duplicate == 1
+
+    def test_ccda_visits_sharing_one_identifier_are_added_again_when_moved(
+        self,
+        db_session: Session,
+        user_with_patient,
+    ):
+        """Test that visits sharing one C-CDA id can be added again when a later export moves one to a new place."""
+        patient_id = user_with_patient["patient"].id
+        same = [{"system": "urn:x", "value": "SAME"}]
+
+        def entry(visit_id, **kwargs):
+            visit = _visit(visit_id, "2024-03-01", **kwargs)
+            visit["resource"]["identifier"] = same
+            return visit
+
+        first = entry("enc-own")
+        counts = self._service(
+            db_session,
+            user_with_patient,
+            "ccda",
+            first,
+            entry("enc-at-2", reasons=("Fever",)),
+        )
+        assert counts.created == 2
+        counts = self._service(
+            db_session,
+            user_with_patient,
+            "ccda",
+            first,
+            entry("enc-at-3", reasons=("Fever",)),
+        )
+        assert (counts.created, counts.skipped_duplicate) == (1, 1)
+        assert len(_encounters(db_session, patient_id)) == 3
+        assert self._ids(db_session, patient_id) == {
+            "enc-own",
+            "enc-at-2",
+            "enc-at-3",
+        }
+        counts = self._service(
+            db_session,
+            user_with_patient,
+            "ccda",
+            first,
+            entry("enc-at-4", reasons=("Fever",)),
+        )
+        assert (counts.created, counts.skipped_duplicate) == (1, 1)
+        assert len(_encounters(db_session, patient_id)) == 4
+        assert self._ids(db_session, patient_id) == {
+            "enc-own",
+            "enc-at-2",
+            "enc-at-3",
+            "enc-at-4",
+        }
 
     def test_warnings_and_logs_carry_no_visit_text(
         self,
@@ -2606,9 +3264,7 @@ class TestEncounterFixture:
         assert _provenance_hash(db_session, row) == hash_before
         assert len(_encounters(db_session, patient_id)) == 1
 
-    @pytest.mark.parametrize(
-        "reimport_id", ["appt3-renamed", None], ids=["renamed-id", "no-id"]
-    )
+    @pytest.mark.parametrize("reimport_id", [None], ids=["no-id"])
     def test_content_matched_visit_keeps_a_user_added_time(
         self,
         client: TestClient,
@@ -2617,7 +3273,7 @@ class TestEncounterFixture:
         authenticated_headers,
         reimport_id,
     ):
-        """Test that a visit matched by content, under a new id or none, keeps a time added in MediKeep."""
+        """Test that a visit without an id, matched by content, keeps a time added in MediKeep."""
         patient_id = user_with_patient["patient"].id
         headers = authenticated_headers
         row, hash_before = self._visit_with_user_added_time(
@@ -2642,7 +3298,7 @@ class TestEncounterFixture:
         assert counts["updated"] == 0
         self._assert_kept(client, headers, db_session, row, date(2999, 3, 1), [60])
         assert _provenance_hash(db_session, row) == hash_before
-        # A new id replaces the stored one; a file with no id leaves it
+        # A file with no id leaves the stored id
         assert self._provenance_external_id(db_session, row) == (reimport_id or "appt3")
         assert len(_encounters(db_session, patient_id)) == 1
 
@@ -4725,6 +5381,87 @@ class TestCcdaFixture:
         assert response.status_code == 200, response.text
         assert response.json()["format_key"] == "ccda"
         assert len(reads) == 1
+
+    @staticmethod
+    def _without_office_visit_id(xml: bytes) -> bytes:
+        """The fixture without the id of its first visit entry."""
+        tag = b'<id root="1.2.840.114350.1.13.999.2.7.3.698084.8" extension="ENC-5001"/>'
+        assert xml.count(tag) == 1
+        return xml.replace(tag, b"")
+
+    @staticmethod
+    def _as_another_export(xml: bytes) -> bytes:
+        """The document under another document id, as a later export has."""
+        old = b'extension="CCD-2024-000042"'
+        assert xml.count(old) == 1
+        return xml.replace(old, b'extension="CCD-2024-000043"')
+
+    def test_a_visit_without_its_own_id_is_one_visit_across_exports(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a visit entry with no id of its own stays one visit when the export changes its made-up id."""
+        patient_id = user_with_patient["patient"].id
+        doc1 = self._without_office_visit_id(MYCHART_CCD.read_bytes())
+        doc2 = self._as_another_export(doc1)
+
+        def post(url, data):
+            response = client.post(
+                url,
+                files=_upload(data, "DOC0001.XML"),
+                headers=authenticated_headers,
+            )
+            assert response.status_code == 200, response.text
+            return response.json()
+
+        assert post(_execute_url(patient_id), doc1)["counts"]["encounter"][
+            "created"
+        ] == 2
+        assert post(_preview_url(patient_id), doc2)["counts"]["encounter"] == {
+            "new": 0,
+            "duplicate": 2,
+            "changed": 0,
+            "edited": 0,
+        }
+        counts = post(_execute_url(patient_id), doc2)["counts"]["encounter"]
+        assert (counts["created"], counts["skipped_duplicate"]) == (0, 2)
+        rows = {e.date: e for e in _encounters(db_session, patient_id)}
+        assert len(rows) == 2
+        stored = {
+            p.record_id: p.external_id
+            for p in _provenance(db_session, patient_id)
+            if p.record_type == "encounter"
+        }
+        assert stored[rows[date(2024, 3, 1)].id] is None
+        assert stored[rows[date(2023, 11, 5)].id] is not None
+
+    def test_a_visit_without_its_own_id_is_one_visit_in_a_zip_of_two_exports(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that two exports of one document in a zip give one visit for the entry with no id of its own."""
+        patient_id = user_with_patient["patient"].id
+        doc1 = self._without_office_visit_id(MYCHART_CCD.read_bytes())
+        doc2 = self._as_another_export(doc1)
+        response = client.post(
+            _execute_url(patient_id),
+            files=_upload(_zip_of(doc1, doc2), "MyChart.zip"),
+            headers=authenticated_headers,
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["counts"]["encounter"] == {
+            "created": 2,
+            "updated": 0,
+            "skipped_duplicate": 1,
+            "skipped_edited": 0,
+        }
+        assert len(_encounters(db_session, patient_id)) == 2
 
 
 @needs_library

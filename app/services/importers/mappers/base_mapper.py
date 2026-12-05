@@ -31,6 +31,9 @@ class MappedRecord:
     warnings: List[str] = field(default_factory=list)  # Values changed to fit
     # Source codes with no column (an RxNorm code, say), for relating records in one file
     source_codes: Dict[str, str] = field(default_factory=dict)
+    # Set by mappers with `distinct_by_id`: the resource carries a business identifier
+    # of its own
+    has_identifier: bool = False
 
 
 @dataclass(frozen=True)
@@ -63,6 +66,9 @@ class BaseResourceMapper(ABC):
     # masked together, so list one column (as EncounterMapper does) or columns the file
     # always gives or omits together.
     preserve_when_missing: Tuple[str, ...] = ()
+    # Two records from the same source whose ids differ are different records, even
+    # when their content hash is equal (see the service for the exceptions)
+    distinct_by_id: bool = False
 
     @abstractmethod
     def map(self, resource: dict, bundle: dict) -> Union[MappedRecord, Skipped, None]:

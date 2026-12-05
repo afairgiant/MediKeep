@@ -43,7 +43,9 @@ FULL_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}", re.ASCII)
 # Columns a re-import overwrites, except visit_time when the file gives no storable time.
 # A local edit to any of them marks the row as edited, except a stored visit_time when
 # the last file written to the row gave none.
-# notes is written only on create and is not hashed, so visits that differ only in notes are one row.
+# notes is written only on create and is not hashed, so visits that differ only in notes
+# are one row; two with ids from the same source whose ids differ are never matched to
+# each other (see distinct_by_id)
 HASH_FIELDS = ("date", "visit_time", "reason", "visit_type", "duration_minutes")
 
 
@@ -130,6 +132,7 @@ class EncounterMapper(BaseResourceMapper):
     # With no storable start time in the file an update leaves the stored one as it is;
     # a stored one is no local edit when the last file written to the row gave none
     preserve_when_missing = ("visit_time",)
+    distinct_by_id = True
 
     def map(self, resource: dict, bundle: dict) -> Union[MappedRecord, Skipped, None]:
         """Map one Encounter; Skipped, with one fixed sentence, for a visit that is not kept."""
@@ -177,6 +180,9 @@ class EncounterMapper(BaseResourceMapper):
             hash_parts=self.hash_parts_for_data(data),
             label=f"Encounter/{f.resource_id(resource) or '?'}",
             warnings=warnings,
+            has_identifier=any(
+                f.text(item.get("value")) for item in f.objects(resource.get("identifier"))
+            ),
         )
 
     def hash_parts_for_row(self, row: Any) -> Tuple[Any, ...]:

@@ -43,6 +43,12 @@ CHANGED = "changed"
 
 MAX_WARNINGS = 50
 
+# The C-CDA converter (healthrecord-bridge 0.2.1) makes up the resource id of an entry
+# without a CDA id of its own (from the document id, section and position, so it
+# changes with every export) and sets the FHIR identifier only when the entry has a
+# real CDA id
+SOURCES_WITH_MADE_UP_IDS = frozenset({"ccda"})
+
 
 @dataclass
 class _PlannedRow:
@@ -73,6 +79,10 @@ class _Plan:
     seen_ids: Set[Tuple[str, str]] = field(default_factory=set)
     matched_by_id: Set[int] = field(default_factory=set)  # Provenance ids
     id_matched_hashes: Set[Tuple[str, str]] = field(default_factory=set)
+    # Provenance ids of stored rows without an id that a record with an id took by content
+    content_claims: Set[int] = field(default_factory=set)
+    # Provenance ids whose record was deleted and that a new row already replaces
+    stale_given: Set[int] = field(default_factory=set)
     by_key: Dict[Tuple[str, str, str], ImportProvenance] = field(default_factory=dict)
     by_hash: Dict[Tuple[str, str], ImportProvenance] = field(default_factory=dict)
     records: Dict[Tuple[str, int], Any] = field(default_factory=dict)
@@ -238,6 +248,13 @@ class HealthRecordImportService:
         mapped_items = []
         for mapped, mapper in self._drop_covered(accepted):
             plan.warnings.extend(f"{mapped.label}: {w}" for w in mapped.warnings)
+            if (
+                mapper.distinct_by_id
+                and source in SOURCES_WITH_MADE_UP_IDS
+                and not mapped.has_identifier
+            ):
+                # The converter made this id up; it counts as no id
+                mapped.external_id = None
             mapped_items.append((mapped, mapper, prov.content_hash(mapped.hash_parts)))
         self._load_existing(plan, patient, mapped_items, source)
         for mapped, mapper, incoming_hash in mapped_items:
@@ -313,7 +330,9 @@ class HealthRecordImportService:
         models = {}
         reserved_ids: Set[Tuple[str, str]] = set()
         for mapped, mapper, incoming_hash in mapped_items:
-            existing, by_id = self._find_existing(plan, mapped, source, incoming_hash)
+            existing, by_id = self._find_existing(
+                plan, mapped, mapper, source, incoming_hash
+            )
             if existing is not None:
                 id_key = (mapped.record_type, mapped.external_id)
                 # A repeat of an id is classified as a duplicate, so only the first reserves
@@ -330,14 +349,24 @@ class HealthRecordImportService:
 
     @staticmethod
     def _find_existing(
-        plan: _Plan, mapped: MappedRecord, source: str, incoming_hash: str
+        plan: _Plan, mapped: MappedRecord, mapper: Any, source: str, incoming_hash: str
     ) -> Tuple[Optional[ImportProvenance], bool]:
         """Provenance for a mapped record, and whether it matched on the source id."""
         if mapped.external_id:
             existing = plan.by_key.get((mapped.record_type, source, mapped.external_id))
             if existing is not None:
                 return existing, True
-        return plan.by_hash.get((mapped.record_type, incoming_hash)), False
+        existing = plan.by_hash.get((mapped.record_type, incoming_hash))
+        if (
+            existing is not None
+            and mapper.distinct_by_id
+            and mapped.external_id
+            and existing.source == source
+            and existing.external_id
+        ):
+            # Same source, another id: a different record
+            return None, False
+        return existing, False
 
     def _classify(
         self,
@@ -350,14 +379,19 @@ class HealthRecordImportService:
         """Decide new, duplicate or changed for one mapped record."""
         hash_key = (mapped.record_type, incoming_hash)
         id_key = (mapped.record_type, mapped.external_id or "")
-        existing, by_id = self._find_existing(plan, mapped, source, incoming_hash)
-        # A copy of a resource the file matches by id defers to it, even when it comes first
-        if not by_id and hash_key in plan.id_matched_hashes:
+        existing, by_id = self._find_existing(
+            plan, mapped, mapper, source, incoming_hash
+        )
+        distinct = mapper.distinct_by_id and bool(mapped.external_id)
+        # A copy of a resource the file matches by id defers to it, even when it comes
+        # first; a record with an id of its own under distinct_by_id is no such copy
+        if not by_id and not distinct and hash_key in plan.id_matched_hashes:
             if mapped.external_id:
                 plan.seen_ids.add(id_key)
             return _PlannedRow(mapped, mapper, incoming_hash, DUPLICATE)
-        # A resource repeated within the upload is a duplicate of the first copy
-        if hash_key in plan.seen_hashes or (
+        # A resource repeated within the upload is a duplicate of the first copy; under
+        # distinct_by_id a record with an id repeats only an earlier one with that id
+        if (hash_key in plan.seen_hashes and not distinct) or (
             mapped.external_id and id_key in plan.seen_ids
         ):
             return _PlannedRow(mapped, mapper, incoming_hash, DUPLICATE)
@@ -370,10 +404,21 @@ class HealthRecordImportService:
         # A row some resource in the file matches by id is that resource's, whatever the order
         if not by_id and existing.id in plan.matched_by_id:
             return _PlannedRow(mapped, mapper, incoming_hash, DUPLICATE)
+        if distinct and not by_id and existing.source == source:
+            # A stored row without an id is taken by content by at most one record with an
+            # id from its source per file
+            if existing.id in plan.content_claims:
+                return _PlannedRow(mapped, mapper, incoming_hash, NEW)
+            plan.content_claims.add(existing.id)
 
         row = plan.records.get((mapped.record_type, existing.record_id))
         if row is None:
             # The record was deleted after import; execute replaces the provenance
+            if mapper.distinct_by_id:
+                # Two visits can match one deleted visit; the first replaces its provenance
+                if existing.id in plan.stale_given:
+                    return _PlannedRow(mapped, mapper, incoming_hash, NEW)
+                plan.stale_given.add(existing.id)
             return _PlannedRow(mapped, mapper, incoming_hash, NEW, stale=existing)
 
         current_hash = prov.content_hash(mapper.hash_parts_for_row(row))

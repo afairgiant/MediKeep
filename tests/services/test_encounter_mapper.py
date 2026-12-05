@@ -11,7 +11,7 @@ import pytest
 from app.core.utils import datetime_utils
 from app.models.clinical import Encounter
 from app.schemas.encounter import EncounterCreate
-from app.services.importers.mappers import encounter_mapper
+from app.services.importers.mappers import encounter_mapper, resource_mapper_registry
 from app.services.importers.mappers.base_mapper import MappedRecord, Skipped
 from app.services.importers.mappers.condition_mapper import ConditionMapper
 from app.services.importers.mappers.encounter_mapper import EncounterMapper
@@ -785,8 +785,43 @@ class TestEncounterMapper:
         row.notes = "Edited by hand"
         assert content_hash(self.mapper.hash_parts_for_row(row)) == original
 
+    @pytest.mark.parametrize(
+        "identifier, expected",
+        [
+            ([{"system": "urn:x", "value": "E1"}], True),
+            (None, False),
+            ([], False),
+            ([{"value": "  "}], False),
+            ([{"value": 5}], False),
+            (["E1"], False),
+        ],
+        ids=["value", "missing", "empty", "blank", "number", "not-an-object"],
+    )
+    def test_has_identifier_needs_a_value(self, identifier, expected):
+        """Test that only an identifier object with a non-blank text value counts."""
+        overrides = {} if identifier is None else {"identifier": identifier}
+        assert self._record(**overrides).has_identifier is expected
+
+    def test_only_ccda_ids_can_be_made_up(self):
+        """Test that the converter's made-up ids are known for C-CDA files and not for FHIR files."""
+        from app.services.importers.ccda_importer import CcdaImporter
+        from app.services.importers.fhir_bundle_importer import FhirBundleImporter
+        from app.services.importers.service import SOURCES_WITH_MADE_UP_IDS
+
+        assert CcdaImporter.SOURCE in SOURCES_WITH_MADE_UP_IDS
+        assert FhirBundleImporter.SOURCE not in SOURCES_WITH_MADE_UP_IDS
+
 
 def test_preserve_when_missing_is_the_start_time():
     """Test that only the visit mapper leaves a stored start time when the file has none."""
     assert EncounterMapper.preserve_when_missing == ("visit_time",)
     assert ConditionMapper().preserve_when_missing == ()
+
+
+def test_only_the_visit_mapper_keeps_different_ids_apart():
+    """Test that only the visit mapper treats records with different ids as different records."""
+    assert EncounterMapper.distinct_by_id is True
+    for resource_type in resource_mapper_registry.supported_types():
+        if resource_type == "Encounter":
+            continue
+        assert resource_mapper_registry.get_mapper(resource_type).distinct_by_id is False
