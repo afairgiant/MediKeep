@@ -86,6 +86,13 @@ class RecentActivity(BaseModel):
     description: str
     timestamp: datetime
     user_info: Optional[str] = None
+    # Set on sign_in_lockout_cleared entries, so the page can word them
+    lockout_end_cause: Optional[str] = None
+    lockout_username: Optional[str] = None
+    # Set on entries an agent made through a token (never on a person's entries)
+    actor_type: Optional[str] = None
+    agent_token_name: Optional[str] = None
+    agent_client: Optional[str] = None
 
 
 class SystemHealth(BaseModel):
@@ -198,7 +205,12 @@ def get_recent_activity(
 
     try:
         # Build query for ActivityLog
-        query = db.query(ActivityLog).order_by(desc(ActivityLog.timestamp))
+        # What agents only read stays in the Audit Log, out of this short list
+        query = (
+            db.query(ActivityLog)
+            .filter(ActivityLog.excluding_agent_reads())
+            .order_by(desc(ActivityLog.timestamp))
+        )
 
         # Apply filters if provided
         if action_filter:
@@ -244,6 +256,11 @@ def get_recent_activity(
                     model_name=model_name or "Unknown",
                     action=getattr(log, "action", "unknown"),
                     description=getattr(log, "description", "No description"),
+                    lockout_end_cause=log.lockout_end_cause,
+                    lockout_username=log.lockout_username,
+                    actor_type=log.actor_type,
+                    agent_token_name=log.agent_token_name,
+                    agent_client=log.agent_client,
                     timestamp=getattr(log, "timestamp", get_utc_now()),
                     user_info=(
                         getattr(log.user, "username", None)

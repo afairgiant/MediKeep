@@ -374,5 +374,10 @@
     "unnamedField": "Een veld",
     "popupTitle": "Kan niet opslaan",
     "ok": "OK"
+  },
+  "agent": {
+    "viaMcp": "via MCP: {{token}}",
+    "viaMcpClient": "via MCP: {{token}} ({{client}})",
+    "viaMcpUnknown": "via MCP"
   }
 }

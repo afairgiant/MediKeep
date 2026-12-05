@@ -374,5 +374,10 @@
     "unnamedField": "Un campo",
     "popupTitle": "No se puede guardar",
     "ok": "Aceptar"
+  },
+  "agent": {
+    "viaMcp": "mediante MCP: {{token}}",
+    "viaMcpClient": "mediante MCP: {{token}} ({{client}})",
+    "viaMcpUnknown": "mediante MCP"
   }
 }

@@ -89,6 +89,7 @@ Executes a restore operation with safety checks.
 
 - **Safety**: Creates automatic safety backup before restore
 - **Usage**: `docker exec <container> restore restore <backup_id> <confirmation_code>`
+- **Afterwards**: restart MediKeep after a database or full restore. The running server keeps the settings it loaded at startup until it restarts.
 
 ## Advanced Options
 

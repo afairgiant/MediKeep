@@ -63,6 +63,8 @@
       "uploaded": "Subido",
       "viewed": "Visto"
     },
+    "actorFilter": "Quién actuó",
+    "actorMcp": "Solo agentes de IA (MCP)",
     "dateRange": "Rango de fechas",
     "entityTypeFilter": "Tipo de entidad",
     "errorLoading": "Error al cargar el registro de auditoría",
@@ -75,10 +77,16 @@
       "wrong_password": "Contraseña incorrecta"
     },
     "filterByAction": "Filtrar por acción",
+    "filterByActor": "Filtrar por quién actuó",
     "filterByDateRange": "Filtrar por rango de fechas",
     "filterByEntityType": "Filtrar por tipo de entidad",
     "filterByUser": "Filtrar por usuario",
     "loading": "Cargando registro de auditoría...",
+    "lockoutEnded": {
+      "admin": "Un administrador eliminó el bloqueo de inicio de sesión: {{username}}",
+      "expired": "El bloqueo de inicio de sesión terminó automáticamente: {{username}}",
+      "restart": "El bloqueo de inicio de sesión terminó al reiniciarse el servidor: {{username}}"
+    },
     "noLogs": "No se encontraron registros de actividad",
     "pageInfo": "página {{page}} de {{totalPages}}",
     "searchAriaLabel": "Buscar registro de actividad",
@@ -456,6 +464,94 @@
     "subtitle": "Estado del sistema en tiempo real y métricas de rendimiento",
     "title": "Monitor de estado del sistema"
   },
+  "mcp": {
+    "instance": {
+      "description": "Si está desactivado, se rechaza toda solicitud MCP. Los tokens y la configuración de los usuarios se conservan y vuelven a funcionar al activarlo de nuevo.",
+      "label": "Permitir el acceso de IA (MCP) en esta instancia",
+      "turnedOff": "MCP desactivado para esta instancia",
+      "turnedOn": "MCP activado para esta instancia"
+    },
+    "loadFailed": "No se pudo cargar la configuración del acceso de IA (MCP)",
+    "preview": "Vista previa",
+    "subtitle": "Acceso a los registros médicos para agentes de IA, mediante el Model Context Protocol",
+    "title": "Acceso de IA (MCP)",
+    "tokenLifetime": {
+      "label": "Duración máxima de los tokens (días)",
+      "description": "De 1 a {{limit}} días. También se aplica a los tokens existentes, por lo que al bajarlo algunos pueden caducar de inmediato. Un token caducado no se puede recuperar.",
+      "save": "Guardar duración",
+      "saved": "Duración máxima de los tokens guardada."
+    },
+    "users": {
+      "title": "Usuarios",
+      "search": "Buscar por nombre, usuario o correo",
+      "statusFilter": {
+        "label": "Filtrar por estado",
+        "all": "Cualquier estado",
+        "allowed": "Permitido",
+        "not_allowed": "No permitido",
+        "with_tokens": "Con tokens activos"
+      },
+      "badge": {
+        "notAllowed": "No permitido",
+        "off": "Permitido, apagado",
+        "on_one": "Activo, {{count}} token",
+        "on_other": "Activo, {{count}} tokens",
+        "offWithTokens_one": "Permitido, apagado, {{count}} token",
+        "offWithTokens_other": "Permitido, apagado, {{count}} tokens"
+      },
+      "selectPage": "Seleccionar todos en esta página",
+      "selectUser": "Seleccionar a {{username}}",
+      "allUsersMenu": "Todos los usuarios",
+      "actions": {
+        "allow": "Permitir",
+        "disallow": "No permitir",
+        "revoke": "Revocar tokens"
+      },
+      "allActions": {
+        "allow": "Permitir a todos",
+        "disallow": "No permitir a ninguno",
+        "revoke": "Revocar todos los tokens"
+      },
+      "confirm": {
+        "allowAll": "Todos los usuarios que existen ahora podrán activar el acceso de IA, incluidos los que la búsqueda o el filtro no muestran. Los que se añadan después empiezan sin permiso.",
+        "disallowAll": "Se aplica a todos los usuarios, incluidos los que la búsqueda o el filtro no muestran. Sus tokens se revocan y el acceso de IA se desactiva. Reciben una notificación si tienen ese evento activado.",
+        "revokeAll": "Se revocan todos los tokens de todos los usuarios, incluidos los que la búsqueda o el filtro no muestran. Sus agentes pierden el acceso de inmediato. Reciben una notificación si tienen ese evento activado.",
+        "disallow_one": "¿No permitir a {{count}} usuario? Sus tokens se revocan y su acceso de IA se desactiva. Recibirá una notificación si tiene ese evento activado.",
+        "disallow_other": "¿No permitir a {{count}} usuarios? Sus tokens se revocan y su acceso de IA se desactiva. Recibirán una notificación si tienen ese evento activado.",
+        "revoke_one": "¿Revocar todos los tokens de {{count}} usuario? Sus agentes pierden el acceso de inmediato. Recibirá una notificación si tiene ese evento activado.",
+        "revoke_other": "¿Revocar todos los tokens de {{count}} usuarios? Sus agentes pierden el acceso de inmediato. Recibirán una notificación si tienen ese evento activado."
+      },
+      "empty": "Ningún usuario coincide.",
+      "loadFailed": "No se pudieron cargar los usuarios.",
+      "selected_one": "{{count}} seleccionado",
+      "selected_other": "{{count}} seleccionados"
+    },
+    "userSection": {
+      "allowedLabel": "Puede usar MCP",
+      "changedBy": "Último cambio por {{admin}} el {{date}}",
+      "changedOn": "Último cambio el {{date}}",
+      "disallowTitle": "¿No permitir el acceso de IA?",
+      "disallowBody": "Los tokens de {{username}} se revocan y el acceso de IA se desactiva. Sus ajustes de acceso se conservan. Recibirá una notificación si tiene ese evento activado.",
+      "userSwitch": "Activado por el usuario",
+      "on": "Sí",
+      "off": "No",
+      "tokens": "Tokens activos",
+      "noTokens": "Ninguno",
+      "revoke": "Revocar",
+      "revokeNamed": "Revocar {{name}}",
+      "created": "Creado",
+      "expires": "Caduca",
+      "lastUsed": "Último uso",
+      "neverUsed": "Nunca",
+      "client": "Cliente",
+      "clientUnknown": "No informado",
+      "revokeTitle": "¿Revocar el token?",
+      "revokeBody": "El agente que usa «{{name}}» pierde el acceso de inmediato. {{username}} recibirá una notificación si tiene ese evento activado.",
+      "revokeAllBody": "Todos los agentes que usan tokens de {{username}} pierden el acceso de inmediato. Recibirá una notificación si tiene ese evento activado.",
+      "loadFailed": "No se pudo cargar el acceso de IA de este usuario.",
+      "auditLink": "Ver la actividad de los agentes en el registro de auditoría"
+    }
+  },
   "medicalSpecialty": {
     "description": "Descripción",
     "name": "Nombre"
@@ -663,6 +759,7 @@
     "items": {
       "analytics": "Analíticas",
       "maintenance": "Mantenimiento",
+      "mcp": "Acceso de IA (MCP)",
       "trash": "Papelera"
     },
     "sections": {
@@ -748,7 +845,6 @@
     "trashPurged": "Papelera purgada"
   },
   "users": {
-    "actionsFor": "Acciones para {{username}}",
     "activate": "Activar",
     "authFilter": {
       "all": "Todos los métodos de autenticación",
@@ -759,25 +855,34 @@
     "changeRole": "Cambiar rol",
     "clear": "Limpiar",
     "clearLockout": "Eliminar bloqueo de inicio de sesión",
+    "dangerZone": "Zona de peligro",
     "deactivate": "Desactivar",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "No se puede eliminar al último administrador.",
       "cannotDeleteSelf": "No puede eliminar su propia cuenta.",
       "title": "Eliminar usuario",
       "typeUsername": "Escriba \"{{username}}\" para confirmar",
       "warning": "Esta acción no se puede deshacer. Todos los datos asociados con este usuario serán eliminados permanentemente."
     },
     "deleteUser": "Eliminar usuario",
-    "justNow": "Ahora mismo",
+    "detailsDialog": {
+      "loadFailed": "No se pudo cargar este usuario. Es posible que se haya eliminado.",
+      "title": "Usuario"
+    },
+    "lockout": {
+      "label": "Bloqueo de inicio de sesión",
+      "none": "Sin bloqueo"
+    },
     "loginHistory": "Historial de inicio de sesión",
     "loginHistoryModal": {
       "dateTime": "Fecha y hora",
       "device": "Dispositivo",
       "ipAddress": "Dirección IP",
+      "loadFailed": "No se pudo cargar el historial de inicio de sesión.",
       "noHistory": "No se encontró historial de inicio de sesión",
-      "notAvailable": "N/D",
-      "title": "Historial de inicio de sesión: {{username}}"
+      "notAvailable": "N/D"
     },
+    "manage": "Administrar",
+    "manageUser": "Administrar a {{username}}",
     "never": "Nunca",
     "noUsersFound": "No se encontraron usuarios",
     "noUsersInSystem": "No hay usuarios en el sistema.",
@@ -793,7 +898,6 @@
       "passwordsDoNotMatch": "Las contraseñas no coinciden",
       "resetFailed": "Error al restablecer la contraseña. Inténtelo de nuevo.",
       "resetSuccess": "¡Contraseña restablecida correctamente para {{username}}!",
-      "resettingFor": "Restablecer contraseña para <strong>{{username}}</strong>",
       "ssoWarning": "Este usuario se autentica a través de SSO ({{provider}}). Establecer una contraseña local permitirá la autenticación híbrida.",
       "title": "Restablecer contraseña para {{username}}",
       "userInfo": "Usuario: {{username}} (ID: {{userId}})"
@@ -802,43 +906,49 @@
     "resetTwoFactorModal": {
       "body": "¿Desactivar la verificación en dos pasos de {{username}}? Su aplicación de autenticación y sus códigos de respaldo dejarán de funcionar, y se cerrarán todas sus sesiones.",
       "hint": "Su contraseña no cambia. Puede iniciar sesión con ella y volver a activar la verificación en dos pasos en Configuración.",
-      "title": "Restablecer la verificación en dos pasos"
+      "title": "Restablecer la verificación en dos pasos",
+      "revokeMcp": "Revocar también sus tokens de acceso de IA (MCP)"
     },
     "roleFilter": {
       "all": "Todos los roles"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "No se puede eliminar el último rol de administrador.",
-      "changingRole": "Cambiando rol para <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "No puede quitarse su propio rol de administrador.",
       "grantAdmin": "Esto otorgará privilegios completos de administrador.",
       "revokeAdmin": "Esto revocará los privilegios de administrador.",
       "title": "Cambiar rol de usuario"
     },
     "searchPlaceholder": "Buscar usuarios...",
+    "securityLoadFailed": "No se pudo cargar el estado de la verificación en dos pasos ni del bloqueo.",
+    "signInMethod": "Método de inicio de sesión",
     "statusFilter": {
       "all": "Todos los estados"
     },
     "tableHeaders": {
       "auth": "Autenticación",
-      "lastLogin": "Último inicio de sesión",
-      "twoFactor": "Dos pasos"
+      "lastLogin": "Último inicio de sesión"
+    },
+    "tabs": {
+      "general": "General",
+      "security": "Seguridad"
     },
     "toggleActiveModal": {
       "activateConfirm": "¿Activar \"{{username}}\"? Podrá iniciar sesión nuevamente.",
       "activateTitle": "Activar usuario",
-      "cannotDeactivateLastAdmin": "No se puede desactivar al último administrador.",
       "cannotDeactivateSelf": "No puede desactivar su propia cuenta.",
       "deactivateConfirm": "¿Desactivar \"{{username}}\"? No podrá iniciar sesión hasta que sea reactivado.",
       "deactivateTitle": "Desactivar usuario"
     },
     "twoFactor": {
       "codesLeft": "Códigos de respaldo restantes: {{count}}",
+      "label": "Autenticación en dos pasos",
       "locked": "Bloqueado",
       "off": "Desactivada",
       "on": "Activada"
     },
     "userCount": "{{count}} usuarios",
     "userCount_one": "{{count}} usuario",
-    "userCount_other": "{{count}} usuarios"
+    "userCount_other": "{{count}} usuarios",
+    "mcpTokensRevoked": "Sus tokens de acceso de IA (MCP) se revocarán."
   }
 }

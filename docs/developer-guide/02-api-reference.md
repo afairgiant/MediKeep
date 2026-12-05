@@ -284,11 +284,13 @@ username=johndoe&password=SecurePass123!
 
 ```json
 {
-  "current_password": "OldPass123!",
-  "new_password": "NewPass456!"
+  "currentPassword": "OldPass123!",
+  "newPassword": "NewPass456!",
+  "revokeMcpTokens": true
 }
 ```
 
+- `revokeMcpTokens` (optional, default `true`): also revoke the user's MCP tokens
 - **Success Response** (200):
 
 ```json
@@ -725,6 +727,7 @@ recorded in the activity log (`two_factor_enabled`, `two_factor_disabled`,
 - Ends every other session of the caller; the response sets a fresh cookie so this
   one continues. Recorded as `sessions_revoked`, and sends the `sessions_revoked`
   notification. Remembered browsers, this one included, ask for a code again
+- Also revokes every MCP token of the caller
 
 ### Get User Preferences
 
@@ -969,6 +972,8 @@ Base path: `/api/v1/patients`
   }
 ]
 ```
+
+Entries an agent only read (`actor_type` `mcp`, action `viewed`) are left out of this list, of `GET /patients/recent-activity/` and of `GET /admin/dashboard/recent-activity`; they are in the Audit Log. An entry an agent made (AI access, MCP) also carries `actor_type` (`mcp`; null for a person's entry), `agent_token_name` and `agent_client`. `GET /patients/recent-activity/`, which the Dashboard uses and which also takes `patient_id`, gives the token and client names only on the caller's own entries. It also lists other users' entries on a patient the caller can see, and those carry `actor_type` alone, because a token's name is private to its owner.
 
 ### Get Dashboard Statistics
 
@@ -6398,6 +6403,21 @@ Base path: `/api/v1/frontend-logs`
 }
 ```
 
+### 14.4 Feature Flags
+
+`GET /features`
+
+- **Authentication**: Required
+- **Purpose**: Which optional, deployment-controlled features are on, so the UI can hide the
+  rest. Booleans only. `mcp` reflects `FEATURE_MCP_ENABLED`.
+- **Success Response** (200):
+
+```json
+{
+  "mcp": false
+}
+```
+
 ---
 
 ## 15. Admin Dashboard
@@ -6460,6 +6480,8 @@ Base path: `/api/v1/admin`
   }
 ]
 ```
+
+An entry an agent made also carries `actor_type`, `agent_token_name` and `agent_client`, as in the activity log (section 15.10).
 
 #### Get System Health
 
@@ -7392,10 +7414,11 @@ Base path: `/api/v1/admin/user-management`. Admin only; a non-admin gets `403`.
 - `sign_in_locked` is true while the user's password checks (from any address) or
   second-factor checks have no tries left. Lockouts are kept per server process
 
-`DELETE /users/{user_id}/two-factor`
+`DELETE /users/{user_id}/two-factor?revoke_mcp_tokens=true`
 
 - Turns off the user's two-factor (authenticator and backup codes) and ends all their
   sessions. Their password is unchanged. `204`
+- Also revokes the user's MCP tokens unless `revoke_mcp_tokens=false`
 - Recorded as `two_factor_reset` with the admin as the actor, and sends the user the
   `two_factor_disabled` notification
 - `404` unknown user; `409` `two_factor_not_enabled`
@@ -7406,22 +7429,40 @@ Base path: `/api/v1/admin/user-management`. Admin only; a non-admin gets `403`.
   two-factor checks, so they can try again now. `204`, also when nothing was locked
 - Clears this server process only. A lock on the address itself
   (`LOGIN_MAX_FAILED_ATTEMPTS_PER_IP`) is not cleared
-- Recorded as `sign_in_lockout_cleared` with the admin as the actor; `404` unknown user
+- Recorded as `sign_in_lockout_cleared` with the admin as the actor, and in the
+  security log; `404` unknown user
+- A lockout that ends without being cleared is recorded too, as
+  `sign_in_lockout_cleared` entered under the locked account: when it lapses (checked
+  every 15 seconds), or when a server shutdown ends it. `description` says which; the
+  entry's metadata holds `cause` (`admin`, `expired` or `restart`) and, for the last
+  two, `ended_at`
 
 `GET /users/{user_id}/login-history?page=1&per_page=20`
 
-- Sign-ins and failed sign-ins, newest first. Each item: `id`, `action` (`login` or
-  `login_failed`), `failure_reason` (null for `login`), `timestamp`,
-  `ip_address`, `user_agent`, `description`
+- Sign-ins, failed sign-ins and ended lockouts, newest first. Each item: `id`,
+  `action` (`login`, `login_failed` or `sign_in_lockout_cleared`), `failure_reason`
+  (set for `login_failed` only), `timestamp`, `ip_address`, `user_agent`,
+  `description`. For a lockout cleared by an administrator, the address and user
+  agent are the administrator's
 
 ### 15.10 Activity Log
 
 Base path: `/api/v1/admin/activity-log`. Each entry carries `ip_address`, `user_agent`
 (as the client sent it, null when none was recorded) and `failure_reason`, set on
-`login_failed` entries only. The CSV export (`GET /export`) ends with `IP Address` and
-`User Agent` columns. In this and every other admin CSV export, a text cell starting
+`login_failed` entries only. The CSV export (`GET /export`) ends with `IP Address`,
+`User Agent` and `Via` columns. In this and every other admin CSV export, a text cell starting
 with `=`, `+`, `-`, `@`, tab, carriage return or line feed (other than a plain number) is
 prefixed with `'` so spreadsheet apps do not run it as a formula.
+
+**Entries made by an agent** (AI access, MCP) carry `actor_type` `mcp`, which is null
+for a person's entry, and `agent_token_name` and `agent_client`: the token's name and the
+client name the agent reported, as they were when the entry was written, so they remain
+after the token is purged. A person's entry has all three null, whatever its metadata
+holds. `GET /` and `GET /export` accept `actor_type=mcp` to return only agent entries,
+and answer `422` to any other value. In the export, `Via` is `MCP: <token>` or
+`MCP: <token> (<client>)` for an agent's entry and empty otherwise. Neither depends on
+`FEATURE_MCP_ENABLED`: entries made earlier are history, and stay attributed after the
+feature is turned off.
 
 **Failed sign-ins** are recorded as `login_failed` with `event_metadata`
 `{"reason": ..., "method": ...}`:
@@ -7441,6 +7482,252 @@ recorded, so the entries stay bounded. Refusals that check no credential (passwo
 sign-in under `SSO_ONLY_MODE`, a failed SSO handshake with no account) go to the
 security log only. In the list and CSV export, a `login_failed` entry with no user
 shows as `Unknown user` instead of `System`.
+
+---
+
+### 15.11 MCP (Preview)
+
+MCP (AI agent access through the Model Context Protocol): the instance-wide switch and
+each user's MCP access and tokens. See [mcp-design.md](mcp-design.md).
+
+While `FEATURE_MCP_ENABLED` is off, every route below answers **404 before authentication**,
+so unauthenticated, non-admin and admin callers get the same response. With it on, they
+require an admin; a non-admin gets `403`.
+
+The switch is stored in `system_settings` (`mcp_enabled`) but is not part of
+`/admin/settings`: it is neither listed there nor accepted by its `PATCH`.
+
+No admin response includes a token's secret, hash, scopes or patients. Every change to a
+user's access is recorded in the activity log with the admin as the actor.
+
+#### Get MCP Status
+
+`GET /admin/mcp`
+
+- **Success Response** (200):
+
+```json
+{
+  "instance_enabled": false,
+  "token_max_days": 365,
+  "token_max_days_limit": 9125
+}
+```
+
+- `token_max_days`: the longest token lifetime now; `token_max_days_limit`: the most it
+  can be set to (25 years)
+
+#### Set the Longest Token Lifetime
+
+`PUT /admin/mcp/token-lifetime`
+
+- **Body**: `{"max_days": 3650}`. A strict integer from 1 to 9125; any other field is
+  rejected (`422`)
+- Takes effect immediately, for existing tokens too: a token ends at its own expiry or
+  at its creation plus `max_days`, whichever is sooner. Lowering it can expire tokens
+  at once
+- Expiry is final: raising the limit never revives an expired token. A token that has
+  not expired gets the later date back, never past its own expiry
+- Logged as the security event `mcp_token_lifetime_changed`
+- **Success Response** (200): the new status, as for `GET /admin/mcp`
+
+#### Turn MCP On or Off
+
+`PUT /admin/mcp/instance`
+
+- **Body**: `{"enabled": true}`. A strict boolean; any other field is rejected.
+- **Purpose**: Turns MCP on or off for the whole instance, immediately and without a restart.
+  Off pauses MCP: `/mcp` answers 404. Logged as the security event `mcp_instance_toggled`.
+  Turning it on first finishes a kill switch that a startup with `FEATURE_MCP_ENABLED` off
+  could not complete: every token is revoked (`feature_disabled`) and their holders notified.
+- **Success Response** (200): the new status, as for `GET /admin/mcp`.
+- **Errors**: `422` for an invalid body, `500` if it could not be saved, or if a pending kill
+  switch could not be completed (MCP then stays off).
+
+#### List Users' MCP Access
+
+`GET /admin/mcp/users?search=&status=all&page=1&per_page=50`
+
+- `search` matches username, full name or email (at most 100 characters)
+- `status`: `all`, `allowed`, `not_allowed` or `with_tokens`; `per_page` at most 100
+
+```json
+{
+  "items": [
+    {"id": 7, "username": "alex", "full_name": "Alex Doe", "allowed": true, "enabled": true, "active_tokens": 2}
+  ],
+  "total": 1,
+  "page": 1,
+  "per_page": 50
+}
+```
+
+#### Get One User's MCP Access
+
+`GET /admin/mcp/users/{user_id}`
+
+```json
+{
+  "id": 7,
+  "username": "alex",
+  "full_name": "Alex Doe",
+  "allowed": true,
+  "allowed_changed_by": "admin",
+  "allowed_changed_at": "2026-11-30T10:00:00",
+  "enabled": true,
+  "tokens": [
+    {"id": 3, "name": "Assistant on my laptop", "token_prefix": "Ab3dE9", "created_at": "...",
+     "expires_at": "...", "last_used_at": "...", "last_client_name": "example-client"}
+  ]
+}
+```
+
+- `404` unknown user
+
+#### Allow or Disallow One User
+
+`PUT /admin/mcp/users/{user_id}/allowed` with `{"allowed": false}`
+
+- Returns the user's detail, as above
+- Disallowing revokes every token of the user (`admin_revoked`), turns their own MCP
+  switch off and keeps their access matrix. They cannot turn MCP on again until allowed.
+  The user gets the `mcp_access_revoked_by_admin` notification
+
+#### Revoke Tokens
+
+- `POST /admin/mcp/users/{user_id}/revoke-tokens`: every token of one user; whether
+  they are allowed is unchanged. Returns `{"users": 1, "tokens_revoked": 2}`
+- `POST /admin/mcp/tokens/{token_id}/revoke`: one token. `204`; `404` if there is no
+  such active token
+- The user gets the `mcp_access_revoked_by_admin` notification
+
+#### Bulk Actions
+
+`POST /admin/mcp/users/allow`, `POST /admin/mcp/users/disallow`,
+`POST /admin/mcp/users/revoke-tokens`
+
+- **Body**: `{"user_ids": [7, 9]}` or `{"all": true}`; exactly one of them. `all` means
+  every user that exists at that moment: users created later start not allowed
+- All or nothing: an unknown id (`404`) or a failure part-way changes nothing
+- **Success Response** (200): `{"users": 2, "tokens_revoked": 3}`
+
+### 15.12 User MCP Settings (Preview)
+
+Base path: `/api/v1/users/me/mcp`. The signed-in user's own MCP switch, access matrix and
+tokens. Like the admin routes, every route answers 404 before authentication while
+`FEATURE_MCP_ENABLED` is off. Refusals use the standard error body with an
+`error_code`.
+
+**Re-authentication.** Widening the access matrix and creating a token need proof of
+identity, given in the same request body:
+
+- accounts with a password (outside `SSO_ONLY_MODE`): `current_password`, plus `code`
+  (authenticator or backup code) when two-factor is on. Wrong values count toward the
+  same limit as the two-factor settings (`429` when used up)
+- accounts without a password, or any account under `SSO_ONLY_MODE`: a sign-in within
+  the last 10 minutes (the session's `auth_time` claim, set only by a real sign-in)
+
+When it is missing or too old the answer is `400` `reauth_required`, with
+`data: {"method": "password" | "recent_sign_in", "code_required": bool}`.
+
+Timestamps in MCP responses are UTC with an explicit offset (`...Z`).
+
+#### Get Status
+
+`GET /users/me/mcp`
+
+```json
+{
+  "instance_enabled": true,
+  "allowed": true,
+  "enabled": false,
+  "access": {"patient": "read"},
+  "catalog": [{"category": "patient", "levels": ["none", "read"]}, {"category": "allergies", "levels": ["none"]}],
+  "reauth": {"method": "password", "code_required": false},
+  "notice": null,
+  "notice_at": null,
+  "default_token_days": 1,
+  "max_token_days": 365
+}
+```
+
+- `catalog` lists every category with the levels that can be granted now
+- `notice` says why access was last taken away without the user doing it:
+  `admin_disallowed`, `admin_revoked`, `feature_disabled` or `restore`. It is
+  cleared when the user turns MCP on or creates a token
+
+#### Turn MCP On or Off
+
+`PUT /users/me/mcp/enabled` with `{"enabled": true}`
+
+- Off blocks every token of the user at once
+- `403` `mcp_not_allowed` until an admin allows the user; `409` `mcp_instance_off`
+  while the instance switch is off (turning off always works)
+
+#### Set the Access Matrix
+
+`PUT /users/me/mcp/access`
+
+```json
+{"access": {"patient": "read"}, "current_password": "..."}
+```
+
+- The whole matrix; categories left out are `none`. The matrix is the ceiling for every
+  token: narrowing it narrows them at once, widening never widens them
+- Re-authentication only when the change widens access; `409` `mcp_instance_off` for a
+  widening change while the instance switch is off
+- `400` `invalid_scopes` for an unknown category or level, or one not in the catalog
+
+#### List Tokens
+
+`GET /users/me/mcp/tokens`: the user's tokens that are not revoked or expired, newest
+first. `expires_at` is when the token stops working, which the admin's longest lifetime
+can make sooner than the lifetime chosen at creation
+
+```json
+[
+  {"id": 3, "name": "Assistant on my laptop", "token_prefix": "Ab3dE9", "scopes": {"patient": "read"},
+   "patient_ids": [12], "created_at": "...", "expires_at": "...", "last_used_at": null,
+   "last_client_name": null}
+]
+```
+
+#### Create a Token
+
+`POST /users/me/mcp/tokens`
+
+```json
+{
+  "name": "Assistant on my laptop",
+  "expires_in_days": 90,
+  "patient_ids": [12],
+  "scopes": {"patient": "read"},
+  "current_password": "..."
+}
+```
+
+- `scopes` is optional and defaults to the whole access matrix; it may be narrower, never
+  wider (`400` `scopes_exceed_access`). A token must grant something (`400` `no_access`)
+- `patient_ids`: patients the user owns. A missing patient and another user's (or one
+  shared with the user) give the same `400` `patient_not_found`. More than one patient
+  needs `patient: read` (`400` `patient_read_required`)
+- `name`: up to 100 characters, no control characters; `expires_in_days` (1 if omitted) from 1 to
+  the admin's longest lifetime (`max_token_days` in the status; `400` `invalid_expiry`
+  above it); at most 20 active tokens (`409` `token_limit`)
+- `409` `mcp_off` unless the user is allowed and has MCP on; `409` `mcp_instance_off`
+- **Success Response** (201), with `Cache-Control: no-store`. The secret is shown only
+  here; only its SHA-256 is stored
+
+```json
+{"token": {"id": 3, "name": "Assistant on my laptop", "...": "..."}, "secret": "mkp_..."}
+```
+
+- Sends the user the `mcp_token_created` notification
+
+#### Revoke a Token
+
+`DELETE /users/me/mcp/tokens/{token_id}`: `204`; `404` if it is not the user's or is
+already revoked
 
 ---
 

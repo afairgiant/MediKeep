@@ -225,6 +225,18 @@
       "description": "Quand votre compte reçoit une connexion depuis un nouvel appareil",
       "name": "Connexion depuis un nouvel appareil"
     },
+    "mcp_access_reset": {
+      "description": "Lorsque le serveur révoque tous les jetons MCP : MCP a été désactivé sur le serveur ou une sauvegarde a été restaurée",
+      "name": "Tous les jetons MCP révoqués"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Lorsqu'un administrateur désactive votre accès MCP ou révoque vos jetons MCP",
+      "name": "Accès IA révoqué (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "Lorsqu'un jeton MCP est créé pour votre compte",
+      "name": "Jeton MCP créé"
+    },
     "medication_reminder_due": {
       "description": "Quand il est temps de prendre un médicament donné",
       "name": "Rappel de prise de médicament"
@@ -457,6 +469,39 @@
       "formErrors": "Veuillez corriger les erreurs de formulation",
       "savedSuccess": "Signes vitaux {{action}} avec succès !",
       "saveFailed": "Echec : {{action}} des signes vitaux"
+    },
+    "mcp": {
+      "turnedOn": "Accès des agents IA activé.",
+      "turnedOff": "Accès des agents IA désactivé.",
+      "accessSaved": "Accès des agents enregistré.",
+      "tokenRevoked": "Jeton révoqué.",
+      "saveFailed": "Impossible d'enregistrer les réglages MCP. Réessayez.",
+      "revokeFailed": "Impossible de révoquer le jeton. Réessayez."
+    },
+    "adminUsers": {
+      "loadFailed": "Impossible de charger les utilisateurs. Veuillez réessayer.",
+      "roleChanged": "Le rôle de {{username}} a été modifié.",
+      "roleChangeFailed": "Impossible de modifier le rôle. Veuillez réessayer.",
+      "passwordReset": "Le mot de passe de {{username}} a été réinitialisé.",
+      "passwordResetFailed": "Impossible de réinitialiser le mot de passe. Veuillez réessayer.",
+      "forceChangeFailed": "Le mot de passe a été réinitialisé, mais son changement à la prochaine connexion n'a pas pu être imposé.",
+      "activated": "{{username}} a été activé.",
+      "deactivated": "{{username}} a été désactivé.",
+      "statusFailed": "Impossible de modifier l'état du compte. Veuillez réessayer.",
+      "deleted": "{{username}} a été supprimé.",
+      "deleteFailed": "Impossible de supprimer l'utilisateur. Veuillez réessayer."
+    },
+    "adminMcp": {
+      "failed": "L'opération a échoué. Veuillez réessayer.",
+      "userAllowed": "{{username}} peut désormais activer l'accès IA.",
+      "userDisallowed": "{{username}} ne peut plus utiliser l'accès IA.",
+      "tokenRevoked": "Jeton révoqué.",
+      "userTokensRevoked": "Tous les jetons de {{username}} ont été révoqués.",
+      "bulk": {
+        "allow": "Autorisé. Utilisateurs : {{users}}.",
+        "disallow": "Interdit. Utilisateurs : {{users}}. Jetons révoqués : {{tokens}}.",
+        "revoke": "Jetons révoqués : {{tokens}}."
+      }
     }
   },
   "validation": {

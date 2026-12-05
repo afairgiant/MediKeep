@@ -225,6 +225,18 @@
       "description": "从新设备访问您的账户时",
       "name": "新设备登录"
     },
+    "mcp_access_reset": {
+      "description": "当服务器撤销所有 MCP 令牌时：服务器关闭了 MCP，或恢复了备份",
+      "name": "所有 MCP 令牌已撤销"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "当管理员关闭您的 MCP 访问或撤销您的 MCP 令牌时",
+      "name": "AI 访问已撤销 (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "当为您的账户创建 MCP 令牌时",
+      "name": "已创建 MCP 令牌"
+    },
     "medication_reminder_due": {
       "description": "当到了服用预定药物的时间时",
       "name": "用药提醒"
@@ -457,6 +469,39 @@
       "formErrors": "请修正表单错误",
       "savedSuccess": "生命体征{{action}}成功！",
       "saveFailed": "{{action}}生命体征失败"
+    },
+    "mcp": {
+      "turnedOn": "已开启 AI 代理访问。",
+      "turnedOff": "已关闭 AI 代理访问。",
+      "accessSaved": "代理访问权限已保存。",
+      "tokenRevoked": "令牌已撤销。",
+      "saveFailed": "无法保存 MCP 设置，请重试。",
+      "revokeFailed": "无法撤销令牌，请重试。"
+    },
+    "adminUsers": {
+      "loadFailed": "无法加载用户，请重试。",
+      "roleChanged": "已更改 {{username}} 的角色。",
+      "roleChangeFailed": "无法更改角色，请重试。",
+      "passwordReset": "已重置 {{username}} 的密码。",
+      "passwordResetFailed": "无法重置密码，请重试。",
+      "forceChangeFailed": "密码已重置，但无法要求在下次登录时更改密码。",
+      "activated": "已启用 {{username}}。",
+      "deactivated": "已停用 {{username}}。",
+      "statusFailed": "无法更新账户状态，请重试。",
+      "deleted": "已删除 {{username}}。",
+      "deleteFailed": "无法删除用户，请重试。"
+    },
+    "adminMcp": {
+      "failed": "操作未完成，请重试。",
+      "userAllowed": "{{username}} 现在可以开启 AI 访问。",
+      "userDisallowed": "{{username}} 无法再使用 AI 访问。",
+      "tokenRevoked": "令牌已撤销。",
+      "userTokensRevoked": "已撤销 {{username}} 的所有令牌。",
+      "bulk": {
+        "allow": "已允许。用户数：{{users}}。",
+        "disallow": "已禁止。用户数：{{users}}。撤销令牌数：{{tokens}}。",
+        "revoke": "撤销令牌数：{{tokens}}。"
+      }
     }
   },
   "validation": {

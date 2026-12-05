@@ -33,7 +33,8 @@ class LoginThrottle:
         self.by_username = SlidingWindowRateLimiter(max_per_username, window_seconds)
         self.by_ip = SlidingWindowRateLimiter(max_per_ip, window_seconds)
 
-    def _keys(self, username: str, request: Request):
+    def limits(self, request: Request, username: str):
+        """The limits an attempt for username from this client counts against."""
         client_ip = get_client_ip(request)
         pairs = (
             # Keyed with the IP so one source cannot lock an account out for everyone
@@ -47,7 +48,7 @@ class LoginThrottle:
 
         Call before checking the password, so a throttled request learns nothing.
         """
-        full = reserve_all(self._keys(username, request))
+        full = reserve_all(self.limits(request, username))
         if full is None:
             return
         limiter, key = full
@@ -69,12 +70,12 @@ class LoginThrottle:
 
     def release(self, request: Request, username: str) -> None:
         """Give back the slot reserve() took, once the password proved correct."""
-        for limiter, key in self._keys(username, request):
+        for limiter, key in self.limits(request, username):
             limiter.release(key)
 
     def is_locked(self, request: Request, username: str) -> bool:
         """Whether the next attempt for this username from this client would be refused."""
-        return any_exhausted(self._keys(username, request))
+        return any_exhausted(self.limits(request, username))
 
     def locked_usernames(self) -> set[str]:
         """Lowercased usernames locked out from at least one address."""

@@ -1,6 +1,16 @@
 from typing import Any, Dict, Optional
 
-from sqlalchemy import JSON, Column, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    or_,
+)
 from sqlalchemy.orm import relationship as orm_relationship
 
 from app.models.base import Base, get_utc_now
@@ -42,6 +52,14 @@ class ActivityLog(Base):
     ip_address = Column(String, nullable=True)
     user_agent = Column(String, nullable=True)
 
+    # Who acted: NULL for a person, ActorType.MCP for an agent using user_id's token.
+    # The token's name and client are also kept in event_metadata, because token rows
+    # are purged after they end and this link is then cleared.
+    actor_type = Column(String(16), nullable=True)
+    mcp_token_id = Column(
+        Integer, ForeignKey("mcp_tokens.id", ondelete="SET NULL"), nullable=True
+    )
+
     # Indexes for performance
     __table_args__ = (
         Index("idx_activity_user_timestamp", "user_id", "timestamp"),
@@ -49,6 +67,7 @@ class ActivityLog(Base):
         Index("idx_activity_entity", "entity_type", "entity_id"),
         Index("idx_activity_timestamp", "timestamp"),
         Index("idx_activity_action", "action"),
+        Index("idx_activity_actor_type", "actor_type"),
     )
 
     # Relationships
@@ -61,6 +80,52 @@ class ActivityLog(Base):
         if self.action != ActionType.LOGIN_FAILED:
             return None
         return (self.event_metadata or {}).get("reason")
+
+    def _agent_detail(self, key: str) -> Optional[str]:
+        """One copied detail of an agent entry; None for a person's entry."""
+        if self.actor_type != ActorType.MCP:
+            return None
+        return (self.event_metadata or {}).get(key) or None
+
+    @classmethod
+    def excluding_agent_reads(cls):
+        """A filter for Recent activity lists that leaves out what agents only read.
+
+        One agent conversation writes an entry for every call, so these would fill a
+        short feed. They stay in the admin Audit Log. Written to keep rows with no
+        actor: a plain != would also drop them (NULL is not unequal to anything).
+        """
+        return or_(
+            cls.actor_type.is_(None),
+            cls.actor_type != ActorType.MCP,
+            cls.action != ActionType.VIEWED,
+        )
+
+    @property
+    def agent_token_name(self) -> Optional[str]:
+        """The name of the token an agent acted through, as it was at the time."""
+        return self._agent_detail(AgentMetadata.TOKEN_NAME)
+
+    @property
+    def agent_client(self) -> Optional[str]:
+        """The client name the agent reported, when it reported one."""
+        return self._agent_detail(AgentMetadata.CLIENT)
+
+    @property
+    def lockout_end_cause(self) -> Optional[str]:
+        """How the lockout of a sign_in_lockout_cleared entry ended, else None."""
+        if self.action != ActionType.SIGN_IN_LOCKOUT_CLEARED:
+            return None
+        # Entries without one are older than the other causes: an administrator's
+        return (self.event_metadata or {}).get("cause", "admin")
+
+    @property
+    def lockout_username(self) -> Optional[str]:
+        """Whose lockout such an entry is about, else None."""
+        if self.action != ActionType.SIGN_IN_LOCKOUT_CLEARED:
+            return None
+        # Whoever writes these ends the description with the account's name
+        return (self.description or "").rpartition(": ")[2] or None
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert activity log to dictionary for API responses"""
@@ -78,6 +143,8 @@ class ActivityLog(Base):
             ),
             "ip_address": self.ip_address,
             "user_agent": self.user_agent,
+            "actor_type": self.actor_type,
+            "mcp_token_id": self.mcp_token_id,
         }
 
     @classmethod
@@ -92,6 +159,8 @@ class ActivityLog(Base):
         metadata: Optional[Dict[str, Any]] = None,
         ip_address: Optional[str] = None,
         user_agent: Optional[str] = None,
+        actor_type: Optional[str] = None,
+        mcp_token_id: Optional[int] = None,
     ) -> "ActivityLog":
         """
         Factory method to create a new activity log entry
@@ -106,6 +175,8 @@ class ActivityLog(Base):
             metadata: Additional context data
             ip_address: Client IP address
             user_agent: Client user agent string
+            actor_type: None for a person, ActorType.MCP for an agent
+            mcp_token_id: The agent's token, with actor_type ActorType.MCP
 
         Returns:
             ActivityLog instance
@@ -120,6 +191,8 @@ class ActivityLog(Base):
             event_metadata=metadata or {},
             ip_address=ip_address,
             user_agent=user_agent,
+            actor_type=actor_type,
+            mcp_token_id=mcp_token_id,
             timestamp=get_utc_now(),
         )
 
@@ -267,6 +340,22 @@ class ActionType:
             cls.MAINTENANCE_STARTED,
             cls.MAINTENANCE_COMPLETED,
         ]
+
+
+class ActorType:
+    """Who performed an action, when it was not the person themselves."""
+
+    MCP = "mcp"
+
+
+class AgentMetadata:
+    """Keys of event_metadata under which an agent entry keeps a copy of the token's
+    name, prefix and the client's reported name. Every writer and reader of agent
+    entries goes through these, so a renamed key cannot leave some of them blind."""
+
+    TOKEN_NAME = "mcp_token_name"
+    TOKEN_PREFIX = "mcp_token_prefix"
+    CLIENT = "mcp_client"
 
 
 class LoginFailureReason:

@@ -13,3 +13,10 @@ test('a settings section shares the Settings crumb', () => {
     { label: 'Settings', path: null },
   ]);
 });
+
+test('the MCP page crumb carries the page name', () => {
+  expect(generateAdminBreadcrumbs('/admin/mcp')).toEqual([
+    { label: 'Admin', path: '/admin' },
+    { label: 'AI access (MCP)', path: null },
+  ]);
+});

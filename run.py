@@ -169,7 +169,10 @@ if __name__ == "__main__":
             host="127.0.0.1",
             port=8000,
             reload=True,
-            reload_dirs=["app"],
+            # Absolute, so it watches this checkout wherever run.py is started from
+            reload_dirs=[
+                os.path.join(os.path.dirname(os.path.abspath(__file__)), "app")
+            ],
             log_level=log_level,
             log_config=get_uvicorn_log_config(),
             access_log=True,  # Enable access logging to see HTTP requests

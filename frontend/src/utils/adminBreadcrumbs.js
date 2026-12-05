@@ -12,6 +12,7 @@ const ADMIN_ROUTE_LABELS = {
   '/admin/system-health': 'System Health',
   '/admin/backup': 'Backup Management',
   '/admin/tools': 'Maintenance',
+  '/admin/mcp': 'AI access (MCP)',
   '/admin/settings': 'Settings',
   '/admin/create-user': 'Create User',
   '/admin/analytics': 'Analytics',

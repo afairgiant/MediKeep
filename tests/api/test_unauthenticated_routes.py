@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.api.v1.endpoints import frontend_logs
 from app.api.v1.endpoints import system as system_endpoint
+from app.core.config import settings
 from app.main import app
 
 LOG_URL = "/api/v1/frontend-logs/log"
@@ -59,7 +60,13 @@ class TestRemovedAdminRoutes:
 
 
 class TestAdminRouterGuard:
-    def test_every_admin_route_rejects_a_signed_out_caller(self, client: TestClient):
+    def test_every_admin_route_rejects_a_signed_out_caller(
+        self, client: TestClient, monkeypatch
+    ):
+        # The MCP admin routes answer 404 before authentication while the MCP
+        # preview flag is off (tests/api/test_mcp_admin.py). Turn it on so they
+        # get the same signed-out check as every other admin route.
+        monkeypatch.setattr(settings, "FEATURE_MCP_ENABLED", True)
         admin_paths = {
             path: operations
             for path, operations in app.openapi()["paths"].items()

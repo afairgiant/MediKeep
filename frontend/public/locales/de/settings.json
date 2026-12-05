@@ -189,11 +189,13 @@
         "title": "Passwortänderung erforderlich"
       },
       "newPassword": "Neues Passwort",
-      "passwordHelp": "Mindestens 6 Zeichen, muss einen Buchstaben und eine Zahl enthalten."
+      "passwordHelp": "Mindestens 6 Zeichen, muss einen Buchstaben und eine Zahl enthalten.",
+      "revokeMcpTokens": "Auch MCP-Token widerrufen (KI-Agenten verlieren den Zugriff)"
     },
     "sessions": {
       "button": "Andere Geräte abmelden",
       "confirmBody": "Alle anderen Browser und Geräte, die bei Ihrem Konto angemeldet sind, werden abgemeldet, und gemerkte Browser fragen wieder nach einem Code. Hier bleiben Sie angemeldet.",
+      "confirmBodyMcp": "Ihre MCP-Token werden ebenfalls widerrufen, sodass KI-Agenten, die sie verwenden, keinen Zugriff mehr haben.",
       "confirmTitle": "Andere Geräte abmelden?",
       "description": "Überall außer in diesem Browser von MediKeep abmelden.",
       "title": "Andere Geräte"
@@ -278,6 +280,9 @@
     "releaseNotes": {
       "noChanges": "Keine Änderungen für diese Version aufgeführt",
       "whatsNewSubtitle": "Das hat sich seit Ihrem letzten Update geändert"
+    },
+    "tabs": {
+      "mcp": "KI-Zugriff (MCP)"
     }
   },
   "sponsor": {
@@ -312,6 +317,151 @@
       "unknownApp": "Unbekannte Anwendung",
       "unknownVersion": "Unbekannte Version",
       "updateAvailable": "(Update verfügbar: {{version}})"
+    }
+  },
+  "mcp": {
+    "preview": "Vorschau",
+    "insecure": "Diese Seite verwendet kein HTTPS. Token und Daten würden unverschlüsselt übertragen.",
+    "saveFailed": "Ihre Änderung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+    "categories": {
+      "patient": "Patientendaten",
+      "imaging_studies": "Bildgebende Untersuchungen",
+      "documents": "Dokumente",
+      "directory": "Ärzte und Apotheken"
+    },
+    "groups": {
+      "patient": "Patient",
+      "records": "Medizinische Daten",
+      "other": "Versicherung, Dokumente und Verzeichnis"
+    },
+    "levels": {
+      "none": "Kein",
+      "read": "Lesen",
+      "write": "Lesen und schreiben",
+      "delete": "Voll"
+    },
+    "status": {
+      "title": "Zugriff für KI-Agenten (MCP)",
+      "switchLabel": "KI-Agenten dürfen meine Daten nutzen",
+      "switchDescription": "Beim Ausschalten werden sofort alle Token gesperrt.",
+      "instanceOff": "KI-Zugriff (MCP) ist auf diesem Server deaktiviert. Ein Administrator kann ihn aktivieren.",
+      "notAllowed": "Ein Administrator hat den KI-Zugriff (MCP) für Ihr Konto nicht freigegeben."
+    },
+    "notice": {
+      "admin_disallowed": "Ein Administrator hat den KI-Zugriff (MCP) für Ihr Konto am {{date}} deaktiviert. Ihre MCP-Token wurden widerrufen.",
+      "admin_revoked": "Ein Administrator hat am {{date}} eines oder mehrere Ihrer MCP-Token widerrufen.",
+      "feature_disabled": "KI-Zugriff (MCP) wurde am {{date}} auf diesem Server deaktiviert; Ihre MCP-Token wurden widerrufen.",
+      "restore": "Dieser Server wurde am {{date}} aus einer Sicherung wiederhergestellt; Ihre MCP-Token wurden widerrufen."
+    },
+    "matrix": {
+      "title": "Worauf Agenten zugreifen dürfen",
+      "description": "Legen Sie den höchsten Zugriff fest, den eines Ihrer MCP-Token haben kann",
+      "setAll": "Alle setzen:",
+      "readOnly": "Nur lesen",
+      "notAvailable": "Noch nicht verfügbar",
+      "save": "Zugriff speichern",
+      "discard": "Änderungen verwerfen",
+      "warnTitle": "Einige Token funktionieren dann nicht mehr",
+      "warnBody": "Diese Token erreichen mehrere Patienten und brauchen Zugriff auf Patientendaten, um sie zu unterscheiden:",
+      "saveAnyway": "Trotzdem speichern"
+    },
+    "reauth": {
+      "title": "Bestätigen Sie Ihre Identität",
+      "accessDescription": "Mehr Zugriff für Agenten muss bestätigt werden.",
+      "recentSignIn": "Ihr Konto meldet sich ohne Passwort an; dafür ist eine Anmeldung aus den letzten 10 Minuten nötig.",
+      "signInAgain": "Erneut anmelden"
+    },
+    "tokens": {
+      "title": "Zugriffstoken",
+      "description": "Mit einem Token kann sich ein KI-Agent in Ihrem Namen verbinden. Geben Sie jedem KI-Agenten ein eigenes Token.",
+      "empty": "Sie haben keine aktiven Token.",
+      "create": "Token erstellen",
+      "needsInstance": "Token können erstellt werden, sobald MCP auf diesem Server aktiviert ist.",
+      "needsAllowed": "MCP-Token können erstellt werden, sobald ein Administrator den KI-Zugriff (MCP) für Sie freigibt.",
+      "needsEnabled": "Aktivieren Sie oben den Zugriff für KI-Agenten, um Token zu erstellen.",
+      "needsAccess": "Legen Sie zuerst fest, worauf Agenten zugreifen dürfen.",
+      "accessSame": "Wie Ihre Einstellungen",
+      "accessNothing": "Nichts: Ihre Einstellungen blockieren es",
+      "unknownPatient": "Unbekannter Patient",
+      "expires": "Läuft ab am {{date}}",
+      "neverUsed": "Nie verwendet",
+      "lastUsed": "Zuletzt verwendet am {{date}}",
+      "lastUsedBy": "Zuletzt verwendet am {{date}} von {{client}}",
+      "revoke": "Widerrufen",
+      "revokeNamed": "{{name}} widerrufen",
+      "revokeTitle": "Token widerrufen?",
+      "revokeBody": "Apps mit \"{{name}}\" verlieren sofort den Zugriff.",
+      "expired": "Abgelaufen am {{date}}",
+      "details": "Details",
+      "detailsNamed": "Details zu {{name}}",
+      "accessRestricted": "Eingeschränkt: {{count}} von {{total}} Arten",
+      "patientCount": "{{count}} Patient(en)",
+      "patientCount_one": "{{count}} Patient",
+      "patientCount_other": "{{count}} Patienten"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "Übersicht",
+        "access": "Zugriff"
+      },
+      "fields": {
+        "token": "Token",
+        "created": "Erstellt",
+        "expires": "Läuft ab",
+        "lastUsed": "Zuletzt verwendet",
+        "client": "Client",
+        "patients": "Patienten"
+      },
+      "clientNote": "Von der App selbst gemeldet, daher nicht überprüft.",
+      "intro": {
+        "restricted": "Dieses Token wurde beim Erstellen eingeschränkt. Es erreicht nur die unten aufgeführten Datenarten.",
+        "nothing": "Ihre aktuellen Zugriffseinstellungen blockieren alles, was diesem Token erteilt wurde. Es kann nichts lesen."
+      },
+      "noAccess": "Kein Zugriff",
+      "blocked": "Durch Ihre Zugriffseinstellungen blockiert",
+      "blockedNote": "Diesem Token erteilt, aber Ihre Zugriffseinstellungen sind jetzt niedriger. Wenn Sie sie wieder erhöhen, wird es wiederhergestellt, höchstens bis zu dem, was dem Token erteilt wurde."
+    },
+    "wizard": {
+      "title": "Zugriffstoken erstellen",
+      "steps": {
+        "name": "Name",
+        "patients": "Patienten",
+        "access": "Zugriff",
+        "confirm": "Bestätigen",
+        "token": "Token"
+      },
+      "name": "Name des Tokens",
+      "nameHelp": "Für Ihre Übersicht, z. B. \"Assistent auf meinem Laptop\"",
+      "days": "Gültigkeit (Tage)",
+      "daysHelp": "Höchstens {{max}} Tage",
+      "patients": "Patienten",
+      "patientsHelp": "Nur Ihre eigenen Patienten",
+      "noPatients": "Sie haben keine eigenen Patienten, für die Sie Zugriff geben können.",
+      "patientRequired": "Erforderlich bei mehreren Patienten",
+      "accessIntro": "Standardmäßig erhält ein Token die aktuellen Zugriffseinstellungen. Wählen Sie \"Dieses Token einschränken\", um dies zu ändern.",
+      "restrict": "Dieses Token einschränken",
+      "summary": "Token \"{{name}}\". Patienten: {{names}}. Gültigkeit in Tagen: {{days}}.",
+      "next": "Weiter",
+      "back": "Zurück",
+      "create": "Token erstellen",
+      "noAccess": "Legen Sie zuerst unter \"Worauf Agenten zugreifen dürfen\" den Zugriff fest.",
+      "created": "Das Zugriffstoken wurde erstellt.",
+      "secretOnce": "Kopieren Sie das Token jetzt. Es wird nicht noch einmal angezeigt.",
+      "done": "Fertig"
+    },
+    "errors": {
+      "mcp_instance_off": "KI-Zugriff (MCP) ist auf diesem Server deaktiviert.",
+      "mcp_not_allowed": "Ein Administrator hat den KI-Zugriff (MCP) für Ihr Konto nicht freigegeben.",
+      "mcp_off": "Aktivieren Sie den Zugriff für KI-Agenten, bevor Sie ein Token erstellen.",
+      "invalid_scopes": "Diese Zugriffsstufe ist nicht verfügbar.",
+      "no_access": "Ein Token braucht Zugriff auf mindestens eine Datenart.",
+      "scopes_exceed_access": "Ein Token kann nicht mehr Zugriff haben, als Ihre Einstellungen erlauben.",
+      "patient_not_found": "Ein oder mehrere Patienten wurden nicht gefunden.",
+      "patient_read_required": "Um mehrere Patienten zu wählen, geben Sie Agenten zuerst Lesezugriff auf Patientendaten.",
+      "token_limit": "Sie haben zu viele aktive Token. Widerrufen Sie ein nicht mehr benötigtes.",
+      "invalid_expiry": "Wählen Sie eine kürzere Gültigkeit für das Token.",
+      "invalid_token_name": "Geben Sie einen Namen ohne Steuerzeichen ein.",
+      "no_patients": "Wählen Sie mindestens einen Patienten."
     }
   }
 }

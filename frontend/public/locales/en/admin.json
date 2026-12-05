@@ -63,6 +63,8 @@
       "uploaded": "Uploaded",
       "viewed": "Viewed"
     },
+    "actorFilter": "Who acted",
+    "actorMcp": "AI agents only (MCP)",
     "dateRange": "Date range",
     "entityTypeFilter": "Entity Type",
     "errorLoading": "Error loading audit log",
@@ -75,10 +77,16 @@
       "wrong_password": "Wrong password"
     },
     "filterByAction": "Filter by action",
+    "filterByActor": "Filter by who acted",
     "filterByDateRange": "Filter by date range",
     "filterByEntityType": "Filter by entity type",
     "filterByUser": "Filter by user",
     "loading": "Loading audit log...",
+    "lockoutEnded": {
+      "admin": "Sign-in lockout cleared by an administrator: {{username}}",
+      "expired": "Sign-in lockout ended automatically: {{username}}",
+      "restart": "Sign-in lockout ended by a server restart: {{username}}"
+    },
     "noLogs": "No activity logs found",
     "pageInfo": "page {{page}} of {{totalPages}}",
     "searchAriaLabel": "Search activity log",
@@ -456,6 +464,94 @@
     "subtitle": "Real-time system status and performance metrics",
     "title": "System Health Monitor"
   },
+  "mcp": {
+    "instance": {
+      "description": "When off, every MCP request is refused. Tokens and user settings are kept, and work again when it is turned back on.",
+      "label": "Allow AI access (MCP) on this instance",
+      "turnedOff": "MCP turned off for this instance",
+      "turnedOn": "MCP turned on for this instance"
+    },
+    "loadFailed": "Could not load the AI access (MCP) settings",
+    "preview": "Preview",
+    "subtitle": "Access to medical records for AI agents, through the Model Context Protocol",
+    "title": "AI access (MCP)",
+    "tokenLifetime": {
+      "label": "Longest token lifetime (days)",
+      "description": "From 1 to {{limit}} days. This also applies to existing tokens, so lowering it can expire some at once. An expired token cannot be restored.",
+      "save": "Save lifetime",
+      "saved": "Longest token lifetime saved."
+    },
+    "users": {
+      "title": "Users",
+      "search": "Search by name, username or email",
+      "statusFilter": {
+        "label": "Filter by status",
+        "all": "Any status",
+        "allowed": "Allowed",
+        "not_allowed": "Not allowed",
+        "with_tokens": "With active tokens"
+      },
+      "badge": {
+        "notAllowed": "Not allowed",
+        "off": "Allowed, off",
+        "on_one": "On, {{count}} token",
+        "on_other": "On, {{count}} tokens",
+        "offWithTokens_one": "Allowed, off, {{count}} token",
+        "offWithTokens_other": "Allowed, off, {{count}} tokens"
+      },
+      "selectPage": "Select all on this page",
+      "selectUser": "Select {{username}}",
+      "allUsersMenu": "All users",
+      "actions": {
+        "allow": "Allow",
+        "disallow": "Disallow",
+        "revoke": "Revoke tokens"
+      },
+      "allActions": {
+        "allow": "Allow all users",
+        "disallow": "Disallow all users",
+        "revoke": "Revoke all tokens"
+      },
+      "confirm": {
+        "allowAll": "Every user who exists now will be able to turn on AI access, including users your search or filter does not show. Users added later start as not allowed.",
+        "disallowAll": "This applies to every user, including those your search or filter does not show. Their tokens are revoked and AI access is switched off. Users get a notification if they have that event turned on.",
+        "revokeAll": "This revokes every token of every user, including those your search or filter does not show. Their agents lose access at once. Users get a notification if they have that event turned on.",
+        "disallow_one": "Disallow {{count}} user? Their tokens are revoked and AI access is switched off for them. They get a notification if they have that event turned on.",
+        "disallow_other": "Disallow {{count}} users? Their tokens are revoked and AI access is switched off for them. They get a notification if they have that event turned on.",
+        "revoke_one": "Revoke every token of {{count}} user? Their agents lose access at once. They get a notification if they have that event turned on.",
+        "revoke_other": "Revoke every token of {{count}} users? Their agents lose access at once. They get a notification if they have that event turned on."
+      },
+      "empty": "No users match.",
+      "loadFailed": "Could not load the users.",
+      "selected_one": "{{count}} selected",
+      "selected_other": "{{count}} selected"
+    },
+    "userSection": {
+      "allowedLabel": "Allowed to use MCP",
+      "changedBy": "Last changed by {{admin}} on {{date}}",
+      "changedOn": "Last changed on {{date}}",
+      "disallowTitle": "Disallow AI access?",
+      "disallowBody": "{{username}}'s tokens are revoked and AI access is switched off. Their access settings are kept. They get a notification if they have that event turned on.",
+      "userSwitch": "Switched on by the user",
+      "on": "Yes",
+      "off": "No",
+      "tokens": "Active tokens",
+      "noTokens": "None",
+      "revoke": "Revoke",
+      "revokeNamed": "Revoke {{name}}",
+      "created": "Created",
+      "expires": "Expires",
+      "lastUsed": "Last used",
+      "neverUsed": "Never",
+      "client": "Client",
+      "clientUnknown": "Not reported",
+      "revokeTitle": "Revoke token?",
+      "revokeBody": "The agent using \"{{name}}\" loses access at once. {{username}} gets a notification if they have that event turned on.",
+      "revokeAllBody": "Every agent using {{username}}'s tokens loses access at once. They get a notification if they have that event turned on.",
+      "loadFailed": "Could not load this user's AI access.",
+      "auditLink": "View agent activity in the Audit Log"
+    }
+  },
   "medicalSpecialty": {
     "description": "Description",
     "name": "Name"
@@ -663,6 +759,7 @@
     "items": {
       "analytics": "Analytics",
       "maintenance": "Maintenance",
+      "mcp": "AI access (MCP)",
       "trash": "Trash"
     },
     "sections": {
@@ -748,7 +845,6 @@
     "trashPurged": "Trash purged"
   },
   "users": {
-    "actionsFor": "Actions for {{username}}",
     "activate": "Activate",
     "authFilter": {
       "all": "All Auth Methods",
@@ -759,25 +855,34 @@
     "changeRole": "Change Role",
     "clear": "Clear",
     "clearLockout": "Clear sign-in lockout",
+    "dangerZone": "Danger zone",
     "deactivate": "Deactivate",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Cannot delete the last administrator.",
       "cannotDeleteSelf": "You cannot delete your own account.",
       "title": "Delete User",
       "typeUsername": "Type \"{{username}}\" to confirm",
       "warning": "This action cannot be undone. All data associated with this user will be permanently deleted."
     },
     "deleteUser": "Delete User",
-    "justNow": "Just now",
+    "detailsDialog": {
+      "loadFailed": "Could not load this user. They may have been deleted.",
+      "title": "User"
+    },
+    "lockout": {
+      "label": "Sign-in lockout",
+      "none": "Not locked out"
+    },
     "loginHistory": "Login History",
     "loginHistoryModal": {
       "dateTime": "Date & Time",
       "device": "Device",
       "ipAddress": "IP Address",
+      "loadFailed": "Could not load the login history.",
       "noHistory": "No login history found",
-      "notAvailable": "N/A",
-      "title": "Login History: {{username}}"
+      "notAvailable": "N/A"
     },
+    "manage": "Manage",
+    "manageUser": "Manage {{username}}",
     "never": "Never",
     "noUsersFound": "No users found",
     "noUsersInSystem": "No users in the system.",
@@ -793,7 +898,6 @@
       "passwordsDoNotMatch": "Passwords do not match",
       "resetFailed": "Failed to reset password. Please try again.",
       "resetSuccess": "Password reset successfully for {{username}}!",
-      "resettingFor": "Reset password for <strong>{{username}}</strong>",
       "ssoWarning": "This user authenticates via SSO ({{provider}}). Setting a local password will allow hybrid authentication.",
       "title": "Reset Password for {{username}}",
       "userInfo": "User: {{username}} (ID: {{userId}})"
@@ -802,43 +906,49 @@
     "resetTwoFactorModal": {
       "body": "Turn off two-factor authentication for {{username}}? Their authenticator and backup codes stop working, and they are signed out everywhere.",
       "hint": "Their password does not change. They can sign in with it and turn two-factor on again in Settings.",
-      "title": "Reset Two-Factor Authentication"
+      "title": "Reset Two-Factor Authentication",
+      "revokeMcp": "Also revoke their AI access (MCP) tokens"
     },
     "roleFilter": {
       "all": "All Roles"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Cannot remove the last administrator role.",
-      "changingRole": "Changing role for <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "You cannot remove your own admin role.",
       "grantAdmin": "This will grant full administrator privileges.",
       "revokeAdmin": "This will revoke administrator privileges.",
       "title": "Change User Role"
     },
     "searchPlaceholder": "Search users...",
+    "securityLoadFailed": "Could not load two-factor and lockout status.",
+    "signInMethod": "Sign-in method",
     "statusFilter": {
       "all": "All Statuses"
     },
     "tableHeaders": {
       "auth": "Auth",
-      "lastLogin": "Last Login",
-      "twoFactor": "Two-Factor"
+      "lastLogin": "Last Login"
+    },
+    "tabs": {
+      "general": "General",
+      "security": "Security"
     },
     "toggleActiveModal": {
       "activateConfirm": "Activate \"{{username}}\"? They will be able to log in again.",
       "activateTitle": "Activate User",
-      "cannotDeactivateLastAdmin": "Cannot deactivate the last administrator.",
       "cannotDeactivateSelf": "You cannot deactivate your own account.",
       "deactivateConfirm": "Deactivate \"{{username}}\"? They will not be able to log in until reactivated.",
       "deactivateTitle": "Deactivate User"
     },
     "twoFactor": {
       "codesLeft": "Backup codes left: {{count}}",
+      "label": "Two-Factor Authentication",
       "locked": "Locked out",
       "off": "Off",
       "on": "On"
     },
     "userCount": "{{count}} users",
     "userCount_one": "{{count}} user",
-    "userCount_other": "{{count}} users"
+    "userCount_other": "{{count}} users",
+    "mcpTokensRevoked": "Their AI access (MCP) tokens will be revoked."
   }
 }

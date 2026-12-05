@@ -7,6 +7,7 @@ from app.core.utils.security import get_password_hash, verify_password
 from app.crud.base import CRUDBase
 from app.models.models import User
 from app.schemas.user import UserCreate, UserUpdate
+from app.mcp.revocation import RevokeReason, revoke_all_for_user
 
 
 class CRUDUser(CRUDBase[User, UserCreate, UserUpdate]):
@@ -257,16 +258,17 @@ class CRUDUser(CRUDBase[User, UserCreate, UserUpdate]):
         db_obj: User,
         obj_in: Union[UserUpdate, Dict[str, Any]],
     ) -> User:
-        """Update a user. Deactivating the account ends its sessions.
+        """Update a user. Deactivating the account ends its sessions and MCP tokens.
 
         session_version is server-owned and ignored if present in obj_in.
         """
         changes = self._normalize_input(obj_in, exclude_unset=True)
         # Admin forms echo every column back; a stale value would revive ended sessions
         changes.pop("session_version", None)
-        # So reactivating the account does not revive its old sessions
+        # So reactivating the account does not revive its old sessions or MCP tokens
         if changes.get("is_active") is False and db_obj.is_active:
             self.end_sessions(db_obj)
+            revoke_all_for_user(db, db_obj.id, RevokeReason.USER_DEACTIVATED)
         return super().update(db, db_obj=db_obj, obj_in=changes)
 
     def is_username_taken(

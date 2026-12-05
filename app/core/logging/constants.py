@@ -211,3 +211,11 @@ class LogFields:
     FIELD = "field"
     VALUE = "value"
     COUNT = "count"
+
+    # MCP fields. Their own names, so listing them in the file formatter does not
+    # also start writing every other caller's `reason`, which is free text
+    MCP_TOKEN_ID = "mcp_token_id"
+    MCP_TOOL = "mcp_tool"
+    MCP_RECORD_KIND = "mcp_record_kind"
+    MCP_DENIAL_REASON = "mcp_denial_reason"
+    MCP_ERROR_REFERENCE = "mcp_error_reference"

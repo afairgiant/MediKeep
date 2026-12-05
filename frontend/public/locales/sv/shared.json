@@ -374,5 +374,10 @@
     "unnamedField": "Ett fält",
     "popupTitle": "Det går inte att spara",
     "ok": "OK"
+  },
+  "agent": {
+    "viaMcp": "via MCP: {{token}}",
+    "viaMcpClient": "via MCP: {{token}} ({{client}})",
+    "viaMcpUnknown": "via MCP"
   }
 }

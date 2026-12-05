@@ -189,11 +189,13 @@
         "title": "Cambio Password Richiesto"
       },
       "newPassword": "Nuova Password",
-      "passwordHelp": "Almeno 6 caratteri, deve includere una lettera e un numero."
+      "passwordHelp": "Almeno 6 caratteri, deve includere una lettera e un numero.",
+      "revokeMcpTokens": "Revoca anche i token MCP (gli agenti IA perdono l'accesso)"
     },
     "sessions": {
       "button": "Disconnetti gli altri dispositivi",
       "confirmBody": "Tutti gli altri browser e dispositivi connessi al tuo account verranno disconnessi, e i browser memorizzati chiederanno di nuovo un codice. Qui rimarrai connesso.",
+      "confirmBodyMcp": "Anche i tuoi token MCP vengono revocati, quindi gli agenti IA che li usano perdono l'accesso.",
       "confirmTitle": "Disconnettere gli altri dispositivi?",
       "description": "Esci da MediKeep ovunque tranne che in questo browser.",
       "title": "Altri dispositivi"
@@ -278,6 +280,9 @@
     "releaseNotes": {
       "noChanges": "Nessuna modifica elencata per questa versione",
       "whatsNewSubtitle": "Ecco cosa è cambiato dall'ultimo aggiornamento"
+    },
+    "tabs": {
+      "mcp": "Accesso IA (MCP)"
     }
   },
   "sponsor": {
@@ -312,6 +317,151 @@
       "unknownApp": "Applicazione Sconosciuta",
       "unknownVersion": "Versione Sconosciuta",
       "updateAvailable": "(aggiornamento disponibile: {{version}})"
+    }
+  },
+  "mcp": {
+    "preview": "Anteprima",
+    "insecure": "Questa pagina non usa HTTPS. Token e dati viaggerebbero senza crittografia.",
+    "saveFailed": "Impossibile salvare la modifica. Riprova.",
+    "categories": {
+      "patient": "Dati del paziente",
+      "imaging_studies": "Esami di imaging",
+      "documents": "Documenti",
+      "directory": "Medici e farmacie"
+    },
+    "groups": {
+      "patient": "Paziente",
+      "records": "Dati clinici",
+      "other": "Assicurazione, documenti ed elenco"
+    },
+    "levels": {
+      "none": "Nessuno",
+      "read": "Lettura",
+      "write": "Lettura e scrittura",
+      "delete": "Completo"
+    },
+    "status": {
+      "title": "Accesso degli agenti IA (MCP)",
+      "switchLabel": "Consenti agli agenti IA di usare i miei dati",
+      "switchDescription": "Disattivandolo si bloccano subito tutti i token.",
+      "instanceOff": "L'accesso IA (MCP) è disattivato su questo server. Un amministratore può attivarlo.",
+      "notAllowed": "Un amministratore non ha consentito l'accesso IA (MCP) per il tuo account."
+    },
+    "notice": {
+      "admin_disallowed": "Un amministratore ha disattivato l'accesso IA (MCP) per il tuo account il {{date}}. I tuoi token MCP sono stati revocati.",
+      "admin_revoked": "Un amministratore ha revocato uno o più dei tuoi token MCP il {{date}}.",
+      "feature_disabled": "L'accesso IA (MCP) è stato disattivato su questo server il {{date}}: i tuoi token MCP sono stati revocati.",
+      "restore": "Questo server è stato ripristinato da un backup il {{date}}: i tuoi token MCP sono stati revocati."
+    },
+    "matrix": {
+      "title": "A cosa possono accedere gli agenti",
+      "description": "Imposta l'accesso massimo di qualsiasi tuo token MCP",
+      "setAll": "Imposta tutto:",
+      "readOnly": "Sola lettura",
+      "notAvailable": "Non ancora disponibile",
+      "save": "Salva accessi",
+      "discard": "Annulla modifiche",
+      "warnTitle": "Alcuni token smetteranno di funzionare",
+      "warnBody": "Questi token riguardano più pazienti e devono accedere ai loro dati per distinguerli:",
+      "saveAnyway": "Salva comunque"
+    },
+    "reauth": {
+      "title": "Conferma la tua identità",
+      "accessDescription": "Concedere più accesso agli agenti richiede conferma.",
+      "recentSignIn": "Il tuo account accede senza password, quindi serve un accesso degli ultimi 10 minuti.",
+      "signInAgain": "Accedi di nuovo"
+    },
+    "tokens": {
+      "title": "Token di accesso",
+      "description": "Un token permette a un agente IA di collegarsi a tuo nome. Dai a ogni agente IA il suo token.",
+      "empty": "Non hai token attivi.",
+      "create": "Crea token",
+      "needsInstance": "I token si possono creare quando MCP è attivo su questo server.",
+      "needsAllowed": "I token MCP si possono creare quando un amministratore ti consente l'accesso IA (MCP).",
+      "needsEnabled": "Attiva sopra l'accesso degli agenti IA per creare token.",
+      "needsAccess": "Scegli prima a cosa possono accedere gli agenti.",
+      "accessSame": "Uguale ai tuoi accessi",
+      "accessNothing": "Niente: le tue impostazioni lo bloccano",
+      "unknownPatient": "Paziente sconosciuto",
+      "expires": "Scade il {{date}}",
+      "neverUsed": "Mai usato",
+      "lastUsed": "Ultimo utilizzo {{date}}",
+      "lastUsedBy": "Ultimo utilizzo {{date}} da {{client}}",
+      "revoke": "Revoca",
+      "revokeNamed": "Revoca {{name}}",
+      "revokeTitle": "Revocare il token?",
+      "revokeBody": "Le app che usano \"{{name}}\" perdono subito l'accesso.",
+      "expired": "Scaduto il {{date}}",
+      "details": "Dettagli",
+      "detailsNamed": "Dettagli di {{name}}",
+      "accessRestricted": "Limitato: {{count}} tipi su {{total}}",
+      "patientCount": "{{count}} paziente/i",
+      "patientCount_one": "{{count}} paziente",
+      "patientCount_other": "{{count}} pazienti"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "Panoramica",
+        "access": "Accesso"
+      },
+      "fields": {
+        "token": "Token",
+        "created": "Creato",
+        "expires": "Scade",
+        "lastUsed": "Ultimo utilizzo",
+        "client": "Client",
+        "patients": "Pazienti"
+      },
+      "clientNote": "Indicato dall'app stessa, quindi non verificato.",
+      "intro": {
+        "restricted": "Questo token è stato limitato alla creazione. Raggiunge solo i tipi di dati elencati sotto.",
+        "nothing": "Le tue impostazioni di accesso attuali bloccano tutto ciò che è stato concesso a questo token, quindi non può leggere nulla."
+      },
+      "noAccess": "Nessun accesso",
+      "blocked": "Bloccato dalle tue impostazioni di accesso",
+      "blockedNote": "Concesso a questo token, ma le tue impostazioni di accesso ora sono più basse. Rialzarle lo ripristina, fino a ciò che era stato concesso al token."
+    },
+    "wizard": {
+      "title": "Crea token di accesso",
+      "steps": {
+        "name": "Nome",
+        "patients": "Pazienti",
+        "access": "Accesso",
+        "confirm": "Conferma",
+        "token": "Token"
+      },
+      "name": "Nome del token",
+      "nameHelp": "Per riconoscerlo, es. \"Assistente sul mio portatile\"",
+      "days": "Scade dopo (giorni)",
+      "daysHelp": "Al massimo {{max}} giorni",
+      "patients": "Pazienti",
+      "patientsHelp": "Solo i tuoi pazienti",
+      "noPatients": "Non hai pazienti tuoi a cui dare accesso.",
+      "patientRequired": "Necessario con più pazienti",
+      "accessIntro": "Per impostazione predefinita, un token riceve le impostazioni di accesso attuali. Seleziona \"Limita questo token\" per cambiare.",
+      "restrict": "Limita questo token",
+      "summary": "Token \"{{name}}\". Pazienti: {{names}}. Giorni di validità: {{days}}.",
+      "next": "Avanti",
+      "back": "Indietro",
+      "create": "Crea token",
+      "noAccess": "Scegli prima l'accesso in \"A cosa possono accedere gli agenti\".",
+      "created": "Il token di accesso è stato creato.",
+      "secretOnce": "Copia il token ora. Non verrà mostrato di nuovo.",
+      "done": "Fine"
+    },
+    "errors": {
+      "mcp_instance_off": "L'accesso IA (MCP) è disattivato su questo server.",
+      "mcp_not_allowed": "Un amministratore non ha consentito l'accesso IA (MCP) per il tuo account.",
+      "mcp_off": "Attiva l'accesso degli agenti IA prima di creare un token.",
+      "invalid_scopes": "Quel livello di accesso non è disponibile.",
+      "no_access": "Un token deve avere accesso ad almeno un tipo di dato.",
+      "scopes_exceed_access": "Un token non può avere più accesso di quanto consentono le tue impostazioni.",
+      "patient_not_found": "Uno o più pazienti non sono stati trovati.",
+      "patient_read_required": "Per scegliere più pazienti, concedi prima agli agenti la lettura dei dati del paziente.",
+      "token_limit": "Hai troppi token attivi. Revocane uno che non usi.",
+      "invalid_expiry": "Scegli una durata più breve per il token.",
+      "invalid_token_name": "Inserisci un nome senza caratteri di controllo.",
+      "no_patients": "Scegli almeno un paziente."
     }
   }
 }

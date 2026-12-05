@@ -13,6 +13,7 @@
     "Administration",
     "Administrator",
     "Allergen",
+    "Client",
     "Code",
     "Dashboard",
     "Details",
@@ -56,6 +57,8 @@
     "mmHg",
     "{{name}} - Details",
     "Link",
+    "Patient",
+    "Token",
     "Pause"
   ],
   "el": [
@@ -102,6 +105,7 @@
     "lbs",
     "mmHg",
     "{{count}} Error",
+    "Token",
     "{{fps}} fps"
   ],
   "fr": [
@@ -114,6 +118,7 @@
     "Administration",
     "Allergies",
     "Cause",
+    "Client",
     "Code",
     "Complications",
     "Condition",
@@ -175,6 +180,7 @@
     "Total",
     "Type",
     "Urgent",
+    "via MCP",
     "Vision",
     "cm",
     "condition",
@@ -191,18 +197,21 @@
     "{{count}} doses",
     "{{count}} patient",
     "{{count}} patients",
+    "{{count}} patient(s)",
     "{{count}} test",
     "{{count}} tests",
     "{{count}} total",
     "{{count}} vaccinations",
     "{{minutes}} minutes",
     "{{size}} total",
-    "📝 Notes"
+    "📝 Notes",
+    "Patient"
   ],
   "it": [
     "1 dose",
     "Account",
     "Borderline",
+    "Client",
     "Dose {{number}}",
     "Dose {{n}}",
     "Email",
@@ -227,6 +236,7 @@
     "{{count}} record",
     "{{count}} test",
     "Link",
+    "Token",
     "{{fps}} fps"
   ],
   "nl": [
@@ -234,6 +244,7 @@
     "Admin Dashboard",
     "Body Mass Index",
     "Brace",
+    "Client",
     "Code",
     "Contact",
     "Context",
@@ -273,6 +284,9 @@
     "Type",
     "Updates",
     "Uptime",
+    "via MCP",
+    "via MCP: {{token}}",
+    "via MCP: {{token}} ({{client}})",
     "Website",
     "cm",
     "episode",
@@ -286,6 +300,8 @@
     "{{name}} - Details",
     "Checklist",
     "Link",
+    "Preview",
+    "Token",
     "Series",
     "{{fps}} fps"
   ],
@@ -306,7 +322,8 @@
     "kg",
     "lbs",
     "mmHg",
-    "Link"
+    "Link",
+    "Token"
   ],
   "pt": [
     "1 dose",
@@ -334,6 +351,9 @@
     "Sublingual",
     "Tags",
     "Total",
+    "via MCP",
+    "via MCP: {{token}}",
+    "via MCP: {{token}} ({{client}})",
     "Website",
     "cm",
     "kg",
@@ -344,6 +364,7 @@
     "{{count}} doses",
     "{{count}} total",
     "Link",
+    "Token",
     "{{fps}} fps"
   ],
   "ru": [
@@ -401,8 +422,14 @@
     "lbs",
     "mmHg",
     "patient",
+    "via MCP",
+    "via MCP: {{token}}",
+    "via MCP: {{token}} ({{client}})",
     "{{count}} patient",
-    "{{count}} test"
+    "{{count}} test",
+    "Full",
+    "Patient",
+    "Token"
   ],
   "th": [
     "GitHub ID:",

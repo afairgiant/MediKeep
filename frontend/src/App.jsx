@@ -56,7 +56,7 @@ import ProtectedRoute, {
 // Pages
 import Login from './pages/auth/Login';
 import UserCreation from './pages/auth/UserCreation';
-import SSOCallback from './components/auth/SSOCallback';
+import SSOCallbackRoute from './components/auth/SSOCallbackRoute';
 import ForceChangePassword from './pages/auth/ForceChangePassword';
 import Dashboard from './pages/Dashboard';
 import ExportPage from './pages/ExportPage';
@@ -91,6 +91,7 @@ import AdminUserCreate from './pages/admin/AdminUserCreate';
 import SystemHealth from './pages/admin/SystemHealth';
 import BackupManagement from './pages/admin/BackupManagement';
 import AdminSettingsPage from './pages/admin/settings/AdminSettingsPage';
+import McpAdmin from './pages/admin/McpAdmin';
 import AuditLog from './pages/admin/AuditLog';
 import TrashManagement from './pages/admin/TrashManagement';
 import DataModels from './pages/admin/DataModels';
@@ -444,11 +445,7 @@ function App() {
                           />
                           <Route
                             path="/auth/sso/callback"
-                            element={
-                              <PublicRoute>
-                                <SSOCallback />
-                              </PublicRoute>
-                            }
+                            element={<SSOCallbackRoute />}
                           />
                           {/* Forced password change — requires authentication but not full access */}
                           <Route
@@ -683,6 +680,14 @@ function App() {
                             element={
                               <AdminRoute>
                                 <ToolsMaintenance />
+                              </AdminRoute>
+                            }
+                          />
+                          <Route
+                            path="/admin/mcp"
+                            element={
+                              <AdminRoute>
+                                <McpAdmin />
                               </AdminRoute>
                             }
                           />

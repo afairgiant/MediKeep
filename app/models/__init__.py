@@ -56,6 +56,11 @@ from .injuries import (
     Injury,
     InjuryType,
 )
+from .mcp import (
+    McpToken,
+    McpTokenPatient,
+    McpUserAccess,
+)
 from .mfa import (
     TrustedDevice,
     UserBackupCode,
@@ -115,6 +120,9 @@ __all__ = [
     "UserTotp",
     "UserBackupCode",
     "TrustedDevice",
+    "McpUserAccess",
+    "McpToken",
+    "McpTokenPatient",
     "SystemSetting",
     "Patient",
     "PatientPhoto",

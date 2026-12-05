@@ -225,6 +225,18 @@
       "description": "Wanneer er op uw account is ingelogd vanaf een nieuw apparaat",
       "name": "Inloggen vanaf nieuw apparaat"
     },
+    "mcp_access_reset": {
+      "description": "Wanneer de server alle MCP-tokens intrekt: MCP is op de server uitgeschakeld of er is een back-up hersteld",
+      "name": "Alle MCP-tokens ingetrokken"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Wanneer een beheerder uw MCP-toegang uitschakelt of uw MCP-tokens intrekt",
+      "name": "AI-toegang ingetrokken (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "Wanneer er een MCP-token voor uw account wordt aangemaakt",
+      "name": "MCP-token aangemaakt"
+    },
     "medication_reminder_due": {
       "description": "Wanneer het tijd is om een geplande medicatie in te nemen",
       "name": "Medicatieherinnering"
@@ -457,6 +469,39 @@
       "formErrors": "Corrigeer de formulierfouten",
       "savedSuccess": "Meting succesvol {{action}}!",
       "saveFailed": "Meting {{action}} mislukt"
+    },
+    "mcp": {
+      "turnedOn": "Toegang voor AI-agents ingeschakeld.",
+      "turnedOff": "Toegang voor AI-agents uitgeschakeld.",
+      "accessSaved": "Toegang van agents opgeslagen.",
+      "tokenRevoked": "Token ingetrokken.",
+      "saveFailed": "De MCP-instellingen konden niet worden opgeslagen. Probeer opnieuw.",
+      "revokeFailed": "Het token kon niet worden ingetrokken. Probeer opnieuw."
+    },
+    "adminUsers": {
+      "loadFailed": "Gebruikers konden niet worden geladen. Probeer het opnieuw.",
+      "roleChanged": "De rol van {{username}} is gewijzigd.",
+      "roleChangeFailed": "De rol kon niet worden gewijzigd. Probeer het opnieuw.",
+      "passwordReset": "Het wachtwoord van {{username}} is opnieuw ingesteld.",
+      "passwordResetFailed": "Het wachtwoord kon niet opnieuw worden ingesteld. Probeer het opnieuw.",
+      "forceChangeFailed": "Het wachtwoord is opnieuw ingesteld, maar wijzigen bij de volgende aanmelding kon niet worden verplicht.",
+      "activated": "{{username}} is geactiveerd.",
+      "deactivated": "{{username}} is gedeactiveerd.",
+      "statusFailed": "De accountstatus kon niet worden bijgewerkt. Probeer het opnieuw.",
+      "deleted": "{{username}} is verwijderd.",
+      "deleteFailed": "De gebruiker kon niet worden verwijderd. Probeer het opnieuw."
+    },
+    "adminMcp": {
+      "failed": "Dat is niet gelukt. Probeer het opnieuw.",
+      "userAllowed": "{{username}} kan nu AI-toegang aanzetten.",
+      "userDisallowed": "{{username}} kan AI-toegang niet meer gebruiken.",
+      "tokenRevoked": "Token ingetrokken.",
+      "userTokensRevoked": "Alle tokens van {{username}} zijn ingetrokken.",
+      "bulk": {
+        "allow": "Toegestaan. Gebruikers: {{users}}.",
+        "disallow": "Niet toegestaan. Gebruikers: {{users}}. Ingetrokken tokens: {{tokens}}.",
+        "revoke": "Ingetrokken tokens: {{tokens}}."
+      }
     }
   },
   "validation": {

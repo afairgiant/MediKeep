@@ -103,7 +103,8 @@
   },
   "device": {
     "name": "{{os}} 上的 {{browser}}",
-    "unknown": "未知浏览器"
+    "unknown": "未知浏览器",
+    "mcpClient": "MCP 客户端"
   },
   "emergencyContacts": {
     "actions": {

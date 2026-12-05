@@ -198,6 +198,7 @@ class TestExportActivityLog:
             "Description",
             "IP Address",
             "User Agent",
+            "Via",
         ]
 
     def test_csv_has_data_rows(self, admin_client, sample_activities):
@@ -220,7 +221,7 @@ class TestExportActivityLog:
         response = admin_client.get("/api/v1/admin/activity-log/export?action=login")
         rows = list(csv.reader(io.StringIO(response.text)))
 
-        assert "Firefox/131.0" in rows[1][-1]
+        assert "Firefox/131.0" in rows[1][rows[0].index("User Agent")]
 
     def test_csv_cells_cannot_run_as_formulas(
         self, admin_client, db_session, test_admin_user
@@ -240,7 +241,8 @@ class TestExportActivityLog:
         response = admin_client.get("/api/v1/admin/activity-log/export")
         rows = list(csv.reader(io.StringIO(response.text)))
 
-        assert rows[1][5] == rows[1][-1] == f"'{formula}"
+        user_agent = rows[0].index("User Agent")
+        assert rows[1][5] == rows[1][user_agent] == f"'{formula}"
 
 
 class TestGetActivityLogFilters:

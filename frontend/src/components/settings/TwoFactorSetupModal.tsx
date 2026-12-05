@@ -4,6 +4,7 @@ import {
   Button,
   Code,
   CopyButton,
+  Flex,
   Group,
   PasswordInput,
   PinInput,
@@ -109,7 +110,7 @@ const TwoFactorSetupModal = ({
       opened={opened}
       onClose={close}
       title={t('security.twoFactor.setup.title')}
-      size="md"
+      size={setup ? '45rem' : 'md'}
     >
       <Stack gap="md">
         {error && <AuthErrorAlert message={error} warning={warning} />}
@@ -143,53 +144,72 @@ const TwoFactorSetupModal = ({
           <form onSubmit={handleConfirm}>
             <Stack gap="md">
               <Text size="sm">{t('security.twoFactor.setup.scanStep')}</Text>
-              <Group justify="center">
-                <div style={{ background: '#fff', padding: 12, lineHeight: 0 }}>
-                  <QRCodeSVG
-                    value={setup.otpauth_uri}
-                    size={184}
-                    title={t('security.twoFactor.setup.qrLabel')}
-                  />
-                </div>
-              </Group>
-              <div>
-                <Text size="sm" c="dimmed">
-                  {t('security.twoFactor.setup.manualKey')}
-                </Text>
-                <Group gap="xs" wrap="nowrap">
-                  <Code
-                    data-testid="totp-secret"
-                    style={{ wordBreak: 'break-all' }}
+              {/* Side by side where there is room: stacked, this step is
+                  taller than many windows and hides its buttons */}
+              <Flex
+                direction={{ base: 'column', sm: 'row' }}
+                align={{ base: 'stretch', sm: 'flex-start' }}
+                gap="md"
+              >
+                <Group justify="center">
+                  <div
+                    style={{ background: '#fff', padding: 12, lineHeight: 0 }}
                   >
-                    {groupKey(setup.secret)}
-                  </Code>
-                  <CopyButton value={setup.secret}>
-                    {({ copied, copy }) => (
-                      <Button size="compact-xs" variant="subtle" onClick={copy}>
-                        {copied
-                          ? t('security.twoFactor.backupCodes.copied')
-                          : t('security.twoFactor.backupCodes.copy')}
-                      </Button>
-                    )}
-                  </CopyButton>
+                    <QRCodeSVG
+                      value={setup.otpauth_uri}
+                      size={184}
+                      title={t('security.twoFactor.setup.qrLabel')}
+                    />
+                  </div>
                 </Group>
-              </div>
-              <Text size="sm" id="totp-confirm-prompt">
-                {t('security.twoFactor.setup.codeStep')}
-              </Text>
-              <Group justify="center">
-                <PinInput
-                  length={TOTP_LENGTH}
-                  type="number"
-                  oneTimeCode
-                  value={code}
-                  onChange={setCode}
-                  onComplete={confirm}
-                  disabled={submitting}
-                  aria-label={tAuth('login.twoFactor.codeLabel')}
-                  aria-describedby="totp-confirm-prompt"
-                />
-              </Group>
+                <Stack gap="md" style={{ flex: 1, minWidth: 0 }}>
+                  <div>
+                    <Text size="sm" c="dimmed">
+                      {t('security.twoFactor.setup.manualKey')}
+                    </Text>
+                    <Group gap="xs" wrap="nowrap">
+                      <Code
+                        data-testid="totp-secret"
+                        // Breaks between the groups, which are typed one at a time
+                        style={{ overflowWrap: 'anywhere' }}
+                      >
+                        {groupKey(setup.secret)}
+                      </Code>
+                      <CopyButton value={setup.secret}>
+                        {({ copied, copy }) => (
+                          <Button
+                            size="compact-xs"
+                            variant="subtle"
+                            onClick={copy}
+                            // The key wraps instead; a squeezed button is cut off
+                            style={{ flexShrink: 0 }}
+                          >
+                            {copied
+                              ? t('security.twoFactor.backupCodes.copied')
+                              : t('security.twoFactor.backupCodes.copy')}
+                          </Button>
+                        )}
+                      </CopyButton>
+                    </Group>
+                  </div>
+                  <Text size="sm" id="totp-confirm-prompt">
+                    {t('security.twoFactor.setup.codeStep')}
+                  </Text>
+                  <Group justify="center">
+                    <PinInput
+                      length={TOTP_LENGTH}
+                      type="number"
+                      oneTimeCode
+                      value={code}
+                      onChange={setCode}
+                      onComplete={confirm}
+                      disabled={submitting}
+                      aria-label={tAuth('login.twoFactor.codeLabel')}
+                      aria-describedby="totp-confirm-prompt"
+                    />
+                  </Group>
+                </Stack>
+              </Flex>
               <Group justify="flex-end">
                 <Button variant="default" onClick={close} disabled={submitting}>
                   {t('security.twoFactor.cancel')}

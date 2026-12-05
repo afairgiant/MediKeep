@@ -374,5 +374,10 @@
     "unnamedField": "Ένα πεδίο",
     "popupTitle": "Δεν είναι δυνατή η αποθήκευση",
     "ok": "OK"
+  },
+  "agent": {
+    "viaMcp": "μέσω MCP: {{token}}",
+    "viaMcpClient": "μέσω MCP: {{token}} ({{client}})",
+    "viaMcpUnknown": "μέσω MCP"
   }
 }

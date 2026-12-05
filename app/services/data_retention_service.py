@@ -1,24 +1,29 @@
 """
-Deletes activity log and notification history rows older than the admin-set retention.
+Deletes activity log and notification history rows older than the admin-set retention,
+and MCP tokens that ended (were revoked or expired) more than 90 days ago.
 """
 
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
 from app.crud.activity_log import activity_log
+from app.mcp.revocation import utcnow
 from app.models.activity_log import ActionType, ActivityLog, EntityType
 from app.models.base import get_utc_now
+from app.models.mcp import McpToken
 from app.models.notifications import NotificationHistory
 
 logger = get_logger(__name__, "app")
 
 BATCH_SIZE = 5000
+# Activity entries keep the token's name, so ended tokens need not outlive this
+MCP_TOKEN_RETENTION_DAYS = 90
 
 
 def purge_older_than(
@@ -43,8 +48,20 @@ def purge_older_than(
         deleted += result.rowcount
 
 
+def purge_ended_mcp_tokens(db: Session) -> int:
+    """Delete MCP tokens revoked or expired more than MCP_TOKEN_RETENTION_DAYS ago."""
+    cutoff = utcnow() - timedelta(days=MCP_TOKEN_RETENTION_DAYS)
+    deleted = db.execute(
+        delete(McpToken)
+        .where(or_(McpToken.revoked_at < cutoff, McpToken.expires_at < cutoff))
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    db.commit()
+    return deleted
+
+
 def run_data_retention(db: Session) -> dict[str, int]:
-    """Apply both retention settings; a setting of 0 skips its table.
+    """Apply both retention settings (0 skips that table) and purge ended MCP tokens.
 
     Returns rows deleted per table. Writes one activity entry when activity rows were removed.
     """
@@ -79,6 +96,8 @@ def run_data_retention(db: Session) -> dict[str, int]:
             now - timedelta(days=notification_days),
         )
 
+    mcp_tokens_deleted = purge_ended_mcp_tokens(db)
+
     logger.info(
         "Data retention run complete",
         extra={
@@ -86,9 +105,11 @@ def run_data_retention(db: Session) -> dict[str, int]:
             LogFields.EVENT: "data_retention_completed",
             "activity_logs_deleted": activity_deleted,
             "notification_history_deleted": notification_deleted,
+            "mcp_tokens_deleted": mcp_tokens_deleted,
         },
     )
     return {
         "activity_logs": activity_deleted,
         "notification_history": notification_deleted,
+        "mcp_tokens": mcp_tokens_deleted,
     }

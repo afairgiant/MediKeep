@@ -111,6 +111,8 @@ export const ResponsiveTable = memo(
     medicalContext = 'general',
     showSecondaryInfo = true,
     compactCards: _compactCards = false,
+    // Cards otherwise keep only the first few columns on small screens
+    allFieldsOnCards = false,
 
     // Data formatting
     formatters = {},
@@ -687,7 +689,10 @@ export const ResponsiveTable = memo(
         breakpoint,
         strategyContext
       );
-      const { displayFields, compactMode } = cardConfig;
+      const { compactMode } = cardConfig;
+      const displayFields = allFieldsOnCards
+        ? columns
+        : cardConfig.displayFields;
 
       return (
         <Stack gap={tableConfig.spacing}>
@@ -752,6 +757,8 @@ export const ResponsiveTable = memo(
                             fieldKey}
                         </Text>
                         <Text
+                          // A paragraph cannot hold controls such as a checkbox
+                          component={allFieldsOnCards ? 'div' : undefined}
                           size={compactMode ? 'sm' : 'md'}
                           fw={isImportant ? 600 : 400}
                           ta="right"
@@ -795,7 +802,8 @@ export const ResponsiveTable = memo(
       onRowClick,
       selectable,
       showSecondaryInfo,
-      columns.length,
+      allFieldsOnCards,
+      columns,
       hasActions,
       renderActionButtons,
       medicalContext,

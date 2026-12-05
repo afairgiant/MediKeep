@@ -225,6 +225,18 @@
       "description": "När ditt konto används från en ny enhet",
       "name": "Inloggning från ny enhet"
     },
+    "mcp_access_reset": {
+      "description": "När servern återkallar alla MCP-tokens: MCP stängdes av på servern eller en säkerhetskopia återställdes",
+      "name": "Alla MCP-tokens återkallade"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "När en administratör stänger av din MCP-åtkomst eller återkallar dina MCP-tokens",
+      "name": "AI-åtkomst återkallad (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "När en MCP-token skapas för ditt konto",
+      "name": "MCP-token skapad"
+    },
     "medication_reminder_due": {
       "description": "När det är dags att ta ett planerat läkemedel",
       "name": "Läkemedelspåminnelse"
@@ -457,6 +469,39 @@
       "formErrors": "Vänligen rätta till formulärfelen",
       "savedSuccess": "Vitalparametrar har {{action}}!",
       "saveFailed": "Kunde inte {{action}} vitalparametrar"
+    },
+    "mcp": {
+      "turnedOn": "Åtkomst för AI-agenter påslagen.",
+      "turnedOff": "Åtkomst för AI-agenter avstängd.",
+      "accessSaved": "Agentåtkomsten sparades.",
+      "tokenRevoked": "Token återkallad.",
+      "saveFailed": "Det gick inte att spara MCP-inställningarna. Försök igen.",
+      "revokeFailed": "Det gick inte att återkalla token. Försök igen."
+    },
+    "adminUsers": {
+      "loadFailed": "Det gick inte att läsa in användarna. Försök igen.",
+      "roleChanged": "Rollen för {{username}} har ändrats.",
+      "roleChangeFailed": "Det gick inte att ändra rollen. Försök igen.",
+      "passwordReset": "Lösenordet för {{username}} har återställts.",
+      "passwordResetFailed": "Det gick inte att återställa lösenordet. Försök igen.",
+      "forceChangeFailed": "Lösenordet återställdes, men det gick inte att kräva ett byte vid nästa inloggning.",
+      "activated": "{{username}} har aktiverats.",
+      "deactivated": "{{username}} har inaktiverats.",
+      "statusFailed": "Det gick inte att uppdatera kontots status. Försök igen.",
+      "deleted": "{{username}} har raderats.",
+      "deleteFailed": "Det gick inte att radera användaren. Försök igen."
+    },
+    "adminMcp": {
+      "failed": "Det gick inte. Försök igen.",
+      "userAllowed": "{{username}} kan nu slå på AI-åtkomst.",
+      "userDisallowed": "{{username}} kan inte längre använda AI-åtkomst.",
+      "tokenRevoked": "Token återkallad.",
+      "userTokensRevoked": "Alla tokens för {{username}} har återkallats.",
+      "bulk": {
+        "allow": "Tillåtet. Användare: {{users}}.",
+        "disallow": "Inte tillåtet. Användare: {{users}}. Återkallade tokens: {{tokens}}.",
+        "revoke": "Återkallade tokens: {{tokens}}."
+      }
     }
   },
   "validation": {

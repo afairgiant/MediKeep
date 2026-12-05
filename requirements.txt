@@ -30,6 +30,7 @@ Jinja2==3.1.6
 Mako==1.4.1
 markdown-it-py==4.2.0
 MarkupSafe==3.0.3
+mcp==2.3.0
 mdit-py-plugins==0.6.1
 mdurl==0.1.2
 multidict==6.9.1

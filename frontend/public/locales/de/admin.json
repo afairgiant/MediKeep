@@ -63,6 +63,8 @@
       "uploaded": "Hochgeladen",
       "viewed": "Angesehen"
     },
+    "actorFilter": "Ausgeführt von",
+    "actorMcp": "Nur KI-Agenten (MCP)",
     "dateRange": "Datumsbereich",
     "entityTypeFilter": "Entitätstyp",
     "errorLoading": "Fehler beim Laden des Prüfprotokolls",
@@ -75,10 +77,16 @@
       "wrong_password": "Falsches Passwort"
     },
     "filterByAction": "Nach Aktion filtern",
+    "filterByActor": "Nach Ausführendem filtern",
     "filterByDateRange": "Nach Datumsbereich filtern",
     "filterByEntityType": "Nach Entitätstyp filtern",
     "filterByUser": "Nach Benutzer filtern",
     "loading": "Prüfprotokoll wird geladen...",
+    "lockoutEnded": {
+      "admin": "Anmeldesperre von einem Administrator aufgehoben: {{username}}",
+      "expired": "Anmeldesperre automatisch abgelaufen: {{username}}",
+      "restart": "Anmeldesperre durch einen Serverneustart beendet: {{username}}"
+    },
     "noLogs": "Keine Aktivitätsprotokolle gefunden",
     "pageInfo": "Seite {{page}} von {{totalPages}}",
     "searchAriaLabel": "Aktivitätsprotokoll durchsuchen",
@@ -456,6 +464,94 @@
     "subtitle": "Echtzeit-Systemstatus und Leistungskennzahlen",
     "title": "Systemzustandsmonitor"
   },
+  "mcp": {
+    "instance": {
+      "description": "Wenn ausgeschaltet, wird jede MCP-Anfrage abgelehnt. Tokens und Benutzereinstellungen bleiben erhalten und funktionieren wieder, sobald es wieder eingeschaltet wird.",
+      "label": "KI-Zugriff (MCP) auf dieser Instanz erlauben",
+      "turnedOff": "MCP für diese Instanz ausgeschaltet",
+      "turnedOn": "MCP für diese Instanz eingeschaltet"
+    },
+    "loadFailed": "Die Einstellungen für den KI-Zugriff (MCP) konnten nicht geladen werden",
+    "preview": "Vorschau",
+    "subtitle": "Zugriff auf medizinische Unterlagen für KI-Agenten über das Model Context Protocol",
+    "title": "KI-Zugriff (MCP)",
+    "tokenLifetime": {
+      "label": "Längste Gültigkeit von Token (Tage)",
+      "description": "Von 1 bis {{limit}} Tagen. Gilt auch für bestehende Token: Eine Senkung kann einige sofort ablaufen lassen. Ein abgelaufenes Token kann nicht wiederhergestellt werden.",
+      "save": "Gültigkeit speichern",
+      "saved": "Längste Token-Gültigkeit gespeichert."
+    },
+    "users": {
+      "title": "Benutzer",
+      "search": "Nach Name, Benutzername oder E-Mail suchen",
+      "statusFilter": {
+        "label": "Nach Status filtern",
+        "all": "Jeder Status",
+        "allowed": "Erlaubt",
+        "not_allowed": "Nicht erlaubt",
+        "with_tokens": "Mit aktiven Token"
+      },
+      "badge": {
+        "notAllowed": "Nicht erlaubt",
+        "off": "Erlaubt, aus",
+        "on_one": "An, {{count}} Token",
+        "on_other": "An, {{count}} Token",
+        "offWithTokens_one": "Erlaubt, aus, {{count}} Token",
+        "offWithTokens_other": "Erlaubt, aus, {{count}} Token"
+      },
+      "selectPage": "Alle auf dieser Seite auswählen",
+      "selectUser": "{{username}} auswählen",
+      "allUsersMenu": "Alle Benutzer",
+      "actions": {
+        "allow": "Erlauben",
+        "disallow": "Verbieten",
+        "revoke": "Token widerrufen"
+      },
+      "allActions": {
+        "allow": "Alle Benutzer erlauben",
+        "disallow": "Allen Benutzern verbieten",
+        "revoke": "Alle Token widerrufen"
+      },
+      "confirm": {
+        "allowAll": "Alle derzeit vorhandenen Benutzer können dann den KI-Zugriff einschalten, auch diejenigen, die Suche oder Filter nicht anzeigen. Später angelegte Benutzer sind zunächst nicht erlaubt.",
+        "disallowAll": "Dies betrifft alle Benutzer, auch die, die Suche oder Filter nicht anzeigen. Ihre Token werden widerrufen und der KI-Zugriff wird ausgeschaltet. Benutzer werden benachrichtigt, wenn sie dieses Ereignis aktiviert haben.",
+        "revokeAll": "Dies widerruft alle Token aller Benutzer, auch derer, die Suche oder Filter nicht anzeigen. Ihre Agenten verlieren sofort den Zugriff. Benutzer werden benachrichtigt, wenn sie dieses Ereignis aktiviert haben.",
+        "disallow_one": "{{count}} Benutzer den KI-Zugriff verbieten? Die Token werden widerrufen und der KI-Zugriff wird ausgeschaltet. Eine Benachrichtigung folgt, wenn dieses Ereignis aktiviert ist.",
+        "disallow_other": "{{count}} Benutzern den KI-Zugriff verbieten? Ihre Token werden widerrufen und der KI-Zugriff wird ausgeschaltet. Sie werden benachrichtigt, wenn sie dieses Ereignis aktiviert haben.",
+        "revoke_one": "Alle Token von {{count}} Benutzer widerrufen? Die Agenten verlieren sofort den Zugriff. Eine Benachrichtigung folgt, wenn dieses Ereignis aktiviert ist.",
+        "revoke_other": "Alle Token von {{count}} Benutzern widerrufen? Ihre Agenten verlieren sofort den Zugriff. Sie werden benachrichtigt, wenn sie dieses Ereignis aktiviert haben."
+      },
+      "empty": "Keine passenden Benutzer.",
+      "loadFailed": "Die Benutzer konnten nicht geladen werden.",
+      "selected_one": "{{count}} ausgewählt",
+      "selected_other": "{{count}} ausgewählt"
+    },
+    "userSection": {
+      "allowedLabel": "Darf MCP nutzen",
+      "changedBy": "Zuletzt geändert von {{admin}} am {{date}}",
+      "changedOn": "Zuletzt geändert am {{date}}",
+      "disallowTitle": "KI-Zugriff verbieten?",
+      "disallowBody": "Die Token von {{username}} werden widerrufen und der KI-Zugriff wird ausgeschaltet. Die Zugriffseinstellungen bleiben erhalten. Eine Benachrichtigung folgt, wenn dieses Ereignis aktiviert ist.",
+      "userSwitch": "Vom Benutzer eingeschaltet",
+      "on": "Ja",
+      "off": "Nein",
+      "tokens": "Aktive Token",
+      "noTokens": "Keine",
+      "revoke": "Widerrufen",
+      "revokeNamed": "{{name}} widerrufen",
+      "created": "Erstellt",
+      "expires": "Läuft ab",
+      "lastUsed": "Zuletzt verwendet",
+      "neverUsed": "Nie",
+      "client": "Client",
+      "clientUnknown": "Nicht angegeben",
+      "revokeTitle": "Token widerrufen?",
+      "revokeBody": "Der Agent, der „{{name}}“ nutzt, verliert sofort den Zugriff. {{username}} wird benachrichtigt, wenn dieses Ereignis aktiviert ist.",
+      "revokeAllBody": "Alle Agenten, die Token von {{username}} nutzen, verlieren sofort den Zugriff. Eine Benachrichtigung folgt, wenn dieses Ereignis aktiviert ist.",
+      "loadFailed": "Der KI-Zugriff dieses Benutzers konnte nicht geladen werden.",
+      "auditLink": "Aktivität der KI-Agenten im Protokoll anzeigen"
+    }
+  },
   "medicalSpecialty": {
     "description": "Beschreibung",
     "name": "Name"
@@ -663,6 +759,7 @@
     "items": {
       "analytics": "Analysen",
       "maintenance": "Wartung",
+      "mcp": "KI-Zugriff (MCP)",
       "trash": "Papierkorb"
     },
     "sections": {
@@ -748,7 +845,6 @@
     "trashPurged": "Papierkorb bereinigt"
   },
   "users": {
-    "actionsFor": "Aktionen für {{username}}",
     "activate": "Aktivieren",
     "authFilter": {
       "all": "Alle Authentifizierungsmethoden",
@@ -759,25 +855,34 @@
     "changeRole": "Rolle ändern",
     "clear": "Löschen",
     "clearLockout": "Anmeldesperre aufheben",
+    "dangerZone": "Gefahrenbereich",
     "deactivate": "Deaktivieren",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Der letzte Administrator kann nicht gelöscht werden.",
       "cannotDeleteSelf": "Sie können Ihr eigenes Konto nicht löschen.",
       "title": "Benutzer löschen",
       "typeUsername": "Geben Sie \"{{username}}\" zur Bestätigung ein",
       "warning": "Diese Aktion kann nicht rückgängig gemacht werden. Alle mit diesem Benutzer verbundenen Daten werden dauerhaft gelöscht."
     },
     "deleteUser": "Benutzer löschen",
-    "justNow": "Gerade eben",
+    "detailsDialog": {
+      "loadFailed": "Dieser Benutzer konnte nicht geladen werden. Möglicherweise wurde er gelöscht.",
+      "title": "Benutzer"
+    },
+    "lockout": {
+      "label": "Anmeldesperre",
+      "none": "Nicht gesperrt"
+    },
     "loginHistory": "Anmeldeverlauf",
     "loginHistoryModal": {
       "dateTime": "Datum & Uhrzeit",
       "device": "Gerät",
       "ipAddress": "IP-Adresse",
+      "loadFailed": "Der Anmeldeverlauf konnte nicht geladen werden.",
       "noHistory": "Kein Anmeldeverlauf gefunden",
-      "notAvailable": "N/V",
-      "title": "Anmeldeverlauf: {{username}}"
+      "notAvailable": "N/V"
     },
+    "manage": "Verwalten",
+    "manageUser": "{{username}} verwalten",
     "never": "Nie",
     "noUsersFound": "Keine Benutzer gefunden",
     "noUsersInSystem": "Keine Benutzer im System.",
@@ -793,7 +898,6 @@
       "passwordsDoNotMatch": "Passwörter stimmen nicht überein",
       "resetFailed": "Passwort konnte nicht zurückgesetzt werden. Bitte versuchen Sie es erneut.",
       "resetSuccess": "Passwort für {{username}} erfolgreich zurückgesetzt!",
-      "resettingFor": "Passwort für <strong>{{username}}</strong> zurücksetzen",
       "ssoWarning": "Dieser Benutzer authentifiziert sich über SSO ({{provider}}). Das Setzen eines lokalen Passworts ermöglicht die hybride Authentifizierung.",
       "title": "Passwort zurücksetzen für {{username}}",
       "userInfo": "Benutzer: {{username}} (ID: {{userId}})"
@@ -802,43 +906,49 @@
     "resetTwoFactorModal": {
       "body": "Zwei-Faktor-Authentifizierung für {{username}} deaktivieren? Authenticator und Backup-Codes funktionieren dann nicht mehr, und alle Sitzungen werden abgemeldet.",
       "hint": "Das Passwort bleibt unverändert. Die Anmeldung damit ist möglich, und Zwei-Faktor kann in den Einstellungen wieder aktiviert werden.",
-      "title": "Zwei-Faktor-Authentifizierung zurücksetzen"
+      "title": "Zwei-Faktor-Authentifizierung zurücksetzen",
+      "revokeMcp": "Auch die Token für den KI-Zugriff (MCP) widerrufen"
     },
     "roleFilter": {
       "all": "Alle Rollen"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Die letzte Administratorrolle kann nicht entfernt werden.",
-      "changingRole": "Rolle für <strong>{{username}}</strong> ändern",
+      "cannotRemoveOwnRole": "Sie können Ihre eigene Administratorrolle nicht entfernen.",
       "grantAdmin": "Dies gewährt volle Administratorrechte.",
       "revokeAdmin": "Dies entzieht die Administratorrechte.",
       "title": "Benutzerrolle ändern"
     },
     "searchPlaceholder": "Benutzer suchen...",
+    "securityLoadFailed": "Der Status von Zwei-Faktor und Sperre konnte nicht geladen werden.",
+    "signInMethod": "Anmeldemethode",
     "statusFilter": {
       "all": "Alle Status"
     },
     "tableHeaders": {
       "auth": "Authentifizierung",
-      "lastLogin": "Letzte Anmeldung",
-      "twoFactor": "Zwei-Faktor"
+      "lastLogin": "Letzte Anmeldung"
+    },
+    "tabs": {
+      "general": "Allgemein",
+      "security": "Sicherheit"
     },
     "toggleActiveModal": {
       "activateConfirm": "\"{{username}}\" aktivieren? Der Benutzer kann sich wieder anmelden.",
       "activateTitle": "Benutzer aktivieren",
-      "cannotDeactivateLastAdmin": "Der letzte Administrator kann nicht deaktiviert werden.",
       "cannotDeactivateSelf": "Sie können Ihr eigenes Konto nicht deaktivieren.",
       "deactivateConfirm": "\"{{username}}\" deaktivieren? Der Benutzer kann sich nicht anmelden, bis er wieder aktiviert wird.",
       "deactivateTitle": "Benutzer deaktivieren"
     },
     "twoFactor": {
       "codesLeft": "Verbleibende Backup-Codes: {{count}}",
+      "label": "Zwei-Faktor-Authentifizierung",
       "locked": "Gesperrt",
       "off": "Aus",
       "on": "Ein"
     },
     "userCount": "{{count}} Benutzer",
     "userCount_one": "{{count}} Benutzer",
-    "userCount_other": "{{count}} Benutzer"
+    "userCount_other": "{{count}} Benutzer",
+    "mcpTokensRevoked": "Die Token für den KI-Zugriff (MCP) werden widerrufen."
   }
 }

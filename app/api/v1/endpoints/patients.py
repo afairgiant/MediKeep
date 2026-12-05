@@ -51,6 +51,11 @@ class UserRecentActivity(BaseModel):
     action: str = Field(..., description="The action performed")
     description: str = Field(..., description="Description of the activity")
     timestamp: datetime = Field(..., description="When the activity occurred")
+    # Set on entries an agent made through a token. The token and client names are
+    # only given to the person whose token it was: others see the patient's activity too
+    actor_type: Optional[str] = None
+    agent_token_name: Optional[str] = None
+    agent_client: Optional[str] = None
 
 
 class PatientDashboardStats(BaseModel):
@@ -489,7 +494,9 @@ def get_my_recent_activity(
         # Query the activity log for the user's recent activities
         activities = (
             db.query(ActivityLog)
-            .filter(ActivityLog.user_id == user_id)
+            .filter(
+                ActivityLog.user_id == user_id, ActivityLog.excluding_agent_reads()
+            )
             .order_by(desc(ActivityLog.timestamp))
             .limit(limit)
             .all()
@@ -719,7 +726,11 @@ def get_user_recent_activity(
         activity_logs = (
             db.query(ActivityLog)
             .options(joinedload(ActivityLog.user), joinedload(ActivityLog.patient))
-            .filter(ActivityLog.entity_type.in_(medical_entity_types), main_filter)
+            .filter(
+                ActivityLog.entity_type.in_(medical_entity_types),
+                main_filter,
+                ActivityLog.excluding_agent_reads(),
+            )
             .order_by(desc(ActivityLog.timestamp))
             .limit(limit)
             .all()
@@ -796,6 +807,8 @@ def get_user_recent_activity(
                 # Fallback if no description
                 description = f"{action.title()} {activity_type}"
 
+            # Names of a token and its client belong to that token's owner
+            own_entry = log.user_id == current_user_id
             recent_activities.append(
                 UserRecentActivity(
                     id=entity_id or 0,
@@ -803,6 +816,9 @@ def get_user_recent_activity(
                     action=action,
                     description=description,
                     timestamp=getattr(log, "timestamp", datetime.utcnow()),
+                    actor_type=log.actor_type,
+                    agent_token_name=log.agent_token_name if own_entry else None,
+                    agent_client=log.agent_client if own_entry else None,
                 )
             )
 
