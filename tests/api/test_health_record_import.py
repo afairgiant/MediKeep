@@ -3603,7 +3603,7 @@ class TestEncounterFixture:
         user_with_patient,
         authenticated_headers,
     ):
-        """Test that a file moving the visit, with a time, applies after an import kept the time (F1)."""
+        """Test that a file moving the visit, with a time, applies after an import kept the time."""
         patient_id = user_with_patient["patient"].id
         headers = authenticated_headers
         row = self._visit_whose_time_was_kept(client, db_session, patient_id, headers)
@@ -3626,7 +3626,7 @@ class TestEncounterFixture:
         user_with_patient,
         authenticated_headers,
     ):
-        """Test that a file giving back the kept time is a duplicate, and its time then counts as the file's (F2)."""
+        """Test that a file giving back the kept time is a duplicate, and its time then counts as the file's."""
         patient_id = user_with_patient["patient"].id
         headers = authenticated_headers
         row = self._visit_whose_time_was_kept(client, db_session, patient_id, headers)
@@ -3693,7 +3693,7 @@ class TestEncounterFixture:
         user_with_patient,
         authenticated_headers,
     ):
-        """Test that a time in the file replaces a time added in MediKeep to a date-only visit (F3).
+        """Test that a time in the file replaces a time added in MediKeep to a date-only visit.
 
         The visit matches by id and the last file gave no time, so the hand time is no edit.
         An uploaded file can thus replace a hand-entered time without an edited flag; accepted.
@@ -3723,7 +3723,7 @@ class TestEncounterFixture:
         user_with_patient,
         authenticated_headers,
     ):
-        """Test that a hand change to a time the last file gave is an edit, and a new file time is skipped (F4)."""
+        """Test that a hand change to a time the last file gave is an edit, and a new file time is skipped."""
         patient_id = user_with_patient["patient"].id
         headers = authenticated_headers
         row = self._timed_visit_with_offsets(
@@ -3755,7 +3755,7 @@ class TestEncounterFixture:
         user_with_patient,
         authenticated_headers,
     ):
-        """Test that a hand-edited reason still counts as an edit once a kept time is stored (F5)."""
+        """Test that a hand-edited reason still counts as an edit once a kept time is stored."""
         patient_id = user_with_patient["patient"].id
         headers = authenticated_headers
         row = self._visit_whose_time_was_kept(client, db_session, patient_id, headers)
@@ -3782,7 +3782,7 @@ class TestEncounterFixture:
         user_with_patient,
         authenticated_headers,
     ):
-        """Test the accepted false 'unedited' (F6): a hand change after a dropped time is replaced.
+        """Test the accepted false 'unedited': a hand change after a dropped time is replaced.
 
         The last file written gave no time, so provenance cannot tell a hand change from
         the kept time. An uploaded file can replace the hand time without an edited flag.
@@ -3822,7 +3822,7 @@ class TestEncounterFixture:
         user_with_patient,
         authenticated_headers,
     ):
-        """Test that a hand change to a time the last file gave is an edit when the file now drops it (Risk 3)."""
+        """Test that a hand change to a time the last file gave is an edit when the file now drops it."""
         patient_id = user_with_patient["patient"].id
         headers = authenticated_headers
         row = self._timed_visit_with_offsets(
@@ -3844,6 +3844,216 @@ class TestEncounterFixture:
         assert self._stored(db_session, row) == (date(2999, 1, 1), clock_time(11, 0))
         again = self._post(client, _preview_url(patient_id), headers, data)
         assert again["counts"]["encounter"] == self._pv(changed=1, edited=1)
+
+    def _visit_with_a_duration(self, client, db_session, patient_id, headers):
+        """Import a finished visit on 2024-05-01 from 09:00 to 09:30 and return its row."""
+        body = self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(
+                _visit(
+                    "d",
+                    "2024-05-01T09:00:00-05:00",
+                    end="2024-05-01T09:30:00-05:00",
+                )
+            ),
+        )
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        row = _encounters(db_session, patient_id)[0]
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 1),
+            clock_time(9, 0),
+            30,
+        )
+        return row
+
+    def _stored_with_duration(self, db_session, row):
+        """The visit's stored (date, visit_time, duration_minutes), read fresh."""
+        db_session.expire_all()
+        db_session.refresh(row)
+        return row.date, row.visit_time, row.duration_minutes
+
+    def test_a_file_without_a_duration_keeps_the_stored_one(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a file giving no duration keeps the stored duration and still applies its other changes."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._visit_with_a_duration(client, db_session, patient_id, headers)
+        data = _visits_bundle(_visit("d", "2024-05-01", reasons=("Fever",)))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 1),
+            clock_time(9, 0),
+            30,
+        )
+        assert row.reason == "Fever"
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    def test_a_file_dropping_only_the_end_keeps_the_duration_and_settles(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a file giving the start but no end is a duplicate and keeps the stored duration."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._visit_with_a_duration(client, db_session, patient_id, headers)
+        data = _visits_bundle(_visit("d", "2024-05-01T09:00:00-05:00"))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(duplicate=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 1),
+            clock_time(9, 0),
+            30,
+        )
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    def test_a_moved_date_keeps_the_stored_duration(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a date-only file moving the visit clears the time and keeps the stored duration."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._visit_with_a_duration(client, db_session, patient_id, headers)
+        data = _visits_bundle(_visit("d", "2024-05-02"))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 2),
+            None,
+            30,
+        )
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    def test_a_hand_added_duration_is_no_edit_and_a_file_duration_replaces_it(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a duration added in MediKeep after a file without one is no edit and can be replaced."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        dated = _visits_bundle(_visit("h", "2024-05-01"))
+        body = self._execute(client, patient_id, headers, dated)
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        row = _encounters(db_session, patient_id)[0]
+        self._hand_edit(client, headers, row, duration_minutes=45)
+
+        preview = self._post(client, _preview_url(patient_id), headers, dated)
+        assert preview["counts"]["encounter"] == self._pv(duplicate=1)
+        body = self._execute(client, patient_id, headers, dated)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 1),
+            None,
+            45,
+        )
+
+        timed = _visits_bundle(
+            _visit(
+                "h", "2024-05-01T09:00:00-05:00", end="2024-05-01T09:30:00-05:00"
+            )
+        )
+        preview = self._post(client, _preview_url(patient_id), headers, timed)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._execute(client, patient_id, headers, timed)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 1),
+            clock_time(9, 0),
+            30,
+        )
+        again = self._post(client, _preview_url(patient_id), headers, timed)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    def test_a_kept_duration_settles_when_the_file_gives_it_again(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a file giving back the kept duration is a duplicate that refreshes the hash and keeps it."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._visit_with_a_duration(client, db_session, patient_id, headers)
+        h_full = _provenance_hash(db_session, row)
+        full = _visits_bundle(
+            _visit("d", "2024-05-01T09:00:00-05:00", end="2024-05-01T09:30:00-05:00")
+        )
+        start_only = _visits_bundle(_visit("d", "2024-05-01T09:00:00-05:00"))
+
+        body = self._execute(client, patient_id, headers, start_only)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        h_start_only = _provenance_hash(db_session, row)
+        assert h_start_only != h_full
+
+        preview = self._post(client, _preview_url(patient_id), headers, full)
+        assert preview["counts"]["encounter"] == self._pv(duplicate=1)
+        assert _provenance_hash(db_session, row) == h_start_only
+        body = self._execute(client, patient_id, headers, full)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        assert _provenance_hash(db_session, row) == h_full
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 1),
+            clock_time(9, 0),
+            30,
+        )
+
+        self._hand_edit(client, headers, row, duration_minutes=45)
+        edited = self._post(client, _preview_url(patient_id), headers, full)
+        assert edited["counts"]["encounter"] == self._pv(changed=1, edited=1)
+
+    def test_a_hand_changed_duration_counts_as_an_edit_when_the_file_drops_it(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a hand change to a duration the last file gave is an edit when the file now drops it."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._visit_with_a_duration(client, db_session, patient_id, headers)
+        self._hand_edit(client, headers, row, duration_minutes=45)
+        data = _visits_bundle(_visit("d", "2024-05-01T09:00:00-05:00"))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1, edited=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(skipped_edited=1)
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 1),
+            clock_time(9, 0),
+            45,
+        )
 
     def test_reimport_is_duplicate(
         self, client: TestClient, user_with_patient, authenticated_headers

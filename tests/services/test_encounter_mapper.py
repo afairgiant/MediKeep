@@ -812,9 +812,9 @@ class TestEncounterMapper:
         assert FhirBundleImporter.SOURCE not in SOURCES_WITH_MADE_UP_IDS
 
 
-def test_preserve_when_missing_is_the_start_time():
-    """Test that only the visit mapper leaves a stored start time when the file has none."""
-    assert EncounterMapper.preserve_when_missing == ("visit_time",)
+def test_preserve_when_missing_is_the_start_time_and_duration():
+    """Test that only the visit mapper leaves a stored start time and duration when the file has none."""
+    assert EncounterMapper.preserve_when_missing == ("visit_time", "duration_minutes")
     assert ConditionMapper().preserve_when_missing == ()
 
 

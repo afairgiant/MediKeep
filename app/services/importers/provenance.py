@@ -77,9 +77,10 @@ def is_locally_edited(provenance: ImportProvenance, current_hash: str) -> bool:
     file counted as a duplicate whose hash differed: execute stores that file's hash
     without changing the row.
 
-    HealthRecordImportService._classify calls this a second time only when the
-    first call says the row was edited and the row holds a value in one of the
-    mapper's preserve_when_missing columns; the second call uses the hash of the
-    row without those columns.
+    HealthRecordImportService._classify calls this again only when the first call
+    says the row was edited and the row holds a value in one of the mapper's
+    preserve_when_missing columns; each later call uses the hash of the row with a
+    non-empty set of those columns cleared, and the row counts as not edited when
+    any of those hashes equals the stored one.
     """
     return provenance.content_hash != current_hash

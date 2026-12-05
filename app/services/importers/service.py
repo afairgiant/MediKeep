@@ -6,6 +6,7 @@ planned row classified as new, duplicate or changed against import_provenance.
 Execute writes the new rows and a provenance row for each.
 """
 
+import itertools
 import uuid
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -434,12 +435,19 @@ class HealthRecordImportService:
             if getattr(row, name, None) is not None
         )
         if locally_edited and masked:
-            # Ignore a stored value in these columns when the last written file gave none:
-            # compare the row without them
+            # Ignore a stored value in any of these columns when the last file written
+            # to the row gave no storable value for it: compare the row with each
+            # non-empty set of them cleared
             as_file = {name: getattr(row, name) for name in mapped.data}
-            as_file.update(dict.fromkeys(masked))
-            locally_edited = prov.is_locally_edited(
-                existing, prov.content_hash(mapper.hash_parts_for_data(as_file))
+            locally_edited = all(
+                prov.is_locally_edited(
+                    existing,
+                    prov.content_hash(
+                        mapper.hash_parts_for_data({**as_file, **dict.fromkeys(subset)})
+                    ),
+                )
+                for size in range(1, len(masked) + 1)
+                for subset in itertools.combinations(masked, size)
             )
         # Not edited and the update would change no hashed value (the file differs from
         # the row at most in kept columns): a duplicate; execute stores the file's hash

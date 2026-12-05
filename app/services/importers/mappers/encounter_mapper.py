@@ -40,10 +40,11 @@ MAX_MINUTES = 600
 # "20240301" and "2024-W09-5"
 FULL_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}", re.ASCII)
 
-# Columns a re-import overwrites, except visit_time when the file gives no storable
-# time and keeps the stored date (a file without a time that moves the visit clears
-# it). A local edit to any of them marks the row as edited, except a stored visit_time
-# when the last file written to the row gave none.
+# Columns a re-import overwrites, except visit_time and duration_minutes when the file
+# gives no storable value for them (a file without a time that moves the visit still
+# clears visit_time; a stored duration is kept). A local edit to any of them marks
+# the row as edited, except a stored visit_time or duration_minutes when the last
+# file written to the row gave no storable value for it.
 # notes is written only on create and is not hashed, so visits that differ only in notes
 # are one row; two with ids from the same source whose ids differ are never matched to
 # each other (see distinct_by_id)
@@ -130,10 +131,11 @@ class EncounterMapper(BaseResourceMapper):
     MODEL = Encounter
     CREATE_SCHEMA = EncounterCreate
     PATIENT_REFERENCE_FIELD = "subject"
-    # With no storable start time in the file an update leaves the stored one as it
-    # is, unless the file moves the visit to another date (see kept_columns); a stored
-    # one is no local edit when the last file written to the row gave none
-    preserve_when_missing = ("visit_time",)
+    # With no storable start time or duration in the file an update leaves the stored
+    # one as it is, except that a file without a time that moves the visit to another
+    # date clears the time (see kept_columns); a stored value is no local edit when
+    # the last file written to the row gave no storable value for it
+    preserve_when_missing = ("visit_time", "duration_minutes")
     distinct_by_id = True
 
     def kept_columns(self, data: dict, row: Any) -> Tuple[str, ...]:

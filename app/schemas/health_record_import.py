@@ -35,8 +35,9 @@ class SectionPreviewCount(BaseModel):
     new: int = 0
     duplicate: int = 0
     changed: int = 0
-    # Subset of changed that was edited in MediKeep; a visit's stored start time is not
-    # an edit when the last file written to it gave none
+    # Subset of changed that was edited in MediKeep; a visit's stored start time or
+    # duration is not an edit when the last file written to it gave no storable value
+    # for it
     edited: int = 0
 
 
