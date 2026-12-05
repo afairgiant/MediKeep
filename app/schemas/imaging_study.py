@@ -191,6 +191,25 @@ class ImagingSeriesResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class DicomTagResponse(BaseModel):
+    """One header tag; binary values give only binary_length, sequences only items."""
+
+    tag: str
+    keyword: str
+    name: str
+    vr: str
+    value: Optional[str] = None
+    binary_length: Optional[int] = None
+    items: Optional[List[List["DicomTagResponse"]]] = None
+
+
+class ImagingInstanceTagsResponse(BaseModel):
+    """truncated is set when tags or sequence items were left out to cap the size."""
+
+    tags: List[DicomTagResponse]
+    truncated: bool
+
+
 class ImagingStudyMove(BaseModel):
     target_patient_id: int = Field(..., gt=0)
 

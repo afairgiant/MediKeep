@@ -14,6 +14,8 @@ const {
   cachedImages,
   pendingImages,
   imageEvents,
+  loadImageToCanvas,
+  getShouldUseCPURendering,
 } = vi.hoisted(() => ({
   initCore: vi.fn(),
   initLoader: vi.fn(),
@@ -28,6 +30,8 @@ const {
   cachedImages: new Set<string>(),
   pendingImages: new Set<string>(),
   imageEvents: new EventTarget(),
+  loadImageToCanvas: vi.fn(),
+  getShouldUseCPURendering: vi.fn(() => false),
 }));
 
 vi.mock('@cornerstonejs/core', () => ({
@@ -41,6 +45,8 @@ vi.mock('@cornerstonejs/core', () => ({
     },
   },
   eventTarget: imageEvents,
+  getShouldUseCPURendering,
+  utilities: { loadImageToCanvas },
   cache: {
     setMaxCacheSize,
     purgeCache,
@@ -130,6 +136,17 @@ describe('getSeriesImageCount', () => {
         instances: [instance(1), instance(2, 120), instance(3, 0)],
       })
     ).toBe(122);
+  });
+});
+
+describe('getSeriesInstanceAt', () => {
+  it('finds the instance holding an image, counting frames', async () => {
+    const { getSeriesInstanceAt } = await import('../cornerstone');
+    const series = { instances: [instance(1), instance(2, 3), instance(3)] };
+
+    expect(
+      [0, 1, 3, 4, 5].map(index => getSeriesInstanceAt(series, index)?.id)
+    ).toEqual([1, 2, 2, 3, undefined]);
   });
 });
 
@@ -339,5 +356,147 @@ describe('initCornerstone', () => {
     await initCornerstone();
 
     expect(initCore).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('getSeriesThumbnailImageId', () => {
+  it('picks the middle single-frame image, skipping multi-frame files', async () => {
+    const { getSeriesThumbnailImageId } = await import('../cornerstone');
+
+    expect(
+      getSeriesThumbnailImageId(3, {
+        instances: [instance(1), instance(2, 80), instance(3), instance(4)],
+      })
+    ).toBe('wadouri:/api/v1/imaging-studies/3/instances/3/file');
+  });
+
+  it('gives none for a series of only multi-frame files, or no files', async () => {
+    const { getSeriesThumbnailImageId } = await import('../cornerstone');
+
+    expect(
+      getSeriesThumbnailImageId(3, { instances: [instance(1, 120)] })
+    ).toBeNull();
+    expect(getSeriesThumbnailImageId(3, { instances: [] })).toBeNull();
+  });
+});
+
+describe('renderThumbnail', () => {
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  let finish: Map<string, { resolve: () => void; reject: () => void }>;
+
+  beforeEach(() => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    finish = new Map();
+    loadImageToCanvas.mockImplementation(
+      ({ imageId }: { imageId: string }) =>
+        new Promise<void>((resolve, reject) =>
+          finish.set(imageId, { resolve, reject })
+        )
+    );
+  });
+
+  it('draws a few at a time, starting the next as one finishes', async () => {
+    const { renderThumbnail } = await import('../cornerstone');
+
+    ['a', 'b', 'c'].forEach(id => renderThumbnail(id));
+    await settle();
+    expect(loadImageToCanvas.mock.calls.map(([o]) => o.imageId)).toEqual([
+      'a',
+      'b',
+    ]);
+
+    finish.get('a')!.resolve();
+    await settle();
+    expect(loadImageToCanvas.mock.calls.map(([o]) => o.imageId)).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
+  });
+
+  it('shares one render per image, since Cornerstone cannot run two at once', async () => {
+    const { renderThumbnail } = await import('../cornerstone');
+
+    const first = renderThumbnail('a');
+    const second = renderThumbnail('a');
+    await settle();
+    finish.get('a')!.resolve();
+
+    expect(await first).toBe(await second);
+    expect(loadImageToCanvas).toHaveBeenCalledTimes(1);
+    expect(loadImageToCanvas).toHaveBeenCalledWith(
+      expect.objectContaining({ thumbnail: true, useCPURendering: false })
+    );
+  });
+
+  it('tries a failed image again, and frees its place for the next', async () => {
+    const { renderThumbnail } = await import('../cornerstone');
+
+    const failed = renderThumbnail('a');
+    renderThumbnail('b');
+    renderThumbnail('c');
+    await settle();
+    finish.get('a')!.reject();
+    await expect(failed).rejects.toBeUndefined();
+    await settle();
+    expect(loadImageToCanvas).toHaveBeenCalledTimes(3);
+
+    renderThumbnail('a');
+    finish.get('b')!.resolve();
+    await settle();
+    expect(loadImageToCanvas).toHaveBeenCalledTimes(4);
+  });
+
+  it('drops thumbnails still waiting when the viewer frees its memory, without loading them', async () => {
+    const { renderThumbnail, releaseImageMemory } =
+      await import('../cornerstone');
+    renderThumbnail('a');
+    renderThumbnail('b');
+    const waiting = renderThumbnail('c');
+    await settle();
+
+    releaseImageMemory();
+    await expect(waiting).rejects.toThrow('Thumbnail cancelled');
+    finish.get('a')!.resolve();
+    finish.get('b')!.resolve();
+    await settle();
+
+    expect(loadImageToCanvas.mock.calls.map(([o]) => o.imageId)).toEqual([
+      'a',
+      'b',
+    ]);
+    renderThumbnail('c');
+    await settle();
+    expect(loadImageToCanvas).toHaveBeenCalledTimes(3);
+  });
+
+  it('reuses a render still running when the viewer frees its memory', async () => {
+    const { renderThumbnail, releaseImageMemory } =
+      await import('../cornerstone');
+    const first = renderThumbnail('a');
+    await settle();
+
+    releaseImageMemory();
+    const again = renderThumbnail('a');
+    finish.get('a')!.resolve();
+
+    expect(await again).toBe(await first);
+    expect(loadImageToCanvas).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws again after the viewer frees its memory', async () => {
+    const { renderThumbnail, releaseImageMemory } =
+      await import('../cornerstone');
+    const first = renderThumbnail('a');
+    await settle();
+    finish.get('a')!.resolve();
+    await first;
+
+    releaseImageMemory();
+    renderThumbnail('a');
+    await settle();
+
+    expect(loadImageToCanvas).toHaveBeenCalledTimes(2);
   });
 });

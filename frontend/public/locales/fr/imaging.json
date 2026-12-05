@@ -73,7 +73,20 @@
       "length": "Mesurer une longueur",
       "angle": "Mesurer un angle",
       "rectangle": "Mesurer une surface",
-      "clearMeasurements": "Effacer les mesures"
+      "clearMeasurements": "Effacer les mesures",
+      "tags": "Balises DICOM"
+    },
+    "tagPanel": {
+      "search": "Rechercher des balises",
+      "loading": "Chargement des balises...",
+      "loadError": "Les balises n'ont pas pu être chargées.",
+      "noMatches": "Aucune balise ne correspond à votre recherche.",
+      "truncated": "Cette image contient plus de balises ou d'éléments de séquence qu'il n'est possible d'afficher ; certains sont omis.",
+      "binary": "Données binaires, {{size}}",
+      "itemCount": "Éléments : {{count}}",
+      "item": "Élément {{number}}",
+      "privateTag": "Balise privée",
+      "unknownTag": "Balise inconnue"
     }
   },
   "form": {

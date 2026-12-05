@@ -73,7 +73,20 @@
       "length": "Misura lunghezza",
       "angle": "Misura angolo",
       "rectangle": "Misura area",
-      "clearMeasurements": "Cancella misure"
+      "clearMeasurements": "Cancella misure",
+      "tags": "Tag DICOM"
+    },
+    "tagPanel": {
+      "search": "Cerca tag",
+      "loading": "Caricamento dei tag...",
+      "loadError": "Impossibile caricare i tag.",
+      "noMatches": "Nessun tag corrisponde alla ricerca.",
+      "truncated": "Questa immagine ha più tag o elementi di sequenza di quanti se ne possano mostrare, quindi alcuni sono omessi.",
+      "binary": "Dati binari, {{size}}",
+      "itemCount": "Elementi: {{count}}",
+      "item": "Elemento {{number}}",
+      "privateTag": "Tag privato",
+      "unknownTag": "Tag sconosciuto"
     }
   },
   "form": {

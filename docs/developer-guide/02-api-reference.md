@@ -4160,6 +4160,43 @@ updates and deletes need edit access. A study the user cannot access returns `40
 - **Error Responses**:
   - `404`: Study not accessible, image not in this study, or file missing from storage
 
+##### Get Image Tags
+
+`GET /imaging-studies/{study_id}/instances/{instance_id}/tags`
+
+- **Purpose**: The image file's header tags (file meta first, pixel data left out), for
+  the viewer's tag panel. Binary values (VR OB, OD, OF, OL, OV, OW, UN, or an
+  implicit-VR dictionary choice such as `OB or OW`) give only `binary_length`; sequences give their item datasets in `items`. Values over 1024
+  characters are cut and end in an ellipsis; values over 1024 bytes are read only
+  that far. At most 5000 tags and 50 items per
+  sequence are returned; `truncated` is true when any were left out. Reads are
+  access-logged like file reads, separately from them.
+- **Authentication**: Yes
+- **Success Response** (200), `Cache-Control: private, no-store`:
+
+```json
+{
+  "tags": [
+    {
+      "tag": "0008,0060",
+      "keyword": "Modality",
+      "name": "Modality",
+      "vr": "CS",
+      "value": "CT",
+      "binary_length": null,
+      "items": null
+    }
+  ],
+  "truncated": false
+}
+```
+
+`keyword` and `name` are empty for private and unknown tags.
+
+- **Error Responses**:
+  - `400`: The stored file cannot be parsed
+  - `404`: Study not accessible, image not in this study, or file missing from storage
+
 ##### Update Imaging Study
 
 `PUT /imaging-studies/{study_id}`

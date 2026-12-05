@@ -73,7 +73,20 @@
       "length": "Measure length",
       "angle": "Measure angle",
       "rectangle": "Measure area",
-      "clearMeasurements": "Clear measurements"
+      "clearMeasurements": "Clear measurements",
+      "tags": "DICOM tags"
+    },
+    "tagPanel": {
+      "search": "Search tags",
+      "loading": "Loading tags...",
+      "loadError": "The tags couldn't be loaded.",
+      "noMatches": "No tags match your search.",
+      "truncated": "This image has more tags or sequence items than can be shown, so some are left out.",
+      "binary": "Binary data, {{size}}",
+      "itemCount": "Items: {{count}}",
+      "item": "Item {{number}}",
+      "privateTag": "Private tag",
+      "unknownTag": "Unknown tag"
     }
   },
   "form": {

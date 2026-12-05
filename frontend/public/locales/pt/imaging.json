@@ -73,7 +73,20 @@
       "length": "Medir comprimento",
       "angle": "Medir ângulo",
       "rectangle": "Medir área",
-      "clearMeasurements": "Limpar medições"
+      "clearMeasurements": "Limpar medições",
+      "tags": "Etiquetas DICOM"
+    },
+    "tagPanel": {
+      "search": "Pesquisar etiquetas",
+      "loading": "A carregar etiquetas...",
+      "loadError": "Não foi possível carregar as etiquetas.",
+      "noMatches": "Nenhuma etiqueta corresponde à sua pesquisa.",
+      "truncated": "Esta imagem tem mais etiquetas ou elementos de sequência do que é possível mostrar, por isso alguns foram omitidos.",
+      "binary": "Dados binários, {{size}}",
+      "itemCount": "Elementos: {{count}}",
+      "item": "Elemento {{number}}",
+      "privateTag": "Etiqueta privada",
+      "unknownTag": "Etiqueta desconhecida"
     }
   },
   "form": {

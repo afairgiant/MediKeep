@@ -73,7 +73,20 @@
       "length": "Zmierz długość",
       "angle": "Zmierz kąt",
       "rectangle": "Zmierz pole",
-      "clearMeasurements": "Wyczyść pomiary"
+      "clearMeasurements": "Wyczyść pomiary",
+      "tags": "Tagi DICOM"
+    },
+    "tagPanel": {
+      "search": "Szukaj tagów",
+      "loading": "Wczytywanie tagów...",
+      "loadError": "Nie udało się wczytać tagów.",
+      "noMatches": "Żaden tag nie pasuje do wyszukiwania.",
+      "truncated": "Ten obraz ma więcej tagów lub elementów sekwencji, niż można pokazać, więc niektóre pominięto.",
+      "binary": "Dane binarne, {{size}}",
+      "itemCount": "Elementy: {{count}}",
+      "item": "Element {{number}}",
+      "privateTag": "Tag prywatny",
+      "unknownTag": "Nieznany tag"
     }
   },
   "form": {

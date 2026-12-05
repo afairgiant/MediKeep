@@ -4,6 +4,8 @@ import {
   Enums,
   cache,
   eventTarget,
+  getShouldUseCPURendering,
+  utilities,
   init as initCore,
   type Types,
 } from '@cornerstonejs/core';
@@ -35,6 +37,8 @@ const TOUCH_CACHE_BYTES = 256 * MB;
 // Each decode worker holds its own WASM decoders in memory
 const MAX_DECODE_WORKERS = 2;
 const NATURALIZED = MetadataEnums.MetadataModules.NATURALIZED;
+// Thumbnails share the network with the shown series' images
+const THUMBNAIL_CONCURRENCY = 2;
 
 let ready: Promise<void> | null = null;
 
@@ -126,12 +130,85 @@ const setUp = async () => {
   eventTarget.addEventListener(Enums.Events.IMAGE_LOAD_FAILED, onImageFailed);
 };
 
+// Finished and running thumbnail renders by image ID; Cornerstone cannot run two for one image at once
+const thumbnails = new Map<
+  string,
+  { render: Promise<HTMLCanvasElement>; settled: boolean }
+>();
+let freeThumbnailSlots = THUMBNAIL_CONCURRENCY;
+const thumbnailQueue: { start: () => void; cancel: () => void }[] = [];
+
+const takeThumbnailSlot = () =>
+  new Promise<void>((resolve, reject) => {
+    if (freeThumbnailSlots > 0) {
+      freeThumbnailSlots -= 1;
+      resolve();
+      return;
+    }
+    thumbnailQueue.push({
+      start: resolve,
+      cancel: () => reject(new Error('Thumbnail cancelled')),
+    });
+  });
+
+const freeThumbnailSlot = () => {
+  const next = thumbnailQueue.shift();
+  if (next) next.start();
+  else freeThumbnailSlots += 1;
+};
+
+/**
+ * A 256-pixel square canvas showing the image, drawn at most a few at a time and once per
+ * image until releaseImageMemory, which rejects the ones not yet started. Do not draw on
+ * the returned canvas; copy it.
+ */
+export const renderThumbnail = (
+  imageId: string
+): Promise<HTMLCanvasElement> => {
+  const existing = thumbnails.get(imageId);
+  if (existing) return existing.render;
+  const render = takeThumbnailSlot().then(async () => {
+    try {
+      await initCornerstone();
+      const canvas = document.createElement('canvas');
+      await utilities.loadImageToCanvas({
+        canvas,
+        imageId,
+        thumbnail: true,
+        useCPURendering: getShouldUseCPURendering(),
+      });
+      return canvas;
+    } finally {
+      freeThumbnailSlot();
+    }
+  });
+  const entry = { render, settled: false };
+  thumbnails.set(imageId, entry);
+  render.then(
+    () => {
+      entry.settled = true;
+    },
+    () => {
+      entry.settled = true;
+      // A failed render is tried again the next time it is asked for
+      if (thumbnails.get(imageId) === entry) thumbnails.delete(imageId);
+    }
+  );
+  return render;
+};
+
 /** Free decoded images and the loader's copies of the DICOM files. Call only once no viewport is open. */
 export const releaseImageMemory = () => {
   cache.purgeCache();
   // The loader keeps each file's bytes as metadata, which purging the image cache leaves behind
   metadataStore.clear(NATURALIZED);
   cachedFrames.clear();
+  // Waiting thumbnails would load images for a viewer that has closed
+  thumbnailQueue.splice(0).forEach(job => job.cancel());
+  // A running render stays listed, so reopening the viewer waits for it rather than starting another
+  thumbnails.forEach((entry, imageId) => {
+    if (entry.settled) thumbnails.delete(imageId);
+  });
 };
 
 /** Remove every measurement; they last only while the viewer is open. */
@@ -190,3 +267,29 @@ export const getSeriesImageIds = (
     // The loader's frame numbers start at 1
     return Array.from({ length: frames }, (_, i) => `${url}?frame=${i + 1}`);
   });
+
+/** The instance holding image index of a series, counting each frame as an image; null past the end. */
+export const getSeriesInstanceAt = (
+  series: Pick<ImagingSeries, 'instances'>,
+  index: number
+): ImagingSeries['instances'][number] | null => {
+  let remaining = index;
+  for (const instance of series.instances) {
+    const frames = frameCount(instance);
+    if (remaining < frames) return instance;
+    remaining -= frames;
+  }
+  return null;
+};
+
+/** A single-frame image from the middle of the series, or null when it has none; multi-frame files are whole cines. */
+export const getSeriesThumbnailImageId = (
+  studyId: number,
+  series: Pick<ImagingSeries, 'instances'>
+): string | null => {
+  const singles = series.instances.filter(
+    instance => frameCount(instance) === 1
+  );
+  const middle = singles[Math.floor(singles.length / 2)];
+  return middle ? getSeriesImageIds(studyId, { instances: [middle] })[0] : null;
+};

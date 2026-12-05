@@ -73,7 +73,20 @@
       "length": "测量长度",
       "angle": "测量角度",
       "rectangle": "测量面积",
-      "clearMeasurements": "清除测量"
+      "clearMeasurements": "清除测量",
+      "tags": "DICOM 标签"
+    },
+    "tagPanel": {
+      "search": "搜索标签",
+      "loading": "正在加载标签...",
+      "loadError": "无法加载标签。",
+      "noMatches": "没有与搜索匹配的标签。",
+      "truncated": "此图像的标签或序列项超出可显示的数量，部分内容已省略。",
+      "binary": "二进制数据，{{size}}",
+      "itemCount": "项目：{{count}}",
+      "item": "第 {{number}} 项",
+      "privateTag": "私有标签",
+      "unknownTag": "未知标签"
     }
   },
   "form": {
