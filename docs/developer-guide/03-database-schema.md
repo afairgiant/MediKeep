@@ -996,8 +996,6 @@ dots, at most 64 characters) before use. Header values are PHI and are never log
 | notes | Text | | User notes |
 | report_text | Text | | Radiologist's report, pasted by the user |
 | tags | JSON | DEFAULT [] | User tags |
-| procedure_id | Integer | FK(procedures.id, ON DELETE SET NULL) | Optional linked procedure |
-| encounter_id | Integer | FK(encounters.id, ON DELETE SET NULL) | Optional linked encounter |
 | practitioner_id | Integer | FK(practitioners.id, ON DELETE SET NULL) | Optional practitioner |
 | series_count | Integer | NOT NULL | Number of series |
 | instance_count | Integer | NOT NULL | Number of stored images |
@@ -1008,12 +1006,36 @@ dots, at most 64 characters) before use. Header values are PHI and are never log
 **Constraints and Indexes**:
 - `uq_imaging_studies_patient_study_uid` UNIQUE (patient_id, study_instance_uid)
 - `idx_imaging_studies_patient_date` on (patient_id, study_date)
-- `idx_imaging_studies_procedure_id`, `idx_imaging_studies_encounter_id`,
-  `idx_imaging_studies_practitioner_id`
+- `idx_imaging_studies_practitioner_id`
 
 **Relationships**:
 - `patient`: Many-to-one with Patient
 - `series`: One-to-many with ImagingSeries (cascade delete)
+- `encounter_relationships`, `procedure_relationships`, `condition_relationships`: links to
+  visits, procedures and conditions (see `imaging_study_procedures, imaging_study_conditions`
+  and the encounter link tables); migration `16d3c7fd61b7` moved the former single
+  `procedure_id` and `encounter_id` columns into them
+
+### imaging_study_procedures, imaging_study_conditions
+**Purpose**: Many-to-many links from an imaging study to procedures and conditions. Both
+tables share one shape (`ImagingStudyLinkMixin` in `app/models/associations.py`).
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | Integer | PRIMARY KEY | Unique relationship ID |
+| imaging_study_id | Integer | FK(imaging_studies.id) ON DELETE CASCADE, NOT NULL | Associated study |
+| procedure_id / condition_id | Integer | FK(<record table>.id) ON DELETE CASCADE, NOT NULL | Associated record (one column per table) |
+| relevance_note | String | | Optional note for this link (max 500 characters via the API) |
+| created_at | DateTime | NOT NULL | Relationship creation timestamp |
+| updated_at | DateTime | NOT NULL | Last modification timestamp |
+
+**Indexes and Constraints** (`<key>` is procedure or condition):
+- `idx_imaging_study_<key>_imaging_study_id`, `idx_imaging_study_<key>_<key>_id`
+- `uq_imaging_study_<key>` UNIQUE on (imaging_study_id, record column)
+
+**Business Rules**:
+- The study and the record must belong to the same patient; moving a study removes its links
+- Cascade deletes with either parent; deleting a link never deletes either record
 
 ### imaging_series
 **Purpose**: One series (a run of images) within a study
@@ -2228,19 +2250,19 @@ username `user_id` is null and the typed name is not stored.
 - Cascade deletes with either parent
 - Only one relationship per encounter/lab_result pair
 
-### encounter_procedures, encounter_symptoms, encounter_injuries, encounter_medications, encounter_conditions
-**Purpose**: Many-to-many relationships between encounters (visits) and procedures, symptoms, injuries, medications and conditions. The five tables share one shape (`EncounterLinkMixin` in `app/models/associations.py`); only the linked-record column differs.
+### encounter_procedures, encounter_symptoms, encounter_injuries, encounter_medications, encounter_conditions, encounter_imaging_studies
+**Purpose**: Many-to-many relationships between encounters (visits) and procedures, symptoms, injuries, medications, conditions and imaging studies. The six tables share one shape (`EncounterLinkMixin` in `app/models/associations.py`); only the linked-record column differs.
 
 | Column | Type | Constraints | Description |
 |--------|------|-------------|-------------|
 | id | Integer | PRIMARY KEY | Unique relationship ID |
 | encounter_id | Integer | FK(encounters.id) ON DELETE CASCADE, NOT NULL | Associated encounter |
-| procedure_id / symptom_id / injury_id / medication_id / condition_id | Integer | FK(<record table>.id) ON DELETE CASCADE, NOT NULL | Associated record (one column per table) |
+| procedure_id / symptom_id / injury_id / medication_id / condition_id / imaging_study_id | Integer | FK(<record table>.id) ON DELETE CASCADE, NOT NULL | Associated record (one column per table) |
 | relevance_note | String | | Optional note for this link (max 500 characters via the API) |
 | created_at | DateTime | NOT NULL | Relationship creation timestamp |
 | updated_at | DateTime | NOT NULL | Last modification timestamp |
 
-**Indexes** (`<key>` is procedure, symptom, injury, medication or condition):
+**Indexes** (`<key>` is procedure, symptom, injury, medication, condition or imaging_study):
 - `idx_encounter_<key>_encounter_id` on encounter_id
 - `idx_encounter_<key>_<key>_id` on the record column
 
@@ -2251,7 +2273,7 @@ username `user_id` is null and the typed name is not stored.
 - The encounter and the linked record must belong to the same patient
 - Cascade deletes with either parent; deleting a link never deletes the record or the visit
 - Only one link per encounter/record pair
-- Created by migration `7c1e4a9b2d35`; see `docs/developer-guide/encounter-links.md` for the API
+- Created by migration `7c1e4a9b2d35` (`encounter_imaging_studies` by `16d3c7fd61b7`); see `docs/developer-guide/encounter-links.md` for the API
 
 ### treatment_encounters
 **Purpose**: Many-to-many relationship between treatments and encounters

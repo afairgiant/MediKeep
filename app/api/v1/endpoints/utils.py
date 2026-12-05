@@ -1,6 +1,6 @@
 import re
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy.exc import DatabaseError, IntegrityError, SQLAlchemyError
@@ -265,7 +265,6 @@ def handle_update_with_logging(
     current_user_patient_id: int = None,
     current_user: Any = None,
     permission: str = "edit",
-    before_update: Optional[Callable[[Any], None]] = None,
 ) -> Any:
     """
     Handle entity update with standardized logging and ownership verification.
@@ -282,8 +281,6 @@ def handle_update_with_logging(
         current_user_patient_id: Current user's patient ID (for ownership verification)
         current_user: Current user object (for multi-patient access verification)
         permission: Required permission level (default: 'edit')
-        before_update: Called with the stored entity after the access check and
-            before saving; raise to reject the update
 
     Returns:
         Updated entity object
@@ -310,9 +307,6 @@ def handle_update_with_logging(
                 current_user=current_user,
                 permission=permission,
             )
-
-        if before_update is not None:
-            before_update(entity_obj)
 
         patient_id = getattr(entity_obj, "patient_id", None)
 

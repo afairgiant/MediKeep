@@ -13,6 +13,7 @@ const ITEMS = [
   'symptoms',
   'conditions',
   'equipment',
+  'imagingStudies',
 ];
 const RECORDS = [
   'visit',
@@ -23,6 +24,7 @@ const RECORDS = [
   'treatment',
   'injury',
   'symptom',
+  'imagingStudy',
 ];
 
 const linkPanels = (locale: string) =>

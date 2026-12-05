@@ -1,4 +1,4 @@
-import { vi, describe, it, expect } from 'vitest';
+import { beforeEach, vi, describe, it, expect } from 'vitest';
 import type { FormEvent } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,9 +7,26 @@ import '@testing-library/jest-dom';
 import ImagingStudyFormWrapper from '../ImagingStudyFormWrapper';
 import { makeStudy } from './fixtures';
 import type { ImagingStudyFormData } from '../../../../types/imaging';
+import { rememberEditTab } from '../../../../utils/editTabHandoff';
 
+const api = vi.hoisted(() => ({
+  getRecordEncounterLinks: vi.fn(),
+  getImagingStudyLinks: vi.fn(),
+}));
+
+vi.mock('../../../../services/api', () => ({ apiService: api }));
 vi.mock('../../../../services/logger', () => ({
   default: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
+}));
+vi.mock('../../../shared/RecordLinkCard', () => ({
+  default: (props: Record<string, unknown>) => (
+    <div data-testid="link-card">{JSON.stringify(props)}</div>
+  ),
+}));
+vi.mock('../../../shared/RecordVisitsTab', () => ({
+  default: (props: Record<string, unknown>) => (
+    <div data-testid="visits-card">{JSON.stringify(props)}</div>
+  ),
 }));
 vi.mock('../../practitioners/PractitionerSelectWithCreate', () => ({
   default: ({
@@ -32,8 +49,6 @@ const formData: ImagingStudyFormData = {
   title: '',
   notes: 'Old note',
   report_text: '',
-  procedure_id: '7',
-  encounter_id: '',
   practitioner_id: '',
   tags: [],
 };
@@ -53,8 +68,7 @@ const renderForm = (props = {}) => {
         isOpen
         study={makeStudy()}
         formData={formData}
-        procedureOptions={[{ value: '7', label: 'Knee arthroscopy' }]}
-        encounterOptions={[{ value: '9', label: 'Ortho follow-up' }]}
+        patientId={1}
         {...handlers}
         {...props}
       />
@@ -62,6 +76,18 @@ const renderForm = (props = {}) => {
   );
   return handlers;
 };
+
+const cardProps = (testId: string) =>
+  JSON.parse(screen.getByTestId(testId).textContent ?? '{}');
+
+beforeEach(() => {
+  api.getRecordEncounterLinks.mockReset().mockResolvedValue([{ id: 1 }]);
+  api.getImagingStudyLinks
+    .mockReset()
+    .mockImplementation((_id: number, linkType: string) =>
+      Promise.resolve(linkType === 'procedures' ? [{ id: 1 }, { id: 2 }] : [])
+    );
+});
 
 describe('ImagingStudyFormWrapper', () => {
   it('renders nothing when closed', () => {
@@ -81,25 +107,71 @@ describe('ImagingStudyFormWrapper', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows the current link and reports a newly picked one', async () => {
-    const { onFieldChange } = renderForm();
+  it("offers the study's visits, procedures and conditions as link tabs, with their counts", async () => {
+    renderForm();
 
-    expect(screen.getByDisplayValue('Knee arthroscopy')).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('textbox', { name: 'Visit' }));
-    await userEvent.click(await screen.findByText('Ortho follow-up'));
-
-    expect(onFieldChange).toHaveBeenCalledWith('encounter_id', '9');
+    expect(
+      await screen.findByRole('tab', {
+        name: 'shared:categories.procedures (2)',
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Visits (1)' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('tab', { name: 'shared:categories.conditions (0)' })
+    ).toBeInTheDocument();
+    expect(api.getRecordEncounterLinks).toHaveBeenCalledWith(
+      'imaging-studies',
+      4,
+      expect.anything()
+    );
   });
 
-  it('disables the procedure and visit pickers while they load', () => {
-    renderForm({ linksLoading: true });
+  it("opens the shared card for the study's procedures, offering its patient's records", async () => {
+    renderForm();
 
-    expect(screen.getByRole('textbox', { name: 'Procedure' })).toBeDisabled();
-    expect(screen.getByRole('textbox', { name: 'Visit' })).toBeDisabled();
+    await userEvent.click(
+      await screen.findByRole('tab', { name: /shared:categories\.procedures/ })
+    );
+
+    expect(cardProps('link-card')).toMatchObject({
+      kind: 'procedures',
+      recordPath: 'imaging-studies',
+      recordId: 4,
+      patientId: 1,
+    });
+  });
+
+  it('opens on the tab the View dialog had open', async () => {
+    rememberEditTab('imagingStudies', 'conditions');
+
+    renderForm();
+
     expect(
-      screen.getByRole('textbox', { name: 'Practitioner' })
-    ).not.toBeDisabled();
+      await screen.findByRole('tab', { name: /shared:categories\.conditions/ })
+    ).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('opens on Details when the View dialog was on its overview', () => {
+    rememberEditTab('imagingStudies', 'overview');
+
+    renderForm();
+
+    expect(screen.getByRole('tab', { name: 'Details' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+  });
+
+  it("opens the shared visits card for the study's visits", async () => {
+    renderForm();
+
+    await userEvent.click(await screen.findByRole('tab', { name: /Visits/ }));
+
+    expect(cardProps('visits-card')).toMatchObject({
+      recordType: 'imaging-studies',
+      recordId: 4,
+      patientId: 1,
+    });
   });
 
   it('reports a practitioner picked in the shared picker', () => {
@@ -110,16 +182,6 @@ describe('ImagingStudyFormWrapper', () => {
     });
 
     expect(onFieldChange).toHaveBeenCalledWith('practitioner_id', '5');
-  });
-
-  it('says when the procedures and visits could not be loaded', () => {
-    renderForm({ linksFailed: true });
-
-    expect(
-      screen.getByText(
-        'Your procedures and visits could not be loaded. Close and reopen the study to try again.'
-      )
-    ).toBeInTheDocument();
   });
 
   it('offers a name, hinting at the name from the files, and reports it as typed', async () => {

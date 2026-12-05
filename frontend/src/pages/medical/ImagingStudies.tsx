@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentType, FormEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { Container, Paper, Stack } from '@mantine/core';
 import { IconBodyScan, IconUpload } from '@tabler/icons-react';
 import { useMedicalData } from '../../hooks/useMedicalData';
@@ -13,7 +14,6 @@ import { useDateFormat } from '../../hooks/useDateFormat';
 import { usePatientPermissions } from '../../hooks/usePatientPermissions';
 import { usePractitioners } from '../../hooks/useGlobalData';
 import { apiService } from '../../services/api';
-import logger from '../../services/logger';
 import { PageHeader as PageHeaderJs } from '../../components';
 import { ResponsiveTable as ResponsiveTableJs } from '../../components/adapters';
 import PaginationControls from '../../components/shared/PaginationControls';
@@ -40,13 +40,6 @@ import type {
   LinkOption,
   Practitioner,
 } from '../../types/imaging';
-
-interface DatedRecord {
-  id: number;
-  date?: string | null;
-  procedure_name?: string;
-  reason?: string;
-}
 
 interface DateFormatHook {
   formatDate: (_date: string | null | undefined) => string;
@@ -101,8 +94,6 @@ const EMPTY_FORM_DATA: ImagingStudyFormData = {
   title: '',
   notes: '',
   report_text: '',
-  procedure_id: '',
-  encounter_id: '',
   practitioner_id: '',
   tags: [],
 };
@@ -114,82 +105,11 @@ const toText = (value: string): string | null => (value.trim() ? value : null);
 const toFormId = (value: number | null): string =>
   value === null ? '' : String(value);
 
-const toDatedOptions = (
-  records: DatedRecord[],
-  nameField: 'procedure_name' | 'reason',
-  formatDate: DateFormatHook['formatDate']
-): LinkOption[] =>
-  records.map(record => ({
-    value: String(record.id),
-    label: [record[nameField], formatDate(record.date)]
-      .filter(Boolean)
-      .join(' - '),
-  }));
-
-/** The patient's procedures and visits for the link pickers, loaded once a study is opened. */
-const useLinkTargets = (patientId: number | undefined, enabled: boolean) => {
-  const [procedures, setProcedures] = useState<DatedRecord[]>([]);
-  const [encounters, setEncounters] = useState<DatedRecord[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const loadedFor = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (loadedFor.current === patientId) return undefined;
-    // Stale or failed lists must not show while the next load runs
-    setProcedures([]);
-    setEncounters([]);
-    setFailed(false);
-    loadedFor.current = null;
-    if (!enabled || !patientId) return undefined;
-    loadedFor.current = patientId;
-    const controller = new AbortController();
-    let settled = false;
-    setLoading(true);
-    // Settled separately so one failing list still leaves the other usable
-    Promise.allSettled([
-      apiService.getPatientProcedures(patientId, controller.signal),
-      apiService.getPatientEncounters(patientId, controller.signal),
-    ]).then(([procedureResult, encounterResult]) => {
-      settled = true;
-      if (controller.signal.aborted) return;
-      if (procedureResult.status === 'fulfilled') {
-        setProcedures(procedureResult.value ?? []);
-      }
-      if (encounterResult.status === 'fulfilled') {
-        setEncounters(encounterResult.value ?? []);
-      }
-      const rejected = [procedureResult, encounterResult].filter(
-        result => result.status === 'rejected'
-      );
-      if (rejected.length > 0) {
-        // Opening a study again retries
-        loadedFor.current = null;
-        setFailed(true);
-        logger.error('imaging_link_targets_error', {
-          message: 'Failed to load procedures or visits for imaging links',
-          failedCount: rejected.length,
-          component: 'ImagingStudies',
-        });
-      }
-      setLoading(false);
-    });
-    return () => {
-      controller.abort();
-      if (!settled) {
-        loadedFor.current = null;
-        setLoading(false);
-      }
-    };
-  }, [patientId, enabled]);
-
-  return { procedures, encounters, loading, failed };
-};
-
 const ImagingStudies = () => {
   const responsive = useResponsive();
   const { t } = useTranslation(['imaging', 'shared']);
   const { formatDate } = useDateFormat() as DateFormatHook;
+  const navigate = useNavigate();
   const { isViewOnly, viewOnlyTooltip } = usePatientPermissions();
   const { practitioners: loadedPractitioners } = usePractitioners() as {
     practitioners: Practitioner[] | null;
@@ -328,24 +248,6 @@ const ImagingStudies = () => {
     setEditingStudy(null);
   }, [currentPatient?.id]);
 
-  const {
-    procedures,
-    encounters,
-    loading: linksLoading,
-    failed: linksFailed,
-  } = useLinkTargets(
-    currentPatient?.id,
-    showViewModal || editingStudy !== null
-  );
-
-  const procedureOptions = useMemo(
-    () => toDatedOptions(procedures, 'procedure_name', formatDate),
-    [procedures, formatDate]
-  );
-  const encounterOptions = useMemo(
-    () => toDatedOptions(encounters, 'reason', formatDate),
-    [encounters, formatDate]
-  );
   const practitionerOptions = useMemo<LinkOption[]>(
     () =>
       practitioners.map(practitioner => ({
@@ -361,8 +263,6 @@ const ImagingStudies = () => {
       title: study.title ?? '',
       notes: study.notes ?? '',
       report_text: study.report_text ?? '',
-      procedure_id: toFormId(study.procedure_id),
-      encounter_id: toFormId(study.encounter_id),
       practitioner_id: toFormId(study.practitioner_id),
       tags: study.tags ?? [],
     });
@@ -389,8 +289,6 @@ const ImagingStudies = () => {
       title: toText(formData.title),
       notes: toText(formData.notes),
       report_text: toText(formData.report_text),
-      procedure_id: toId(formData.procedure_id),
-      encounter_id: toId(formData.encounter_id),
       practitioner_id: toId(formData.practitioner_id),
       tags: formData.tags,
     });
@@ -600,11 +498,9 @@ const ImagingStudies = () => {
         formData={formData}
         onFieldChange={handleFieldChange}
         onSubmit={handleSubmit}
-        procedureOptions={procedureOptions}
-        encounterOptions={encounterOptions}
         practitioners={practitioners}
-        linksLoading={linksLoading}
-        linksFailed={linksFailed}
+        patientId={editingStudy?.patient_id}
+        navigate={navigate}
         formError={formError}
       />
 
@@ -613,10 +509,7 @@ const ImagingStudies = () => {
         onClose={handleCloseViewModal}
         study={viewingStudy}
         onEdit={handleEditStudy}
-        procedureOptions={procedureOptions}
-        encounterOptions={encounterOptions}
         practitionerOptions={practitionerOptions}
-        linksLoading={linksLoading}
         disableEdit={isViewOnly}
         disableEditTooltip={viewOnlyTooltip}
       />

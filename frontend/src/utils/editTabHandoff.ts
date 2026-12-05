@@ -16,6 +16,7 @@ export type EditTabEntity =
   | 'allergies'
   | 'conditions'
   | 'equipment'
+  | 'imagingStudies'
   | 'immunizations'
   | 'injuries'
   | 'insurance'
@@ -44,10 +45,15 @@ const VIEW_TO_EDIT_TAB: Record<EditTabEntity, TabMap> = {
       'visits',
       'notes',
       'labResults',
+      'imagingStudies',
       'documents'
     ),
   },
   equipment: sameTabs('basic', 'device', 'dates', 'documents', 'notes'),
+  imagingStudies: {
+    overview: 'details',
+    ...sameTabs('visits', 'procedures', 'conditions'),
+  },
   immunizations: {
     overview: 'basic',
     ...sameTabs('administration', 'notes', 'documents'),
@@ -91,7 +97,14 @@ const VIEW_TO_EDIT_TAB: Record<EditTabEntity, TabMap> = {
   },
   procedures: {
     overview: 'basic',
-    ...sameTabs('clinical', 'visits', 'labResults', 'notes', 'documents'),
+    ...sameTabs(
+      'clinical',
+      'visits',
+      'labResults',
+      'imagingStudies',
+      'notes',
+      'documents'
+    ),
   },
   symptoms: {
     overview: 'basic',
@@ -122,6 +135,7 @@ const VIEW_TO_EDIT_TAB: Record<EditTabEntity, TabMap> = {
       'link-conditions',
       'link-medications',
       'link-labResults',
+      'link-imagingStudies',
       'notes',
       'documents'
     ),

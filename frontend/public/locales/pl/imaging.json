@@ -22,14 +22,11 @@
     "images": "Obrazy",
     "size": "Rozmiar",
     "report": "Opis badania",
-    "procedure": "Procedura",
-    "visit": "Wizyta",
     "practitioner": "Lekarz"
   },
   "view": {
     "title": "Szczegóły badania obrazowego",
     "fromFiles": "Z zaimportowanych plików",
-    "linkedRecords": "Powiązane rekordy",
     "seriesList": "Serie",
     "seriesLoading": "Wczytywanie serii...",
     "seriesError": "Nie udało się wczytać listy serii."
@@ -81,12 +78,7 @@
     "nameHint": "Pozostaw puste, aby użyć nazwy z zaimportowanych plików.",
     "notesPlaceholder": "Twoje notatki dotyczące tego badania",
     "reportPlaceholder": "Wklej tutaj opis radiologiczny",
-    "selectProcedure": "Wybierz procedurę",
-    "selectVisit": "Wybierz wizytę",
-    "selectPractitioner": "Wybierz lekarza",
-    "noMatches": "Brak wyników",
-    "loadingOptions": "Wczytywanie...",
-    "linksError": "Nie udało się wczytać Twoich procedur i wizyt. Zamknij i ponownie otwórz badanie, aby spróbować jeszcze raz."
+    "selectPractitioner": "Wybierz lekarza"
   },
   "modalities": {
     "CT": "TK",

@@ -1,9 +1,9 @@
 import {
-  RECORD_LINK_KIND_CONFIG,
   RECORD_LINK_KINDS,
   type RecordLinkKind,
   type RecordLinkPath,
 } from '../constants/recordLinkKinds';
+import { recordLinkSource } from '../constants/recordLinkSources';
 import {
   linkCountKey,
   useLinkCounts,
@@ -36,14 +36,12 @@ export const useRecordLinkCounts = (
   useLoadLinkCounts(
     kinds.map((kind, index) => ({
       key: keys[index],
-      load: async signal => {
-        const rows = await RECORD_LINK_KIND_CONFIG[kind].list(
-          path,
-          recordId as number,
-          signal
-        );
-        return Array.isArray(rows) ? rows.length : 0;
-      },
+      load: async signal =>
+        (
+          await recordLinkSource(kind, path, recordId as number, null).loadRows(
+            signal
+          )
+        ).length,
     })),
     Boolean(recordId)
   );

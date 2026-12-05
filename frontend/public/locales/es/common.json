@@ -954,7 +954,8 @@
       "injuries": "lesiones",
       "symptoms": "síntomas",
       "conditions": "condiciones",
-      "equipment": "equipos médicos"
+      "equipment": "equipos médicos",
+      "imagingStudies": "estudios de imagen"
     },
     "records": {
       "visit": "esta visita",
@@ -964,12 +965,14 @@
       "condition": "esta condición",
       "treatment": "este tratamiento",
       "injury": "esta lesión",
-      "symptom": "este síntoma"
+      "symptom": "este síntoma",
+      "imagingStudy": "este estudio de imagen"
     }
   },
   "recordRelationships": {
     "linkFailed": "El registro se creó, pero no se pudieron guardar algunos vínculos con visitas. Puede añadirlos editando el registro.",
-    "labResultLinkFailed": "El registro se creó, pero no se pudieron guardar algunos vínculos con resultados de laboratorio. Puede añadirlos editando el registro."
+    "labResultLinkFailed": "El registro se creó, pero no se pudieron guardar algunos vínculos con resultados de laboratorio. Puede añadirlos editando el registro.",
+    "imagingStudyLinkFailed": "El registro se creó, pero no se pudieron guardar algunos vínculos con estudios de imagen. Puede añadirlos editando el registro."
   },
   "search": {
     "activeFilterCount": "{{count}} filtros activos",

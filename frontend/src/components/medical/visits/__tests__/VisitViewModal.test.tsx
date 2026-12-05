@@ -97,7 +97,7 @@ describe('VisitViewModal - linked record tabs', () => {
   it('shows no link tabs and no Link menu for a visit without links', async () => {
     linkRows = {};
     renderModal();
-    await waitFor(() => expect(api.getEncounterLinks).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(api.getEncounterLinks).toHaveBeenCalledTimes(8));
     expect(
       screen.queryByRole('tab', { name: /shared:categories\./ })
     ).toBeNull();

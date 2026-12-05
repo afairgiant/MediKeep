@@ -11,7 +11,7 @@ fields), so ``reverse`` is False for treatments and lab results are not listed h
 """
 
 from dataclasses import dataclass
-from typing import Any, List
+from typing import Any, Callable, List, Optional
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
@@ -28,12 +28,14 @@ from app.crud.encounter import (
     CRUDEncounterLink,
     encounter,
     encounter_condition,
+    encounter_imaging_study,
     encounter_injury,
     encounter_medication,
     encounter_procedure,
     encounter_symptom,
     encounter_treatment,
 )
+from app.crud.imaging_study import imaging_study
 from app.models.models import User
 from app.schemas.encounter import (
     EncounterLinkBulkCreate,
@@ -48,7 +50,7 @@ logger = get_logger(__name__, "app")
 
 
 @dataclass(frozen=True)
-class EncounterLinkConfig:
+class EncounterLinkConfig:  # pylint: disable=too-many-instance-attributes
     """Describes one linkable record type."""
 
     path: str  # URL segment, e.g. "procedures"
@@ -58,6 +60,12 @@ class EncounterLinkConfig:
     date_attr: str  # Display date column on the linked model
     status_attr: str = "status"
     reverse: bool = True  # False when the record router already owns /encounters
+    # (db, id) -> record with its row locked, for records a move can take to another patient
+    lock: Optional[Callable[[Session, int], Any]] = None
+
+
+def _lock_imaging_study(db: Session, study_id: int):
+    return imaging_study.lock_for_update(db, study_id)
 
 
 ENCOUNTER_LINK_CONFIGS = {
@@ -83,6 +91,14 @@ ENCOUNTER_LINK_CONFIGS = {
     ),
     "conditions": EncounterLinkConfig(
         "conditions", "Condition", encounter_condition, "diagnosis", "onset_date"
+    ),
+    "imaging-studies": EncounterLinkConfig(
+        "imaging-studies",
+        "Imaging study",
+        encounter_imaging_study,
+        "display_name",
+        "study_date",
+        lock=_lock_imaging_study,
     ),
     "treatments": EncounterLinkConfig(
         "treatments",
@@ -129,9 +145,21 @@ def _get_encounter(
 
 
 def _get_entity(
-    db, request, config, entity_id, current_user_patient_id, current_user, permission
+    db,
+    request,
+    config,
+    entity_id,
+    current_user_patient_id,
+    current_user,
+    permission,
+    lock=False,
 ):
-    entity = db.get(config.crud.entity_model, entity_id)
+    """The accessible record; with lock, a lockable record stays locked until the link is saved."""
+    entity = (
+        config.lock(db, entity_id)
+        if lock and config.lock
+        else db.get(config.crud.entity_model, entity_id)
+    )
     handle_not_found(entity, config.label, request)
     verify_patient_ownership(
         entity,
@@ -252,6 +280,7 @@ def _register_visit_routes(router: APIRouter, config: EncounterLinkConfig) -> No
                 current_user_patient_id,
                 current_user,
                 "view",
+                lock=True,
             )
             _require_same_patient(request, config, entity, db_encounter)
             link = _create_one(
@@ -282,6 +311,7 @@ def _register_visit_routes(router: APIRouter, config: EncounterLinkConfig) -> No
                     current_user_patient_id,
                     current_user,
                     "view",
+                    lock=True,
                 )
                 _require_same_patient(request, config, entity, db_encounter)
                 entities[entity_id] = entity
@@ -415,6 +445,7 @@ def _register_record_routes(router: APIRouter, config: EncounterLinkConfig) -> N
                 current_user_patient_id,
                 current_user,
                 "edit",
+                lock=True,
             )
             db_encounter = _get_same_patient_encounter(
                 db,
@@ -447,6 +478,7 @@ def _register_record_routes(router: APIRouter, config: EncounterLinkConfig) -> N
                 current_user_patient_id,
                 current_user,
                 "edit",
+                lock=True,
             )
             encounters = {
                 encounter_id: _get_same_patient_encounter(
@@ -459,21 +491,20 @@ def _register_record_routes(router: APIRouter, config: EncounterLinkConfig) -> N
                 )
                 for encounter_id in bulk_in.encounter_ids
             }
-            results = []
-            for encounter_id, db_encounter in encounters.items():
-                if config.crud.get_by_encounter_and_entity(
-                    db, encounter_id=encounter_id, entity_id=entity_id
-                ):
-                    continue
-                link = config.crud.create_link(
-                    db,
-                    encounter_id=encounter_id,
-                    entity_id=entity_id,
-                    relevance_note=bulk_in.relevance_note,
-                )
+            # One commit, so a locked record stays locked until every link is saved
+            created = config.crud.create_bulk_for_entity(
+                db,
+                entity_id=entity_id,
+                encounter_ids=list(encounters),
+                relevance_note=bulk_in.relevance_note,
+            )
+            for link in created:
+                db_encounter = encounters[link.encounter_id]
                 _log(request, current_user, "create", config, link.id, db_encounter)
-                results.append(_serialize(config, link, entity, db_encounter))
-            return results
+            return [
+                _serialize(config, link, entity, encounters[link.encounter_id])
+                for link in created
+            ]
 
     def update_link(
         request: Request,

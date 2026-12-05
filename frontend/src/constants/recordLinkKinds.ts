@@ -1,11 +1,11 @@
 import {
+  IconBodyScan,
   IconFlask,
   IconPill,
+  IconScissors,
   IconStethoscope,
   type TablerIcon,
 } from '@tabler/icons-react';
-
-import { apiService } from '../services/api';
 
 /** Records whose dialogs show linked-record tabs (see RecordLinkTabButtons). */
 export type RecordLinkPath =
@@ -13,22 +13,26 @@ export type RecordLinkPath =
   | 'medications'
   | 'procedures'
   | 'injuries'
-  | 'symptoms';
+  | 'symptoms'
+  | 'imaging-studies';
 
 /** The kinds of record a record's dialog links to. */
 export type RecordLinkKind =
   | 'visits'
   | 'labResults'
   | 'medications'
-  | 'conditions';
+  | 'conditions'
+  | 'procedures'
+  | 'imagingStudies';
 
 /** Which link kinds each record has, in tab order. */
 export const RECORD_LINK_KINDS: Record<RecordLinkPath, RecordLinkKind[]> = {
-  conditions: ['medications', 'labResults', 'visits'],
+  conditions: ['medications', 'labResults', 'visits', 'imagingStudies'],
   medications: ['conditions', 'labResults', 'visits'],
-  procedures: ['visits', 'labResults'],
+  procedures: ['visits', 'labResults', 'imagingStudies'],
   injuries: ['visits'],
   symptoms: ['visits'],
+  'imaging-studies': ['visits', 'procedures', 'conditions'],
 };
 
 export interface RecordLinkKindConfig {
@@ -38,15 +42,11 @@ export interface RecordLinkKindConfig {
     | 'shared:tabs.visits'
     | 'shared:tabs.labResults'
     | 'shared:categories.medications'
-    | 'shared:categories.conditions';
+    | 'shared:categories.conditions'
+    | 'shared:categories.procedures'
+    | 'shared:categories.imaging_studies';
   /** Shown when the translation is missing */
   defaultLabel?: string;
-  /** The links the record has of this kind (only their number is used for the tab) */
-  list: (
-    _path: RecordLinkPath,
-    _recordId: number,
-    _signal: AbortSignal
-  ) => Promise<unknown>;
 }
 
 export const RECORD_LINK_KIND_CONFIG: Record<
@@ -57,25 +57,25 @@ export const RECORD_LINK_KIND_CONFIG: Record<
     icon: IconStethoscope,
     labelKey: 'shared:tabs.visits',
     defaultLabel: 'Visits',
-    list: (path, id, signal) =>
-      apiService.getRecordEncounterLinks(path, id, signal),
   },
   labResults: {
     icon: IconFlask,
     labelKey: 'shared:tabs.labResults',
-    list: (path, id, signal) =>
-      apiService.getRecordLabResultLinks(path, id, signal),
   },
-  // A condition's medications and a medication's conditions are the same links
   medications: {
     icon: IconPill,
     labelKey: 'shared:categories.medications',
-    list: (_path, id, signal) =>
-      apiService.getConditionMedicationLinks(id, signal),
   },
   conditions: {
     icon: IconStethoscope,
     labelKey: 'shared:categories.conditions',
-    list: (_path, id, signal) => apiService.getMedicationConditions(id, signal),
+  },
+  procedures: {
+    icon: IconScissors,
+    labelKey: 'shared:categories.procedures',
+  },
+  imagingStudies: {
+    icon: IconBodyScan,
+    labelKey: 'shared:categories.imaging_studies',
   },
 };

@@ -25,6 +25,8 @@ from app.core.utils.visit_reminders import (
 )
 from app.schemas.merged_rules import MergedRule
 from app.schemas.validators import (
+    validate_link_ids,
+    validate_link_note,
     validate_positive_id,
     validate_required_text,
     validate_text_field,
@@ -523,21 +525,6 @@ class LabResultEncounterBulkCreate(BaseModel):
 # =============================================================================
 
 
-def _validate_link_note(v: Optional[str]) -> Optional[str]:
-    if v and len(v.strip()) > 500:
-        raise ValueError("Relevance note must be less than 500 characters")
-    return v.strip() if v else None
-
-
-def _validate_link_ids(v: List[int], label: str) -> List[int]:
-    if not v:
-        raise ValueError(f"At least one {label} ID is required")
-    for id_val in v:
-        if id_val <= 0:
-            raise ValueError(f"All {label} IDs must be positive integers")
-    return list(dict.fromkeys(v))
-
-
 class EncounterLinkCreate(BaseModel):
     """Link one record to an encounter (visit side)."""
 
@@ -552,7 +539,7 @@ class EncounterLinkCreate(BaseModel):
     @field_validator("relevance_note")
     @classmethod
     def validate_relevance_note(cls, v):
-        return _validate_link_note(v)
+        return validate_link_note(v)
 
 
 class EncounterLinkBulkCreate(BaseModel):
@@ -564,12 +551,12 @@ class EncounterLinkBulkCreate(BaseModel):
     @field_validator("entity_ids")
     @classmethod
     def validate_entity_ids(cls, v):
-        return _validate_link_ids(v, "record")
+        return validate_link_ids(v, "record")
 
     @field_validator("relevance_note")
     @classmethod
     def validate_relevance_note(cls, v):
-        return _validate_link_note(v)
+        return validate_link_note(v)
 
 
 class RecordEncounterLinkCreate(BaseModel):
@@ -586,7 +573,7 @@ class RecordEncounterLinkCreate(BaseModel):
     @field_validator("relevance_note")
     @classmethod
     def validate_relevance_note(cls, v):
-        return _validate_link_note(v)
+        return validate_link_note(v)
 
 
 class RecordEncounterLinkBulkCreate(BaseModel):
@@ -598,12 +585,12 @@ class RecordEncounterLinkBulkCreate(BaseModel):
     @field_validator("encounter_ids")
     @classmethod
     def validate_encounter_ids(cls, v):
-        return _validate_link_ids(v, "encounter")
+        return validate_link_ids(v, "encounter")
 
     @field_validator("relevance_note")
     @classmethod
     def validate_relevance_note(cls, v):
-        return _validate_link_note(v)
+        return validate_link_note(v)
 
 
 class EncounterLinkUpdate(BaseModel):
@@ -614,7 +601,7 @@ class EncounterLinkUpdate(BaseModel):
     @field_validator("relevance_note")
     @classmethod
     def validate_relevance_note(cls, v):
-        return _validate_link_note(v)
+        return validate_link_note(v)
 
 
 class EncounterLinkResponse(BaseModel):

@@ -41,12 +41,6 @@ class ImagingStudy(Base):
     report_text = Column(Text, nullable=True)
     tags = Column(JSON, nullable=True, default=list)
 
-    procedure_id = Column(
-        Integer, ForeignKey("procedures.id", ondelete="SET NULL"), nullable=True
-    )
-    encounter_id = Column(
-        Integer, ForeignKey("encounters.id", ondelete="SET NULL"), nullable=True
-    )
     practitioner_id = Column(
         Integer, ForeignKey("practitioners.id", ondelete="SET NULL"), nullable=True
     )
@@ -61,9 +55,25 @@ class ImagingStudy(Base):
     )
 
     patient = orm_relationship("Patient", back_populates="imaging_studies")
-    procedure = orm_relationship("Procedure")
-    encounter = orm_relationship("Encounter")
     practitioner = orm_relationship("Practitioner")
+    encounter_relationships = orm_relationship(
+        "EncounterImagingStudy",
+        back_populates="imaging_study",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    procedure_relationships = orm_relationship(
+        "ImagingStudyProcedure",
+        back_populates="imaging_study",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    condition_relationships = orm_relationship(
+        "ImagingStudyCondition",
+        back_populates="imaging_study",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
     series = orm_relationship(
         "ImagingSeries",
         back_populates="study",
@@ -72,6 +82,16 @@ class ImagingStudy(Base):
         order_by="ImagingSeries.series_number",
     )
 
+    @property
+    def display_name(self):
+        """The user's name for the study, else its description, else its modality codes."""
+        return (
+            self.title
+            or self.study_description
+            or ", ".join(self.modalities or [])
+            or None
+        )
+
     __table_args__ = (
         UniqueConstraint(
             "patient_id",
@@ -79,8 +99,6 @@ class ImagingStudy(Base):
             name="uq_imaging_studies_patient_study_uid",
         ),
         Index("idx_imaging_studies_patient_date", "patient_id", "study_date"),
-        Index("idx_imaging_studies_procedure_id", "procedure_id"),
-        Index("idx_imaging_studies_encounter_id", "encounter_id"),
         Index("idx_imaging_studies_practitioner_id", "practitioner_id"),
     )
 

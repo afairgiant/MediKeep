@@ -22,14 +22,11 @@
     "images": "Imágenes",
     "size": "Tamaño",
     "report": "Informe",
-    "procedure": "Procedimiento",
-    "visit": "Visita",
     "practitioner": "Profesional"
   },
   "view": {
     "title": "Detalles del estudio de imagen",
     "fromFiles": "De los archivos importados",
-    "linkedRecords": "Registros vinculados",
     "seriesList": "Series",
     "seriesLoading": "Cargando series...",
     "seriesError": "No se pudo cargar la lista de series."
@@ -81,12 +78,7 @@
     "nameHint": "Déjelo en blanco para usar el nombre de los archivos importados.",
     "notesPlaceholder": "Sus notas sobre este estudio",
     "reportPlaceholder": "Pegue aquí el informe radiológico",
-    "selectProcedure": "Seleccione un procedimiento",
-    "selectVisit": "Seleccione una visita",
-    "selectPractitioner": "Seleccione un profesional",
-    "noMatches": "Sin coincidencias",
-    "loadingOptions": "Cargando...",
-    "linksError": "No se pudieron cargar sus procedimientos y visitas. Cierre y vuelva a abrir el estudio para intentarlo de nuevo."
+    "selectPractitioner": "Seleccione un profesional"
   },
   "modalities": {
     "CT": "TC",

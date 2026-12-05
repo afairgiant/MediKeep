@@ -4,18 +4,24 @@ import {
   Alert,
   Anchor,
   Badge,
+  Box,
   Group,
   Modal,
   SimpleGrid,
   Skeleton,
   Stack,
   Table,
+  Tabs,
   Text,
   Title,
 } from '@mantine/core';
+import { IconInfoCircle } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import NotesView from '../../shared/NotesView';
+import RecordLinkCard from '../../shared/RecordLinkCard';
+import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
+import RecordVisitsTab from '../../shared/RecordVisitsTab';
 import ViewModalFooter from '../../shared/ViewModalFooter';
 import OpenViewerButton from './OpenViewerButton';
 import { ClickableTagBadge } from '../../common/ClickableTagBadge';
@@ -24,6 +30,7 @@ import { useTagColors } from '../../../hooks/useTagColors';
 import { apiService } from '../../../services/api';
 import logger from '../../../services/logger';
 import { formatFileSize } from '../../../utils/helpers';
+import { rememberEditTab } from '../../../utils/editTabHandoff';
 import { navigateToEntity } from '../../../utils/linkNavigation';
 import {
   getModalityColor,
@@ -41,10 +48,7 @@ interface ImagingStudyViewModalProps {
   onClose: () => void;
   study: ImagingStudy | null;
   onEdit: (_study: ImagingStudy) => void;
-  procedureOptions?: LinkOption[];
-  encounterOptions?: LinkOption[];
   practitionerOptions?: LinkOption[];
-  linksLoading?: boolean;
   disableEdit?: boolean;
   disableEditTooltip?: string;
 }
@@ -99,10 +103,7 @@ const ImagingStudyViewModal = ({
   onClose,
   study,
   onEdit,
-  procedureOptions = [],
-  encounterOptions = [],
   practitionerOptions = [],
-  linksLoading = false,
   disableEdit = false,
   disableEditTooltip,
 }: ImagingStudyViewModalProps) => {
@@ -115,6 +116,11 @@ const ImagingStudyViewModal = ({
   const { series, loading, failed } = useStudySeries(
     isOpen ? study?.id : undefined
   );
+  const [activeTab, setActiveTab] = useState<string | null>('overview');
+
+  useEffect(() => {
+    if (isOpen) setActiveTab('overview');
+  }, [isOpen, study?.id]);
 
   if (!isOpen || !study) return null;
 
@@ -123,29 +129,23 @@ const ImagingStudyViewModal = ({
   const tags = study.tags ?? [];
 
   const handleEdit = () => {
+    if (activeTab) rememberEditTab('imagingStudies', activeTab);
     onEdit(study);
     onClose();
   };
 
-  const linkValue = (
-    entityType: string,
-    id: number | null,
-    options: LinkOption[]
-  ) => {
+  const practitionerValue = () => {
+    const id = study.practitioner_id;
     if (!id) return notSpecified;
-    const option = options.find(item => item.value === String(id));
-    if (!option && linksLoading) {
-      return t('form.loadingOptions', 'Loading...');
-    }
-    const label = option?.label ?? `#${id}`;
+    const option = practitionerOptions.find(item => item.value === String(id));
     return (
       <Anchor
         component="button"
         type="button"
         size="sm"
-        onClick={() => navigateToEntity(entityType, id, navigate)}
+        onClick={() => navigateToEntity('practitioner', id, navigate)}
       >
-        {label}
+        {option?.label ?? `#${id}`}
       </Anchor>
     );
   };
@@ -212,130 +212,159 @@ const ImagingStudyViewModal = ({
           )}
         </div>
 
-        <div>
-          <Title order={4} mb="sm">
-            {t('view.fromFiles', 'From the Imported Files')}
-          </Title>
-          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-            {fromFiles.map(item => (
+        <Tabs value={activeTab} onChange={setActiveTab}>
+          <Tabs.List>
+            <Tabs.Tab
+              value="overview"
+              leftSection={<IconInfoCircle size={16} />}
+            >
+              {t('shared:tabs.overview', 'Overview')}
+            </Tabs.Tab>
+            <RecordLinkTabButtons
+              recordPath="imaging-studies"
+              recordId={study.id}
+              isViewMode
+            />
+          </Tabs.List>
+
+          <Tabs.Panel value="overview">
+            <Stack gap="lg" mt="md">
+              <div>
+                <Title order={4} mb="sm">
+                  {t('view.fromFiles', 'From the Imported Files')}
+                </Title>
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                  {fromFiles.map(item => (
+                    <DetailItem
+                      key={item.label}
+                      label={item.label}
+                      value={item.value ?? notSpecified}
+                    />
+                  ))}
+                </SimpleGrid>
+              </div>
+
               <DetailItem
-                key={item.label}
-                label={item.label}
-                value={item.value ?? notSpecified}
+                label={t('fields.practitioner', 'Practitioner')}
+                value={practitionerValue()}
               />
-            ))}
-          </SimpleGrid>
-        </div>
 
-        <div>
-          <Title order={4} mb="sm">
-            {t('view.linkedRecords', 'Linked Records')}
-          </Title>
-          <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
-            <DetailItem
-              label={t('fields.procedure', 'Procedure')}
-              value={linkValue(
-                'procedure',
-                study.procedure_id,
-                procedureOptions
+              <div>
+                <Title order={4} mb="sm">
+                  {t('view.seriesList', 'Series')}
+                </Title>
+                {loading && (
+                  <Skeleton
+                    height={60}
+                    aria-label={t('view.seriesLoading', 'Loading series...')}
+                  />
+                )}
+                {failed && (
+                  <Alert color="red" variant="light">
+                    {t(
+                      'view.seriesError',
+                      'The series list could not be loaded.'
+                    )}
+                  </Alert>
+                )}
+                {!loading && !failed && series.length > 0 && (
+                  <Table striped>
+                    <Table.Thead>
+                      <Table.Tr>
+                        <Table.Th>{t('fields.seriesNumber', 'No.')}</Table.Th>
+                        <Table.Th>
+                          {t('fields.description', 'Description')}
+                        </Table.Th>
+                        <Table.Th>{t('fields.modality', 'Modality')}</Table.Th>
+                        <Table.Th>{t('fields.images', 'Images')}</Table.Th>
+                      </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                      {series.map(item => (
+                        <Table.Tr key={item.id}>
+                          <Table.Td>{item.series_number ?? ''}</Table.Td>
+                          <Table.Td>{item.series_description ?? ''}</Table.Td>
+                          <Table.Td>
+                            {item.modality
+                              ? getModalityLabel(item.modality, t)
+                              : ''}
+                          </Table.Td>
+                          <Table.Td>{item.instance_count}</Table.Td>
+                        </Table.Tr>
+                      ))}
+                    </Table.Tbody>
+                  </Table>
+                )}
+              </div>
+
+              {study.report_text && (
+                <div>
+                  <Title order={4} mb="sm">
+                    {t('fields.report', 'Report')}
+                  </Title>
+                  <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                    {study.report_text}
+                  </Text>
+                </div>
               )}
-            />
-            <DetailItem
-              label={t('fields.visit', 'Visit')}
-              value={linkValue(
-                'encounter',
-                study.encounter_id,
-                encounterOptions
+
+              {study.notes && (
+                <div>
+                  <Title order={4} mb="sm">
+                    {t('shared:tabs.notes', 'Notes')}
+                  </Title>
+                  <NotesView value={study.notes} />
+                </div>
               )}
-            />
-            <DetailItem
-              label={t('fields.practitioner', 'Practitioner')}
-              value={linkValue(
-                'practitioner',
-                study.practitioner_id,
-                practitionerOptions
+
+              {tags.length > 0 && (
+                <div>
+                  <Title order={4} mb="sm">
+                    {t('shared:labels.tags', 'Tags')}
+                  </Title>
+                  <Group gap="xs">
+                    {tags.map(tag => (
+                      <ClickableTagBadge
+                        key={tag}
+                        tag={tag}
+                        color={getTagColor(tag)}
+                      />
+                    ))}
+                  </Group>
+                </div>
               )}
-            />
-          </SimpleGrid>
-        </div>
+            </Stack>
+          </Tabs.Panel>
 
-        <div>
-          <Title order={4} mb="sm">
-            {t('view.seriesList', 'Series')}
-          </Title>
-          {loading && (
-            <Skeleton
-              height={60}
-              aria-label={t('view.seriesLoading', 'Loading series...')}
-            />
-          )}
-          {failed && (
-            <Alert color="red" variant="light">
-              {t('view.seriesError', 'The series list could not be loaded.')}
-            </Alert>
-          )}
-          {!loading && !failed && series.length > 0 && (
-            <Table striped>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>{t('fields.seriesNumber', 'No.')}</Table.Th>
-                  <Table.Th>{t('fields.description', 'Description')}</Table.Th>
-                  <Table.Th>{t('fields.modality', 'Modality')}</Table.Th>
-                  <Table.Th>{t('fields.images', 'Images')}</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {series.map(item => (
-                  <Table.Tr key={item.id}>
-                    <Table.Td>{item.series_number ?? ''}</Table.Td>
-                    <Table.Td>{item.series_description ?? ''}</Table.Td>
-                    <Table.Td>
-                      {item.modality ? getModalityLabel(item.modality, t) : ''}
-                    </Table.Td>
-                    <Table.Td>{item.instance_count}</Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          )}
-        </div>
-
-        {study.report_text && (
-          <div>
-            <Title order={4} mb="sm">
-              {t('fields.report', 'Report')}
-            </Title>
-            <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-              {study.report_text}
-            </Text>
-          </div>
-        )}
-
-        {study.notes && (
-          <div>
-            <Title order={4} mb="sm">
-              {t('shared:tabs.notes', 'Notes')}
-            </Title>
-            <NotesView value={study.notes} />
-          </div>
-        )}
-
-        {tags.length > 0 && (
-          <div>
-            <Title order={4} mb="sm">
-              {t('shared:labels.tags', 'Tags')}
-            </Title>
-            <Group gap="xs">
-              {tags.map(tag => (
-                <ClickableTagBadge
-                  key={tag}
-                  tag={tag}
-                  color={getTagColor(tag)}
+          <Tabs.Panel value="visits">
+            <Box mt="md">
+              {activeTab === 'visits' && (
+                <RecordVisitsTab
+                  recordType="imaging-studies"
+                  recordId={study.id}
+                  isViewMode
+                  navigate={navigate}
                 />
-              ))}
-            </Group>
-          </div>
-        )}
+              )}
+            </Box>
+          </Tabs.Panel>
+
+          {(['procedures', 'conditions'] as const).map(kind => (
+            <Tabs.Panel key={kind} value={kind}>
+              <Box mt="md">
+                {activeTab === kind && (
+                  <RecordLinkCard
+                    kind={kind}
+                    recordPath="imaging-studies"
+                    recordId={study.id}
+                    isViewMode
+                    navigate={navigate}
+                  />
+                )}
+              </Box>
+            </Tabs.Panel>
+          ))}
+        </Tabs>
 
         <ViewModalFooter
           onClose={onClose}

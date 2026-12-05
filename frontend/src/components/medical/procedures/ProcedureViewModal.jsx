@@ -468,6 +468,21 @@ const ProcedureViewModal = ({
               </Box>
             </Tabs.Panel>
 
+            {/* Imaging Studies Tab */}
+            <Tabs.Panel value="imagingStudies">
+              <Box mt="md">
+                {activeTab === 'imagingStudies' && (
+                  <RecordLinkCard
+                    kind="imagingStudies"
+                    recordPath="procedures"
+                    recordId={procedure.id}
+                    isViewMode
+                    navigate={navigate}
+                  />
+                )}
+              </Box>
+            </Tabs.Panel>
+
             {/* Notes Tab */}
             <Tabs.Panel value="notes">
               <Box mt="md">

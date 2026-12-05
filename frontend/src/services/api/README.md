@@ -132,7 +132,9 @@ Studies are created only by importing DICOM files, so there is no create method.
 - `importImagingFile(file, patientId, { onProgress, signal })` - Upload a `.dcm` or `.zip` as the raw request body (XHR, so `onProgress(loadedBytes, totalBytes)` reports upload progress); retries once on the fallback URL when the first can't be reached; resolves to the queued import job
 - `getImagingImportJob(jobId, signal)` - Get an import job's progress, then its summary or error
 - `moveImagingStudy(studyId, targetPatientId, signal)` - Move a study to another patient the user can edit
-- `updateImagingStudy(studyId, studyData, signal)` - Update notes, report text, tags and links
+- `updateImagingStudy(studyId, studyData, signal)` - Update the name, notes, report text, practitioner and tags
+- `getImagingStudyLinks(studyId, linkType, signal)`, `createImagingStudyLinksBulk(studyId, linkType, data, signal)`, `updateImagingStudyLink(studyId, linkType, relationshipId, data, signal)`, `deleteImagingStudyLink(studyId, linkType, relationshipId, signal)` - A study's procedure or condition links (`linkType` is `procedures` or `conditions`); its visit links use the record-side encounter link helpers with `imaging-studies`
+- `getRecordImagingStudyLinks(recordPath, recordId, signal)`, `createRecordImagingStudyLinksBulk(recordPath, recordId, data, signal)`, `updateRecordImagingStudyLink(recordPath, recordId, relationshipId, data, signal)`, `deleteRecordImagingStudyLink(recordPath, recordId, relationshipId, signal)` - The same links from a procedure or condition (`recordPath` is `procedures` or `conditions`)
 - `deleteImagingStudy(studyId, signal)` - Delete a study; its files move to trash
 
 #### Encounters

@@ -14,8 +14,6 @@ export interface ImagingStudy {
   title: string | null;
   notes: string | null;
   report_text: string | null;
-  procedure_id: number | null;
-  encounter_id: number | null;
   practitioner_id: number | null;
   series_count: number;
   instance_count: number;
@@ -49,13 +47,11 @@ export interface ImagingStudyFormData {
   title: string;
   notes: string;
   report_text: string;
-  procedure_id: string;
-  encounter_id: string;
   practitioner_id: string;
   tags: string[];
 }
 
-/** A procedure, visit or practitioner offered as a link target. */
+/** A practitioner offered as a link target. */
 export interface LinkOption {
   value: string;
   label: string;

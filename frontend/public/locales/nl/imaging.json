@@ -22,14 +22,11 @@
     "images": "Beelden",
     "size": "Grootte",
     "report": "Verslag",
-    "procedure": "Ingreep",
-    "visit": "Bezoek",
     "practitioner": "Zorgverlener"
   },
   "view": {
     "title": "Details van beeldvormend onderzoek",
     "fromFiles": "Uit de geïmporteerde bestanden",
-    "linkedRecords": "Gekoppelde gegevens",
     "seriesList": "Series",
     "seriesLoading": "Series laden...",
     "seriesError": "De lijst met series kon niet worden geladen."
@@ -81,12 +78,7 @@
     "nameHint": "Laat leeg om de naam uit de geïmporteerde bestanden te gebruiken.",
     "notesPlaceholder": "Uw notities over dit onderzoek",
     "reportPlaceholder": "Plak hier het radiologieverslag",
-    "selectProcedure": "Selecteer een ingreep",
-    "selectVisit": "Selecteer een bezoek",
-    "selectPractitioner": "Selecteer een zorgverlener",
-    "noMatches": "Geen overeenkomsten",
-    "loadingOptions": "Laden...",
-    "linksError": "Uw ingrepen en bezoeken konden niet worden geladen. Sluit het onderzoek en open het opnieuw om het nog eens te proberen."
+    "selectPractitioner": "Selecteer een zorgverlener"
   },
   "modalities": {
     "CT": "CT",

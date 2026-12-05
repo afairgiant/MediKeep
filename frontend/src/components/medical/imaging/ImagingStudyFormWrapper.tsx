@@ -1,28 +1,31 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ComponentType, FormEvent, ReactNode } from 'react';
 import {
-  Alert,
   Box,
   Button,
   Grid,
   Group,
   Modal,
-  Select,
   Stack,
   Tabs,
   Text,
   TextInput,
   Textarea,
 } from '@mantine/core';
-import { IconFileText, IconLink, IconNotes } from '@tabler/icons-react';
+import { IconFileText, IconInfoCircle, IconNotes } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import FormLoadingOverlay from '../../shared/FormLoadingOverlay';
 import FormErrorPopup from '../../shared/FormErrorPopup';
 import NotesField from '../../shared/NotesField';
 import RecordForm from '../../shared/RecordForm';
+import RecordLinkCard from '../../shared/RecordLinkCard';
+import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
+import RecordVisitsTab from '../../shared/RecordVisitsTab';
 import SubmitButtonJs from '../../shared/SubmitButton';
 import TagsField from '../../shared/TagsField';
 import PractitionerSelectWithCreate from '../practitioners/PractitionerSelectWithCreate';
+import { useLinkPanelDescription } from '../../../hooks/useLinkPanelDescription';
+import { getRememberedEditTab } from '../../../utils/editTabHandoff';
 import logger from '../../../services/logger';
 import {
   IMAGING_NOTES_MAX_LENGTH,
@@ -33,7 +36,6 @@ import {
 import type {
   ImagingStudy,
   ImagingStudyFormData,
-  LinkOption,
   Practitioner,
 } from '../../../types/imaging';
 
@@ -49,11 +51,10 @@ interface ImagingStudyFormWrapperProps {
     _value: ImagingStudyFormData[K]
   ) => void;
   onSubmit: (_event: FormEvent) => Promise<void>;
-  procedureOptions?: LinkOption[];
-  encounterOptions?: LinkOption[];
   practitioners?: Practitioner[];
-  linksLoading?: boolean;
-  linksFailed?: boolean;
+  /** The study's patient, whose records the link tabs offer */
+  patientId?: number | null;
+  navigate?: (_path: string) => void;
   formError?: string | null;
 }
 
@@ -63,8 +64,6 @@ const SubmitButton = SubmitButtonJs as unknown as ComponentType<{
   children: ReactNode;
 }>;
 
-const COMBOBOX_PROPS = { withinPortal: true, zIndex: 3000 };
-
 const ImagingStudyFormWrapper = ({
   isOpen,
   onClose,
@@ -72,15 +71,19 @@ const ImagingStudyFormWrapper = ({
   formData,
   onFieldChange,
   onSubmit,
-  procedureOptions = [],
-  encounterOptions = [],
   practitioners = [],
-  linksLoading = false,
-  linksFailed = false,
+  patientId,
+  navigate,
   formError = null,
 }: ImagingStudyFormWrapperProps) => {
   const { t } = useTranslation(['imaging', 'shared']);
+  const linkPanelDescription = useLinkPanelDescription();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [activeTab, setActiveTab] = useState<string | null>('details');
+
+  useEffect(() => {
+    if (isOpen) setActiveTab(getRememberedEditTab('imagingStudies', 'details'));
+  }, [isOpen, study?.id]);
 
   if (!isOpen || !study) return null;
 
@@ -100,28 +103,6 @@ const ImagingStudyFormWrapper = ({
       setIsSubmitting(false);
     }
   };
-
-  const linkSelect = (
-    field: 'procedure_id' | 'encounter_id',
-    label: string,
-    placeholder: string,
-    options: LinkOption[]
-  ) => (
-    <Select
-      label={label}
-      placeholder={
-        linksLoading ? t('form.loadingOptions', 'Loading...') : placeholder
-      }
-      disabled={linksLoading}
-      data={options}
-      value={formData[field] || null}
-      onChange={value => onFieldChange(field, value ?? '')}
-      searchable
-      clearable
-      nothingFoundMessage={t('form.noMatches', 'No matches')}
-      comboboxProps={COMBOBOX_PROPS}
-    />
-  );
 
   return (
     <Modal
@@ -167,11 +148,20 @@ const ImagingStudyFormWrapper = ({
             maxLength={IMAGING_TITLE_MAX_LENGTH}
           />
 
-          <Tabs defaultValue="links">
+          <Tabs value={activeTab} onChange={setActiveTab}>
             <Tabs.List>
-              <Tabs.Tab value="links" leftSection={<IconLink size={16} />}>
-                {t('view.linkedRecords', 'Linked Records')}
+              <Tabs.Tab
+                value="details"
+                leftSection={<IconInfoCircle size={16} />}
+              >
+                {t('shared:tabs.details', 'Details')}
               </Tabs.Tab>
+              <RecordLinkTabButtons
+                recordPath="imaging-studies"
+                recordId={study.id}
+                activeTab={activeTab}
+                onSelectTab={setActiveTab}
+              />
               <Tabs.Tab value="report" leftSection={<IconFileText size={16} />}>
                 {t('fields.report', 'Report')}
               </Tabs.Tab>
@@ -180,33 +170,9 @@ const ImagingStudyFormWrapper = ({
               </Tabs.Tab>
             </Tabs.List>
 
-            <Tabs.Panel value="links">
+            <Tabs.Panel value="details">
               <Box mt="md">
-                {linksFailed && (
-                  <Alert color="red" variant="light" mb="md">
-                    {t(
-                      'form.linksError',
-                      'Your procedures and visits could not be loaded. Close and reopen the study to try again.'
-                    )}
-                  </Alert>
-                )}
                 <Grid>
-                  <Grid.Col span={{ base: 12, sm: 6 }}>
-                    {linkSelect(
-                      'procedure_id',
-                      t('fields.procedure', 'Procedure'),
-                      t('form.selectProcedure', 'Select a procedure'),
-                      procedureOptions
-                    )}
-                  </Grid.Col>
-                  <Grid.Col span={{ base: 12, sm: 6 }}>
-                    {linkSelect(
-                      'encounter_id',
-                      t('fields.visit', 'Visit'),
-                      t('form.selectVisit', 'Select a visit'),
-                      encounterOptions
-                    )}
-                  </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 6 }}>
                     <PractitionerSelectWithCreate
                       value={formData.practitioner_id || null}
@@ -231,6 +197,37 @@ const ImagingStudyFormWrapper = ({
                 </Grid>
               </Box>
             </Tabs.Panel>
+
+            <Tabs.Panel value="visits">
+              <Box mt="md">
+                {activeTab === 'visits' && (
+                  <RecordVisitsTab
+                    recordType="imaging-studies"
+                    recordId={study.id}
+                    description={linkPanelDescription('visits', 'imagingStudy')}
+                    patientId={patientId}
+                    navigate={navigate}
+                  />
+                )}
+              </Box>
+            </Tabs.Panel>
+
+            {(['procedures', 'conditions'] as const).map(kind => (
+              <Tabs.Panel key={kind} value={kind}>
+                <Box mt="md">
+                  {activeTab === kind && (
+                    <RecordLinkCard
+                      kind={kind}
+                      recordPath="imaging-studies"
+                      recordId={study.id}
+                      description={linkPanelDescription(kind, 'imagingStudy')}
+                      patientId={patientId}
+                      navigate={navigate}
+                    />
+                  )}
+                </Box>
+              </Tabs.Panel>
+            ))}
 
             <Tabs.Panel value="report">
               <Box mt="md">

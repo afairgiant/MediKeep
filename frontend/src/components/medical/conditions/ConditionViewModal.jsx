@@ -476,6 +476,21 @@ const ConditionViewModal = ({
             </Box>
           </Tabs.Panel>
 
+          {/* Imaging Studies Tab */}
+          <Tabs.Panel value="imagingStudies">
+            <Box mt="md">
+              {activeTab === 'imagingStudies' && (
+                <RecordLinkCard
+                  kind="imagingStudies"
+                  recordPath="conditions"
+                  recordId={condition.id}
+                  isViewMode
+                  navigate={navigate}
+                />
+              )}
+            </Box>
+          </Tabs.Panel>
+
           {/* Documents Tab */}
           <Tabs.Panel value="documents">
             <Box mt="md">

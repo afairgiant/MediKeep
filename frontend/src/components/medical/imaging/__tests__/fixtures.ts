@@ -16,8 +16,6 @@ export const makeStudy = (
   title: null,
   notes: 'Follow-up in six months',
   report_text: 'No acute findings.',
-  procedure_id: null,
-  encounter_id: null,
   practitioner_id: null,
   series_count: 2,
   instance_count: 120,

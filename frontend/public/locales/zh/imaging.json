@@ -22,14 +22,11 @@
     "images": "图像",
     "size": "大小",
     "report": "报告",
-    "procedure": "医疗程序",
-    "visit": "就诊",
     "practitioner": "医师"
   },
   "view": {
     "title": "影像检查详情",
     "fromFiles": "来自导入的文件",
-    "linkedRecords": "关联记录",
     "seriesList": "序列",
     "seriesLoading": "正在加载序列...",
     "seriesError": "无法加载序列列表。"
@@ -81,12 +78,7 @@
     "nameHint": "留空则使用导入文件中的名称。",
     "notesPlaceholder": "您对此检查的备注",
     "reportPlaceholder": "在此粘贴放射科报告",
-    "selectProcedure": "选择医疗程序",
-    "selectVisit": "选择就诊记录",
-    "selectPractitioner": "选择医师",
-    "noMatches": "无匹配项",
-    "loadingOptions": "正在加载...",
-    "linksError": "无法加载您的医疗程序和就诊记录。请关闭后重新打开此检查再试一次。"
+    "selectPractitioner": "选择医师"
   },
   "modalities": {
     "CT": "CT",

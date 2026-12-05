@@ -2,11 +2,14 @@ from .activity_log import ActivityLog
 from .associations import (
     ConditionMedication,
     EncounterCondition,
+    EncounterImagingStudy,
     EncounterInjury,
     EncounterLabResult,
     EncounterMedication,
     EncounterProcedure,
     EncounterSymptom,
+    ImagingStudyCondition,
+    ImagingStudyProcedure,
     InjuryCondition,
     InjuryMedication,
     InjuryProcedure,
@@ -177,4 +180,7 @@ __all__ = [
     "EncounterInjury",
     "EncounterMedication",
     "EncounterCondition",
+    "EncounterImagingStudy",
+    "ImagingStudyProcedure",
+    "ImagingStudyCondition",
 ]

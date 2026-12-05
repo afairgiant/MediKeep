@@ -15,6 +15,10 @@ from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.api.activity_logging import log_update
+from app.api.v1.endpoints.encounter_links import register_record_encounter_routes
+from app.api.v1.endpoints.imaging_study_links import (
+    register_imaging_study_link_routes,
+)
 from app.api.v1.endpoints.utils import (
     handle_delete_with_logging,
     handle_not_found,
@@ -32,9 +36,7 @@ from app.core.logging.config import get_logger
 from app.core.logging.helpers import log_data_access, log_endpoint_access
 from app.core.utils.rate_limit import SlidingWindowRateLimiter
 from app.core.utils.stored_files import resolve_stored_file
-from app.crud.encounter import encounter
 from app.crud.imaging_study import imaging_study
-from app.crud.procedure import procedure
 from app.models.activity_log import EntityType
 from app.models.imaging import ImagingStudy
 from app.models.models import User
@@ -115,35 +117,6 @@ def _get_accessible_study(
         permission=permission,
     )
     return study
-
-
-def _lock_study_row(db: Session, study_id: int) -> None:
-    """Lock the study's row until the transaction ends and reload it if loaded.
-
-    A move and an edit of one study then run one after the other.
-    """
-    db.query(ImagingStudy).filter(
-        ImagingStudy.id == study_id
-    ).with_for_update().populate_existing().first()
-
-
-def _verify_links_belong_to_patient(
-    db: Session, patient_id: int, update: ImagingStudyUpdate, request: Request
-) -> None:
-    """Procedure and encounter links must point at the study's own patient."""
-    for crud_obj, field, label in (
-        (procedure, "procedure_id", "procedure"),
-        (encounter, "encounter_id", "encounter"),
-    ):
-        linked_id = getattr(update, field)
-        if linked_id is None:
-            continue
-        linked = crud_obj.get(db, id=linked_id)
-        if linked is None or linked.patient_id != patient_id:
-            raise BusinessLogicException(
-                message=f"Cannot link a {label} that doesn't belong to the same patient",
-                request=request,
-            )
 
 
 def _job_response(job: ImportJob) -> ImagingImportJobResponse:
@@ -478,9 +451,6 @@ def update_imaging_study(
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
     """Update the user-editable fields of an imaging study."""
-    # Without the lock a move could clear the links after they were checked
-    with handle_database_errors(request=request):
-        _lock_study_row(db, study_id)
     return handle_update_with_logging(
         db=db,
         crud_obj=imaging_study,
@@ -492,9 +462,6 @@ def update_imaging_study(
         request=request,
         current_user=current_user,
         current_user_patient_id=current_user_patient_id,
-        before_update=lambda study: _verify_links_belong_to_patient(
-            db, study.patient_id, study_in, request
-        ),
     )
 
 
@@ -542,7 +509,7 @@ def move_imaging_study(
     with handle_database_errors(request=request), _imaging_write_lock_or_409(
         request
     ), _no_restore_or_409(db, request):
-        _lock_study_row(db, study_id)
+        imaging_study.lock_for_update(db, study_id)
         study = _get_accessible_study(
             db,
             study_id,
@@ -576,3 +543,7 @@ def move_imaging_study(
             record_id=study_id,
         )
         return study
+
+
+register_imaging_study_link_routes(router)
+register_record_encounter_routes(router, "imaging-studies")

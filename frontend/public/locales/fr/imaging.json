@@ -22,14 +22,11 @@
     "images": "Images",
     "size": "Taille",
     "report": "Compte rendu",
-    "procedure": "Procédure",
-    "visit": "Visite",
     "practitioner": "Médecin"
   },
   "view": {
     "title": "Détails de l'examen d'imagerie",
     "fromFiles": "Issu des fichiers importés",
-    "linkedRecords": "Dossiers liés",
     "seriesList": "Séries",
     "seriesLoading": "Chargement des séries...",
     "seriesError": "La liste des séries n'a pas pu être chargée."
@@ -81,12 +78,7 @@
     "nameHint": "Laissez vide pour utiliser le nom des fichiers importés.",
     "notesPlaceholder": "Vos notes sur cet examen",
     "reportPlaceholder": "Collez ici le compte rendu radiologique",
-    "selectProcedure": "Sélectionnez une procédure",
-    "selectVisit": "Sélectionnez une visite",
-    "selectPractitioner": "Sélectionnez un médecin",
-    "noMatches": "Aucun résultat",
-    "loadingOptions": "Chargement...",
-    "linksError": "Vos procédures et visites n'ont pas pu être chargées. Fermez puis rouvrez l'examen pour réessayer."
+    "selectPractitioner": "Sélectionnez un médecin"
   },
   "modalities": {
     "CT": "Scanner",
