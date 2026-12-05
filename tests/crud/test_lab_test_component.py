@@ -1112,7 +1112,10 @@ class TestGetAllForPatient:
                 unit="x",
             ),
         )
-        assert legacy_lr.created_at is None
+        # Rows saved before #1376 have no dates; new rows always get them
+        legacy_lr.created_at = None
+        legacy_lr.updated_at = None
+        db_session.commit()
         assert legacy_lr.completed_date is None
 
         results = lab_test_component_crud.get_all_for_patient(

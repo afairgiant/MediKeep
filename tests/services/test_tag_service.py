@@ -22,6 +22,7 @@ from app.models.models import (
     BloodDonation,
     Condition,
     ImagingStudy,
+    LabResult,
     Medication,
     Patient,
 )
@@ -580,8 +581,14 @@ class TestBulkTagChanges:
         assert (row["id"], row["color"]) == (flu["id"], "#ff0000")
 
     def test_bulk_change_keeps_updated_at(self, db_session: Session, test_user, owned):
-        _, records = owned
+        patients, records = owned
+        # Lab results set updated_at on every change since #1376
+        lab_result = LabResult(patient_id=patients[0].id, test_name="CBC", tags=["flu"])
+        db_session.add(lab_result)
+        db_session.commit()
+        records = [*records, lab_result]
         before = [record.updated_at for record in records]
+        assert None not in before
 
         tag_service.rename_tag_across_entities(
             db_session, old_tag="flu", new_tag="cold", user_id=test_user.id

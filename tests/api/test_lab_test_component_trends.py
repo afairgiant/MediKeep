@@ -223,6 +223,36 @@ class TestLegacyLabResultsInComponentEndpoints:
         assert data["data_points"][0]["result_type"] == "quantitative"
         assert data["data_points"][0]["is_legacy"] is True
 
+    def test_date_ranged_trend_includes_result_without_completed_date(
+        self, client, user_with_patient, authenticated_headers
+    ):
+        """Regression (#1376): without a completed date, a result is dated by when it
+        was saved, which used to be empty, so any date range dropped it."""
+        patient_id = user_with_patient["patient"].id
+        resp = client.post(
+            "/api/v1/lab-results/",
+            json={
+                "patient_id": patient_id,
+                "test_name": "Ferritin",
+                "status": "in-progress",
+                "value": 50.0,
+                "unit": "ng/mL",
+            },
+            headers=authenticated_headers,
+        )
+        assert resp.status_code == 201
+
+        response = client.get(
+            f"/api/v1/lab-test-components/patient/{patient_id}/trends",
+            params={"test_name": "Ferritin", "date_from": "2000-01-01"},
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 200
+        data_points = response.json()["data_points"]
+        assert len(data_points) == 1
+        assert data_points[0]["created_at"] is not None
+
     def test_all_endpoint_includes_status_only_legacy_result(
         self, client, user_with_patient, authenticated_headers
     ):
