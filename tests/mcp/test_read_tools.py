@@ -497,6 +497,21 @@ class TestNestedRecords:
 
         assert medication["practitioner"] is None
 
+    def test_an_imaging_study_links_only_its_practitioner(self, world):
+        record_id = encode_id(
+            world.token.id, "imaging_studies", world.records["imaging_studies"].id
+        )
+
+        study = tool_data(
+            world.client,
+            world.secret,
+            "get_record",
+            {"category": "imaging_studies", "id": record_id},
+        )["record"]
+
+        assert study["practitioner"]["name"] == "Dr. Ada Lovelace"
+        assert "procedure" not in study and "encounter" not in study
+
     def test_a_linked_condition_needs_condition_read(self, world):
         _, secret = world.token_with(
             {c: "read" for c in CATEGORIES if c != "conditions"}, name="No conditions"
