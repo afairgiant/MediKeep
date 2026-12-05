@@ -3,12 +3,13 @@ Tests for Lab Results API endpoints.
 """
 
 import pytest
-from datetime import date
+from datetime import date, datetime
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 import io
 
 from app.crud.patient import patient as patient_crud
+from app.models.labs import LabResult
 from app.schemas.patient import PatientCreate
 from tests.utils.user import create_random_user, create_user_token_headers
 
@@ -217,6 +218,47 @@ class TestLabResultsAPI:
         assert data["status"] == "completed"
         assert data["completed_date"] == "2024-01-03"
         assert data["notes"] == "Corrected value after re-analysis"
+
+    def test_create_and_update_fill_record_dates(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Regression (#1376): lab results were saved with empty created_at and updated_at."""
+        create_response = client.post(
+            "/api/v1/lab-results/",
+            json={
+                "patient_id": user_with_patient["patient"].id,
+                "test_name": "Lipid Panel",
+                "status": "ordered",
+            },
+            headers=authenticated_headers,
+        )
+
+        assert create_response.status_code == 201
+        created = create_response.json()
+        assert created["created_at"] is not None
+        assert created["updated_at"] is not None
+
+        # Both in the past, so a later updated_at can only come from the update
+        past = datetime(2020, 1, 1, 12, 0)
+        record = db_session.get(LabResult, created["id"])
+        record.created_at = past
+        record.updated_at = past
+        db_session.commit()
+
+        response = client.put(
+            f"/api/v1/lab-results/{created['id']}",
+            json={"status": "completed"},
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 200
+        db_session.refresh(record)
+        assert record.created_at == past
+        assert record.updated_at > past
 
     def test_delete_lab_result(
         self, client: TestClient, user_with_patient, authenticated_headers

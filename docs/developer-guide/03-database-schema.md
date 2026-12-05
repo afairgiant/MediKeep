@@ -487,8 +487,8 @@ JUNCTION TABLES (Many-to-Many)
 | completed_date | Date | | When results received |
 | notes | Text | | Additional notes |
 | tags | JSONB | DEFAULT [] | User tags |
-| created_at | DateTime | | Record creation timestamp |
-| updated_at | DateTime | | Last modification timestamp |
+| created_at | DateTime | | Record creation timestamp, set on create; empty on rows saved before it was set automatically |
+| updated_at | DateTime | | Last modification timestamp, set on create and update; empty on rows saved before it was set automatically |
 
 **Status Values** (LabResultStatus enum):
 - ordered
