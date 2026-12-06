@@ -72,6 +72,8 @@ class Child:
     foreign_key: str
     fields: tuple[str, ...]
     order_by: tuple[str, ...]
+    # Set for rows an agent can change: shown with an id of this kind and updated_at
+    kind: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -211,6 +213,7 @@ REGISTRY: dict[str, Category] = {
             children=(
                 Child(
                     key="components",
+                    kind="lab_components",
                     model=LabTestComponent,
                     foreign_key="lab_result_id",
                     fields=(
@@ -736,6 +739,12 @@ def column_kind(model: type, name: str) -> Optional[str]:
 def _check() -> None:
     """Fail at import if the registry names a column that is not there."""
     kinds = [kind for kind in REGISTRY] + [DOCUMENT_KIND]
+    kinds += [
+        child.kind
+        for spec in REGISTRY.values()
+        for child in spec.children
+        if child.kind
+    ]
     missing = [kind for kind in kinds if kind not in PREFIXES]
     if missing or len(set(PREFIXES.values())) != len(PREFIXES):
         raise RuntimeError(f"Opaque id prefixes are missing or repeated: {missing}")
@@ -762,6 +771,8 @@ def _check() -> None:
                 )
         for child in spec.children:
             child_columns = child.model.__table__.columns
+            if child.kind and "updated_at" not in child_columns:
+                raise RuntimeError(f"{spec.kind}.{child.key}: no updated_at column")
             for name in (*child.fields, child.foreign_key, *child.order_by):
                 if name not in child_columns:
                     raise RuntimeError(

@@ -26,11 +26,12 @@ from typing import Any, Mapping, Optional
 
 import mcp_types
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.constants import LAB_TEST_COMPONENT_LIMITS
 from app.core.utils.rate_limit import SlidingWindowRateLimiter
-from app.mcp.ids import decode_id
+from app.mcp.ids import decode_id, encode_id
 from app.mcp.principal import McpPrincipal
 from app.mcp.record_args import (
     MAX_ID_LENGTH,
@@ -39,11 +40,19 @@ from app.mcp.record_args import (
     check_text,
     reject_unknown,
 )
-from app.mcp.records import patient_to_write, record_statement, render_record
-from app.mcp.registry import REGISTRY, Ref
+from app.mcp.records import (
+    child_statement,
+    patient_to_write,
+    record_statement,
+    record_to_write,
+    render_child,
+    render_record,
+)
+from app.mcp.registry import REGISTRY, Child, Ref
 from app.mcp.result import NotFound, ToolError, ToolResult
 from app.mcp.scopes import AccessLevel, level_of
-from app.mcp.writables import TIME_HELP, Field, Writable
+from app.mcp.writables import TIME_HELP, Field, Parent, Writable
+from app.api.activity_logging import get_entity_description
 from app.models.activity_log import ActionType
 from app.schemas.merged_rules import MergedRuleError
 
@@ -52,6 +61,9 @@ WRITES_PER_MINUTE = 30
 write_limiter = SlidingWindowRateLimiter(
     max_requests=WRITES_PER_MINUTE, window_seconds=60
 )
+
+# The most records one create call on an inner kind takes
+MAX_BATCH = LAB_TEST_COMPONENT_LIMITS["MAX_BULK_COMPONENTS"]
 
 CREATE_ARGUMENTS = frozenset({"patient_id", "record"})
 UPDATE_ARGUMENTS = frozenset({"id", "updated_at", "changes"})
@@ -187,7 +199,7 @@ def _fields(spec: Writable, raw: Any, where: str) -> dict[str, Any]:
     if unknown:
         # Only a name the server itself defines is repeated, so that "bmi" or
         # "reminder_enabled" is named; anything else could be any text
-        columns = REGISTRY[spec.kind].model.__table__.columns
+        columns = spec.model.__table__.columns
         named = ", ".join(name for name in unknown if name in columns)
         raise ToolError(
             f"Unknown field in {where}{': ' + named if named else ''}. "
@@ -390,9 +402,41 @@ def _shortened(stored: datetime, seen: datetime) -> bool:
     )
 
 
+def _child_of(spec: Writable) -> Child:
+    """How get_record shows the rows of an inner kind."""
+    assert spec.parent is not None
+    return next(c for c in REGISTRY[spec.parent.kind].children if c.kind == spec.kind)
+
+
+def _inner_record(principal: McpPrincipal, spec: Writable, row: Any) -> dict[str, Any]:
+    """An inner row as get_record shows it, with the id of the record it belongs to."""
+    assert spec.parent is not None
+    item = render_child(principal, _child_of(spec), row)
+    owner = getattr(row, spec.parent.foreign_key)
+    return {
+        **item,
+        spec.parent.key: encode_id(principal.token_id, spec.parent.kind, owner),
+    }
+
+
 def _written(
     db: Session, principal: McpPrincipal, spec: Writable, row: Any, action: str
 ) -> ToolResult:
+    if spec.parent is not None:
+        owner = REGISTRY[spec.parent.kind]
+        parent_row = db.get(owner.model, getattr(row, spec.parent.foreign_key))
+        return ToolResult(
+            {"category": spec.kind, "record": _inner_record(principal, spec, row)},
+            patient_id=parent_row.patient_id,
+            entity_id=row.id,
+            entity_type=spec.entity_type,
+            # Names the record the row belongs to, as the web names a change to it
+            description=get_entity_description(
+                parent_row, owner.entity_type, f"{action} a {spec.label.lower()} of"
+            ),
+            action=action,
+            entity=row,
+        )
     category = REGISTRY[spec.kind]
     return ToolResult(
         {"category": spec.kind, "record": render_record(db, principal, category, row)},
@@ -441,6 +485,103 @@ def create_record(
     return _written(db, principal, spec, row, ActionType.CREATED)
 
 
+def _batch_item(
+    spec: Writable, index: int, raw: Any, base: dict[str, Any], parent_id: int
+) -> BaseModel:
+    """One record of a batch, checked as a new record; its errors say which one."""
+    assert spec.parent is not None
+    try:
+        sent = {
+            name: value
+            for name, value in _fields(spec, raw, "this record").items()
+            if value is not None
+        }
+        data = {
+            **sent,
+            **(spec.follow_on_change({}, sent) if spec.follow_on_change else {}),
+            **base,
+            spec.parent.foreign_key: parent_id,
+        }
+        return _new_record(spec, data, frozenset(sent))
+    except ToolError as e:
+        raise ToolError(f"records[{index}]: {e}") from e
+
+
+def _last_display_order(db: Session, spec: Writable, parent_id: int) -> int:
+    """The number new rows of the record follow: its highest, or how many it has."""
+    assert spec.parent is not None
+    model = spec.model
+    # pylint: disable-next=not-callable
+    count = func.count(model.id)
+    existing, top = db.execute(
+        select(count, func.max(model.display_order)).where(
+            getattr(model, spec.parent.foreign_key) == parent_id
+        )
+    ).one()
+    return max(top or 0, existing)
+
+
+def create_records(
+    spec: Writable, db: Session, principal: McpPrincipal, arguments: Mapping[str, Any]
+) -> ToolResult:
+    """create_<kind> for an inner kind: 1 to MAX_BATCH records added to one record.
+
+    Every record is checked before any is written, and they are saved together or
+    not at all. One activity entry names the call and counts the records.
+
+    Raises:
+        ToolError: a bad argument or value; the message names the record by position.
+        NotFound: the record to add to cannot be used.
+    """
+    assert spec.parent is not None
+    parent = spec.parent
+    reject_unknown(arguments, frozenset({parent.key, "records"}))
+    for name in (parent.key, "records"):
+        if name not in arguments:
+            raise ToolError(f"{name} is required.")
+    opaque = check_text(arguments[parent.key], parent.key, MAX_ID_LENGTH)
+    raw_records = arguments["records"]
+    if not isinstance(raw_records, list) or not 1 <= len(raw_records) <= MAX_BATCH:
+        raise ToolError(f"records must be a list of 1 to {MAX_BATCH} records.")
+
+    owner = REGISTRY[parent.kind]
+    parent_row = record_to_write(db, principal, owner, opaque)
+    if spec.check_parent is not None:
+        spec.check_parent(db, parent_row)
+    start = _last_display_order(db, spec, parent_row.id)
+    checked = [
+        _batch_item(spec, index, raw, {"display_order": start + index}, parent_row.id)
+        for index, raw in enumerate(raw_records, start=1)
+    ]
+    rows = [spec.crud.create(db, obj_in=item) for item in checked]
+    return ToolResult(
+        {
+            "category": spec.kind,
+            "records": [_inner_record(principal, spec, row) for row in rows],
+        },
+        patient_id=parent_row.patient_id,
+        entity_id=parent_row.id,
+        entity_type=owner.entity_type,
+        description=get_entity_description(
+            parent_row,
+            owner.entity_type,
+            f"added {len(rows)} {spec.label.lower()}{'' if len(rows) == 1 else 's'} to",
+        ),
+        details={"records_added": len(rows)},
+        action=ActionType.UPDATED,
+        entity=parent_row,
+    )
+
+
+def _record_query(principal: McpPrincipal, spec: Writable, record_id: int):
+    """The record, or inner row, only if it is in one of the token's patients."""
+    if spec.parent is None:
+        return record_statement(principal, REGISTRY[spec.kind], record_id)
+    return child_statement(
+        principal, REGISTRY[spec.parent.kind], _child_of(spec), record_id
+    )
+
+
 def _row_as_read(
     db: Session,
     principal: McpPrincipal,
@@ -455,24 +596,25 @@ def _row_as_read(
             outside the token; all read the same.
         ToolError: the record changed since it was read.
     """
-    category = REGISTRY[spec.kind]
-    subject = f"{category.label} record"
+    subject = f"{spec.label} record"
     record_id = decode_id(principal.token_id, spec.kind, opaque)
     if record_id is None:
         raise NotFound(subject, spec.kind, "invalid_id")
     # Locked until the write lands, so the check below cannot go stale. Only the
     # record's own table: PostgreSQL refuses to lock the outer side of a join.
     row = db.scalars(
-        record_statement(principal, category, record_id).with_for_update(
-            of=category.model
-        )
+        _record_query(principal, spec, record_id).with_for_update(of=spec.model)
     ).first()
     if row is None:
         raise NotFound(subject, spec.kind, "not_found_or_not_allowed")
     if row.updated_at != seen:
         # An exact match is the whole guarantee, so a shortened one is refused too,
         # but told apart: reading the record again would give the same digits
-        if seen is not None and _shortened(row.updated_at, seen):
+        if (
+            seen is not None
+            and row.updated_at is not None
+            and _shortened(row.updated_at, seen)
+        ):
             raise ToolError(
                 "updated_at has lost digits from its seconds, so nothing was "
                 "written. Send it exactly as get_record gave it, every digit."
@@ -502,12 +644,18 @@ def update_record(
     sent = _fields(spec, arguments["changes"], "changes")
     if not sent:
         raise ToolError("changes must name at least one field.")
-    for name in spec.required:
+    for name in spec.never_null:
         if name in sent and sent[name] is None:
             raise ToolError(f"{name} cannot be cleared.")
 
     row = _row_as_read(db, principal, spec, opaque, seen)
-    values = _with_links(db, principal, spec, sent, row.patient_id)
+    if spec.check_update is not None:
+        spec.check_update(db, row, sent)
+    patient_id = row.patient_id if spec.parent is None else None
+    values = _with_links(db, principal, spec, sent, patient_id)
+    if spec.follow_on_change is not None:
+        stored = _stored_values(spec.create_schema, row)
+        values = {**values, **spec.follow_on_change(stored, sent)}
     changes = _changes(spec, row, values)
     try:
         row = spec.crud.update(db, db_obj=row, obj_in=changes)
@@ -567,7 +715,7 @@ def _link_schema(link: Ref) -> dict[str, Any]:
 
 def _record_schema(spec: Writable, for_create: bool) -> dict[str, Any]:
     properties = {
-        f.name: _field_schema(f, nullable=f.name not in spec.required)
+        f.name: _field_schema(f, nullable=f.name not in spec.never_null)
         for f in spec.fields
     }
     properties.update({link.key: _link_schema(link) for link in spec.links})
@@ -584,6 +732,8 @@ def _record_schema(spec: Writable, for_create: bool) -> dict[str, Any]:
 
 
 def create_definition(spec: Writable) -> mcp_types.Tool:
+    if spec.parent is not None:
+        return _create_records_definition(spec, spec.parent)
     return mcp_types.Tool(
         name=f"create_{spec.kind}",
         title=spec.create_title,
@@ -602,6 +752,37 @@ def create_definition(spec: Writable) -> mcp_types.Tool:
                 "record": _record_schema(spec, for_create=True),
             },
             "required": ["record"],
+            "additionalProperties": False,
+        },
+        annotations=CREATE_ANNOTATIONS,
+    )
+
+
+def _create_records_definition(spec: Writable, parent: Parent) -> mcp_types.Tool:
+    target = REGISTRY[parent.kind]
+    return mcp_types.Tool(
+        name=f"create_{spec.kind}",
+        title=spec.create_title,
+        description=f"{spec.create_description} {_RECORD_TEXT}",
+        input_schema={
+            "type": "object",
+            "properties": {
+                parent.key: {
+                    "type": "string",
+                    "maxLength": MAX_ID_LENGTH,
+                    "description": (
+                        f"The id of the {target.label.lower()} to add to, from "
+                        f"list_records (category {target.kind})."
+                    ),
+                },
+                "records": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": MAX_BATCH,
+                    "items": _record_schema(spec, for_create=True),
+                },
+            },
+            "required": [parent.key, "records"],
             "additionalProperties": False,
         },
         annotations=CREATE_ANNOTATIONS,

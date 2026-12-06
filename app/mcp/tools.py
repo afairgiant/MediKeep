@@ -25,6 +25,7 @@ from app.mcp.writables import WRITABLES
 from app.mcp.writes import (
     create_definition,
     create_record,
+    create_records,
     update_definition,
     update_record,
 )
@@ -197,22 +198,29 @@ _GET_SCHEMA = {
 
 
 def _write_tools() -> list[ToolSpec]:
-    """create_<kind> and update_<kind> for every writable kind."""
+    """create_<kind> and update_<kind> for every writable kind.
+
+    An inner kind's tools are granted by its record's scope and log the change under
+    that record's kind.
+    """
     tools = []
     for spec in WRITABLES.values():
-        category = REGISTRY[spec.kind]
         for definition, run, verb in (
-            (create_definition(spec), create_record, "created"),
+            (
+                create_definition(spec),
+                create_records if spec.parent else create_record,
+                "created",
+            ),
             (update_definition(spec), update_record, "updated"),
         ):
             tools.append(
                 ToolSpec(
                     definition=definition,
                     run=partial(run, spec),
-                    entity_type=category.entity_type,
-                    description=f"Agent {verb} {category.label.lower()} record",
+                    entity_type=spec.entity_type,
+                    description=f"Agent {verb} {spec.label.lower()} record",
                     takes_arguments=True,
-                    requires=(spec.kind, AccessLevel.WRITE),
+                    requires=(spec.scope, AccessLevel.WRITE),
                     writes=True,
                 )
             )

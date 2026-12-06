@@ -219,6 +219,70 @@ class TestLabResultsAPI:
         assert data["completed_date"] == "2024-01-03"
         assert data["notes"] == "Corrected value after re-analysis"
 
+    @pytest.mark.parametrize(
+        "bad_update",
+        [
+            {"status": None},
+            {"status": ""},
+            {"test_name": None},
+            {"test_category": "not a category"},
+            {"test_type": "not a type"},
+            {"facility": "f" * 301},
+            {"practitioner_id": 0},
+        ],
+    )
+    def test_update_lab_result_refuses_what_create_refuses(
+        self, client: TestClient, user_with_patient, authenticated_headers, bad_update
+    ):
+        """An update the create schema would refuse is a 422 and changes nothing."""
+        created = client.post(
+            "/api/v1/lab-results/",
+            json={
+                "patient_id": user_with_patient["patient"].id,
+                "test_name": "Hemoglobin A1C",
+                "status": "completed",
+            },
+            headers=authenticated_headers,
+        ).json()
+
+        response = client.put(
+            f"/api/v1/lab-results/{created['id']}",
+            json=bad_update,
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 422
+        stored = client.get(
+            f"/api/v1/lab-results/{created['id']}", headers=authenticated_headers
+        ).json()
+        assert stored["status"] == "completed"
+        assert stored["test_name"] == "Hemoglobin A1C"
+        assert stored["test_category"] is None
+
+    def test_update_lab_result_normalizes_like_create(
+        self, client: TestClient, user_with_patient, authenticated_headers
+    ):
+        """Category and type are lowercased on update, as they are on create."""
+        created = client.post(
+            "/api/v1/lab-results/",
+            json={
+                "patient_id": user_with_patient["patient"].id,
+                "test_name": "Hemoglobin A1C",
+            },
+            headers=authenticated_headers,
+        ).json()
+
+        response = client.put(
+            f"/api/v1/lab-results/{created['id']}",
+            json={"test_category": "Blood Work", "test_type": "STAT", "facility": " "},
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert (data["test_category"], data["test_type"]) == ("blood work", "stat")
+        assert data["facility"] is None
+
     def test_create_and_update_fill_record_dates(
         self,
         client: TestClient,

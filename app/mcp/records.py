@@ -35,6 +35,7 @@ from app.mcp.registry import (
     LABELS,
     REGISTRY,
     Category,
+    Child,
     column_kind,
     scope_of,
 )
@@ -217,6 +218,52 @@ def record_statement(principal: McpPrincipal, spec: Category, record_id: int):
     return statement
 
 
+def child_statement(
+    principal: McpPrincipal, owner: Category, child: Child, row_id: int
+):
+    """One inner row, only if its record belongs to one of the token's patients.
+
+    Missing and not allowed are the same empty result, as for a record.
+    """
+    return (
+        select(child.model)
+        .join(owner.model, owner.model.id == getattr(child.model, child.foreign_key))
+        .where(
+            child.model.id == row_id,
+            owner.model.patient_id.in_(_visible_patients(principal)),
+        )
+    )
+
+
+def record_to_write(
+    db: Session, principal: McpPrincipal, category: Category, raw: str
+) -> Any:
+    """The record an inner row is added to: locked, and still in the user's own patient.
+
+    Raises:
+        NotFound: the id is forged, another token's, missing or outside the token;
+            all read the same.
+    """
+    subject = f"{category.label} record"
+    record_id = decode_id(principal.token_id, category.kind, raw)
+    if record_id is None:
+        raise NotFound(subject, category.kind, "invalid_id")
+    row = db.scalars(
+        record_statement(principal, category, record_id).with_for_update(
+            of=category.model
+        )
+    ).first()
+    if row is None:
+        raise NotFound(subject, category.kind, "not_found_or_not_allowed")
+    # Locked so the patient cannot be deleted or handed over before the write lands
+    visible = _visible_patients(principal, row.patient_id).with_for_update(
+        read=True, key_share=True
+    )
+    if db.scalar(visible) is None:
+        raise NotFound("Patient", category.kind, "patient_not_owned")
+    return row
+
+
 def patient_to_write(
     db: Session, principal: McpPrincipal, kind: str, raw: Optional[str]
 ) -> int:
@@ -343,14 +390,28 @@ def _render(
                 children = db.scalars(
                     select(child.model)
                     .where(getattr(child.model, child.foreign_key) == row.id)
-                    .order_by(*(getattr(child.model, name) for name in child.order_by))
+                    .order_by(
+                        *(
+                            getattr(child.model, name).asc().nulls_last()
+                            for name in child.order_by
+                        )
+                    )
                 ).all()
-                item[child.key] = [
-                    {name: _value(name, getattr(c, name)) for name in child.fields}
-                    for c in children
-                ]
+                item[child.key] = [render_child(principal, child, c) for c in children]
         items.append(item)
     return items
+
+
+def render_child(principal: McpPrincipal, child: Child, row: Any) -> dict[str, Any]:
+    """An inner row as get_record shows it; with an id and updated_at if it can be changed."""
+    item: dict[str, Any] = {}
+    if child.kind:
+        item["id"] = encode_id(principal.token_id, child.kind, row.id)
+    for name in child.fields:
+        item[name] = _value(name, getattr(row, name))
+    if child.kind:
+        item["updated_at"] = _value("updated_at", row.updated_at)
+    return item
 
 
 def _render_documents(principal: McpPrincipal, rows: list) -> list[dict[str, Any]]:

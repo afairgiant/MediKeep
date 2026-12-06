@@ -2119,6 +2119,7 @@ Base path: `/api/v1/lab-results`
 - **Authentication**: Yes
 - **Request Body**: Same as create (all fields optional)
 - **Success Response** (200): Updated lab result
+- **Update checks**: the same field rules as create, from one shared set of validators. `test_name` and `status` cannot be set to `null` or blank (422; omit them to leave them unchanged), `test_category` and `test_type` must be from the lists create accepts, `facility` is limited to 300 characters, and `practitioner_id` must be a positive id.
 
 #### Delete Lab Result
 
@@ -2661,6 +2662,7 @@ Base path: `/api/v1/lab-test-components`
 `PUT /lab-test-components/components/{component_id}`
 
 - **Purpose**: Update an existing test component (canonical mapping, ranges, status, etc.)
+- **Update checks**: a range end sent alone is checked against the stored other end, so a maximum at or below the stored minimum is refused with a 422. The status is not calculated on update (the web form sends it); only create calculates it, from the value and the numeric reference range.
 - **Authentication**: Yes
 - **Request Body**: Same shape as create (all fields optional)
 - **Success Response** (200): Updated component object

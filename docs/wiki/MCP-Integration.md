@@ -35,7 +35,7 @@ On **Settings > AI access (MCP)**:
 | --- | --- |
 | None | Nothing. It cannot even tell whether records exist |
 | Read | See records |
-| Read & write | Also add and change records (so far only Vitals and Visit History offer it) |
+| Read & write | Also add and change records (so far only Vitals, Visit History and Lab Results offer it) |
 | Full | Also delete records (not yet available) |
 
 These settings are the **ceiling** for all your tokens:
@@ -68,16 +68,17 @@ An agent lists the records of one kind for one patient, and opens a single recor
 
 ## What agents can change
 
-With **Read & write** on a kind of record, an agent can add records of that kind and change existing ones, for the patients on its token. So far this is offered for **Vitals** and **Visit History**; other kinds follow. Agents cannot delete records.
+With **Read & write** on a kind of record, an agent can add records of that kind and change existing ones, for the patients on its token. So far this is offered for **Vitals**, **Visit History** and **Lab Results**; other kinds follow. Agents cannot delete records.
 
-- **Only what the form offers.** An agent sets the same fields you can in MediKeep, with the same limits (a blood pressure, temperature or weight outside the form's range is refused). Values are in the units MediKeep stores, so the agent converts first: temperature in degrees Fahrenheit, weight in pounds, blood glucose in mg/dL. A new vitals reading takes its height from the patient's profile, as it does in MediKeep. A visit's type, priority and location must be one of the choices the form lists.
-- **Dates and times.** The agent sends the time a vitals reading was taken with its time zone, so it is saved at the right moment; a reading cannot be dated in the future. A visit has a day, which may be in the future, and an optional start time as MediKeep shows it.
-- **Links** to other records, such as a reading's or visit's doctor or a visit's condition, need read access to what is linked (**Doctors and pharmacies** for a doctor, **Conditions** for a condition).
+- **Only what the form offers.** An agent sets the same fields you can in MediKeep, with the same limits (a blood pressure, temperature or weight outside the form's range is refused). Values are in the units MediKeep stores, so the agent converts first: temperature in degrees Fahrenheit, weight in pounds, blood glucose in mg/dL. A new vitals reading takes its height from the patient's profile, as it does in MediKeep. A visit's type, priority and location, and a lab result's category, type, status and interpretation, must be one of the choices the form lists. A lab result's numbers are saved as entered, in the unit the agent gives, so it should send the unit printed on the report.
+- **Dates and times.** The agent sends the time a vitals reading was taken with its time zone, so it is saved at the right moment; a reading cannot be dated in the future. A visit has a day, which may be in the future, and an optional start time as MediKeep shows it. A lab result has the day it was ordered and the day it came back.
+- **Links** to other records, such as a reading's, visit's or lab result's doctor or a visit's condition, need read access to what is linked (**Doctors and pharmacies** for a doctor, **Conditions** for a condition).
+- **Test components.** With the same access to Lab Results, an agent can add the separate results of a lab result (a panel) up to 100 at a time, all or none, and change them one at a time. A component's status is worked out from its value and reference range, as MediKeep does, unless the agent sends one (normal, abnormal, critical, high, low or borderline). Changing a component never clears its status as a side effect.
 - **Reminders stay yours.** Agents cannot see or set visit reminders. Reminders you have set on a visit stay on when an agent changes it: moving its day or time moves when they are sent, and the messages show the visit's reason as it then reads. An agent cannot remove the start time of a visit with reminders in hours or minutes.
 - **No overwriting someone else's change.** An agent changes a record only as it last read it. If the record changed since, for example because you edited it, nothing is written and the agent must read it again.
-- **Only the fields it names change.** Clearing a field is a deliberate change; a reading's time and a visit's reason and day cannot be cleared.
+- **Only the fields it names change.** Clearing a field is a deliberate change; a reading's time, a visit's reason and day, and a lab result's name and status cannot be cleared. A result that has components keeps its results in them, so an agent cannot set its own value or interpretation.
 - **At most 30 changes a minute** per token.
-- **Every change is recorded** with the token's name, and shows in the Recent activity lists on the Dashboard as made by an agent, described as your own changes are (a visit by its reason and day).
+- **Every change is recorded** with the token's name, and shows in the Recent activity lists on the Dashboard as made by an agent, described as your own changes are (a visit by its reason and day, a lab result by its test name).
 - **Your app asks first.** Changing a record is marked as a change that cannot be undone, so apps that ask before such calls ask you before an agent changes a record.
 
 ---

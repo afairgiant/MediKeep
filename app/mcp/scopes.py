@@ -48,7 +48,7 @@ CATEGORIES: tuple[str, ...] = (
 READ_ONLY_CATEGORIES = frozenset({"patient", "documents", "directory"})
 
 # Categories with create and update tools (app.mcp.writables checks it has exactly these)
-WRITABLE_CATEGORIES = frozenset({"visits", "vitals"})
+WRITABLE_CATEGORIES = frozenset({"lab_results", "visits", "vitals"})
 
 # The highest level each category's tools implement. Grows as tools are added;
 # anything above it is refused when set and ignored when stored. Every category

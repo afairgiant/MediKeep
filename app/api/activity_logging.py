@@ -240,6 +240,7 @@ def log_crud_activity(
     request: Optional[Request] = None,
     commit: bool = True,
     actor: Optional[ActivityActor] = None,
+    patient_id: Optional[int] = None,
 ) -> bool:
     """
     Log a CRUD activity for an entity object.
@@ -259,6 +260,8 @@ def log_crud_activity(
             leaves that work pending; only a failed commit rolls it back.
         actor: An agent that made the change, in place of request's address and
             client; None for a person
+        patient_id: The patient, for an entity that has none of its own (an inner
+            row such as a lab test component); ignored if the entity has one
 
     Returns:
         True if logging succeeded, False otherwise
@@ -282,7 +285,7 @@ def log_crud_activity(
 
         # Extract entity details
         entity_id = getattr(entity_obj, "id", None)
-        patient_id = getattr(entity_obj, "patient_id", None)
+        patient_id = getattr(entity_obj, "patient_id", None) or patient_id
 
         log_kwargs = {
             "db": db,

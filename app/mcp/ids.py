@@ -31,6 +31,7 @@ PREFIXES = {
     "conditions": "cnd",
     "medications": "med",
     "lab_results": "lab",
+    "lab_components": "cmp",
     "immunizations": "imm",
     "procedures": "prc",
     "injuries": "inj",

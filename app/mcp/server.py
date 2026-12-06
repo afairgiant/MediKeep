@@ -94,6 +94,9 @@ def _run_tool(
                 client_name=client_name,
                 ip_address=ip_address,
                 user_agent=user_agent,
+                patient_id=result.patient_id,
+                description=result.description,
+                details=result.details,
             )
             if client_name:
                 record_client_name(db, principal.token_id, client_name)

@@ -21,7 +21,7 @@ from app.models.clinical import (
     SymptomOccurrence,
 )
 from app.models.family import FamilyMember
-from app.models.labs import LabResult
+from app.models.labs import LabResult, LabTestComponent
 from app.models.patient import Insurance
 from app.models.procedures import MedicalEquipment, Procedure, Treatment
 from app.schemas.condition import ConditionUpdate
@@ -30,6 +30,7 @@ from app.schemas.family_member import FamilyMemberUpdate
 from app.schemas.immunization import ImmunizationUpdate
 from app.schemas.insurance import InsuranceUpdate
 from app.schemas.lab_result import LabResultUpdate
+from app.schemas.lab_test_component import LabTestComponentUpdate
 from app.schemas.medical_equipment import MedicalEquipmentUpdate
 from app.schemas.medication import MedicationUpdate
 from app.schemas.merged_rules import (
@@ -51,6 +52,7 @@ UPDATE_MODELS = {
     ImmunizationUpdate: Immunization,
     InsuranceUpdate: Insurance,
     LabResultUpdate: LabResult,
+    LabTestComponentUpdate: LabTestComponent,
     MedicalEquipmentUpdate: MedicalEquipment,
     MedicationUpdate: Medication,
     ProcedureUpdate: Procedure,

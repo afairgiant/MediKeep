@@ -82,8 +82,15 @@ def record_change(
     client_name: Optional[str],
     ip_address: Optional[str],
     user_agent: Optional[str],
+    patient_id: Optional[int] = None,
+    description: Optional[str] = None,
+    details: Optional[dict[str, Any]] = None,
 ) -> None:
     """Add a CREATED or UPDATED entry for an agent's change to the write's transaction.
+
+    patient_id is for an entity that has none of its own; description and details
+    replace the entity's usual description and add to the entry's metadata, for a
+    call that changed several rows with one entry.
 
     Raises:
         AuditFailed: the entry could not be written. The caller rolls back the
@@ -95,7 +102,10 @@ def record_change(
         entity_type=entity_type,
         entity_obj=entity,
         user_id=principal.user_id,
+        description=description,
+        metadata=details,
         commit=False,
+        patient_id=patient_id,
         actor=ActivityActor(
             actor_type=ActorType.MCP,
             mcp_token_id=principal.token_id,
