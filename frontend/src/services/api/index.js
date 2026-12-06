@@ -2567,6 +2567,12 @@ class ApiService {
     });
   }
 
+  importImagingAttachment(fileId, signal) {
+    return this.post(`/imaging-studies/from-attachment/${fileId}`, null, {
+      signal,
+    });
+  }
+
   getImagingImportJob(jobId, signal) {
     return this.get(`/imaging-studies/import/${jobId}`, { signal });
   }

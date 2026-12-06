@@ -4021,6 +4021,32 @@ updates and deletes need edit access. A study the user cannot access returns `40
   - `413`: Upload larger than `IMAGING_MAX_UPLOAD_SIZE`
   - `429` `imaging_import_rate_limited`, with `Retry-After`
 
+##### Import An Attachment
+
+`POST /imaging-studies/from-attachment/{file_id}`
+
+- **Purpose**: Start importing a `.dcm` or `.zip` file already stored as an attachment
+  (`entity_files`) into an imaging study of the attachment's record's patient. Local
+  files are copied; Paperless and Papra files are downloaded first. The attachment is
+  left in place; delete it with `DELETE /entity-files/files/{file_id}` if no longer
+  wanted.
+- **Authentication**: Yes (edit access to the patient of the record the file is attached to)
+- **Behavior**:
+  - Imports exactly as `POST /imaging-studies/import` does, and shares its rate limit
+  - When the attachment belongs to a procedure, visit or condition, each imported study
+    is linked to that record once the import finishes; an existing link is kept as is.
+    A link that fails is logged and the import still completes
+  - Attachments on other record types are imported without a link
+- **Success Response** (202): an import job, polled with `GET /imaging-studies/import/{job_id}`
+- **Error Responses**:
+  - `400`: The file name does not end `.zip`, `.dcm` or `.dicom`, the file is empty, or
+    its content fails the same checks as an upload
+  - `403`: No edit access to the patient
+  - `404`: No such attachment, its record is gone, or the local file is missing
+  - `409`: The file is in a Paperless or Papra the user's own connection cannot reach
+  - `413`: File larger than `IMAGING_MAX_UPLOAD_SIZE`
+  - `429` `imaging_import_rate_limited`, with `Retry-After`
+
 ##### Get Import Job
 
 `GET /imaging-studies/import/{job_id}`

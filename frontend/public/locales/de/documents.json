@@ -46,7 +46,8 @@
       "storedElsewhere": "Dieses Dokument ist im {{service}} eines anderen Mitglieds gespeichert, das Ihre {{service}}-Verbindung nicht erreicht. Das Mitglied kann es über sein eigenes Konto öffnen.",
       "title": "Dokument nicht verfügbar",
       "unavailable": "Dieses Dokument wurde nicht erfolgreich gespeichert und kann nicht geöffnet werden. Sie können es im Bearbeitungsformular des Eintrags entfernen und erneut hochladen."
-    }
+    },
+    "convertToImaging": "Bildgebende Untersuchung erstellen"
   },
   "fileUpload": {
     "accepted": "Akzeptiert: {{types}} • Max. Größe: {{size}}MB",

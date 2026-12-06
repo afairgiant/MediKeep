@@ -163,5 +163,16 @@
       "invalid_uid": "Identificador inválido",
       "unsupported": "Formato de imagem não suportado"
     }
+  },
+  "convert": {
+    "title": "Criar um exame de imagem",
+    "intro": "As imagens em {{name}} serão adicionadas aos exames de imagem.",
+    "introLinked": "As imagens em {{name}} serão adicionadas aos exames de imagem e vinculadas a este registro.",
+    "removeAttachment": "Remover o anexo depois que as imagens forem importadas",
+    "start": "Importar imagens",
+    "fetching": "Preparando o arquivo...",
+    "removing": "Removendo o anexo...",
+    "removed": "O anexo foi removido.",
+    "removeFailed": "As imagens foram importadas, mas não foi possível remover o anexo. Você pode excluí-lo no registro."
   }
 }

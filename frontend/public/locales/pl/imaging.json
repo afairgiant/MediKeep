@@ -163,5 +163,16 @@
       "invalid_uid": "Nieprawidłowy identyfikator",
       "unsupported": "Nieobsługiwany format obrazu"
     }
+  },
+  "convert": {
+    "title": "Utwórz badanie obrazowe",
+    "intro": "Obrazy z {{name}} zostaną dodane do badań obrazowych.",
+    "introLinked": "Obrazy z {{name}} zostaną dodane do badań obrazowych i powiązane z tym wpisem.",
+    "removeAttachment": "Usuń załącznik po zaimportowaniu obrazów",
+    "start": "Importuj obrazy",
+    "fetching": "Przygotowywanie pliku...",
+    "removing": "Usuwanie załącznika...",
+    "removed": "Załącznik został usunięty.",
+    "removeFailed": "Obrazy zostały zaimportowane, ale nie udało się usunąć załącznika. Możesz go usunąć z wpisu."
   }
 }

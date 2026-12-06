@@ -163,5 +163,16 @@
       "invalid_uid": "Ungültige Kennung",
       "unsupported": "Nicht unterstütztes Bildformat"
     }
+  },
+  "convert": {
+    "title": "Bildgebende Untersuchung erstellen",
+    "intro": "Die Bilder in {{name}} werden zur Bildgebung hinzugefügt.",
+    "introLinked": "Die Bilder in {{name}} werden zur Bildgebung hinzugefügt und mit diesem Eintrag verknüpft.",
+    "removeAttachment": "Anhang entfernen, sobald seine Bilder importiert sind",
+    "start": "Bilder importieren",
+    "fetching": "Datei wird vorbereitet...",
+    "removing": "Anhang wird entfernt...",
+    "removed": "Der Anhang wurde entfernt.",
+    "removeFailed": "Die Bilder wurden importiert, aber der Anhang konnte nicht entfernt werden. Sie können ihn im Eintrag löschen."
   }
 }

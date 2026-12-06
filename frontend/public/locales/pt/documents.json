@@ -46,7 +46,8 @@
       "storedElsewhere": "Este documento está armazenado no {{service}} de outro membro, que a sua conexão com o {{service}} não consegue acessar. Esse membro pode abri-lo pela própria conta.",
       "title": "Documento indisponível",
       "unavailable": "Este documento não foi salvo corretamente e não pode ser aberto. Você pode removê-lo no formulário de edição do registro e enviá-lo novamente."
-    }
+    },
+    "convertToImaging": "Criar um exame de imagem"
   },
   "fileUpload": {
     "accepted": "Aceites: {{types}} • Tamanho máximo: {{size}}MB",

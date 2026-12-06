@@ -131,6 +131,7 @@ Studies are created only by importing DICOM files, so there is no create method.
 - `getImagingInstanceTags(studyId, instanceId, signal)` - Get one image's DICOM header tags as a tree, for the viewer's tag panel
 - `getImagingInstanceFileUrl(studyId, instanceId)` - URL of one image's raw DICOM bytes, for the viewer's image loader (authenticated by the session cookie)
 - `importImagingFile(file, patientId, { onProgress, signal })` - Upload a `.dcm` or `.zip` as the raw request body (XHR, so `onProgress(loadedBytes, totalBytes)` reports upload progress); retries once on the fallback URL when the first can't be reached; resolves to the queued import job
+- `importImagingAttachment(fileId, signal)` - Import a stored `.dcm` or `.zip` attachment into its record's patient (linked to the record when it is a procedure, visit or condition); resolves to the queued import job
 - `getImagingImportJob(jobId, signal)` - Get an import job's progress, then its summary or error
 - `moveImagingStudy(studyId, targetPatientId, signal)` - Move a study to another patient the user can edit
 - `updateImagingStudy(studyId, studyData, signal)` - Update the name, notes, report text, practitioner and tags

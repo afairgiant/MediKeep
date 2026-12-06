@@ -163,5 +163,16 @@
       "invalid_uid": "Identificador no válido",
       "unsupported": "Formato de imagen no compatible"
     }
+  },
+  "convert": {
+    "title": "Crear un estudio de imagen",
+    "intro": "Las imágenes de {{name}} se añadirán a Estudios de imagen.",
+    "introLinked": "Las imágenes de {{name}} se añadirán a Estudios de imagen y se vincularán a este registro.",
+    "removeAttachment": "Quitar el adjunto cuando se importen sus imágenes",
+    "start": "Importar imágenes",
+    "fetching": "Preparando el archivo...",
+    "removing": "Quitando el adjunto...",
+    "removed": "Se quitó el adjunto.",
+    "removeFailed": "Las imágenes se importaron, pero no se pudo quitar el adjunto. Puede eliminarlo desde el registro."
   }
 }

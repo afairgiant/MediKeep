@@ -163,5 +163,16 @@
       "invalid_uid": "Identificativo non valido",
       "unsupported": "Formato immagine non supportato"
     }
+  },
+  "convert": {
+    "title": "Crea un esame di diagnostica per immagini",
+    "intro": "Le immagini in {{name}} verranno aggiunte alla diagnostica per immagini.",
+    "introLinked": "Le immagini in {{name}} verranno aggiunte alla diagnostica per immagini e collegate a questo record.",
+    "removeAttachment": "Rimuovi l'allegato dopo l'importazione delle immagini",
+    "start": "Importa immagini",
+    "fetching": "Preparazione del file...",
+    "removing": "Rimozione dell'allegato...",
+    "removed": "L'allegato è stato rimosso.",
+    "removeFailed": "Le immagini sono state importate, ma non è stato possibile rimuovere l'allegato. Puoi eliminarlo dal record."
   }
 }
