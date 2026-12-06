@@ -173,6 +173,7 @@
     "fetching": "Preparando el archivo...",
     "removing": "Quitando el adjunto...",
     "removed": "Se quitó el adjunto.",
-    "removeFailed": "Las imágenes se importaron, pero no se pudo quitar el adjunto. Puede eliminarlo desde el registro."
+    "removeFailed": "Las imágenes se importaron, pero no se pudo quitar el adjunto. Puede eliminarlo desde el registro.",
+    "keptFailed": "Algunos archivos del adjunto no se pudieron importar, por lo que se ha conservado."
   }
 }

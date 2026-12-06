@@ -173,6 +173,7 @@
     "fetching": "Preparando o arquivo...",
     "removing": "Removendo o anexo...",
     "removed": "O anexo foi removido.",
-    "removeFailed": "As imagens foram importadas, mas não foi possível remover o anexo. Você pode excluí-lo no registro."
+    "removeFailed": "As imagens foram importadas, mas não foi possível remover o anexo. Você pode excluí-lo no registro.",
+    "keptFailed": "Alguns arquivos do anexo não puderam ser importados, por isso ele foi mantido."
   }
 }

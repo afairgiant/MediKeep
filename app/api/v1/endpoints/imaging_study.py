@@ -289,21 +289,34 @@ async def _queue_import(
     return _job_response(job)
 
 
-def _attachment_linker(entity_type: str, record_id: int) -> Optional[StudyLinker]:
-    """Links imported studies to an attachment's record; None for record types without links."""
-    if entity_type == "procedure":
-        return lambda db, study_ids: imaging_study_procedure.create_bulk_for_entity(
-            db, entity_id=record_id, imaging_study_ids=study_ids
-        )
-    if entity_type == "condition":
-        return lambda db, study_ids: imaging_study_condition.create_bulk_for_entity(
-            db, entity_id=record_id, imaging_study_ids=study_ids
-        )
-    if entity_type in ("visit", "encounter"):
-        return lambda db, study_ids: encounter_imaging_study.create_bulk(
-            db, encounter_id=record_id, entity_ids=study_ids
-        )
-    return None
+def _attachment_linker(
+    entity_type: str, record_id: int, patient_id: int
+) -> Optional[StudyLinker]:
+    """Links imported studies to an attachment's record; None for record types without links.
+
+    Raises LookupError, linking nothing, once the record no longer belongs to patient_id.
+    """
+    if entity_type not in ("procedure", "condition", "visit", "encounter"):
+        return None
+
+    def link(db: Session, study_ids: List[int]) -> None:
+        record = get_entity_by_type_and_id(db, entity_type, record_id)
+        if getattr(record, "patient_id", None) != patient_id:
+            raise LookupError("The record no longer belongs to the import's patient")
+        if entity_type == "procedure":
+            imaging_study_procedure.create_bulk_for_entity(
+                db, entity_id=record_id, imaging_study_ids=study_ids
+            )
+        elif entity_type == "condition":
+            imaging_study_condition.create_bulk_for_entity(
+                db, entity_id=record_id, imaging_study_ids=study_ids
+            )
+        else:
+            encounter_imaging_study.create_bulk(
+                db, encounter_id=record_id, entity_ids=study_ids
+            )
+
+    return link
 
 
 @router.post(
@@ -384,7 +397,9 @@ async def _queue_attachment_import(
         _editable_attachment, db, current_user, file_id, request
     )
     file_name = file_record.file_name
-    link = _attachment_linker(file_record.entity_type, file_record.entity_id)
+    link = _attachment_linker(
+        file_record.entity_type, file_record.entity_id, patient_id
+    )
     user_id = current_user.id
 
     work_dir = await run_in_threadpool(create_import_staging_dir)

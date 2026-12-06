@@ -86,6 +86,10 @@ class SkipReason:
     UNSUPPORTED = "unsupported"
 
 
+# Entries that hold no images; any other skip may be an image the upload carried
+_HARMLESS_SKIP_REASONS = {SkipReason.IGNORED, SkipReason.NOT_DICOM}
+
+
 class ImagingImportError(Exception):
     """An upload that cannot be imported at all; the message is safe to show the user."""
 
@@ -120,9 +124,12 @@ class ImportSummary:
     duplicates_skipped: int = 0
     skipped: List[SkippedFile] = field(default_factory=list)
     skipped_count: int = 0
+    failed_count: int = 0
 
     def skip(self, name: str, reason: str) -> None:
         self.skipped_count += 1
+        if reason not in _HARMLESS_SKIP_REASONS:
+            self.failed_count += 1
         if len(self.skipped) < MAX_REPORTED_SKIPS:
             self.skipped.append(SkippedFile(name=name, reason=reason))
 

@@ -42,6 +42,7 @@ const summary = {
   duplicates_skipped: 0,
   skipped: [],
   skipped_count: 0,
+  failed_count: 0,
 };
 
 const file = new File(['dicom'], 'scan.zip', { type: 'application/zip' });
@@ -295,6 +296,18 @@ describe('useImagingImport', () => {
 
       expect(result.current.phase).toBe('failed');
       expect(result.current.error).toEqual({ kind, detail: message });
+    });
+
+    it('reports a request that never reached the server as a network error', async () => {
+      importImagingAttachment.mockRejectedValue(
+        new TypeError('Failed to fetch')
+      );
+      const { result } = renderHook(() => useImagingImport());
+
+      await startFromAttachment(result);
+
+      expect(result.current.phase).toBe('failed');
+      expect(result.current.error?.kind).toBe('network');
     });
   });
 });

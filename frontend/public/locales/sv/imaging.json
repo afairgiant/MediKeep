@@ -173,6 +173,7 @@
     "fetching": "Förbereder filen...",
     "removing": "Tar bort bilagan...",
     "removed": "Bilagan togs bort.",
-    "removeFailed": "Bilderna importerades, men bilagan kunde inte tas bort. Du kan ta bort den från posten."
+    "removeFailed": "Bilderna importerades, men bilagan kunde inte tas bort. Du kan ta bort den från posten.",
+    "keptFailed": "Vissa filer i bilagan kunde inte importeras, så den behölls."
   }
 }

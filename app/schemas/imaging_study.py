@@ -234,13 +234,18 @@ class ImagingImportStudyResult(BaseModel):
 
 
 class ImagingImportSummary(BaseModel):
-    """skipped is capped; skipped_count counts every skipped file."""
+    """skipped is capped; skipped_count counts every skipped file.
+
+    failed_count counts the skips that may have been images, leaving out ignored
+    entries and files that are not DICOM.
+    """
 
     studies: List[ImagingImportStudyResult]
     instances_added: int
     duplicates_skipped: int
     skipped: List[ImagingImportSkippedFile]
     skipped_count: int
+    failed_count: int = 0
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -173,6 +173,7 @@
     "fetching": "Bestand wordt voorbereid...",
     "removing": "Bijlage wordt verwijderd...",
     "removed": "De bijlage is verwijderd.",
-    "removeFailed": "De beelden zijn geïmporteerd, maar de bijlage kon niet worden verwijderd. U kunt deze in het record verwijderen."
+    "removeFailed": "De beelden zijn geïmporteerd, maar de bijlage kon niet worden verwijderd. U kunt deze in het record verwijderen.",
+    "keptFailed": "Sommige bestanden in de bijlage konden niet worden geïmporteerd, dus de bijlage is bewaard."
   }
 }

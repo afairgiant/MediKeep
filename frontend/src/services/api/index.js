@@ -159,6 +159,7 @@ class ApiService {
       responseType,
       params,
       background = false,
+      singleAttempt = false,
     } = options;
 
     // Handle query parameters
@@ -201,8 +202,10 @@ class ApiService {
       config.body = JSON.stringify(data);
     }
 
-    // Try multiple URLs for Docker compatibility
-    const urls = [this.baseURL + url, this.fallbackURL + url];
+    // Try multiple URLs for Docker compatibility; a request that must not repeat gets one try
+    const urls = singleAttempt
+      ? [this.reachableBaseURL + url]
+      : [this.baseURL + url, this.fallbackURL + url];
     let lastError = null;
 
     for (let i = 0; i < urls.length; i++) {
@@ -2567,9 +2570,11 @@ class ApiService {
     });
   }
 
+  // One try: a request lost after the server queued it would otherwise import twice
   importImagingAttachment(fileId, signal) {
     return this.post(`/imaging-studies/from-attachment/${fileId}`, null, {
       signal,
+      singleAttempt: true,
     });
   }
 

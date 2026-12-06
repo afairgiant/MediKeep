@@ -173,6 +173,7 @@
     "fetching": "Przygotowywanie pliku...",
     "removing": "Usuwanie załącznika...",
     "removed": "Załącznik został usunięty.",
-    "removeFailed": "Obrazy zostały zaimportowane, ale nie udało się usunąć załącznika. Możesz go usunąć z wpisu."
+    "removeFailed": "Obrazy zostały zaimportowane, ale nie udało się usunąć załącznika. Możesz go usunąć z wpisu.",
+    "keptFailed": "Nie udało się zaimportować niektórych plików z załącznika, więc został zachowany."
   }
 }

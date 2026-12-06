@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Button,
@@ -39,7 +39,7 @@ interface ConvertToImagingModalProps {
   onFilesChanged: () => void;
 }
 
-type Removal = 'none' | 'removing' | 'removed' | 'failed';
+type Removal = 'none' | 'removing' | 'removed' | 'failed' | 'kept';
 
 const api = apiService as unknown as {
   getImagingStudy: (_studyId: number) => Promise<ImagingStudy>;
@@ -85,7 +85,9 @@ const ConvertToImagingModal = ({
     )
       .then(loaded => {
         if (active) {
-          setStudies(Object.fromEntries(loaded.map(study => [study.id, study])));
+          setStudies(
+            Object.fromEntries(loaded.map(study => [study.id, study]))
+          );
         }
       })
       .catch(() => {
@@ -100,14 +102,22 @@ const ConvertToImagingModal = ({
   useEffect(() => {
     if (!summary || !job || !converting || !removeAttachment) return;
     if (summary.studies.length === 0) return;
-    if (removalStartedRef.current === job.job_id) return;
-    removalStartedRef.current = job.job_id;
+    const jobId = job.job_id;
+    if (removalStartedRef.current === jobId) return;
+    removalStartedRef.current = jobId;
+    // Images the import could not read exist only in the attachment
+    if (summary.failed_count > 0) {
+      setRemoval('kept');
+      return;
+    }
     setRemoval('removing');
+    // A reset clears the ref, so a late result never reaches the next conversion
+    const current = () => removalStartedRef.current === jobId;
     api
       .deleteEntityFile(converting.id)
       .then(() => {
-        setRemoval('removed');
         onFilesChanged();
+        if (current()) setRemoval('removed');
       })
       .catch((removeError: { status?: number }) => {
         logger.error('imaging_attachment_remove_error', {
@@ -115,17 +125,23 @@ const ConvertToImagingModal = ({
           status: removeError?.status,
           component: 'ConvertToImagingModal',
         });
-        setRemoval('failed');
+        if (current()) setRemoval('failed');
       });
   }, [summary, job, converting, removeAttachment, onFilesChanged]);
 
-  const reset = () => {
+  const reset = useCallback(() => {
     cancel();
+    removalStartedRef.current = null;
     setConverting(null);
     setRemoveAttachment(false);
     setRemoval('none');
     setStudies({});
-  };
+  }, [cancel]);
+
+  // An import still running for another attachment is left to finish unseen
+  useEffect(() => {
+    if (file && converting && file.id !== converting.id) reset();
+  }, [file, converting, reset]);
 
   // A finished conversion starts over next time; one still running keeps going
   const handleClosed = () => {
@@ -244,6 +260,14 @@ const ConvertToImagingModal = ({
               <Text size="sm" c="dimmed">
                 {t('convert.removed', 'The attachment was removed.')}
               </Text>
+            )}
+            {removal === 'kept' && (
+              <Alert color="yellow" variant="light">
+                {t(
+                  'convert.keptFailed',
+                  "Some files in the attachment couldn't be imported, so it was kept."
+                )}
+              </Alert>
             )}
             {removal === 'failed' && (
               <Alert color="yellow" variant="light">

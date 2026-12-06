@@ -98,6 +98,7 @@ describe('DocumentManagerWithProgress - imaging attachments', () => {
         duplicates_skipped: 0,
         skipped: [],
         skipped_count: 0,
+        failed_count: 0,
       },
     });
     api.getImagingStudy.mockResolvedValue({

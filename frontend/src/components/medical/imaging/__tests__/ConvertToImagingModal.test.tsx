@@ -71,6 +71,7 @@ const finished = (
     duplicates_skipped: 0,
     skipped: [],
     skipped_count: 0,
+    failed_count: 0,
     ...summary,
   },
 });
@@ -178,6 +179,94 @@ describe('ConvertToImagingModal', () => {
       await screen.findByText('No new images were found in this upload.')
     ).toBeInTheDocument();
     expect(deleteEntityFile).not.toHaveBeenCalled();
+  });
+
+  it('keeps the attachment when some of its images could not be imported', async () => {
+    importImagingAttachment.mockResolvedValue(
+      finished({
+        skipped: [{ name: 'IMG/2', reason: 'encrypted' }],
+        skipped_count: 1,
+        failed_count: 1,
+      })
+    );
+    renderModal();
+
+    await convert({ remove: true });
+
+    expect(
+      await screen.findByText(
+        "Some files in the attachment couldn't be imported, so it was kept."
+      )
+    ).toBeInTheDocument();
+    expect(deleteEntityFile).not.toHaveBeenCalled();
+  });
+
+  it('removes the attachment when only ignored entries were skipped', async () => {
+    importImagingAttachment.mockResolvedValue(
+      finished({
+        skipped: [{ name: 'DICOMDIR', reason: 'ignored' }],
+        skipped_count: 1,
+      })
+    );
+    renderModal();
+
+    await convert({ remove: true });
+
+    expect(
+      await screen.findByText('The attachment was removed.')
+    ).toBeInTheDocument();
+  });
+
+  it('starts fresh for another attachment, ignoring the last removal', async () => {
+    importImagingAttachment.mockResolvedValue(finished());
+    let finishRemoval: (_value: unknown) => void = () => {};
+    deleteEntityFile.mockReturnValue(
+      new Promise(resolve => {
+        finishRemoval = resolve;
+      })
+    );
+    const { rerender } = render(
+      <MemoryRouter>
+        <MantineProvider>
+          <ConvertToImagingModal
+            file={attachment}
+            entityType="procedure"
+            onClose={vi.fn()}
+            onFilesChanged={vi.fn()}
+          />
+        </MantineProvider>
+      </MemoryRouter>
+    );
+    await convert({ remove: true });
+    expect(
+      await screen.findByText('Removing the attachment...')
+    ).toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <MantineProvider>
+          <ConvertToImagingModal
+            file={{ id: 32, file_name: 'other.zip' }}
+            entityType="procedure"
+            onClose={vi.fn()}
+            onFilesChanged={vi.fn()}
+          />
+        </MantineProvider>
+      </MemoryRouter>
+    );
+    expect(
+      await screen.findByText(
+        'The images in other.zip will be added to Imaging Studies and linked to this record.'
+      )
+    ).toBeInTheDocument();
+    finishRemoval({ success: true });
+    await waitFor(() => expect(deleteEntityFile).toHaveBeenCalledWith(31));
+
+    await convert();
+    expect(
+      await screen.findByText('CT Chest with contrast')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('The attachment was removed.')).toBeNull();
   });
 
   it('keeps the attachment and explains when the import fails', async () => {

@@ -173,6 +173,7 @@
     "fetching": "Datei wird vorbereitet...",
     "removing": "Anhang wird entfernt...",
     "removed": "Der Anhang wurde entfernt.",
-    "removeFailed": "Die Bilder wurden importiert, aber der Anhang konnte nicht entfernt werden. Sie können ihn im Eintrag löschen."
+    "removeFailed": "Die Bilder wurden importiert, aber der Anhang konnte nicht entfernt werden. Sie können ihn im Eintrag löschen.",
+    "keptFailed": "Einige Dateien im Anhang konnten nicht importiert werden, daher wurde er behalten."
   }
 }

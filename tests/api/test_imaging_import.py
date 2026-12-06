@@ -124,6 +124,7 @@ class TestImport:
         assert summary["skipped"] == [
             {"name": "DICOMDIR", "reason": SkipReason.IGNORED}
         ]
+        assert summary["failed_count"] == 0
         assert summary["studies"][0]["created"] is True
         assert summary["studies"][0]["patient_mismatch"] is False
 

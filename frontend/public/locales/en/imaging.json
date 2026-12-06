@@ -173,6 +173,7 @@
     "fetching": "Getting the file ready...",
     "removing": "Removing the attachment...",
     "removed": "The attachment was removed.",
-    "removeFailed": "The images were imported, but the attachment couldn't be removed. You can delete it from the record."
+    "removeFailed": "The images were imported, but the attachment couldn't be removed. You can delete it from the record.",
+    "keptFailed": "Some files in the attachment couldn't be imported, so it was kept."
   }
 }

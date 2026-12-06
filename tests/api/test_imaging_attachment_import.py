@@ -206,6 +206,19 @@ class TestConvert:
         assert job["status"] == "completed"
         assert db_session.query(ImagingStudy).count() == 1
 
+    def test_no_link_once_the_record_belongs_to_another_patient(
+        self, db_session, patient
+    ):
+        record = _record(db_session, "procedure", patient.id)
+        link = imaging_endpoints._attachment_linker(
+            "procedure", record.id, patient.id + 1
+        )
+
+        with pytest.raises(LookupError):
+            link(db_session, [1])
+
+        assert db_session.query(ImagingStudyProcedure).count() == 0
+
     def test_remote_attachment_is_downloaded(
         self,
         client,

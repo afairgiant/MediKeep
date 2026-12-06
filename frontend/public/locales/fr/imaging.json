@@ -173,6 +173,7 @@
     "fetching": "Préparation du fichier...",
     "removing": "Suppression de la pièce jointe...",
     "removed": "La pièce jointe a été supprimée.",
-    "removeFailed": "Les images ont été importées, mais la pièce jointe n'a pas pu être supprimée. Vous pouvez la supprimer depuis l'enregistrement."
+    "removeFailed": "Les images ont été importées, mais la pièce jointe n'a pas pu être supprimée. Vous pouvez la supprimer depuis l'enregistrement.",
+    "keptFailed": "Certains fichiers de la pièce jointe n'ont pas pu être importés, elle a donc été conservée."
   }
 }

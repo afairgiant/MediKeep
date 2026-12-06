@@ -187,6 +187,24 @@ class TestZipImport:
         assert [(s.name, s.reason) for s in summary.skipped] == [
             ("secret.dcm", SkipReason.ENCRYPTED)
         ]
+        assert summary.failed_count == 1
+
+    def test_only_skips_that_may_be_images_count_as_failed(
+        self, db_session, patient, user_id
+    ):
+        data = zip_bytes(
+            {
+                "DICOMDIR": dicom_bytes(sop_uid="1.9", image=False),
+                "README.TXT": b"Insert the disc to view the images",
+                "report.dcm": dicom_bytes(sop_uid="1.8", image=False),
+                "IMG/1": dicom_bytes(),
+            }
+        )
+
+        summary = _run(db_session, patient, user_id, data)
+
+        assert summary.skipped_count == 3
+        assert summary.failed_count == 1
 
     def test_unopenable_entry_is_skipped(self, db_session, patient, user_id):
         data = bytearray(

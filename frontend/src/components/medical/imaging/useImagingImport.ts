@@ -83,8 +83,12 @@ const UPLOAD_ERROR_KINDS: Record<number, ImportErrorKind> = {
   429: 'rateLimited',
 };
 
+const NO_STATUS = -1;
+
 // An attachment's 409 means it is out of reach, which the server's message explains
 const ATTACHMENT_ERROR_KINDS: Record<number, ImportErrorKind> = {
+  // fetch rejects without a status when the server could not be reached
+  [NO_STATUS]: 'network',
   0: 'network',
   413: 'tooLarge',
   429: 'rateLimited',
@@ -94,7 +98,7 @@ const uploadError = (
   error: ApiError,
   kinds: Record<number, ImportErrorKind> = UPLOAD_ERROR_KINDS
 ): ImportError => ({
-  kind: kinds[error.status ?? -1] ?? 'server',
+  kind: kinds[error.status ?? NO_STATUS] ?? 'server',
   // A response with no job has no message worth showing; the generic one applies
   detail: error.malformed ? null : (error.message ?? null),
 });

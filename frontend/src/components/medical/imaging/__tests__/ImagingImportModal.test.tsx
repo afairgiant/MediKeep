@@ -62,6 +62,7 @@ const completed = (
     duplicates_skipped: 0,
     skipped: [],
     skipped_count: 0,
+    failed_count: 0,
     ...summary,
   },
 });
@@ -277,6 +278,7 @@ describe('ImagingImportModal', () => {
         duplicates_skipped: 5,
         skipped: [{ name: 'notes.txt', reason: 'not_dicom' }],
         skipped_count: 3,
+        failed_count: 0,
       })
     );
     renderModal();

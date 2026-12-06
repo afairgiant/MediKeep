@@ -260,3 +260,50 @@ describe('apiService.getImagingInstanceFileUrl', () => {
     );
   });
 });
+
+describe('apiService.importImagingAttachment', () => {
+  const bases = apiService as unknown as {
+    baseURL: string;
+    fallbackURL: string;
+    reachableBaseURL: string;
+  };
+  let saved: typeof bases;
+
+  beforeEach(() => {
+    saved = { ...bases };
+  });
+  afterEach(() => {
+    Object.assign(bases, {
+      baseURL: saved.baseURL,
+      fallbackURL: saved.fallbackURL,
+      reachableBaseURL: saved.reachableBaseURL,
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it('is sent once, so a lost response cannot start a second import', async () => {
+    bases.reachableBaseURL = 'https://first.test/api/v1';
+    bases.fallbackURL = 'https://fallback.test/api/v1';
+    const fetchMock = vi.fn((_url: string, _init?: unknown) =>
+      Promise.reject(new TypeError('Failed to fetch'))
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const api = apiService as unknown as {
+      importImagingAttachment: (_fileId: number) => Promise<unknown>;
+    };
+
+    await expect(api.importImagingAttachment(7)).rejects.toThrow(
+      'Failed to fetch'
+    );
+
+    const imports = fetchMock.mock.calls.filter(([url]) =>
+      String(url).includes('/from-attachment/')
+    );
+    expect(imports).toEqual([
+      [
+        'https://first.test/api/v1/imaging-studies/from-attachment/7',
+        expect.objectContaining({ method: 'POST' }),
+      ],
+    ]);
+  });
+});

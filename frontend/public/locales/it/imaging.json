@@ -173,6 +173,7 @@
     "fetching": "Preparazione del file...",
     "removing": "Rimozione dell'allegato...",
     "removed": "L'allegato è stato rimosso.",
-    "removeFailed": "Le immagini sono state importate, ma non è stato possibile rimuovere l'allegato. Puoi eliminarlo dal record."
+    "removeFailed": "Le immagini sono state importate, ma non è stato possibile rimuovere l'allegato. Puoi eliminarlo dal record.",
+    "keptFailed": "Alcuni file dell'allegato non sono stati importati, quindi è stato mantenuto."
   }
 }
