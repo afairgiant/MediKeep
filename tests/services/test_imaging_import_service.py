@@ -1,9 +1,11 @@
 """Imaging import service: header reading, grouping, merging, skips and rollback."""
 
+import io
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
+import pydicom
 import pytest
 
 from app.models.imaging import ImagingInstance, ImagingSeries, ImagingStudy
@@ -204,6 +206,29 @@ class TestZipImport:
         summary = _run(db_session, patient, user_id, data)
 
         assert summary.skipped_count == 3
+        assert summary.failed_count == 1
+
+    def test_image_without_the_part10_header_counts_as_failed(
+        self, db_session, patient, user_id
+    ):
+        bare = pydicom.dcmread(io.BytesIO(dicom_bytes()))
+        del bare.file_meta
+        bare.preamble = None
+        buffer = io.BytesIO()
+        bare.save_as(buffer, implicit_vr=True, little_endian=True)
+        data = zip_bytes(
+            {
+                "IMG/1": buffer.getvalue(),
+                "README.TXT": b"Insert the disc to view the images",
+            }
+        )
+
+        summary = _run(db_session, patient, user_id, data)
+
+        assert [(s.name, s.reason) for s in summary.skipped] == [
+            ("IMG/1", SkipReason.UNSUPPORTED),
+            ("README.TXT", SkipReason.NOT_DICOM),
+        ]
         assert summary.failed_count == 1
 
     def test_unopenable_entry_is_skipped(self, db_session, patient, user_id):

@@ -203,9 +203,10 @@ class ApiService {
     }
 
     // Try multiple URLs for Docker compatibility; a request that must not repeat gets one try
-    const urls = singleAttempt
-      ? [this.reachableBaseURL + url]
-      : [this.baseURL + url, this.fallbackURL + url];
+    const bases = singleAttempt
+      ? [this.reachableBaseURL]
+      : [this.baseURL, this.fallbackURL];
+    const urls = bases.map(base => base + url);
     let lastError = null;
 
     for (let i = 0; i < urls.length; i++) {
@@ -220,7 +221,7 @@ class ApiService {
         );
 
         const response = await fetch(fullUrl, config);
-        this.reachableBaseURL = i === 0 ? this.baseURL : this.fallbackURL;
+        this.reachableBaseURL = bases[i];
 
         // Handle blob responses specially
         if (responseType === 'blob' && response.ok) {

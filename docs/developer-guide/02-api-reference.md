@@ -4089,7 +4089,8 @@ updates and deletes need edit access. A study the user cannot access returns `40
   message when failed
 - `skipped` lists at most 100 files; `skipped_count` counts all of them. `reason` is
   one of `ignored`, `encrypted`, `unreadable`, `not_dicom`, `not_an_image`,
-  `invalid_uid`, `unsupported` (a deflated DICOM file, which is not read)
+  `invalid_uid`, `unsupported` (a deflated DICOM file, or an image saved without the
+  Part 10 header; neither is read)
 - `failed_count` counts the skips that may have held images, that is every reason
   except `ignored` and `not_dicom`
 - A job fails at once if a backup restore is running, and a restore is refused

@@ -281,6 +281,29 @@ describe('apiService.importImagingAttachment', () => {
     vi.unstubAllGlobals();
   });
 
+  it('keeps using the base that answered after a single-attempt request', async () => {
+    bases.baseURL = 'https://unreachable.test/api/v1';
+    bases.fallbackURL = '/api/v1';
+    bases.reachableBaseURL = '/api/v1';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Response(JSON.stringify({ job_id: 'job-1', status: 'queued' }), {
+            status: 202,
+            headers: { 'Content-Type': 'application/json' },
+          })
+      )
+    );
+    const api = apiService as unknown as {
+      importImagingAttachment: (_fileId: number) => Promise<unknown>;
+    };
+
+    await api.importImagingAttachment(7);
+
+    expect(bases.reachableBaseURL).toBe('/api/v1');
+  });
+
   it('is sent once, so a lost response cannot start a second import', async () => {
     bases.reachableBaseURL = 'https://first.test/api/v1';
     bases.fallbackURL = 'https://fallback.test/api/v1';

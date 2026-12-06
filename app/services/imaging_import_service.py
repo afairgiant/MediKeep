@@ -341,7 +341,11 @@ class _StudyImporter:
         try:
             header = _read_header(source)
         except InvalidDicomError:
-            self.summary.skip(name, SkipReason.NOT_DICOM)
+            # Images saved without the Part 10 header are refused, but they are images
+            bare = _looks_like_bare_dicom(source)
+            self.summary.skip(
+                name, SkipReason.UNSUPPORTED if bare else SkipReason.NOT_DICOM
+            )
             return None
         except _UnsupportedEncodingError:
             self.summary.skip(name, SkipReason.UNSUPPORTED)
@@ -589,6 +593,23 @@ def _read_header(source: Union[Path, IO[bytes]]) -> _Header:
         patient_name=str(patient_name) if patient_name is not None else "",
         patient_birth_date=_dicom_date(ds.get("PatientBirthDate")),
     )
+
+
+def _looks_like_bare_dicom(source: Union[Path, IO[bytes]]) -> bool:
+    """True when a file without the DICM prefix still parses to an image's SOP UID."""
+    try:
+        with _binary(source) as fp:
+            fp.seek(0)
+            ds = pydicom.dcmread(
+                fp,
+                force=True,
+                stop_before_pixels=True,
+                specific_tags=["SOPInstanceUID"],
+                defer_size=1024,
+            )
+        return is_valid_uid(_uid(ds.get("SOPInstanceUID")))
+    except Exception:  # forced reads of arbitrary bytes fail in many ways
+        return False
 
 
 def _uid(value: Any) -> Optional[str]:
