@@ -22,11 +22,19 @@ from app.core.constants import (
 )
 from app.crud.lab_result import lab_result as lab_result_crud
 from app.crud.lab_test_component import lab_test_component as component_crud
+from app.crud.medication import medication as medication_crud
 from app.crud.vitals import vitals as vitals_crud
-from app.mcp.registry import CONDITION_REF, PRACTITIONER_REF, REGISTRY, Ref
+from app.mcp.registry import (
+    CONDITION_REF,
+    PHARMACY_REF,
+    PRACTITIONER_REF,
+    REGISTRY,
+    Ref,
+)
 from app.mcp.result import ToolError
 from app.mcp.scopes import WRITABLE_CATEGORIES
 from app.models.activity_log import EntityType
+from app.models.enums import get_all_medication_statuses, get_all_medication_types
 from app.models.labs import LabTestComponent
 from app.models.patient import Patient
 from app.schemas.encounter import EncounterCreate, EncounterUpdate
@@ -36,6 +44,7 @@ from app.schemas.lab_test_component import (
     LabTestComponentUpdate,
 )
 from app.services.lab_component_status import calculate_component_status
+from app.schemas.medication import VALID_ROUTES, MedicationCreate, MedicationUpdate
 from app.schemas.vitals import VALID_GLUCOSE_CONTEXTS, VitalsCreate, VitalsUpdate
 
 TIME_HELP = "an ISO 8601 date and time with a time zone, such as 2026-12-05T08:30:00Z"
@@ -142,6 +151,11 @@ def _profile_height(db: Session, patient_id: int) -> dict[str, Any]:
     """The web form copies the patient's height (inches) into every new reading."""
     height = db.scalar(select(Patient.height).where(Patient.id == patient_id))
     return {} if height is None else {"height": height}
+
+
+def _new_medication_is_active(_db: Session, _patient_id: int) -> dict[str, Any]:
+    """The web form starts a new medication as active, and never saves it without one."""
+    return {"status": "active"}
 
 
 # A lab result with components (or flagged as a panel) keeps its results in them: the
@@ -679,6 +693,103 @@ WRITABLES: dict[str, Writable] = {
             ),
             check_parent=_single_result_has_no_components,
             follow_on_change=_status_follows_inputs,
+        ),
+        Writable(
+            kind="medications",
+            crud=medication_crud,
+            create_schema=MedicationCreate,
+            update_schema=MedicationUpdate,
+            fields=(
+                Field(
+                    "medication_name",
+                    "text",
+                    "The medication, such as Lisinopril; 2 to 100 characters.",
+                    max_length=100,
+                ),
+                Field(
+                    "alternative_name",
+                    "text",
+                    "Another name for it, such as the brand or generic name; 2 to 100 "
+                    "characters.",
+                    max_length=100,
+                ),
+                Field(
+                    "medication_type",
+                    "choice",
+                    "The kind of medication; a new one is a prescription unless this "
+                    "is set. It cannot be cleared.",
+                    choices=tuple(get_all_medication_types()),
+                    non_nullable=True,
+                ),
+                Field(
+                    "dosage",
+                    "text",
+                    "The dose, as written on the label, such as 10 mg.",
+                    max_length=50,
+                ),
+                Field(
+                    "frequency",
+                    "text",
+                    "How often it is taken, such as twice daily.",
+                    max_length=50,
+                ),
+                Field("route", "choice", "How it is taken.", choices=VALID_ROUTES),
+                Field(
+                    "indication",
+                    "text",
+                    "What it is taken for, such as high blood pressure.",
+                    max_length=500,
+                ),
+                Field(
+                    "status",
+                    "choice",
+                    "Whether it is being taken; a new medication is active unless "
+                    "this is set. Reminders are sent only for an active medication.",
+                    choices=tuple(get_all_medication_statuses()),
+                ),
+                Field(
+                    "effective_period_start",
+                    "date",
+                    "The day it was started, as YYYY-MM-DD.",
+                ),
+                Field(
+                    "effective_period_end",
+                    "date",
+                    "The day it ends or ended, as YYYY-MM-DD; not before the start.",
+                ),
+                Field("notes", "text", "Notes; Markdown.", max_length=1000),
+                Field(
+                    "side_effects",
+                    "text",
+                    "Side effects the person has had; Markdown.",
+                    max_length=1000,
+                ),
+                Field(
+                    "tags",
+                    "tags",
+                    "Short labels for finding the record later.",
+                    maximum=15,
+                    max_length=50,
+                ),
+            ),
+            required=("medication_name",),
+            links=(PRACTITIONER_REF, PHARMACY_REF),
+            fill_on_create=_new_medication_is_active,
+            create_title="Record medication",
+            update_title="Update medication",
+            create_description=(
+                "Record a medication for a patient. A new medication is active unless "
+                "its status says otherwise. Reminders cannot be set here; they are "
+                "set in MediKeep. Returns the new record."
+            ),
+            update_description=(
+                f"Change fields of a medication. {_CHANGES_ONLY} Reminders are "
+                "changed only in MediKeep, but reminders the person has turned on "
+                "stay on: they are sent only for an active medication between its "
+                "start and end dates, so changing the status or either date can stop "
+                "or restart them, and changing the name or dosage changes what they "
+                f"say. {_AS_READ}"
+            ),
         ),
         Writable(
             kind="visits",
