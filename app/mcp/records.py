@@ -20,6 +20,7 @@ from sqlalchemy.sql import ColumnElement
 
 from app.crud.base_tags import tag_condition
 from app.mcp.ids import decode_cursor, decode_id, encode_cursor, encode_id
+from app.mcp.link_pairs import render_links
 from app.mcp.principal import McpPrincipal
 from app.mcp.record_args import (
     Filter,
@@ -264,6 +265,37 @@ def record_to_write(
     return row
 
 
+def locked_record(
+    db: Session,
+    principal: McpPrincipal,
+    category: Category,
+    record_id: int,
+    subject: str,
+) -> Any:
+    """A record of the token's patients that a link is made to, locked against deletion.
+
+    Only a key-share lock, which two callers can hold together, so calls that link the
+    same records in opposite order cannot wait for each other. The record's patient is
+    locked the same way, and must still be the user's own.
+
+    Raises:
+        NotFound: the record is missing or outside the token; both read the same.
+    """
+    row = db.scalars(
+        record_statement(principal, category, record_id).with_for_update(
+            read=True, key_share=True, of=category.model
+        )
+    ).first()
+    if row is None:
+        raise NotFound(subject, category.kind, "not_found_or_not_allowed")
+    visible = _visible_patients(principal, row.patient_id).with_for_update(
+        read=True, key_share=True
+    )
+    if db.scalar(visible) is None:
+        raise NotFound("Patient", category.kind, "patient_not_owned")
+    return row
+
+
 def patient_to_write(
     db: Session, principal: McpPrincipal, kind: str, raw: Optional[str]
 ) -> int:
@@ -398,6 +430,7 @@ def _render(
                     )
                 ).all()
                 item[child.key] = [render_child(principal, child, c) for c in children]
+            item.update(render_links(db, principal, spec, row))
         items.append(item)
     return items
 

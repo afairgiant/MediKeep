@@ -11,6 +11,7 @@ import pytest
 
 from app.mcp import server as mcp_server
 from app.mcp.ids import PREFIXES, encode_id
+from app.mcp.link_pairs import partners
 from app.mcp.registry import DOCUMENT_FIELDS, DOCUMENT_KIND, KINDS, REGISTRY, scope_of
 from app.mcp.scopes import CATEGORIES
 from app.models.activity_log import ActionType, ActivityLog, ActorType
@@ -47,6 +48,9 @@ def _expected_keys(kind, detail=False):
         keys |= set(spec.detail_fields) | {child.key for child in spec.children}
         if spec.patient_scoped:
             keys.add("patient_id")
+        if partners(kind):
+            # A full record also shows its links, to the kinds the token can read
+            keys.add("links")
     return keys
 
 
