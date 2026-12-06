@@ -311,6 +311,71 @@ class TestEncounterAPI:
         )
         assert data["reason"] == "Annual checkup"
 
+    @pytest.mark.parametrize(
+        "bad_update",
+        [
+            {"reason": None},
+            {"reason": " "},
+            {"date": None},
+            {"condition_id": 0},
+            {"practitioner_id": -1},
+            {"duration_minutes": 601},
+        ],
+    )
+    def test_update_encounter_refuses_bad_values(
+        self,
+        client: TestClient,
+        user_with_patient,
+        authenticated_headers,
+        sample_encounter_data,
+        bad_update,
+    ):
+        """An update the create schema would refuse is a 422 and changes nothing."""
+        create_response = client.post(
+            "/api/v1/encounters/",
+            json=sample_encounter_data,
+            headers=authenticated_headers,
+        )
+        encounter_id = create_response.json()["id"]
+
+        response = client.put(
+            f"/api/v1/encounters/{encounter_id}",
+            json=bad_update,
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 422
+        stored = client.get(
+            f"/api/v1/encounters/{encounter_id}", headers=authenticated_headers
+        ).json()
+        assert stored["reason"] == sample_encounter_data["reason"]
+        assert stored["date"] == sample_encounter_data["date"]
+
+    def test_update_encounter_reason_trimmed_like_create(
+        self,
+        client: TestClient,
+        user_with_patient,
+        authenticated_headers,
+        sample_encounter_data,
+    ):
+        """A reason at the length limit with a trailing space is trimmed, as on create."""
+        create_response = client.post(
+            "/api/v1/encounters/",
+            json=sample_encounter_data,
+            headers=authenticated_headers,
+        )
+        encounter_id = create_response.json()["id"]
+        reason = "r" * 200
+
+        response = client.put(
+            f"/api/v1/encounters/{encounter_id}",
+            json={"reason": reason + " "},
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 200
+        assert response.json()["reason"] == reason
+
     def test_delete_encounter(
         self,
         client: TestClient,

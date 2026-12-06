@@ -54,7 +54,90 @@ ReminderOffsets = Annotated[
 ]
 
 
-class EncounterBase(TaggedEntityMixin):
+class _EncounterFieldChecks(BaseModel):
+    """Field rules shared by create and update, so the two cannot drift. Each schema
+    declares the fields itself."""
+
+    @field_validator("reason", check_fields=False)
+    @classmethod
+    def validate_reason(cls, v):
+        """Validate encounter reason"""
+        return validate_required_text(
+            v, max_length=200, min_length=2, field_name="Encounter reason"
+        )
+
+    @field_validator("notes", check_fields=False)
+    @classmethod
+    def validate_notes(cls, v):
+        """Validate notes field"""
+        return validate_text_field(v, max_length=5000, field_name="Notes")
+
+    @field_validator("practitioner_id", check_fields=False)
+    @classmethod
+    def validate_practitioner_id(cls, v):
+        """Validate practitioner ID"""
+        return validate_positive_id(v, field_name="Practitioner ID")
+
+    @field_validator("condition_id", check_fields=False)
+    @classmethod
+    def validate_condition_id(cls, v):
+        """Validate condition ID"""
+        return validate_positive_id(v, field_name="Condition ID")
+
+    @field_validator("visit_type", check_fields=False)
+    @classmethod
+    def validate_visit_type(cls, v):
+        """Validate visit type"""
+        return validate_text_field(v, max_length=100, field_name="Visit type")
+
+    @field_validator("chief_complaint", check_fields=False)
+    @classmethod
+    def validate_chief_complaint(cls, v):
+        """Validate chief complaint"""
+        return validate_text_field(v, max_length=500, field_name="Chief complaint")
+
+    @field_validator("diagnosis", check_fields=False)
+    @classmethod
+    def validate_diagnosis(cls, v):
+        """Validate diagnosis"""
+        return validate_text_field(v, max_length=5000, field_name="Diagnosis")
+
+    @field_validator("treatment_plan", check_fields=False)
+    @classmethod
+    def validate_treatment_plan(cls, v):
+        """Validate treatment plan"""
+        return validate_text_field(v, max_length=5000, field_name="Treatment plan")
+
+    @field_validator("follow_up_instructions", check_fields=False)
+    @classmethod
+    def validate_follow_up_instructions(cls, v):
+        """Validate follow-up instructions"""
+        return validate_text_field(
+            v, max_length=5000, field_name="Follow-up instructions"
+        )
+
+    @field_validator("duration_minutes", check_fields=False)
+    @classmethod
+    def validate_duration_minutes(cls, v):
+        """Validate duration in minutes"""
+        if v is not None and (v < 1 or v > 600):  # Max 10 hours
+            raise ValueError("Duration must be between 1 and 600 minutes")
+        return v
+
+    @field_validator("location", check_fields=False)
+    @classmethod
+    def validate_location(cls, v):
+        """Validate location"""
+        return validate_text_field(v, max_length=200, field_name="Location")
+
+    @field_validator("priority", check_fields=False)
+    @classmethod
+    def validate_priority(cls, v):
+        """Validate priority"""
+        return validate_text_field(v, max_length=50, field_name="Priority")
+
+
+class EncounterBase(_EncounterFieldChecks, TaggedEntityMixin):
     """Base schema for Encounter"""
 
     reason: str
@@ -76,72 +159,6 @@ class EncounterBase(TaggedEntityMixin):
     reminder_offsets: ReminderOffsets = None
     reminder_include_details: bool = False
 
-    @field_validator("reason")
-    @classmethod
-    def validate_reason(cls, v):
-        """Validate encounter reason"""
-        return validate_required_text(
-            v, max_length=200, min_length=2, field_name="Encounter reason"
-        )
-
-    @field_validator("notes")
-    @classmethod
-    def validate_notes(cls, v):
-        """Validate notes field"""
-        return validate_text_field(v, max_length=5000, field_name="Notes")
-
-    @field_validator("visit_type")
-    @classmethod
-    def validate_visit_type(cls, v):
-        """Validate visit type"""
-        return validate_text_field(v, max_length=100, field_name="Visit type")
-
-    @field_validator("chief_complaint")
-    @classmethod
-    def validate_chief_complaint(cls, v):
-        """Validate chief complaint"""
-        return validate_text_field(v, max_length=500, field_name="Chief complaint")
-
-    @field_validator("diagnosis")
-    @classmethod
-    def validate_diagnosis(cls, v):
-        """Validate diagnosis"""
-        return validate_text_field(v, max_length=5000, field_name="Diagnosis")
-
-    @field_validator("treatment_plan")
-    @classmethod
-    def validate_treatment_plan(cls, v):
-        """Validate treatment plan"""
-        return validate_text_field(v, max_length=5000, field_name="Treatment plan")
-
-    @field_validator("follow_up_instructions")
-    @classmethod
-    def validate_follow_up_instructions(cls, v):
-        """Validate follow-up instructions"""
-        return validate_text_field(
-            v, max_length=5000, field_name="Follow-up instructions"
-        )
-
-    @field_validator("duration_minutes")
-    @classmethod
-    def validate_duration_minutes(cls, v):
-        """Validate duration in minutes"""
-        if v is not None and (v < 1 or v > 600):  # Max 10 hours
-            raise ValueError("Duration must be between 1 and 600 minutes")
-        return v
-
-    @field_validator("location")
-    @classmethod
-    def validate_location(cls, v):
-        """Validate location"""
-        return validate_text_field(v, max_length=200, field_name="Location")
-
-    @field_validator("priority")
-    @classmethod
-    def validate_priority(cls, v):
-        """Validate priority"""
-        return validate_text_field(v, max_length=50, field_name="Priority")
-
 
 class EncounterCreate(EncounterBase):
     """Schema for creating a new encounter"""
@@ -156,25 +173,13 @@ class EncounterCreate(EncounterBase):
         """Validate patient ID"""
         return validate_positive_id(v, field_name="Patient ID", required=True)
 
-    @field_validator("practitioner_id")
-    @classmethod
-    def validate_practitioner_id(cls, v):
-        """Validate practitioner ID"""
-        return validate_positive_id(v, field_name="Practitioner ID")
-
-    @field_validator("condition_id")
-    @classmethod
-    def validate_condition_id(cls, v):
-        """Validate condition ID"""
-        return validate_positive_id(v, field_name="Condition ID")
-
     @model_validator(mode="after")
     def validate_reminders_fit_visit_time(self):
         check_offsets_fit_visit_time(self.visit_time, self.reminder_offsets)
         return self
 
 
-class EncounterUpdate(TaggedEntityUpdateMixin):
+class EncounterUpdate(_EncounterFieldChecks, TaggedEntityUpdateMixin):
     """Schema for updating an existing encounter"""
 
     reason: Optional[str] = None
@@ -202,6 +207,14 @@ class EncounterUpdate(TaggedEntityUpdateMixin):
         MergedRule(("visit_time", "reminder_offsets"), check_offsets_fit_visit_time),
     )
 
+    @field_validator("date")
+    @classmethod
+    def reject_null_date(cls, v):
+        # A visit always has a day; omit the field to leave it unchanged
+        if v is None:
+            raise ValueError("Date is required")
+        return v
+
     @field_validator("reminder_enabled", "reminder_include_details")
     @classmethod
     def reject_null_flags(cls, v, info: ValidationInfo):
@@ -209,82 +222,6 @@ class EncounterUpdate(TaggedEntityUpdateMixin):
         if v is None:
             raise ValueError(f"{info.field_name} must be true or false")
         return v
-
-    @field_validator("reason")
-    @classmethod
-    def validate_reason(cls, v):
-        """Validate encounter reason if provided"""
-        if v is None:
-            return v
-        if len(v.strip()) < 2:
-            raise ValueError("Encounter reason must be at least 2 characters long")
-        if len(v) > 200:
-            raise ValueError("Encounter reason must be less than 200 characters")
-        return v.strip()
-
-    @field_validator("notes")
-    @classmethod
-    def validate_notes(cls, v):
-        """Validate notes if provided"""
-        return validate_text_field(v, max_length=5000, field_name="Notes")
-
-    @field_validator("practitioner_id")
-    @classmethod
-    def validate_practitioner_id(cls, v):
-        """Validate practitioner ID if provided"""
-        return validate_positive_id(v, field_name="Practitioner ID")
-
-    @field_validator("visit_type")
-    @classmethod
-    def validate_visit_type(cls, v):
-        """Validate visit type if provided"""
-        return validate_text_field(v, max_length=100, field_name="Visit type")
-
-    @field_validator("chief_complaint")
-    @classmethod
-    def validate_chief_complaint(cls, v):
-        """Validate chief complaint if provided"""
-        return validate_text_field(v, max_length=500, field_name="Chief complaint")
-
-    @field_validator("diagnosis")
-    @classmethod
-    def validate_diagnosis(cls, v):
-        """Validate diagnosis if provided"""
-        return validate_text_field(v, max_length=5000, field_name="Diagnosis")
-
-    @field_validator("treatment_plan")
-    @classmethod
-    def validate_treatment_plan(cls, v):
-        """Validate treatment plan if provided"""
-        return validate_text_field(v, max_length=5000, field_name="Treatment plan")
-
-    @field_validator("follow_up_instructions")
-    @classmethod
-    def validate_follow_up_instructions(cls, v):
-        """Validate follow-up instructions if provided"""
-        return validate_text_field(
-            v, max_length=5000, field_name="Follow-up instructions"
-        )
-
-    @field_validator("duration_minutes")
-    @classmethod
-    def validate_duration_minutes(cls, v):
-        """Validate duration in minutes if provided"""
-        if v is not None and (v < 1 or v > 600):  # Max 10 hours
-            raise ValueError("Duration must be between 1 and 600 minutes")
-        return v
-
-    @field_validator("location")
-    @classmethod
-    def validate_location(cls, v):
-        """Validate location if provided"""
-        return validate_text_field(v, max_length=200, field_name="Location")
-
-    @field_validator("priority")
-    @classmethod
-    def validate_priority(cls, v):
-        """Validate priority if provided"""
-        return validate_text_field(v, max_length=50, field_name="Priority")
 
 
 class EncounterResponse(TaggedEntityResponseMixin, read_model(EncounterBase)):

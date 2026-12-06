@@ -2,7 +2,8 @@
 
 The token's name, prefix and client are copied onto the entry, because token rows are
 purged some time after they end and the entry's link to the token is then cleared.
-Entries never hold record contents.
+Read entries hold no record contents. A change is described as the same change made
+in the web app is, which names the record (a visit's reason and day, say).
 """
 
 from typing import Any, Optional

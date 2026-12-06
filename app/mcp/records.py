@@ -18,6 +18,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import ColumnElement
 
+from app.crud.base_tags import tag_condition
 from app.mcp.ids import decode_cursor, decode_id, encode_cursor, encode_id
 from app.mcp.principal import McpPrincipal
 from app.mcp.record_args import (
@@ -66,12 +67,21 @@ _PARENT_BY_ENTITY_TYPE = {
     for entity_type in source.entity_types
 }
 
+# The export calls the visit scope "encounters"; agents are only ever told "visits"
+_KIND_OF_EXPORT_SCOPE = {"encounters": "visits"}
+
+
+def _parent_kind(source) -> str:
+    """The kind an agent knows a document's parent record by."""
+    return _KIND_OF_EXPORT_SCOPE.get(source.scope, source.scope)
+
+
 _Resolved = dict[str, dict[int, tuple[Optional[int], Optional[str]]]]
 
 
 def _check_document_parents() -> None:
     for source in ATTACHMENT_SOURCES:
-        if source.scope not in REGISTRY:
+        if _parent_kind(source) not in REGISTRY:
             raise RuntimeError(f"documents: parent {source.scope} is not a kind")
 
 
@@ -148,6 +158,8 @@ def _like(text: str) -> str:
 
 
 def _filter_clause(column: Any, how: str, item: Filter) -> ColumnElement:
+    if how == "tags":
+        return tag_condition(column, item.value)
     if item.op == "contains":
         return column.ilike(_like(item.value), escape="\\")
     if how == "datetime" and item.whole_day:
@@ -185,7 +197,7 @@ def _document_scope(
             ),
         )
         for source in ATTACHMENT_SOURCES
-        if _readable(principal, scope_of(source.scope))
+        if _readable(principal, scope_of(_parent_kind(source)))
     ]
     return or_(*clauses) if clauses else None
 
@@ -352,9 +364,10 @@ def _render_documents(principal: McpPrincipal, rows: list) -> list[dict[str, Any
             item[name] = _value(name, getattr(row, name))
         item["uploaded_at"] = _value("uploaded_at", row.uploaded_at)
         if parent is not None:
+            kind = _parent_kind(parent)
             item["attached_to"] = {
-                "category": parent.scope,
-                "id": encode_id(principal.token_id, parent.scope, row.entity_id),
+                "category": kind,
+                "id": encode_id(principal.token_id, kind, row.entity_id),
             }
         items.append(item)
     return items

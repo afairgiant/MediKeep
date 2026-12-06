@@ -152,7 +152,7 @@ const SHARED_LABELS: Record<string, string> = {
   injuries: 'injuries',
   symptoms: 'symptoms',
   vitals: 'vitals',
-  encounters: 'visit_history',
+  visits: 'visit_history',
   treatments: 'treatments',
   medical_equipment: 'medical_equipment',
   insurance: 'insurance',

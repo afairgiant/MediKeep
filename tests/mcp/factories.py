@@ -175,7 +175,7 @@ def make_records(db: Session, patient: Patient, directory: dict) -> dict:
             temperature=98.4,
             import_source="device-sync",
         ),
-        "encounters": Encounter(
+        "visits": Encounter(
             patient_id=pid,
             practitioner_id=doctor.id,
             condition_id=condition.id,

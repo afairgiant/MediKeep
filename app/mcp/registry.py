@@ -12,7 +12,18 @@ belong to "directory", and "documents" has its own rules (see app.mcp.records).
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
-from sqlalchemy import Boolean, Date, DateTime, Float, Integer, Numeric, String, Text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    Time,
+)
 from sqlalchemy.orm import selectinload
 
 from app.mcp.ids import PREFIXES
@@ -91,6 +102,7 @@ class Category:
 
 
 PRACTITIONER_REF = Ref("practitioner", "practitioner_id", "practitioners")
+CONDITION_REF = Ref("condition", "condition_id", "conditions")
 
 REGISTRY: dict[str, Category] = {
     category.kind: category
@@ -273,7 +285,7 @@ REGISTRY: dict[str, Category] = {
             default_sort="date",
             descending=True,
             name_fields=("procedure_name",),
-            refs=(PRACTITIONER_REF, Ref("condition", "condition_id", "conditions")),
+            refs=(PRACTITIONER_REF, CONDITION_REF),
         ),
         Category(
             kind="injuries",
@@ -384,11 +396,11 @@ REGISTRY: dict[str, Category] = {
             refs=(PRACTITIONER_REF,),
         ),
         Category(
-            kind="encounters",
-            scope="encounters",
+            kind="visits",
+            scope="visits",
             model=Encounter,
             entity_type=EntityType.ENCOUNTER,
-            label="Encounter",
+            label="Visit",
             fields=(
                 "reason",
                 "date",
@@ -407,7 +419,7 @@ REGISTRY: dict[str, Category] = {
             default_sort="date",
             descending=True,
             name_fields=("reason", "visit_type"),
-            refs=(PRACTITIONER_REF, Ref("condition", "condition_id", "conditions")),
+            refs=(PRACTITIONER_REF, CONDITION_REF),
         ),
         Category(
             kind="treatments",
@@ -434,7 +446,7 @@ REGISTRY: dict[str, Category] = {
             default_sort="start_date",
             descending=True,
             name_fields=("treatment_name",),
-            refs=(PRACTITIONER_REF, Ref("condition", "condition_id", "conditions")),
+            refs=(PRACTITIONER_REF, CONDITION_REF),
         ),
         Category(
             kind="medical_equipment",
@@ -700,10 +712,16 @@ def scope_of(kind: str) -> str:
 
 
 def column_kind(model: type, name: str) -> Optional[str]:
-    """How a column filters and sorts: str, number, bool, date or datetime; None if not at all."""
+    """How a column filters and sorts: str, number, bool, date, datetime, time (filters
+    only) or tags (filters only); None if not at all."""
     column_type = model.__table__.columns[name].type
     if isinstance(column_type, Boolean):
         return "bool"
+    if isinstance(column_type, Time):
+        return "time"
+    # The tag lists only: other JSON holds nested data, which a filter cannot reach
+    if isinstance(column_type, JSON) and name == "tags":
+        return "tags"
     if isinstance(column_type, DateTime):
         return "datetime"
     if isinstance(column_type, Date):
@@ -712,7 +730,7 @@ def column_kind(model: type, name: str) -> Optional[str]:
         return "number"
     if isinstance(column_type, (String, Text)):
         return "str"
-    return None  # JSON, time and the like
+    return None  # Other JSON and the like
 
 
 def _check() -> None:

@@ -2,15 +2,15 @@
 
 # pylint: disable=redefined-outer-name,unused-argument
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 import pytest
 
 from app.mcp.ids import encode_id
-from app.models.clinical import Allergy, Vitals
+from app.models.clinical import Allergy, Encounter, Vitals
 from app.models.labs import LabResult
 from app.models.patient import EmergencyContact
-from tests.mcp.conftest import call_tool, tool_data, tool_error
+from tests.mcp.conftest import call_tool, make_patient, tool_data, tool_error
 
 MARKER = "ZZMARKER"
 
@@ -68,8 +68,57 @@ BAD_LISTS = [
         {"category": "allergies", "filters": [_filter("medication_id", "eq", 1)]},
     ),
     (
-        "a filter on a list field",
+        "tags with an operator that does not apply",
         {"category": "allergies", "filters": [_filter("tags", "eq", "x")]},
+    ),
+    (
+        "a tag that could not be one",
+        {"category": "allergies", "filters": [_filter("tags", "contains", "a/b")]},
+    ),
+    (
+        "a tag with a wildcard",
+        {"category": "allergies", "filters": [_filter("tags", "contains", "%")]},
+    ),
+    (
+        "a tag that is too long",
+        {"category": "allergies", "filters": [_filter("tags", "contains", "t" * 51)]},
+    ),
+    (
+        "a tag that is not text",
+        {"category": "allergies", "filters": [_filter("tags", "contains", 5)]},
+    ),
+    (
+        "a filter on a list that is not tags",
+        {
+            "category": "symptoms",
+            "filters": [_filter("typical_triggers", "contains", "x")],
+        },
+    ),
+    (
+        "a time with a zone",
+        {"category": "visits", "filters": [_filter("visit_time", "gte", "14:30Z")]},
+    ),
+    (
+        "a time that does not exist",
+        {"category": "visits", "filters": [_filter("visit_time", "gte", "25:00")]},
+    ),
+    (
+        "a time that is a date and time",
+        {
+            "category": "visits",
+            "filters": [_filter("visit_time", "eq", "2025-03-05T14:30:00")],
+        },
+    ),
+    (
+        "a time that is a number",
+        {"category": "visits", "filters": [_filter("visit_time", "eq", 1430)]},
+    ),
+    (
+        "a time that is searched as text",
+        {
+            "category": "visits",
+            "filters": [_filter("visit_time", "contains", "14")],
+        },
     ),
     (
         "a filter on long text that is only in the full record",
@@ -398,6 +447,110 @@ class TestFilters:
         )
 
         assert [c["name"] for c in page["items"]] == ["Backup"]
+
+
+@pytest.fixture
+def visits(world, db_session):
+    """Visits with tags and start times, and one of a patient the token does not cover."""
+    for reason, tags, at in (
+        ("Heart check", ["cardiology", "follow-up"], time(9, 30)),
+        ("Skin check", ["dermatology", "follow-up-later"], time(14, 0)),
+        ("Phone call", ["cardiology"], None),
+        ("Untagged", None, time(16, 45)),
+    ):
+        db_session.add(
+            Encounter(
+                patient_id=world.patient.id,
+                reason=reason,
+                date=date(2025, 3, 5),
+                tags=tags,
+                visit_time=at,
+            )
+        )
+    elsewhere = make_patient(db_session, world.user, "Elsewhere")
+    db_session.add(
+        Encounter(
+            patient_id=elsewhere.id,
+            reason="Someone else's",
+            date=date(2025, 3, 5),
+            tags=["cardiology"],
+            visit_time=time(9, 30),
+        )
+    )
+    db_session.commit()
+    return world
+
+
+def _visits(world, *filters):
+    page = tool_data(
+        world.client,
+        world.secret,
+        "list_records",
+        {"category": "visits", "filters": list(filters)},
+    )
+    return sorted(item["reason"] for item in page["items"])
+
+
+class TestTagAndTimeFilters:
+    def test_a_tag_matches_only_the_whole_tag(self, visits):
+        assert _visits(visits, _filter("tags", "contains", "follow-up")) == [
+            "Heart check"
+        ]
+        assert _visits(visits, _filter("tags", "contains", "cardio")) == []
+        assert _visits(visits, _filter("tags", "contains", "-up")) == []
+
+    def test_a_tag_is_given_as_tags_are_stored(self, visits):
+        assert _visits(visits, _filter("tags", "contains", " Follow Up ")) == [
+            "Heart check"
+        ]
+
+    def test_only_the_tokens_patients_are_matched(self, visits):
+        assert _visits(visits, _filter("tags", "contains", "cardiology")) == [
+            "Heart check",
+            "Phone call",
+        ]
+
+    def test_tag_filters_all_have_to_match(self, visits):
+        assert _visits(
+            visits,
+            _filter("tags", "contains", "cardiology"),
+            _filter("tags", "contains", "follow-up"),
+        ) == ["Heart check"]
+        assert (
+            _visits(
+                visits,
+                _filter("tags", "contains", "cardiology"),
+                _filter("tags", "contains", "dermatology"),
+            )
+            == []
+        )
+
+    def test_times_compare_inclusively_and_a_visit_without_one_never_matches(
+        self, visits
+    ):
+        assert _visits(visits, _filter("visit_time", "gte", "14:00")) == [
+            "Skin check",
+            "Untagged",
+        ]
+        assert _visits(visits, _filter("visit_time", "lte", "14:00")) == [
+            "Heart check",
+            "Skin check",
+        ]
+        assert _visits(visits, _filter("visit_time", "eq", "14:00:00")) == [
+            "Skin check"
+        ]
+        assert _visits(
+            visits,
+            _filter("visit_time", "gte", "09:30"),
+            _filter("visit_time", "lte", "14:00"),
+        ) == ["Heart check", "Skin check"]
+
+    def test_time_and_tag_filters_combine(self, visits):
+        assert _visits(
+            visits,
+            _filter("visit_time", "lte", "12:00"),
+            _filter("tags", "contains", "cardiology"),
+        ) == ["Heart check"]
 
 
 class TestSorting:

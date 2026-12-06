@@ -35,7 +35,7 @@ On **Settings > AI access (MCP)**:
 | --- | --- |
 | None | Nothing. It cannot even tell whether records exist |
 | Read | See records |
-| Read & write | Also add and change records (so far only Vitals offers it) |
+| Read & write | Also add and change records (so far only Vitals and Visit History offer it) |
 | Full | Also delete records (not yet available) |
 
 These settings are the **ceiling** for all your tokens:
@@ -60,7 +60,7 @@ An agent lists the records of one kind for one patient, and opens a single recor
 
 - **Links between records** show a name only when the agent can also read what is linked. A medication shows its doctor and pharmacy only with **Doctors and pharmacies**, and a visit shows its condition only with **Conditions**. Otherwise the field is simply missing.
 - **Never returned:** the contents of files, their file paths or Paperless and Papra identifiers, reminder settings, internal numbers and the links that connect records to each other (for example, which conditions a visit is linked to).
-- **Pages:** 20 records at a time, at most 50. An agent can filter on the text, number, date and yes/no fields in a list (not on tags or links to other records) and can sort by date, number, yes/no and name.
+- **Pages:** 20 records at a time, at most 50. An agent can filter on the text, number, date and yes/no fields in a list, on a visit's start time, and on a record's tags (a whole tag, such as `follow-up`), but not on links to other records, and can sort by date, number, yes/no and name.
 - **Units** are those MediKeep stores: weight in pounds, height in inches, temperature in degrees Fahrenheit, blood glucose in mg/dL.
 - **Nothing is revealed about what it cannot read.** If a record, a kind of record or a patient is out of reach, the agent gets the same answer as for something that does not exist: an empty list for a kind of record, or "could not be found or does not exist" for a record or a patient. A record in a patient you share with someone, or that belongs to another user, can never be reached.
 
@@ -68,15 +68,16 @@ An agent lists the records of one kind for one patient, and opens a single recor
 
 ## What agents can change
 
-With **Read & write** on a kind of record, an agent can add records of that kind and change existing ones, for the patients on its token. So far this is offered for **Vitals** only; other kinds follow. Agents cannot delete records.
+With **Read & write** on a kind of record, an agent can add records of that kind and change existing ones, for the patients on its token. So far this is offered for **Vitals** and **Visit History**; other kinds follow. Agents cannot delete records.
 
-- **Only what the form offers.** An agent sets the same fields you can in MediKeep, with the same limits (a blood pressure, temperature or weight outside the form's range is refused). Values are in the units MediKeep stores, so the agent converts first: temperature in degrees Fahrenheit, weight in pounds, blood glucose in mg/dL. A new vitals reading takes its height from the patient's profile, as it does in MediKeep.
-- **Times need a time zone.** The agent sends the time a reading was taken with its zone, so it is saved at the right moment. A reading cannot be dated in the future.
-- **Links** to other records, such as a reading's doctor, need read access to what is linked (**Doctors and pharmacies** for a doctor).
+- **Only what the form offers.** An agent sets the same fields you can in MediKeep, with the same limits (a blood pressure, temperature or weight outside the form's range is refused). Values are in the units MediKeep stores, so the agent converts first: temperature in degrees Fahrenheit, weight in pounds, blood glucose in mg/dL. A new vitals reading takes its height from the patient's profile, as it does in MediKeep. A visit's type, priority and location must be one of the choices the form lists.
+- **Dates and times.** The agent sends the time a vitals reading was taken with its time zone, so it is saved at the right moment; a reading cannot be dated in the future. A visit has a day, which may be in the future, and an optional start time as MediKeep shows it.
+- **Links** to other records, such as a reading's or visit's doctor or a visit's condition, need read access to what is linked (**Doctors and pharmacies** for a doctor, **Conditions** for a condition).
+- **Reminders stay yours.** Agents cannot see or set visit reminders. Reminders you have set on a visit stay on when an agent changes it: moving its day or time moves when they are sent, and the messages show the visit's reason as it then reads. An agent cannot remove the start time of a visit with reminders in hours or minutes.
 - **No overwriting someone else's change.** An agent changes a record only as it last read it. If the record changed since, for example because you edited it, nothing is written and the agent must read it again.
-- **Only the fields it names change.** Clearing a field is a deliberate change; the reading's time cannot be cleared.
+- **Only the fields it names change.** Clearing a field is a deliberate change; a reading's time and a visit's reason and day cannot be cleared.
 - **At most 30 changes a minute** per token.
-- **Every change is recorded** with the token's name, and shows in the Recent activity lists on the Dashboard as made by an agent.
+- **Every change is recorded** with the token's name, and shows in the Recent activity lists on the Dashboard as made by an agent, described as your own changes are (a visit by its reason and day).
 - **Your app asks first.** Changing a record is marked as a change that cannot be undone, so apps that ask before such calls ask you before an agent changes a record.
 
 ---
@@ -176,7 +177,8 @@ Notes, scanned documents and imported files can contain text written to steer an
 | `403 https_required` | The connection is plain HTTP from another machine |
 | `429` | Too many requests, or too many failed sign-in attempts from your address |
 | "... could not be found or does not exist" | The record, kind of record or patient does not exist, or is out of reach for this token. MediKeep deliberately does not say which |
-| "Unknown tool: create_vitals" (or `update_...`) | The token does not have **Read & write** for that kind of record, or your settings no longer allow it |
+| "Unknown tool: create_vitals" (or another `create_...` or `update_...`) | The token does not have **Read & write** for that kind of record, or your settings no longer allow it |
 | "The record changed since you read it" | The record was changed after the agent read it. The agent reads it again and retries |
+| "updated_at has lost digits" | The agent shortened the record's version (for example to milliseconds). It must send the `updated_at` exactly as it was read, every digit and the `Z` |
 | "Too many changes from this token" | More than 30 changes in a minute. Wait the number of seconds it gives |
 | It asks you to sign in with OAuth, or reports a rejected `Authorization` header | The app did not send your token. Check the header holds the token itself, not a placeholder or variable name |

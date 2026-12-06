@@ -8,7 +8,7 @@ repeat what the agent sent.
 import math
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timezone
 from typing import Any, Mapping, Optional
 
 from app.mcp.registry import (
@@ -20,6 +20,7 @@ from app.mcp.registry import (
     column_kind,
 )
 from app.mcp.result import ToolError
+from app.schemas.base_tags import normalize_and_validate_tag
 
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 50
@@ -43,8 +44,13 @@ _OPERATORS_BY_KIND = {
     "date": ("eq", "gte", "lte"),
     "datetime": ("eq", "gte", "lte"),
     "bool": ("eq",),
+    # A wall-clock time of day, as a visit's start time
+    "time": ("eq", "gte", "lte"),
+    # A record has a tag; the one operator that reads as that
+    "tags": ("contains",),
 }
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_TIME = re.compile(r"^\d{2}:\d{2}(:\d{2})?$")
 
 
 @dataclass(frozen=True)
@@ -157,7 +163,28 @@ def _typed_value(raw: Any, how: str) -> tuple[Any, bool]:
         elif not math.isfinite(raw):
             raise ToolError("A filter value must be a finite number.")
         return raw, False
+    if how == "tags":
+        # Tags are stored normalized, so the value is too; one that could not be a
+        # tag matches nothing, and is said so rather than quietly finding no records
+        text = check_text(raw, "A filter value", MAX_TEXT)
+        try:
+            return normalize_and_validate_tag(text), False
+        except ValueError as e:
+            raise ToolError(
+                "A filter value for tags must be one tag: letters, numbers and "
+                ". - : only, up to 50 characters."
+            ) from e
     text = check_text(raw, "A filter value", 40)
+    if how == "time":
+        try:
+            if not _TIME.match(text):
+                raise ValueError
+            return time.fromisoformat(text), False
+        except ValueError as e:
+            raise ToolError(
+                "A filter value for a time field must be a time such as 14:30, "
+                "without a time zone."
+            ) from e
     try:
         if _DATE.match(text):
             day = date.fromisoformat(text)

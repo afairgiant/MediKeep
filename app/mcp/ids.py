@@ -36,7 +36,7 @@ PREFIXES = {
     "injuries": "inj",
     "symptoms": "sym",
     "vitals": "vit",
-    "encounters": "enc",
+    "visits": "visit",
     "treatments": "trt",
     "medical_equipment": "eqp",
     "insurance": "ins",

@@ -21,8 +21,8 @@ from app.mcp.records import get_record, list_records
 from app.mcp.registry import KINDS, REGISTRY
 from app.mcp.result import ToolResult
 from app.mcp.scopes import AccessLevel, dump_scopes, level_of
+from app.mcp.writables import WRITABLES
 from app.mcp.writes import (
-    WRITABLES,
     create_definition,
     create_record,
     update_definition,
@@ -156,7 +156,10 @@ _LIST_SCHEMA = {
         "filters": {
             "type": "array",
             "maxItems": MAX_FILTERS,
-            "description": "All must match. Text fields take eq or contains, others eq, gte or lte.",
+            "description": (
+                "All must match. Text fields take eq or contains, others eq, gte or "
+                "lte. tags takes contains alone: the record has that whole tag."
+            ),
             "items": {
                 "type": "object",
                 "properties": {
