@@ -89,6 +89,12 @@ returns `422` with the rule's message as the only entry in `detail`. Sending `nu
 and a comparison rule with an empty side passes. The encounter rule is the exception: an empty
 `visit_time` means an all-day visit, so it still rejects hour or minute `reminder_offsets`.
 
+Text fields of encounters, lab results, lab test components, medications, procedures and vitals are
+trimmed of outer spaces before their length limits apply, and text of only spaces is stored as `null`
+(a required name of only spaces is refused). Rows saved earlier keep what they hold until the field
+is sent again. A lab test component's `abbreviation` and `test_code` are also stored in capitals, on
+create and on update.
+
 | Record | Rule |
 |---|---|
 | Conditions | `end_date` not before `onset_date` |
@@ -99,7 +105,7 @@ and a comparison rule with an empty side passes. The encounter rule is the excep
 | Lab results | `completed_date` not before `ordered_date`; `ref_range_max` above `ref_range_min` |
 | Medical equipment | `next_service_date` not before `last_service_date` |
 | Medications | `effective_period_end` not before `effective_period_start` |
-| Procedures | `date` in the future only for `scheduled`, `postponed` or `cancelled` |
+| Procedures | `date` in the future only for `scheduled`, `postponed` or `cancelled`; `procedure_duration` from 1 to 2147483647 minutes |
 | Symptoms | `resolved_date` not before `first_occurrence_date` |
 | Symptom occurrences | `resolved_date` not before `occurrence_date` |
 | Treatments | `end_date` not before `start_date`; `start_date` in the future only for `planned`, `on_hold` or `cancelled` |

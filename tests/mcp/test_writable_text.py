@@ -1,0 +1,105 @@
+"""Text typed into any writable kind: trimmed, blank is no value, length without spaces.
+
+It runs over every kind in WRITABLES, so a kind added later is held to the same rule.
+"""
+
+from datetime import datetime, timezone
+
+import pytest
+from pydantic import ValidationError
+
+from app.mcp.writables import WRITABLES
+
+# The least a create schema needs besides the field under test
+MINIMAL = {
+    "vitals": {"patient_id": 1, "recorded_date": datetime.now(timezone.utc)},
+    "visits": {"patient_id": 1, "reason": "Checkup", "date": "2025-01-01"},
+    "lab_results": {"patient_id": 1, "test_name": "CBC"},
+    "lab_components": {"lab_result_id": 1, "test_name": "WBC"},
+    "medications": {"patient_id": 1, "medication_name": "Lisinopril"},
+    "procedures": {
+        "patient_id": 1,
+        "procedure_name": "Appendectomy",
+        "date": "2025-01-01",
+        "status": "completed",
+    },
+}
+
+TEXT_FIELDS = [
+    (kind, field.name)
+    for kind, spec in WRITABLES.items()
+    for field in spec.fields
+    if field.kind == "text"
+]
+OPTIONAL = [
+    (kind, name) for kind, name in TEXT_FIELDS if name not in WRITABLES[kind].required
+]
+NAMES = [(kind, name) for kind, name in TEXT_FIELDS if name in WRITABLES[kind].required]
+
+
+def _checked(kind, name, value, schema_of):
+    """The field as the create or update schema keeps it."""
+    spec = WRITABLES[kind]
+    schema, base = (
+        (spec.create_schema, MINIMAL[kind])
+        if schema_of == "create"
+        else (spec.update_schema, {})
+    )
+    return getattr(schema.model_validate({**base, name: value}), name)
+
+
+def test_every_writable_kind_has_a_minimal_record_here():
+    assert set(MINIMAL) == set(WRITABLES)
+
+
+@pytest.mark.parametrize("schema_of", ["create", "update"])
+@pytest.mark.parametrize("kind, name", TEXT_FIELDS)
+def test_outer_spaces_are_not_kept(kind, name, schema_of):
+    kept = _checked(kind, name, "  abc  ", schema_of)
+
+    # A code may also be put in capitals; the spaces are what this checks
+    assert kept == kept.strip()
+    assert kept.lower() == "abc"
+
+
+@pytest.mark.parametrize("value", ["  abc  ", "AbC"])
+@pytest.mark.parametrize("kind, name", TEXT_FIELDS)
+def test_update_keeps_the_text_as_create_keeps_it(kind, name, value):
+    assert _checked(kind, name, value, "update") == _checked(
+        kind, name, value, "create"
+    )
+
+
+@pytest.mark.parametrize("schema_of", ["create", "update"])
+@pytest.mark.parametrize("blank", ["", "   ", " \t "])
+@pytest.mark.parametrize("kind, name", OPTIONAL)
+def test_blank_text_is_no_value(kind, name, blank, schema_of):
+    assert _checked(kind, name, blank, schema_of) is None
+
+
+@pytest.mark.parametrize("schema_of", ["create", "update"])
+# Only spaces: an empty string in a medication update means "not sent"
+@pytest.mark.parametrize("blank", ["   ", " \t "])
+@pytest.mark.parametrize("kind, name", NAMES)
+def test_a_name_of_only_spaces_is_refused(kind, name, blank, schema_of):
+    with pytest.raises(ValidationError):
+        _checked(kind, name, blank, schema_of)
+
+
+@pytest.mark.parametrize("schema_of", ["create", "update"])
+@pytest.mark.parametrize(
+    "kind, name",
+    [
+        (kind, field.name)
+        for kind, spec in WRITABLES.items()
+        for field in spec.fields
+        if field.kind == "text" and field.max_length
+    ],
+)
+def test_the_length_is_measured_without_outer_spaces(kind, name, schema_of):
+    """As the tools measure it, so what they let through the schema accepts."""
+    limit = next(f.max_length for f in WRITABLES[kind].fields if f.name == name)
+
+    kept = _checked(kind, name, f"  {'a' * limit}  ", schema_of)
+
+    assert len(kept) == limit

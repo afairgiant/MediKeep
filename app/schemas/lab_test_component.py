@@ -13,10 +13,32 @@ from app.core.constants import (
 )
 from app.schemas.merged_rules import MergedRule, ordered_check
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
 from app.services.lab_component_status import calculate_component_status
 
 
-class LabTestComponentBase(BaseModel):
+class _ComponentTextChecks(BaseModel):
+    """Rules for the text of create and update alike, so the two cannot drift."""
+
+    _trim_name = trim_name("test_name")
+    _trim_text = trim_text(
+        "abbreviation",
+        "test_code",
+        "unit",
+        "ref_range_text",
+        "canonical_test_name",
+        "textual_value",
+        "notes",
+    )
+
+    @field_validator("abbreviation", "test_code", check_fields=False)
+    @classmethod
+    def capitalize_codes(cls, v):
+        """An abbreviation and a code are kept in capitals."""
+        return v.upper() if isinstance(v, str) else v
+
+
+class LabTestComponentBase(_ComponentTextChecks):
     """Base schema for LabTestComponent - individual test results within lab result"""
 
     test_name: str
@@ -59,7 +81,7 @@ class LabTestComponentBase(BaseModel):
             raise ValueError(
                 f"Abbreviation must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_ABBREVIATION_LENGTH']} characters"
             )
-        return v.strip().upper() if v else None
+        return v.strip() if v else None
 
     @field_validator("test_code")
     @classmethod
@@ -69,7 +91,7 @@ class LabTestComponentBase(BaseModel):
             raise ValueError(
                 f"Test code must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_TEST_CODE_LENGTH']} characters"
             )
-        return v.strip().upper() if v else None
+        return v.strip() if v else None
 
     @field_validator("value")
     @classmethod
@@ -284,7 +306,7 @@ class LabTestComponentCreate(LabTestComponentBase):
         return self
 
 
-class LabTestComponentUpdate(BaseModel):
+class LabTestComponentUpdate(_ComponentTextChecks):
     """Schema for updating an existing lab test component"""
 
     test_name: Optional[str] = None

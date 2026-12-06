@@ -3,9 +3,10 @@
 # Fixtures request other fixtures for their side effects, by name.
 # pylint: disable=unused-argument,redefined-outer-name
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
+from sqlalchemy import event
 
 from app.mcp import server as mcp_server
 from app.mcp import link_writes
@@ -46,9 +47,8 @@ def linker(world):
 
 @pytest.fixture
 def more_writable(monkeypatch):
-    """Conditions and procedures can be written, as they will be once their tools exist."""
-    for category in ("conditions", "procedures"):
-        monkeypatch.setitem(IMPLEMENTED_LEVELS, category, AccessLevel.WRITE)
+    """Conditions can be written, as they will be once their tools exist."""
+    monkeypatch.setitem(IMPLEMENTED_LEVELS, "conditions", AccessLevel.WRITE)
 
 
 @pytest.fixture
@@ -955,6 +955,35 @@ class TestUpdate:
 
         (stored,) = _rows(db_session, EncounterLabResult)
         assert (stored.relevance_note, stored.purpose) == (None, "ordered_during")
+
+    def test_the_updated_at_a_write_returns_is_the_one_get_record_shows(
+        self, world, linker, visit, lab
+    ):
+        # PostgreSQL stores a zone-aware time in a column without one as the wall
+        # time of its session zone (America/New_York in development), not as UTC.
+        # SQLite keeps the wall time too, so a row given a time in another zone is
+        # stored like that.
+        eastern = timezone(timedelta(hours=-5))
+
+        def given_eastern(_mapper, _connection, target):
+            target.updated_at = datetime.now(eastern)
+
+        for event_name in ("before_insert", "before_update"):
+            event.listen(EncounterLabResult, event_name, given_eastern)
+        try:
+            made = _made(world, linker, _link(world, linker, visit, lab))[0]
+            shown = _record(world, linker, *visit)["links"][0]["updated_at"]
+            assert made["updated_at"] == shown
+
+            changed = _updated(world, linker, made, {"note": "Second"})
+            shown = _record(world, linker, *visit)["links"][0]["updated_at"]
+            assert changed["updated_at"] == shown
+
+            # And what the write returned is accepted by the next one
+            _updated(world, linker, changed, {"note": "Third"})
+        finally:
+            for event_name in ("before_insert", "before_update"):
+                event.remove(EncounterLabResult, event_name, given_eastern)
 
     def test_the_new_updated_at_works_for_the_next_change(self, world, linker, linked):
         first = _updated(world, linker, linked, {"note": "One"})

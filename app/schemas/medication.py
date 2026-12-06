@@ -18,6 +18,7 @@ from app.schemas.base_tags import (
 )
 from app.schemas.merged_rules import MergedRule, ordered_check
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
 from app.schemas.validators import validate_text_field
 
 if TYPE_CHECKING:
@@ -85,14 +86,10 @@ check_effective_period = ordered_check("End date must be after start date")
 
 
 class _MedicationTextChecks(BaseModel):
-    """Rules for free text that create and update share, so the two cannot drift.
-    Each schema declares the fields itself."""
+    """Trims the free text of create and update alike, so the two cannot drift."""
 
-    @field_validator("dosage", "frequency", "indication", check_fields=False)
-    @classmethod
-    def trim_text(cls, v):
-        """Text without outer spaces; text of nothing but spaces is no value."""
-        return None if v is None else v.strip() or None
+    _trim_name = trim_name("medication_name")
+    _trim_text = trim_text("alternative_name", "dosage", "frequency", "indication")
 
 
 class MedicationBase(_MedicationTextChecks, TaggedEntityMixin):

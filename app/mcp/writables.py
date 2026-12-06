@@ -23,6 +23,7 @@ from app.core.constants import (
 from app.crud.lab_result import lab_result as lab_result_crud
 from app.crud.lab_test_component import lab_test_component as component_crud
 from app.crud.medication import medication as medication_crud
+from app.crud.procedure import procedure as procedure_crud
 from app.crud.vitals import vitals as vitals_crud
 from app.mcp.registry import (
     CONDITION_REF,
@@ -34,7 +35,12 @@ from app.mcp.registry import (
 from app.mcp.result import ToolError
 from app.mcp.scopes import WRITABLE_CATEGORIES
 from app.models.activity_log import EntityType
-from app.models.enums import get_all_medication_statuses, get_all_medication_types
+from app.models.enums import (
+    get_all_medication_statuses,
+    get_all_medication_types,
+    get_all_procedure_outcomes,
+    get_all_procedure_statuses,
+)
 from app.models.labs import LabTestComponent
 from app.models.patient import Patient
 from app.schemas.encounter import EncounterCreate, EncounterUpdate
@@ -45,6 +51,11 @@ from app.schemas.lab_test_component import (
 )
 from app.services.lab_component_status import calculate_component_status
 from app.schemas.medication import VALID_ROUTES, MedicationCreate, MedicationUpdate
+from app.schemas.procedure import (
+    MAX_DURATION_MINUTES,
+    ProcedureCreate,
+    ProcedureUpdate,
+)
 from app.schemas.vitals import VALID_GLUCOSE_CONTEXTS, VitalsCreate, VitalsUpdate
 
 TIME_HELP = "an ISO 8601 date and time with a time zone, such as 2026-12-05T08:30:00Z"
@@ -789,6 +800,118 @@ WRITABLES: dict[str, Writable] = {
                 "start and end dates, so changing the status or either date can stop "
                 "or restart them, and changing the name or dosage changes what they "
                 f"say. {_AS_READ}"
+            ),
+        ),
+        Writable(
+            kind="procedures",
+            crud=procedure_crud,
+            create_schema=ProcedureCreate,
+            update_schema=ProcedureUpdate,
+            fields=(
+                Field(
+                    "procedure_name",
+                    "text",
+                    "The procedure, such as Appendectomy; 2 to 300 characters.",
+                    max_length=300,
+                ),
+                Field(
+                    "procedure_type",
+                    "text",
+                    "The kind of procedure, such as surgical or diagnostic.",
+                    max_length=50,
+                ),
+                Field(
+                    "procedure_code",
+                    "text",
+                    "A code for the procedure, such as its CPT code.",
+                    max_length=50,
+                ),
+                Field(
+                    "date",
+                    "date",
+                    "The day it was or will be done, as YYYY-MM-DD. A day after "
+                    "today is accepted only for a scheduled, postponed or cancelled "
+                    "procedure, and then at most 10 years ahead.",
+                ),
+                Field(
+                    "status",
+                    "choice",
+                    "Where the procedure stands. A completed or in-progress "
+                    "procedure cannot be dated after today. It cannot be cleared.",
+                    choices=tuple(get_all_procedure_statuses()),
+                ),
+                Field(
+                    "outcome",
+                    "choice",
+                    "How it went.",
+                    choices=tuple(get_all_procedure_outcomes()),
+                ),
+                Field(
+                    "description",
+                    "text",
+                    "What the procedure involved; Markdown.",
+                    max_length=5000,
+                ),
+                Field("notes", "text", "Notes; Markdown.", max_length=5000),
+                Field(
+                    "facility",
+                    "text",
+                    "Where it was done, such as the hospital's name.",
+                    max_length=300,
+                ),
+                Field(
+                    "procedure_setting",
+                    "text",
+                    "The setting, such as outpatient or inpatient.",
+                    max_length=100,
+                ),
+                Field(
+                    "procedure_complications",
+                    "text",
+                    "Complications that came up; Markdown.",
+                    max_length=500,
+                ),
+                Field(
+                    "procedure_duration",
+                    "integer",
+                    "How long it took, in minutes.",
+                    minimum=1,
+                    maximum=MAX_DURATION_MINUTES,
+                ),
+                Field(
+                    "anesthesia_type",
+                    "text",
+                    "The anesthesia used, such as general or local.",
+                    max_length=100,
+                ),
+                Field(
+                    "anesthesia_notes",
+                    "text",
+                    "Notes about the anesthesia; Markdown.",
+                    max_length=5000,
+                ),
+                Field(
+                    "tags",
+                    "tags",
+                    "Short labels for finding the record later.",
+                    maximum=15,
+                    max_length=50,
+                ),
+            ),
+            required=("procedure_name", "date", "status"),
+            links=(PRACTITIONER_REF,),
+            create_title="Record procedure",
+            update_title="Update procedure",
+            create_description=(
+                "Record a procedure for a patient, past or scheduled. The name, "
+                "date and status are required: a new procedure is not given a "
+                "status for you. Returns the new record."
+            ),
+            update_description=(
+                f"Change fields of a procedure. {_CHANGES_ONLY} A change of the "
+                "date or status is checked against the other as stored: moving a "
+                "scheduled procedure's status to completed needs a date that is "
+                f"not after today. {_AS_READ}"
             ),
         ),
         Writable(

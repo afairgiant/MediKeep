@@ -520,6 +520,9 @@ def create_links(
             raise ToolError(
                 f"links[{link.position}]: These records are already linked."
             ) from e
+        # Read back as stored, as the CRUD layer does for a record: the time the row
+        # was given is not always the one the database keeps
+        db.refresh(row)
         created.append(_shown(principal, link, row))
     return _result(links, {"links": created}, "linked", {})
 
@@ -555,6 +558,8 @@ def update_links(
         for name, value in attributes.items():
             setattr(oldest, name, value)
         db.flush()
+        # Read back as stored, so the updated_at shown is the one get_record gives
+        db.refresh(oldest)
         shown.append(_shown(principal, link, oldest))
     return _result(links, {"links": shown}, "updated link of", {})
 

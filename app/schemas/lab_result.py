@@ -16,6 +16,7 @@ from app.schemas.validators import (
     validate_positive_id,
 )
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
 
 check_completed_after_ordered = ordered_check(
     "Completed date cannot be before ordered date"
@@ -248,6 +249,9 @@ class _LabResultFieldChecks(BaseModel):
 class _LabResultInputChecks(BaseModel):
     """Length limits for what is typed in. They are not on the base, so a stored
     value that is over a limit can still be read back (#894)."""
+
+    _trim_name = trim_name("test_name")
+    _trim_text = trim_text("test_code", "facility", "notes")
 
     @field_validator("notes", check_fields=False)
     @classmethod

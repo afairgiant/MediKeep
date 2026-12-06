@@ -688,3 +688,23 @@ class TestUpdateCanonicalTestNameNormalization:
         """If the caller doesn't include the field, exclude_unset still skips it."""
         update = LabTestComponentUpdate(value=10.0)
         assert "canonical_test_name" not in update.model_dump(exclude_unset=True)
+
+
+class TestAbbreviationAndCodeAreCapitalised:
+    """An abbreviation and a test code are kept in capitals, on create and on update."""
+
+    @pytest.mark.parametrize("field", ["abbreviation", "test_code"])
+    def test_create_and_update_give_capitals_without_outer_spaces(self, field):
+        created = make_component(**{field: "  glu-1a "})
+        updated = LabTestComponentUpdate(**{field: "  glu-1a "})
+
+        assert getattr(created, field) == "GLU-1A"
+        assert getattr(updated, field) == "GLU-1A"
+
+    @pytest.mark.parametrize("field", ["abbreviation", "test_code"])
+    def test_blank_is_no_value_and_unset_stays_unset(self, field):
+        assert getattr(make_component(**{field: "   "}), field) is None
+        assert getattr(LabTestComponentUpdate(**{field: "   "}), field) is None
+        assert field not in LabTestComponentUpdate(value=1.0).model_dump(
+            exclude_unset=True
+        )

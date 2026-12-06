@@ -11,10 +11,14 @@ from app.schemas.base_tags import (
 )
 from app.schemas.merged_rules import MergedRule, as_date, status_date_check
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
 
 # Pre-fetch valid values for reuse
 VALID_PROCEDURE_STATUSES = [s.value for s in ProcedureStatus]
 VALID_PROCEDURE_OUTCOMES = get_all_procedure_outcomes()
+
+# The largest value the duration column (a 32-bit integer on PostgreSQL) holds
+MAX_DURATION_MINUTES = 2**31 - 1
 
 
 def _validate_procedure_outcome(v: Optional[str]) -> Optional[str]:
@@ -45,7 +49,24 @@ def _validate_date_with_status(values: dict) -> dict:
     return values
 
 
-class ProcedureBase(TaggedEntityMixin):
+class _ProcedureTextChecks(BaseModel):
+    """Trims the text of create and update alike, so the two cannot drift."""
+
+    _trim_name = trim_name("procedure_name")
+    _trim_text = trim_text(
+        "procedure_type",
+        "procedure_code",
+        "description",
+        "notes",
+        "facility",
+        "procedure_setting",
+        "procedure_complications",
+        "anesthesia_type",
+        "anesthesia_notes",
+    )
+
+
+class ProcedureBase(_ProcedureTextChecks, TaggedEntityMixin):
     procedure_name: str = Field(
         ..., min_length=2, max_length=300, description="Name of the procedure"
     )
@@ -80,7 +101,10 @@ class ProcedureBase(TaggedEntityMixin):
         description="Any complications that occurred during the procedure",
     )
     procedure_duration: Optional[int] = Field(
-        None, gt=0, description="Duration of the procedure in minutes"
+        None,
+        gt=0,
+        le=MAX_DURATION_MINUTES,
+        description="Duration of the procedure in minutes",
     )
     patient_id: int = Field(..., gt=0, description="ID of the patient")
     practitioner_id: Optional[int] = Field(
@@ -120,7 +144,7 @@ class ProcedureCreate(ProcedureBase):
     pass
 
 
-class ProcedureUpdate(TaggedEntityUpdateMixin):
+class ProcedureUpdate(_ProcedureTextChecks, TaggedEntityUpdateMixin):
     procedure_name: Optional[str] = Field(None, min_length=2, max_length=300)
     procedure_type: Optional[str] = Field(None, max_length=50)
     procedure_code: Optional[str] = Field(None, max_length=50)
@@ -132,7 +156,7 @@ class ProcedureUpdate(TaggedEntityUpdateMixin):
     facility: Optional[str] = Field(None, max_length=300)
     procedure_setting: Optional[str] = Field(None, max_length=100)
     procedure_complications: Optional[str] = Field(None, max_length=500)
-    procedure_duration: Optional[int] = Field(None, gt=0)
+    procedure_duration: Optional[int] = Field(None, gt=0, le=MAX_DURATION_MINUTES)
     practitioner_id: Optional[int] = Field(None, gt=0)
     anesthesia_type: Optional[str] = Field(None, max_length=100)
     anesthesia_notes: Optional[str] = Field(None, max_length=5000)

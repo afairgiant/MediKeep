@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, field_serializer, field_validator
 
 from app.core.utils.datetime_utils import get_facility_timezone
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_text
 
 
 def serialize_datetime_utc(value: Optional[datetime]) -> Optional[str]:
@@ -38,6 +39,8 @@ def _validate_glucose_context_strict(v):
 class _VitalsFieldChecks(BaseModel):
     """Field rules shared by create and update, so an update cannot save a value
     that a create would refuse. Each schema declares the fields itself."""
+
+    _trim_text = trim_text("location", "device_used", "notes")
 
     @field_validator("recorded_date", check_fields=False)
     @classmethod

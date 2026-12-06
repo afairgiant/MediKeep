@@ -17,7 +17,6 @@ reads show the oldest row of the pair.
 """
 
 from dataclasses import dataclass
-from datetime import timezone
 from typing import Any, Optional
 
 from sqlalchemy import func, select
@@ -252,14 +251,16 @@ def record_name(spec: Category, row: Any) -> Optional[str]:
 
 
 def stamp(value: Any) -> Optional[str]:
-    """A stored time as agents see it: UTC, marked with the Z."""
+    """A stored time as agents see it, marked with the Z as get_record marks any
+    record's updated_at.
+
+    The row must have been read from the database, after a write too (refresh it):
+    the time a row was given is not the time stored when the database's own time zone
+    differs from UTC, and what get_record shows, and a write checks, is the stored one.
+    """
     if value is None:
         return None
-    if value.tzinfo is not None:
-        # A row saved a moment ago still holds the zone-aware time it was given; one
-        # read back is stored, and shown, without it
-        value = value.astimezone(timezone.utc).replace(tzinfo=None)
-    return value.isoformat() + "Z"
+    return value.isoformat() + ("Z" if value.tzinfo is None else "")
 
 
 def attributes_of(table: LinkTable, link: Any) -> dict[str, Any]:
