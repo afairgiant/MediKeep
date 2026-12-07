@@ -4089,9 +4089,10 @@ updates and deletes need edit access. A study the user cannot access returns `40
   message when failed
 - `skipped` lists at most 100 files; `skipped_count` counts all of them. `reason` is
   one of `ignored`, `encrypted`, `unreadable`, `not_dicom`, `not_an_image`,
-  `invalid_uid`, `unsupported` (a deflated DICOM file, or a file without the Part 10
-  header that still reads as DICOM with a valid `SOPInstanceUID`; neither is read). A
-  file without the header and without a valid `SOPInstanceUID` is `not_dicom`
+  `invalid_uid`, `unsupported` (a deflated DICOM file, with or without the Part 10
+  header, or a file without the header that still reads as DICOM with a valid
+  `SOPInstanceUID`; neither is read). A file without the header that matches neither
+  is `not_dicom`
 - `failed_count` counts the skips that may have held images, that is every reason
   except `ignored` and `not_dicom`
 - A job fails at once if a backup restore is running, and a restore is refused
