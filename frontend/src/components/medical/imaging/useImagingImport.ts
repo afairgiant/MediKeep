@@ -49,6 +49,10 @@ interface ImagingApi {
       signal: AbortSignal;
     }
   ) => Promise<ImagingImportJob>;
+  importImagingAttachment: (
+    _fileId: number,
+    _signal: AbortSignal
+  ) => Promise<ImagingImportJob>;
   getImagingImportJob: (
     _jobId: string,
     _signal: AbortSignal
@@ -79,8 +83,22 @@ const UPLOAD_ERROR_KINDS: Record<number, ImportErrorKind> = {
   429: 'rateLimited',
 };
 
-const uploadError = (error: ApiError): ImportError => ({
-  kind: UPLOAD_ERROR_KINDS[error.status ?? -1] ?? 'server',
+const NO_STATUS = -1;
+
+// An attachment's 409 means it is out of reach, which the server's message explains
+const ATTACHMENT_ERROR_KINDS: Record<number, ImportErrorKind> = {
+  // fetch rejects without a status when the server could not be reached
+  [NO_STATUS]: 'network',
+  0: 'network',
+  413: 'tooLarge',
+  429: 'rateLimited',
+};
+
+const uploadError = (
+  error: ApiError,
+  kinds: Record<number, ImportErrorKind> = UPLOAD_ERROR_KINDS
+): ImportError => ({
+  kind: kinds[error.status ?? NO_STATUS] ?? 'server',
   // A response with no job has no message worth showing; the generic one applies
   detail: error.malformed ? null : (error.message ?? null),
 });
@@ -103,8 +121,9 @@ const wait = (ms: number, signal: AbortSignal) =>
   });
 
 /**
- * Uploads one DICOM file or ZIP, then polls its import job until it finishes.
- * onFinished runs once per import that completed or may have completed.
+ * Uploads one DICOM file or ZIP, or imports a stored attachment, then polls the import
+ * job until it finishes. onFinished runs once per import that completed or may have
+ * completed.
  */
 export const useImagingImport = (onFinished?: () => void) => {
   const [state, setState] = useState<ImagingImportState>(IDLE);
@@ -117,12 +136,15 @@ export const useImagingImport = (onFinished?: () => void) => {
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
-  const start = useCallback(async (file: File, patient: ImportPatient) => {
-    const fail = (error: ImportError) =>
-      setState(prev => ({ ...prev, phase: 'failed', error }));
+  const fail = useCallback(
+    (error: ImportError) =>
+      setState(prev => ({ ...prev, phase: 'failed', error })),
+    []
+  );
 
-    /** Polls until the job ends; brief errors are retried, the job may still be running. */
-    const follow = async (first: ImagingImportJob, signal: AbortSignal) => {
+  /** Polls until the job ends; brief errors are retried, the job may still be running. */
+  const follow = useCallback(
+    async (first: ImagingImportJob, signal: AbortSignal) => {
       let job = first;
       let failures = 0;
       while (job.status === 'queued' || job.status === 'running') {
@@ -166,49 +188,90 @@ export const useImagingImport = (onFinished?: () => void) => {
           error: { kind: 'server', detail: job.error },
         }));
       }
-    };
+    },
+    [fail]
+  );
 
+  /** Follows a queued job; stopping it only stops the polling. */
+  const track = useCallback(
+    async (job: ImagingImportJob, signal: AbortSignal) => {
+      setState(prev => ({ ...prev, phase: 'processing', job }));
+      try {
+        await follow(job, signal);
+      } catch (error) {
+        if (!isAbort(error)) throw error;
+      }
+    },
+    [follow]
+  );
+
+  /** Replaces any import in progress with a new one; returns its abort signal. */
+  const begin = useCallback((patient: ImportPatient, totalBytes: number) => {
     controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
-    const { signal } = controller;
-    setState({ ...IDLE, phase: 'uploading', totalBytes: file.size, patient });
-
-    // Progress events fire many times a second; the bar only needs whole percents
-    let shownPercent = -1;
-    let job: ImagingImportJob;
-    try {
-      job = await api.importImagingFile(file, patient.id, {
-        onProgress: (loaded, total) => {
-          const percent = total > 0 ? Math.floor((loaded / total) * 100) : 0;
-          if (percent === shownPercent) return;
-          shownPercent = percent;
-          setState(prev => ({
-            ...prev,
-            uploadedBytes: loaded,
-            totalBytes: total,
-          }));
-        },
-        signal,
-      });
-    } catch (error) {
-      if (isAbort(error)) return;
-      logger.error('imaging_import_upload_error', {
-        message: 'Imaging upload failed',
-        status: (error as ApiError).status,
-        component: 'useImagingImport',
-      });
-      fail(uploadError(error as ApiError));
-      return;
-    }
-
-    setState(prev => ({ ...prev, phase: 'processing', job }));
-    try {
-      await follow(job, signal);
-    } catch (error) {
-      if (!isAbort(error)) throw error;
-    }
+    setState({ ...IDLE, phase: 'uploading', totalBytes, patient });
+    return controller.signal;
   }, []);
+
+  const start = useCallback(
+    async (file: File, patient: ImportPatient) => {
+      const signal = begin(patient, file.size);
+
+      // Progress events fire many times a second; the bar only needs whole percents
+      let shownPercent = -1;
+      let job: ImagingImportJob;
+      try {
+        job = await api.importImagingFile(file, patient.id, {
+          onProgress: (loaded, total) => {
+            const percent = total > 0 ? Math.floor((loaded / total) * 100) : 0;
+            if (percent === shownPercent) return;
+            shownPercent = percent;
+            setState(prev => ({
+              ...prev,
+              uploadedBytes: loaded,
+              totalBytes: total,
+            }));
+          },
+          signal,
+        });
+      } catch (error) {
+        if (isAbort(error)) return;
+        logger.error('imaging_import_upload_error', {
+          message: 'Imaging upload failed',
+          status: (error as ApiError).status,
+          component: 'useImagingImport',
+        });
+        fail(uploadError(error as ApiError));
+        return;
+      }
+
+      await track(job, signal);
+    },
+    [begin, fail, track]
+  );
+
+  /** Imports a stored attachment; the 'uploading' phase lasts while the server fetches it. */
+  const startFromAttachment = useCallback(
+    async (fileId: number, patient: ImportPatient) => {
+      const signal = begin(patient, 0);
+      let job: ImagingImportJob;
+      try {
+        job = await api.importImagingAttachment(fileId, signal);
+      } catch (error) {
+        if (isAbort(error)) return;
+        logger.error('imaging_attachment_import_error', {
+          message: 'Imaging import of an attachment could not start',
+          status: (error as ApiError).status,
+          component: 'useImagingImport',
+        });
+        fail(uploadError(error as ApiError, ATTACHMENT_ERROR_KINDS));
+        return;
+      }
+      await track(job, signal);
+    },
+    [begin, fail, track]
+  );
 
   /** Stops the upload; once uploaded, the import itself keeps running on the server. */
   const cancel = useCallback(() => {
@@ -217,5 +280,5 @@ export const useImagingImport = (onFinished?: () => void) => {
     setState(IDLE);
   }, []);
 
-  return { ...state, start, cancel };
+  return { ...state, start, startFromAttachment, cancel };
 };

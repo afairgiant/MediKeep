@@ -102,6 +102,8 @@ export interface ImagingImportSummary {
   duplicates_skipped: number;
   skipped: ImagingImportSkippedFile[];
   skipped_count: number;
+  /** Skips that may have been images: not ignored entries or non-DICOM files. */
+  failed_count: number;
 }
 
 export type ImagingImportStatus = 'queued' | 'running' | 'completed' | 'failed';

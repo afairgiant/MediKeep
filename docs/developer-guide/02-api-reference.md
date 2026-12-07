@@ -4032,6 +4032,33 @@ updates and deletes need edit access. A study the user cannot access returns `40
   - `413`: Upload larger than `IMAGING_MAX_UPLOAD_SIZE`
   - `429` `imaging_import_rate_limited`, with `Retry-After`
 
+##### Import An Attachment
+
+`POST /imaging-studies/from-attachment/{file_id}`
+
+- **Purpose**: Start importing a `.dcm` or `.zip` file already stored as an attachment
+  (`entity_files`) into an imaging study of the attachment's record's patient. Local
+  files are copied; Paperless and Papra files are downloaded first. The attachment is
+  left in place; delete it with `DELETE /entity-files/files/{file_id}` if no longer
+  wanted.
+- **Authentication**: Yes (edit access to the patient of the record the file is attached to)
+- **Behavior**:
+  - Imports exactly as `POST /imaging-studies/import` does, and shares its rate limit
+  - When the attachment belongs to a procedure, visit or condition, each imported study
+    is linked to that record once the import finishes; an existing link is kept as is.
+    A link that fails is logged and the import still completes. Nothing is linked if the
+    record no longer belongs to the import's patient
+  - Attachments on other record types are imported without a link
+- **Success Response** (202): an import job, polled with `GET /imaging-studies/import/{job_id}`
+- **Error Responses**:
+  - `400`: The file name does not end `.zip`, `.dcm` or `.dicom`, the file is empty, or
+    its content fails the same checks as an upload
+  - `403`: No edit access to the patient
+  - `404`: No such attachment, its record is gone, or the local file is missing
+  - `409`: The file is in a Paperless or Papra the user's own connection cannot reach
+  - `413`: File larger than `IMAGING_MAX_UPLOAD_SIZE`
+  - `429` `imaging_import_rate_limited`, with `Retry-After`
+
 ##### Get Import Job
 
 `GET /imaging-studies/import/{job_id}`
@@ -4062,7 +4089,8 @@ updates and deletes need edit access. A study the user cannot access returns `40
     "instances_added": 412,
     "duplicates_skipped": 0,
     "skipped": [{ "name": "DICOMDIR", "reason": "ignored" }],
-    "skipped_count": 3
+    "skipped_count": 3,
+    "failed_count": 0
   },
   "error": null
 }
@@ -4072,7 +4100,13 @@ updates and deletes need edit access. A study the user cannot access returns `40
   message when failed
 - `skipped` lists at most 100 files; `skipped_count` counts all of them. `reason` is
   one of `ignored`, `encrypted`, `unreadable`, `not_dicom`, `not_an_image`,
-  `invalid_uid`, `unsupported` (a deflated DICOM file, which is not read)
+  `invalid_uid`, `unsupported` (a file whose File Meta names the deflated transfer
+  syntax, with or without the Part 10 header, or a file without the header that still
+  reads as DICOM with a valid `SOPInstanceUID`; neither is read). A file without the
+  header that matches neither, such as a deflated dataset with no File Meta, is
+  `not_dicom`
+- `failed_count` counts the skips that may have held images, that is every reason
+  except `ignored` and `not_dicom`
 - A job fails at once if a backup restore is running, and a restore is refused
   with `409` while an import runs
 - **Error Responses**:

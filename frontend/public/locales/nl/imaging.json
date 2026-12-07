@@ -163,5 +163,17 @@
       "invalid_uid": "Ongeldige identificatie",
       "unsupported": "Niet-ondersteund beeldformaat"
     }
+  },
+  "convert": {
+    "title": "Beeldvormend onderzoek maken",
+    "intro": "De beelden in {{name}} worden toegevoegd aan Beeldvormend onderzoek.",
+    "introLinked": "De beelden in {{name}} worden toegevoegd aan Beeldvormend onderzoek en gekoppeld aan dit record.",
+    "removeAttachment": "Bijlage verwijderen zodra de beelden zijn geïmporteerd",
+    "start": "Beelden importeren",
+    "fetching": "Bestand wordt voorbereid...",
+    "removing": "Bijlage wordt verwijderd...",
+    "removed": "De bijlage is verwijderd.",
+    "removeFailed": "De beelden zijn geïmporteerd, maar de bijlage kon niet worden verwijderd. U kunt deze in het record verwijderen.",
+    "keptFailed": "Sommige bestanden in de bijlage konden niet worden geïmporteerd, dus de bijlage is bewaard."
   }
 }

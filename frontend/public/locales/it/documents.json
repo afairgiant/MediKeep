@@ -46,7 +46,8 @@
       "storedElsewhere": "Questo documento è archiviato nel {{service}} di un altro membro, che la tua connessione {{service}} non può raggiungere. Quel membro può aprirlo dal proprio account.",
       "title": "Documento non disponibile",
       "unavailable": "Questo documento non è stato salvato correttamente e non può essere aperto. Puoi rimuoverlo dal modulo di modifica del record e caricarlo di nuovo."
-    }
+    },
+    "convertToImaging": "Crea un esame di diagnostica per immagini"
   },
   "fileUpload": {
     "accepted": "Accettati: {{types}} • Dimensione max: {{size}}MB",

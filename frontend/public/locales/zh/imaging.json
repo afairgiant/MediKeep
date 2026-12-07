@@ -163,5 +163,17 @@
       "invalid_uid": "标识符无效",
       "unsupported": "不支持的影像格式"
     }
+  },
+  "convert": {
+    "title": "创建影像检查",
+    "intro": "{{name}} 中的影像将添加到影像检查。",
+    "introLinked": "{{name}} 中的影像将添加到影像检查，并关联到此记录。",
+    "removeAttachment": "影像导入后删除该附件",
+    "start": "导入影像",
+    "fetching": "正在准备文件...",
+    "removing": "正在删除附件...",
+    "removed": "附件已删除。",
+    "removeFailed": "影像已导入，但无法删除附件。您可以在记录中删除它。",
+    "keptFailed": "附件中的部分文件无法导入，因此已保留该附件。"
   }
 }

@@ -163,5 +163,17 @@
       "invalid_uid": "Has an invalid identifier",
       "unsupported": "Uses an unsupported image format"
     }
+  },
+  "convert": {
+    "title": "Make an Imaging Study",
+    "intro": "The images in {{name}} will be added to Imaging Studies.",
+    "introLinked": "The images in {{name}} will be added to Imaging Studies and linked to this record.",
+    "removeAttachment": "Remove the attachment once its images are imported",
+    "start": "Import Images",
+    "fetching": "Getting the file ready...",
+    "removing": "Removing the attachment...",
+    "removed": "The attachment was removed.",
+    "removeFailed": "The images were imported, but the attachment couldn't be removed. You can delete it from the record.",
+    "keptFailed": "Some files in the attachment couldn't be imported, so it was kept."
   }
 }

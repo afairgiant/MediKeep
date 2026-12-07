@@ -1,9 +1,12 @@
 """Imaging import service: header reading, grouping, merging, skips and rollback."""
 
+import io
+import zlib
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
+import pydicom
 import pytest
 
 from app.models.imaging import ImagingInstance, ImagingSeries, ImagingStudy
@@ -187,6 +190,68 @@ class TestZipImport:
         assert [(s.name, s.reason) for s in summary.skipped] == [
             ("secret.dcm", SkipReason.ENCRYPTED)
         ]
+        assert summary.failed_count == 1
+
+    def test_only_skips_that_may_be_images_count_as_failed(
+        self, db_session, patient, user_id
+    ):
+        data = zip_bytes(
+            {
+                "DICOMDIR": dicom_bytes(sop_uid="1.9", image=False),
+                "README.TXT": b"Insert the disc to view the images",
+                "report.dcm": dicom_bytes(sop_uid="1.8", image=False),
+                "IMG/1": dicom_bytes(),
+            }
+        )
+
+        summary = _run(db_session, patient, user_id, data)
+
+        assert summary.skipped_count == 3
+        assert summary.failed_count == 1
+
+    def test_image_without_the_part10_header_counts_as_failed(
+        self, db_session, patient, user_id
+    ):
+        bare = pydicom.dcmread(io.BytesIO(dicom_bytes()))
+        del bare.file_meta
+        bare.preamble = None
+        buffer = io.BytesIO()
+        bare.save_as(buffer, implicit_vr=True, little_endian=True)
+        data = zip_bytes(
+            {
+                "IMG/1": buffer.getvalue(),
+                "README.TXT": b"Insert the disc to view the images",
+            }
+        )
+
+        summary = _run(db_session, patient, user_id, data)
+
+        assert [(s.name, s.reason) for s in summary.skipped] == [
+            ("IMG/1", SkipReason.UNSUPPORTED),
+            ("README.TXT", SkipReason.NOT_DICOM),
+        ]
+        assert summary.failed_count == 1
+
+    def test_deflated_file_without_the_preamble_is_never_inflated(
+        self, db_session, patient, user_id
+    ):
+        meta = pydicom.dataset.FileMetaDataset()
+        meta.MediaStorageSOPClassUID = "1.2.840.10008.5.1.4.1.1.7"
+        meta.MediaStorageSOPInstanceUID = "1.2.3.4"
+        meta.TransferSyntaxUID = DeflatedExplicitVRLittleEndian
+        buffer = io.BytesIO()
+        pydicom.filewriter.write_file_meta_info(buffer, meta)
+        # Inflating this body finds no dataset, so only the File Meta check sees the file
+        compressor = zlib.compressobj(wbits=-zlib.MAX_WBITS)
+        buffer.write(compressor.compress(b"\x00" * 4096) + compressor.flush())
+        data = zip_bytes({"IMG/1": buffer.getvalue()})
+
+        summary = _run(db_session, patient, user_id, data)
+
+        assert [(s.name, s.reason) for s in summary.skipped] == [
+            ("IMG/1", SkipReason.UNSUPPORTED)
+        ]
+        assert summary.failed_count == 1
 
     def test_unopenable_entry_is_skipped(self, db_session, patient, user_id):
         data = bytearray(

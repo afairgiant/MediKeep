@@ -53,6 +53,7 @@ const RenderModeContent = memo(
     onCheckSyncStatus,
     onDownloadFile,
     onViewFile,
+    onConvertToImaging,
     onMarkFileForDeletion,
     onUnmarkFileForDeletion,
     onRemovePendingFile,
@@ -309,6 +310,7 @@ const RenderModeContent = memo(
                 showActions={true}
                 onDownload={onDownloadFile}
                 onView={onViewFile}
+                onConvertToImaging={onConvertToImaging}
                 onDelete={onMarkFileForDeletion}
                 onRestore={onUnmarkFileForDeletion}
               />

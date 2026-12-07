@@ -46,7 +46,8 @@
       "storedElsewhere": "Ce document est stocké dans le {{service}} d'un autre membre, que votre connexion {{service}} ne peut pas atteindre. Ce membre peut l'ouvrir depuis son compte.",
       "title": "Document indisponible",
       "unavailable": "Ce document n'a pas été enregistré correctement et ne peut pas être ouvert. Vous pouvez le retirer depuis le formulaire de modification de l'entrée, puis le téléverser à nouveau."
-    }
+    },
+    "convertToImaging": "Créer un examen d'imagerie"
   },
   "fileUpload": {
     "accepted": "Acceptés : {{types}} • Taille max : {{size}}Mb",

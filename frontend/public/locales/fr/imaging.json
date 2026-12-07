@@ -163,5 +163,17 @@
       "invalid_uid": "Identifiant non valide",
       "unsupported": "Format d'image non pris en charge"
     }
+  },
+  "convert": {
+    "title": "Créer un examen d'imagerie",
+    "intro": "Les images de {{name}} seront ajoutées aux examens d'imagerie.",
+    "introLinked": "Les images de {{name}} seront ajoutées aux examens d'imagerie et liées à cet enregistrement.",
+    "removeAttachment": "Supprimer la pièce jointe une fois ses images importées",
+    "start": "Importer les images",
+    "fetching": "Préparation du fichier...",
+    "removing": "Suppression de la pièce jointe...",
+    "removed": "La pièce jointe a été supprimée.",
+    "removeFailed": "Les images ont été importées, mais la pièce jointe n'a pas pu être supprimée. Vous pouvez la supprimer depuis l'enregistrement.",
+    "keptFailed": "Certains fichiers de la pièce jointe n'ont pas pu être importés, elle a donc été conservée."
   }
 }

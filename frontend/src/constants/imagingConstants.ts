@@ -60,6 +60,23 @@ export const getStudyTitle = (study: StudyTitleSource, t: TFunc): string =>
 export const getImagingViewerPath = (studyId: number): string =>
   `/imaging-studies/${studyId}/viewer`;
 
+// Must match IMPORT_FILE_EXTENSIONS on the server
+const IMAGING_FILE_EXTENSIONS = ['.dcm', '.dicom', '.zip'];
+
+/** Whether an attachment's name marks a file that can become an imaging study. */
+export const isImagingAttachment = (fileName: string): boolean => {
+  const name = fileName.toLowerCase();
+  return IMAGING_FILE_EXTENSIONS.some(extension => name.endsWith(extension));
+};
+
+/** Record types whose attachments, once imported, are linked to the record. */
+export const IMAGING_LINKED_RECORD_TYPES = [
+  'procedure',
+  'visit',
+  'encounter',
+  'condition',
+];
+
 /** Standard CT window presets in Hounsfield units. */
 export const CT_WINDOW_PRESETS = [
   { id: 'softTissue', label: 'Soft tissue', width: 400, center: 40 },

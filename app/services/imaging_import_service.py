@@ -86,6 +86,10 @@ class SkipReason:
     UNSUPPORTED = "unsupported"
 
 
+# Entries that hold no images; any other skip may be an image the upload carried
+_HARMLESS_SKIP_REASONS = {SkipReason.IGNORED, SkipReason.NOT_DICOM}
+
+
 class ImagingImportError(Exception):
     """An upload that cannot be imported at all; the message is safe to show the user."""
 
@@ -120,9 +124,12 @@ class ImportSummary:
     duplicates_skipped: int = 0
     skipped: List[SkippedFile] = field(default_factory=list)
     skipped_count: int = 0
+    failed_count: int = 0
 
     def skip(self, name: str, reason: str) -> None:
         self.skipped_count += 1
+        if reason not in _HARMLESS_SKIP_REASONS:
+            self.failed_count += 1
         if len(self.skipped) < MAX_REPORTED_SKIPS:
             self.skipped.append(SkippedFile(name=name, reason=reason))
 
@@ -334,7 +341,11 @@ class _StudyImporter:
         try:
             header = _read_header(source)
         except InvalidDicomError:
-            self.summary.skip(name, SkipReason.NOT_DICOM)
+            # Images saved without the Part 10 header are refused, but they are images
+            bare = _looks_like_bare_dicom(source)
+            self.summary.skip(
+                name, SkipReason.UNSUPPORTED if bare else SkipReason.NOT_DICOM
+            )
             return None
         except _UnsupportedEncodingError:
             self.summary.skip(name, SkipReason.UNSUPPORTED)
@@ -582,6 +593,29 @@ def _read_header(source: Union[Path, IO[bytes]]) -> _Header:
         patient_name=str(patient_name) if patient_name is not None else "",
         patient_birth_date=_dicom_date(ds.get("PatientBirthDate")),
     )
+
+
+def _looks_like_bare_dicom(source: Union[Path, IO[bytes]]) -> bool:
+    """True when a file without the DICM prefix still parses to a DICOM object's SOP UID,
+    or names a refused transfer syntax in its File Meta.
+    """
+    try:
+        with _binary(source) as fp:
+            fp.seek(0)
+            meta = _read_file_meta_info(fp)
+            if meta.get("TransferSyntaxUID") in _UNSUPPORTED_TRANSFER_SYNTAXES:
+                return True
+            fp.seek(0)
+            ds = pydicom.dcmread(
+                fp,
+                force=True,
+                stop_before_pixels=True,
+                specific_tags=["SOPInstanceUID"],
+                defer_size=1024,
+            )
+        return is_valid_uid(_uid(ds.get("SOPInstanceUID")))
+    except Exception:  # forced reads of arbitrary bytes fail in many ways
+        return False
 
 
 def _uid(value: Any) -> Optional[str]:

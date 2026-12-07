@@ -163,5 +163,17 @@
       "invalid_uid": "Ogiltig identifierare",
       "unsupported": "Bildformatet stöds inte"
     }
+  },
+  "convert": {
+    "title": "Skapa en bildundersökning",
+    "intro": "Bilderna i {{name}} läggs till i Bildundersökningar.",
+    "introLinked": "Bilderna i {{name}} läggs till i Bildundersökningar och länkas till den här posten.",
+    "removeAttachment": "Ta bort bilagan när bilderna har importerats",
+    "start": "Importera bilder",
+    "fetching": "Förbereder filen...",
+    "removing": "Tar bort bilagan...",
+    "removed": "Bilagan togs bort.",
+    "removeFailed": "Bilderna importerades, men bilagan kunde inte tas bort. Du kan ta bort den från posten.",
+    "keptFailed": "Vissa filer i bilagan kunde inte importeras, så den behölls."
   }
 }

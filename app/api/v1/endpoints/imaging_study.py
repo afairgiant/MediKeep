@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.api.activity_logging import log_update
+from app.api.v1.endpoints.entity_file import get_entity_by_type_and_id
 from app.api.v1.endpoints.encounter_links import register_record_encounter_routes
 from app.api.v1.endpoints.imaging_study_links import (
     register_imaging_study_link_routes,
@@ -37,10 +38,15 @@ from app.core.logging.constants import LogFields
 from app.core.logging.helpers import log_data_access, log_endpoint_access
 from app.core.utils.rate_limit import SlidingWindowRateLimiter
 from app.core.utils.stored_files import resolve_stored_file
-from app.crud.imaging_study import imaging_study
+from app.crud.encounter import encounter_imaging_study
+from app.crud.imaging_study import (
+    imaging_study,
+    imaging_study_condition,
+    imaging_study_procedure,
+)
 from app.models.activity_log import EntityType
 from app.models.imaging import ImagingStudy
-from app.models.models import User
+from app.models.models import EntityFile, User
 from app.schemas.imaging_study import (
     ImagingImportJobResponse,
     ImagingImportSummary,
@@ -51,7 +57,8 @@ from app.schemas.imaging_study import (
     ImagingStudyUpdate,
 )
 from app.services.attachment_cleanup import cleanup_attachments, find_record_attachments
-from app.services.imaging_import_jobs import ImportJob, import_jobs
+from app.services.generic_entity_file_service import GenericEntityFileService
+from app.services.imaging_import_jobs import ImportJob, StudyLinker, import_jobs
 from app.services.imaging_import_service import (
     IMAGING_WRITE_LOCK,
     ImagingImportError,
@@ -277,6 +284,155 @@ async def _queue_import(
         patient_id=target_patient_id,
         message="Imaging import queued",
         job_id=job.id,
+        size_bytes=size,
+    )
+    return _job_response(job)
+
+
+def _attachment_linker(
+    entity_type: str, record_id: int, patient_id: int
+) -> Optional[StudyLinker]:
+    """Links imported studies to an attachment's record; None for record types without links.
+
+    Raises LookupError, linking nothing, once the record no longer belongs to patient_id.
+    """
+    if entity_type not in ("procedure", "condition", "visit", "encounter"):
+        return None
+
+    def link(db: Session, study_ids: List[int]) -> None:
+        record = get_entity_by_type_and_id(db, entity_type, record_id)
+        if getattr(record, "patient_id", None) != patient_id:
+            raise LookupError("The record no longer belongs to the import's patient")
+        if entity_type == "procedure":
+            imaging_study_procedure.create_bulk_for_entity(
+                db, entity_id=record_id, imaging_study_ids=study_ids
+            )
+        elif entity_type == "condition":
+            imaging_study_condition.create_bulk_for_entity(
+                db, entity_id=record_id, imaging_study_ids=study_ids
+            )
+        else:
+            encounter_imaging_study.create_bulk(
+                db, encounter_id=record_id, entity_ids=study_ids
+            )
+
+    return link
+
+
+@router.post(
+    "/from-attachment/{file_id}",
+    response_model=ImagingImportJobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def import_imaging_attachment(
+    *,
+    file_id: int,
+    request: Request,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """Start importing a stored .dcm or ZIP attachment into its record's patient.
+
+    The attachment is copied and left in place; on procedures, visits and conditions the
+    new studies are linked to the record. Poll GET /import/{job_id} as for uploads.
+    """
+    if not _import_limiter.is_allowed(current_user.id):
+        raise _import_limiter.too_many_requests(
+            current_user.id, "Too many imaging imports.", "imaging_import_rate_limited"
+        )
+    try:
+        return await _queue_attachment_import(request, file_id, db, current_user)
+    except BaseException:
+        _import_limiter.release(current_user.id)
+        raise
+
+
+def _editable_attachment(
+    db: Session, current_user: User, file_id: int, request: Request
+) -> Tuple[EntityFile, int]:
+    """The attachment and its record's patient, which the user must be able to edit."""
+    file_record = db.get(EntityFile, file_id)
+    handle_not_found(file_record, "File", request)
+    record = get_entity_by_type_and_id(
+        db, file_record.entity_type, file_record.entity_id
+    )
+    patient_id = getattr(record, "patient_id", None)
+    handle_not_found(patient_id, file_record.entity_type, request)
+    deps.verify_patient_access(patient_id, db, current_user, required_permission="edit")
+    if Path(file_record.file_name).suffix.lower() not in IMPORT_FILE_EXTENSIONS:
+        raise BusinessLogicException(
+            message="Only .dcm files and .zip archives can become imaging studies",
+            request=request,
+        )
+    return file_record, patient_id
+
+
+async def _stage_attachment(
+    db: Session, file_id: int, user_id: int, target: Path, request: Request
+) -> int:
+    """Copy the attachment's bytes to target; raises 413 past the imaging limit."""
+    max_bytes = settings.IMAGING_MAX_UPLOAD_SIZE
+    content, _, _ = await GenericEntityFileService().get_file_download_info(
+        db, file_id, user_id
+    )
+    if isinstance(content, bytes):
+        size = len(content)
+        if size > max_bytes:
+            raise _upload_too_large()
+        await run_in_threadpool(target.write_bytes, content)
+    else:
+        size = await run_in_threadpool(lambda: Path(content).stat().st_size)
+        if size > max_bytes:
+            raise _upload_too_large()
+        await run_in_threadpool(shutil.copyfile, content, target)
+    if size == 0:
+        raise BusinessLogicException(message="The attachment is empty", request=request)
+    return size
+
+
+async def _queue_attachment_import(
+    request: Request, file_id: int, db: Session, current_user: User
+) -> ImagingImportJobResponse:
+    file_record, patient_id = await run_in_threadpool(
+        _editable_attachment, db, current_user, file_id, request
+    )
+    file_name = file_record.file_name
+    link = _attachment_linker(
+        file_record.entity_type, file_record.entity_id, patient_id
+    )
+    user_id = current_user.id
+
+    work_dir = await run_in_threadpool(create_import_staging_dir)
+    try:
+        upload_path = work_dir / "upload"
+        size = await _stage_attachment(db, file_id, user_id, upload_path, request)
+        # Ending the transaction frees the pooled connection while the file is checked
+        await run_in_threadpool(db.commit)
+        try:
+            await run_in_threadpool(validate_upload, upload_path)
+        except ImagingImportError as exc:
+            raise BusinessLogicException(message=str(exc), request=request) from exc
+        job = import_jobs.submit(
+            user_id=user_id,
+            patient_id=patient_id,
+            upload_path=upload_path,
+            original_name=file_name,
+            work_dir=work_dir,
+            link=link,
+        )
+    except BaseException:
+        await run_in_threadpool(shutil.rmtree, work_dir, ignore_errors=True)
+        raise
+
+    log_endpoint_access(
+        logger,
+        request,
+        user_id,
+        "imaging_attachment_import_queued",
+        patient_id=patient_id,
+        message="Imaging import from an attachment queued",
+        job_id=job.id,
+        file_id=file_id,
         size_bytes=size,
     )
     return _job_response(job)
