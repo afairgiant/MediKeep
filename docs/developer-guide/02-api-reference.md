@@ -79,6 +79,17 @@
 - `429`: Too many requests (rate limit)
 - `500`: Internal server error
 
+### References Between Records
+
+A field that names another record (`condition_id` on visits, treatments and procedures,
+`medication_id` on allergies, and the record named in a symptom link) must name a record of the
+same patient. Anything else, including an id that does not exist, returns `404`. On the symptom
+link routes the symptom is the one in the path; `symptom_id` in the body is ignored.
+
+Writing symptom occurrences, symptom links, `POST /emergency-contacts/{id}/set-primary` and
+`POST /medications/{id}/reminders/test` need `edit` access to the patient. With `view` access they
+return `404`.
+
 ### Partial Updates
 
 `PUT` saves only the fields in the request body. Rules that compare two fields are checked on the
