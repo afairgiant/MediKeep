@@ -50,7 +50,7 @@ class TestParse:
         [
             {"patient": "write"},  # read only
             {"vitals": "delete"},  # not implemented yet
-            {"allergies": "write"},  # not implemented yet
+            {"allergies": "delete"},  # not implemented yet
             {"secrets": "read"},  # unknown category
             {"patient": "admin"},  # unknown level
             {"patient": 1},
@@ -79,10 +79,10 @@ class TestLoad:
             {
                 "patient": "delete",
                 "vitals": "delete",
-                "allergies": "write",
+                "allergies": "delete",
                 "bogus": "read",
             }
-        ) == {"patient": R, "vitals": W, "allergies": R}
+        ) == {"patient": R, "vitals": W, "allergies": W}
 
     @pytest.mark.parametrize("stored", [None, [], "patient:read", {"patient": "x"}])
     def test_malformed_storage_grants_nothing(self, stored):

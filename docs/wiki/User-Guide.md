@@ -121,7 +121,7 @@ Track vaccinations and immunization history:
 - **NDC Number** - National Drug Code number
 - **Manufacturer** - Pfizer-BioNTech, Moderna, J&J, AstraZeneca, Merck, GSK, Sanofi, or Other
 - **Site** - Injection site (e.g., Left Arm, Right Deltoid, Left Thigh)
-- **Route** - How it was administered: Intramuscular, Subcutaneous, Intradermal, Oral, or Nasal
+- **Route** - How it was administered: Intramuscular, Subcutaneous, Intradermal, Oral, Nasal, or Intravenous
 - **Expiration Date** - Vaccine expiration date
 - **Location** - Where it was administered (clinic, pharmacy, etc.)
 - **Notes** - Any additional information

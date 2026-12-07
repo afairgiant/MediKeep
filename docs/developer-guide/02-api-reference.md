@@ -89,18 +89,21 @@ returns `422` with the rule's message as the only entry in `detail`. Sending `nu
 and a comparison rule with an empty side passes. The encounter rule is the exception: an empty
 `visit_time` means an all-day visit, so it still rejects hour or minute `reminder_offsets`.
 
-Text fields of encounters, lab results, lab test components, medications, procedures and vitals are
-trimmed of outer spaces before their length limits apply, and text of only spaces is stored as `null`
-(a required name of only spaces is refused). Rows saved earlier keep what they hold until the field
+Text fields of allergies, blood donations, conditions, encounters, immunizations, lab results, lab test
+components, medical equipment, medications, procedures and vitals are trimmed of outer spaces before
+their length limits apply, and text of only spaces is stored as `null` (a required name of only spaces
+is refused). An allergy's `reaction` cannot be null in the database: no reaction (absent, `null` or
+only spaces) is stored as an empty string, where creating one without it used to fail with a 500. Rows saved earlier keep what they hold until the field
 is sent again. A lab test component's `abbreviation` and `test_code` are also stored in capitals, on
 create and on update.
 
 | Record | Rule |
 |---|---|
+| Blood donations | `systolic_bp` above `diastolic_bp`, against the stored value on a partial update |
 | Conditions | `end_date` not before `onset_date` |
 | Encounters | an all-day visit (no `visit_time`) takes only whole-day `reminder_offsets` |
 | Family members | `death_year` not before `birth_year`; a `death_year` needs `is_deceased` |
-| Immunizations | `expiration_date` not before `date_administered` |
+| Immunizations | `expiration_date` not before `date_administered`; `dose_number` from 1 to 2147483647 |
 | Insurance | `expiration_date` after `effective_date` |
 | Lab results | `completed_date` not before `ordered_date`; `ref_range_max` above `ref_range_min` |
 | Medical equipment | `next_service_date` not before `last_service_date` |

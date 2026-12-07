@@ -17,6 +17,23 @@ MINIMAL = {
     "lab_results": {"patient_id": 1, "test_name": "CBC"},
     "lab_components": {"lab_result_id": 1, "test_name": "WBC"},
     "medications": {"patient_id": 1, "medication_name": "Lisinopril"},
+    "allergies": {"patient_id": 1, "allergen": "Pollen", "severity": "mild"},
+    "immunizations": {
+        "patient_id": 1,
+        "vaccine_name": "Influenza",
+        "date_administered": "2025-01-01",
+    },
+    "medical_equipment": {
+        "patient_id": 1,
+        "equipment_name": "CPAP machine",
+        "equipment_type": "cpap",
+    },
+    "blood_donations": {
+        "patient_id": 1,
+        "donation_date": "2025-01-01",
+        "donation_type": "whole_blood",
+    },
+    "conditions": {"patient_id": 1, "diagnosis": "Hypertension", "status": "active"},
     "procedures": {
         "patient_id": 1,
         "procedure_name": "Appendectomy",
@@ -70,11 +87,18 @@ def test_update_keeps_the_text_as_create_keeps_it(kind, name, value):
     )
 
 
+def _no_value(kind, name):
+    """What blank text is kept as: null, or the empty string for a column that
+    cannot be null."""
+    field = next(f for f in WRITABLES[kind].fields if f.name == name)
+    return "" if field.stored_empty else None
+
+
 @pytest.mark.parametrize("schema_of", ["create", "update"])
 @pytest.mark.parametrize("blank", ["", "   ", " \t "])
 @pytest.mark.parametrize("kind, name", OPTIONAL)
 def test_blank_text_is_no_value(kind, name, blank, schema_of):
-    assert _checked(kind, name, blank, schema_of) is None
+    assert _checked(kind, name, blank, schema_of) == _no_value(kind, name)
 
 
 @pytest.mark.parametrize("schema_of", ["create", "update"])

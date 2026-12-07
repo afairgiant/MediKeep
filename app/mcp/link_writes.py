@@ -48,6 +48,7 @@ from app.mcp.records import locked_record
 from app.mcp.registry import REGISTRY
 from app.mcp.result import NotFound, ToolError, ToolResult
 from app.mcp.scopes import AccessLevel, level_of
+from app.mcp.writables import WRITABLES
 from app.mcp.writes import (
     CREATE_ANNOTATIONS,
     MAX_BATCH,
@@ -267,6 +268,17 @@ def _pair_key(link: _Link) -> frozenset:
     )
 
 
+def _field_instead(first: str, second: str) -> str:
+    """For two kinds with no link, where one names the other in a field of its own."""
+    for holder, other in ((first, second), (second, first)):
+        spec = WRITABLES.get(holder)
+        for ref in spec.links if spec else ():
+            if ref.target == other:
+                label = REGISTRY[holder].label.lower()
+                return f" A {label} names its {ref.key} in its own {ref.key} field."
+    return ""
+
+
 def _checked(principal: McpPrincipal, links: list[_Link]) -> None:
     """What the records allow, once they are known to exist and be readable."""
     seen: dict[frozenset, int] = {}
@@ -280,6 +292,7 @@ def _checked(principal: McpPrincipal, links: list[_Link]) -> None:
                     f"{REGISTRY[second.kind].label.lower()} records. "
                     f"A {REGISTRY[first.kind].label.lower()} can be linked to: "
                     f"{', '.join(partners(first.kind))}."
+                    f"{_field_instead(first.kind, second.kind)}"
                 )
             if not can_link(principal, link.table):
                 needed = ", ".join(

@@ -1,7 +1,7 @@
 """Schemas for Blood Donations."""
 
 from datetime import date, datetime
-from typing import Optional
+from typing import ClassVar, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -11,8 +11,10 @@ from app.schemas.base_tags import (
     TaggedEntityResponseMixin,
     TaggedEntityUpdateMixin,
 )
+from app.schemas.merged_rules import MergedRule
 from app.schemas.validators import validate_date_not_future, validate_text_field
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_text
 
 
 def _validate_donation_type(v: Optional[str]) -> Optional[str]:
@@ -28,6 +30,13 @@ def _validate_donation_type(v: Optional[str]) -> Optional[str]:
 def validate_bp_order(systolic: Optional[int], diastolic: Optional[int]) -> None:
     if systolic is not None and diastolic is not None and systolic <= diastolic:
         raise ValueError("Systolic blood pressure must be greater than diastolic")
+
+
+class _DonationTextChecks(BaseModel):
+    """Outer spaces are not kept, in create and in update, and the length is measured
+    without them."""
+
+    _trim_text = trim_text("location", "notes")
 
 
 class BloodDonationBase(TaggedEntityMixin):
@@ -46,7 +55,7 @@ class BloodDonationBase(TaggedEntityMixin):
     patient_id: int = Field(..., gt=0, description="ID of the patient")
 
 
-class BloodDonationCreate(BloodDonationBase):
+class BloodDonationCreate(_DonationTextChecks, BloodDonationBase):
     """Schema for creating a blood donation."""
 
     systolic_bp: Optional[int] = Field(None, ge=60, le=250, description="mmHg")
@@ -82,8 +91,14 @@ class BloodDonationCreate(BloodDonationBase):
         return self
 
 
-class BloodDonationUpdate(TaggedEntityUpdateMixin):
+class BloodDonationUpdate(_DonationTextChecks, TaggedEntityUpdateMixin):
     """Schema for updating a blood donation (partial)."""
+
+    # A partial update may carry only one of the pair, so it is checked against the
+    # stored one. The CRUD layer makes the same check for an update made from a dict.
+    MERGED_RULES: ClassVar[tuple[MergedRule, ...]] = (
+        MergedRule(("systolic_bp", "diastolic_bp"), validate_bp_order),
+    )
 
     donation_date: Optional[date] = None
     donation_type: Optional[str] = Field(None, max_length=50)

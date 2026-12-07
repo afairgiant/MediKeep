@@ -212,7 +212,7 @@ class TestAccessMatrix:
             {"directory": "write"},  # read only
             {"documents": "delete"},  # read only
             {"vitals": "delete"},  # not offered yet
-            {"allergies": "write"},  # not offered yet
+            {"allergies": "delete"},  # not offered yet
             {"unknown": "read"},
             {"patient": "everything"},
         ],

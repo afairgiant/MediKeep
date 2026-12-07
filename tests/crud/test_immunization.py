@@ -176,6 +176,57 @@ def test_update_rename_to_unmatched_name_unlinks_fk(db_session, user_with_patien
     assert updated.standardized_vaccine_id is None
 
 
+def test_update_resending_the_name_keeps_the_link(db_session, user_with_patient):
+    """The web form sends the name with every save. A link the name alone would not
+    find again (made by WHO code) is kept while the name is unchanged."""
+    sv = _make_library_vaccine(db_session, who_code="KEEP-003", name="LibraryName")
+    existing = immunization_crud.create(
+        db_session,
+        obj_in=ImmunizationCreate(
+            vaccine_name="My own wording",
+            date_administered=date(2024, 1, 1),
+            patient_id=user_with_patient["patient"].id,
+            standardized_vaccine_who_code=sv.who_code,
+        ),
+    )
+    # Saved before outer spaces were trimmed: still the same name when resent
+    existing.vaccine_name = "My own wording "
+    db_session.commit()
+
+    updated = immunization_crud.update(
+        db_session,
+        db_obj=existing,
+        obj_in=ImmunizationUpdate(vaccine_name="My own wording", notes="edited"),
+    )
+
+    assert updated.standardized_vaccine_id == sv.id
+    assert updated.notes == "edited"
+
+
+def test_update_resending_the_name_links_an_unlinked_record(
+    db_session, user_with_patient
+):
+    """A record saved before its vaccine was in the library is linked by a later save."""
+    existing = immunization_crud.create(
+        db_session,
+        obj_in=ImmunizationCreate(
+            vaccine_name="LaterVax",
+            date_administered=date(2024, 1, 1),
+            patient_id=user_with_patient["patient"].id,
+        ),
+    )
+    assert existing.standardized_vaccine_id is None
+    sv = _make_library_vaccine(db_session, who_code="LATE-001", name="LaterVax")
+
+    updated = immunization_crud.update(
+        db_session,
+        db_obj=existing,
+        obj_in=ImmunizationUpdate(vaccine_name="LaterVax"),
+    )
+
+    assert updated.standardized_vaccine_id == sv.id
+
+
 def test_update_unknown_who_code_falls_back_to_stored_name(
     db_session, user_with_patient
 ):

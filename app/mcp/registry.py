@@ -106,6 +106,7 @@ class Category:
 PRACTITIONER_REF = Ref("practitioner", "practitioner_id", "practitioners")
 CONDITION_REF = Ref("condition", "condition_id", "conditions")
 PHARMACY_REF = Ref("pharmacy", "pharmacy_id", "pharmacies")
+MEDICATION_REF = Ref("medication", "medication_id", "medications")
 
 REGISTRY: dict[str, Category] = {
     category.kind: category
@@ -128,7 +129,7 @@ REGISTRY: dict[str, Category] = {
             default_sort="onset_date",
             descending=True,
             name_fields=("allergen",),
-            refs=(Ref("medication", "medication_id", "medications"),),
+            refs=(MEDICATION_REF,),
         ),
         Category(
             kind="conditions",

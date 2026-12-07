@@ -10,16 +10,45 @@ from app.schemas.base_tags import (
 )
 from app.schemas.merged_rules import MergedRule, ordered_check
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
 
 check_expiration_after_administered = ordered_check(
     "Expiration date cannot be before administration date"
+)
+
+# The largest number the database column holds
+MAX_DOSE_NUMBER = 2**31 - 1
+
+VALID_ROUTES = (
+    "intramuscular",
+    "subcutaneous",
+    "intradermal",
+    "oral",
+    "nasal",
+    "intravenous",
 )
 
 if TYPE_CHECKING:
     pass
 
 
-class ImmunizationBase(TaggedEntityMixin):
+class _ImmunizationTextChecks(BaseModel):
+    """Outer spaces are not kept, in create and in update."""
+
+    _trim_name = trim_name("vaccine_name")
+    _trim_text = trim_text(
+        "vaccine_trade_name",
+        "lot_number",
+        "ndc_number",
+        "manufacturer",
+        "site",
+        "route",
+        "location",
+        "notes",
+    )
+
+
+class ImmunizationBase(_ImmunizationTextChecks, TaggedEntityMixin):
     vaccine_name: str = Field(
         ..., min_length=2, max_length=200, description="Name of the vaccine"
     )
@@ -32,7 +61,7 @@ class ImmunizationBase(TaggedEntityMixin):
         ..., description="Date when the vaccine was administered"
     )
     dose_number: Optional[int] = Field(
-        None, ge=1, description="Dose number in the series"
+        None, ge=1, le=MAX_DOSE_NUMBER, description="Dose number in the series"
     )
     lot_number: Optional[str] = Field(
         None, max_length=50, description="Vaccine lot number"
@@ -91,15 +120,8 @@ class ImmunizationBase(TaggedEntityMixin):
     @classmethod
     def validate_route(cls, v):
         if v:
-            valid_routes = [
-                "intramuscular",
-                "subcutaneous",
-                "intradermal",
-                "oral",
-                "nasal",
-            ]
-            if v.lower() not in valid_routes:
-                raise ValueError(f"Route must be one of: {', '.join(valid_routes)}")
+            if v.lower() not in VALID_ROUTES:
+                raise ValueError(f"Route must be one of: {', '.join(VALID_ROUTES)}")
             return v.lower()
         return v
 
@@ -118,11 +140,11 @@ class ImmunizationCreate(ImmunizationBase):
     )
 
 
-class ImmunizationUpdate(TaggedEntityUpdateMixin):
+class ImmunizationUpdate(_ImmunizationTextChecks, TaggedEntityUpdateMixin):
     vaccine_name: Optional[str] = Field(None, min_length=2, max_length=200)
     vaccine_trade_name: Optional[str] = Field(None, max_length=200)
     date_administered: Optional[date] = None
-    dose_number: Optional[int] = Field(None, ge=1)
+    dose_number: Optional[int] = Field(None, ge=1, le=MAX_DOSE_NUMBER)
     lot_number: Optional[str] = Field(None, max_length=50)
     ndc_number: Optional[str] = Field(None, max_length=50)
     manufacturer: Optional[str] = Field(None, max_length=200)
@@ -174,15 +196,8 @@ class ImmunizationUpdate(TaggedEntityUpdateMixin):
     @classmethod
     def validate_route(cls, v):
         if v:
-            valid_routes = [
-                "intramuscular",
-                "subcutaneous",
-                "intradermal",
-                "oral",
-                "nasal",
-            ]
-            if v.lower() not in valid_routes:
-                raise ValueError(f"Route must be one of: {', '.join(valid_routes)}")
+            if v.lower() not in VALID_ROUTES:
+                raise ValueError(f"Route must be one of: {', '.join(VALID_ROUTES)}")
             return v.lower()
         return v
 

@@ -12,7 +12,11 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.crud.allergy import allergy as allergy_crud
+from app.crud.blood_donation import blood_donation as blood_donation_crud
+from app.crud.condition import condition as condition_crud
 from app.crud.encounter import encounter as encounter_crud
+from app.crud.immunization import immunization as immunization_crud
 from app.core.constants import (
     LAB_TEST_COMPONENT_CATEGORIES,
     LAB_TEST_COMPONENT_LIMITS,
@@ -22,11 +26,13 @@ from app.core.constants import (
 )
 from app.crud.lab_result import lab_result as lab_result_crud
 from app.crud.lab_test_component import lab_test_component as component_crud
+from app.crud.medical_equipment import medical_equipment as equipment_crud
 from app.crud.medication import medication as medication_crud
 from app.crud.procedure import procedure as procedure_crud
 from app.crud.vitals import vitals as vitals_crud
 from app.mcp.registry import (
     CONDITION_REF,
+    MEDICATION_REF,
     PHARMACY_REF,
     PRACTITIONER_REF,
     REGISTRY,
@@ -36,20 +42,39 @@ from app.mcp.result import ToolError
 from app.mcp.scopes import WRITABLE_CATEGORIES
 from app.models.activity_log import EntityType
 from app.models.enums import (
+    get_all_allergy_statuses,
+    get_all_condition_statuses,
+    get_all_donation_types,
     get_all_medication_statuses,
     get_all_medication_types,
     get_all_procedure_outcomes,
     get_all_procedure_statuses,
+    get_all_severity_levels,
 )
 from app.models.labs import LabTestComponent
 from app.models.patient import Patient
+from app.schemas.allergy import AllergyCreate, AllergyUpdate
+from app.schemas.blood_donation import BloodDonationCreate, BloodDonationUpdate
+from app.schemas.condition import ConditionCreate, ConditionUpdate
 from app.schemas.encounter import EncounterCreate, EncounterUpdate
+from app.schemas.immunization import (
+    MAX_DOSE_NUMBER,
+    VALID_ROUTES as IMMUNIZATION_ROUTES,
+    ImmunizationCreate,
+    ImmunizationUpdate,
+)
 from app.schemas.lab_result import LabResultCreate, LabResultUpdate
 from app.schemas.lab_test_component import (
     LabTestComponentCreate,
     LabTestComponentUpdate,
 )
 from app.services.lab_component_status import calculate_component_status
+from app.schemas.medical_equipment import (
+    EQUIPMENT_STATUSES,
+    EQUIPMENT_TYPES,
+    MedicalEquipmentCreate,
+    MedicalEquipmentUpdate,
+)
 from app.schemas.medication import VALID_ROUTES, MedicationCreate, MedicationUpdate
 from app.schemas.procedure import (
     MAX_DURATION_MINUTES,
@@ -59,6 +84,9 @@ from app.schemas.procedure import (
 from app.schemas.vitals import VALID_GLUCOSE_CONTEXTS, VitalsCreate, VitalsUpdate
 
 TIME_HELP = "an ISO 8601 date and time with a time zone, such as 2026-12-05T08:30:00Z"
+# The day a date that may not be in the future is meant to be held to: the person's,
+# not the server's
+_TODAY = "today in the person's own time zone"
 
 
 @dataclass(frozen=True)
@@ -79,6 +107,9 @@ class Field:  # pylint: disable=too-many-instance-attributes
     # The column cannot be null and the field is not required: left out of a new
     # record it gets its default, and an update cannot clear it
     non_nullable: bool = False
+    # The column cannot be null, but the schema stores no text as the empty string, as
+    # the web form does: left out or cleared, the field is saved as ""
+    stored_empty: bool = False
 
 
 @dataclass(frozen=True)
@@ -164,8 +195,9 @@ def _profile_height(db: Session, patient_id: int) -> dict[str, Any]:
     return {} if height is None else {"height": height}
 
 
-def _new_medication_is_active(_db: Session, _patient_id: int) -> dict[str, Any]:
-    """The web form starts a new medication as active, and never saves it without one."""
+def _new_record_is_active(_db: Session, _patient_id: int) -> dict[str, Any]:
+    """The web form starts a new medication or condition as active, and never saves it
+    without a status."""
     return {"status": "active"}
 
 
@@ -319,6 +351,23 @@ _LAB_INTERPRETATIONS = (
 )
 _LAB_VALUE_LIMIT = 1e15
 _MAX_COMPONENTS = LAB_TEST_COMPONENT_LIMITS["MAX_BULK_COMPONENTS"]
+
+# The immunization form's own list of injection sites; the backend takes any text
+_IMMUNIZATION_SITES = (
+    "left_arm",
+    "right_arm",
+    "left_thigh",
+    "right_thigh",
+    "left_deltoid",
+    "right_deltoid",
+    "oral",
+    "nasal",
+)
+
+_DONATION_UNITS = (
+    "Values are in the stored units: temperature in degrees Fahrenheit, hemoglobin "
+    "in g/dL, blood pressure in mmHg. Convert other units first."
+)
 
 WRITABLES: dict[str, Writable] = {
     spec.kind: spec
@@ -785,7 +834,7 @@ WRITABLES: dict[str, Writable] = {
             ),
             required=("medication_name",),
             links=(PRACTITIONER_REF, PHARMACY_REF),
-            fill_on_create=_new_medication_is_active,
+            fill_on_create=_new_record_is_active,
             create_title="Record medication",
             update_title="Update medication",
             create_description=(
@@ -830,14 +879,14 @@ WRITABLES: dict[str, Writable] = {
                     "date",
                     "date",
                     "The day it was or will be done, as YYYY-MM-DD. A day after "
-                    "today is accepted only for a scheduled, postponed or cancelled "
-                    "procedure, and then at most 10 years ahead.",
+                    f"{_TODAY} is accepted only for a scheduled, "
+                    "postponed or cancelled procedure, and then at most 10 years ahead.",
                 ),
                 Field(
                     "status",
                     "choice",
                     "Where the procedure stands. A completed or in-progress "
-                    "procedure cannot be dated after today. It cannot be cleared.",
+                    f"procedure cannot be dated after {_TODAY}. It cannot be cleared.",
                     choices=tuple(get_all_procedure_statuses()),
                 ),
                 Field(
@@ -911,7 +960,7 @@ WRITABLES: dict[str, Writable] = {
                 f"Change fields of a procedure. {_CHANGES_ONLY} A change of the "
                 "date or status is checked against the other as stored: moving a "
                 "scheduled procedure's status to completed needs a date that is "
-                f"not after today. {_AS_READ}"
+                f"not after {_TODAY}. {_AS_READ}"
             ),
         ),
         Writable(
@@ -999,6 +1048,388 @@ WRITABLES: dict[str, Writable] = {
                 f"must keep a start time. {_AS_READ}"
             ),
         ),
+        Writable(
+            kind="allergies",
+            crud=allergy_crud,
+            create_schema=AllergyCreate,
+            update_schema=AllergyUpdate,
+            fields=(
+                Field(
+                    "allergen",
+                    "text",
+                    "What the person is allergic to, such as Penicillin; 2 to 200 "
+                    "characters.",
+                    max_length=200,
+                ),
+                Field(
+                    "reaction",
+                    "text",
+                    "What happens, such as hives or swelling. Null or empty clears "
+                    "it: MediKeep stores no reaction as empty text.",
+                    max_length=500,
+                    stored_empty=True,
+                ),
+                Field(
+                    "severity",
+                    "choice",
+                    "How serious the allergy is.",
+                    choices=tuple(get_all_severity_levels()),
+                ),
+                Field(
+                    "onset_date",
+                    "date",
+                    f"The day it was first noticed, as YYYY-MM-DD; not after {_TODAY}.",
+                ),
+                Field(
+                    "status",
+                    "choice",
+                    "Whether it still applies; a new allergy is active unless this "
+                    "is set. It cannot be cleared.",
+                    choices=tuple(get_all_allergy_statuses()),
+                    non_nullable=True,
+                ),
+                Field("notes", "text", "Notes; Markdown.", max_length=5000),
+                Field(
+                    "tags",
+                    "tags",
+                    "Short labels for finding the record later.",
+                    maximum=15,
+                    max_length=50,
+                ),
+            ),
+            required=("allergen", "severity"),
+            links=(MEDICATION_REF,),
+            create_title="Record allergy",
+            update_title="Update allergy",
+            create_description=(
+                "Record an allergy for a patient. The allergen and severity are "
+                "required; a new allergy is active unless its status says "
+                "otherwise. The medication it is a reaction to can be linked. "
+                "Returns the new record."
+            ),
+            update_description=(
+                f"Change fields of an allergy. {_CHANGES_ONLY} {_AS_READ}"
+            ),
+        ),
+        Writable(
+            kind="immunizations",
+            crud=immunization_crud,
+            create_schema=ImmunizationCreate,
+            update_schema=ImmunizationUpdate,
+            fields=(
+                Field(
+                    "vaccine_name",
+                    "text",
+                    "The vaccine, such as Tdap; 2 to 200 characters. MediKeep "
+                    "links the record to its vaccine library when the name matches "
+                    "an entry.",
+                    max_length=200,
+                ),
+                Field(
+                    "vaccine_trade_name",
+                    "text",
+                    "The formal or trade name, such as Flublok.",
+                    max_length=200,
+                ),
+                Field(
+                    "date_administered",
+                    "date",
+                    f"The day it was given, as YYYY-MM-DD; not after {_TODAY}.",
+                ),
+                Field(
+                    "dose_number",
+                    "integer",
+                    "Which dose in the series, 1 or more.",
+                    minimum=1,
+                    maximum=MAX_DOSE_NUMBER,
+                ),
+                Field("lot_number", "text", "The vaccine's lot number.", max_length=50),
+                Field("ndc_number", "text", "The vaccine's NDC number.", max_length=50),
+                Field(
+                    "manufacturer",
+                    "text",
+                    "Who made the vaccine.",
+                    max_length=200,
+                ),
+                Field(
+                    "site",
+                    "choice",
+                    "Where on the body it was given.",
+                    choices=_IMMUNIZATION_SITES,
+                ),
+                Field(
+                    "route",
+                    "choice",
+                    "How it was given.",
+                    choices=IMMUNIZATION_ROUTES,
+                ),
+                Field(
+                    "expiration_date",
+                    "date",
+                    "The day the vaccine expires, as YYYY-MM-DD; not before the day "
+                    "it was given.",
+                ),
+                Field(
+                    "location",
+                    "text",
+                    "Where it was given, such as a pharmacy or clinic.",
+                    max_length=200,
+                ),
+                Field("notes", "text", "Notes; Markdown.", max_length=5000),
+                Field(
+                    "tags",
+                    "tags",
+                    "Short labels for finding the record later.",
+                    maximum=15,
+                    max_length=50,
+                ),
+            ),
+            required=("vaccine_name", "date_administered"),
+            links=(PRACTITIONER_REF,),
+            create_title="Record immunization",
+            update_title="Update immunization",
+            create_description=(
+                "Record an immunization for a patient. The vaccine name and the "
+                "day it was given are required. The practitioner is whoever gave "
+                "it. Returns the new record."
+            ),
+            update_description=(
+                f"Change fields of an immunization. {_CHANGES_ONLY} Changing the "
+                "vaccine name matches it to MediKeep's vaccine library again. "
+                f"{_AS_READ}"
+            ),
+        ),
+        Writable(
+            kind="medical_equipment",
+            crud=equipment_crud,
+            create_schema=MedicalEquipmentCreate,
+            update_schema=MedicalEquipmentUpdate,
+            fields=(
+                Field(
+                    "equipment_name",
+                    "text",
+                    "The item, such as ResMed AirSense 11; 2 to 200 characters.",
+                    max_length=200,
+                ),
+                Field(
+                    "equipment_type",
+                    "choice",
+                    "The kind of equipment; other if none fits.",
+                    choices=tuple(EQUIPMENT_TYPES),
+                ),
+                Field("manufacturer", "text", "Who made it.", max_length=200),
+                Field("model_number", "text", "Its model number.", max_length=100),
+                Field("serial_number", "text", "Its serial number.", max_length=100),
+                Field(
+                    "prescribed_date",
+                    "date",
+                    "The day it was prescribed, as YYYY-MM-DD.",
+                ),
+                Field(
+                    "last_service_date",
+                    "date",
+                    "The day it was last serviced, as YYYY-MM-DD.",
+                ),
+                Field(
+                    "next_service_date",
+                    "date",
+                    "The day it is next due for service, as YYYY-MM-DD; not before "
+                    "the last service.",
+                ),
+                Field(
+                    "usage_instructions",
+                    "text",
+                    "How to use it; Markdown.",
+                    max_length=5000,
+                ),
+                Field(
+                    "status",
+                    "choice",
+                    "Whether it is in use; a new item is active unless this is set. "
+                    "It cannot be cleared.",
+                    choices=tuple(EQUIPMENT_STATUSES),
+                    non_nullable=True,
+                ),
+                Field(
+                    "supplier",
+                    "text",
+                    "Who supplied it, such as a medical supply company.",
+                    max_length=200,
+                ),
+                Field("notes", "text", "Notes; Markdown.", max_length=5000),
+                Field(
+                    "tags",
+                    "tags",
+                    "Short labels for finding the record later.",
+                    maximum=15,
+                    max_length=50,
+                ),
+            ),
+            required=("equipment_name", "equipment_type"),
+            links=(PRACTITIONER_REF,),
+            create_title="Record medical equipment",
+            update_title="Update medical equipment",
+            create_description=(
+                "Record a piece of medical equipment for a patient. The name and "
+                "type are required; a new item is active unless its status says "
+                "otherwise. The practitioner is whoever prescribed it. Returns the "
+                "new record."
+            ),
+            update_description=(
+                f"Change fields of a piece of medical equipment. {_CHANGES_ONLY} "
+                f"{_AS_READ}"
+            ),
+        ),
+        Writable(
+            kind="blood_donations",
+            crud=blood_donation_crud,
+            create_schema=BloodDonationCreate,
+            update_schema=BloodDonationUpdate,
+            fields=(
+                Field(
+                    "donation_date",
+                    "date",
+                    f"The day of the donation, as YYYY-MM-DD; not after {_TODAY}.",
+                ),
+                Field(
+                    "donation_type",
+                    "choice",
+                    "What was donated.",
+                    choices=tuple(get_all_donation_types()),
+                ),
+                Field(
+                    "location",
+                    "text",
+                    "Where it was done, such as a donation center.",
+                    max_length=200,
+                ),
+                Field(
+                    "systolic_bp",
+                    "integer",
+                    "Blood pressure at screening, the upper number, in mmHg; "
+                    "greater than the diastolic.",
+                    minimum=60,
+                    maximum=250,
+                ),
+                Field(
+                    "diastolic_bp",
+                    "integer",
+                    "Blood pressure at screening, the lower number, in mmHg.",
+                    minimum=30,
+                    maximum=150,
+                ),
+                Field(
+                    "temperature",
+                    "number",
+                    "Body temperature at screening, in degrees Fahrenheit.",
+                    minimum=80,
+                    maximum=115,
+                ),
+                Field(
+                    "hemoglobin",
+                    "number",
+                    "Hemoglobin at screening, in g/dL.",
+                    minimum=3,
+                    maximum=25,
+                ),
+                Field("notes", "text", "Notes; Markdown.", max_length=5000),
+                Field(
+                    "tags",
+                    "tags",
+                    "Short labels for finding the record later.",
+                    maximum=15,
+                    max_length=50,
+                ),
+            ),
+            required=("donation_date", "donation_type"),
+            create_title="Record blood donation",
+            update_title="Update blood donation",
+            create_description=(
+                "Record a blood donation for a patient. The day and the type are "
+                f"required. {_DONATION_UNITS} Returns the new record."
+            ),
+            update_description=(
+                f"Change fields of a blood donation. {_CHANGES_ONLY} "
+                f"{_DONATION_UNITS} A blood pressure change is checked against "
+                f"the other number as stored. {_AS_READ}"
+            ),
+        ),
+        Writable(
+            kind="conditions",
+            crud=condition_crud,
+            create_schema=ConditionCreate,
+            update_schema=ConditionUpdate,
+            fields=(
+                Field(
+                    "diagnosis",
+                    "text",
+                    "The diagnosis, such as Type 2 diabetes; 2 to 500 characters.",
+                    max_length=500,
+                ),
+                Field(
+                    "condition_name",
+                    "text",
+                    "An alternative name for the condition.",
+                    max_length=500,
+                ),
+                Field(
+                    "status",
+                    "choice",
+                    "Where the condition stands; a new condition is active unless "
+                    "this is set. It cannot be cleared.",
+                    choices=tuple(get_all_condition_statuses()),
+                    non_nullable=True,
+                ),
+                Field(
+                    "severity",
+                    "choice",
+                    "How serious the condition is.",
+                    choices=tuple(get_all_severity_levels()),
+                ),
+                Field(
+                    "onset_date",
+                    "date",
+                    f"The day it was first diagnosed, as YYYY-MM-DD; not after {_TODAY}.",
+                ),
+                Field(
+                    "end_date",
+                    "date",
+                    "The day it resolved, as YYYY-MM-DD; not before the onset and "
+                    f"not after {_TODAY}.",
+                ),
+                Field("icd10_code", "text", "Its ICD-10 code.", max_length=10),
+                Field("snomed_code", "text", "Its SNOMED CT code.", max_length=20),
+                Field(
+                    "code_description",
+                    "text",
+                    "What the code stands for.",
+                    max_length=500,
+                ),
+                Field("notes", "text", "Notes; Markdown.", max_length=5000),
+                Field(
+                    "tags",
+                    "tags",
+                    "Short labels for finding the record later.",
+                    maximum=15,
+                    max_length=50,
+                ),
+            ),
+            required=("diagnosis",),
+            links=(PRACTITIONER_REF,),
+            fill_on_create=_new_record_is_active,
+            create_title="Record condition",
+            update_title="Update condition",
+            create_description=(
+                "Record a condition for a patient. The diagnosis is required; a "
+                "new condition is active unless its status says otherwise. "
+                "Medications and lab results are linked with the link tools. "
+                "Returns the new record."
+            ),
+            update_description=(
+                f"Change fields of a condition. {_CHANGES_ONLY} A change of the "
+                f"onset or end date is checked against the other as stored. {_AS_READ}"
+            ),
+        ),
     )
 }
 
@@ -1052,7 +1483,13 @@ def _check() -> None:
             if name not in {f.name for f in spec.fields}:
                 raise RuntimeError(f"{spec.kind}: required {name} is not a field")
         for field in spec.fields:
-            if not columns[field.name].nullable and field.name not in spec.never_null:
+            if field.stored_empty and field.kind != "text":
+                raise RuntimeError(f"{spec.kind}: {field.name} is not text")
+            if (
+                not columns[field.name].nullable
+                and field.name not in spec.never_null
+                and not field.stored_empty
+            ):
                 raise RuntimeError(
                     f"{spec.kind}: {field.name} cannot be null, so it must be "
                     "required or non_nullable"

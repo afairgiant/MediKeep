@@ -12,6 +12,7 @@ from app.schemas.base_tags import (
 from app.schemas.merged_rules import MergedRule, ordered_check
 from app.schemas.validators import validate_date_not_future, validate_text_field
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
 
 
 check_end_after_onset = ordered_check("End date cannot be before onset date")
@@ -52,7 +53,20 @@ def _validate_relevance_note(v: Optional[str]) -> Optional[str]:
     return validate_text_field(v, max_length=500, field_name="Relevance note")
 
 
-class ConditionBase(TaggedEntityMixin):
+class _ConditionTextChecks(BaseModel):
+    """Outer spaces are not kept, in create and in update."""
+
+    _trim_name = trim_name("diagnosis")
+    _trim_text = trim_text(
+        "condition_name",
+        "notes",
+        "icd10_code",
+        "snomed_code",
+        "code_description",
+    )
+
+
+class ConditionBase(_ConditionTextChecks, TaggedEntityMixin):
     condition_name: Optional[str] = Field(
         None, max_length=500, description="Name of the condition"
     )
@@ -115,7 +129,7 @@ class ConditionCreate(ConditionBase):
     pass
 
 
-class ConditionUpdate(TaggedEntityUpdateMixin):
+class ConditionUpdate(_ConditionTextChecks, TaggedEntityUpdateMixin):
     condition_name: Optional[str] = Field(None, max_length=500)
     diagnosis: Optional[str] = Field(None, min_length=2, max_length=500)
     notes: Optional[str] = Field(None, max_length=5000)

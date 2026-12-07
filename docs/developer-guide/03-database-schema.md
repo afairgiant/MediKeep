@@ -673,7 +673,7 @@ JUNCTION TABLES (Many-to-Many)
 | location | String | | Where administered |
 | notes | Text | | Additional notes |
 | tags | JSONB | DEFAULT [] | User tags |
-| standardized_vaccine_id | Integer | FK(standardized_vaccines.id) ON DELETE SET NULL, NULLABLE | Optional link to the StandardizedVaccine library entry the user picked from the form autocomplete. NULL for free-text records or records created before the vaccine library was introduced. |
+| standardized_vaccine_id | Integer | FK(standardized_vaccines.id) ON DELETE SET NULL, NULLABLE | Optional link to the StandardizedVaccine library entry the user picked from the form autocomplete. NULL for free-text records or records created before the vaccine library was introduced. An update keeps an existing link while `vaccine_name` is unchanged and no WHO code is sent. |
 | created_at | DateTime | NOT NULL | Record creation timestamp |
 | updated_at | DateTime | NOT NULL | Last modification timestamp |
 

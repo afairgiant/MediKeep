@@ -76,22 +76,26 @@ class CRUDImmunization(
         """Update an immunization record.
 
         FK linking mirrors create's resolution order. ``standardized_vaccine_who_code``
-        is an optional hint, not a requirement: a save with ``vaccine_name``
-        matching any library alias links the record even when the field is
-        absent or null. To explicitly unlink, edit to a vaccine_name that
-        doesn't match any library entry.
+        is an optional hint, not a requirement: a new ``vaccine_name`` matching any
+        library alias links the record even when the field is absent or null, and
+        so does any save naming the vaccine of an unlinked record. A linked record
+        keeps its link while the name is unchanged and no code is sent. To
+        explicitly unlink, edit to a vaccine_name that doesn't match any library
+        entry.
         """
         check_merged_rules(obj_in, db_obj)
         update_data = obj_in.model_dump(exclude_unset=True)
 
-        # FK touched only when the user changed the vaccine identity (new
-        # name, or explicit who_code in the payload). Touching only other
-        # fields (e.g., lot number) leaves the existing FK untouched.
-        touches_vaccine = (
-            "standardized_vaccine_who_code" in update_data
-            or "vaccine_name" in update_data
+        # FK touched only when the vaccine identity may have changed. The web
+        # form sends the name with every save, and a linked record's name need
+        # not lead back to its entry (linked by WHO code, or a name several
+        # entries share), so an unchanged one leaves the link alone.
+        name_to_match = "vaccine_name" in update_data and (
+            db_obj.standardized_vaccine_id is None
+            or (update_data["vaccine_name"] or "").strip()
+            != (db_obj.vaccine_name or "").strip()
         )
-        if touches_vaccine:
+        if "standardized_vaccine_who_code" in update_data or name_to_match:
             who_code = update_data.pop("standardized_vaccine_who_code", None)
             # Prefer the new name if explicitly provided (even if empty —
             # honor what the caller sent), otherwise fall back to the stored

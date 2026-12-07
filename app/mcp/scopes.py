@@ -49,7 +49,18 @@ READ_ONLY_CATEGORIES = frozenset({"patient", "documents", "directory"})
 
 # Categories with create and update tools (app.mcp.writables checks it has exactly these)
 WRITABLE_CATEGORIES = frozenset(
-    {"lab_results", "medications", "procedures", "visits", "vitals"}
+    {
+        "allergies",
+        "blood_donations",
+        "conditions",
+        "immunizations",
+        "lab_results",
+        "medical_equipment",
+        "medications",
+        "procedures",
+        "visits",
+        "vitals",
+    }
 )
 
 # The highest level each category's tools implement. Grows as tools are added;

@@ -13,6 +13,7 @@ from sqlalchemy import inspect
 import app.schemas
 from app.models.associations import TreatmentMedication
 from app.models.clinical import (
+    BloodDonation,
     Condition,
     Encounter,
     Immunization,
@@ -24,6 +25,7 @@ from app.models.family import FamilyMember
 from app.models.labs import LabResult, LabTestComponent
 from app.models.patient import Insurance
 from app.models.procedures import MedicalEquipment, Procedure, Treatment
+from app.schemas.blood_donation import BloodDonationUpdate
 from app.schemas.condition import ConditionUpdate
 from app.schemas.encounter import EncounterUpdate
 from app.schemas.family_member import FamilyMemberUpdate
@@ -46,6 +48,7 @@ from app.schemas.treatment import TreatmentMedicationUpdate, TreatmentUpdate
 
 # Model each update schema is applied to
 UPDATE_MODELS = {
+    BloodDonationUpdate: BloodDonation,
     ConditionUpdate: Condition,
     EncounterUpdate: Encounter,
     FamilyMemberUpdate: FamilyMember,

@@ -12,7 +12,6 @@ from app.mcp import server as mcp_server
 from app.mcp import link_writes
 from app.mcp.ids import encode_id
 from app.mcp.link_pairs import MAX_LINKS_PER_CATEGORY, table_for
-from app.mcp.scopes import IMPLEMENTED_LEVELS, AccessLevel
 from app.models.activity_log import ActionType, EntityType
 from app.models.associations import (
     EncounterLabResult,
@@ -46,13 +45,7 @@ def linker(world):
 
 
 @pytest.fixture
-def more_writable(monkeypatch):
-    """Conditions can be written, as they will be once their tools exist."""
-    monkeypatch.setitem(IMPLEMENTED_LEVELS, "conditions", AccessLevel.WRITE)
-
-
-@pytest.fixture
-def far_linker(world, more_writable):
+def far_linker(world):
     """As linker, and may also write conditions and procedures."""
     world.set_matrix(
         {
@@ -606,6 +599,8 @@ class TestCreate:
         )
 
         assert "Visit records cannot be linked to condition records" in error
+        # The visit has a field for it, which the agent is pointed to
+        assert error.endswith("A visit names its condition in its own condition field.")
 
     def test_a_lab_result_cannot_yet_be_linked_to_a_treatment(self, world, linker, lab):
         # Treatment links carry more than a note and wait for their own release

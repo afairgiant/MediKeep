@@ -10,16 +10,26 @@ from app.schemas.base_tags import (
     TaggedEntityUpdateMixin,
 )
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_stored_text, trim_text
 
 VALID_SEVERITY_LEVELS = get_all_severity_levels()
 
 
-class AllergyBase(TaggedEntityMixin):
+class _AllergyTextChecks(BaseModel):
+    """Outer spaces are not kept, in create and in update. The reaction column cannot
+    be null, so no reaction is the empty string, as the web form saves it."""
+
+    _trim_name = trim_name("allergen")
+    _trim_reaction = trim_stored_text("reaction")
+    _trim_text = trim_text("notes")
+
+
+class AllergyBase(_AllergyTextChecks, TaggedEntityMixin):
     allergen: str = Field(
         ..., min_length=2, max_length=200, description="Name of the allergen"
     )
-    reaction: Optional[str] = Field(
-        None, max_length=500, description="Description of the allergic reaction"
+    reaction: str = Field(
+        "", max_length=500, description="Description of the allergic reaction"
     )
     severity: str = Field(..., description="Severity of the allergy")
     onset_date: Optional[date] = Field(
@@ -63,7 +73,7 @@ class AllergyCreate(AllergyBase):
     pass
 
 
-class AllergyUpdate(TaggedEntityUpdateMixin):
+class AllergyUpdate(_AllergyTextChecks, TaggedEntityUpdateMixin):
     allergen: Optional[str] = Field(None, min_length=2, max_length=200)
     reaction: Optional[str] = Field(None, max_length=500)
     severity: Optional[str] = None
