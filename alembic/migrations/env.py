@@ -35,6 +35,15 @@ config.set_main_option("sqlalchemy.url", escaped_url)
 # for 'autogenerate' support
 target_metadata = Base.metadata
 
+# Tables a migration keeps for itself. They have no model, so autogenerate would
+# otherwise propose dropping them.
+MIGRATION_ONLY_TABLES = {"removed_record_references"}
+
+
+def include_object(_object, name, type_, _reflected, _compare_to):
+    return not (type_ == "table" and name in MIGRATION_ONLY_TABLES)
+
+
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
 # my_important_option = config.get_main_option("my_important_option")
@@ -84,6 +93,7 @@ def run_migrations_online() -> None:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
+            include_object=include_object,
             compare_type=True,
             compare_server_default=True,
         )

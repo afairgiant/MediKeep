@@ -38,6 +38,13 @@
 5. **Performance Indexing**: Strategic indexes on foreign keys and frequently queried fields
 6. **JSONB Usage**: For flexible, semi-structured data (tags, metadata)
 
+### References Between Records
+A record or link only names records of the same patient. The database does not enforce this; the
+application does. The upgrade that introduced the check removes stored references that broke it and
+keeps them in `removed_record_references` (`table_name`, `row_id`, `column_name`, `removed_data` as
+JSON) so that a downgrade can restore them. A restored link is left without any pharmacy or
+prescriber deleted since. That table has no model.
+
 ### Database Configuration
 - **Migration Location**: `alembic/migrations/versions/`
 - **Alembic Config**: `alembic.ini`
