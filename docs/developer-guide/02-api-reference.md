@@ -1282,11 +1282,11 @@ Base path: `/api/v1/medications`
 
 - **Authentication**: Yes
 - **Purpose**: Fire a one-shot test reminder for this medication to verify the patient owner's notification channel setup. Test events are flagged `is_test` and carry no scheduled time, so they are excluded from the scheduler's idempotency dedup.
-- **Authorization**: Caller must have access to the medication (same check as `GET /medications/{id}`). The notification is delivered to the **patient owner's** enabled channels, not the caller's.
+- **Authorization**: Needs edit access to the medication's patient. The notification is delivered to the **patient owner's** enabled channels, not the caller's.
 - **Success Response** (204): No content
 - **Error Responses**:
   - `400` — Reminders are not enabled for this medication
-  - `404` — Medication not found or not accessible to the caller
+  - `404` — Medication not found, or the caller does not have edit access to its patient
   - `422` — No notification channel is enabled for the `medication_reminder_due` event type for the patient owner
 
 #### Get Medication Treatments

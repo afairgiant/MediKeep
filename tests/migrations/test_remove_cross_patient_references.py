@@ -5,16 +5,22 @@
 from datetime import date
 
 import pytest
-from sqlalchemy import MetaData, Table, create_engine, inspect
+from sqlalchemy import MetaData, Table, create_engine, delete, inspect
 from sqlalchemy.orm import Session
 
 from app.models.models import (
     Base,
     Condition,
     Encounter,
+    MedicalSpecialty,
+    Medication,
     Patient,
+    Pharmacy,
+    Practitioner,
     Symptom,
     SymptomCondition,
+    Treatment,
+    TreatmentMedication,
     User,
 )
 from tests.utils.migrations import run_migration
@@ -66,14 +72,15 @@ def _seed(session):
     )
     session.add_all([own, other, symptom])
     session.flush()
+    # The last visit has no patient, so no condition is its own patient's
     visits = [
         Encounter(
-            patient_id=first.id,
+            patient_id=patient_id,
             reason="Checkup",
             date=date(2025, 1, 10),
             condition_id=condition.id,
         )
-        for condition in (own, other)
+        for patient_id, condition in ((first.id, own), (first.id, other), (None, other))
     ]
     links = [
         SymptomCondition(
@@ -104,11 +111,12 @@ def test_upgrade_removes_only_what_crosses_patients_and_downgrade_restores_it(en
 
     run_migration(engine, MIGRATION, "upgrade")
 
-    assert _state(engine, visit_ids) == ([own, None], [(own, "note", True)])
+    assert _state(engine, visit_ids) == ([own, None, None], [(own, "note", True)])
     with engine.connect() as conn:
         table = Table(BACKUP_TABLE, MetaData(), autoload_with=conn)
         kept = conn.execute(table.select()).mappings().all()
     assert sorted(row["table_name"] for row in kept) == [
+        "encounters",
         "encounters",
         "symptom_conditions",
     ]
@@ -116,5 +124,38 @@ def test_upgrade_removes_only_what_crosses_patients_and_downgrade_restores_it(en
     run_migration(engine, MIGRATION, "downgrade")
 
     assert _state(engine, visit_ids) == before
-    assert before[0] == [own, other]
+    assert before[0] == [own, other, other]
     assert BACKUP_TABLE not in inspect(engine).get_table_names()
+
+
+def test_downgrade_clears_an_optional_record_deleted_since_the_upgrade(engine):
+    with Session(engine) as session:
+        _seed(session)
+        first, second = session.query(Patient).order_by(Patient.id).all()
+        treatment = Treatment(patient_id=first.id, treatment_name="Inhaler")
+        medication = Medication(patient_id=second.id, medication_name="Salbutamol")
+        specialty = MedicalSpecialty(name="General")
+        prescriber = Practitioner(name="Dr. Example", specialty_rel=specialty)
+        pharmacy = Pharmacy(name="Corner Pharmacy")
+        session.add_all([treatment, medication, prescriber, pharmacy])
+        session.flush()
+        session.add(
+            TreatmentMedication(
+                treatment_id=treatment.id,
+                medication_id=medication.id,
+                specific_prescriber_id=prescriber.id,
+                specific_pharmacy_id=pharmacy.id,
+            )
+        )
+        session.commit()
+        prescriber_id, pharmacy_id = prescriber.id, pharmacy.id
+
+    run_migration(engine, MIGRATION, "upgrade")
+    with engine.begin() as conn:
+        conn.execute(delete(Pharmacy).where(Pharmacy.id == pharmacy_id))
+    run_migration(engine, MIGRATION, "downgrade")
+
+    with Session(engine) as session:
+        link = session.query(TreatmentMedication).one()
+        assert link.specific_pharmacy_id is None
+        assert link.specific_prescriber_id == prescriber_id

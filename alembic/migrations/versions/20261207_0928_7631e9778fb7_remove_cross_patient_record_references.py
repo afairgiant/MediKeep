@@ -190,10 +190,11 @@ def upgrade() -> None:
     for name, column, target_name in REFERENCES:
         table = _reflect(bind, metadata, name)
         target = _reflect(bind, metadata, target_name)
+        # A visit may have no patient, which != would pass over
         crossing = (
             sa.select(table.c.id, table.c[column])
             .select_from(table.join(target, table.c[column] == target.c.id))
-            .where(table.c.patient_id != target.c.patient_id)
+            .where(table.c.patient_id.is_distinct_from(target.c.patient_id))
         )
         for row_id, value in bind.execute(crossing).all():
             keep(name, row_id, column, {column: value})
@@ -212,7 +213,7 @@ def upgrade() -> None:
                     second, table.c[second_column] == second.c.id
                 )
             )
-            .where(first.c.patient_id != second.c.patient_id)
+            .where(first.c.patient_id.is_distinct_from(second.c.patient_id))
         )
         for row in bind.execute(crossing).mappings().all():
             keep(name, row["id"], None, dict(row))
@@ -267,14 +268,19 @@ def downgrade() -> None:
                 )
         elif all(exists(target, data[end]) for end, target in ends[name]):
             # The old row id may have been used again, so the row gets a new one
-            bind.execute(
-                table.insert().values(
-                    {
-                        key: _typed(table.c[key], value)
-                        for key, value in data.items()
-                        if key != "id"
-                    }
-                )
-            )
+            values = {
+                key: _typed(table.c[key], value)
+                for key, value in data.items()
+                if key != "id"
+            }
+            # An optional record a link names (a pharmacy, a prescriber) may be
+            # gone too: clear it, as deleting it would have done
+            for foreign_key in table.foreign_keys:
+                key = foreign_key.parent.name
+                if values[key] is not None and not exists(
+                    foreign_key.column.table.name, values[key]
+                ):
+                    values[key] = None
+            bind.execute(table.insert().values(values))
 
     op.drop_table(BACKUP_TABLE)
