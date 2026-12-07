@@ -1,6 +1,7 @@
 """Imaging import service: header reading, grouping, merging, skips and rollback."""
 
 import io
+import zlib
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -228,6 +229,27 @@ class TestZipImport:
         assert [(s.name, s.reason) for s in summary.skipped] == [
             ("IMG/1", SkipReason.UNSUPPORTED),
             ("README.TXT", SkipReason.NOT_DICOM),
+        ]
+        assert summary.failed_count == 1
+
+    def test_deflated_file_without_the_preamble_is_never_inflated(
+        self, db_session, patient, user_id
+    ):
+        meta = pydicom.dataset.FileMetaDataset()
+        meta.MediaStorageSOPClassUID = "1.2.840.10008.5.1.4.1.1.7"
+        meta.MediaStorageSOPInstanceUID = "1.2.3.4"
+        meta.TransferSyntaxUID = DeflatedExplicitVRLittleEndian
+        buffer = io.BytesIO()
+        pydicom.filewriter.write_file_meta_info(buffer, meta)
+        # Inflating this body finds no dataset, so only the File Meta check sees the file
+        compressor = zlib.compressobj(wbits=-zlib.MAX_WBITS)
+        buffer.write(compressor.compress(b"\x00" * 4096) + compressor.flush())
+        data = zip_bytes({"IMG/1": buffer.getvalue()})
+
+        summary = _run(db_session, patient, user_id, data)
+
+        assert [(s.name, s.reason) for s in summary.skipped] == [
+            ("IMG/1", SkipReason.UNSUPPORTED)
         ]
         assert summary.failed_count == 1
 

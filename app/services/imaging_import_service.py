@@ -596,9 +596,15 @@ def _read_header(source: Union[Path, IO[bytes]]) -> _Header:
 
 
 def _looks_like_bare_dicom(source: Union[Path, IO[bytes]]) -> bool:
-    """True when a file without the DICM prefix still parses to an image's SOP UID."""
+    """True when a file without the DICM prefix still parses to a DICOM object's SOP UID,
+    or names a refused transfer syntax in its File Meta.
+    """
     try:
         with _binary(source) as fp:
+            fp.seek(0)
+            meta = _read_file_meta_info(fp)
+            if meta.get("TransferSyntaxUID") in _UNSUPPORTED_TRANSFER_SYNTAXES:
+                return True
             fp.seek(0)
             ds = pydicom.dcmread(
                 fp,
