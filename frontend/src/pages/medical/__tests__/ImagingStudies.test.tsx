@@ -8,7 +8,10 @@ import type {
   ImagingStudy,
   ImagingStudyFormData,
 } from '../../../types/imaging';
-import { makeStudy } from '../../../components/medical/imaging/__tests__/fixtures';
+import {
+  deferred,
+  makeStudy,
+} from '../../../components/medical/imaging/__tests__/fixtures';
 
 const {
   useMedicalData,
@@ -19,6 +22,7 @@ const {
   view,
   setFormError,
   refreshData,
+  getImagingStudy,
 } = vi.hoisted(() => ({
   useMedicalData: vi.fn(),
   useViewModalNavigation: vi.fn(),
@@ -28,6 +32,7 @@ const {
   view: { mode: 'cards' },
   setFormError: vi.fn(),
   refreshData: vi.fn(),
+  getImagingStudy: vi.fn(),
 }));
 
 interface DataManagementStub {
@@ -106,6 +111,7 @@ vi.mock('../../../services/api', () => ({
     getPatientImagingStudies: vi.fn(),
     updateImagingStudy: vi.fn(),
     deleteImagingStudy: vi.fn(),
+    getImagingStudy,
   },
 }));
 vi.mock('../../../services/logger', () => ({
@@ -189,11 +195,15 @@ vi.mock('../../../components/medical/imaging', () => ({
     patientId: number;
     patientName: string;
     onImported: () => void;
+    onEditStudy: (_studyId: number) => void;
+    onClose: () => void;
   }) =>
     props.isOpen ? (
       <div data-testid="import-modal">
         {props.patientId}:{props.patientName}
         <button onClick={props.onImported}>finish-import</button>
+        <button onClick={() => props.onEditStudy(7)}>edit-imported</button>
+        <button onClick={props.onClose}>close-import</button>
       </div>
     ) : null,
   ImagingStudyFormWrapper: (props: FormStubProps) =>
@@ -533,6 +543,47 @@ describe('ImagingStudies page', () => {
     await userEvent.click(screen.getByText('finish-import'));
 
     expect(refreshData).toHaveBeenCalled();
+  });
+
+  it('opens an imported study in the form above the import window and saves it', async () => {
+    getImagingStudy.mockResolvedValue(
+      makeStudy({ id: 7, title: 'Knee', patient_id: 1 })
+    );
+    setup();
+    render(page());
+    await userEvent.click(screen.getByRole('button', { name: 'Import Files' }));
+
+    await userEvent.click(screen.getByText('edit-imported'));
+
+    expect(await screen.findByTestId('input-title')).toHaveValue('Knee');
+    expect(getImagingStudy).toHaveBeenCalledWith(7);
+    expect(screen.getByTestId('import-modal')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByText('submit'));
+    await waitFor(() =>
+      expect(updateItem).toHaveBeenCalledWith(
+        7,
+        expect.objectContaining({ title: 'Knee' })
+      )
+    );
+    await waitFor(() => expect(screen.queryByTestId('form')).toBeNull());
+    expect(screen.getByTestId('import-modal')).toBeInTheDocument();
+  });
+
+  it('does not open an imported study once the import window is closed', async () => {
+    const load = deferred();
+    getImagingStudy.mockReturnValue(load.promise);
+    setup();
+    render(page());
+    await userEvent.click(screen.getByRole('button', { name: 'Import Files' }));
+
+    await userEvent.click(screen.getByText('edit-imported'));
+    await userEvent.click(screen.getByText('close-import'));
+    load.resolve(makeStudy({ id: 7, patient_id: 1 }));
+
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(screen.queryByTestId('import-modal')).toBeNull();
+    expect(screen.queryByTestId('form')).toBeNull();
   });
 
   it('keeps the list and the import window on screen while the list reloads', async () => {

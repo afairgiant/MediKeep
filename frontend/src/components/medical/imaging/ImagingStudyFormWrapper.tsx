@@ -25,6 +25,7 @@ import SubmitButtonJs from '../../shared/SubmitButton';
 import TagsField from '../../shared/TagsField';
 import PractitionerSelectWithCreate from '../practitioners/PractitionerSelectWithCreate';
 import { useLinkPanelDescription } from '../../../hooks/useLinkPanelDescription';
+import { useNestedDialog } from '../../../hooks/useNestedDialog';
 import { getRememberedEditTab } from '../../../utils/editTabHandoff';
 import logger from '../../../services/logger';
 import {
@@ -85,6 +86,11 @@ const ImagingStudyFormWrapper = ({
     if (isOpen) setActiveTab(getRememberedEditTab('imagingStudies', 'details'));
   }, [isOpen, study?.id]);
 
+  // Opened over the import dialog or a record form, which Escape must leave open
+  useNestedDialog(isOpen && study !== null, () => {
+    if (!isSubmitting) onClose();
+  });
+
   if (!isOpen || !study) return null;
 
   const handleSubmit = async (event: FormEvent) => {
@@ -111,7 +117,8 @@ const ImagingStudyFormWrapper = ({
       title={t('form.title', 'Edit Imaging Study')}
       size="xl"
       centered
-      zIndex={2000}
+      // Above the import dialog and the record forms, which can open it
+      zIndex={2001}
       closeOnClickOutside={!isSubmitting}
       closeOnEscape={!isSubmitting}
       styles={{ body: { position: 'relative' } }}

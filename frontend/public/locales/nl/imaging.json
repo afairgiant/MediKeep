@@ -97,7 +97,8 @@
     "nameHint": "Laat leeg om de naam uit de geïmporteerde bestanden te gebruiken.",
     "notesPlaceholder": "Uw notities over dit onderzoek",
     "reportPlaceholder": "Plak hier het radiologieverslag",
-    "selectPractitioner": "Selecteer een zorgverlener"
+    "selectPractitioner": "Selecteer een zorgverlener",
+    "loadFailed": "Het onderzoek kon niet worden geopend. Probeer het zo opnieuw."
   },
   "modalities": {
     "CT": "CT",

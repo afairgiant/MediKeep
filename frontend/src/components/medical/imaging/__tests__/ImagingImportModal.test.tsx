@@ -5,7 +5,7 @@ import { MantineProvider } from '@mantine/core';
 import '@testing-library/jest-dom';
 import ImagingImportModal from '../ImagingImportModal';
 import { IMAGING_MAX_UPLOAD_BYTES } from '../../../../constants/imagingConstants';
-import { makeStudy } from './fixtures';
+import { makeStudy, studyResult } from './fixtures';
 import type {
   ImagingImportJob,
   ImagingImportSummary,
@@ -74,16 +74,19 @@ interface ModalProps {
   patientId: number | undefined;
   patientName: string;
   studies: ImagingStudy[];
+  loadingStudyId: number | null;
 }
 
 const renderModal = () => {
   const onImported = vi.fn();
   const onClose = vi.fn();
+  const onEditStudy = vi.fn();
   let props: ModalProps = {
     isOpen: true,
     patientId: 1,
     patientName: 'Ada Byron',
     studies: [makeStudy({ id: 4 })],
+    loadingStudyId: null,
   };
   const modal = () => (
     <MantineProvider>
@@ -91,6 +94,7 @@ const renderModal = () => {
         {...props}
         onClose={onClose}
         onImported={onImported}
+        onEditStudy={onEditStudy}
       />
     </MantineProvider>
   );
@@ -109,7 +113,7 @@ const renderModal = () => {
     await close();
     update({ isOpen: true });
   };
-  return { onImported, onClose, update, close, reopen };
+  return { onImported, onClose, onEditStudy, update, close, reopen };
 };
 
 const mismatched = (overrides = {}) =>
@@ -434,6 +438,81 @@ describe('ImagingImportModal', () => {
     await screen.findByText('Import complete');
 
     expect(showNotification).not.toHaveBeenCalled();
+  });
+
+  it('opens the edit dialog for the one study an import created', async () => {
+    importImagingFile.mockResolvedValue(completed());
+    const { onEditStudy } = renderModal();
+
+    await chooseFile();
+    await screen.findByText('Import complete');
+
+    expect(onEditStudy).toHaveBeenCalledTimes(1);
+    expect(onEditStudy).toHaveBeenCalledWith(4);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(onEditStudy).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers an Edit button per study instead when an import created several', async () => {
+    importImagingFile.mockResolvedValue(
+      completed({ studies: [studyResult(4), studyResult(5)] })
+    );
+    const { onEditStudy } = renderModal();
+
+    await chooseFile();
+    await screen.findByText('Import complete');
+
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2);
+    expect(onEditStudy).not.toHaveBeenCalled();
+  });
+
+  it('opens nothing for images added to a study the patient already had', async () => {
+    importImagingFile.mockResolvedValue(
+      completed({ studies: [studyResult(4, { created: false })] })
+    );
+    const { onEditStudy } = renderModal();
+
+    await chooseFile();
+    await screen.findByText('Import complete');
+
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(onEditStudy).not.toHaveBeenCalled();
+  });
+
+  it('leaves a study that may belong to someone else to the move choice first', async () => {
+    importImagingFile.mockResolvedValue(mismatched());
+    const { onEditStudy } = renderModal();
+
+    await chooseFile();
+    await screen.findByRole('button', { name: 'Move' });
+
+    expect(onEditStudy).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  });
+
+  it('opens nothing for an import that finished while the window was closed', async () => {
+    const finish = holdImport();
+    const { close, update, onEditStudy } = renderModal();
+
+    await chooseFile();
+    await close();
+    finish(completed());
+    await waitFor(() => expect(showNotification).toHaveBeenCalled());
+    update({ isOpen: true });
+
+    expect(await screen.findByText('Import complete')).toBeInTheDocument();
+    expect(onEditStudy).not.toHaveBeenCalled();
+  });
+
+  it('shows the new name of a study renamed from the summary', async () => {
+    importImagingFile.mockResolvedValue(completed());
+    const { update } = renderModal();
+    await chooseFile();
+    await screen.findByText('CT Chest with contrast');
+
+    update({ studies: [makeStudy({ id: 4, title: 'Knee before surgery' })] });
+
+    expect(await screen.findByText('Knee before surgery')).toBeInTheDocument();
   });
 
   it('shows a failed import and lets the user try again', async () => {

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ComponentType, FormEvent, ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Container, Paper, Stack } from '@mantine/core';
@@ -29,6 +29,7 @@ import {
   ImagingStudyFormWrapper,
   ImagingStudyViewModal,
 } from '../../components/medical/imaging';
+import { useImagingStudyEditor } from '../../components/medical/imaging/useImagingStudyEditor';
 import {
   getModalityFilterOptions,
   getModalityLabels,
@@ -36,7 +37,6 @@ import {
 } from '../../constants/imagingConstants';
 import type {
   ImagingStudy,
-  ImagingStudyFormData,
   LinkOption,
   Practitioner,
 } from '../../types/imaging';
@@ -90,20 +90,7 @@ const ResponsiveTable = ResponsiveTableJs as ComponentType<
   Record<string, unknown>
 >;
 
-const EMPTY_FORM_DATA: ImagingStudyFormData = {
-  title: '',
-  notes: '',
-  report_text: '',
-  practitioner_id: '',
-  tags: [],
-};
-
 const NO_PRACTITIONERS: Practitioner[] = [];
-
-const toId = (value: string): number | null => (value ? Number(value) : null);
-const toText = (value: string): string | null => (value.trim() ? value : null);
-const toFormId = (value: number | null): string =>
-  value === null ? '' : String(value);
 
 const ImagingStudies = () => {
   const responsive = useResponsive();
@@ -234,19 +221,27 @@ const ImagingStudies = () => {
     loading: listLoading,
   }) as ViewModalNavigation;
 
-  const [editingStudy, setEditingStudy] = useState<ImagingStudy | null>(null);
   const [showImport, setShowImport] = useState(false);
-  const [formData, setFormData] =
-    useState<ImagingStudyFormData>(EMPTY_FORM_DATA);
-  const editingRef = useRef<ImagingStudy | null>(null);
+  const clearFormError = useCallback(() => setFormError(null), [setFormError]);
+  const {
+    editingStudy,
+    formData,
+    loadingId: loadingStudyId,
+    open: handleEditStudy,
+    openById: handleEditStudyById,
+    close: handleCloseForm,
+    handleFieldChange,
+    handleSubmit,
+  } = useImagingStudyEditor({ save: updateItem, clearError: clearFormError });
 
   useEffect(() => {
-    editingRef.current = editingStudy;
-  }, [editingStudy]);
+    handleCloseForm();
+  }, [currentPatient?.id, handleCloseForm]);
 
+  // A study still loading for the editor must not open once the import is closed
   useEffect(() => {
-    setEditingStudy(null);
-  }, [currentPatient?.id]);
+    if (!showImport) handleCloseForm();
+  }, [showImport, handleCloseForm]);
 
   const practitionerOptions = useMemo<LinkOption[]>(
     () =>
@@ -256,52 +251,6 @@ const ImagingStudies = () => {
       })),
     [practitioners]
   );
-
-  const handleEditStudy = (study: ImagingStudy) => {
-    setEditingStudy(study);
-    setFormData({
-      title: study.title ?? '',
-      notes: study.notes ?? '',
-      report_text: study.report_text ?? '',
-      practitioner_id: toFormId(study.practitioner_id),
-      tags: study.tags ?? [],
-    });
-    setFormError(null);
-  };
-
-  const handleCloseForm = () => setEditingStudy(null);
-
-  const handleFieldChange = useCallback(
-    <K extends keyof ImagingStudyFormData>(
-      name: K,
-      value: ImagingStudyFormData[K]
-    ) => setFormData(prev => ({ ...prev, [name]: value })),
-    []
-  );
-
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!editingStudy) return;
-    const submitted = editingStudy;
-
-    // Cleared fields are sent as null; the API leaves out-of-payload fields unchanged
-    const success = await updateItem(submitted.id, {
-      title: toText(formData.title),
-      notes: toText(formData.notes),
-      report_text: toText(formData.report_text),
-      practitioner_id: toId(formData.practitioner_id),
-      tags: formData.tags,
-    });
-
-    // The form may have been closed and another study opened while this saved
-    if (editingRef.current !== submitted) {
-      if (!success) setFormError(null);
-      return;
-    }
-    if (success) {
-      setEditingStudy(null);
-    }
-  };
 
   const { filters, updateFilter } = dataManagement;
   useEffect(() => {
@@ -489,6 +438,8 @@ const ImagingStudies = () => {
         patientName={patientName}
         studies={studies}
         onImported={refreshData}
+        onEditStudy={handleEditStudyById}
+        loadingStudyId={loadingStudyId}
       />
 
       <ImagingStudyFormWrapper

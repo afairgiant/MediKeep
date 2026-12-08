@@ -23,8 +23,10 @@ import {
 } from '../../../constants/imagingConstants';
 import ImagingImportProgress from './ImagingImportProgress';
 import ImagingImportSummary from './ImagingImportSummary';
+import EditStudyButton from './EditStudyButton';
 import { importErrorMessage } from './importErrorMessage';
 import { useImagingImport } from './useImagingImport';
+import { useEditAfterImport } from './useImagingStudyEditor';
 import type { ImagingStudy } from '../../../types/imaging';
 
 interface ImagingImportModalProps {
@@ -34,6 +36,10 @@ interface ImagingImportModalProps {
   patientName: string;
   studies: ImagingStudy[];
   onImported: () => void;
+  /** Opens a study's edit dialog, which shows above this one. */
+  onEditStudy: (_studyId: number) => void;
+  /** The study whose edit dialog is loading, if any. */
+  loadingStudyId: number | null;
 }
 
 type Notify = (_key: string, _options: { title: string }) => void;
@@ -59,6 +65,8 @@ const ImagingImportModal = ({
   patientName,
   studies,
   onImported,
+  onEditStudy,
+  loadingStudyId,
 }: ImagingImportModalProps) => {
   const { t } = useTranslation(['imaging', 'shared']);
   const {
@@ -82,6 +90,8 @@ const ImagingImportModal = ({
   useEffect(() => {
     isOpenRef.current = isOpen;
   }, [isOpen]);
+
+  useEditAfterImport(job?.job_id, summary, isOpen, onEditStudy);
 
   // Kept once seen: a study leaves the page's list when it is moved
   useEffect(() => {
@@ -137,7 +147,9 @@ const ImagingImportModal = ({
   };
 
   const studyTitle = (studyId: number) => {
-    const source = titleSources[studyId];
+    // The page's copy carries renames made from this dialog
+    const source =
+      studies.find(item => item.id === studyId) ?? titleSources[studyId];
     return source ? getStudyTitle(source, t) : t('untitled', 'Untitled study');
   };
 
@@ -247,6 +259,17 @@ const ImagingImportModal = ({
               patientName={patient?.name ?? patientName}
               studyTitle={studyTitle}
               onMoved={onImported}
+              studyAction={result =>
+                result.created && (
+                  <Group>
+                    <EditStudyButton
+                      studyId={result.study_id}
+                      onEdit={onEditStudy}
+                      loading={loadingStudyId === result.study_id}
+                    />
+                  </Group>
+                )
+              }
             />
 
             <Group justify="flex-end">

@@ -12,17 +12,29 @@ import {
 import { useTranslation } from 'react-i18next';
 import { apiService } from '../../../services/api';
 import logger from '../../../services/logger';
-import { useCurrentPatient } from '../../../hooks/useGlobalData';
+import {
+  useCurrentPatient,
+  usePractitioners,
+} from '../../../hooks/useGlobalData';
+import { getUserFriendlyError } from '../../../constants/errorMessages';
+import { notifySuccess } from '../../../utils/notifyTranslated';
 import {
   IMAGING_LINKED_RECORD_TYPES,
   getStudyTitle,
 } from '../../../constants/imagingConstants';
 import ImagingImportProgress from './ImagingImportProgress';
 import ImagingImportSummary from './ImagingImportSummary';
+import ImagingStudyFormWrapper from './ImagingStudyFormWrapper';
+import EditStudyButton from './EditStudyButton';
 import OpenViewerButton from './OpenViewerButton';
 import { importErrorMessage } from './importErrorMessage';
 import { useImagingImport } from './useImagingImport';
-import type { ImagingStudy } from '../../../types/imaging';
+import {
+  useEditAfterImport,
+  useImagingStudyEditor,
+  type ImagingStudyUpdate,
+} from './useImagingStudyEditor';
+import type { ImagingStudy, Practitioner } from '../../../types/imaging';
 
 export interface ConvertibleFile {
   id: number;
@@ -43,8 +55,14 @@ type Removal = 'none' | 'removing' | 'removed' | 'failed' | 'kept';
 
 const api = apiService as unknown as {
   getImagingStudy: (_studyId: number) => Promise<ImagingStudy>;
+  updateImagingStudy: (
+    _studyId: number,
+    _update: ImagingStudyUpdate
+  ) => Promise<ImagingStudy>;
   deleteEntityFile: (_fileId: number) => Promise<unknown>;
 };
+
+const NO_PRACTITIONERS: Practitioner[] = [];
 
 const currentPatientHook = useCurrentPatient as unknown as (
   _autoFetch: boolean
@@ -69,6 +87,7 @@ const ConvertToImagingModal = ({
   // The file being converted stays named after the dialog's file prop is cleared
   const [converting, setConverting] = useState<ConvertibleFile | null>(null);
   const removalStartedRef = useRef<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const summary = phase === 'completed' ? job?.summary : null;
   const shown = converting ?? file;
@@ -84,10 +103,12 @@ const ConvertToImagingModal = ({
       summary.studies.map(result => api.getImagingStudy(result.study_id))
     )
       .then(loaded => {
+        // A study saved from the editor meanwhile is newer than this load
         if (active) {
-          setStudies(
-            Object.fromEntries(loaded.map(study => [study.id, study]))
-          );
+          setStudies(prev => ({
+            ...Object.fromEntries(loaded.map(study => [study.id, study])),
+            ...prev,
+          }));
         }
       })
       .catch(() => {
@@ -129,14 +150,67 @@ const ConvertToImagingModal = ({
       });
   }, [summary, job, converting, removeAttachment, onFilesChanged]);
 
+  const clearFormError = useCallback(() => setFormError(null), []);
+
+  const saveStudy = useCallback(
+    async (studyId: number, update: ImagingStudyUpdate) => {
+      setFormError(null);
+      try {
+        const saved = await api.updateImagingStudy(studyId, update);
+        setStudies(prev => ({ ...prev, [saved.id]: saved }));
+        notifySuccess('common:messages.entityUpdated', {
+          interpolation: { entity: t('entityName', 'imaging study') },
+        });
+        return true;
+      } catch (saveError) {
+        logger.error('imaging_study_update_error', {
+          message: 'Failed to update an imported study',
+          status: (saveError as { status?: number })?.status,
+          component: 'ConvertToImagingModal',
+        });
+        setFormError(
+          getUserFriendlyError(
+            (saveError as Error)?.message || 'Failed to update imaging_study',
+            'save'
+          )
+        );
+        return false;
+      }
+    },
+    [t]
+  );
+
+  const {
+    editingStudy,
+    formData,
+    loadingId,
+    openById,
+    close: closeEditor,
+    handleFieldChange,
+    handleSubmit,
+  } = useImagingStudyEditor({ save: saveStudy, clearError: clearFormError });
+  const editing = editingStudy !== null;
+  // Loaded only once a study is edited: this dialog is mounted in every record form
+  const { practitioners } = usePractitioners(editing) as {
+    practitioners: Practitioner[] | null;
+  };
+
+  useEditAfterImport(job?.job_id, summary, file !== null, openById);
+
+  // A study still loading for the editor must not open once the dialog is closed
+  useEffect(() => {
+    if (file === null) closeEditor();
+  }, [file, closeEditor]);
+
   const reset = useCallback(() => {
     cancel();
+    closeEditor();
     removalStartedRef.current = null;
     setConverting(null);
     setRemoveAttachment(false);
     setRemoval('none');
     setStudies({});
-  }, [cancel]);
+  }, [cancel, closeEditor]);
 
   // An import still running for another attachment is left to finish unseen
   useEffect(() => {
@@ -145,6 +219,8 @@ const ConvertToImagingModal = ({
 
   // A finished conversion starts over next time; one still running keeps going
   const handleClosed = () => {
+    // Hidden while its study is edited, then shown again
+    if (file !== null) return;
     if (phase === 'completed' || phase === 'failed') reset();
   };
 
@@ -163,127 +239,151 @@ const ConvertToImagingModal = ({
   };
 
   return (
-    <Modal
-      opened={file !== null}
-      onClose={onClose}
-      onExitTransitionEnd={handleClosed}
-      title={t('convert.title', 'Make an Imaging Study')}
-      size="lg"
-      centered
-      zIndex={3001}
-      closeOnClickOutside={phase === 'idle'}
-    >
-      <Stack gap="md">
-        {phase === 'idle' && (
-          <>
-            <Text size="sm">
-              {linksToRecord
-                ? t(
-                    'convert.introLinked',
-                    'The images in {{name}} will be added to Imaging Studies and linked to this record.',
-                    { name: shown?.file_name }
-                  )
-                : t(
-                    'convert.intro',
-                    'The images in {{name}} will be added to Imaging Studies.',
-                    { name: shown?.file_name }
+    <>
+      <Modal
+        // Hidden rather than stacked: its z-index would cover the edit form's own dialogs
+        opened={file !== null && !editing}
+        // A summary hidden for the editor keeps what was done in it, such as a move
+        keepMounted={Boolean(summary)}
+        onClose={onClose}
+        onExitTransitionEnd={handleClosed}
+        title={t('convert.title', 'Make an Imaging Study')}
+        size="lg"
+        centered
+        zIndex={3001}
+        closeOnClickOutside={phase === 'idle'}
+      >
+        <Stack gap="md">
+          {phase === 'idle' && (
+            <>
+              <Text size="sm">
+                {linksToRecord
+                  ? t(
+                      'convert.introLinked',
+                      'The images in {{name}} will be added to Imaging Studies and linked to this record.',
+                      { name: shown?.file_name }
+                    )
+                  : t(
+                      'convert.intro',
+                      'The images in {{name}} will be added to Imaging Studies.',
+                      { name: shown?.file_name }
+                    )}
+              </Text>
+              <Checkbox
+                label={t(
+                  'convert.removeAttachment',
+                  'Remove the attachment once its images are imported'
+                )}
+                checked={removeAttachment}
+                onChange={event =>
+                  setRemoveAttachment(event.currentTarget.checked)
+                }
+              />
+              <Group justify="flex-end">
+                <Button variant="default" onClick={onClose}>
+                  {t('shared:fields.cancel', 'Cancel')}
+                </Button>
+                <Button onClick={handleConvert}>
+                  {t('convert.start', 'Import Images')}
+                </Button>
+              </Group>
+            </>
+          )}
+
+          {phase === 'uploading' && (
+            <Stack gap="xs">
+              <Text size="sm">
+                {t('convert.fetching', 'Getting the file ready...')}
+              </Text>
+              <Progress
+                value={100}
+                aria-label={t('import.importProgress', 'Import progress')}
+                striped
+                animated
+              />
+            </Stack>
+          )}
+
+          {phase === 'processing' && <ImagingImportProgress job={job} />}
+
+          {phase === 'failed' && (
+            <>
+              <Alert color="red" variant="light">
+                {importErrorMessage(error, t)}
+              </Alert>
+              <Group justify="flex-end">
+                <Button onClick={onClose}>{t('import.close', 'Done')}</Button>
+              </Group>
+            </>
+          )}
+
+          {summary && (
+            <>
+              <ImagingImportSummary
+                summary={summary}
+                patientId={job?.patient_id ?? patient?.id}
+                patientName={patient?.name ?? patientName}
+                studyTitle={studyTitle}
+                onMoved={onFilesChanged}
+                studyAction={result => (
+                  <Group>
+                    <OpenViewerButton studyId={result.study_id} size="xs" />
+                    {result.created && (
+                      <EditStudyButton
+                        studyId={result.study_id}
+                        onEdit={openById}
+                        loading={loadingId === result.study_id}
+                      />
+                    )}
+                  </Group>
+                )}
+              />
+              {removal === 'removing' && (
+                <Text size="sm" c="dimmed">
+                  {t('convert.removing', 'Removing the attachment...')}
+                </Text>
+              )}
+              {removal === 'removed' && (
+                <Text size="sm" c="dimmed">
+                  {t('convert.removed', 'The attachment was removed.')}
+                </Text>
+              )}
+              {removal === 'kept' && (
+                <Alert color="yellow" variant="light">
+                  {t(
+                    'convert.keptFailed',
+                    "Some files in the attachment couldn't be imported, so it was kept."
                   )}
-            </Text>
-            <Checkbox
-              label={t(
-                'convert.removeAttachment',
-                'Remove the attachment once its images are imported'
+                </Alert>
               )}
-              checked={removeAttachment}
-              onChange={event =>
-                setRemoveAttachment(event.currentTarget.checked)
-              }
-            />
-            <Group justify="flex-end">
-              <Button variant="default" onClick={onClose}>
-                {t('shared:fields.cancel', 'Cancel')}
-              </Button>
-              <Button onClick={handleConvert}>
-                {t('convert.start', 'Import Images')}
-              </Button>
-            </Group>
-          </>
-        )}
-
-        {phase === 'uploading' && (
-          <Stack gap="xs">
-            <Text size="sm">
-              {t('convert.fetching', 'Getting the file ready...')}
-            </Text>
-            <Progress
-              value={100}
-              aria-label={t('import.importProgress', 'Import progress')}
-              striped
-              animated
-            />
-          </Stack>
-        )}
-
-        {phase === 'processing' && <ImagingImportProgress job={job} />}
-
-        {phase === 'failed' && (
-          <>
-            <Alert color="red" variant="light">
-              {importErrorMessage(error, t)}
-            </Alert>
-            <Group justify="flex-end">
-              <Button onClick={onClose}>{t('import.close', 'Done')}</Button>
-            </Group>
-          </>
-        )}
-
-        {summary && (
-          <>
-            <ImagingImportSummary
-              summary={summary}
-              patientId={job?.patient_id ?? patient?.id}
-              patientName={patient?.name ?? patientName}
-              studyTitle={studyTitle}
-              onMoved={onFilesChanged}
-              studyAction={studyId => (
-                <Group>
-                  <OpenViewerButton studyId={studyId} size="xs" />
-                </Group>
+              {removal === 'failed' && (
+                <Alert color="yellow" variant="light">
+                  {t(
+                    'convert.removeFailed',
+                    "The images were imported, but the attachment couldn't be removed. You can delete it from the record."
+                  )}
+                </Alert>
               )}
-            />
-            {removal === 'removing' && (
-              <Text size="sm" c="dimmed">
-                {t('convert.removing', 'Removing the attachment...')}
-              </Text>
-            )}
-            {removal === 'removed' && (
-              <Text size="sm" c="dimmed">
-                {t('convert.removed', 'The attachment was removed.')}
-              </Text>
-            )}
-            {removal === 'kept' && (
-              <Alert color="yellow" variant="light">
-                {t(
-                  'convert.keptFailed',
-                  "Some files in the attachment couldn't be imported, so it was kept."
-                )}
-              </Alert>
-            )}
-            {removal === 'failed' && (
-              <Alert color="yellow" variant="light">
-                {t(
-                  'convert.removeFailed',
-                  "The images were imported, but the attachment couldn't be removed. You can delete it from the record."
-                )}
-              </Alert>
-            )}
-            <Group justify="flex-end">
-              <Button onClick={onClose}>{t('import.close', 'Done')}</Button>
-            </Group>
-          </>
-        )}
-      </Stack>
-    </Modal>
+              <Group justify="flex-end">
+                <Button onClick={onClose}>{t('import.close', 'Done')}</Button>
+              </Group>
+            </>
+          )}
+        </Stack>
+      </Modal>
+
+      <ImagingStudyFormWrapper
+        isOpen={editing}
+        onClose={closeEditor}
+        study={editingStudy}
+        formData={formData}
+        onFieldChange={handleFieldChange}
+        onSubmit={handleSubmit}
+        practitioners={practitioners ?? NO_PRACTITIONERS}
+        patientId={editingStudy?.patient_id}
+        formError={formError}
+      />
+    </>
   );
 };
 

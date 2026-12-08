@@ -97,7 +97,8 @@
     "nameHint": "Lämna tomt för att använda namnet från de importerade filerna.",
     "notesPlaceholder": "Dina anteckningar om den här undersökningen",
     "reportPlaceholder": "Klistra in röntgenutlåtandet här",
-    "selectPractitioner": "Välj vårdpersonal"
+    "selectPractitioner": "Välj vårdpersonal",
+    "loadFailed": "Undersökningen kunde inte öppnas. Försök igen om en stund."
   },
   "modalities": {
     "CT": "DT",

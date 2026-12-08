@@ -2,7 +2,7 @@ import { beforeEach, vi, describe, it, expect } from 'vitest';
 import type { FormEvent } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MantineProvider } from '@mantine/core';
+import { MantineProvider, Modal } from '@mantine/core';
 import '@testing-library/jest-dom';
 import ImagingStudyFormWrapper from '../ImagingStudyFormWrapper';
 import { makeStudy } from './fixtures';
@@ -90,6 +90,32 @@ beforeEach(() => {
 });
 
 describe('ImagingStudyFormWrapper', () => {
+  it('closes on Escape without closing the dialog it was opened from', async () => {
+    const onClose = vi.fn();
+    const onCloseParent = vi.fn();
+    render(
+      <MantineProvider>
+        <Modal opened onClose={onCloseParent} title="parent" zIndex={2000}>
+          <ImagingStudyFormWrapper
+            isOpen
+            study={makeStudy()}
+            formData={formData}
+            patientId={1}
+            onClose={onClose}
+            onFieldChange={vi.fn()}
+            onSubmit={vi.fn()}
+          />
+        </Modal>
+      </MantineProvider>
+    );
+    await userEvent.click(await screen.findByRole('textbox', { name: /Name/ }));
+
+    await userEvent.keyboard('{Escape}');
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onCloseParent).not.toHaveBeenCalled();
+  });
+
   it('renders nothing when closed', () => {
     renderForm({ isOpen: false });
 
