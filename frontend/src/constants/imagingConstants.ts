@@ -1,8 +1,11 @@
 /** Display helpers for imaging studies. */
 
-import type { ImagingStudy } from '../types/imaging';
+import type { ImagingStudy, Practitioner } from '../types/imaging';
 
 type TFunc = (_key: string, _fallback: string) => string;
+
+/** A stable empty list for a practitioner list not loaded yet. */
+export const NO_PRACTITIONERS: Practitioner[] = [];
 
 /** Matches the backend's ImagingStudyUpdate limits. */
 export const IMAGING_TITLE_MAX_LENGTH = 255;

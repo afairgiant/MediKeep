@@ -568,6 +568,20 @@ describe('ImagingStudies page', () => {
     );
     await waitFor(() => expect(screen.queryByTestId('form')).toBeNull());
     expect(screen.getByTestId('import-modal')).toBeInTheDocument();
+    expect(refreshData).not.toHaveBeenCalled();
+  });
+
+  it('reloads the list again when a save cancels a reload still running', async () => {
+    getImagingStudy.mockResolvedValue(makeStudy({ id: 7, patient_id: 1 }));
+    setup({ listLoading: true });
+    render(page());
+    await userEvent.click(screen.getByRole('button', { name: 'Import Files' }));
+    await userEvent.click(screen.getByText('edit-imported'));
+    await screen.findByTestId('form');
+
+    await userEvent.click(screen.getByText('submit'));
+
+    await waitFor(() => expect(refreshData).toHaveBeenCalledTimes(1));
   });
 
   it('does not open an imported study once the import window is closed', async () => {

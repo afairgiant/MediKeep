@@ -99,12 +99,16 @@ const finished = (
 
 const attachment = { id: 31, file_name: 'cd.zip' };
 
-const renderModal = (entityType = 'procedure') => {
+const renderModal = (
+  entityType = 'procedure',
+  { startClosed = false } = {}
+) => {
   const onFilesChanged = vi.fn();
   const onClose = vi.fn();
   const modal = (file: typeof attachment | null) => (
     <MemoryRouter>
       <MantineProvider>
+        {startClosed && <button type="button">Make an imaging study</button>}
         <ConvertToImagingModal
           file={file}
           entityType={entityType}
@@ -114,10 +118,11 @@ const renderModal = (entityType = 'procedure') => {
       </MantineProvider>
     </MemoryRouter>
   );
-  const { rerender } = render(modal(attachment));
+  const { rerender } = render(modal(startClosed ? null : attachment));
+  const openDialog = () => rerender(modal(attachment));
   // The record form clears the file when the dialog asks to close
   const closeDialog = () => rerender(modal(null));
-  return { onFilesChanged, onClose, closeDialog };
+  return { onFilesChanged, onClose, openDialog, closeDialog };
 };
 
 const EDIT_TITLE = 'Edit Imaging Study';
@@ -447,6 +452,46 @@ describe('ConvertToImagingModal', () => {
     );
     expect(screen.queryByText(EDIT_TITLE)).toBeNull();
     expect(screen.getByText('Import complete')).toBeInTheDocument();
+  });
+
+  it('leaves focus in the edit dialog that opens over the conversion', async () => {
+    importImagingAttachment.mockResolvedValue(finished());
+    const { openDialog } = renderModal('procedure', { startClosed: true });
+    screen.getByRole('button', { name: 'Make an imaging study' }).focus();
+    openDialog();
+    await screen.findByRole('button', { name: 'Import Images' });
+
+    await convert();
+    const editDialog = await screen.findByRole('dialog', { name: EDIT_TITLE });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Make an Imaging Study' })
+      ).toBeNull()
+    );
+    // Mantine returns focus on a 10ms timer
+    await new Promise(resolve => setTimeout(resolve, 20));
+
+    expect(editDialog).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('keeps nothing of a conversion that finishes after its dialog closed', async () => {
+    const job = deferred();
+    importImagingAttachment.mockReturnValue(job.promise);
+    const { closeDialog } = renderModal();
+
+    await convert();
+    closeDialog();
+    await waitFor(() =>
+      expect(screen.queryByText('Getting the file ready...')).toBeNull()
+    );
+    job.resolve(
+      finished({ studies: [studyResult(4, { patient_mismatch: true })] })
+    );
+
+    // Lets the late result land before checking it left nothing behind
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(screen.queryByText('Import complete')).toBeNull();
+    expect(getAccessiblePatients).not.toHaveBeenCalled();
   });
 
   it('closes only the edit dialog on Escape, leaving the conversion open', async () => {

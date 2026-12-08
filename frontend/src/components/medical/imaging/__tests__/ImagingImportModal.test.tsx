@@ -515,6 +515,19 @@ describe('ImagingImportModal', () => {
     expect(await screen.findByText('Knee before surgery')).toBeInTheDocument();
   });
 
+  it('keeps the new name of a renamed study once it leaves the list', async () => {
+    importImagingFile.mockResolvedValue(completed());
+    const { update } = renderModal();
+    await chooseFile();
+    await screen.findByText('CT Chest with contrast');
+
+    update({ studies: [makeStudy({ id: 4, title: 'Knee before surgery' })] });
+    await screen.findByText('Knee before surgery');
+    update({ studies: [] });
+
+    expect(screen.getByText('Knee before surgery')).toBeInTheDocument();
+  });
+
   it('shows a failed import and lets the user try again', async () => {
     importImagingFile.mockRejectedValue(
       new Error('Upload a .dcm file or a .zip archive')

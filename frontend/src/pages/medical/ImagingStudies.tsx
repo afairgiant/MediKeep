@@ -29,11 +29,15 @@ import {
   ImagingStudyFormWrapper,
   ImagingStudyViewModal,
 } from '../../components/medical/imaging';
-import { useImagingStudyEditor } from '../../components/medical/imaging/useImagingStudyEditor';
+import {
+  useImagingStudyEditor,
+  type ImagingStudyUpdate,
+} from '../../components/medical/imaging/useImagingStudyEditor';
 import {
   getModalityFilterOptions,
   getModalityLabels,
   getStudyTitle,
+  NO_PRACTITIONERS,
 } from '../../constants/imagingConstants';
 import type {
   ImagingStudy,
@@ -89,8 +93,6 @@ const AnimatedCardGrid = AnimatedCardGridJs as unknown as ComponentType<{
 const ResponsiveTable = ResponsiveTableJs as ComponentType<
   Record<string, unknown>
 >;
-
-const NO_PRACTITIONERS: Practitioner[] = [];
 
 const ImagingStudies = () => {
   const responsive = useResponsive();
@@ -223,6 +225,16 @@ const ImagingStudies = () => {
 
   const [showImport, setShowImport] = useState(false);
   const clearFormError = useCallback(() => setFormError(null), [setFormError]);
+  const saveStudy = useCallback(
+    async (studyId: number, update: ImagingStudyUpdate) => {
+      const reloading = listLoading;
+      const saved = await updateItem(studyId, update);
+      // A successful save cancels a list reload still running, such as an import's
+      if (saved && reloading) refreshData();
+      return saved;
+    },
+    [updateItem, listLoading, refreshData]
+  );
   const {
     editingStudy,
     formData,
@@ -232,7 +244,7 @@ const ImagingStudies = () => {
     close: handleCloseForm,
     handleFieldChange,
     handleSubmit,
-  } = useImagingStudyEditor({ save: updateItem, clearError: clearFormError });
+  } = useImagingStudyEditor({ save: saveStudy, clearError: clearFormError });
 
   useEffect(() => {
     handleCloseForm();

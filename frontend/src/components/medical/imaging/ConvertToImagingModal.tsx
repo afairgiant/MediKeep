@@ -20,6 +20,7 @@ import { getUserFriendlyError } from '../../../constants/errorMessages';
 import { notifySuccess } from '../../../utils/notifyTranslated';
 import {
   IMAGING_LINKED_RECORD_TYPES,
+  NO_PRACTITIONERS,
   getStudyTitle,
 } from '../../../constants/imagingConstants';
 import ImagingImportProgress from './ImagingImportProgress';
@@ -61,8 +62,6 @@ const api = apiService as unknown as {
   ) => Promise<ImagingStudy>;
   deleteEntityFile: (_fileId: number) => Promise<unknown>;
 };
-
-const NO_PRACTITIONERS: Practitioner[] = [];
 
 const currentPatientHook = useCurrentPatient as unknown as (
   _autoFetch: boolean
@@ -244,7 +243,9 @@ const ConvertToImagingModal = ({
         // Hidden rather than stacked: its z-index would cover the edit form's own dialogs
         opened={file !== null && !editing}
         // A summary hidden for the editor keeps what was done in it, such as a move
-        keepMounted={Boolean(summary)}
+        keepMounted={Boolean(summary) && file !== null}
+        // Focus stays in the edit form that replaces it
+        returnFocus={!editing}
         onClose={onClose}
         onExitTransitionEnd={handleClosed}
         title={t('convert.title', 'Make an Imaging Study')}

@@ -93,7 +93,7 @@ const ImagingImportModal = ({
 
   useEditAfterImport(job?.job_id, summary, isOpen, onEditStudy);
 
-  // Kept once seen: a study leaves the page's list when it is moved
+  // The last copy seen is kept: a study leaves the page's list when it is moved
   useEffect(() => {
     if (!summary) return;
     setTitleSources(prev => {
@@ -101,12 +101,8 @@ const ImagingImportModal = ({
       let changed = false;
       summary.studies.forEach(({ study_id: id }) => {
         const study = studies.find(item => item.id === id);
-        if (study && !(id in next)) {
-          next[id] = {
-            title: study.title,
-            study_description: study.study_description,
-            modalities: study.modalities,
-          };
+        if (study && next[id] !== study) {
+          next[id] = study;
           changed = true;
         }
       });
@@ -147,7 +143,7 @@ const ImagingImportModal = ({
   };
 
   const studyTitle = (studyId: number) => {
-    // The page's copy carries renames made from this dialog
+    // The page's copy is the newest; the kept one covers a moved study
     const source =
       studies.find(item => item.id === studyId) ?? titleSources[studyId];
     return source ? getStudyTitle(source, t) : t('untitled', 'Untitled study');
