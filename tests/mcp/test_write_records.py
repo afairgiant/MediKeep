@@ -19,6 +19,7 @@ from app.mcp.ids import decode_id, encode_id
 from app.mcp.registry import REGISTRY
 from app.models.activity_log import ActionType
 from app.models.clinical import (
+    Symptom,
     Allergy,
     BloodDonation,
     Condition,
@@ -46,6 +47,7 @@ WRITE_THESE = {
     "injuries": "write",
     "insurance": "write",
     "medical_equipment": "write",
+    "symptoms": "write",
 }
 PRACTITIONER_NOT_FOUND = (
     "Referenced practitioner record could not be found or does not exist."
@@ -285,6 +287,38 @@ CASES = [
         never_null=("injury_name", "body_part", "status"),
         clearable=("laterality", "date_of_injury", "severity", "notes", "tags"),
         emptied={"tags": []},
+    ),
+    Case(
+        kind="symptoms",
+        model=Symptom,
+        record={"symptom_name": "Migraine", "first_occurrence_date": "2024-01-05"},
+        full={
+            "symptom_name": " Back pain ",
+            "category": " Musculoskeletal ",
+            "status": "resolved",
+            "is_chronic": True,
+            "first_occurrence_date": "2023-02-03",
+            "resolved_date": "2024-02-03",
+            "typical_triggers": [" Heavy Lifting ", "Heavy Lifting", "Cold"],
+            "general_notes": "Lower back",
+            "tags": ["Home"],
+        },
+        stored={
+            "symptom_name": "Back pain",
+            "category": "Musculoskeletal",
+            "status": "resolved",
+            "is_chronic": True,
+            "first_occurrence_date": date(2023, 2, 3),
+            "last_occurrence_date": None,
+            "resolved_date": date(2024, 2, 3),
+            "typical_triggers": ["Heavy Lifting", "Cold"],
+            "general_notes": "Lower back",
+            "tags": ["home"],
+        },
+        change={"general_notes": "Better with rest"},
+        never_null=("symptom_name", "first_occurrence_date", "status", "is_chronic"),
+        clearable=("category", "resolved_date", "typical_triggers", "tags"),
+        emptied={"typical_triggers": [], "tags": []},
     ),
     Case(
         kind="insurance",
@@ -584,7 +618,9 @@ class TestEveryKind:
         case = BY_KIND[kind]
         record = _new(world, writer, kind, **case.full)
         row = _row(db_session, writer[0], kind, record["id"])
-        row.notes = "Elsewhere"
+        columns = case.model.__table__.columns
+        # A symptom calls its notes "general_notes"
+        setattr(row, "notes" if "notes" in columns else "general_notes", "Elsewhere")
         db_session.commit()
         before = _snapshot(_row(db_session, writer[0], kind, record["id"]))
 
@@ -685,6 +721,10 @@ def _make_row(case, patient_id):
             "effective_date": date(2020, 1, 1),
         },
         "injuries": {"injury_name": "Old sprain", "body_part": "Knee"},
+        "symptoms": {
+            "symptom_name": "Old ache",
+            "first_occurrence_date": date(2020, 1, 1),
+        },
         "emergency_contacts": {
             "name": "Old Friend",
             "relationship": "friend",

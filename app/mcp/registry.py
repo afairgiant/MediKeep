@@ -347,6 +347,7 @@ REGISTRY: dict[str, Category] = {
             children=(
                 Child(
                     key="occurrences",
+                    kind="symptom_occurrences",
                     model=SymptomOccurrence,
                     foreign_key="symptom_id",
                     fields=(

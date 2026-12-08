@@ -35,6 +35,16 @@ MINIMAL = {
     },
     "conditions": {"patient_id": 1, "diagnosis": "Hypertension", "status": "active"},
     "injuries": {"patient_id": 1, "injury_name": "Sprain", "body_part": "Ankle"},
+    "symptoms": {
+        "patient_id": 1,
+        "symptom_name": "Ache",
+        "first_occurrence_date": "2025-01-01",
+    },
+    "symptom_occurrences": {
+        "symptom_id": 1,
+        "occurrence_date": "2025-01-01",
+        "severity": "mild",
+    },
     "insurance": {
         "patient_id": 1,
         "insurance_type": "medical",

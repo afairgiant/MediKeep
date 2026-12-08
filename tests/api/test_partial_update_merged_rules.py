@@ -331,7 +331,9 @@ def test_symptom_occurrence_update_is_checked_against_stored_row(
     )
 
     assert rejected.status_code == 422, rejected.text
-    assert rejected.json()["detail"] == ["Resolved date must be after occurrence date"]
+    assert rejected.json()["detail"] == [
+        "Resolved date cannot be before occurrence date"
+    ]
     assert saved.status_code == 200, saved.text
     db_session.expire_all()
     stored = db_session.get(SymptomOccurrence, occurrence["id"])

@@ -36,6 +36,7 @@ PREFIXES = {
     "procedures": "prc",
     "injuries": "inj",
     "symptoms": "sym",
+    "symptom_occurrences": "occ",
     "vitals": "vit",
     "visits": "visit",
     "treatments": "trt",

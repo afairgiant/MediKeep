@@ -32,6 +32,8 @@ from app.crud.lab_test_component import lab_test_component as component_crud
 from app.crud.medical_equipment import medical_equipment as equipment_crud
 from app.crud.medication import medication as medication_crud
 from app.crud.procedure import procedure as procedure_crud
+from app.crud.symptom import symptom_occurrence as occurrence_crud
+from app.crud.symptom import symptom_parent as symptom_crud
 from app.crud.vitals import vitals as vitals_crud
 from app.mcp.registry import (
     CONDITION_REF,
@@ -44,6 +46,7 @@ from app.mcp.registry import (
 from app.mcp.result import ToolError
 from app.mcp.scopes import WRITABLE_CATEGORIES
 from app.models.activity_log import EntityType
+from app.models.clinical import SymptomOccurrence
 from app.models.enums import (
     get_all_allergy_statuses,
     get_all_condition_statuses,
@@ -77,6 +80,15 @@ from app.schemas.immunization import (
     ImmunizationUpdate,
 )
 from app.schemas.injury import InjuryCreate, InjuryUpdate
+from app.schemas.symptom import (
+    VALID_IMPACT_LEVELS,
+    VALID_SYMPTOM_SEVERITIES,
+    VALID_SYMPTOM_STATUSES,
+    SymptomCreate,
+    SymptomOccurrenceCreate,
+    SymptomOccurrenceUpdate,
+    SymptomUpdate,
+)
 from app.schemas.insurance import (
     HOLDER_RELATIONSHIPS,
     InsuranceCreate,
@@ -112,7 +124,8 @@ _TODAY = "today in the person's own time zone"
 class Field:  # pylint: disable=too-many-instance-attributes
     """A value an agent sets.
 
-    kind is integer, number, text, choice, boolean, tags, date (a calendar day), time
+    kind is integer, number, text, choice, boolean, tags, list (of short text), date (a
+    calendar day), time
     (a wall-clock time without a zone), datetime (an instant, with a zone) or object
     (a group of keys stored together). A key of a group may also be a phone or a url;
     no schema checks a key, so app.mcp.writes applies all of its rules.
@@ -1419,6 +1432,198 @@ WRITABLES: dict[str, Writable] = {
                 "are required. Returns the new record."
             ),
             update_description=f"Change fields of an injury. {_CHANGES_ONLY} {_AS_READ}",
+        ),
+        Writable(
+            kind="symptoms",
+            crud=symptom_crud,
+            create_schema=SymptomCreate,
+            update_schema=SymptomUpdate,
+            fields=(
+                Field(
+                    "symptom_name",
+                    "text",
+                    "The symptom, such as Migraine or Back pain.",
+                    max_length=200,
+                ),
+                Field(
+                    "category",
+                    "text",
+                    "A grouping of your choosing, such as Neurological.",
+                    max_length=100,
+                ),
+                Field(
+                    "status",
+                    "choice",
+                    "Where it stands; a new symptom is active unless this is set. It "
+                    "cannot be cleared. Setting resolved does not fill in "
+                    "resolved_date, so send that too.",
+                    choices=tuple(VALID_SYMPTOM_STATUSES),
+                    non_nullable=True,
+                ),
+                Field(
+                    "is_chronic",
+                    "boolean",
+                    "Whether it is long-term; false unless set.",
+                    non_nullable=True,
+                ),
+                Field(
+                    "first_occurrence_date",
+                    "date",
+                    f"The day it first happened, as YYYY-MM-DD; not after {_TODAY}, "
+                    "nor after any episode already logged. Logging an earlier episode "
+                    "moves it back.",
+                ),
+                Field(
+                    "resolved_date",
+                    "date",
+                    f"The day it stopped for good, as YYYY-MM-DD; not after {_TODAY} "
+                    "nor before the first occurrence.",
+                ),
+                Field(
+                    "typical_triggers",
+                    "list",
+                    "What usually brings it on, one short entry each.",
+                    maximum=20,
+                    max_length=100,
+                ),
+                Field("general_notes", "text", "Notes; Markdown.", max_length=2000),
+                Field(
+                    "tags",
+                    "tags",
+                    "Short labels for finding the record later.",
+                    maximum=15,
+                    max_length=50,
+                ),
+            ),
+            required=("symptom_name", "first_occurrence_date"),
+            create_title="Record symptom",
+            update_title="Update symptom",
+            create_description=(
+                "Record a symptom a patient has, such as Migraine; each time it "
+                "happens is an episode, added with create_symptom_occurrences. The "
+                "name and the day it first happened are required. The last occurrence "
+                "date comes from the episodes. Returns the new record."
+            ),
+            update_description=(
+                f"Change fields of a symptom. {_CHANGES_ONLY} The last occurrence "
+                "date comes from the episodes and cannot be set. Logging an episode, or "
+                "moving one to another day, can change the symptom, so read it again "
+                "first. "
+                f"{_AS_READ}"
+            ),
+        ),
+        Writable(
+            kind="symptom_occurrences",
+            crud=occurrence_crud,
+            create_schema=SymptomOccurrenceCreate,
+            update_schema=SymptomOccurrenceUpdate,
+            fields=(
+                Field(
+                    "occurrence_date",
+                    "date",
+                    f"The day it happened, as YYYY-MM-DD; not after {_TODAY}.",
+                ),
+                Field(
+                    "occurrence_time",
+                    "time",
+                    "The time it started, as HH:MM, with no time zone.",
+                ),
+                Field(
+                    "severity",
+                    "choice",
+                    "How severe it was.",
+                    choices=tuple(VALID_SYMPTOM_SEVERITIES),
+                ),
+                Field(
+                    "pain_scale",
+                    "integer",
+                    "Pain from 0 (none) to 10.",
+                    minimum=0,
+                    maximum=10,
+                ),
+                Field(
+                    "duration",
+                    "text",
+                    "How long it lasted, such as 30 minutes or all day.",
+                    max_length=100,
+                ),
+                Field(
+                    "location",
+                    "text",
+                    "Where on the body.",
+                    max_length=200,
+                ),
+                Field(
+                    "impact_level",
+                    "choice",
+                    "How much it got in the way of daily life.",
+                    choices=tuple(VALID_IMPACT_LEVELS),
+                ),
+                Field(
+                    "triggers",
+                    "list",
+                    "What brought it on, one short entry each.",
+                    maximum=20,
+                    max_length=100,
+                ),
+                Field(
+                    "relief_methods",
+                    "list",
+                    "What helped, one short entry each.",
+                    maximum=20,
+                    max_length=100,
+                ),
+                Field(
+                    "associated_symptoms",
+                    "list",
+                    "Other symptoms that came with it, one short entry each.",
+                    maximum=20,
+                    max_length=100,
+                ),
+                Field(
+                    "resolved_date",
+                    "date",
+                    f"The day it ended, as YYYY-MM-DD; not after {_TODAY} nor before "
+                    "the day it happened.",
+                ),
+                Field(
+                    "resolved_time",
+                    "time",
+                    "The time it ended, as HH:MM, with no time zone.",
+                ),
+                Field(
+                    "resolution_notes",
+                    "text",
+                    "How it ended; Markdown.",
+                    max_length=2000,
+                ),
+                Field("notes", "text", "Notes; Markdown.", max_length=2000),
+            ),
+            required=("occurrence_date", "severity"),
+            create_title="Log symptom episodes",
+            update_title="Update symptom episode",
+            create_description=(
+                "Log episodes (times it happened) of a symptom. Send the symptom's id "
+                f"and 1 to {_MAX_COMPONENTS} records; all are saved or none. Each needs "
+                "its day and severity. The symptom's last occurrence date becomes that "
+                "of its latest episode, and an episode before its first occurrence "
+                "date moves that date back; the symptom then counts as changed. "
+                "Returns the new episodes with their ids."
+            ),
+            update_description=(
+                "Change fields of a symptom episode; its id and updated_at are in the "
+                f"symptom's occurrences from get_record. {_CHANGES_ONLY} A change of "
+                "the day can move the symptom's first and last occurrence dates, by "
+                f"the same rules as logging an episode. {_AS_READ}"
+            ),
+            parent=Parent(
+                key="symptom",
+                kind="symptoms",
+                foreign_key="symptom_id",
+                model=SymptomOccurrence,
+                entity_type=EntityType.SYMPTOM,
+                label="Symptom episode",
+            ),
         ),
         Writable(
             kind="immunizations",

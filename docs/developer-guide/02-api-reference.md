@@ -3142,11 +3142,13 @@ Base path: `/api/v1/symptoms`
 {
   "patient_id": 1,
   "symptom_name": "Headache",
-  "body_part": "Head",
+  "first_occurrence_date": "2025-10-01",
   "status": "active",
-  "notes": "Recurring tension headaches"
+  "general_notes": "Recurring tension headaches"
 }
 ```
+
+- **Note**: `last_occurrence_date` is not accepted; it follows the logged episodes
 
 #### List Symptoms
 
@@ -3155,7 +3157,7 @@ Base path: `/api/v1/symptoms`
 - **Query Parameters**:
   - `skip`: Pagination offset (default: 0)
   - `limit`: Max items (default: 100, max: 100)
-  - `status`: Filter by status (`active`, `inactive`, `resolved`)
+  - `status`: Filter by status (`active`, `resolved`, `recurring`)
   - `search`: Search by symptom name
 - **Success Response** (200): Array of symptom objects
 
@@ -3170,6 +3172,9 @@ Base path: `/api/v1/symptoms`
 `PUT /symptoms/{symptom_id}`
 
 - **Request Body**: Same as create (all fields optional)
+- `symptom_name`, `status`, `is_chronic` and `first_occurrence_date` cannot be `null`, and a name
+  of only spaces is refused (`422`)
+- Changing `first_occurrence_date` to a day after a logged episode is refused (`422`)
 
 #### Delete Symptom
 
@@ -3252,12 +3257,18 @@ Base path: `/api/v1/symptoms`
 
 ```json
 {
-  "occurred_at": "2025-10-15T14:30:00Z",
+  "occurrence_date": "2025-10-15",
+  "occurrence_time": "14:30",
   "severity": "moderate",
-  "duration_minutes": 120,
+  "duration": "2 hours",
   "notes": "Started after lunch, took ibuprofen"
 }
 ```
+
+- `resolved_date` cannot be before `occurrence_date` or in the future (`422`)
+- **Dates on the symptom**: logging, updating or deleting an episode sets the symptom's
+  `last_occurrence_date` to that of its latest episode (`null` with none). An episode before
+  `first_occurrence_date` moves that date back; it is never moved later
 
 #### List Symptom Occurrences
 
@@ -3273,6 +3284,8 @@ Base path: `/api/v1/symptoms`
 #### Update Occurrence
 
 `PUT /symptoms/{symptom_id}/occurrences/{occurrence_id}`
+
+- `occurrence_date` and `severity` cannot be `null` (`422`)
 
 #### Delete Occurrence
 

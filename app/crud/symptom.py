@@ -13,6 +13,7 @@ from app.models.models import (
     SymptomTreatment,
     get_utc_now,
 )
+from app.schemas.merged_rules import MergedRuleError, check_merged_rules
 from app.schemas.symptom import (
     SymptomConditionCreate,
     SymptomConditionUpdate,
@@ -44,6 +45,73 @@ class CRUDSymptomParent(CRUDBase[Symptom, SymptomCreate, SymptomUpdate]):
         # Date fields don't need timezone conversion (they're date-only)
         super().__init__(Symptom, timezone_fields=[])
 
+    def update(self, db: Session, *, db_obj: Symptom, obj_in) -> Symptom:
+        """
+        Update a symptom definition.
+
+        Raises:
+            MergedRuleError: if the first occurrence date is moved to a day after a
+                logged episode, or another rule over the record breaks.
+        """
+        day = self._normalize_input(obj_in, exclude_unset=True).get(
+            "first_occurrence_date"
+        )
+        # Only a change is checked: the web form sends the stored date back
+        if day is not None and day != db_obj.first_occurrence_date:
+            earliest = (
+                db.query(func.min(SymptomOccurrence.occurrence_date))
+                .filter(SymptomOccurrence.symptom_id == db_obj.id)
+                .scalar()
+            )
+            if earliest is not None and day > earliest:
+                raise MergedRuleError(
+                    "First occurrence date cannot be after a logged episode"
+                )
+        return super().update(db=db, db_obj=db_obj, obj_in=obj_in)
+
+    def follow_occurrences(
+        self,
+        db: Session,
+        *,
+        symptom_id: int,
+        saving: Optional[date] = None,
+        replacing: Optional[int] = None,
+    ) -> Optional[Symptom]:
+        """
+        Set a symptom's first and last occurrence dates from its episodes, without
+        committing, so that they are saved together with the episode.
+
+        The last date is the latest episode's, or none. The first date is what a
+        person entered and is only ever moved earlier, to an earlier episode.
+
+        Args:
+            saving: the day of an episode about to be saved.
+            replacing: the id of the stored episode that "saving" takes the place of.
+        """
+        # Locked so that two episodes saved at once cannot miss each other. "NO KEY"
+        # so that this does not wait on those who only point at the symptom
+        symptom = (
+            db.query(self.model)
+            .filter(self.model.id == symptom_id)
+            .with_for_update(key_share=True)
+            .first()
+        )
+        if not symptom:
+            return None
+
+        query = db.query(
+            func.min(SymptomOccurrence.occurrence_date),
+            func.max(SymptomOccurrence.occurrence_date),
+        ).filter(SymptomOccurrence.symptom_id == symptom_id)
+        if replacing is not None:
+            query = query.filter(SymptomOccurrence.id != replacing)
+        days = [day for day in (*query.one(), saving) if day is not None]
+
+        symptom.last_occurrence_date = max(days, default=None)
+        if days:
+            symptom.first_occurrence_date = min(symptom.first_occurrence_date, *days)
+        return symptom
+
     def get_with_occurrences(
         self, db: Session, *, symptom_id: int
     ) -> Optional[Symptom]:
@@ -66,55 +134,6 @@ class CRUDSymptomParent(CRUDBase[Symptom, SymptomCreate, SymptomUpdate]):
             .scalar()
             or 0
         )
-
-    def update_last_occurrence_date(
-        self, db: Session, *, symptom_id: int, occurrence_date: date
-    ) -> Optional[Symptom]:
-        """
-        Update the last_occurrence_date for a symptom.
-        Called automatically when adding new occurrences.
-        """
-        symptom = db.query(self.model).filter(self.model.id == symptom_id).first()
-        if not symptom:
-            return None
-
-        symptom.last_occurrence_date = occurrence_date
-        symptom.updated_at = get_utc_now()
-        db.commit()
-        db.refresh(symptom)
-        return symptom
-
-    def recalculate_occurrence_dates(
-        self, db: Session, *, symptom_id: int
-    ) -> Optional[Symptom]:
-        """
-        Recalculate first_occurrence_date and last_occurrence_date from actual occurrences.
-        Useful after editing or deleting occurrences.
-        Returns None if symptom doesn't exist.
-        """
-        symptom = db.query(self.model).filter(self.model.id == symptom_id).first()
-        if not symptom:
-            return None
-
-        # Get min and max occurrence dates
-        date_stats = (
-            db.query(
-                func.min(SymptomOccurrence.occurrence_date).label("first"),
-                func.max(SymptomOccurrence.occurrence_date).label("last"),
-            )
-            .filter(SymptomOccurrence.symptom_id == symptom_id)
-            .first()
-        )
-
-        if date_stats and date_stats.first:
-            # Update both dates from actual occurrences
-            symptom.first_occurrence_date = date_stats.first
-            symptom.last_occurrence_date = date_stats.last
-            symptom.updated_at = get_utc_now()
-            db.commit()
-            db.refresh(symptom)
-
-        return symptom
 
     def get_by_patient(
         self,
@@ -280,24 +299,18 @@ class CRUDSymptomOccurrence(
     ) -> SymptomOccurrence:
         """
         Create a new symptom occurrence.
-        Automatically updates the parent symptom's last_occurrence_date.
-        Uses single transaction to avoid race conditions.
+        The parent symptom's occurrence dates follow, in the same commit.
         """
-        # Check if parent symptom exists
-        symptom = db.query(Symptom).filter(Symptom.id == obj_in.symptom_id).first()
+        symptom = symptom_parent.follow_occurrences(
+            db, symptom_id=obj_in.symptom_id, saving=obj_in.occurrence_date
+        )
         if not symptom:
             raise ValueError(f"Parent Symptom with id {obj_in.symptom_id} not found.")
-
-        # Create occurrence object without committing yet
-        occurrence_dict = obj_in.model_dump()
-        occurrence = self.model(**occurrence_dict)
-        db.add(occurrence)
-
-        # Update parent symptom in same transaction
-        symptom.last_occurrence_date = obj_in.occurrence_date
+        # A logged episode counts as a change to the symptom, dates moved or not
         symptom.updated_at = get_utc_now()
 
-        # Single commit for both operations (fixes race condition)
+        occurrence = self.model(**obj_in.model_dump())
+        db.add(occurrence)
         db.commit()
         db.refresh(occurrence)
         return occurrence
@@ -307,23 +320,22 @@ class CRUDSymptomOccurrence(
     ) -> SymptomOccurrence:
         """
         Update a symptom occurrence.
-        Recalculates parent symptom dates if occurrence_date changed.
+        When the date is sent, the parent symptom's dates follow in the same commit,
+        which also puts right dates that were saved wrong earlier.
         """
-        # Use base class update
-        updated_occurrence = super().update(db=db, db_obj=db_obj, obj_in=obj_in)
-
-        # If occurrence_date changed, recalculate parent symptom dates
-        if obj_in.occurrence_date is not None:
-            symptom_parent.recalculate_occurrence_dates(
-                db=db, symptom_id=updated_occurrence.symptom_id
+        day = self._normalize_input(obj_in, exclude_unset=True).get("occurrence_date")
+        if day is not None:
+            # Refuse before the symptom is touched, so nothing is left to commit
+            check_merged_rules(obj_in, db_obj)
+            symptom_parent.follow_occurrences(
+                db, symptom_id=db_obj.symptom_id, saving=day, replacing=db_obj.id
             )
-
-        return updated_occurrence
+        return super().update(db=db, db_obj=db_obj, obj_in=obj_in)
 
     def delete(self, db: Session, *, id: int) -> SymptomOccurrence:
         """
         Delete a symptom occurrence.
-        Recalculates parent symptom dates after deletion.
+        The parent symptom's dates follow, in the same commit.
         """
         # Get occurrence first to know symptom_id
         occurrence = self.get(db=db, id=id)
@@ -331,13 +343,9 @@ class CRUDSymptomOccurrence(
             raise ValueError(f"Occurrence with id {id} not found.")
 
         symptom_id = occurrence.symptom_id
-
-        # Use base class delete
-        deleted_occurrence = super().delete(db=db, id=id)
-
-        # Recalculate parent symptom dates
-        symptom_parent.recalculate_occurrence_dates(db=db, symptom_id=symptom_id)
-
+        deleted_occurrence = super().delete(db=db, id=id, commit=False)
+        symptom_parent.follow_occurrences(db, symptom_id=symptom_id)
+        db.commit()
         return deleted_occurrence
 
     def get_by_symptom(

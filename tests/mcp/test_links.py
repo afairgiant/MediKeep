@@ -614,6 +614,17 @@ class TestCreate:
             "visits."
         )
 
+    def test_a_kind_with_only_read_only_links_offers_no_partners(
+        self, world, linker, lab
+    ):
+        treatment = ("treatments", world.records["treatments"])
+
+        error = _error(_create(world, linker, _link(world, linker, treatment, lab)))
+
+        assert error == (
+            "links[1]: Treatment records cannot be linked to lab result records."
+        )
+
     def test_write_access_to_both_kinds_is_needed(
         self, world, linker, visit, procedure
     ):

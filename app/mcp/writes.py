@@ -250,7 +250,7 @@ _BY_FIELD = {
 
 def _checked(field: Field, value: Any) -> Any:
     """value, if it has the right JSON type and shape for field; null stays null."""
-    if field.kind == "tags":
+    if field.kind in ("tags", "list"):
         return _tags(field.name, value)
     if value is None:
         return None
@@ -535,17 +535,19 @@ def _written(
     if spec.parent is not None:
         owner = REGISTRY[spec.parent.kind]
         parent_row = db.get(owner.model, getattr(row, spec.parent.foreign_key))
+        # Rows with no activity type of their own are logged against their record
+        logged = parent_row if spec.entity_type == owner.entity_type else row
         return ToolResult(
             {"category": spec.kind, "record": _inner_record(principal, spec, row)},
             patient_id=parent_row.patient_id,
-            entity_id=row.id,
+            entity_id=logged.id,
             entity_type=spec.entity_type,
             # Names the record the row belongs to, as the web names a change to it
             description=get_entity_description(
                 parent_row, owner.entity_type, f"{action} a {spec.label.lower()} of"
             ),
             action=action,
-            entity=row,
+            entity=logged,
         )
     category = REGISTRY[spec.kind]
     return ToolResult(
@@ -665,9 +667,17 @@ def create_records(
     parent_row = record_to_write(db, principal, owner, opaque)
     if spec.check_parent is not None:
         spec.check_parent(db, parent_row)
-    start = _last_display_order(db, spec, parent_row.id)
+    # Only some kinds of row are kept in an order of their own
+    ordered = "display_order" in spec.model.__table__.columns
+    start = _last_display_order(db, spec, parent_row.id) if ordered else 0
     checked = [
-        _batch_item(spec, index, raw, {"display_order": start + index}, parent_row.id)
+        _batch_item(
+            spec,
+            index,
+            raw,
+            {"display_order": start + index} if ordered else {},
+            parent_row.id,
+        )
         for index, raw in enumerate(raw_records, start=1)
     ]
     rows = [spec.crud.create(db, obj_in=item) for item in checked]
@@ -805,7 +815,7 @@ def _tags_schema(field: Field, nullable: bool) -> dict[str, Any]:
 
 
 def _field_schema(field: Field, nullable: bool) -> dict[str, Any]:
-    if field.kind == "tags":
+    if field.kind in ("tags", "list"):
         return _tags_schema(field, nullable)
     if field.kind == "object":
         return {

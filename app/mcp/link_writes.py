@@ -38,6 +38,7 @@ from app.mcp.link_pairs import (
     attributes_of,
     can_link,
     partners,
+    tables_of,
     record_name,
     stamp,
     table_for,
@@ -230,7 +231,8 @@ def _end(principal: McpPrincipal, position: int, side: str, raw: Any) -> _End:
     record_id = decode_id(principal.token_id, kind, opaque)
     if record_id is None:
         raise NotFound(subject, kind, "invalid_id")
-    if not partners(kind):
+    # A kind whose links are all read-only goes on, to be told that about the pair
+    if not tables_of(kind):
         # Depends only on the kind the agent chose, so it says nothing about the record
         raise ToolError(f"links[{position}]: {spec.label} records cannot be linked.")
     return _End(kind, record_id)
@@ -287,11 +289,16 @@ def _checked(principal: McpPrincipal, links: list[_Link]) -> None:
         with _at(link.position):
             link.table = table_for(first.kind, second.kind)
             if link.table is None:
+                others = partners(first.kind)
+                offered = (
+                    f" A {REGISTRY[first.kind].label.lower()} can be linked to: "
+                    f"{', '.join(others)}."
+                    if others
+                    else ""
+                )
                 raise ToolError(
                     f"{REGISTRY[first.kind].label} records cannot be linked to "
-                    f"{REGISTRY[second.kind].label.lower()} records. "
-                    f"A {REGISTRY[first.kind].label.lower()} can be linked to: "
-                    f"{', '.join(partners(first.kind))}."
+                    f"{REGISTRY[second.kind].label.lower()} records.{offered}"
                     f"{_field_instead(first.kind, second.kind)}"
                 )
             if link.table.read_only:
