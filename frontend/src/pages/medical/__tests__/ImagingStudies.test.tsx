@@ -623,6 +623,31 @@ describe('ImagingStudies page', () => {
     expect(refreshData).not.toHaveBeenCalled();
   });
 
+  it('gives the import window the newest name of a listed study once it leaves the list', async () => {
+    getImagingStudy.mockResolvedValue(
+      makeStudy({ id: 7, patient_id: 1, title: 'Old' })
+    );
+    updateItem.mockResolvedValue(
+      makeStudy({ id: 7, patient_id: 1, title: 'Knee MRI' })
+    );
+    setup({ items: [makeStudy({ id: 7, patient_id: 1, title: 'Old' })] });
+    const { rerender } = render(page());
+    await userEvent.click(screen.getByRole('button', { name: 'Import Files' }));
+    await userEvent.click(screen.getByText('edit-imported'));
+    await screen.findByTestId('form');
+    await userEvent.click(screen.getByText('submit'));
+    await waitFor(() => expect(updateItem).toHaveBeenCalled());
+
+    setup({ items: [] });
+    rerender(page());
+
+    await waitFor(() =>
+      expect(screen.getByTestId('import-studies')).toHaveTextContent(
+        '7:Knee MRI'
+      )
+    );
+  });
+
   it('does not open an imported study once the import window is closed', async () => {
     const load = deferred();
     getImagingStudy.mockReturnValue(load.promise);

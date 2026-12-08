@@ -224,7 +224,7 @@ const ImagingStudies = () => {
   }) as ViewModalNavigation;
 
   const [showImport, setShowImport] = useState(false);
-  // Saved studies the list does not hold, such as one moved to another patient from an import
+  // The last saved copy of each study, for one the list no longer holds, such as one moved away
   const [savedElsewhere, setSavedElsewhere] = useState<ImagingStudy[]>([]);
   const clearFormError = useCallback(() => setFormError(null), [setFormError]);
   const saveStudy = useCallback(
@@ -233,12 +233,11 @@ const ImagingStudies = () => {
       const saved = (await updateItem(studyId, update)) as ImagingStudy | false;
       if (!saved) return false;
       const listed = studies.some(study => study.id === studyId);
-      if (!listed) {
-        setSavedElsewhere(prev => [
-          ...prev.filter(study => study.id !== studyId),
-          saved,
-        ]);
-      }
+      // Kept even while listed, so a study that later leaves the list keeps its newest copy
+      setSavedElsewhere(prev => [
+        ...prev.filter(study => study.id !== studyId),
+        saved,
+      ]);
       // A successful save cancels a list reload still running, such as an import's
       const missing = !listed && saved.patient_id === currentPatient?.id;
       if (reloading || missing) refreshData();
