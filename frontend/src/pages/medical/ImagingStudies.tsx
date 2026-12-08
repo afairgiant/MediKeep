@@ -224,16 +224,27 @@ const ImagingStudies = () => {
   }) as ViewModalNavigation;
 
   const [showImport, setShowImport] = useState(false);
+  // Saved studies the list does not hold, such as one moved to another patient from an import
+  const [savedElsewhere, setSavedElsewhere] = useState<ImagingStudy[]>([]);
   const clearFormError = useCallback(() => setFormError(null), [setFormError]);
   const saveStudy = useCallback(
     async (studyId: number, update: ImagingStudyUpdate) => {
       const reloading = listLoading;
-      const saved = await updateItem(studyId, update);
+      const saved = (await updateItem(studyId, update)) as ImagingStudy | false;
+      if (!saved) return false;
+      const listed = studies.some(study => study.id === studyId);
+      if (!listed) {
+        setSavedElsewhere(prev => [
+          ...prev.filter(study => study.id !== studyId),
+          saved,
+        ]);
+      }
       // A successful save cancels a list reload still running, such as an import's
-      if (saved && reloading) refreshData();
+      const missing = !listed && saved.patient_id === currentPatient?.id;
+      if (reloading || missing) refreshData();
       return saved;
     },
-    [updateItem, listLoading, refreshData]
+    [updateItem, listLoading, studies, currentPatient?.id, refreshData]
   );
   const {
     editingStudy,
@@ -248,7 +259,18 @@ const ImagingStudies = () => {
 
   useEffect(() => {
     handleCloseForm();
+    setSavedElsewhere([]);
   }, [currentPatient?.id, handleCloseForm]);
+
+  const importStudies = useMemo(
+    () => [
+      ...studies,
+      ...savedElsewhere.filter(
+        saved => !studies.some(study => study.id === saved.id)
+      ),
+    ],
+    [studies, savedElsewhere]
+  );
 
   // A study still loading for the editor must not open once the import is closed
   useEffect(() => {
@@ -448,7 +470,7 @@ const ImagingStudies = () => {
         onClose={() => setShowImport(false)}
         patientId={currentPatient?.id}
         patientName={patientName}
-        studies={studies}
+        studies={importStudies}
         onImported={refreshData}
         onEditStudy={handleEditStudyById}
         loadingStudyId={loadingStudyId}

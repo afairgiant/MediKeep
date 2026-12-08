@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   Alert,
   Button,
@@ -86,6 +92,8 @@ const ConvertToImagingModal = ({
   // The file being converted stays named after the dialog's file prop is cleared
   const [converting, setConverting] = useState<ConvertibleFile | null>(null);
   const removalStartedRef = useRef<string | null>(null);
+  // Where focus goes back to once the conversion closes, not each time the editor hides it
+  const focusOriginRef = useRef<HTMLElement | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const summary = phase === 'completed' ? job?.summary : null;
@@ -196,6 +204,13 @@ const ConvertToImagingModal = ({
 
   useEditAfterImport(job?.job_id, summary, file !== null, openById);
 
+  // Taken before the dialog's focus trap moves focus into it
+  useLayoutEffect(() => {
+    if (file !== null && focusOriginRef.current === null) {
+      focusOriginRef.current = document.activeElement as HTMLElement | null;
+    }
+  }, [file]);
+
   // A study still loading for the editor must not open once the dialog is closed
   useEffect(() => {
     if (file === null) closeEditor();
@@ -220,6 +235,8 @@ const ConvertToImagingModal = ({
   const handleClosed = () => {
     // Hidden while its study is edited, then shown again
     if (file !== null) return;
+    focusOriginRef.current?.focus();
+    focusOriginRef.current = null;
     if (phase === 'completed' || phase === 'failed') reset();
   };
 
@@ -244,8 +261,8 @@ const ConvertToImagingModal = ({
         opened={file !== null && !editing}
         // A summary hidden for the editor keeps what was done in it, such as a move
         keepMounted={Boolean(summary) && file !== null}
-        // Focus stays in the edit form that replaces it
-        returnFocus={!editing}
+        // Focus is returned by handleClosed, so hiding it for the editor leaves focus there
+        returnFocus={false}
         onClose={onClose}
         onExitTransitionEnd={handleClosed}
         title={t('convert.title', 'Make an Imaging Study')}

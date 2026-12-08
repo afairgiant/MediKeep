@@ -90,6 +90,36 @@ beforeEach(() => {
 });
 
 describe('ImagingStudyFormWrapper', () => {
+  it('keeps its submit from reaching the form it was opened from', async () => {
+    const onOuterSubmit = vi.fn((event: FormEvent) => event.preventDefault());
+    const onSubmit = vi.fn((event: FormEvent) => {
+      event.preventDefault();
+      return Promise.resolve();
+    });
+    render(
+      <MantineProvider>
+        <form onSubmit={onOuterSubmit}>
+          <ImagingStudyFormWrapper
+            isOpen
+            study={makeStudy()}
+            formData={formData}
+            patientId={1}
+            onClose={vi.fn()}
+            onFieldChange={vi.fn()}
+            onSubmit={onSubmit}
+          />
+        </form>
+      </MantineProvider>
+    );
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Update Study' })
+    );
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onOuterSubmit).not.toHaveBeenCalled();
+  });
+
   it('closes on Escape without closing the dialog it was opened from', async () => {
     const onClose = vi.fn();
     const onCloseParent = vi.fn();

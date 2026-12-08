@@ -95,6 +95,8 @@ const ImagingStudyFormWrapper = ({
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    // React passes a portal's submit up to the record form this dialog was opened from
+    event.stopPropagation();
     setIsSubmitting(true);
     try {
       await onSubmit(event);

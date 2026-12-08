@@ -194,6 +194,7 @@ vi.mock('../../../components/medical/imaging', () => ({
     isOpen: boolean;
     patientId: number;
     patientName: string;
+    studies: ImagingStudy[];
     onImported: () => void;
     onEditStudy: (_studyId: number) => void;
     onClose: () => void;
@@ -201,6 +202,9 @@ vi.mock('../../../components/medical/imaging', () => ({
     props.isOpen ? (
       <div data-testid="import-modal">
         {props.patientId}:{props.patientName}
+        <span data-testid="import-studies">
+          {props.studies.map(item => `${item.id}:${item.title}`).join('|')}
+        </span>
         <button onClick={props.onImported}>finish-import</button>
         <button onClick={() => props.onEditStudy(7)}>edit-imported</button>
         <button onClick={props.onClose}>close-import</button>
@@ -582,6 +586,41 @@ describe('ImagingStudies page', () => {
     await userEvent.click(screen.getByText('submit'));
 
     await waitFor(() => expect(refreshData).toHaveBeenCalledTimes(1));
+  });
+
+  it('reloads the list when a study saved from an import is missing from it', async () => {
+    getImagingStudy.mockResolvedValue(makeStudy({ id: 7, patient_id: 1 }));
+    updateItem.mockResolvedValue(makeStudy({ id: 7, patient_id: 1 }));
+    setup();
+    render(page());
+    await userEvent.click(screen.getByRole('button', { name: 'Import Files' }));
+    await userEvent.click(screen.getByText('edit-imported'));
+    await screen.findByTestId('form');
+
+    await userEvent.click(screen.getByText('submit'));
+
+    await waitFor(() => expect(refreshData).toHaveBeenCalledTimes(1));
+  });
+
+  it('gives the import window the new name of a saved study moved to another patient', async () => {
+    getImagingStudy.mockResolvedValue(makeStudy({ id: 7, patient_id: 2 }));
+    updateItem.mockResolvedValue(
+      makeStudy({ id: 7, patient_id: 2, title: 'Knee MRI' })
+    );
+    setup();
+    render(page());
+    await userEvent.click(screen.getByRole('button', { name: 'Import Files' }));
+    await userEvent.click(screen.getByText('edit-imported'));
+    await screen.findByTestId('form');
+
+    await userEvent.click(screen.getByText('submit'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('import-studies')).toHaveTextContent(
+        '7:Knee MRI'
+      )
+    );
+    expect(refreshData).not.toHaveBeenCalled();
   });
 
   it('does not open an imported study once the import window is closed', async () => {

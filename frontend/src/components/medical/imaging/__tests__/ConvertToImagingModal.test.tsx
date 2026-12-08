@@ -474,6 +474,32 @@ describe('ConvertToImagingModal', () => {
     expect(editDialog).toContainElement(document.activeElement as HTMLElement);
   });
 
+  it('returns focus to where the conversion started once it closes after an edit', async () => {
+    importImagingAttachment.mockResolvedValue(finished());
+    const { openDialog, closeDialog, onClose } = renderModal('procedure', {
+      startClosed: true,
+    });
+    const origin = screen.getByRole('button', {
+      name: 'Make an imaging study',
+    });
+    origin.focus();
+    openDialog();
+    await screen.findByRole('button', { name: 'Import Images' });
+
+    await convert();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Make an Imaging Study' })
+      ).toBeNull()
+    );
+    await closeEditor();
+    await userEvent.click(await screen.findByRole('button', { name: 'Done' }));
+    expect(onClose).toHaveBeenCalled();
+    closeDialog();
+
+    await waitFor(() => expect(origin).toHaveFocus());
+  });
+
   it('keeps nothing of a conversion that finishes after its dialog closed', async () => {
     const job = deferred();
     importImagingAttachment.mockReturnValue(job.promise);
