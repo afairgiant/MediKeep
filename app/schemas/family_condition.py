@@ -3,13 +3,49 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
+from app.schemas.validators import refuse_null
+
 # Import enums for validation
 from ..models.enums import get_all_condition_types, get_all_severity_levels
 
-from app.schemas.read_model import read_model
+VALID_FAMILY_CONDITION_STATUSES = ("active", "resolved", "chronic")
 
 
-class FamilyConditionBase(BaseModel):
+def _one_of(value: Optional[str], allowed, label: str) -> Optional[str]:
+    if value is None:
+        return None
+    if value.lower() not in allowed:
+        raise ValueError(f"{label} must be one of: {', '.join(allowed)}")
+    return value.lower()
+
+
+class _FamilyConditionFieldChecks(BaseModel):
+    """Field rules shared by create and update, so the two cannot drift."""
+
+    _trim_name = trim_name("condition_name")
+    _trim_text = trim_text(
+        "severity", "status", "condition_type", "notes", "icd10_code"
+    )
+
+    @field_validator("severity", check_fields=False)
+    @classmethod
+    def validate_severity(cls, v):
+        return _one_of(v, get_all_severity_levels(), "Severity")
+
+    @field_validator("status", check_fields=False)
+    @classmethod
+    def validate_status(cls, v):
+        return _one_of(v, VALID_FAMILY_CONDITION_STATUSES, "Status")
+
+    @field_validator("condition_type", check_fields=False)
+    @classmethod
+    def validate_condition_type(cls, v):
+        return _one_of(v, get_all_condition_types(), "Condition type")
+
+
+class FamilyConditionBase(_FamilyConditionFieldChecks):
     condition_name: str = Field(
         ..., min_length=2, max_length=200, description="Name of the medical condition"
     )
@@ -31,46 +67,12 @@ class FamilyConditionBase(BaseModel):
         None, gt=0, description="ID of the family member"
     )
 
-    @field_validator("severity")
-    @classmethod
-    def validate_severity(cls, v):
-        if v is not None:
-            valid_severities = get_all_severity_levels()
-            if v.lower() not in valid_severities:
-                raise ValueError(
-                    f"Severity must be one of: {', '.join(valid_severities)}"
-                )
-            return v.lower()
-        return v
-
-    @field_validator("status")
-    @classmethod
-    def validate_status(cls, v):
-        if v is not None:
-            valid_statuses = ["active", "resolved", "chronic"]
-            if v.lower() not in valid_statuses:
-                raise ValueError(f"Status must be one of: {', '.join(valid_statuses)}")
-            return v.lower()
-        return v
-
-    @field_validator("condition_type")
-    @classmethod
-    def validate_condition_type(cls, v):
-        if v is not None:
-            valid_types = get_all_condition_types()
-            if v.lower() not in valid_types:
-                raise ValueError(
-                    f"Condition type must be one of: {', '.join(valid_types)}"
-                )
-            return v.lower()
-        return v
-
 
 class FamilyConditionCreate(FamilyConditionBase):
     pass
 
 
-class FamilyConditionUpdate(BaseModel):
+class FamilyConditionUpdate(_FamilyConditionFieldChecks):
     condition_name: Optional[str] = Field(None, min_length=2, max_length=200)
     diagnosis_age: Optional[int] = Field(None, ge=0, le=120)
     severity: Optional[str] = None
@@ -79,39 +81,7 @@ class FamilyConditionUpdate(BaseModel):
     notes: Optional[str] = Field(None, max_length=5000)
     icd10_code: Optional[str] = Field(None, max_length=10)
 
-    @field_validator("severity")
-    @classmethod
-    def validate_severity(cls, v):
-        if v is not None:
-            valid_severities = get_all_severity_levels()
-            if v.lower() not in valid_severities:
-                raise ValueError(
-                    f"Severity must be one of: {', '.join(valid_severities)}"
-                )
-            return v.lower()
-        return v
-
-    @field_validator("status")
-    @classmethod
-    def validate_status(cls, v):
-        if v is not None:
-            valid_statuses = ["active", "resolved", "chronic"]
-            if v.lower() not in valid_statuses:
-                raise ValueError(f"Status must be one of: {', '.join(valid_statuses)}")
-            return v.lower()
-        return v
-
-    @field_validator("condition_type")
-    @classmethod
-    def validate_condition_type(cls, v):
-        if v is not None:
-            valid_types = get_all_condition_types()
-            if v.lower() not in valid_types:
-                raise ValueError(
-                    f"Condition type must be one of: {', '.join(valid_types)}"
-                )
-            return v.lower()
-        return v
+    _refuse_null = refuse_null("condition_name")
 
 
 class FamilyConditionResponse(read_model(FamilyConditionBase)):

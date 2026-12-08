@@ -44,6 +44,7 @@ PREFIXES = {
     "insurance": "ins",
     "emergency_contacts": "ecn",
     "family_history": "fam",
+    "family_conditions": "fcnd",
     "imaging_studies": "img",
     "blood_donations": "don",
     "documents": "file",

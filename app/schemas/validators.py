@@ -21,6 +21,8 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
 
+from pydantic import field_validator
+
 from app.core.constants import LAB_RESULT_LINK_PURPOSES
 
 
@@ -135,6 +137,23 @@ def validate_positive_id(
     return value
 
 
+def latest_today() -> date:
+    """The latest calendar date in effect anywhere on Earth (UTC+14)."""
+    return (datetime.now(timezone.utc) + timedelta(hours=14)).date()
+
+
+def refuse_null(*fields: str):
+    """A validator for an update schema: left out means unchanged, but null would
+    clear what every record has."""
+
+    def check(value):
+        if value is None:
+            raise ValueError("This field cannot be cleared")
+        return value
+
+    return field_validator(*fields, check_fields=False)(check)
+
+
 def validate_date_not_future(
     value: Optional[date],
     field_name: str = "Date",
@@ -167,10 +186,7 @@ def validate_date_not_future(
     if value is None:
         return None
 
-    # Latest calendar date in effect anywhere on Earth (UTC+14).
-    max_valid_date = (datetime.now(timezone.utc) + timedelta(hours=14)).date()
-
-    if value > max_valid_date:
+    if value > latest_today():
         raise ValueError(f"{field_name} cannot be in the future")
 
     if max_years_past is not None:

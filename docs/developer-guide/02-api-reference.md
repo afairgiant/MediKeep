@@ -4402,13 +4402,18 @@ Base path: `/api/v1/family-members`
 {
   "patient_id": 1,
   "name": "John Doe Sr.",
-  "relationship": "Father",
-  "birth_date": "1960-05-20",
+  "relationship": "father",
+  "gender": "male",
+  "birth_year": 1960,
+  "death_year": null,
   "is_deceased": false,
-  "medical_history": "Diabetes, Hypertension"
+  "notes": "Lived abroad"
 }
 ```
 
+- `name` and `relationship` are required. `relationship` is one of `father`, `mother`, `brother`, `sister`, `paternal_grandfather`, `paternal_grandmother`, `maternal_grandfather`, `maternal_grandmother`, `uncle`, `aunt`, `cousin` or `other`; `gender` is `male`, `female` or `other`
+- `birth_year` and `death_year` are 1900 or later and not in the future; `death_year` is not before `birth_year`
+- A `death_year` marks a new member as deceased when `is_deceased` is left out; with `is_deceased: false` it is refused (`422`)
 - **Success Response** (201): Family member object
 
 #### List Family Members
@@ -4454,6 +4459,8 @@ Base path: `/api/v1/family-members`
 
 - **Authentication**: Yes
 - **Request Body**: Same as create (all fields optional)
+- `name`, `relationship` and `is_deceased` cannot be set to null or blank (`422`)
+- A `death_year` for someone not marked deceased is refused: send `is_deceased: true` with it, and clear `death_year` when setting `is_deceased: false`
 - **Success Response** (200): Updated family member object
 
 #### Delete Family Member
@@ -4512,6 +4519,7 @@ Base path: `/api/v1/family-members`
 }
 ```
 
+- `condition_name` (2 to 200 characters) is required. Optional: `condition_type`, `severity` (`none`, `mild`, `moderate`, `severe`, `life-threatening`), `status` (`active`, `resolved`, `chronic`), `diagnosis_age` (0 to 120), `icd10_code`, `notes`
 - **Success Response** (201): Created condition object
 
 ##### Update Family Condition
@@ -4520,6 +4528,7 @@ Base path: `/api/v1/family-members`
 
 - **Authentication**: Yes
 - **Request Body**: Same fields as create (all optional)
+- `condition_name` cannot be set to null or blank (`422`)
 - **Success Response** (200): Updated condition object
 
 ##### Delete Family Condition

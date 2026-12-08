@@ -17,6 +17,8 @@ from app.crud.blood_donation import blood_donation as blood_donation_crud
 from app.crud.condition import condition as condition_crud
 from app.crud.emergency_contact import emergency_contact as emergency_contact_crud
 from app.crud.encounter import encounter as encounter_crud
+from app.crud.family_condition import family_condition as family_condition_crud
+from app.crud.family_member import family_member as family_member_crud
 from app.crud.immunization import immunization as immunization_crud
 from app.crud.injury import injury as injury_crud
 from app.crud.insurance import insurance as insurance_crud
@@ -50,7 +52,9 @@ from app.models.clinical import SymptomOccurrence
 from app.models.enums import (
     get_all_allergy_statuses,
     get_all_condition_statuses,
+    get_all_condition_types,
     get_all_donation_types,
+    get_all_family_relationships,
     get_all_injury_statuses,
     get_all_laterality_values,
     get_all_medication_statuses,
@@ -61,6 +65,7 @@ from app.models.enums import (
     InsuranceStatus,
     InsuranceType,
 )
+from app.models.family import FamilyCondition
 from app.models.injuries import InjuryType
 from app.models.labs import LabTestComponent
 from app.models.patient import Patient
@@ -73,6 +78,12 @@ from app.schemas.emergency_contact import (
     EmergencyContactUpdate,
 )
 from app.schemas.encounter import EncounterCreate, EncounterUpdate
+from app.schemas.family_condition import (
+    VALID_FAMILY_CONDITION_STATUSES,
+    FamilyConditionCreate,
+    FamilyConditionUpdate,
+)
+from app.schemas.family_member import FamilyMemberCreate, FamilyMemberUpdate
 from app.schemas.immunization import (
     MAX_DOSE_NUMBER,
     VALID_ROUTES as IMMUNIZATION_ROUTES,
@@ -1623,6 +1634,127 @@ WRITABLES: dict[str, Writable] = {
                 model=SymptomOccurrence,
                 entity_type=EntityType.SYMPTOM,
                 label="Symptom episode",
+            ),
+        ),
+        Writable(
+            kind="family_history",
+            crud=family_member_crud,
+            create_schema=FamilyMemberCreate,
+            update_schema=FamilyMemberUpdate,
+            fields=(
+                Field("name", "text", "The relative's name.", max_length=100),
+                Field(
+                    "relationship",
+                    "choice",
+                    "What the relative is to the patient.",
+                    choices=tuple(get_all_family_relationships()),
+                ),
+                Field(
+                    "gender",
+                    "choice",
+                    "The relative's gender.",
+                    choices=("male", "female", "other"),
+                ),
+                Field(
+                    "birth_year",
+                    "integer",
+                    "The year they were born: 1900 or later, and not after this year.",
+                    minimum=1900,
+                ),
+                Field(
+                    "death_year",
+                    "integer",
+                    "The year they died: 1900 or later, not after this year nor "
+                    "before birth_year. Only for someone with is_deceased true.",
+                    minimum=1900,
+                ),
+                Field(
+                    "is_deceased",
+                    "boolean",
+                    "Whether they have died. In a new record, false unless set or a "
+                    "death_year is given.",
+                    non_nullable=True,
+                ),
+                Field("notes", "text", "Notes; Markdown.", max_length=5000),
+            ),
+            required=("name", "relationship"),
+            create_title="Add family member",
+            update_title="Update family member",
+            create_description=(
+                "Add a relative to a patient's family history, such as their father; "
+                "what the relative has or had is added with create_family_conditions. "
+                "The name and relationship are required. Returns the new record."
+            ),
+            update_description=(
+                "Change fields of a relative in a patient's family history. "
+                f"{_CHANGES_ONLY} A death year needs is_deceased true, so send both "
+                "to record a death, and clear death_year to set is_deceased false. "
+                f"{_AS_READ}"
+            ),
+        ),
+        Writable(
+            kind="family_conditions",
+            crud=family_condition_crud,
+            create_schema=FamilyConditionCreate,
+            update_schema=FamilyConditionUpdate,
+            fields=(
+                Field(
+                    "condition_name",
+                    "text",
+                    "The condition, such as Type 2 diabetes; at least 2 characters.",
+                    max_length=200,
+                ),
+                Field(
+                    "condition_type",
+                    "choice",
+                    "The kind of condition.",
+                    choices=tuple(get_all_condition_types()),
+                ),
+                Field(
+                    "severity",
+                    "choice",
+                    "How severe it is or was.",
+                    choices=tuple(get_all_severity_levels()),
+                ),
+                Field(
+                    "status",
+                    "choice",
+                    "Where it stands.",
+                    choices=VALID_FAMILY_CONDITION_STATUSES,
+                ),
+                Field(
+                    "diagnosis_age",
+                    "integer",
+                    "The relative's age in years when it was diagnosed.",
+                    minimum=0,
+                    maximum=120,
+                ),
+                Field("icd10_code", "text", "ICD-10 code.", max_length=10),
+                Field("notes", "text", "Notes; Markdown.", max_length=5000),
+            ),
+            required=("condition_name",),
+            create_title="Add family conditions",
+            update_title="Update family condition",
+            create_description=(
+                "Add conditions a relative has or had to their entry in a patient's "
+                "family history. These are the relative's conditions, not the "
+                "patient's own, which create_conditions records. Send the family "
+                "member's id and 1 to 100 records; all are saved or none. Each needs "
+                "the condition's name. Returns the new conditions with their ids."
+            ),
+            update_description=(
+                "Change fields of a relative's condition (not one of the patient's "
+                "own); its id and updated_at are in the family member's conditions "
+                f"from get_record (category family_history). {_CHANGES_ONLY} "
+                f"{_AS_READ}"
+            ),
+            parent=Parent(
+                key="family_member",
+                kind="family_history",
+                foreign_key="family_member_id",
+                model=FamilyCondition,
+                entity_type=EntityType.FAMILY_CONDITION,
+                label="Family condition",
             ),
         ),
         Writable(

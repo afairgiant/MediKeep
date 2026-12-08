@@ -40,6 +40,8 @@ MINIMAL = {
         "symptom_name": "Ache",
         "first_occurrence_date": "2025-01-01",
     },
+    "family_history": {"patient_id": 1, "name": "John", "relationship": "father"},
+    "family_conditions": {"family_member_id": 1, "condition_name": "Asthma"},
     "symptom_occurrences": {
         "symptom_id": 1,
         "occurrence_date": "2025-01-01",

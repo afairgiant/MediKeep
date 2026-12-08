@@ -26,6 +26,7 @@ from app.models.clinical import (
     Immunization,
     StandardizedVaccine,
 )
+from app.models.family import FamilyMember
 from app.models.injuries import Injury
 from app.models.patient import EmergencyContact, Insurance
 from app.models.procedures import MedicalEquipment
@@ -43,6 +44,7 @@ WRITE_THESE = {
     "blood_donations": "write",
     "conditions": "write",
     "emergency_contacts": "write",
+    "family_history": "write",
     "immunizations": "write",
     "injuries": "write",
     "insurance": "write",
@@ -432,6 +434,33 @@ CASES = [
         clearable=("secondary_phone", "email", "address", "notes"),
         emptied={},
     ),
+    Case(
+        kind="family_history",
+        model=FamilyMember,
+        record={"name": "John", "relationship": "father"},
+        full={
+            "name": " Mary Jones ",
+            "relationship": "mother",
+            "gender": "female",
+            "birth_year": 1950,
+            "death_year": 2020,
+            "is_deceased": True,
+            "notes": "Moved abroad",
+        },
+        stored={
+            "name": "Mary Jones",
+            "relationship": "mother",
+            "gender": "female",
+            "birth_year": 1950,
+            "death_year": 2020,
+            "is_deceased": True,
+            "notes": "Moved abroad",
+        },
+        change={"notes": "Changed"},
+        never_null=("name", "relationship", "is_deceased"),
+        clearable=("gender", "birth_year", "death_year", "notes"),
+        emptied={},
+    ),
 ]
 IDS = [case.kind for case in CASES]
 REQUIRED = [(case.kind, name) for case in CASES for name in case.record]
@@ -721,6 +750,7 @@ def _make_row(case, patient_id):
             "effective_date": date(2020, 1, 1),
         },
         "injuries": {"injury_name": "Old sprain", "body_part": "Knee"},
+        "family_history": {"name": "Old Aunt", "relationship": "aunt"},
         "symptoms": {
             "symptom_name": "Old ache",
             "first_occurrence_date": date(2020, 1, 1),

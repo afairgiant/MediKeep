@@ -10,13 +10,13 @@ from pydantic import (
     model_validator,
 )
 
+from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
+from app.schemas.validators import latest_today, refuse_null
+
 # Import enums for validation
 from ..models.enums import get_all_family_relationships
-
-from app.schemas.read_model import read_model
-
 from .merged_rules import MergedRule, ordered_check
-
 
 check_death_after_birth = ordered_check("Death year cannot be before birth year")
 
@@ -31,7 +31,53 @@ def check_death_year_needs_deceased(
         )
 
 
-class FamilyMemberBase(BaseModel):
+class _FamilyMemberFieldChecks(BaseModel):
+    """Field rules shared by create and update, so the two cannot drift. Each schema
+    declares the fields itself, and says whether one may be absent."""
+
+    _trim_names = trim_name("name", "relationship")
+    _trim_text = trim_text("gender", "notes")
+
+    @field_validator("relationship", check_fields=False)
+    @classmethod
+    def validate_relationship(cls, v):
+        if v is None:
+            return None
+        valid_relationships = get_all_family_relationships()
+        if v.lower() not in valid_relationships:
+            raise ValueError(
+                f"Relationship must be one of: {', '.join(valid_relationships)}"
+            )
+        return v.lower()
+
+    @field_validator("gender", check_fields=False)
+    @classmethod
+    def validate_gender(cls, v):
+        if v is None:
+            return None
+        # Accept both full names and single letter abbreviations
+        gender_mapping = {
+            "m": "male",
+            "f": "female",
+            "male": "male",
+            "female": "female",
+            "other": "other",
+        }
+        normalized = v.lower()
+        if normalized not in gender_mapping:
+            raise ValueError("Gender must be one of: male, female, other (or M, F)")
+        return gender_mapping[normalized]
+
+    @field_validator("birth_year", "death_year", check_fields=False)
+    @classmethod
+    def validate_year_not_future(cls, v, info: ValidationInfo):
+        if v is not None and v > latest_today().year:
+            label = info.field_name.replace("_", " ").capitalize()
+            raise ValueError(f"{label} cannot be in the future")
+        return v
+
+
+class FamilyMemberBase(_FamilyMemberFieldChecks):
     name: str = Field(
         ..., min_length=1, max_length=100, description="Full name of family member"
     )
@@ -40,44 +86,16 @@ class FamilyMemberBase(BaseModel):
         None, max_length=20, description="Gender of family member"
     )
     birth_year: Optional[int] = Field(
-        None, ge=1900, le=2030, description="Birth year of family member"
+        None, ge=1900, description="Birth year of family member"
     )
     death_year: Optional[int] = Field(
-        None, ge=1900, le=2030, description="Death year of family member"
+        None, ge=1900, description="Death year of family member"
     )
     is_deceased: bool = Field(False, description="Whether family member is deceased")
     notes: Optional[str] = Field(
         None, max_length=5000, description="Additional notes about family member"
     )
     patient_id: int = Field(..., gt=0, description="ID of the patient")
-
-    @field_validator("relationship")
-    @classmethod
-    def validate_relationship(cls, v):
-        valid_relationships = get_all_family_relationships()
-        if v.lower() not in valid_relationships:
-            raise ValueError(
-                f"Relationship must be one of: {', '.join(valid_relationships)}"
-            )
-        return v.lower()
-
-    @field_validator("gender")
-    @classmethod
-    def validate_gender(cls, v):
-        if v is not None:
-            # Accept both full names and single letter abbreviations
-            gender_mapping = {
-                "m": "male",
-                "f": "female",
-                "male": "male",
-                "female": "female",
-                "other": "other",
-            }
-            normalized = v.lower().strip()
-            if normalized not in gender_mapping:
-                raise ValueError("Gender must be one of: male, female, other (or M, F)")
-            return gender_mapping[normalized]
-        return v
 
     @field_validator("death_year")
     @classmethod
@@ -93,15 +111,26 @@ class FamilyMemberBase(BaseModel):
 
 
 class FamilyMemberCreate(FamilyMemberBase):
-    pass
+    @model_validator(mode="before")
+    @classmethod
+    def death_year_marks_deceased(cls, data):
+        """A new member with a death year is deceased unless the caller said
+        otherwise, which validate_is_deceased refuses."""
+        if (
+            isinstance(data, dict)
+            and data.get("death_year")
+            and "is_deceased" not in data
+        ):
+            return {**data, "is_deceased": True}
+        return data
 
 
-class FamilyMemberUpdate(BaseModel):
+class FamilyMemberUpdate(_FamilyMemberFieldChecks):
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     relationship: Optional[str] = None
     gender: Optional[str] = Field(None, max_length=20)
-    birth_year: Optional[int] = Field(None, ge=1900, le=2030)
-    death_year: Optional[int] = Field(None, ge=1900, le=2030)
+    birth_year: Optional[int] = Field(None, ge=1900)
+    death_year: Optional[int] = Field(None, ge=1900)
     is_deceased: Optional[bool] = None
     notes: Optional[str] = Field(None, max_length=5000)
 
@@ -110,35 +139,7 @@ class FamilyMemberUpdate(BaseModel):
         MergedRule(("death_year", "is_deceased"), check_death_year_needs_deceased),
     )
 
-    @field_validator("relationship")
-    @classmethod
-    def validate_relationship(cls, v):
-        if v is not None:
-            valid_relationships = get_all_family_relationships()
-            if v.lower() not in valid_relationships:
-                raise ValueError(
-                    f"Relationship must be one of: {', '.join(valid_relationships)}"
-                )
-            return v.lower()
-        return v
-
-    @field_validator("gender")
-    @classmethod
-    def validate_gender(cls, v):
-        if v is not None:
-            # Accept both full names and single letter abbreviations
-            gender_mapping = {
-                "m": "male",
-                "f": "female",
-                "male": "male",
-                "female": "female",
-                "other": "other",
-            }
-            normalized = v.lower().strip()
-            if normalized not in gender_mapping:
-                raise ValueError("Gender must be one of: male, female, other (or M, F)")
-            return gender_mapping[normalized]
-        return v
+    _refuse_null = refuse_null("name", "relationship", "is_deceased")
 
 
 class FamilyMemberResponse(read_model(FamilyMemberBase)):

@@ -554,6 +554,7 @@ REGISTRY: dict[str, Category] = {
             children=(
                 Child(
                     key="conditions",
+                    kind="family_conditions",
                     model=FamilyCondition,
                     foreign_key="family_member_id",
                     fields=(
