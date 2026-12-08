@@ -18,6 +18,7 @@ from app.crud.condition import condition as condition_crud
 from app.crud.emergency_contact import emergency_contact as emergency_contact_crud
 from app.crud.encounter import encounter as encounter_crud
 from app.crud.immunization import immunization as immunization_crud
+from app.crud.injury import injury as injury_crud
 from app.crud.insurance import insurance as insurance_crud
 from app.core.constants import (
     LAB_TEST_COMPONENT_CATEGORIES,
@@ -47,6 +48,8 @@ from app.models.enums import (
     get_all_allergy_statuses,
     get_all_condition_statuses,
     get_all_donation_types,
+    get_all_injury_statuses,
+    get_all_laterality_values,
     get_all_medication_statuses,
     get_all_medication_types,
     get_all_procedure_outcomes,
@@ -55,6 +58,7 @@ from app.models.enums import (
     InsuranceStatus,
     InsuranceType,
 )
+from app.models.injuries import InjuryType
 from app.models.labs import LabTestComponent
 from app.models.patient import Patient
 from app.schemas.allergy import AllergyCreate, AllergyUpdate
@@ -72,6 +76,7 @@ from app.schemas.immunization import (
     ImmunizationCreate,
     ImmunizationUpdate,
 )
+from app.schemas.injury import InjuryCreate, InjuryUpdate
 from app.schemas.insurance import (
     HOLDER_RELATIONSHIPS,
     InsuranceCreate,
@@ -133,6 +138,19 @@ class Field:  # pylint: disable=too-many-instance-attributes
 
 
 @dataclass(frozen=True)
+class Lookup:
+    """A value picked by name from a shared list that agents cannot add to."""
+
+    # What the agent sends, as read output shows it, and the column that holds the
+    # entry's id
+    key: str
+    column: str
+    # The list's model, with an id and a name
+    model: type
+    description: str
+
+
+@dataclass(frozen=True)
 class Parent:
     """The record an inner row belongs to: its tools are scoped through it."""
 
@@ -162,6 +180,7 @@ class Writable:  # pylint: disable=too-many-instance-attributes
     update_description: str
     # References set by opaque id; read output shows them under the same key
     links: tuple[Ref, ...] = ()
+    lookups: tuple[Lookup, ...] = ()
     # Values the web form adds to a new record without asking the person
     fill_on_create: Optional[Callable[[Session, int], dict[str, Any]]] = None
     # Refuses an update the web form would not offer, given the stored record (locked)
@@ -204,8 +223,10 @@ class Writable:  # pylint: disable=too-many-instance-attributes
 
     @property
     def names(self) -> tuple[str, ...]:
-        return tuple(f.name for f in self.fields) + tuple(
-            link.key for link in self.links
+        return (
+            tuple(f.name for f in self.fields)
+            + tuple(link.key for link in self.links)
+            + tuple(lookup.key for lookup in self.lookups)
         )
 
     @property
@@ -1311,6 +1332,95 @@ WRITABLES: dict[str, Writable] = {
             ),
         ),
         Writable(
+            kind="injuries",
+            crud=injury_crud,
+            create_schema=InjuryCreate,
+            update_schema=InjuryUpdate,
+            fields=(
+                Field(
+                    "injury_name",
+                    "text",
+                    "The injury, such as Sprained ankle; 2 to 300 characters.",
+                    max_length=300,
+                ),
+                Field(
+                    "body_part",
+                    "text",
+                    "The part of the body injured, such as Left ankle or Head.",
+                    max_length=100,
+                ),
+                Field(
+                    "laterality",
+                    "choice",
+                    "The side of the body.",
+                    choices=tuple(get_all_laterality_values()),
+                ),
+                Field(
+                    "date_of_injury",
+                    "date",
+                    f"The day it happened, as YYYY-MM-DD; not after {_TODAY}.",
+                ),
+                Field(
+                    "mechanism", "text", "How it happened; Markdown.", max_length=500
+                ),
+                Field(
+                    "severity",
+                    "choice",
+                    "How severe it is.",
+                    choices=tuple(get_all_severity_levels()),
+                ),
+                Field(
+                    "status",
+                    "choice",
+                    "Where it stands; a new injury is active unless this is set. It "
+                    "cannot be cleared.",
+                    choices=tuple(get_all_injury_statuses()),
+                    non_nullable=True,
+                ),
+                Field(
+                    "treatment_received",
+                    "text",
+                    "The treatment it has had; Markdown.",
+                    max_length=2000,
+                ),
+                Field(
+                    "recovery_notes",
+                    "text",
+                    "How recovery is going; Markdown.",
+                    max_length=2000,
+                ),
+                Field("notes", "text", "Notes; Markdown.", max_length=2000),
+                Field(
+                    "tags",
+                    "tags",
+                    "Short labels for finding the record later.",
+                    maximum=15,
+                    max_length=50,
+                ),
+            ),
+            required=("injury_name", "body_part"),
+            links=(PRACTITIONER_REF,),
+            lookups=(
+                Lookup(
+                    key="injury_type",
+                    column="injury_type_id",
+                    model=InjuryType,
+                    description=(
+                        "The type of injury by its name, such as Fracture, Burn or "
+                        "Sprain/Strain. Only a type MediKeep already lists can be "
+                        "used: another name is refused with the names there are."
+                    ),
+                ),
+            ),
+            create_title="Record injury",
+            update_title="Update injury",
+            create_description=(
+                "Record an injury for a patient. The injury's name and the body part "
+                "are required. Returns the new record."
+            ),
+            update_description=f"Change fields of an injury. {_CHANGES_ONLY} {_AS_READ}",
+        ),
+        Writable(
             kind="immunizations",
             crud=immunization_crud,
             create_schema=ImmunizationCreate,
@@ -1850,6 +1960,7 @@ def _check() -> None:
             raise RuntimeError(f"{spec.kind}: updates would skip a cross-field rule")
         columns = spec.model.__table__.columns
         names = [f.name for f in spec.fields] + [link.column for link in spec.links]
+        names += [lookup.column for lookup in spec.lookups]
         for name in names:
             if (
                 name not in columns

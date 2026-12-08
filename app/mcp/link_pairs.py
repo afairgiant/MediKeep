@@ -74,6 +74,9 @@ class LinkTable:
     second: str
     second_column: str
     attributes: tuple[LinkAttribute, ...] = ()
+    # Shown to agents but not changed by them: the web app cannot show or remove
+    # these links yet
+    read_only: bool = False
 
     @property
     def kinds(self) -> frozenset[str]:
@@ -154,11 +157,37 @@ LINKS: tuple[LinkTable, ...] = (
     LinkTable(SymptomCondition, "symptoms", "symptom_id", "conditions", "condition_id"),
     LinkTable(SymptomTreatment, "symptoms", "symptom_id", "treatments", "treatment_id"),
     LinkTable(
-        InjuryMedication, "injuries", "injury_id", "medications", "medication_id"
+        InjuryMedication,
+        "injuries",
+        "injury_id",
+        "medications",
+        "medication_id",
+        read_only=True,
     ),
-    LinkTable(InjuryCondition, "injuries", "injury_id", "conditions", "condition_id"),
-    LinkTable(InjuryTreatment, "injuries", "injury_id", "treatments", "treatment_id"),
-    LinkTable(InjuryProcedure, "injuries", "injury_id", "procedures", "procedure_id"),
+    LinkTable(
+        InjuryCondition,
+        "injuries",
+        "injury_id",
+        "conditions",
+        "condition_id",
+        read_only=True,
+    ),
+    LinkTable(
+        InjuryTreatment,
+        "injuries",
+        "injury_id",
+        "treatments",
+        "treatment_id",
+        read_only=True,
+    ),
+    LinkTable(
+        InjuryProcedure,
+        "injuries",
+        "injury_id",
+        "procedures",
+        "procedure_id",
+        read_only=True,
+    ),
     LinkTable(
         ImagingStudyProcedure,
         "imaging_studies",
@@ -225,13 +254,14 @@ def tables_of(kind: str) -> list[LinkTable]:
 
 
 def partners(kind: str) -> list[str]:
-    """The kinds a kind can be linked to."""
-    return [table.other_kind(kind) for table in tables_of(kind)]
+    """The kinds agents can link a kind to."""
+    return [table.other_kind(kind) for table in tables_of(kind) if not table.read_only]
 
 
 def can_link(principal: McpPrincipal, table: LinkTable) -> bool:
-    """Whether the token may change links of this table: write on both kinds."""
-    return all(
+    """Whether the token may change links of this table: write on both kinds, for
+    a table agents can change at all."""
+    return not table.read_only and all(
         level_of(principal.scopes, REGISTRY[kind].scope) >= AccessLevel.WRITE
         for kind in table.kinds
     )

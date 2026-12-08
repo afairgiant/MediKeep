@@ -294,6 +294,12 @@ def _checked(principal: McpPrincipal, links: list[_Link]) -> None:
                     f"{', '.join(partners(first.kind))}."
                     f"{_field_instead(first.kind, second.kind)}"
                 )
+            if link.table.read_only:
+                raise ToolError(
+                    f"Links between {' and '.join(sorted(link.table.kinds))} can "
+                    "be read but not changed: the MediKeep web app does not show "
+                    "them yet."
+                )
             if not can_link(principal, link.table):
                 needed = ", ".join(
                     REGISTRY[kind].scope

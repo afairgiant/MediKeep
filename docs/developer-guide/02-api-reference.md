@@ -90,7 +90,7 @@ and a comparison rule with an empty side passes. The encounter rule is the excep
 `visit_time` means an all-day visit, so it still rejects hour or minute `reminder_offsets`.
 
 Text fields of allergies, blood donations, conditions, emergency contacts, encounters, immunizations,
-insurance, lab results, lab test components, medical equipment, medications, procedures and vitals are trimmed of outer spaces before
+injuries, insurance, lab results, lab test components, medical equipment, medications, procedures and vitals are trimmed of outer spaces before
 their length limits apply, and text of only spaces is stored as `null` (a required name of only spaces
 is refused). An allergy's `reaction` cannot be null in the database: no reaction (absent, `null` or
 only spaces) is stored as an empty string, where creating one without it used to fail with a 500. Rows saved earlier keep what they hold until the field
@@ -3483,7 +3483,8 @@ Base path: `/api/v1/injury-types`
 
 `PUT /injuries/{injury_id}`
 
-- **Request Body**: Same fields as create (all optional)
+- **Request Body**: Same fields as create (all optional). `injury_name`, `body_part` and `status`
+  cannot be `null`, and a `body_part` of only spaces is refused (`422`).
 - **Success Response** (200): Updated injury with relations
 
 ##### Delete Injury

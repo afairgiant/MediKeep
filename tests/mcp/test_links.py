@@ -587,7 +587,7 @@ class TestCreate:
 
         assert error == (
             "links[1]: Medication records cannot be linked to symptom records. "
-            "A medication can be linked to: conditions, lab_results, injuries, visits."
+            "A medication can be linked to: conditions, lab_results, visits."
         )
 
     def test_visit_with_condition_waits_for_the_upstream_decision(

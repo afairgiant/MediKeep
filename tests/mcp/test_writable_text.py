@@ -34,6 +34,7 @@ MINIMAL = {
         "donation_type": "whole_blood",
     },
     "conditions": {"patient_id": 1, "diagnosis": "Hypertension", "status": "active"},
+    "injuries": {"patient_id": 1, "injury_name": "Sprain", "body_part": "Ankle"},
     "insurance": {
         "patient_id": 1,
         "insurance_type": "medical",

@@ -25,6 +25,7 @@ from app.models.clinical import (
     Immunization,
     StandardizedVaccine,
 )
+from app.models.injuries import Injury
 from app.models.patient import EmergencyContact, Insurance
 from app.models.procedures import MedicalEquipment
 from app.schemas.medical_equipment import EQUIPMENT_TYPES
@@ -42,6 +43,7 @@ WRITE_THESE = {
     "conditions": "write",
     "emergency_contacts": "write",
     "immunizations": "write",
+    "injuries": "write",
     "insurance": "write",
     "medical_equipment": "write",
 }
@@ -247,6 +249,41 @@ CASES = [
         change={"location": "Blood bank"},
         never_null=("donation_date", "donation_type"),
         clearable=("location", "systolic_bp", "temperature", "hemoglobin", "tags"),
+        emptied={"tags": []},
+    ),
+    Case(
+        kind="injuries",
+        model=Injury,
+        record={"injury_name": "Sprained ankle", "body_part": "Ankle"},
+        full={
+            "injury_name": " Broken toe ",
+            "body_part": " Left foot ",
+            "laterality": "Left",
+            "date_of_injury": "2024-05-06",
+            "mechanism": "Dropped a box",
+            "severity": "Moderate",
+            "status": "Healing",
+            "treatment_received": "Taped",
+            "recovery_notes": "Less swelling",
+            "notes": "Wear stiff shoes",
+            "tags": ["Home"],
+        },
+        stored={
+            "injury_name": "Broken toe",
+            "body_part": "Left foot",
+            "laterality": "left",
+            "date_of_injury": date(2024, 5, 6),
+            "mechanism": "Dropped a box",
+            "severity": "moderate",
+            "status": "healing",
+            "treatment_received": "Taped",
+            "recovery_notes": "Less swelling",
+            "notes": "Wear stiff shoes",
+            "tags": ["home"],
+        },
+        change={"recovery_notes": "Walking again"},
+        never_null=("injury_name", "body_part", "status"),
+        clearable=("laterality", "date_of_injury", "severity", "notes", "tags"),
         emptied={"tags": []},
     ),
     Case(
@@ -647,6 +684,7 @@ def _make_row(case, patient_id):
             "member_id": "O-1",
             "effective_date": date(2020, 1, 1),
         },
+        "injuries": {"injury_name": "Old sprain", "body_part": "Knee"},
         "emergency_contacts": {
             "name": "Old Friend",
             "relationship": "friend",

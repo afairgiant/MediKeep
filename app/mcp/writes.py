@@ -52,7 +52,7 @@ from app.mcp.records import (
 from app.mcp.registry import REGISTRY, Child, Ref
 from app.mcp.result import NotFound, ToolError, ToolResult
 from app.mcp.scopes import AccessLevel, level_of
-from app.mcp.writables import TIME_HELP, Field, Parent, Writable
+from app.mcp.writables import TIME_HELP, Field, Lookup, Parent, Writable
 from app.api.activity_logging import get_entity_description
 from app.models.activity_log import ActionType
 from app.schemas.merged_rules import MergedRuleError
@@ -324,6 +324,28 @@ def _linked(
     return record_id
 
 
+def _looked_up(db: Session, lookup: Lookup, raw: Any) -> Optional[int]:
+    """The id of the entry of a shared list that raw names; no text is no entry.
+
+    The name is compared here, whole and without regard to case, so that no
+    character of it acts as a wildcard.
+    """
+    if raw is None:
+        return None
+    if not isinstance(raw, str):
+        raise ToolError(f"{lookup.key} must be text.")
+    wanted = raw.strip().casefold()
+    if not wanted:
+        return None
+    model = lookup.model
+    entries = db.execute(select(model.id, model.name).order_by(model.id)).all()
+    for entry_id, name in entries:
+        if name.casefold() == wanted:
+            return entry_id
+    names = ", ".join(sorted(name for _, name in entries)) or "(the list is empty)"
+    raise ToolError(f"{lookup.key} must be one of: {names}.")
+
+
 def _with_links(
     db: Session,
     principal: McpPrincipal,
@@ -331,8 +353,12 @@ def _with_links(
     sent: dict[str, Any],
     patient_id: int,
 ) -> dict[str, Any]:
-    """sent with each reference's key replaced by its column and database id."""
+    """sent with each reference's key replaced by its column and database id, and
+    each name from a shared list by the id of its entry."""
     values = dict(sent)
+    for lookup in spec.lookups:
+        if lookup.key in values:
+            values[lookup.column] = _looked_up(db, lookup, values.pop(lookup.key))
     for link in spec.links:
         if link.key in values:
             values[link.column] = _linked(
@@ -352,7 +378,7 @@ def _about(error: ValidationError, names: frozenset[str]) -> list:
 
 def _messages(complaints: list, spec: Writable) -> str:
     """The schema's complaints, as "field: rule"; never the values that were sent."""
-    columns = {link.column: link.key for link in spec.links}
+    columns = {ref.column: ref.key for ref in (*spec.links, *spec.lookups)}
     found = []
     for item in complaints:
         text = str(item.get("msg", "")).removeprefix("Value error, ")
@@ -831,6 +857,12 @@ def _record_schema(spec: Writable, for_create: bool) -> dict[str, Any]:
         if for_create or not f.create_only
     }
     properties.update({link.key: _link_schema(link) for link in spec.links})
+    for lookup in spec.lookups:
+        properties[lookup.key] = {
+            "type": ["string", "null"],
+            "maxLength": lookup.model.__table__.columns["name"].type.length,
+            "description": lookup.description,
+        }
     schema: dict[str, Any] = {
         "type": "object",
         "properties": properties,

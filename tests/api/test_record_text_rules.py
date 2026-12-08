@@ -1,5 +1,5 @@
-"""Allergies, conditions, immunizations, medical equipment and blood donations: outer spaces
-are not kept, text of only spaces is no value, and a number the database cannot hold is
+"""Allergies, conditions, immunizations, injuries, medical equipment and blood donations:
+outer spaces are not kept, text of only spaces is no value, and a number the database cannot hold is
 refused instead of failing there.
 """
 
@@ -38,6 +38,12 @@ KINDS = {
         {"vaccine_name": "Influenza", "date_administered": "2025-01-10"},
         "vaccine_name",
         ("vaccine_trade_name", "lot_number", "ndc_number", "manufacturer", "notes"),
+    ),
+    "injuries": Kind(
+        "/api/v1/injuries/",
+        {"injury_name": "Sprained ankle", "body_part": "Ankle"},
+        "injury_name",
+        ("mechanism", "treatment_received", "recovery_notes", "notes"),
     ),
     "medical-equipment": Kind(
         "/api/v1/medical-equipment/",
@@ -164,6 +170,34 @@ class TestAllergyReaction:
 
         assert at_limit.status_code == 200
         assert over.status_code == 422
+
+
+class TestInjuryUpdate:
+    """An update could null what every injury has (a failure in the database) or
+    save a body part of only spaces."""
+
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"injury_name": None},
+            {"body_part": None},
+            {"body_part": "   "},
+            {"status": None},
+        ],
+    )
+    def test_it_keeps_what_a_new_injury_needs(
+        self, client, authenticated_headers, patient_id, changes
+    ):
+        kind = KINDS["injuries"]
+        created = _post(client, authenticated_headers, patient_id, kind).json()
+
+        response = client.put(
+            f"{kind.path}{created['id']}",
+            json=changes,
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 422, response.text
 
 
 class TestImmunizationDoseNumber:
