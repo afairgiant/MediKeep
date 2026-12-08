@@ -329,7 +329,7 @@ class TestSymptomLinks:
 
         assert len(links) == 1
 
-    @pytest.mark.parametrize("kind", ["conditions", "treatments"])
+    @pytest.mark.parametrize("kind", ["conditions", "medications", "treatments"])
     def test_the_others_can_only_be_read(self, world, symptom_linker, kind):
         error = _error(
             _link_records(world, symptom_linker, _ends(world, symptom_linker, kind))

@@ -268,7 +268,18 @@ class TreatmentSummary(BaseModel):
 # =============================================================================
 
 
-class TreatmentMedicationBase(BaseModel):
+class _MedicationLinkText(BaseModel):
+    """The text a treatment's medication link carries, trimmed on create and update."""
+
+    _trim_text = trim_text(
+        "specific_dosage",
+        "specific_frequency",
+        "specific_duration",
+        "timing_instructions",
+    )
+
+
+class TreatmentMedicationBase(_MedicationLinkText):
     """Base schema for treatment medication relationship."""
 
     treatment_id: int
@@ -289,7 +300,7 @@ class TreatmentMedicationBase(BaseModel):
         return _validate_relevance_note(v)
 
 
-class TreatmentMedicationCreate(BaseModel):
+class TreatmentMedicationCreate(_MedicationLinkText):
     """Schema for creating a treatment medication relationship."""
 
     medication_id: int
@@ -316,7 +327,7 @@ class TreatmentMedicationCreate(BaseModel):
         return v
 
 
-class TreatmentMedicationUpdate(BaseModel):
+class TreatmentMedicationUpdate(_MedicationLinkText):
     """Schema for updating a treatment medication relationship."""
 
     specific_dosage: Optional[str] = Field(None, max_length=200)
@@ -401,26 +412,32 @@ class TreatmentMedicationBulkCreate(BaseModel):
 # =============================================================================
 
 
+VALID_VISIT_LABELS = ("initial", "follow_up", "review", "final", "other")
+# The largest number the visit_sequence column holds
+MAX_VISIT_SEQUENCE = 2147483647
+
+
+def _valid_visit_label(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    if value.lower() not in VALID_VISIT_LABELS:
+        raise ValueError(f"Visit label must be one of: {', '.join(VALID_VISIT_LABELS)}")
+    return value.lower()
+
+
 class TreatmentEncounterBase(BaseModel):
     """Base schema for treatment encounter relationship."""
 
     treatment_id: int
     encounter_id: int
     visit_label: Optional[str] = Field(None, max_length=50)
-    visit_sequence: Optional[int] = Field(None, ge=1)
+    visit_sequence: Optional[int] = Field(None, ge=1, le=MAX_VISIT_SEQUENCE)
     relevance_note: Optional[str] = None
 
     @field_validator("visit_label")
     @classmethod
     def validate_visit_label(cls, v):
-        if v is not None:
-            valid_labels = ["initial", "follow_up", "review", "final", "other"]
-            if v.lower() not in valid_labels:
-                raise ValueError(
-                    f"Visit label must be one of: {', '.join(valid_labels)}"
-                )
-            return v.lower()
-        return v
+        return _valid_visit_label(v)
 
     @field_validator("relevance_note")
     @classmethod
@@ -433,21 +450,14 @@ class TreatmentEncounterCreate(BaseModel):
 
     encounter_id: int
     visit_label: Optional[str] = Field(None, max_length=50)
-    visit_sequence: Optional[int] = Field(None, ge=1)
+    visit_sequence: Optional[int] = Field(None, ge=1, le=MAX_VISIT_SEQUENCE)
     relevance_note: Optional[str] = None
     treatment_id: Optional[int] = None  # Will be set from URL path parameter
 
     @field_validator("visit_label")
     @classmethod
     def validate_visit_label(cls, v):
-        if v is not None:
-            valid_labels = ["initial", "follow_up", "review", "final", "other"]
-            if v.lower() not in valid_labels:
-                raise ValueError(
-                    f"Visit label must be one of: {', '.join(valid_labels)}"
-                )
-            return v.lower()
-        return v
+        return _valid_visit_label(v)
 
     @field_validator("relevance_note")
     @classmethod
@@ -459,20 +469,13 @@ class TreatmentEncounterUpdate(BaseModel):
     """Schema for updating a treatment encounter relationship."""
 
     visit_label: Optional[str] = Field(None, max_length=50)
-    visit_sequence: Optional[int] = Field(None, ge=1)
+    visit_sequence: Optional[int] = Field(None, ge=1, le=MAX_VISIT_SEQUENCE)
     relevance_note: Optional[str] = None
 
     @field_validator("visit_label")
     @classmethod
     def validate_visit_label(cls, v):
-        if v is not None:
-            valid_labels = ["initial", "follow_up", "review", "final", "other"]
-            if v.lower() not in valid_labels:
-                raise ValueError(
-                    f"Visit label must be one of: {', '.join(valid_labels)}"
-                )
-            return v.lower()
-        return v
+        return _valid_visit_label(v)
 
     @field_validator("relevance_note")
     @classmethod
@@ -531,7 +534,11 @@ class TreatmentEncounterBulkCreate(BaseModel):
 # =============================================================================
 
 
-class TreatmentLabResultBase(BaseModel):
+class _LabResultLinkText(BaseModel):
+    _trim_text = trim_text("expected_frequency")
+
+
+class TreatmentLabResultBase(_LabResultLinkText):
     """Base schema for treatment lab result relationship."""
 
     treatment_id: int
@@ -551,7 +558,7 @@ class TreatmentLabResultBase(BaseModel):
         return _validate_relevance_note(v)
 
 
-class TreatmentLabResultCreate(BaseModel):
+class TreatmentLabResultCreate(_LabResultLinkText):
     """Schema for creating a treatment lab result relationship."""
 
     lab_result_id: int
@@ -571,7 +578,7 @@ class TreatmentLabResultCreate(BaseModel):
         return _validate_relevance_note(v)
 
 
-class LabResultTreatmentCreate(BaseModel):
+class LabResultTreatmentCreate(_LabResultLinkText):
     """Schema for creating a lab-result-side treatment relationship (uses treatment_id)."""
 
     treatment_id: int
@@ -591,7 +598,7 @@ class LabResultTreatmentCreate(BaseModel):
         return _validate_relevance_note(v)
 
 
-class TreatmentLabResultUpdate(BaseModel):
+class TreatmentLabResultUpdate(_LabResultLinkText):
     """Schema for updating a treatment lab result relationship."""
 
     purpose: Optional[str] = Field(None, max_length=50)
@@ -676,7 +683,11 @@ class TreatmentLabResultBulkCreate(BaseModel):
 # =============================================================================
 
 
-class TreatmentEquipmentBase(BaseModel):
+class _EquipmentLinkText(BaseModel):
+    _trim_text = trim_text("usage_frequency", "specific_settings")
+
+
+class TreatmentEquipmentBase(_EquipmentLinkText):
     """Base schema for treatment equipment relationship."""
 
     treatment_id: int
@@ -691,7 +702,7 @@ class TreatmentEquipmentBase(BaseModel):
         return _validate_relevance_note(v)
 
 
-class TreatmentEquipmentCreate(BaseModel):
+class TreatmentEquipmentCreate(_EquipmentLinkText):
     """Schema for creating a treatment equipment relationship."""
 
     equipment_id: int
@@ -706,7 +717,7 @@ class TreatmentEquipmentCreate(BaseModel):
         return _validate_relevance_note(v)
 
 
-class TreatmentEquipmentUpdate(BaseModel):
+class TreatmentEquipmentUpdate(_EquipmentLinkText):
     """Schema for updating a treatment equipment relationship."""
 
     usage_frequency: Optional[str] = Field(None, max_length=100)

@@ -577,17 +577,16 @@ class TestCreate:
         assert error == "links[1]: Vitals records cannot be linked."
 
     def test_two_kinds_with_no_link_between_them_name_the_partners(
-        self, world, linker, medication
+        self, world, linker, medication, procedure
     ):
-        symptom = ("symptoms", world.records["symptoms"])
-
         error = _error(
-            _create(world, linker, _link(world, linker, medication, symptom))
+            _create(world, linker, _link(world, linker, medication, procedure))
         )
 
         assert error == (
-            "links[1]: Medication records cannot be linked to symptom records. "
-            "A medication can be linked to: conditions, lab_results, visits."
+            "links[1]: Medication records cannot be linked to procedure records. "
+            "A medication can be linked to: conditions, lab_results, visits, "
+            "treatments."
         )
 
     def test_visit_with_condition_waits_for_the_upstream_decision(
@@ -602,27 +601,16 @@ class TestCreate:
         # The visit has a field for it, which the agent is pointed to
         assert error.endswith("A visit names its condition in its own condition field.")
 
-    def test_a_lab_result_cannot_yet_be_linked_to_a_treatment(self, world, linker, lab):
-        # Treatment links carry more than a note and wait for their own release
+    def test_a_kind_with_no_partners_offers_none(self, world, linker, monkeypatch):
+        # No kind is in this state today; the message must still make sense if one is
+        monkeypatch.setattr(link_writes, "partners", lambda kind: [])
         treatment = ("treatments", world.records["treatments"])
+        study = ("imaging_studies", world.records["imaging_studies"])
 
-        error = _error(_create(world, linker, _link(world, linker, lab, treatment)))
+        error = _error(_create(world, linker, _link(world, linker, treatment, study)))
 
         assert error == (
-            "links[1]: Lab result records cannot be linked to treatment records. "
-            "A lab result can be linked to: conditions, medications, procedures, "
-            "visits."
-        )
-
-    def test_a_kind_with_only_read_only_links_offers_no_partners(
-        self, world, linker, lab
-    ):
-        treatment = ("treatments", world.records["treatments"])
-
-        error = _error(_create(world, linker, _link(world, linker, treatment, lab)))
-
-        assert error == (
-            "links[1]: Treatment records cannot be linked to lab result records."
+            "links[1]: Treatment records cannot be linked to imaging study records."
         )
 
     def test_write_access_to_both_kinds_is_needed(

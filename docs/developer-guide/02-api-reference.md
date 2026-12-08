@@ -3086,6 +3086,7 @@ These endpoints manage the many-to-many relationship between treatments and medi
 
 - All fields except `medication_id` are optional
 - **Validation**: `specific_end_date` must be on or after `specific_start_date` if both are provided
+- Text fields are trimmed; empty text is saved as null
 - **Success Response** (200): Created relationship object
 
 ##### Bulk Link Medications
@@ -3129,6 +3130,16 @@ Treatments also support relationships with encounters, lab results, and equipmen
 | Equipment    | `/{treatment_id}/equipment`   | Link medical equipment to treatment |
 
 Each supports: `GET` (list), `POST` (link), `POST /bulk` (bulk link), `PUT /{id}` (update), `DELETE /{id}` (remove).
+
+Besides `relevance_note`, a link carries:
+
+| Relationship | Fields                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------- |
+| Encounters   | `visit_label` (`initial`, `follow_up`, `review`, `final`, `other`), `visit_sequence` (1 to 2147483647) |
+| Lab Results  | `purpose`, `expected_frequency` (up to 100 characters)                                                  |
+| Equipment    | `usage_frequency` (up to 100 characters), `specific_settings` (up to 300)                               |
+
+Text fields are trimmed; empty text is saved as null.
 
 ### 6.10 Symptoms
 

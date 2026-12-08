@@ -3,8 +3,9 @@
 A link joins two records of one patient. The pairs of kinds that can be linked are in
 app.mcp.link_pairs. A link is the pair of records, not a record of its own: agents
 name it by the two ids, in either order, and it carries a note and, for some pairs,
-attributes. Changing a link is an update of both records, so it needs write access to
-both kinds, and it leaves both records' own updated_at alone, as the web app does.
+attributes, some of which name a shared record (a prescriber, a pharmacy). Changing a
+link is an update of both records, so it needs write access to both kinds, and it
+leaves both records' own updated_at alone, as the web app does.
 
 What a call is checked for, in order:
 - its shape: unknown names are refused, and so are a note that is too long or not
@@ -14,7 +15,7 @@ What a call is checked for, in order:
 - only then the rest, which a readable record leaks nothing through: that the two
   kinds can be linked, that the token may write both, that the records belong to one
   patient (and all the links of a call to the same one), the pair itself, and the
-  attributes.
+  attributes, which meet the rules of the web API's own link schemas.
 
 The links of a call are saved together or not at all, with one activity entry.
 """
@@ -24,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Iterator, Mapping, Optional
 
 import mcp_types
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -33,31 +35,36 @@ from app.mcp.ids import PREFIXES, decode_id, encode_id
 from app.mcp.link_pairs import (
     LINKS,
     MAX_NOTE_LENGTH,
-    LinkAttribute,
     LinkTable,
     attributes_of,
     can_link,
     partners,
     tables_of,
     record_name,
+    referenced_names,
+    shown_attributes,
     stamp,
     table_for,
 )
 from app.mcp.principal import McpPrincipal
-from app.mcp.record_args import MAX_ID_LENGTH, MAX_TEXT, check_text, reject_unknown
+from app.mcp.record_args import MAX_ID_LENGTH, check_text, reject_unknown
 from app.mcp.records import locked_record
-from app.mcp.registry import REGISTRY
+from app.mcp.registry import REGISTRY, Ref
 from app.mcp.result import NotFound, ToolError, ToolResult
 from app.mcp.scopes import AccessLevel, level_of
-from app.mcp.writables import WRITABLES
+from app.mcp.writables import WRITABLES, Field
 from app.mcp.writes import (
     CREATE_ANNOTATIONS,
     MAX_BATCH,
     UPDATE_ANNOTATIONS,
+    _checked as _checked_value,
+    _field_schema,
+    _linked,
     _shortened,
     _updated_at,
 )
 from app.models.activity_log import ActionType
+from app.schemas.merged_rules import MergedRuleError, check_merged_rules
 from app.schemas.validators import validate_link_note
 
 _KIND_OF_PREFIX = {prefix: kind for kind, prefix in PREFIXES.items()}
@@ -146,34 +153,105 @@ def _note(raw: Any) -> Optional[str]:
         raise ToolError(f"note must be at most {MAX_NOTE_LENGTH} characters.") from e
 
 
-def _attribute_value(attribute: LinkAttribute, value: Any) -> Optional[str]:
-    """One attribute: from its list, matched as the web app does; null or empty clears."""
-    if value is None:
-        return None
-    text = check_text(value, attribute.name, MAX_TEXT).strip().lower()
-    if not text:
-        return None
-    if text not in attribute.choices:
-        raise ToolError(
-            f"{attribute.name} must be one of: {', '.join(attribute.choices)}."
-        )
-    return text
+def _blank(value: Any) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip())
 
 
-def _attribute_values(table: LinkTable, raw: Any) -> dict[str, Optional[str]]:
-    """The attributes an agent sent, each checked; a name the table lacks is refused."""
+def _attribute_value(attribute: Field, value: Any) -> Any:
+    """One attribute, checked as a record's field is; null or empty text clears."""
+    if _blank(value):
+        return None
+    checked = _checked_value(attribute, value)
+    return checked.strip() if isinstance(checked, str) else checked
+
+
+def _attribute_values(
+    db: Session, principal: McpPrincipal, link: "_Link", raw: Any
+) -> dict[str, Any]:
+    """The attributes an agent sent, each checked, by column; a name the table lacks
+    is refused, and a reference becomes the database id it names.
+
+    Raises:
+        ToolError: a bad name or value.
+        NotFound: a referenced record cannot be used.
+    """
+    table = link.table
+    assert table is not None
     if not isinstance(raw, dict):
         raise ToolError("attributes must be an object.")
     by_name = {attribute.name: attribute for attribute in table.attributes}
-    values: dict[str, Optional[str]] = {}
+    refs = {ref.key: ref for ref in table.refs}
+    values: dict[str, Any] = {}
     for name, value in raw.items():
-        attribute = by_name.get(name)
-        if attribute is None:
+        if name in by_name:
+            values[name] = _attribute_value(by_name[name], value)
+        elif name in refs:
+            ref = refs[name]
+            try:
+                values[ref.column] = _linked(
+                    db,
+                    principal,
+                    ref,
+                    None if _blank(value) else value,
+                    link.first.row.patient_id,
+                )
+            except NotFound as e:
+                label = REGISTRY[ref.target].label.lower()
+                subject = f"links[{link.position}]: Referenced {label} record"
+                raise NotFound(subject, e.kind, e.reason) from e
+        else:
             # The sent name is not repeated: it could be any text
-            available = ", ".join(by_name) or "none"
+            available = ", ".join((*by_name, *refs)) or "none"
             raise ToolError(f"Unknown attribute. Attributes of this link: {available}.")
-        values[name] = _attribute_value(attribute, value)
     return values
+
+
+def _broken_rules(table: LinkTable, error: ValidationError) -> str:
+    """The schema's complaints, as "name: rule"; never the values that were sent."""
+    keys = {ref.column: ref.key for ref in table.refs}
+    found = []
+    for item in error.errors():
+        text = str(item.get("msg", "")).removeprefix("Value error, ")
+        loc = item.get("loc") or ()
+        found.append(f"{keys.get(loc[0], loc[0])}: {text}" if loc else text)
+    return " ".join(found)
+
+
+def _new_values(
+    link: "_Link", note: Optional[str], values: dict[str, Any]
+) -> dict[str, Any]:
+    """The values of a link to make, held to the web API's rules for a new one."""
+    table = link.table
+    assert table is not None
+    if table.create_schema is None:
+        return values
+    data = {
+        table.column_of(end.kind): end.record_id for end in (link.first, link.second)
+    }
+    try:
+        checked = table.create_schema.model_validate(
+            {**data, "relevance_note": note, **values}
+        )
+    except ValidationError as e:
+        raise ToolError(_broken_rules(table, e)) from e
+    return {name: getattr(checked, name) for name in values}
+
+
+def _changed_values(
+    table: LinkTable, row: Any, values: dict[str, Any]
+) -> dict[str, Any]:
+    """The values sent for a stored link, held to the rules the web API's update
+    keeps: each value's own, and those across two values against the stored other."""
+    if table.update_schema is None or not values:
+        return values
+    try:
+        update = table.update_schema.model_validate(values)
+        check_merged_rules(update, row)
+    except ValidationError as e:
+        raise ToolError(_broken_rules(table, e)) from e
+    except MergedRuleError as e:
+        raise ToolError(str(e)) from e
+    return {name: getattr(update, name) for name in values}
 
 
 def _attributes_object(raw: Any) -> dict[str, Any]:
@@ -449,15 +527,26 @@ def _ref(principal: McpPrincipal, end: _End) -> dict[str, Any]:
     }
 
 
-def _shown(principal: McpPrincipal, link: _Link, row: Any) -> dict[str, Any]:
+def _shown(
+    db: Session, principal: McpPrincipal, link: _Link, row: Any
+) -> dict[str, Any]:
     assert link.table is not None
     return {
         "from": _ref(principal, link.first),
         "to": _ref(principal, link.second),
         "note": row.relevance_note,
-        "attributes": attributes_of(link.table, row),
+        "attributes": shown_attributes(db, principal, link.table, [row])[0],
         "updated_at": stamp(row.updated_at),
     }
+
+
+def _kept_attributes(db: Session, table: LinkTable, row: Any) -> str:
+    """What a removed link carried, for the user's activity log: references by name,
+    whether or not the token could read them."""
+    values = attributes_of(table, row)
+    for ref in table.refs:
+        values[ref.key] = referenced_names(db, ref, [row]).get(getattr(row, ref.column))
+    return ", ".join(f"{name}={value}" for name, value in values.items() if value)
 
 
 def _between(link: _Link) -> str:
@@ -517,13 +606,13 @@ def create_links(
     )
     prepared = []
     for link in links:
-        table = link.table
-        assert table is not None
+        note = link.values["note"]
         with _at(link.position):
-            values = _attribute_values(table, link.values["attributes"])
+            values = _attribute_values(db, principal, link, link.values["attributes"])
+            values = _new_values(link, note, values)
             if _pair_rows(db, link):
                 raise ToolError("These records are already linked.")
-        prepared.append((link, link.values["note"], values))
+        prepared.append((link, note, values))
     created = []
     for link, note, values in prepared:
         table = link.table
@@ -549,7 +638,7 @@ def create_links(
         # Read back as stored, as the CRUD layer does for a record: the time the row
         # was given is not always the one the database keeps
         db.refresh(row)
-        created.append(_shown(principal, link, row))
+        created.append(_shown(db, principal, link, row))
     return _result(links, {"links": created}, "linked", {})
 
 
@@ -576,9 +665,12 @@ def update_links(
         table = link.table
         assert table is not None
         rows = _linked_rows(link)
-        with _at(link.position):
-            attributes = _attribute_values(table, link.values.get("attributes", {}))
         oldest = rows[0]
+        with _at(link.position):
+            attributes = _attribute_values(
+                db, principal, link, link.values.get("attributes", {})
+            )
+            attributes = _changed_values(table, oldest, attributes)
         if "note" in link.values:
             oldest.relevance_note = link.values["note"]
         for name, value in attributes.items():
@@ -586,7 +678,7 @@ def update_links(
         db.flush()
         # Read back as stored, so the updated_at shown is the one get_record gives
         db.refresh(oldest)
-        shown.append(_shown(principal, link, oldest))
+        shown.append(_shown(db, principal, link, oldest))
     return _result(links, {"links": shown}, "updated link of", {})
 
 
@@ -618,11 +710,7 @@ def remove_links(
             # and attributes of a removed link are kept here, because nothing else
             # holds them, so the link can be made again. One entry of the details for
             # each row, as each is kept as text of its own
-            attributes = ", ".join(
-                f"{name}={value}"
-                for name, value in attributes_of(table, row).items()
-                if value
-            )
+            attributes = _kept_attributes(db, table, row)
             kept[f"removed_{len(kept) + 1}"] = (
                 f"{_between(link)} | note: {row.relevance_note or '-'} | "
                 f"attributes: {attributes or '-'}"
@@ -648,31 +736,63 @@ def _pairs_text() -> str:
     return "; ".join(parts)
 
 
+def _writable_tables() -> list[LinkTable]:
+    return [table for table in LINKS if not table.read_only]
+
+
 def _attributes_text() -> str:
-    parts = [
-        f"{attribute.name} for {table.first} with {table.second} "
-        f"({', '.join(attribute.choices)})"
-        for table in LINKS
-        for attribute in table.attributes
-    ]
+    parts = []
+    for table in _writable_tables():
+        names = [
+            f"{a.name} ({', '.join(a.choices)})" if a.choices else a.name
+            for a in table.attributes
+        ]
+        names += [ref.key for ref in table.refs]
+        if names:
+            parts.append(f"{table.first} with {table.second}: {', '.join(names)}")
     return "; ".join(parts)
 
 
-def _attribute_help(name: str) -> str:
-    """What an attribute means, and the values it takes for each kind of link."""
+def _attribute_schema(name: str) -> dict[str, Any]:
+    """What an attribute means, which links take it, and what it may hold."""
     found = [
         (table, attribute)
-        for table in LINKS
+        for table in _writable_tables()
         for attribute in table.attributes
         if attribute.name == name
     ]
+    table, attribute = found[0]
+    if attribute.kind != "choice":
+        schema = _field_schema(attribute, nullable=True)
+        schema["description"] = (
+            f"{attribute.description} Only for {table.first} with {table.second}."
+        )
+        return schema
+    # The values can differ between kinds of link, so they are described, not listed
     where = "; ".join(
-        f"{table.first} with {table.second}: {', '.join(attribute.choices)}"
-        for table, attribute in found
+        f"{each.first} with {each.second}: {', '.join(one.choices)}"
+        for each, one in found
     )
-    return (
-        f"{found[0][1].description}. Only for these links, with these values: {where}."
-    )
+    return {
+        "type": ["string", "null"],
+        "description": (
+            f"{attribute.description} Only for these links, with these values: {where}."
+        ),
+    }
+
+
+def _reference_schema(table: LinkTable, ref: Ref) -> dict[str, Any]:
+    target = REGISTRY[ref.target]
+    return {
+        "type": ["string", "null"],
+        "maxLength": MAX_ID_LENGTH,
+        "description": (
+            f"The id of a {target.label.lower()} from list_records (category "
+            f"{target.kind}), as the {ref.key}; needs read access to {target.scope}. "
+            f"Only for {table.first} with {table.second}; empty means the "
+            "medication's own."
+        ),
+    }
 
 
 def _id_schema(which: str) -> dict[str, Any]:
@@ -694,14 +814,19 @@ _NOTE_SCHEMA = {
 
 
 def _attributes_schema(minimum: int) -> dict[str, Any]:
-    names = sorted({a.name for table in LINKS for a in table.attributes})
+    names = sorted({a.name for table in _writable_tables() for a in table.attributes})
+    properties = {name: _attribute_schema(name) for name in names}
+    properties.update(
+        {
+            ref.key: _reference_schema(table, ref)
+            for table in _writable_tables()
+            for ref in table.refs
+        }
+    )
     return {
         "type": "object",
         "minProperties": minimum,
-        "properties": {
-            name: {"type": ["string", "null"], "description": _attribute_help(name)}
-            for name in names
-        },
+        "properties": properties,
         "additionalProperties": False,
     }
 
@@ -753,7 +878,8 @@ def create_definition() -> mcp_types.Tool:
             "it ordered. Each link joins two existing records of one patient, named "
             "by the ids list_records gave; two records can be linked once. Needs "
             f"write access to both kinds. Kinds that can be linked: {_pairs_text()}. "
-            f"A link can carry a note and attributes: {_attributes_text()}. "
+            "A link can carry a note, and some kinds of link attributes: "
+            f"{_attributes_text()}. "
             f"1 to {MAX_BATCH} links per call, all for one patient, saved together or "
             "not at all; an error names the link by position, counting from 1 "
             "(links[2]). Returns each link with the updated_at to send when changing "
