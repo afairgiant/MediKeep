@@ -158,6 +158,26 @@ describe('InsuranceCard', () => {
     expect(screen.queryByText(/Dr\. Smith/)).not.toBeInTheDocument();
   });
 
+  test.each(['medical', 'dental', 'vision', 'prescription'])(
+    'marks a primary %s record, as each type has its own',
+    insuranceType => {
+      render(
+        <MantineWrapper>
+          <InsuranceCard
+            {...defaultProps}
+            insurance={{
+              ...baseInsurance,
+              insurance_type: insuranceType,
+              is_primary: true,
+            }}
+          />
+        </MantineWrapper>
+      );
+
+      expect(screen.getByText('Primary')).toBeInTheDocument();
+    }
+  );
+
   test('does not throw when onPrint is not provided', async () => {
     const user = userEvent.setup();
     const { onPrint: _omit, ...propsWithoutPrint } = defaultProps;

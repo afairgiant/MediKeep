@@ -89,8 +89,8 @@ returns `422` with the rule's message as the only entry in `detail`. Sending `nu
 and a comparison rule with an empty side passes. The encounter rule is the exception: an empty
 `visit_time` means an all-day visit, so it still rejects hour or minute `reminder_offsets`.
 
-Text fields of allergies, blood donations, conditions, encounters, immunizations, lab results, lab test
-components, medical equipment, medications, procedures and vitals are trimmed of outer spaces before
+Text fields of allergies, blood donations, conditions, emergency contacts, encounters, immunizations,
+insurance, lab results, lab test components, medical equipment, medications, procedures and vitals are trimmed of outer spaces before
 their length limits apply, and text of only spaces is stored as `null` (a required name of only spaces
 is refused). An allergy's `reaction` cannot be null in the database: no reaction (absent, `null` or
 only spaces) is stored as an empty string, where creating one without it used to fail with a 500. Rows saved earlier keep what they hold until the field
@@ -4338,6 +4338,12 @@ Base path: `/api/v1/insurances`
   - `tags` (array of strings, max 15): User-defined tags, same
     normalization/validation as other medical entities (lowercased,
     spaces replaced with `-`, deduplicated, 50 chars max each).
+- **One primary insurance of each type**: a create or update that sends `is_primary: true` (or
+  changes the type of a marked record) clears `is_primary` on the patient's other insurance of that
+  record's type. Insurance of other types is not affected.
+- **Updates** apply the create's field rules: blank or `null` for `insurance_type`, `company_name`,
+  `member_name`, `member_id`, `effective_date`, `status` or `is_primary`, and an unknown
+  `relationship_to_holder`, return `422`. `coverage_details` is still checked on create only.
 
 ### 7.2 Emergency Contacts
 
@@ -4360,6 +4366,12 @@ Base path: `/api/v1/emergency-contacts`
   "is_primary": true
 }
 ```
+
+- **One primary contact**: a create or update that sends `is_primary: true`, like
+  `POST /emergency-contacts/{id}/set-primary`, clears `is_primary` on the patient's other contacts,
+  active or not.
+- **Updates** follow the create rules: blank or `null` for `name`, `relationship`, `phone_number`,
+  `is_primary` or `is_active` returns `422`.
 
 ### 7.3 Family Members
 

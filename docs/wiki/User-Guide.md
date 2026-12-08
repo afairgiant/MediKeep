@@ -241,7 +241,7 @@ Store insurance policy details with type-specific coverage information:
 - **Effective Date** (required) - Coverage start date
 - **Expiration Date** - Coverage end date
 - **Status** (required) - Active, Inactive, Expired, or Pending
-- **Is Primary** - Whether this is your primary insurance
+- **Is Primary** - Whether this is your primary insurance of its type; you can have one for each type. Saving one as primary removes the mark from your other insurance of that type
 
 Depending on the insurance type, additional fields are available:
 
@@ -261,7 +261,7 @@ Manage emergency contact information for each patient:
 - **Secondary Phone** - Optional secondary phone
 - **Email** - Email address
 - **Address** - Contact's mailing address
-- **Is Primary** - Mark as the primary emergency contact
+- **Is Primary** - Mark as the primary emergency contact. There is one per patient: marking a contact removes the mark from the previous one
 - **Is Active** - Whether this contact is currently active
 - **Notes** - Additional notes
 

@@ -17,14 +17,100 @@ from app.schemas.base_tags import (
 )
 from app.schemas.merged_rules import MergedRule, ordered_check
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
 
+# Who the member is to the policy holder
+HOLDER_RELATIONSHIPS = ("self", "spouse", "child", "dependent", "other")
 
 check_expiration_after_effective = ordered_check(
     "Expiration date must be after effective date", strict=True
 )
 
 
-class InsuranceBase(TaggedEntityMixin):
+class _InsuranceFieldChecks(BaseModel):
+    """Field rules shared by create and update, so the two cannot drift. Each schema
+    declares the fields itself."""
+
+    _trim_names = trim_name("company_name", "member_name", "member_id")
+    _trim_texts = trim_text(
+        "employer_group",
+        "group_number",
+        "plan_name",
+        "policy_holder_name",
+        "relationship_to_holder",
+        "notes",
+    )
+
+    @field_validator("expiration_date", mode="before", check_fields=False)
+    @classmethod
+    def no_expiration_date(cls, v):
+        """The web form sends an empty string for no date."""
+        return None if v == "" else v
+
+    @field_validator("insurance_type", check_fields=False)
+    @classmethod
+    def validate_insurance_type(cls, v):
+        """Validate insurance type is one of the allowed values"""
+        if v not in [t.value for t in InsuranceType]:
+            raise ValueError(
+                f"Invalid insurance type. Must be one of: {[t.value for t in InsuranceType]}"
+            )
+        return v
+
+    @field_validator("status", check_fields=False)
+    @classmethod
+    def validate_status(cls, v):
+        """Validate status is one of the allowed values"""
+        if v not in [s.value for s in InsuranceStatus]:
+            raise ValueError(
+                f"Invalid status. Must be one of: {[s.value for s in InsuranceStatus]}"
+            )
+        return v
+
+    @field_validator("company_name", check_fields=False)
+    @classmethod
+    def validate_company_name(cls, v):
+        """Validate company name requirements"""
+        if not v or not v.strip():
+            raise ValueError("Company name is required")
+        if len(v.strip()) > 255:
+            raise ValueError("Company name must be 255 characters or less")
+        return v.strip()
+
+    @field_validator("member_name", check_fields=False)
+    @classmethod
+    def validate_member_name(cls, v):
+        """Validate member name requirements"""
+        if not v or not v.strip():
+            raise ValueError("Member name is required")
+        if len(v.strip()) > 255:
+            raise ValueError("Member name must be 255 characters or less")
+        return v.strip()
+
+    @field_validator("member_id", check_fields=False)
+    @classmethod
+    def validate_member_id(cls, v):
+        """Validate member ID requirements"""
+        if not v or not v.strip():
+            raise ValueError("Member ID is required")
+        if len(v.strip()) > 100:
+            raise ValueError("Member ID must be 100 characters or less")
+        return v.strip()
+
+    @field_validator("relationship_to_holder", check_fields=False)
+    @classmethod
+    def validate_relationship_to_holder(cls, v):
+        """Validate relationship to holder"""
+        if v is not None:
+            if v not in HOLDER_RELATIONSHIPS:
+                raise ValueError(
+                    "Invalid relationship. Must be one of: "
+                    f"{list(HOLDER_RELATIONSHIPS)}"
+                )
+        return v
+
+
+class InsuranceBase(_InsuranceFieldChecks, TaggedEntityMixin):
     """Base schema for Insurance"""
 
     insurance_type: str
@@ -44,86 +130,6 @@ class InsuranceBase(TaggedEntityMixin):
     coverage_details: Optional[Dict[str, Any]] = None
     contact_info: Optional[Dict[str, Any]] = None
     notes: Optional[str] = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def clean_empty_strings(cls, values):
-        """Convert empty strings to None for optional fields"""
-        if isinstance(values, dict):
-            for field in [
-                "employer_group",
-                "group_number",
-                "plan_name",
-                "policy_holder_name",
-                "relationship_to_holder",
-                "expiration_date",
-                "notes",
-            ]:
-                if field in values and values[field] == "":
-                    values[field] = None
-        return values
-
-    @field_validator("insurance_type")
-    @classmethod
-    def validate_insurance_type(cls, v):
-        """Validate insurance type is one of the allowed values"""
-        if v not in [t.value for t in InsuranceType]:
-            raise ValueError(
-                f"Invalid insurance type. Must be one of: {[t.value for t in InsuranceType]}"
-            )
-        return v
-
-    @field_validator("status")
-    @classmethod
-    def validate_status(cls, v):
-        """Validate status is one of the allowed values"""
-        if v not in [s.value for s in InsuranceStatus]:
-            raise ValueError(
-                f"Invalid status. Must be one of: {[s.value for s in InsuranceStatus]}"
-            )
-        return v
-
-    @field_validator("company_name")
-    @classmethod
-    def validate_company_name(cls, v):
-        """Validate company name requirements"""
-        if not v or not v.strip():
-            raise ValueError("Company name is required")
-        if len(v.strip()) > 255:
-            raise ValueError("Company name must be 255 characters or less")
-        return v.strip()
-
-    @field_validator("member_name")
-    @classmethod
-    def validate_member_name(cls, v):
-        """Validate member name requirements"""
-        if not v or not v.strip():
-            raise ValueError("Member name is required")
-        if len(v.strip()) > 255:
-            raise ValueError("Member name must be 255 characters or less")
-        return v.strip()
-
-    @field_validator("member_id")
-    @classmethod
-    def validate_member_id(cls, v):
-        """Validate member ID requirements"""
-        if not v or not v.strip():
-            raise ValueError("Member ID is required")
-        if len(v.strip()) > 100:
-            raise ValueError("Member ID must be 100 characters or less")
-        return v.strip()
-
-    @field_validator("relationship_to_holder")
-    @classmethod
-    def validate_relationship_to_holder(cls, v):
-        """Validate relationship to holder"""
-        if v is not None:
-            allowed_relationships = ["self", "spouse", "child", "dependent", "other"]
-            if v not in allowed_relationships:
-                raise ValueError(
-                    f"Invalid relationship. Must be one of: {allowed_relationships}"
-                )
-        return v
 
     @field_validator("expiration_date")
     @classmethod
@@ -180,7 +186,7 @@ class InsuranceCreate(InsuranceBase):
     patient_id: int
 
 
-class InsuranceUpdate(TaggedEntityUpdateMixin):
+class InsuranceUpdate(_InsuranceFieldChecks, TaggedEntityUpdateMixin):
     """Schema for updating insurance"""
 
     insurance_type: Optional[str] = None
@@ -207,42 +213,12 @@ class InsuranceUpdate(TaggedEntityUpdateMixin):
         ),
     )
 
-    @model_validator(mode="before")
+    @field_validator("effective_date", "is_primary")
     @classmethod
-    def clean_empty_strings(cls, values):
-        """Convert empty strings to None for optional fields"""
-        if isinstance(values, dict):
-            for field in [
-                "employer_group",
-                "group_number",
-                "plan_name",
-                "policy_holder_name",
-                "relationship_to_holder",
-                "expiration_date",
-                "notes",
-            ]:
-                if field in values and values[field] == "":
-                    values[field] = None
-        return values
-
-    @field_validator("insurance_type")
-    @classmethod
-    def validate_insurance_type(cls, v):
-        """Validate insurance type is one of the allowed values"""
-        if v is not None and v not in [t.value for t in InsuranceType]:
-            raise ValueError(
-                f"Invalid insurance type. Must be one of: {[t.value for t in InsuranceType]}"
-            )
-        return v
-
-    @field_validator("status")
-    @classmethod
-    def validate_status(cls, v):
-        """Validate status is one of the allowed values"""
-        if v is not None and v not in [s.value for s in InsuranceStatus]:
-            raise ValueError(
-                f"Invalid status. Must be one of: {[s.value for s in InsuranceStatus]}"
-            )
+    def refuse_null(cls, v):
+        """Left out means unchanged; null would clear a value every record has."""
+        if v is None:
+            raise ValueError("This field cannot be cleared")
         return v
 
 

@@ -1,7 +1,9 @@
-"""create_ and update_ tools for allergies, conditions, immunizations, medical equipment
-and blood donations: what they save, what they refuse, and what they log.
+"""create_ and update_ tools for allergies, conditions, immunizations, medical equipment,
+blood donations, insurance and emergency contacts: what they save, what they refuse,
+and what they log.
 
-The first part runs one set of checks over every kind in CASES. Then each kind's own rules.
+The first part runs one set of checks over every kind in CASES. Then each kind's own
+rules; insurance and emergency contacts have theirs in test_write_insurance_contacts.
 """
 
 # Fixtures request other fixtures for their side effects, by name.
@@ -23,6 +25,7 @@ from app.models.clinical import (
     Immunization,
     StandardizedVaccine,
 )
+from app.models.patient import EmergencyContact, Insurance
 from app.models.procedures import MedicalEquipment
 from app.schemas.medical_equipment import EQUIPMENT_TYPES
 from tests.mcp.conftest import call_tool, make_patient, tool_data, tool_error
@@ -37,7 +40,9 @@ WRITE_THESE = {
     "allergies": "write",
     "blood_donations": "write",
     "conditions": "write",
+    "emergency_contacts": "write",
     "immunizations": "write",
+    "insurance": "write",
     "medical_equipment": "write",
 }
 PRACTITIONER_NOT_FOUND = (
@@ -68,6 +73,8 @@ class Case:  # pylint: disable=too-many-instance-attributes
     clearable: tuple
     # What a clearing stores, if not null
     emptied: dict
+    # Fields a create takes and an update does not offer
+    fixed: tuple = ()
 
 
 CASES = [
@@ -242,6 +249,118 @@ CASES = [
         clearable=("location", "systolic_bp", "temperature", "hemoglobin", "tags"),
         emptied={"tags": []},
     ),
+    Case(
+        kind="insurance",
+        model=Insurance,
+        record={
+            "insurance_type": "medical",
+            "company_name": "Acme Health",
+            "member_name": "Pat Doe",
+            "member_id": "M-100",
+            "effective_date": "2025-01-01",
+        },
+        full={
+            "insurance_type": "Medical",
+            "company_name": " Acme Health ",
+            "employer_group": "Initech",
+            "member_name": "Pat Doe",
+            "member_id": " M-100 ",
+            "group_number": "G-7",
+            "plan_name": "Silver",
+            "policy_holder_name": "Sam Doe",
+            "relationship_to_holder": "Spouse",
+            "effective_date": "2024-01-01",
+            "expiration_date": "2027-01-01",
+            "status": "Pending",
+            "is_primary": True,
+            "coverage_details": {"plan_type": "PPO", "copay_specialist": 40},
+            "contact_info": {"customer_service_phone": " 800 555 0100 "},
+            "notes": "Card in wallet",
+            "tags": ["Work"],
+        },
+        stored={
+            "insurance_type": "medical",
+            "company_name": "Acme Health",
+            "employer_group": "Initech",
+            "member_name": "Pat Doe",
+            "member_id": "M-100",
+            "group_number": "G-7",
+            "plan_name": "Silver",
+            "policy_holder_name": "Sam Doe",
+            "relationship_to_holder": "spouse",
+            "effective_date": date(2024, 1, 1),
+            "expiration_date": date(2027, 1, 1),
+            "status": "pending",
+            "is_primary": True,
+            "coverage_details": {"plan_type": "ppo", "copay_specialist": 40},
+            "contact_info": {"customer_service_phone": "800 555 0100"},
+            "notes": "Card in wallet",
+            "tags": ["work"],
+        },
+        change={"plan_name": "Gold Plus"},
+        fixed=("insurance_type",),
+        never_null=(
+            "company_name",
+            "member_name",
+            "member_id",
+            "effective_date",
+            "status",
+            "is_primary",
+            "coverage_details",
+            "contact_info",
+        ),
+        clearable=(
+            "employer_group",
+            "group_number",
+            "plan_name",
+            "relationship_to_holder",
+            "expiration_date",
+            "notes",
+            "tags",
+        ),
+        emptied={"tags": []},
+    ),
+    Case(
+        kind="emergency_contacts",
+        model=EmergencyContact,
+        record={
+            "name": "Ann Lee",
+            "relationship": "friend",
+            "phone_number": "555-0100",
+        },
+        full={
+            "name": " Sam Roe ",
+            "relationship": "Spouse",
+            "phone_number": " 555 0101 ",
+            "secondary_phone": "+1 (555) 010-2",
+            "email": " Sam@Example.com ",
+            "is_primary": True,
+            "is_active": False,
+            "address": "1 High Street",
+            "notes": "Weekdays only",
+        },
+        stored={
+            "name": "Sam Roe",
+            "relationship": "spouse",
+            "phone_number": "555 0101",
+            "secondary_phone": "+1 (555) 010-2",
+            "email": "sam@example.com",
+            "is_primary": True,
+            "is_active": False,
+            "address": "1 High Street",
+            "notes": "Weekdays only",
+        },
+        change={"address": "2 Low Street"},
+        never_null=(
+            "name",
+            "relationship",
+            "phone_number",
+            "is_primary",
+            "is_active",
+        ),
+        clearable=("secondary_phone", "email", "address", "notes"),
+        emptied={},
+    ),
 ]
 IDS = [case.kind for case in CASES]
 REQUIRED = [(case.kind, name) for case in CASES for name in case.record]
@@ -362,7 +481,8 @@ class TestEveryKind:
         update = listed[f"update_{kind}"]["inputSchema"]["properties"]["changes"]
 
         assert sorted(create["required"]) == sorted(case.record)
-        assert set(update["properties"]) >= set(case.full)
+        assert set(update["properties"]) >= set(case.full) - set(case.fixed)
+        assert not set(update["properties"]) & set(case.fixed)
         for name in case.never_null:
             assert "null" not in update["properties"][name]["type"]
         for name in case.clearable:
@@ -519,6 +639,18 @@ def _make_row(case, patient_id):
         "blood_donations": {
             "donation_date": date(2020, 1, 1),
             "donation_type": "plasma",
+        },
+        "insurance": {
+            "insurance_type": "medical",
+            "company_name": "Old Mutual",
+            "member_name": "Old",
+            "member_id": "O-1",
+            "effective_date": date(2020, 1, 1),
+        },
+        "emergency_contacts": {
+            "name": "Old Friend",
+            "relationship": "friend",
+            "phone_number": "555-0199",
         },
     }[case.kind]
     return case.model(patient_id=patient_id, **base)

@@ -116,9 +116,9 @@ export const insurancesPageConfig = {
     statusOrder: { active: 1, pending: 2, expired: 3, inactive: 4 },
     customSortFunctions: {
       priority: (a, b, sortOrder) => {
-        // Primary medical insurance first
-        const aIsPrimary = a.insurance_type === 'medical' && a.is_primary;
-        const bIsPrimary = b.insurance_type === 'medical' && b.is_primary;
+        // Primary insurance first; each type can have one
+        const aIsPrimary = Boolean(a.is_primary);
+        const bIsPrimary = Boolean(b.is_primary);
         if (aIsPrimary !== bIsPrimary) {
           return sortOrder === 'asc'
             ? aIsPrimary

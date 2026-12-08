@@ -817,7 +817,7 @@
         "placeholder": "Versicherungsart auswählen"
       },
       "isPrimary": {
-        "description": "Ankreuzen, wenn dies Ihre Hauptkrankenversicherung ist",
+        "description": "Ankreuzen, wenn dies Ihre Hauptversicherung dieser Art ist",
         "label": "Hauptversicherung"
       },
       "lensCoverage": {

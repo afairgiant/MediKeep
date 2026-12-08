@@ -817,7 +817,7 @@
         "placeholder": "Select insurance type"
       },
       "isPrimary": {
-        "description": "Check if this is your primary insurance (for medical only)",
+        "description": "Check if this is your primary insurance of this type",
         "label": "Primary Insurance"
       },
       "lensCoverage": {

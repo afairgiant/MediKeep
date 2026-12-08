@@ -21,6 +21,7 @@ What a call is checked for, in order:
 
 import math
 import re
+from dataclasses import replace
 from datetime import date, datetime, time, timezone
 from typing import Any, Mapping, Optional
 
@@ -55,6 +56,7 @@ from app.mcp.writables import TIME_HELP, Field, Parent, Writable
 from app.api.activity_logging import get_entity_description
 from app.models.activity_log import ActionType
 from app.schemas.merged_rules import MergedRuleError
+from app.schemas.validators import validate_phone_number
 
 # Creates and updates of one token, whatever they change; counted before checking
 WRITES_PER_MINUTE = 30
@@ -159,7 +161,91 @@ def _tags(name: str, value: Any) -> list[str]:
     return [check_text(item, name, MAX_TEXT) for item in value]
 
 
+def _web_address(text: str) -> bool:
+    """http, https, or no scheme at all: the web page shows the address as a link."""
+    if any(char.isspace() or not char.isprintable() for char in text):
+        return False
+    if re.match(r"https?://", text, re.IGNORECASE):
+        return True
+    return ":" not in text.split("/", 1)[0]
+
+
+def _key(field: Field, value: Any) -> Any:
+    """One key of a group. No schema checks these, so every rule is applied here;
+    null, or text of only spaces, is no value."""
+    if value is None:
+        return None
+    if field.kind == "number":
+        number = _number(field, value)
+        low, high = field.minimum, field.maximum
+        if (low is not None and number < low) or (high is not None and number > high):
+            limit = f"at least {low}" if high is None else f"from {low} to {high}"
+            raise ToolError(f"{field.name} must be {limit}.")
+        return number
+    if not isinstance(value, str):
+        raise ToolError(f"{field.name} must be text.")
+    if not value.strip():
+        return None
+    if field.kind == "choice":
+        return _choice(field, value)
+    text = check_text(value.strip(), field.name, field.max_length or MAX_TEXT)
+    if field.kind == "phone":
+        try:
+            return validate_phone_number(text, field_name=field.name)
+        except ValueError as e:
+            raise ToolError(f"{e}.") from e
+    if field.kind == "url" and not _web_address(text):
+        raise ToolError(
+            f"{field.name} must be a web address, such as https://example.com."
+        )
+    return text
+
+
+def _group(field: Field, value: Any) -> dict[str, Any]:
+    """A group's keys, each checked; a null one stays, to clear that key."""
+    if not isinstance(value, dict):
+        raise ToolError(f"{field.name} must be an object.")
+    keys = {f.name: f for f in field.fields}
+    if any(name not in keys for name in value):
+        raise ToolError(f"Unknown field in {field.name}. Fields: {', '.join(keys)}.")
+    return {
+        name: _key(replace(keys[name], name=f"{field.name}.{name}"), item)
+        for name, item in value.items()
+    }
+
+
+def _stored_groups(spec: Writable, row: Any, values: dict[str, Any]) -> dict[str, Any]:
+    """The groups among values as they are to be stored: the keys sent laid over the
+    row's (row None for a new record). A key sent as null is removed, and keys not
+    named stay as they are."""
+    groups = {}
+    for field in spec.fields:
+        if field.kind != "object" or field.name not in values:
+            continue
+        sent = values[field.name]
+        kept = (getattr(row, field.name) if row is not None else None) or {}
+        groups[field.name] = {
+            **{name: item for name, item in kept.items() if name not in sent},
+            **{name: item for name, item in sent.items() if item is not None},
+        }
+    return groups
+
+
+def _boolean(field: Field, value: Any) -> bool:
+    if not isinstance(value, bool):
+        raise ToolError(f"{field.name} must be true or false.")
+    return value
+
+
+# Checks that take the value's name, and those that take its whole field
 _PARSERS = {"datetime": _moment, "date": _day, "time": _clock}
+_BY_FIELD = {
+    "integer": _number,
+    "number": _number,
+    "choice": _choice,
+    "boolean": _boolean,
+    "object": _group,
+}
 
 
 def _checked(field: Field, value: Any) -> Any:
@@ -168,12 +254,10 @@ def _checked(field: Field, value: Any) -> Any:
         return _tags(field.name, value)
     if value is None:
         return None
-    if field.kind in ("integer", "number"):
-        return _number(field, value)
     if field.kind in _PARSERS:
         return _PARSERS[field.kind](field.name, value)
-    if field.kind == "choice":
-        return _choice(field, value)
+    if field.kind in _BY_FIELD:
+        return _BY_FIELD[field.kind](field, value)
     # Other rules are the schema's to check, so each lives in one place
     if not isinstance(value, str):
         raise ToolError(f"{field.name} must be text.")
@@ -474,14 +558,21 @@ def create_record(
         for name, value in _fields(spec, arguments["record"], "record").items()
         if value is not None
     }
+    if spec.check_create is not None:
+        spec.check_create(sent)
 
     patient_id = patient_to_write(db, principal, spec.kind, raw_patient)
     values = _with_links(db, principal, spec, sent, patient_id)
+    values = {**values, **_stored_groups(spec, None, values)}
     filled = spec.fill_on_create(db, patient_id) if spec.fill_on_create else {}
     data = {**filled, **values, "patient_id": patient_id}
     checked = _new_record(spec, data, frozenset(values) | {"patient_id"})
 
-    row = spec.crud.create(db, obj_in=checked)
+    row = (
+        spec.save_new(db, patient_id, checked)
+        if spec.save_new is not None
+        else spec.crud.create(db, obj_in=checked)
+    )
     return _written(db, principal, spec, row, ActionType.CREATED)
 
 
@@ -626,6 +717,13 @@ def _row_as_read(
     return row
 
 
+def _refuse_fixed(spec: Writable, changes: Any) -> None:
+    """Refuse a field that only a new record takes, whatever value was sent."""
+    for field in spec.fields:
+        if field.create_only and isinstance(changes, dict) and field.name in changes:
+            raise ToolError(f"{field.name} cannot be changed.")
+
+
 def update_record(
     spec: Writable, db: Session, principal: McpPrincipal, arguments: Mapping[str, Any]
 ) -> ToolResult:
@@ -641,6 +739,7 @@ def update_record(
             raise ToolError(f"{name} is required.")
     opaque = check_text(arguments["id"], "id", MAX_ID_LENGTH)
     seen = _updated_at(arguments["updated_at"])
+    _refuse_fixed(spec, arguments["changes"])
     sent = _fields(spec, arguments["changes"], "changes")
     if not sent:
         raise ToolError("changes must name at least one field.")
@@ -653,6 +752,7 @@ def update_record(
         spec.check_update(db, row, sent)
     patient_id = row.patient_id if spec.parent is None else None
     values = _with_links(db, principal, spec, sent, patient_id)
+    values = {**values, **_stored_groups(spec, row, values)}
     if spec.follow_on_change is not None:
         stored = _stored_values(spec.create_schema, row)
         values = {**values, **spec.follow_on_change(stored, sent)}
@@ -681,7 +781,18 @@ def _tags_schema(field: Field, nullable: bool) -> dict[str, Any]:
 def _field_schema(field: Field, nullable: bool) -> dict[str, Any]:
     if field.kind == "tags":
         return _tags_schema(field, nullable)
-    json_type = {"integer": "integer", "number": "number"}.get(field.kind, "string")
+    if field.kind == "object":
+        return {
+            "type": "object",
+            "description": field.description,
+            "properties": {
+                f.name: _field_schema(f, nullable=True) for f in field.fields
+            },
+            "additionalProperties": False,
+        }
+    json_type = {"integer": "integer", "number": "number", "boolean": "boolean"}.get(
+        field.kind, "string"
+    )
     schema: dict[str, Any] = {
         "type": [json_type, "null"] if nullable else json_type,
         "description": field.description,
@@ -717,6 +828,7 @@ def _record_schema(spec: Writable, for_create: bool) -> dict[str, Any]:
     properties = {
         f.name: _field_schema(f, nullable=f.name not in spec.never_null)
         for f in spec.fields
+        if for_create or not f.create_only
     }
     properties.update({link.key: _link_schema(link) for link in spec.links})
     schema: dict[str, Any] = {

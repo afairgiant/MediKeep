@@ -34,6 +34,19 @@ MINIMAL = {
         "donation_type": "whole_blood",
     },
     "conditions": {"patient_id": 1, "diagnosis": "Hypertension", "status": "active"},
+    "insurance": {
+        "patient_id": 1,
+        "insurance_type": "medical",
+        "company_name": "Acme Health",
+        "member_name": "Pat Doe",
+        "member_id": "M-100",
+        "effective_date": "2025-01-01",
+    },
+    "emergency_contacts": {
+        "name": "Ann Lee",
+        "relationship": "friend",
+        "phone_number": "555-0100",
+    },
     "procedures": {
         "patient_id": 1,
         "procedure_name": "Appendectomy",
@@ -54,6 +67,18 @@ OPTIONAL = [
 NAMES = [(kind, name) for kind, name in TEXT_FIELDS if name in WRITABLES[kind].required]
 
 
+PHONES = ("phone_number", "secondary_phone")
+
+
+def _sample(name, length):
+    """Text of that length which the field takes: not every field takes letters."""
+    if name in PHONES:
+        return "5" * length
+    if name == "email":
+        return "a" * (length - 5) + "@b.co"
+    return "a" * length
+
+
 def _checked(kind, name, value, schema_of):
     """The field as the create or update schema keeps it."""
     spec = WRITABLES[kind]
@@ -72,16 +97,21 @@ def test_every_writable_kind_has_a_minimal_record_here():
 @pytest.mark.parametrize("schema_of", ["create", "update"])
 @pytest.mark.parametrize("kind, name", TEXT_FIELDS)
 def test_outer_spaces_are_not_kept(kind, name, schema_of):
-    kept = _checked(kind, name, "  abc  ", schema_of)
+    sent = _sample(name, 8)
+
+    kept = _checked(kind, name, f"  {sent}  ", schema_of)
 
     # A code may also be put in capitals; the spaces are what this checks
     assert kept == kept.strip()
-    assert kept.lower() == "abc"
+    assert kept.lower() == sent
 
 
-@pytest.mark.parametrize("value", ["  abc  ", "AbC"])
+@pytest.mark.parametrize("capitals, padding", [(False, "  "), (True, "")])
 @pytest.mark.parametrize("kind, name", TEXT_FIELDS)
-def test_update_keeps_the_text_as_create_keeps_it(kind, name, value):
+def test_update_keeps_the_text_as_create_keeps_it(kind, name, capitals, padding):
+    text = _sample(name, 8)
+    value = f"{padding}{text.title() if capitals else text}{padding}"
+
     assert _checked(kind, name, value, "update") == _checked(
         kind, name, value, "create"
     )
@@ -124,6 +154,6 @@ def test_the_length_is_measured_without_outer_spaces(kind, name, schema_of):
     """As the tools measure it, so what they let through the schema accepts."""
     limit = next(f.max_length for f in WRITABLES[kind].fields if f.name == name)
 
-    kept = _checked(kind, name, f"  {'a' * limit}  ", schema_of)
+    kept = _checked(kind, name, f"  {_sample(name, limit)}  ", schema_of)
 
     assert len(kept) == limit

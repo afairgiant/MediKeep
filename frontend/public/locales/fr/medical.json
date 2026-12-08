@@ -757,7 +757,7 @@
         "placeholder": "Sélectionnez le type d'assurance"
       },
       "isPrimary": {
-        "description": "Cochez s'il s'agit de votre assurance principale (pour les assurances médicales uniquement)",
+        "description": "Cochez s'il s'agit de votre assurance principale de ce type",
         "label": "Assurance principale"
       },
       "lensCoverage": {

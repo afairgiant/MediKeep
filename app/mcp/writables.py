@@ -5,7 +5,7 @@ offers, and nothing the server or the form works out itself. app.mcp.writes does
 checking and the writing.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Mapping, Optional
 
 from pydantic import BaseModel
@@ -15,8 +15,10 @@ from sqlalchemy.orm import Session
 from app.crud.allergy import allergy as allergy_crud
 from app.crud.blood_donation import blood_donation as blood_donation_crud
 from app.crud.condition import condition as condition_crud
+from app.crud.emergency_contact import emergency_contact as emergency_contact_crud
 from app.crud.encounter import encounter as encounter_crud
 from app.crud.immunization import immunization as immunization_crud
+from app.crud.insurance import insurance as insurance_crud
 from app.core.constants import (
     LAB_TEST_COMPONENT_CATEGORIES,
     LAB_TEST_COMPONENT_LIMITS,
@@ -50,18 +52,30 @@ from app.models.enums import (
     get_all_procedure_outcomes,
     get_all_procedure_statuses,
     get_all_severity_levels,
+    InsuranceStatus,
+    InsuranceType,
 )
 from app.models.labs import LabTestComponent
 from app.models.patient import Patient
 from app.schemas.allergy import AllergyCreate, AllergyUpdate
 from app.schemas.blood_donation import BloodDonationCreate, BloodDonationUpdate
 from app.schemas.condition import ConditionCreate, ConditionUpdate
+from app.schemas.emergency_contact import (
+    CONTACT_RELATIONSHIPS,
+    EmergencyContactCreate,
+    EmergencyContactUpdate,
+)
 from app.schemas.encounter import EncounterCreate, EncounterUpdate
 from app.schemas.immunization import (
     MAX_DOSE_NUMBER,
     VALID_ROUTES as IMMUNIZATION_ROUTES,
     ImmunizationCreate,
     ImmunizationUpdate,
+)
+from app.schemas.insurance import (
+    HOLDER_RELATIONSHIPS,
+    InsuranceCreate,
+    InsuranceUpdate,
 )
 from app.schemas.lab_result import LabResultCreate, LabResultUpdate
 from app.schemas.lab_test_component import (
@@ -93,8 +107,10 @@ _TODAY = "today in the person's own time zone"
 class Field:  # pylint: disable=too-many-instance-attributes
     """A value an agent sets.
 
-    kind is integer, number, text, choice, tags, date (a calendar day), time (a
-    wall-clock time without a zone) or datetime (an instant, with a zone).
+    kind is integer, number, text, choice, boolean, tags, date (a calendar day), time
+    (a wall-clock time without a zone), datetime (an instant, with a zone) or object
+    (a group of keys stored together). A key of a group may also be a phone or a url;
+    no schema checks a key, so app.mcp.writes applies all of its rules.
     """
 
     name: str
@@ -110,6 +126,10 @@ class Field:  # pylint: disable=too-many-instance-attributes
     # The column cannot be null, but the schema stores no text as the empty string, as
     # the web form does: left out or cleared, the field is saved as ""
     stored_empty: bool = False
+    # The keys of a group (kind object): an update changes only the keys sent
+    fields: tuple["Field", ...] = ()
+    # Set when the record is created; an update cannot change it
+    create_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -147,6 +167,11 @@ class Writable:  # pylint: disable=too-many-instance-attributes
     # Refuses an update the web form would not offer, given the stored record (locked)
     # and the fields sent; raises ToolError
     check_update: Optional[Callable[[Session, Any, dict[str, Any]], None]] = None
+    # Refuses a new record the web form would not save, given the fields sent;
+    # raises ToolError
+    check_create: Optional[Callable[[dict[str, Any]], None]] = None
+    # Saves a new record, for a kind whose CRUD takes the patient apart from it
+    save_new: Optional[Callable[[Session, int, BaseModel], Any]] = None
     # An inner row: set, and its tools take the parent's id and are granted by the
     # parent's scope. Refuses a parent the form would not add rows to (the parent
     # is locked); raises ToolError
@@ -185,8 +210,10 @@ class Writable:  # pylint: disable=too-many-instance-attributes
 
     @property
     def never_null(self) -> tuple[str, ...]:
-        """The fields an update cannot clear."""
-        return self.required + tuple(f.name for f in self.fields if f.non_nullable)
+        """The fields an update cannot clear. A group is cleared key by key."""
+        return self.required + tuple(
+            f.name for f in self.fields if f.non_nullable or f.kind == "object"
+        )
 
 
 def _profile_height(db: Session, patient_id: int) -> dict[str, Any]:
@@ -368,6 +395,178 @@ _DONATION_UNITS = (
     "Values are in the stored units: temperature in degrees Fahrenheit, hemoglobin "
     "in g/dL, blood pressure in mmHg. Convert other units first."
 )
+
+_INSURANCE_TYPES = tuple(t.value for t in InsuranceType)
+
+
+def _amount(name: str, what: str) -> Field:
+    return Field(name, "number", f"{what}, in US dollars.", minimum=0)
+
+
+def _share(name: str, what: str) -> Field:
+    return Field(
+        name,
+        "number",
+        f"Percent of {what} care covered, 0 to 100.",
+        minimum=0,
+        maximum=100,
+    )
+
+
+def _plan_type(name: str, *choices: str) -> Field:
+    return Field(name, "choice", "The kind of plan.", choices=choices)
+
+
+# What a policy covers: the keys the web form shows for each insurance type
+_COVERAGE: dict[str, tuple[Field, ...]] = {
+    "medical": (
+        _plan_type(
+            "plan_type", "ppo", "hmo", "epo", "pos", "hdhp", "indemnity", "other"
+        ),
+        _amount("deductible_individual", "Deductible for one person"),
+        _amount("deductible_family", "Deductible for the family"),
+        _amount("copay_primary_care", "Copay for primary care"),
+        _amount("copay_specialist", "Copay for a specialist"),
+        _amount("copay_emergency_room", "Copay for the emergency room"),
+        _amount("copay_urgent_care", "Copay for urgent care"),
+    ),
+    "dental": (
+        _plan_type(
+            "dental_plan_type", "dppo", "dhmo", "indemnity", "discount", "other"
+        ),
+        _amount("annual_maximum", "The most paid in a year"),
+        _share("preventive_coverage", "preventive"),
+        _share("basic_coverage", "basic"),
+        _share("major_coverage", "major"),
+    ),
+    "vision": (
+        _plan_type(
+            "vision_plan_type",
+            "vision_ppo",
+            "vision_hmo",
+            "vision_discount",
+            "other",
+        ),
+        _amount("exam_copay", "Copay for an eye exam"),
+        _amount("frame_allowance", "Allowance for frames"),
+        Field("lens_coverage", "text", "How lenses are covered.", max_length=500),
+        _amount("contact_allowance", "Allowance for contact lenses"),
+    ),
+    "prescription": (
+        _plan_type(
+            "prescription_plan_type",
+            "formulary",
+            "tiered_copay",
+            "medicare_part_d",
+            "integrated",
+            "other",
+        ),
+        Field("bin_number", "text", "The card's BIN.", max_length=10),
+        Field("pcn_number", "text", "The card's PCN.", max_length=10),
+        Field("rxgroup", "text", "The card's Rx group.", max_length=15),
+        _amount("copay_generic", "Copay for a generic drug"),
+        _amount("copay_brand", "Copay for a brand-name drug"),
+        _amount("copay_specialty", "Copay for a specialty drug"),
+        Field(
+            "pharmacy_network_info",
+            "text",
+            "Which pharmacies are in the network.",
+            max_length=1000,
+        ),
+    ),
+}
+
+# How to reach the insurer: each key, with the insurance types whose form shows it
+_INSURER_CONTACT: tuple[tuple[Field, tuple[str, ...]], ...] = (
+    (
+        Field("customer_service_phone", "phone", "Customer service.", max_length=20),
+        _INSURANCE_TYPES,
+    ),
+    (
+        Field("preauth_phone", "phone", "Prior authorization.", max_length=20),
+        ("medical",),
+    ),
+    (
+        Field("provider_services_phone", "phone", "For providers.", max_length=20),
+        ("medical", "dental"),
+    ),
+    (
+        Field("website_url", "url", "The insurer's web address.", max_length=500),
+        _INSURANCE_TYPES,
+    ),
+    (
+        Field("claims_address", "text", "Where claims are sent.", max_length=500),
+        ("medical", "dental", "vision"),
+    ),
+)
+
+_SHOWN_FOR: dict[str, tuple[str, ...]] = {
+    **{f.name: (kind,) for kind, keys in _COVERAGE.items() for f in keys},
+    **{f.name: kinds for f, kinds in _INSURER_CONTACT},
+}
+
+
+def _for_types(field: Field) -> Field:
+    """The key, saying which insurance types have it."""
+    kinds = _SHOWN_FOR[field.name]
+    only = "" if kinds == _INSURANCE_TYPES else f" Only {', '.join(kinds)}."
+    return replace(field, description=f"{field.description}{only}")
+
+
+# The form will not save prescription insurance without these
+_PRESCRIPTION_NUMBERS = ("bin_number", "pcn_number")
+
+
+def _check_detail_keys(kind: str, sent: Mapping[str, Any]) -> None:
+    """Refuse a value for a key the form does not show for this type."""
+    for group in ("coverage_details", "contact_info"):
+        for name, value in (sent.get(group) or {}).items():
+            if value is not None and kind not in _SHOWN_FOR[name]:
+                raise ToolError(f"{group}.{name} is not a field of {kind} insurance.")
+
+
+def _check_insurance(kind: str, sent: Mapping[str, Any]) -> None:
+    """Refuse what the web form would not offer for the insurance type."""
+    _check_detail_keys(kind, sent)
+    if kind != "medical" and sent.get("practitioner"):
+        raise ToolError("practitioner can only be set on medical insurance.")
+
+
+def _check_insurance_change(_db: Session, row: Any, sent: dict[str, Any]) -> None:
+    """For an update, which cannot change the type. Clearing is allowed except
+    where the form requires a value, and what is already stored is left alone."""
+    _check_insurance(row.insurance_type, sent)
+    if row.insurance_type != "prescription":
+        return
+    details = sent.get("coverage_details") or {}
+    for name in _PRESCRIPTION_NUMBERS:
+        if name in details and details[name] is None:
+            raise ToolError(
+                f"coverage_details.{name} cannot be cleared on prescription insurance."
+            )
+
+
+def _check_new_insurance(sent: dict[str, Any]) -> None:
+    """Refuse a new record the web form would not save."""
+    kind = sent.get("insurance_type")
+    if kind is None:
+        return  # Its schema says so
+    _check_insurance(kind, sent)
+    details = sent.get("coverage_details") or {}
+    if kind == "prescription" and not all(
+        details.get(name) for name in _PRESCRIPTION_NUMBERS
+    ):
+        raise ToolError(
+            "Prescription insurance needs coverage_details.bin_number and "
+            "coverage_details.pcn_number."
+        )
+
+
+def _save_contact(db: Session, patient_id: int, record: BaseModel) -> Any:
+    return emergency_contact_crud.create_for_patient(
+        db, patient_id=patient_id, obj_in=record
+    )
+
 
 WRITABLES: dict[str, Writable] = {
     spec.kind: spec
@@ -1430,6 +1629,185 @@ WRITABLES: dict[str, Writable] = {
                 f"onset or end date is checked against the other as stored. {_AS_READ}"
             ),
         ),
+        Writable(
+            kind="insurance",
+            crud=insurance_crud,
+            create_schema=InsuranceCreate,
+            update_schema=InsuranceUpdate,
+            fields=(
+                Field(
+                    "insurance_type",
+                    "choice",
+                    "What the policy is for. It cannot be changed later.",
+                    choices=_INSURANCE_TYPES,
+                    create_only=True,
+                ),
+                Field("company_name", "text", "The insurer.", max_length=255),
+                Field(
+                    "employer_group",
+                    "text",
+                    "The employer or organization providing it.",
+                    max_length=255,
+                ),
+                Field(
+                    "member_name",
+                    "text",
+                    "The covered person's name, as on the card.",
+                    max_length=255,
+                ),
+                Field("member_id", "text", "The member id.", max_length=100),
+                Field("group_number", "text", "The group number.", max_length=100),
+                Field("plan_name", "text", "The plan's name.", max_length=255),
+                Field(
+                    "policy_holder_name",
+                    "text",
+                    "Who holds the policy, if not the member.",
+                    max_length=255,
+                ),
+                Field(
+                    "relationship_to_holder",
+                    "choice",
+                    "Who the member is to the policy holder.",
+                    choices=HOLDER_RELATIONSHIPS,
+                ),
+                Field(
+                    "effective_date",
+                    "date",
+                    "The day coverage starts, as YYYY-MM-DD.",
+                ),
+                Field(
+                    "expiration_date",
+                    "date",
+                    "The day coverage ends, as YYYY-MM-DD; after the effective date.",
+                ),
+                Field(
+                    "status",
+                    "choice",
+                    "Whether the policy is in force; a new one is active unless this "
+                    "is set. It cannot be cleared.",
+                    choices=tuple(s.value for s in InsuranceStatus),
+                    non_nullable=True,
+                ),
+                Field(
+                    "is_primary",
+                    "boolean",
+                    "Whether this is the primary insurance of its type. A patient has "
+                    "one of each type: true clears the mark from their other insurance "
+                    "of the same type.",
+                    non_nullable=True,
+                ),
+                Field(
+                    "coverage_details",
+                    "object",
+                    "What the policy covers; the keys depend on the insurance type.",
+                    fields=tuple(
+                        _for_types(f) for keys in _COVERAGE.values() for f in keys
+                    ),
+                ),
+                Field(
+                    "contact_info",
+                    "object",
+                    "How to reach the insurer.",
+                    fields=tuple(_for_types(f) for f, _ in _INSURER_CONTACT),
+                ),
+                Field("notes", "text", "Notes; Markdown.", max_length=5000),
+                Field(
+                    "tags",
+                    "tags",
+                    "Short labels for finding the record later.",
+                    maximum=15,
+                    max_length=50,
+                ),
+            ),
+            required=(
+                "insurance_type",
+                "company_name",
+                "member_name",
+                "member_id",
+                "effective_date",
+            ),
+            links=(PRACTITIONER_REF,),
+            check_create=_check_new_insurance,
+            check_update=_check_insurance_change,
+            create_title="Record insurance",
+            update_title="Update insurance",
+            create_description=(
+                "Record an insurance policy for a patient. The type, company, member "
+                "name, member id and effective date are required; a new policy is "
+                "active unless its status says otherwise. coverage_details and "
+                "contact_info hold what depends on the type. Prescription insurance "
+                "also needs coverage_details.bin_number and pcn_number. The "
+                "practitioner is the primary care physician, for medical insurance "
+                "only. A patient has one primary insurance of each type. Returns the "
+                "new record."
+            ),
+            update_description=(
+                f"Change fields of an insurance policy. {_CHANGES_ONLY} In "
+                "coverage_details and contact_info only the keys sent change, and "
+                "null clears one. The type cannot be changed. A change of either "
+                f"date is checked against the other as stored. {_AS_READ}"
+            ),
+        ),
+        Writable(
+            kind="emergency_contacts",
+            crud=emergency_contact_crud,
+            create_schema=EmergencyContactCreate,
+            update_schema=EmergencyContactUpdate,
+            fields=(
+                Field(
+                    "name",
+                    "text",
+                    "The contact's full name; 2 to 100 characters.",
+                    max_length=100,
+                ),
+                Field(
+                    "relationship",
+                    "choice",
+                    "Who the contact is to the patient; other if none fits.",
+                    choices=CONTACT_RELATIONSHIPS,
+                ),
+                Field(
+                    "phone_number",
+                    "text",
+                    "The main phone number: digits, spaces and + - . ( ).",
+                    max_length=20,
+                ),
+                Field(
+                    "secondary_phone",
+                    "text",
+                    "Another phone number.",
+                    max_length=20,
+                ),
+                Field("email", "text", "Email address.", max_length=100),
+                Field(
+                    "is_primary",
+                    "boolean",
+                    "Whether this is the primary emergency contact, the one reached "
+                    "first. A patient has one: true clears the mark from the others.",
+                    non_nullable=True,
+                ),
+                Field(
+                    "is_active",
+                    "boolean",
+                    "Whether the contact is current; a new one is unless this is false.",
+                    non_nullable=True,
+                ),
+                Field("address", "text", "Postal address.", max_length=500),
+                Field("notes", "text", "Notes; Markdown.", max_length=5000),
+            ),
+            required=("name", "relationship", "phone_number"),
+            save_new=_save_contact,
+            create_title="Add emergency contact",
+            update_title="Update emergency contact",
+            create_description=(
+                "Add an emergency contact for a patient. The name, relationship and "
+                "phone number are required; a new contact is active, and is not the "
+                "primary one unless is_primary is true. Returns the new record."
+            ),
+            update_description=(
+                f"Change fields of an emergency contact. {_CHANGES_ONLY} {_AS_READ}"
+            ),
+        ),
     )
 }
 
@@ -1483,6 +1861,8 @@ def _check() -> None:
             if name not in {f.name for f in spec.fields}:
                 raise RuntimeError(f"{spec.kind}: required {name} is not a field")
         for field in spec.fields:
+            if (field.kind == "object") != bool(field.fields):
+                raise RuntimeError(f"{spec.kind}: {field.name} has the wrong keys")
             if field.stored_empty and field.kind != "text":
                 raise RuntimeError(f"{spec.kind}: {field.name} is not text")
             if (

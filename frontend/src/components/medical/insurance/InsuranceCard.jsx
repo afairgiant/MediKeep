@@ -179,17 +179,16 @@ const InsuranceCard = ({
               >
                 {insurance.insurance_type}
               </Badge>
-              {insurance.insurance_type === 'medical' &&
-                insurance.is_primary && (
-                  <Badge
-                    variant="filled"
-                    color="yellow"
-                    size="sm"
-                    leftSection={<IconStarFilled size={12} />}
-                  >
-                    {t('insurance.card.primary', 'Primary')}
-                  </Badge>
-                )}
+              {insurance.is_primary && (
+                <Badge
+                  variant="filled"
+                  color="yellow"
+                  size="sm"
+                  leftSection={<IconStarFilled size={12} />}
+                >
+                  {t('insurance.card.primary', 'Primary')}
+                </Badge>
+              )}
               <CardTagBadges tags={insurance.tags} getTagColor={getTagColor} />
               <FileCountBadge
                 count={fileCount}

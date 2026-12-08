@@ -817,7 +817,7 @@
         "placeholder": "Välj försäkringstyp"
       },
       "isPrimary": {
-        "description": "Markera om detta är din primära försäkring (endast sjukförsäkring)",
+        "description": "Markera om detta är din primära försäkring av den här typen",
         "label": "Primär försäkring"
       },
       "lensCoverage": {
