@@ -97,7 +97,8 @@
     "nameHint": "留空则使用导入文件中的名称。",
     "notesPlaceholder": "您对此检查的备注",
     "reportPlaceholder": "在此粘贴放射科报告",
-    "selectPractitioner": "选择医师"
+    "selectPractitioner": "选择医师",
+    "loadFailed": "无法打开该检查，请稍后重试。"
   },
   "modalities": {
     "CT": "CT",

@@ -14,6 +14,8 @@ vi.mock('../../../services/api', () => ({
     importImagingAttachment: vi.fn(),
     getImagingImportJob: vi.fn(),
     getImagingStudy: vi.fn(),
+    getImagingStudyLinks: vi.fn(() => Promise.resolve([])),
+    getRecordEncounterLinks: vi.fn(() => Promise.resolve([])),
     checkPaperlessSyncStatus: vi.fn(() => Promise.resolve({})),
     checkPapraSyncStatus: vi.fn(() => Promise.resolve({})),
     updateProcessingFiles: vi.fn(() => Promise.resolve({})),
@@ -39,6 +41,7 @@ vi.mock('../../../hooks/useGlobalData', async importOriginal => ({
   useCurrentPatient: () => ({
     patient: { id: 1, first_name: 'Ada', last_name: 'Byron' },
   }),
+  usePractitioners: () => ({ practitioners: [] }),
 }));
 
 vi.mock('../../../services/logger', () => ({
@@ -116,14 +119,15 @@ describe('DocumentManagerWithProgress - imaging attachments', () => {
     expect(screen.queryByTitle('Make an imaging study')).toBeNull();
   });
 
-  it('converts from the edit form and reloads the attachments', async () => {
+  it('converts from the edit form, opens the new study and reloads the attachments', async () => {
     const user = userEvent.setup();
     renderManager('edit');
 
     await user.click(await screen.findByTitle('Make an imaging study'));
     await user.click(await screen.findByRole('button', { name: /import/i }));
 
-    expect(await screen.findByText('CT Chest')).toBeInTheDocument();
+    expect(await screen.findByText('Edit Imaging Study')).toBeInTheDocument();
+    expect(screen.getAllByText('CT Chest').length).toBeGreaterThan(0);
     expect(api.importImagingAttachment).toHaveBeenCalledWith(
       7,
       expect.any(AbortSignal)

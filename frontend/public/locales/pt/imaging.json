@@ -97,7 +97,8 @@
     "nameHint": "Deixe em branco para usar o nome dos arquivos importados.",
     "notesPlaceholder": "Suas anotações sobre este exame",
     "reportPlaceholder": "Cole aqui o laudo radiológico",
-    "selectPractitioner": "Selecione um profissional"
+    "selectPractitioner": "Selecione um profissional",
+    "loadFailed": "Não foi possível abrir o estudo. Tente novamente em instantes."
   },
   "modalities": {
     "CT": "TC",

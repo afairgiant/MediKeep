@@ -1,4 +1,7 @@
-import type { ImagingStudy } from '../../../../types/imaging';
+import type {
+  ImagingImportStudyResult,
+  ImagingStudy,
+} from '../../../../types/imaging';
 
 export const makeStudy = (
   overrides: Partial<ImagingStudy> = {}
@@ -25,3 +28,24 @@ export const makeStudy = (
   updated_at: null,
   ...overrides,
 });
+
+export const studyResult = (
+  studyId: number,
+  overrides: Partial<ImagingImportStudyResult> = {}
+): ImagingImportStudyResult => ({
+  study_id: studyId,
+  created: true,
+  series_added: 1,
+  instances_added: 10,
+  patient_mismatch: false,
+  ...overrides,
+});
+
+/** A promise the test settles by hand. */
+export const deferred = <T = unknown>() => {
+  let resolve: (_value: T) => void = () => {};
+  const promise = new Promise<T>(settle => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+};

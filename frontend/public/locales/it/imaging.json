@@ -97,7 +97,8 @@
     "nameHint": "Lascia vuoto per usare il nome dei file importati.",
     "notesPlaceholder": "Le tue note su questo esame",
     "reportPlaceholder": "Incolla qui il referto radiologico",
-    "selectPractitioner": "Seleziona un professionista"
+    "selectPractitioner": "Seleziona un professionista",
+    "loadFailed": "Impossibile aprire lo studio. Riprova tra un momento."
   },
   "modalities": {
     "CT": "TC",

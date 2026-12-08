@@ -97,7 +97,8 @@
     "nameHint": "Laissez vide pour utiliser le nom des fichiers importés.",
     "notesPlaceholder": "Vos notes sur cet examen",
     "reportPlaceholder": "Collez ici le compte rendu radiologique",
-    "selectPractitioner": "Sélectionnez un médecin"
+    "selectPractitioner": "Sélectionnez un médecin",
+    "loadFailed": "L'examen n'a pas pu être ouvert. Réessayez dans un instant."
   },
   "modalities": {
     "CT": "Scanner",

@@ -23,8 +23,10 @@ import {
 } from '../../../constants/imagingConstants';
 import ImagingImportProgress from './ImagingImportProgress';
 import ImagingImportSummary from './ImagingImportSummary';
+import EditStudyButton from './EditStudyButton';
 import { importErrorMessage } from './importErrorMessage';
 import { useImagingImport } from './useImagingImport';
+import { useEditAfterImport } from './useImagingStudyEditor';
 import type { ImagingStudy } from '../../../types/imaging';
 
 interface ImagingImportModalProps {
@@ -34,6 +36,10 @@ interface ImagingImportModalProps {
   patientName: string;
   studies: ImagingStudy[];
   onImported: () => void;
+  /** Opens a study's edit dialog, which shows above this one. */
+  onEditStudy: (_studyId: number) => void;
+  /** The study whose edit dialog is loading, if any. */
+  loadingStudyId: number | null;
 }
 
 type Notify = (_key: string, _options: { title: string }) => void;
@@ -59,6 +65,8 @@ const ImagingImportModal = ({
   patientName,
   studies,
   onImported,
+  onEditStudy,
+  loadingStudyId,
 }: ImagingImportModalProps) => {
   const { t } = useTranslation(['imaging', 'shared']);
   const {
@@ -83,7 +91,9 @@ const ImagingImportModal = ({
     isOpenRef.current = isOpen;
   }, [isOpen]);
 
-  // Kept once seen: a study leaves the page's list when it is moved
+  useEditAfterImport(job?.job_id, summary, isOpen, onEditStudy);
+
+  // The last copy seen is kept: a study leaves the page's list when it is moved
   useEffect(() => {
     if (!summary) return;
     setTitleSources(prev => {
@@ -91,12 +101,8 @@ const ImagingImportModal = ({
       let changed = false;
       summary.studies.forEach(({ study_id: id }) => {
         const study = studies.find(item => item.id === id);
-        if (study && !(id in next)) {
-          next[id] = {
-            title: study.title,
-            study_description: study.study_description,
-            modalities: study.modalities,
-          };
+        if (study && next[id] !== study) {
+          next[id] = study;
           changed = true;
         }
       });
@@ -137,7 +143,9 @@ const ImagingImportModal = ({
   };
 
   const studyTitle = (studyId: number) => {
-    const source = titleSources[studyId];
+    // The page's copy is the newest; the kept one covers a moved study
+    const source =
+      studies.find(item => item.id === studyId) ?? titleSources[studyId];
     return source ? getStudyTitle(source, t) : t('untitled', 'Untitled study');
   };
 
@@ -247,6 +255,17 @@ const ImagingImportModal = ({
               patientName={patient?.name ?? patientName}
               studyTitle={studyTitle}
               onMoved={onImported}
+              studyAction={result =>
+                result.created && (
+                  <Group>
+                    <EditStudyButton
+                      studyId={result.study_id}
+                      onEdit={onEditStudy}
+                      loading={loadingStudyId === result.study_id}
+                    />
+                  </Group>
+                )
+              }
             />
 
             <Group justify="flex-end">

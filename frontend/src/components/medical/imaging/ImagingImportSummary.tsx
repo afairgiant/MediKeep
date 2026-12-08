@@ -179,7 +179,7 @@ interface ImagingImportSummaryProps {
   studyTitle: (_studyId: number) => string;
   onMoved: () => void;
   /** Shown under each study, e.g. a link to its viewer. */
-  studyAction?: (_studyId: number) => ReactNode;
+  studyAction?: (_result: ImagingImportStudyResult) => ReactNode;
 }
 
 /** What a finished import added and skipped, with a way to move a mismatched study. */
@@ -254,7 +254,7 @@ const ImagingImportSummary = ({
               onMoved={onMoved}
             />
           )}
-          {studyAction?.(result.study_id)}
+          {studyAction?.(result)}
         </Stack>
       ))}
 

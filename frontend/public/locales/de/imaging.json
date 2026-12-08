@@ -97,7 +97,8 @@
     "nameHint": "Leer lassen, um den Namen aus den importierten Dateien zu verwenden.",
     "notesPlaceholder": "Ihre Notizen zu dieser Untersuchung",
     "reportPlaceholder": "Radiologischen Befund hier einfügen",
-    "selectPractitioner": "Arzt auswählen"
+    "selectPractitioner": "Arzt auswählen",
+    "loadFailed": "Die Studie konnte nicht geöffnet werden. Versuchen Sie es gleich noch einmal."
   },
   "modalities": {
     "CT": "CT",

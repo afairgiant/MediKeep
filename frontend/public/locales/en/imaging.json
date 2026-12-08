@@ -97,7 +97,8 @@
     "nameHint": "Leave blank to use the name from the imported files.",
     "notesPlaceholder": "Your notes about this study",
     "reportPlaceholder": "Paste the radiology report here",
-    "selectPractitioner": "Select a practitioner"
+    "selectPractitioner": "Select a practitioner",
+    "loadFailed": "The study couldn't be opened. Try again in a moment."
   },
   "modalities": {
     "CT": "CT",

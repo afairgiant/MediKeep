@@ -97,7 +97,8 @@
     "nameHint": "Pozostaw puste, aby użyć nazwy z zaimportowanych plików.",
     "notesPlaceholder": "Twoje notatki dotyczące tego badania",
     "reportPlaceholder": "Wklej tutaj opis radiologiczny",
-    "selectPractitioner": "Wybierz lekarza"
+    "selectPractitioner": "Wybierz lekarza",
+    "loadFailed": "Nie udało się otworzyć badania. Spróbuj ponownie za chwilę."
   },
   "modalities": {
     "CT": "TK",

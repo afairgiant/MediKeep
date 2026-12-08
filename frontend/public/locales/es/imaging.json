@@ -97,7 +97,8 @@
     "nameHint": "Déjelo en blanco para usar el nombre de los archivos importados.",
     "notesPlaceholder": "Sus notas sobre este estudio",
     "reportPlaceholder": "Pegue aquí el informe radiológico",
-    "selectPractitioner": "Seleccione un profesional"
+    "selectPractitioner": "Seleccione un profesional",
+    "loadFailed": "No se pudo abrir el estudio. Inténtelo de nuevo en un momento."
   },
   "modalities": {
     "CT": "TC",
