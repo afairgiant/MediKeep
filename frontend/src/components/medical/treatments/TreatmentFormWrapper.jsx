@@ -639,7 +639,7 @@ const TreatmentFormWrapper = ({
                           label: t('shared:labels.active', 'Active'),
                         },
                         {
-                          value: 'on-hold',
+                          value: 'on_hold',
                           label: t('treatments.form.statusOnHold', 'On Hold'),
                         },
                         {

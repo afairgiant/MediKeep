@@ -311,6 +311,8 @@ export const getEntityFormatters = (
     case 'treatments':
       return {
         ...baseFormatters,
+        // Stored values such as on_hold and in_progress, shown as words
+        status: value => formatters.status(value?.replace(/_/g, ' ')),
         treatment_name: formatters.primaryName,
         treatment_type: formatters.type,
         start_date: formatters.date,

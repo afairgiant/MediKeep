@@ -22,9 +22,9 @@ from app.schemas.merged_rules import (
     ordered_check,
     status_date_check,
 )
-from app.schemas.validators import validate_lab_result_link_purpose
 from app.schemas.read_model import read_model
-
+from app.schemas.text_fields import trim_name, trim_text
+from app.schemas.validators import refuse_null, validate_lab_result_link_purpose
 
 check_start_date_for_status = status_date_check(
     "Start date", "treatments", future_ok={"planned", "on_hold", "cancelled"}
@@ -49,7 +49,40 @@ def _validate_relevance_note(v: Optional[str]) -> Optional[str]:
     return v
 
 
-class TreatmentBase(TaggedEntityMixin):
+VALID_TREATMENT_MODES = ("simple", "advanced")
+
+
+def _valid_status(value: str) -> str:
+    valid_statuses = [s.value for s in TreatmentStatus]
+    if value.lower() not in valid_statuses:
+        raise ValueError(f"Status must be one of: {', '.join(valid_statuses)}")
+    return value.lower()
+
+
+class _TreatmentFieldChecks(BaseModel):
+    """Field rules shared by create and update, so the two cannot drift."""
+
+    _trim_name = trim_name("treatment_name")
+    _trim_text = trim_text(
+        "treatment_type",
+        "description",
+        "frequency",
+        "treatment_category",
+        "outcome",
+        "location",
+        "dosage",
+        "notes",
+    )
+
+    @field_validator("mode", check_fields=False)
+    @classmethod
+    def validate_mode(cls, v):
+        if v is not None and v not in VALID_TREATMENT_MODES:
+            raise ValueError(f"Mode must be one of: {', '.join(VALID_TREATMENT_MODES)}")
+        return v
+
+
+class TreatmentBase(_TreatmentFieldChecks, TaggedEntityMixin):
     treatment_name: str = Field(
         ..., min_length=2, max_length=300, description="Name of the treatment"
     )
@@ -93,27 +126,6 @@ class TreatmentBase(TaggedEntityMixin):
 
     @model_validator(mode="before")
     @classmethod
-    def convert_empty_strings_to_none(cls, values):
-        """Convert empty strings to None for optional fields."""
-        if isinstance(values, dict):
-            # Fields that should convert empty string to None
-            optional_string_fields = [
-                "treatment_type",
-                "description",
-                "frequency",
-                "treatment_category",
-                "outcome",
-                "location",
-                "dosage",
-                "notes",
-            ]
-            for field in optional_string_fields:
-                if field in values and values[field] == "":
-                    values[field] = None
-        return values
-
-    @model_validator(mode="before")
-    @classmethod
     def validate_start_date_with_status(cls, values):
         """Validate treatment start date based on status, when both are sent."""
         if not isinstance(values, dict):
@@ -135,25 +147,14 @@ class TreatmentBase(TaggedEntityMixin):
     def validate_status(cls, v):
         if v is None:
             return "active"  # Default value
-        valid_statuses = [s.value for s in TreatmentStatus]
-        if v.lower() not in valid_statuses:
-            raise ValueError(f"Status must be one of: {', '.join(valid_statuses)}")
-        return v.lower()
-
-    @field_validator("mode")
-    @classmethod
-    def validate_mode(cls, v):
-        valid_modes = ["simple", "advanced"]
-        if v not in valid_modes:
-            raise ValueError(f"Mode must be one of: {', '.join(valid_modes)}")
-        return v
+        return _valid_status(v)
 
 
 class TreatmentCreate(TreatmentBase):
     pass
 
 
-class TreatmentUpdate(TaggedEntityUpdateMixin):
+class TreatmentUpdate(_TreatmentFieldChecks, TaggedEntityUpdateMixin):
     treatment_name: Optional[str] = Field(None, min_length=2, max_length=300)
     treatment_type: Optional[str] = Field(
         None, max_length=300
@@ -177,44 +178,12 @@ class TreatmentUpdate(TaggedEntityUpdateMixin):
         MergedRule(("start_date", "end_date"), check_end_after_start),
     )
 
-    @model_validator(mode="before")
-    @classmethod
-    def convert_empty_strings_to_none(cls, values):
-        """Convert empty strings to None for optional fields."""
-        if isinstance(values, dict):
-            optional_string_fields = [
-                "treatment_type",
-                "description",
-                "frequency",
-                "treatment_category",
-                "outcome",
-                "location",
-                "dosage",
-                "notes",
-            ]
-            for field in optional_string_fields:
-                if field in values and values[field] == "":
-                    values[field] = None
-        return values
+    _refuse_null = refuse_null("treatment_name", "mode")
 
     @field_validator("status")
     @classmethod
     def validate_status(cls, v):
-        if v is not None:
-            valid_statuses = [s.value for s in TreatmentStatus]
-            if v.lower() not in valid_statuses:
-                raise ValueError(f"Status must be one of: {', '.join(valid_statuses)}")
-            return v.lower()
-        return v
-
-    @field_validator("mode")
-    @classmethod
-    def validate_mode(cls, v):
-        if v is not None:
-            valid_modes = ["simple", "advanced"]
-            if v not in valid_modes:
-                raise ValueError(f"Mode must be one of: {', '.join(valid_modes)}")
-        return v
+        return None if v is None else _valid_status(v)
 
 
 class TreatmentResponse(TaggedEntityResponseMixin, read_model(TreatmentBase)):

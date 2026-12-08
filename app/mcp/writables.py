@@ -36,6 +36,7 @@ from app.crud.medication import medication as medication_crud
 from app.crud.procedure import procedure as procedure_crud
 from app.crud.symptom import symptom_occurrence as occurrence_crud
 from app.crud.symptom import symptom_parent as symptom_crud
+from app.crud.treatment import treatment as treatment_crud
 from app.crud.vitals import vitals as vitals_crud
 from app.mcp.registry import (
     CONDITION_REF,
@@ -64,6 +65,7 @@ from app.models.enums import (
     get_all_severity_levels,
     InsuranceStatus,
     InsuranceType,
+    TreatmentStatus,
 )
 from app.models.family import FamilyCondition
 from app.models.injuries import InjuryType
@@ -122,6 +124,11 @@ from app.schemas.procedure import (
     MAX_DURATION_MINUTES,
     ProcedureCreate,
     ProcedureUpdate,
+)
+from app.schemas.treatment import (
+    VALID_TREATMENT_MODES,
+    TreatmentCreate,
+    TreatmentUpdate,
 )
 from app.schemas.vitals import VALID_GLUCOSE_CONTEXTS, VitalsCreate, VitalsUpdate
 
@@ -271,6 +278,12 @@ def _new_record_is_active(_db: Session, _patient_id: int) -> dict[str, Any]:
     """The web form starts a new medication or condition as active, and never saves it
     without a status."""
     return {"status": "active"}
+
+
+def _new_treatment_is_planned(_db: Session, _patient_id: int) -> dict[str, Any]:
+    """The web form starts a new treatment as planned (the schema alone would make it
+    active)."""
+    return {"status": "planned"}
 
 
 # A lab result with components (or flagged as a panel) keeps its results in them: the
@@ -1094,6 +1107,115 @@ WRITABLES: dict[str, Writable] = {
                 "or restart them, and changing the name or dosage changes what they "
                 f"say. {_AS_READ}"
             ),
+        ),
+        Writable(
+            kind="treatments",
+            crud=treatment_crud,
+            create_schema=TreatmentCreate,
+            update_schema=TreatmentUpdate,
+            fields=(
+                Field(
+                    "treatment_name",
+                    "text",
+                    "The treatment, such as Physical therapy for the left knee; 2 to "
+                    "300 characters.",
+                    max_length=300,
+                ),
+                Field(
+                    "treatment_type",
+                    "text",
+                    "The kind of treatment. MediKeep offers medication_therapy, "
+                    "physical_therapy, surgery_procedure, lifestyle_dietary, "
+                    "monitoring, mental_health, rehabilitation, alternative, "
+                    "combination and other; other text is accepted.",
+                    max_length=300,
+                ),
+                Field(
+                    "status",
+                    "choice",
+                    "Where the treatment stands; a new one is planned unless this is "
+                    "set. It cannot be cleared.",
+                    choices=tuple(status.value for status in TreatmentStatus),
+                    non_nullable=True,
+                ),
+                Field(
+                    "mode",
+                    "choice",
+                    "How MediKeep lays the treatment out. simple (the default) shows "
+                    "its dosage and frequency; advanced, called Treatment Plan in "
+                    "MediKeep, shows the medications linked to it instead. It cannot "
+                    "be cleared.",
+                    choices=VALID_TREATMENT_MODES,
+                    non_nullable=True,
+                ),
+                Field(
+                    "start_date",
+                    "date",
+                    "The day it started or is to start, as YYYY-MM-DD. A day after "
+                    f"{_TODAY} is accepted only for a planned, on_hold or cancelled "
+                    "treatment, and then at most 10 years ahead.",
+                ),
+                Field(
+                    "end_date",
+                    "date",
+                    "The day it ends or ended, as YYYY-MM-DD; not before the start.",
+                ),
+                Field(
+                    "dosage",
+                    "text",
+                    "The amount each time, such as 10 mg or 1 session; shown for a "
+                    "simple treatment.",
+                    max_length=200,
+                ),
+                Field(
+                    "frequency",
+                    "text",
+                    "How often, such as twice weekly; shown for a simple treatment.",
+                    max_length=100,
+                ),
+                Field(
+                    "description",
+                    "text",
+                    "What the treatment involves; Markdown.",
+                    max_length=5000,
+                ),
+                Field(
+                    "treatment_category",
+                    "text",
+                    "The care setting, such as inpatient or outpatient.",
+                    max_length=200,
+                ),
+                Field(
+                    "location",
+                    "text",
+                    "Where the treatment is given.",
+                    max_length=200,
+                ),
+                Field(
+                    "outcome",
+                    "text",
+                    "The expected outcome.",
+                    max_length=200,
+                ),
+                Field("notes", "text", "Notes; Markdown.", max_length=5000),
+                Field(
+                    "tags",
+                    "tags",
+                    "Short labels for finding the record later.",
+                    maximum=15,
+                    max_length=50,
+                ),
+            ),
+            required=("treatment_name",),
+            links=(PRACTITIONER_REF, CONDITION_REF),
+            fill_on_create=_new_treatment_is_planned,
+            create_title="Record treatment",
+            update_title="Update treatment",
+            create_description=(
+                "Record a treatment or treatment plan for a patient. A new treatment "
+                "is planned unless its status says otherwise. Returns the new record."
+            ),
+            update_description=f"Change fields of a treatment. {_CHANGES_ONLY} {_AS_READ}",
         ),
         Writable(
             kind="procedures",

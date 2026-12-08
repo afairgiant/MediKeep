@@ -1,6 +1,6 @@
 """create_ and update_ tools for allergies, conditions, immunizations, medical equipment,
-blood donations, insurance and emergency contacts: what they save, what they refuse,
-and what they log.
+blood donations, insurance, emergency contacts, treatments and the other plain kinds:
+what they save, what they refuse, and what they log.
 
 The first part runs one set of checks over every kind in CASES. Then each kind's own
 rules; insurance and emergency contacts have theirs in test_write_insurance_contacts.
@@ -29,7 +29,7 @@ from app.models.clinical import (
 from app.models.family import FamilyMember
 from app.models.injuries import Injury
 from app.models.patient import EmergencyContact, Insurance
-from app.models.procedures import MedicalEquipment
+from app.models.procedures import MedicalEquipment, Treatment
 from app.schemas.medical_equipment import EQUIPMENT_TYPES
 from tests.mcp.conftest import call_tool, make_patient, tool_data, tool_error
 from tests.mcp.factories import READ_EVERYTHING
@@ -50,6 +50,7 @@ WRITE_THESE = {
     "insurance": "write",
     "medical_equipment": "write",
     "symptoms": "write",
+    "treatments": "write",
 }
 PRACTITIONER_NOT_FOUND = (
     "Referenced practitioner record could not be found or does not exist."
@@ -461,6 +462,59 @@ CASES = [
         clearable=("gender", "birth_year", "death_year", "notes"),
         emptied={},
     ),
+    Case(
+        kind="treatments",
+        model=Treatment,
+        record={"treatment_name": "Physical therapy"},
+        full={
+            "treatment_name": " Knee rehabilitation ",
+            "treatment_type": " physical_therapy ",
+            "status": "On_Hold",
+            "mode": "advanced",
+            "start_date": "2024-02-01",
+            "end_date": "2024-05-01",
+            "dosage": "1 session",
+            "frequency": "Weekly",
+            "description": "Strength work",
+            "treatment_category": "outpatient",
+            "location": "City Clinic",
+            "outcome": "Full range of motion",
+            "notes": "Bring shorts",
+            "tags": ["Knee"],
+        },
+        stored={
+            "treatment_name": "Knee rehabilitation",
+            "treatment_type": "physical_therapy",
+            "status": "on_hold",
+            "mode": "advanced",
+            "start_date": date(2024, 2, 1),
+            "end_date": date(2024, 5, 1),
+            "dosage": "1 session",
+            "frequency": "Weekly",
+            "description": "Strength work",
+            "treatment_category": "outpatient",
+            "location": "City Clinic",
+            "outcome": "Full range of motion",
+            "notes": "Bring shorts",
+            "tags": ["knee"],
+        },
+        change={"notes": "Changed"},
+        never_null=("treatment_name", "status", "mode"),
+        clearable=(
+            "treatment_type",
+            "start_date",
+            "end_date",
+            "dosage",
+            "frequency",
+            "description",
+            "treatment_category",
+            "location",
+            "outcome",
+            "notes",
+            "tags",
+        ),
+        emptied={"tags": []},
+    ),
 ]
 IDS = [case.kind for case in CASES]
 REQUIRED = [(case.kind, name) for case in CASES for name in case.record]
@@ -751,6 +805,7 @@ def _make_row(case, patient_id):
         },
         "injuries": {"injury_name": "Old sprain", "body_part": "Knee"},
         "family_history": {"name": "Old Aunt", "relationship": "aunt"},
+        "treatments": {"treatment_name": "Old therapy", "status": "active"},
         "symptoms": {
             "symptom_name": "Old ache",
             "first_occurrence_date": date(2020, 1, 1),
@@ -778,6 +833,87 @@ def _stored(world, writer, db, kind, **columns):
         "get_record",
         {"category": kind, "id": _opaque(writer[0], kind, row)},
     )["record"]
+
+
+class TestTreatments:
+    def test_a_new_treatment_is_planned_and_simple(self, world, writer, db_session):
+        record = _new(world, writer, "treatments", start_date=NEXT_MONTH.isoformat())
+
+        row = _row(db_session, writer[0], "treatments", record["id"])
+        assert (row.status, row.mode) == ("planned", "simple")
+        assert row.start_date == NEXT_MONTH
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            {"status": "active", "start_date": NEXT_MONTH.isoformat()},
+            {"start_date": "2024-05-02", "end_date": "2024-05-01"},
+            {"treatment_name": " a "},
+            {"status": "on-hold"},
+            {"mode": "outpatient"},
+            {"dosage": "x" * 201},
+        ],
+    )
+    def test_what_cannot_be_is_not_created(self, world, writer, db_session, values):
+        before = _count(db_session, "treatments")
+
+        _error_of(_create(world, writer, "treatments", **values))
+
+        assert _count(db_session, "treatments") == before
+
+    def test_a_future_treatment_cannot_be_made_active(self, world, writer, db_session):
+        record = _new(world, writer, "treatments", start_date=NEXT_MONTH.isoformat())
+
+        error = _error_of(
+            _change(world, writer, "treatments", record, {"status": "active"})
+        )
+
+        assert "cannot be in the future" in error
+        row = _row(db_session, writer[0], "treatments", record["id"])
+        assert row.status == "planned"
+
+    def test_a_stored_mode_that_is_not_offered_does_not_block_other_changes(
+        self, world, writer, db_session
+    ):
+        record = _stored(world, writer, db_session, "treatments", mode="outpatient")
+
+        _fine(_change(world, writer, "treatments", record, {"notes": "Moved"}))
+
+        row = _row(db_session, writer[0], "treatments", record["id"])
+        assert (row.mode, row.notes) == ("outpatient", "Moved")
+
+    def test_it_names_a_condition_and_a_practitioner_of_the_patient(
+        self, world, writer, db_session
+    ):
+        condition = _directory_id(world, writer, "conditions")
+        doctor = _directory_id(world, writer, "practitioners")
+
+        record = _new(
+            world, writer, "treatments", condition=condition, practitioner=doctor
+        )
+
+        row = _row(db_session, writer[0], "treatments", record["id"])
+        assert row.condition_id == world.records["conditions"].id
+        assert row.practitioner_id is not None
+
+    def test_another_patients_condition_is_not_found(self, world, writer, db_session):
+        other = make_patient(db_session, world.user, first_name="Other")
+        theirs = Condition(patient_id=other.id, diagnosis="Theirs", status="active")
+        db_session.add(theirs)
+        db_session.commit()
+        before = _count(db_session, "treatments")
+
+        error = _error_of(
+            _create(
+                world,
+                writer,
+                "treatments",
+                condition=_opaque(writer[0], "conditions", theirs),
+            )
+        )
+
+        assert "could not be found" in error
+        assert _count(db_session, "treatments") == before
 
 
 class TestAllergies:

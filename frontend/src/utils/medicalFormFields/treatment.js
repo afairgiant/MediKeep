@@ -121,7 +121,7 @@ export const treatmentFormFields = [
         labelKey: 'medical:treatments.treatmentStatus.options.active',
       },
       {
-        value: 'on-hold',
+        value: 'on_hold',
         labelKey: 'medical:treatments.treatmentStatus.options.onHold',
       },
       {

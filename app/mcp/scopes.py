@@ -63,6 +63,7 @@ WRITABLE_CATEGORIES = frozenset(
         "medications",
         "procedures",
         "symptoms",
+        "treatments",
         "visits",
         "vitals",
     }

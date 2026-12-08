@@ -20,7 +20,7 @@ export const treatmentsPageConfig = {
       },
       { value: 'planned', label: 'medical:treatments.filters.status.planned' },
       {
-        value: 'on-hold',
+        value: 'on_hold',
         label: 'medical:treatments.filters.status.onHold',
       },
       {

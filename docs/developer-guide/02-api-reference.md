@@ -2948,6 +2948,9 @@ Treatments support two modes:
 ```
 
 - **Mode values**: `simple` (default), `advanced`
+- **Status values**: `planned`, `active` (default), `in_progress`, `completed`, `cancelled`, `on_hold`
+- **Text**: outer spaces are trimmed and text of only spaces is stored as `null`; `treatment_name` needs 2 characters without them
+- **Updates**: `treatment_name` and `mode` cannot be set to `null`
 
 #### List Treatments
 

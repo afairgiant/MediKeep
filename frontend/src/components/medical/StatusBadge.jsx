@@ -57,6 +57,8 @@ const StatusBadge = ({
       'in-progress': { icon: '🔄', label: 'In Progress', color: 'blue' },
       ordered: { icon: '📋', label: 'Ordered', color: 'cyan' },
     };
+    // Medications store the hyphenated value, treatments the underscored one
+    configs.on_hold = configs['on-hold'];
 
     return (
       configs[status?.toLowerCase()] || {
