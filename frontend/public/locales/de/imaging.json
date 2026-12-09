@@ -194,7 +194,7 @@
     "stop": "Nach dieser Datei anhalten",
     "findMore": "Weitere suchen",
     "notifyDone": "Der Import aus Anhängen ist abgeschlossen.",
-    "notifyFailed": "Es wurden keine Anhänge importiert. Öffnen Sie „In Anhängen suchen“, um den Grund zu sehen.",
+    "notifyFailed": "Beim Import aus Anhängen ist ein Problem aufgetreten. Öffnen Sie „In Anhängen suchen“, um zu sehen, was passiert ist.",
     "status": {
       "waiting": "Wartet",
       "importing": "Wird importiert",

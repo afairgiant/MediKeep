@@ -264,6 +264,7 @@ const ImagingAttachmentScanModal = ({
               onMoved={onImported}
               onEditStudy={onEditStudy}
               loadingStudyId={loadingStudyId}
+              running={running}
             />
             <Group justify="flex-end">
               {running ? (

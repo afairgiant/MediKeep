@@ -194,7 +194,7 @@
     "stop": "Zatrzymaj po tym pliku",
     "findMore": "Szukaj dalej",
     "notifyDone": "Import z załączników został zakończony.",
-    "notifyFailed": "Nie zaimportowano żadnych załączników. Otwórz „Szukaj w załącznikach”, aby zobaczyć dlaczego.",
+    "notifyFailed": "Podczas importu z załączników wystąpił problem. Otwórz „Szukaj w załącznikach”, aby zobaczyć, co się stało.",
     "status": {
       "waiting": "Oczekuje",
       "importing": "Importowanie",

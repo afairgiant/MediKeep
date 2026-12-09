@@ -194,7 +194,7 @@
     "stop": "Detener tras este archivo",
     "findMore": "Buscar más",
     "notifyDone": "La importación desde los adjuntos ha terminado.",
-    "notifyFailed": "No se importó ningún adjunto. Abra «Buscar en adjuntos» para ver por qué.",
+    "notifyFailed": "La importación desde adjuntos tuvo un problema. Abra «Buscar en adjuntos» para ver qué ocurrió.",
     "status": {
       "waiting": "En espera",
       "importing": "Importando",

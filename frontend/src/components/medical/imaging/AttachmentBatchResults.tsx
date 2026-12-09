@@ -24,6 +24,8 @@ interface AttachmentBatchResultsProps {
   onMoved: () => void;
   onEditStudy: (_studyId: number) => void;
   loadingStudyId: number | null;
+  /** Leaving the page would stop the run, so the viewer links wait for it. */
+  running: boolean;
 }
 
 /** Each attachment of a run: its progress, then what its import added. */
@@ -35,6 +37,7 @@ const AttachmentBatchResults = ({
   onMoved,
   onEditStudy,
   loadingStudyId,
+  running,
 }: AttachmentBatchResultsProps) => {
   const { t } = useTranslation(['imaging', 'shared']);
 
@@ -88,6 +91,7 @@ const AttachmentBatchResults = ({
                   result={result}
                   onEdit={onEditStudy}
                   loadingStudyId={loadingStudyId}
+                  showViewer={!running}
                 />
               )}
             />

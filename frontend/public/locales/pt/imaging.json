@@ -194,7 +194,7 @@
     "stop": "Parar após este arquivo",
     "findMore": "Procurar mais",
     "notifyDone": "A importação dos anexos foi concluída.",
-    "notifyFailed": "Nenhum anexo foi importado. Abra \"Procurar nos anexos\" para ver porquê.",
+    "notifyFailed": "A importação dos anexos teve um problema. Abra \"Procurar nos anexos\" para ver o que aconteceu.",
     "status": {
       "waiting": "Aguardando",
       "importing": "Importando",

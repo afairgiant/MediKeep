@@ -194,7 +194,7 @@
     "stop": "Stop After This File",
     "findMore": "Find More",
     "notifyDone": "The import from attachments has finished.",
-    "notifyFailed": "No attachments were imported. Open Find in Attachments to see why.",
+    "notifyFailed": "The import from attachments ran into a problem. Open Find in Attachments to see what happened.",
     "status": {
       "waiting": "Waiting",
       "importing": "Importing",

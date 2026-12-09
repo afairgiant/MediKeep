@@ -4072,10 +4072,10 @@ updates and deletes need edit access. A study the user cannot access returns `40
 - **Purpose**: The patient's attachments that look like DICOM files or imaging archives,
   newest upload first. Files named `.dcm`, `.dicom` or `.zip` qualify; a local `.zip` is
   opened and left out unless it names a `.dcm`/`.dicom` file or a `DICOMDIR`, or one of
-  its first 20 files starts with the DICOM marker. Paperless and Papra files are listed by
+  its first 20 files starts with the DICOM marker, or it holds more files than that. Paperless and Papra files are listed by
   name alone, and a local file missing from disk is still listed
 - **Authentication**: Yes (edit access to the patient)
-- **Query Parameters**: `patient_id` (optional) - defaults to the user's own patient
+- **Query Parameters**: `patient_id` (optional) - defaults to the user's active patient
 - **Success Response** (200):
 
 ```json

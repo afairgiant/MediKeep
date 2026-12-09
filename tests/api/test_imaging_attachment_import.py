@@ -22,6 +22,7 @@ from app.models.models import EntityFile
 from app.models.procedures import Procedure
 from app.services import imaging_import_jobs, imaging_import_runs
 from app.services.generic_entity_file_service import GenericEntityFileService
+from app.services.imaging_import_service import ARCHIVE_PROBE_LIMIT
 from app.services.imaging_storage import import_staging_root
 from tests.utils.dicom import dicom_bytes, zip_bytes
 from tests.utils.user import (
@@ -581,6 +582,22 @@ class TestCandidates:
                 zip_bytes({"viewer.exe": b"MZ", "IMAGES/IM0001": dicom_bytes()})
             ),
             file_name="cd.zip",
+        )
+
+        ids = [
+            item["file_id"]
+            for item in _candidates(client, authenticated_headers).json()
+        ]
+
+        assert ids == [archive.id]
+
+    def test_keeps_an_archive_with_files_past_the_probe_limit(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        record = _record(db_session, "procedure", patient.id)
+        files = {f"viewer/{n:02}.bin": b"x" for n in range(ARCHIVE_PROBE_LIMIT + 1)}
+        archive = _attachment(
+            db_session, record, "procedure", zip_bytes(files), file_name="cd.zip"
         )
 
         ids = [

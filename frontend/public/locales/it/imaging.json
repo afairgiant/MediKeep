@@ -194,7 +194,7 @@
     "stop": "Fermati dopo questo file",
     "findMore": "Cerca altri",
     "notifyDone": "L'importazione dagli allegati è terminata.",
-    "notifyFailed": "Nessun allegato è stato importato. Apri «Cerca negli allegati» per vedere il motivo.",
+    "notifyFailed": "L'importazione dagli allegati ha avuto un problema. Apri «Cerca negli allegati» per vedere cosa è successo.",
     "status": {
       "waiting": "In attesa",
       "importing": "Importazione",

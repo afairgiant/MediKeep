@@ -194,7 +194,7 @@
     "stop": "Arrêter après ce fichier",
     "findMore": "Chercher d'autres",
     "notifyDone": "L'importation depuis les pièces jointes est terminée.",
-    "notifyFailed": "Aucune pièce jointe n'a été importée. Ouvrez « Chercher dans les pièces jointes » pour en voir la raison.",
+    "notifyFailed": "L'importation depuis les pièces jointes a rencontré un problème. Ouvrez « Chercher dans les pièces jointes » pour voir ce qui s'est passé.",
     "status": {
       "waiting": "En attente",
       "importing": "Importation",

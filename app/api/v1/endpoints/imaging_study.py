@@ -429,7 +429,7 @@ def read_imaging_attachment_candidates(
 ) -> Any:
     """The patient's attachments that look like DICOM files or imaging archives.
 
-    Needs edit access, as importing them does; defaults to the user's own patient.
+    Needs edit access, as importing them does; defaults to the user's active patient.
     """
     target_patient_id = _resolve_import_patient(db, current_user, patient_id)
     with handle_database_errors(request=request):

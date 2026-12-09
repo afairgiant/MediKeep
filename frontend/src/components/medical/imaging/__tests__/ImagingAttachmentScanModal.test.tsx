@@ -323,6 +323,27 @@ describe('ImagingAttachmentScanModal', () => {
     expect(onEditStudy).toHaveBeenCalledWith(4);
   });
 
+  it('offers the viewer only once the run ends, as leaving the page stops it', async () => {
+    const second = deferred<ImagingImportJob>();
+    importImagingAttachment.mockImplementation((fileId: number) =>
+      fileId === 1 ? Promise.resolve(finished(4)) : second.promise
+    );
+    renderModal();
+    await userEvent.click(await importButton(2));
+    await waitFor(() =>
+      expect(importImagingAttachment).toHaveBeenCalledTimes(2)
+    );
+
+    expect(screen.getByRole('button', { name: /Edit/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Open Viewer/ })).toBeNull();
+
+    second.resolve(finished(5));
+
+    expect(
+      await screen.findAllByRole('link', { name: /Open Viewer/ })
+    ).toHaveLength(2);
+  });
+
   it('says when no attachment looks like an imaging file', async () => {
     getImagingAttachmentCandidates.mockResolvedValue([]);
     renderModal();

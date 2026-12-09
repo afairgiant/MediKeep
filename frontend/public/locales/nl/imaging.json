@@ -194,7 +194,7 @@
     "stop": "Stoppen na dit bestand",
     "findMore": "Meer zoeken",
     "notifyDone": "De import uit bijlagen is voltooid.",
-    "notifyFailed": "Er zijn geen bijlagen geïmporteerd. Open 'Zoeken in bijlagen' om te zien waarom.",
+    "notifyFailed": "Er ging iets mis bij het importeren uit bijlagen. Open 'Zoeken in bijlagen' om te zien wat er gebeurde.",
     "status": {
       "waiting": "Wacht",
       "importing": "Bezig met importeren",

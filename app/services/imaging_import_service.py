@@ -185,7 +185,10 @@ def has_dicom_marker(source: Union[Path, IO[bytes]]) -> bool:
 
 
 def archive_may_hold_dicom(path: Path) -> bool:
-    """True when the ZIP names a DICOM file or index, or one of its first files starts like one."""
+    """True when the ZIP names a DICOM file or index, one of its first files starts like one,
+    or it holds more readable files than are probed.
+    """
+    unprobed = False
     try:
         with zipfile.ZipFile(path) as zf:
             probed = 0
@@ -198,16 +201,17 @@ def archive_may_hold_dicom(path: Path) -> bool:
                     or entry.name.upper() == "DICOMDIR"
                 ):
                     return True
-                if probed >= ARCHIVE_PROBE_LIMIT or (
-                    member.flag_bits & _ZIP_ENCRYPTED_FLAG
-                ):
+                if member.flag_bits & _ZIP_ENCRYPTED_FLAG:
+                    continue
+                if probed >= ARCHIVE_PROBE_LIMIT:
+                    unprobed = True
                     continue
                 probed += 1
                 if _member_has_dicom_marker(zf, member):
                     return True
     except _ZIP_READ_ERRORS + (OSError,):
         return False
-    return False
+    return unprobed
 
 
 def _member_has_dicom_marker(zf: zipfile.ZipFile, member: zipfile.ZipInfo) -> bool:

@@ -8,6 +8,7 @@ interface ImportedStudyActionsProps {
   onEdit: (_studyId: number) => void;
   /** The study whose edit dialog is loading, if any. */
   loadingStudyId: number | null;
+  showViewer?: boolean;
 }
 
 /** Opens an imported study in the viewer, and in its edit dialog when the import made it. */
@@ -15,9 +16,10 @@ const ImportedStudyActions = ({
   result,
   onEdit,
   loadingStudyId,
+  showViewer = true,
 }: ImportedStudyActionsProps) => (
   <Group>
-    <OpenViewerButton studyId={result.study_id} size="xs" />
+    {showViewer && <OpenViewerButton studyId={result.study_id} size="xs" />}
     {result.created && (
       <EditStudyButton
         studyId={result.study_id}

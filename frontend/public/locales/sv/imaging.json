@@ -194,7 +194,7 @@
     "stop": "Stoppa efter den här filen",
     "findMore": "Sök fler",
     "notifyDone": "Importen från bilagor är klar.",
-    "notifyFailed": "Inga bilagor importerades. Öppna ”Sök i bilagor” för att se varför.",
+    "notifyFailed": "Importen från bilagor stötte på ett problem. Öppna ”Sök i bilagor” för att se vad som hände.",
     "status": {
       "waiting": "Väntar",
       "importing": "Importerar",
