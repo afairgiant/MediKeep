@@ -19,6 +19,7 @@ from app.crud.emergency_contact import emergency_contact as emergency_contact_cr
 from app.crud.encounter import encounter as encounter_crud
 from app.crud.family_condition import family_condition as family_condition_crud
 from app.crud.family_member import family_member as family_member_crud
+from app.crud.imaging_study import imaging_study as imaging_study_crud
 from app.crud.immunization import immunization as immunization_crud
 from app.crud.injury import injury as injury_crud
 from app.crud.insurance import insurance as insurance_crud
@@ -86,6 +87,12 @@ from app.schemas.family_condition import (
     FamilyConditionUpdate,
 )
 from app.schemas.family_member import FamilyMemberCreate, FamilyMemberUpdate
+from app.schemas.imaging_study import (
+    NOTES_MAX_LENGTH,
+    REPORT_MAX_LENGTH,
+    TITLE_MAX_LENGTH,
+    ImagingStudyUpdate,
+)
 from app.schemas.immunization import (
     MAX_DOSE_NUMBER,
     VALID_ROUTES as IMMUNIZATION_ROUTES,
@@ -197,7 +204,8 @@ class Parent:
 
 @dataclass(frozen=True)
 class Writable:  # pylint: disable=too-many-instance-attributes
-    """A kind of record agents can create and update, and exactly what they may set."""
+    """A kind of record agents can change and, unless creatable is false, create, and
+    exactly what they may set."""
 
     kind: str
     crud: Any
@@ -205,10 +213,13 @@ class Writable:  # pylint: disable=too-many-instance-attributes
     update_schema: type[BaseModel]
     fields: tuple[Field, ...]
     required: tuple[str, ...]
-    create_title: str
     update_title: str
-    create_description: str
     update_description: str
+    # No create tool is offered when false: such records are made another way, and
+    # create_schema is then whatever checks the stored record on an update
+    creatable: bool = True
+    create_title: str = ""
+    create_description: str = ""
     # References set by opaque id; read output shows them under the same key
     links: tuple[Ref, ...] = ()
     lookups: tuple[Lookup, ...] = ()
@@ -2377,6 +2388,52 @@ WRITABLES: dict[str, Writable] = {
                 f"Change fields of an emergency contact. {_CHANGES_ONLY} {_AS_READ}"
             ),
         ),
+        Writable(
+            kind="imaging_studies",
+            crud=imaging_study_crud,
+            # Studies are made by importing files, never from fields
+            creatable=False,
+            create_schema=ImagingStudyUpdate,
+            update_schema=ImagingStudyUpdate,
+            fields=(
+                Field(
+                    "title",
+                    "text",
+                    "The study's name. Cleared, MediKeep shows the name from the "
+                    "imported files.",
+                    max_length=TITLE_MAX_LENGTH,
+                ),
+                Field(
+                    "report_text",
+                    "text",
+                    "The radiology report, as plain text; it replaces the whole "
+                    "report, which get_record shows.",
+                    max_length=REPORT_MAX_LENGTH,
+                ),
+                Field(
+                    "notes",
+                    "text",
+                    "Notes about the study; Markdown.",
+                    max_length=NOTES_MAX_LENGTH,
+                ),
+                Field(
+                    "tags",
+                    "tags",
+                    "Short labels for finding the record later.",
+                    maximum=15,
+                    max_length=50,
+                ),
+            ),
+            required=(),
+            links=(PRACTITIONER_REF,),
+            update_title="Update imaging study",
+            update_description=(
+                "Change an imaging study's name, report, notes, tags or "
+                "practitioner. Studies are added by importing their files in "
+                "MediKeep, and the other details come from those files, so neither "
+                f"can be done here. {_CHANGES_ONLY} {_AS_READ}"
+            ),
+        ),
     )
 }
 
@@ -2412,6 +2469,8 @@ def _check() -> None:
         raise RuntimeError("Writable kinds and WRITABLE_CATEGORIES differ")
     for spec in WRITABLES.values():
         _check_owner(spec)
+        if spec.creatable != bool(spec.create_title and spec.create_description):
+            raise RuntimeError(f"{spec.kind}: its create tool is half described")
         validators = spec.create_schema.__pydantic_decorators__.model_validators
         if any(v.info.mode == "after" for v in validators.values()) and not getattr(
             spec.update_schema, "MERGED_RULES", None

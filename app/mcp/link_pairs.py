@@ -477,11 +477,7 @@ def can_link_anything(principal: McpPrincipal) -> bool:
 
 def record_name(spec: Category, row: Any) -> Optional[str]:
     """The name a record is shown by when another record points to it."""
-    for field in spec.name_fields:
-        value = getattr(row, field, None)
-        if value:
-            return str(value)
-    return None
+    return spec.name_of([getattr(row, field, None) for field in spec.name_columns])
 
 
 def stamp(value: Any) -> Optional[str]:
@@ -563,7 +559,7 @@ def _links_through(  # pylint: disable=too-many-locals
     target = REGISTRY[other]
     theirs = getattr(table.model, table.column_of(other))
     where = _visible_rows(table, spec.kind, row)
-    names = [getattr(target.model, name) for name in target.name_fields]
+    names = [getattr(target.model, name) for name in target.name_columns]
     found = db.execute(
         select(table.model, *names)
         .join(target.model, target.model.id == theirs)
@@ -590,7 +586,7 @@ def _links_through(  # pylint: disable=too-many-locals
             "id": encode_id(
                 principal.token_id, other, getattr(link, table.column_of(other))
             ),
-            "name": next((str(value) for value in values if value), None),
+            "name": target.name_of(values),
             "note": link.relevance_note,
             "attributes": attributes,
             "updated_at": stamp(link.updated_at),

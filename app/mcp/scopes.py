@@ -55,6 +55,7 @@ WRITABLE_CATEGORIES = frozenset(
         "conditions",
         "emergency_contacts",
         "family_history",
+        "imaging_studies",
         "immunizations",
         "injuries",
         "insurance",

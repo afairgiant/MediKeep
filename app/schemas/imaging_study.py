@@ -6,6 +6,7 @@ from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.base_tags import TaggedEntityResponseMixin, TaggedEntityUpdateMixin
+from app.schemas.text_fields import trim_text
 from app.schemas.validators import (
     validate_link_ids,
     validate_link_note,
@@ -27,22 +28,12 @@ class ImagingStudyUpdate(TaggedEntityUpdateMixin):
     report_text: Optional[str] = Field(None, max_length=REPORT_MAX_LENGTH)
     practitioner_id: Optional[int] = Field(None, gt=0)
 
+    _trim_text = trim_text("notes", "report_text")
+
     @field_validator("title")
     @classmethod
     def validate_title(cls, v):
         return validate_text_field(v, max_length=TITLE_MAX_LENGTH, field_name="Name")
-
-    @field_validator("notes")
-    @classmethod
-    def validate_notes(cls, v):
-        return validate_text_field(v, max_length=NOTES_MAX_LENGTH, field_name="Notes")
-
-    @field_validator("report_text")
-    @classmethod
-    def validate_report_text(cls, v):
-        return validate_text_field(
-            v, max_length=REPORT_MAX_LENGTH, field_name="Report text"
-        )
 
 
 class ImagingStudyResponse(TaggedEntityResponseMixin):

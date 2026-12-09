@@ -346,10 +346,6 @@ def _empty(kind: str, reason: str) -> ToolResult:
     )
 
 
-def _name(values: tuple, names: int) -> Optional[str]:
-    return next((str(value) for value in values[:names] if value), None)
-
-
 def _resolve_refs(
     db: Session, principal: McpPrincipal, spec: Category, rows: list
 ) -> _Resolved:
@@ -362,7 +358,7 @@ def _resolve_refs(
         wanted = {getattr(row, ref.column) for row in rows} - {None}
         found: dict[int, tuple[Optional[int], Optional[str]]] = {}
         if wanted:
-            names = [getattr(target.model, name) for name in target.name_fields]
+            names = [getattr(target.model, name) for name in target.name_columns]
             owner = [target.model.patient_id] if target.patient_scoped else []
             statement = select(target.model.id, *owner, *names).where(
                 target.model.id.in_(wanted)
@@ -375,7 +371,7 @@ def _resolve_refs(
                 patient = record[1] if target.patient_scoped else None
                 found[record[0]] = (
                     patient,
-                    _name(tuple(record[1 + len(owner) :]), len(names)),
+                    target.name_of(record[1 + len(owner) :]),
                 )
         resolved[ref.key] = found
     return resolved

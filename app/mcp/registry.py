@@ -10,7 +10,7 @@ belong to "directory", and "documents" has its own rules (see app.mcp.records).
 """
 
 from dataclasses import dataclass
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, Sequence
 
 from sqlalchemy import (
     JSON,
@@ -90,6 +90,8 @@ class Category:
     descending: bool
     # Tried in order for the name shown when another record points here
     name_fields: tuple[str, ...]
+    # A list column whose items, joined, are the name when no name field has text
+    name_list: Optional[str] = None
     # Long text, shown by get_record only so a page stays small
     detail_fields: tuple[str, ...] = ()
     # Stand in for default_sort, in turn, where it is empty; default order only
@@ -101,6 +103,24 @@ class Category:
     load: tuple[Any, ...] = ()
     # Directory kinds belong to nobody: they are not tied to a patient
     patient_scoped: bool = True
+
+    @property
+    def name_columns(self) -> tuple[str, ...]:
+        """The columns a name is read from, in the order name_of takes their values."""
+        return self.name_fields + ((self.name_list,) if self.name_list else ())
+
+    def name_of(self, values: Sequence[Any]) -> Optional[str]:
+        """The name a record is shown by when another record points to it, from the
+        values of name_columns: the first name field with text, else the items of the
+        list column joined."""
+        count = len(self.name_fields)
+        for value in values[:count]:
+            if value:
+                return str(value)
+        items = values[count] if self.name_list and len(values) > count else None
+        if isinstance(items, (list, tuple)):
+            return ", ".join(str(item) for item in items if item) or None
+        return None
 
 
 PRACTITIONER_REF = Ref("practitioner", "practitioner_id", "practitioners")
@@ -594,6 +614,8 @@ REGISTRY: dict[str, Category] = {
             default_sort="study_date",
             descending=True,
             name_fields=("title", "study_description"),
+            # An unnamed study is shown by its modalities, as the web app shows it
+            name_list="modalities",
             refs=(PRACTITIONER_REF,),
         ),
         Category(
@@ -761,7 +783,7 @@ def _check() -> None:
         named = (
             list(spec.fields)
             + list(spec.detail_fields)
-            + list(spec.name_fields)
+            + list(spec.name_columns)
             + [spec.default_sort, *spec.sort_fallbacks]
             + [ref.column for ref in spec.refs]
         )

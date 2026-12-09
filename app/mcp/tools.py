@@ -209,21 +209,19 @@ _GET_SCHEMA = {
 
 
 def _write_tools() -> list[ToolSpec]:
-    """create_<kind> and update_<kind> for every writable kind.
+    """create_<kind> and update_<kind> for every writable kind, without the first for
+    a kind agents cannot create.
 
     An inner kind's tools are granted by its record's scope and log the change under
     that record's kind.
     """
     tools = []
     for spec in WRITABLES.values():
-        for definition, run, verb in (
-            (
-                create_definition(spec),
-                create_records if spec.parent else create_record,
-                "created",
-            ),
-            (update_definition(spec), update_record, "updated"),
-        ):
+        offered = [(update_definition(spec), update_record, "updated")]
+        if spec.creatable:
+            create = create_records if spec.parent else create_record
+            offered.insert(0, (create_definition(spec), create, "created"))
+        for definition, run, verb in offered:
             tools.append(
                 ToolSpec(
                     definition=definition,

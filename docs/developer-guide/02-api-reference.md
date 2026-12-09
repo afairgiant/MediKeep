@@ -4223,6 +4223,7 @@ updates and deletes need edit access. A study the user cannot access returns `40
 - **Validation**:
   - `title`: max 255 characters; blank clears it, so `study_description` shows again
   - `notes`: max 5000 characters, `report_text`: max 50000 characters
+  - Text is trimmed before its length is checked; blank text clears a field
   - Visits, procedures and conditions are linked through the link routes below
 - **Success Response** (200): Imaging study object
 - **Error Responses**:

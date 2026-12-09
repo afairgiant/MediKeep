@@ -41,6 +41,8 @@ MINIMAL = {
         "first_occurrence_date": "2025-01-01",
     },
     "family_history": {"patient_id": 1, "name": "John", "relationship": "father"},
+    # Never created through MCP: its update schema stands in
+    "imaging_studies": {},
     "treatments": {"patient_id": 1, "treatment_name": "Physical therapy"},
     "family_conditions": {"family_member_id": 1, "condition_name": "Asthma"},
     "symptom_occurrences": {
