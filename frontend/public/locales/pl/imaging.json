@@ -176,5 +176,31 @@
     "removed": "Załącznik został usunięty.",
     "removeFailed": "Obrazy zostały zaimportowane, ale nie udało się usunąć załącznika. Możesz go usunąć z wpisu.",
     "keptFailed": "Nie udało się zaimportować niektórych plików z załącznika, więc został zachowany."
+  },
+  "scan": {
+    "button": "Szukaj w załącznikach",
+    "title": "Szukaj obrazowania w załącznikach",
+    "intro": "Te załączniki wyglądają na pliki obrazowe. Obrazy z wybranych zostaną dodane do Badań obrazowych i powiązane z ich rekordem, jeśli jest to zabieg, wizyta lub schorzenie.",
+    "loading": "Przeglądanie załączników...",
+    "loadError": "Nie udało się sprawdzić załączników. Spróbuj ponownie za chwilę.",
+    "retry": "Spróbuj ponownie",
+    "empty": "Żaden załącznik nie wygląda na plik obrazowy.",
+    "selectAll": "Zaznacz wszystko",
+    "imported": "Już zaimportowano",
+    "recordLabel": "{{type}}: {{name}}",
+    "removeAttachments": "Usuń każdy załącznik po zaimportowaniu jego obrazów",
+    "tooMany": "Wybierz maksymalnie {{max}} plików naraz.",
+    "start": "Importuj zaznaczone ({{number}})",
+    "stop": "Zatrzymaj po tym pliku",
+    "findMore": "Szukaj dalej",
+    "notifyDone": "Import z załączników został zakończony.",
+    "notifyFailed": "Nie zaimportowano żadnych załączników. Otwórz „Szukaj w załącznikach”, aby zobaczyć dlaczego.",
+    "status": {
+      "waiting": "Oczekuje",
+      "importing": "Importowanie",
+      "completed": "Gotowe",
+      "failed": "Niepowodzenie",
+      "stopped": "Nie zaimportowano"
+    }
   }
 }

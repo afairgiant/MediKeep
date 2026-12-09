@@ -176,5 +176,31 @@
     "removed": "La pièce jointe a été supprimée.",
     "removeFailed": "Les images ont été importées, mais la pièce jointe n'a pas pu être supprimée. Vous pouvez la supprimer depuis l'enregistrement.",
     "keptFailed": "Certains fichiers de la pièce jointe n'ont pas pu être importés, elle a donc été conservée."
+  },
+  "scan": {
+    "button": "Chercher dans les pièces jointes",
+    "title": "Chercher de l'imagerie dans les pièces jointes",
+    "intro": "Ces pièces jointes ressemblent à des fichiers d'imagerie. Les images de celles que vous choisissez sont ajoutées aux examens d'imagerie, et liées à leur enregistrement lorsqu'il s'agit d'une intervention, d'une visite ou d'une affection.",
+    "loading": "Examen des pièces jointes...",
+    "loadError": "Les pièces jointes n'ont pas pu être vérifiées. Réessayez dans un instant.",
+    "retry": "Réessayer",
+    "empty": "Aucune pièce jointe ne ressemble à un fichier d'imagerie.",
+    "selectAll": "Tout sélectionner",
+    "imported": "Déjà importé",
+    "recordLabel": "{{type}} : {{name}}",
+    "removeAttachments": "Supprimer chaque pièce jointe une fois ses images importées",
+    "tooMany": "Choisissez au plus {{max}} fichiers à la fois.",
+    "start": "Importer la sélection ({{number}})",
+    "stop": "Arrêter après ce fichier",
+    "findMore": "Chercher d'autres",
+    "notifyDone": "L'importation depuis les pièces jointes est terminée.",
+    "notifyFailed": "Aucune pièce jointe n'a été importée. Ouvrez « Chercher dans les pièces jointes » pour en voir la raison.",
+    "status": {
+      "waiting": "En attente",
+      "importing": "Importation",
+      "completed": "Terminé",
+      "failed": "Échec",
+      "stopped": "Non importé"
+    }
   }
 }

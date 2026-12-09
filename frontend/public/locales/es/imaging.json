@@ -176,5 +176,31 @@
     "removed": "Se quitó el adjunto.",
     "removeFailed": "Las imágenes se importaron, pero no se pudo quitar el adjunto. Puede eliminarlo desde el registro.",
     "keptFailed": "Algunos archivos del adjunto no se pudieron importar, por lo que se ha conservado."
+  },
+  "scan": {
+    "button": "Buscar en adjuntos",
+    "title": "Buscar imágenes en los adjuntos",
+    "intro": "Estos adjuntos parecen archivos de imagen. Las imágenes de los que elija se añaden a Estudios de imagen y se vinculan a su registro cuando es un procedimiento, una visita o una afección.",
+    "loading": "Revisando los adjuntos...",
+    "loadError": "No se pudieron revisar los adjuntos. Inténtelo de nuevo en un momento.",
+    "retry": "Intentar de nuevo",
+    "empty": "Ningún adjunto parece un archivo de imagen.",
+    "selectAll": "Seleccionar todo",
+    "imported": "Ya importado",
+    "recordLabel": "{{type}}: {{name}}",
+    "removeAttachments": "Eliminar cada adjunto una vez importadas sus imágenes",
+    "tooMany": "Elija hasta {{max}} archivos a la vez.",
+    "start": "Importar seleccionados ({{number}})",
+    "stop": "Detener tras este archivo",
+    "findMore": "Buscar más",
+    "notifyDone": "La importación desde los adjuntos ha terminado.",
+    "notifyFailed": "No se importó ningún adjunto. Abra «Buscar en adjuntos» para ver por qué.",
+    "status": {
+      "waiting": "En espera",
+      "importing": "Importando",
+      "completed": "Hecho",
+      "failed": "Error",
+      "stopped": "No importado"
+    }
   }
 }

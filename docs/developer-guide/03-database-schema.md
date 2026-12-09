@@ -1004,6 +1004,7 @@ dots, at most 64 characters) before use. Header values are PHI and are never log
 | report_text | Text | | Radiologist's report, pasted by the user |
 | tags | JSON | DEFAULT [] | User tags |
 | practitioner_id | Integer | FK(practitioners.id, ON DELETE SET NULL) | Optional practitioner |
+| source_file_id | Integer | FK(entity_files.id, ON DELETE SET NULL) | Attachment the study was first imported from (migration `5b9e3c1d7a24`) |
 | series_count | Integer | NOT NULL | Number of series |
 | instance_count | Integer | NOT NULL | Number of stored images |
 | total_size | BigInteger | NOT NULL | Total bytes on disk |
@@ -1014,6 +1015,7 @@ dots, at most 64 characters) before use. Header values are PHI and are never log
 - `uq_imaging_studies_patient_study_uid` UNIQUE (patient_id, study_instance_uid)
 - `idx_imaging_studies_patient_date` on (patient_id, study_date)
 - `idx_imaging_studies_practitioner_id`
+- `idx_imaging_studies_source_file_id`
 
 **Relationships**:
 - `patient`: Many-to-one with Patient

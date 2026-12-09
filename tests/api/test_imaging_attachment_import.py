@@ -1,6 +1,7 @@
 """Importing a stored attachment as an imaging study."""
 
 from datetime import date, datetime
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy.orm import sessionmaker
@@ -19,12 +20,14 @@ from app.models.imaging import ImagingStudy
 from app.models.labs import LabResult
 from app.models.models import EntityFile
 from app.models.procedures import Procedure
-from app.services import imaging_import_jobs
+from app.services import imaging_import_jobs, imaging_import_runs
 from app.services.generic_entity_file_service import GenericEntityFileService
 from app.services.imaging_storage import import_staging_root
 from tests.utils.dicom import dicom_bytes, zip_bytes
 from tests.utils.user import (
+    create_family_member,
     create_random_user,
+    create_test_user_with_patient,
     create_user_token_headers,
     share_patient,
 )
@@ -50,6 +53,9 @@ def inline_jobs(db_session, monkeypatch):
         imaging_endpoints,
         "_import_limiter",
         SlidingWindowRateLimiter(max_requests=10, window_seconds=3600),
+    )
+    monkeypatch.setattr(
+        imaging_endpoints, "import_runs", imaging_import_runs.ImportRunRegistry()
     )
     return registry
 
@@ -100,8 +106,9 @@ def _attachment(db, record, entity_type, data=None, file_name="scan.dcm", **fiel
     return entity_file
 
 
-def _convert(client, headers, file_id):
-    return client.post(f"{URL}/{file_id}", headers=headers)
+def _convert(client, headers, file_id, run_id=None):
+    params = {"run_id": run_id} if run_id else None
+    return client.post(f"{URL}/{file_id}", headers=headers, params=params)
 
 
 def _no_staging_left() -> bool:
@@ -210,9 +217,7 @@ class TestConvert:
         self, db_session, patient
     ):
         record = _record(db_session, "procedure", patient.id)
-        link = imaging_endpoints._attachment_linker(
-            "procedure", record.id, patient.id + 1
-        )
+        link = imaging_endpoints._record_linker("procedure", record.id, patient.id + 1)
 
         with pytest.raises(LookupError):
             link(db_session, [1])
@@ -378,3 +383,387 @@ class TestConvertAccess:
         assert _convert(client, authenticated_headers, bad.id).status_code == 400
         assert _convert(client, authenticated_headers, good.id).status_code == 202
         assert _convert(client, authenticated_headers, good.id).status_code == 429
+
+
+class TestSourceMark:
+    def test_converted_study_records_its_attachment(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        record = _record(db_session, "procedure", patient.id)
+        attachment = _attachment(db_session, record, "procedure", dicom_bytes())
+
+        _convert(client, authenticated_headers, attachment.id)
+
+        study = db_session.query(ImagingStudy).one()
+        db_session.refresh(study)
+        assert study.source_file_id == attachment.id
+
+    def test_a_study_keeps_the_attachment_it_first_came_from(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        record = _record(db_session, "lab-result", patient.id)
+        first = _attachment(db_session, record, "lab-result", dicom_bytes())
+        second = _attachment(
+            db_session,
+            record,
+            "lab-result",
+            dicom_bytes(instance_number=2),
+            file_name="more.dcm",
+        )
+
+        _convert(client, authenticated_headers, first.id)
+        _convert(client, authenticated_headers, second.id)
+
+        study = db_session.query(ImagingStudy).one()
+        db_session.refresh(study)
+        assert study.source_file_id == first.id
+
+    def test_deleting_the_attachment_clears_the_mark(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        record = _record(db_session, "procedure", patient.id)
+        attachment = _attachment(db_session, record, "procedure", dicom_bytes())
+        _convert(client, authenticated_headers, attachment.id)
+
+        db_session.delete(attachment)
+        db_session.commit()
+
+        study = db_session.query(ImagingStudy).one()
+        db_session.refresh(study)
+        assert study.source_file_id is None
+
+    def test_a_deleted_attachment_still_links_the_study_to_its_record(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        record = _record(db_session, "procedure", patient.id)
+        attachment = _attachment(db_session, record, "procedure", dicom_bytes())
+        _convert(client, authenticated_headers, attachment.id)
+        study = db_session.query(ImagingStudy).one()
+        db_session.query(ImagingStudyProcedure).delete()
+        study.source_file_id = None
+        db_session.commit()
+        gone = SimpleNamespace(
+            id=attachment.id + 1000, entity_type="procedure", entity_id=record.id
+        )
+
+        job = SimpleNamespace(
+            id="job",
+            user_id=1,
+            patient_id=patient.id,
+            summary=SimpleNamespace(studies=[SimpleNamespace(study_id=study.id)]),
+        )
+
+        for step in imaging_endpoints._attachment_links(gone, patient.id):
+            imaging_import_jobs.ImportJobRegistry._link(db_session, job, step)
+
+        db_session.refresh(study)
+        assert study.source_file_id is None
+        assert db_session.query(ImagingStudyProcedure).count() == 1
+
+    def test_moving_the_study_clears_the_mark(
+        self, client, db_session, user_with_patient, patient, authenticated_headers
+    ):
+        record = _record(db_session, "procedure", patient.id)
+        attachment = _attachment(db_session, record, "procedure", dicom_bytes())
+        _convert(client, authenticated_headers, attachment.id)
+        study = db_session.query(ImagingStudy).one()
+        sibling = create_family_member(db_session, user_with_patient["user"])
+
+        response = client.post(
+            f"/api/v1/imaging-studies/{study.id}/move",
+            json={"target_patient_id": sibling.id},
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 200
+        db_session.refresh(study)
+        assert study.source_file_id is None
+
+
+CANDIDATES_URL = "/api/v1/imaging-studies/attachment-candidates"
+
+
+def _first_entry_unreadable(data: bytes) -> bytes:
+    """The archive with its first entry in a compression method zipfile cannot read."""
+    patched = bytearray(data)
+    unknown_method = (99).to_bytes(2, "little")
+    patched[8:10] = unknown_method
+    central = patched.index(b"PK")
+    patched[central + 10 : central + 12] = unknown_method
+    return bytes(patched)
+
+
+def _candidates(client, headers, patient_id=None):
+    params = {"patient_id": patient_id} if patient_id else None
+    return client.get(CANDIDATES_URL, headers=headers, params=params)
+
+
+class TestCandidates:
+    def test_lists_dicom_files_and_imaging_archives_with_their_records(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        procedure = _record(db_session, "procedure", patient.id)
+        visit = _record(db_session, "visit", patient.id)
+        dcm = _attachment(db_session, procedure, "procedure", dicom_bytes())
+        archive = _attachment(
+            db_session,
+            visit,
+            "visit",
+            zip_bytes({"IMAGES/IM0001": dicom_bytes()}),
+            file_name="cd.ZIP",
+        )
+
+        response = _candidates(client, authenticated_headers)
+
+        assert response.status_code == 200
+        by_id = {item["file_id"]: item for item in response.json()}
+        assert set(by_id) == {dcm.id, archive.id}
+        assert by_id[dcm.id]["entity_type"] == "procedure"
+        assert by_id[dcm.id]["record_type"] == "procedures"
+        assert by_id[archive.id]["record_type"] == "encounters"
+        assert by_id[dcm.id]["record_id"] == procedure.id
+        assert by_id[dcm.id]["record_name"] == "CT"
+        assert by_id[dcm.id]["record_date"] == "2026-01-15"
+        assert by_id[archive.id]["record_name"] == "Visit"
+        assert not by_id[dcm.id]["imported"]
+
+    def test_leaves_out_other_files_and_archives_without_dicom(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        record = _record(db_session, "procedure", patient.id)
+        _attachment(db_session, record, "procedure", b"%PDF", file_name="a.pdf")
+        _attachment(
+            db_session,
+            record,
+            "procedure",
+            zip_bytes({"letter.pdf": b"%PDF-1.4"}),
+            file_name="letters.zip",
+        )
+        _attachment(db_session, record, "procedure", b"not a zip", file_name="b.zip")
+
+        assert _candidates(client, authenticated_headers).json() == []
+
+    def test_finds_an_archive_by_its_dicom_names_or_index(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        record = _record(db_session, "procedure", patient.id)
+        named = _attachment(
+            db_session,
+            record,
+            "procedure",
+            zip_bytes({"a/b.dcm": b"x"}),
+            file_name="named.zip",
+        )
+        indexed = _attachment(
+            db_session,
+            record,
+            "procedure",
+            zip_bytes({"DICOMDIR": b"x"}),
+            file_name="indexed.zip",
+        )
+
+        ids = {
+            item["file_id"]
+            for item in _candidates(client, authenticated_headers).json()
+        }
+
+        assert ids == {named.id, indexed.id}
+
+    def test_an_unreadable_entry_does_not_hide_the_rest(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        record = _record(db_session, "procedure", patient.id)
+        archive = _attachment(
+            db_session,
+            record,
+            "procedure",
+            _first_entry_unreadable(
+                zip_bytes({"viewer.exe": b"MZ", "IMAGES/IM0001": dicom_bytes()})
+            ),
+            file_name="cd.zip",
+        )
+
+        ids = [
+            item["file_id"]
+            for item in _candidates(client, authenticated_headers).json()
+        ]
+
+        assert ids == [archive.id]
+
+    def test_lists_remote_archives_by_name(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        record = _record(db_session, "procedure", patient.id)
+        remote = _attachment(
+            db_session,
+            record,
+            "procedure",
+            file_name="cd.zip",
+            storage_backend="paperless",
+            file_path="paperless://1",
+            paperless_document_id="1",
+        )
+
+        ids = [
+            item["file_id"]
+            for item in _candidates(client, authenticated_headers).json()
+        ]
+
+        assert ids == [remote.id]
+
+    def test_marks_attachments_already_imported(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        record = _record(db_session, "procedure", patient.id)
+        attachment = _attachment(db_session, record, "procedure", dicom_bytes())
+        _convert(client, authenticated_headers, attachment.id)
+
+        [item] = _candidates(client, authenticated_headers).json()
+
+        assert item["imported"] is True
+
+    def test_only_the_patients_own_attachments(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        other = create_test_user_with_patient(db_session)
+        other_record = _record(db_session, "procedure", other["patient"].id)
+        _attachment(db_session, other_record, "procedure", dicom_bytes())
+
+        assert _candidates(client, authenticated_headers).json() == []
+
+    def test_view_only_share_is_refused(
+        self, client, db_session, patient, user_with_patient
+    ):
+        _, headers = share_patient(
+            db_session, user_with_patient["user"], patient.id, "view"
+        )
+
+        assert _candidates(client, headers, patient.id).status_code == 403
+
+    def test_edit_share_lists_the_shared_patients_attachments(
+        self, client, db_session, patient, user_with_patient
+    ):
+        _, headers = share_patient(
+            db_session, user_with_patient["user"], patient.id, "edit"
+        )
+        record = _record(db_session, "procedure", patient.id)
+        attachment = _attachment(db_session, record, "procedure", dicom_bytes())
+
+        response = _candidates(client, headers, patient.id)
+
+        assert [item["file_id"] for item in response.json()] == [attachment.id]
+
+
+RUNS_URL = "/api/v1/imaging-studies/attachment-runs"
+
+
+def _start_run(client, headers, file_ids):
+    return client.post(RUNS_URL, headers=headers, json={"file_ids": file_ids})
+
+
+class TestRuns:
+    @pytest.fixture(autouse=True)
+    def one_import_allowed(self, monkeypatch):
+        monkeypatch.setattr(
+            imaging_endpoints,
+            "_import_limiter",
+            SlidingWindowRateLimiter(max_requests=1, window_seconds=3600),
+        )
+
+    def test_a_run_counts_once_against_the_limit(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        record = _record(db_session, "lab-result", patient.id)
+        files = [
+            _attachment(
+                db_session,
+                record,
+                "lab-result",
+                dicom_bytes(instance_number=number),
+                file_name=f"{number}.dcm",
+            )
+            for number in (1, 2, 3)
+        ]
+        run = _start_run(client, authenticated_headers, [f.id for f in files])
+        assert run.status_code == 201
+        run_id = run.json()["run_id"]
+
+        codes = [
+            _convert(client, authenticated_headers, f.id, run_id).status_code
+            for f in files
+        ]
+
+        assert codes == [202, 202, 202]
+        assert (
+            _start_run(client, authenticated_headers, [files[0].id]).status_code == 429
+        )
+
+    def test_each_file_imports_once_under_a_run(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        record = _record(db_session, "procedure", patient.id)
+        attachment = _attachment(db_session, record, "procedure", dicom_bytes())
+        run_id = _start_run(client, authenticated_headers, [attachment.id]).json()[
+            "run_id"
+        ]
+
+        assert (
+            _convert(client, authenticated_headers, attachment.id, run_id).status_code
+            == 202
+        )
+        assert (
+            _convert(client, authenticated_headers, attachment.id, run_id).status_code
+            == 429
+        )
+
+    def test_a_file_outside_the_run_counts_as_usual(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        record = _record(db_session, "procedure", patient.id)
+        listed = _attachment(db_session, record, "procedure", dicom_bytes())
+        other = _attachment(
+            db_session, record, "procedure", dicom_bytes(), file_name="other.dcm"
+        )
+        run_id = _start_run(client, authenticated_headers, [listed.id]).json()["run_id"]
+
+        assert (
+            _convert(client, authenticated_headers, other.id, run_id).status_code == 429
+        )
+
+    def test_another_users_run_does_not_apply(
+        self, client, db_session, patient, user_with_patient, authenticated_headers
+    ):
+        _, headers = share_patient(
+            db_session, user_with_patient["user"], patient.id, "edit"
+        )
+        record = _record(db_session, "procedure", patient.id)
+        attachment = _attachment(db_session, record, "procedure", dicom_bytes())
+        run_id = _start_run(client, authenticated_headers, [attachment.id]).json()[
+            "run_id"
+        ]
+        # The sharer's own single allowance is spent, so only the run could let it in
+        assert _convert(client, headers, attachment.id).status_code == 202
+
+        assert _convert(client, headers, attachment.id, run_id).status_code == 429
+
+    def test_a_refused_file_stays_in_the_run(
+        self, client, db_session, patient, authenticated_headers
+    ):
+        record = _record(db_session, "procedure", patient.id)
+        attachment = _attachment(db_session, record, "procedure", b"nope", "bad.dcm")
+        run_id = _start_run(client, authenticated_headers, [attachment.id]).json()[
+            "run_id"
+        ]
+
+        assert (
+            _convert(client, authenticated_headers, attachment.id, run_id).status_code
+            == 400
+        )
+
+        assert imaging_endpoints.import_runs.claim(
+            run_id, patient.user_id, attachment.id
+        )
+
+    @pytest.mark.parametrize("file_ids", [[], [0], [1, 1], list(range(1, 52))])
+    def test_bad_file_lists_are_422(self, client, authenticated_headers, file_ids):
+        assert _start_run(client, authenticated_headers, file_ids).status_code == 422

@@ -176,5 +176,31 @@
     "removed": "L'allegato è stato rimosso.",
     "removeFailed": "Le immagini sono state importate, ma non è stato possibile rimuovere l'allegato. Puoi eliminarlo dal record.",
     "keptFailed": "Alcuni file dell'allegato non sono stati importati, quindi è stato mantenuto."
+  },
+  "scan": {
+    "button": "Cerca negli allegati",
+    "title": "Cerca immagini negli allegati",
+    "intro": "Questi allegati sembrano file di imaging. Le immagini di quelli che scegli vengono aggiunte agli Studi di imaging e collegate al loro record quando si tratta di una procedura, una visita o una condizione.",
+    "loading": "Analisi degli allegati in corso...",
+    "loadError": "Non è stato possibile controllare gli allegati. Riprova tra un momento.",
+    "retry": "Riprova",
+    "empty": "Nessun allegato sembra un file di imaging.",
+    "selectAll": "Seleziona tutto",
+    "imported": "Già importato",
+    "recordLabel": "{{type}}: {{name}}",
+    "removeAttachments": "Rimuovi ogni allegato dopo l'importazione delle sue immagini",
+    "tooMany": "Scegli al massimo {{max}} file alla volta.",
+    "start": "Importa selezionati ({{number}})",
+    "stop": "Fermati dopo questo file",
+    "findMore": "Cerca altri",
+    "notifyDone": "L'importazione dagli allegati è terminata.",
+    "notifyFailed": "Nessun allegato è stato importato. Apri «Cerca negli allegati» per vedere il motivo.",
+    "status": {
+      "waiting": "In attesa",
+      "importing": "Importazione",
+      "completed": "Fatto",
+      "failed": "Non riuscito",
+      "stopped": "Non importato"
+    }
   }
 }

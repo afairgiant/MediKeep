@@ -64,6 +64,14 @@ class AttachmentSource:
     filter_attr: Optional[str] = None
     has_legacy_files: bool = False
 
+    def record_label(self, record: Any) -> str:
+        """The record's name, or an empty string."""
+        return _first_text(record, self.label_attrs)
+
+    def record_date(self, record: Any) -> Optional[date]:
+        """The record's first set date, or None."""
+        return _first_date(record, self.date_attrs)
+
 
 ATTACHMENT_SOURCES: Tuple[AttachmentSource, ...] = (
     AttachmentSource(
@@ -143,6 +151,12 @@ ATTACHMENT_SOURCES: Tuple[AttachmentSource, ...] = (
         ("prescribed_date",),
     ),
 )
+
+SOURCE_BY_ENTITY_TYPE: Dict[str, AttachmentSource] = {
+    entity_type: source
+    for source in ATTACHMENT_SOURCES
+    for entity_type in source.entity_types
+}
 
 
 def _first_text(record: Any, attrs: Iterable[str]) -> str:
@@ -229,8 +243,8 @@ def _attachments_of_source(
     for record in records:
         if not files.get(record.id):
             continue
-        label = _first_text(record, source.label_attrs)
-        record_date = _first_date(record, source.date_attrs)
+        label = source.record_label(record)
+        record_date = source.record_date(record)
         folder = paths.folder(
             f"{record_date.isoformat() if record_date else 'undated'}"
             f"_{label or source.scope}"

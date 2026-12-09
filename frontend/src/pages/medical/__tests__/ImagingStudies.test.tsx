@@ -35,6 +35,12 @@ const {
   getImagingStudy: vi.fn(),
 }));
 
+interface PageActionStub {
+  label: string;
+  onClick: () => void;
+  disabled: boolean;
+}
+
 interface DataManagementStub {
   filters: { type: string };
   updateFilter: (_key: string, _value: string) => void;
@@ -136,12 +142,22 @@ vi.mock('../../../components/shared/MedicalPageFilters', () => ({
 vi.mock('../../../components/shared/MedicalPageActions', () => ({
   default: ({
     primaryAction,
+    secondaryActions = [],
   }: {
-    primaryAction: { label: string; onClick: () => void; disabled: boolean };
+    primaryAction: PageActionStub;
+    secondaryActions?: PageActionStub[];
   }) => (
-    <button onClick={primaryAction.onClick} disabled={primaryAction.disabled}>
-      {primaryAction.label}
-    </button>
+    <>
+      {[primaryAction, ...secondaryActions].map(action => (
+        <button
+          key={action.label}
+          onClick={action.onClick}
+          disabled={action.disabled}
+        >
+          {action.label}
+        </button>
+      ))}
+    </>
   ),
 }));
 vi.mock('../../../components/shared/EmptyState', () => ({
@@ -208,6 +224,26 @@ vi.mock('../../../components/medical/imaging', () => ({
         <button onClick={props.onImported}>finish-import</button>
         <button onClick={() => props.onEditStudy(7)}>edit-imported</button>
         <button onClick={props.onClose}>close-import</button>
+      </div>
+    ) : null,
+  ImagingAttachmentScanModal: (props: {
+    isOpen: boolean;
+    patientId: number;
+    patientName: string;
+    studies: ImagingStudy[];
+    onImported: () => void;
+    onEditStudy: (_studyId: number) => void;
+    onClose: () => void;
+  }) =>
+    props.isOpen ? (
+      <div data-testid="scan-modal">
+        {props.patientId}:{props.patientName}
+        <span data-testid="scan-studies">
+          {props.studies.map(item => item.id).join('|')}
+        </span>
+        <button onClick={props.onImported}>finish-scan</button>
+        <button onClick={() => props.onEditStudy(7)}>edit-scanned</button>
+        <button onClick={props.onClose}>close-scan</button>
       </div>
     ) : null,
   ImagingStudyFormWrapper: (props: FormStubProps) =>
@@ -528,6 +564,70 @@ describe('ImagingStudies page', () => {
     expect(screen.getByText('edit-1')).toBeDisabled();
     expect(screen.getByText('delete-1')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Import Files' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Find in Attachments' })
+    ).toBeDisabled();
+  });
+
+  it('opens the attachment scan for the current patient, reloading the list as it imports', async () => {
+    setup();
+    render(page());
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Find in Attachments' })
+    );
+
+    expect(screen.getByTestId('scan-modal')).toHaveTextContent('1:Ada Byron');
+    expect(screen.getByTestId('scan-studies')).toHaveTextContent('1');
+    await userEvent.click(screen.getByText('finish-scan'));
+    expect(refreshData).toHaveBeenCalled();
+  });
+
+  it('opens a study imported from an attachment in the form above the scan', async () => {
+    getImagingStudy.mockResolvedValue(
+      makeStudy({ id: 7, title: 'Knee', patient_id: 1 })
+    );
+    setup();
+    render(page());
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Find in Attachments' })
+    );
+
+    await userEvent.click(screen.getByText('edit-scanned'));
+
+    expect(await screen.findByTestId('input-title')).toHaveValue('Knee');
+    expect(screen.getByTestId('scan-modal')).toBeInTheDocument();
+  });
+
+  it('does not open a study from the scan once the scan is closed', async () => {
+    const load = deferred();
+    getImagingStudy.mockReturnValue(load.promise);
+    setup();
+    render(page());
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Find in Attachments' })
+    );
+
+    await userEvent.click(screen.getByText('edit-scanned'));
+    await userEvent.click(screen.getByText('close-scan'));
+    load.resolve(makeStudy({ id: 7, patient_id: 1 }));
+
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(screen.queryByTestId('scan-modal')).toBeNull();
+    expect(screen.queryByTestId('form')).toBeNull();
+  });
+
+  it('closes the attachment scan when the patient changes', async () => {
+    setup();
+    const { rerender } = render(page());
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Find in Attachments' })
+    );
+
+    setup({ patientId: 2 });
+    rerender(page());
+
+    await waitFor(() => expect(screen.queryByTestId('scan-modal')).toBeNull());
   });
 
   it('opens the import window for the current patient', async () => {

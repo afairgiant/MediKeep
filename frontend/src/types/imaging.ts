@@ -117,3 +117,20 @@ export interface ImagingImportJob {
   summary: ImagingImportSummary | null;
   error: string | null;
 }
+
+/** An attachment that looks like a DICOM file or an imaging archive. */
+export interface ImagingAttachmentCandidate {
+  file_id: number;
+  file_name: string;
+  file_size: number | null;
+  uploaded_at: string;
+  entity_type: string;
+  /** The export scope of the record's type, such as "procedures". */
+  record_type: string;
+  record_id: number;
+  /** The record's own name; empty when it has none. */
+  record_name: string;
+  record_date: string | null;
+  /** A study was already imported from this file. */
+  imported: boolean;
+}

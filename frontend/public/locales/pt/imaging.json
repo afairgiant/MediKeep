@@ -176,5 +176,31 @@
     "removed": "O anexo foi removido.",
     "removeFailed": "As imagens foram importadas, mas não foi possível remover o anexo. Você pode excluí-lo no registro.",
     "keptFailed": "Alguns arquivos do anexo não puderam ser importados, por isso ele foi mantido."
+  },
+  "scan": {
+    "button": "Procurar nos anexos",
+    "title": "Procurar imagens nos anexos",
+    "intro": "Estes anexos parecem arquivos de imagem. As imagens dos que você escolher são adicionadas aos Estudos de imagem e vinculadas ao respectivo registro quando for um procedimento, uma consulta ou uma condição.",
+    "loading": "Verificando os anexos...",
+    "loadError": "Não foi possível verificar os anexos. Tente novamente em instantes.",
+    "retry": "Tentar novamente",
+    "empty": "Nenhum anexo parece um arquivo de imagem.",
+    "selectAll": "Selecionar todos",
+    "imported": "Já importado",
+    "recordLabel": "{{type}}: {{name}}",
+    "removeAttachments": "Remover cada anexo assim que suas imagens forem importadas",
+    "tooMany": "Escolha até {{max}} arquivos por vez.",
+    "start": "Importar selecionados ({{number}})",
+    "stop": "Parar após este arquivo",
+    "findMore": "Procurar mais",
+    "notifyDone": "A importação dos anexos foi concluída.",
+    "notifyFailed": "Nenhum anexo foi importado. Abra \"Procurar nos anexos\" para ver porquê.",
+    "status": {
+      "waiting": "Aguardando",
+      "importing": "Importando",
+      "completed": "Concluído",
+      "failed": "Falhou",
+      "stopped": "Não importado"
+    }
   }
 }
