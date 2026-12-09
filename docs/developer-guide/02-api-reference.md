@@ -4049,6 +4049,12 @@ updates and deletes need edit access. A study the user cannot access returns `40
     A link that fails is logged and the import still completes. Nothing is linked if the
     record no longer belongs to the import's patient
   - Attachments on other record types are imported without a link
+  - Each imported study that has no source yet records the attachment as its
+    `source_file_id`, which marks the attachment as imported in the candidate list
+- **Query Parameters**: `run_id` (optional) - a run from `POST /imaging-studies/attachment-runs`.
+  When the run is the user's and still covers this file, the file leaves the run and the
+  import does not count against the rate limit; a file whose import is refused stays in
+  the run. An unknown, expired or used run counts as usual
 - **Success Response** (202): an import job, polled with `GET /imaging-studies/import/{job_id}`
 - **Error Responses**:
   - `400`: The file name does not end `.zip`, `.dcm` or `.dicom`, the file is empty, or
@@ -4057,6 +4063,56 @@ updates and deletes need edit access. A study the user cannot access returns `40
   - `404`: No such attachment, its record is gone, or the local file is missing
   - `409`: The file is in a Paperless or Papra the user's own connection cannot reach
   - `413`: File larger than `IMAGING_MAX_UPLOAD_SIZE`
+  - `429` `imaging_import_rate_limited`, with `Retry-After`
+
+##### Find Attachments To Import
+
+`GET /imaging-studies/attachment-candidates`
+
+- **Purpose**: The patient's attachments that look like DICOM files or imaging archives,
+  newest upload first. Files named `.dcm`, `.dicom` or `.zip` qualify; a local `.zip` is
+  opened and left out unless it names a `.dcm`/`.dicom` file or a `DICOMDIR`, or one of
+  its first 20 files starts with the DICOM marker, or it holds more files than that. Paperless and Papra files are listed by
+  name alone, and a local file missing from disk is still listed
+- **Authentication**: Yes (edit access to the patient)
+- **Query Parameters**: `patient_id` (optional) - defaults to the user's active patient
+- **Success Response** (200):
+
+```json
+[
+  {
+    "file_id": 42,
+    "file_name": "knee-mri.zip",
+    "file_size": 104857600,
+    "uploaded_at": "2026-12-01T09:30:00",
+    "entity_type": "procedure",
+    "record_type": "procedures",
+    "record_id": 7,
+    "record_name": "Knee MRI",
+    "record_date": "2026-11-28",
+    "imported": false
+  }
+]
+```
+
+- `record_type` is the export scope of the record's type, such as `procedures` or `encounters`
+- `record_name` and `record_date` are the record's own name and date, or `""` and `null`
+- `imported` is true when a study was already imported from the file
+- **Error Responses**: `403` without edit access
+
+##### Start An Attachment Run
+
+`POST /imaging-studies/attachment-runs`
+
+- **Purpose**: Import several attachments while counting once against the import rate
+  limit. Pass the returned `run_id` to `POST /imaging-studies/from-attachment/{file_id}`
+  for each file; each can be imported once under the run. Runs are kept in server memory
+  for 6 hours and are lost on restart
+- **Authentication**: Yes. Access is checked when each file is imported
+- **Request Body**: `{"file_ids": [42, 43]}` - 1 to 50 distinct positive IDs
+- **Success Response** (201): `{"run_id": "9b2e..."}`
+- **Error Responses**:
+  - `422`: An empty, repeated, non-positive or over-long list
   - `429` `imaging_import_rate_limited`, with `Retry-After`
 
 ##### Get Import Job

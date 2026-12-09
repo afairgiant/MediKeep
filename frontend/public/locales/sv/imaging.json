@@ -176,5 +176,31 @@
     "removed": "Bilagan togs bort.",
     "removeFailed": "Bilderna importerades, men bilagan kunde inte tas bort. Du kan ta bort den från posten.",
     "keptFailed": "Vissa filer i bilagan kunde inte importeras, så den behölls."
+  },
+  "scan": {
+    "button": "Sök i bilagor",
+    "title": "Sök bilddiagnostik i bilagor",
+    "intro": "De här bilagorna ser ut som bildfiler. Bilderna i dem du väljer läggs till i Bildundersökningar och kopplas till sin post när det är ett ingrepp, ett besök eller ett tillstånd.",
+    "loading": "Söker igenom bilagorna...",
+    "loadError": "Bilagorna kunde inte kontrolleras. Försök igen om en stund.",
+    "retry": "Försök igen",
+    "empty": "Inga bilagor ser ut som bildfiler.",
+    "selectAll": "Markera alla",
+    "imported": "Redan importerad",
+    "recordLabel": "{{type}}: {{name}}",
+    "removeAttachments": "Ta bort varje bilaga när dess bilder har importerats",
+    "tooMany": "Välj högst {{max}} filer åt gången.",
+    "start": "Importera valda ({{number}})",
+    "stop": "Stoppa efter den här filen",
+    "findMore": "Sök fler",
+    "notifyDone": "Importen från bilagor är klar.",
+    "notifyFailed": "Importen från bilagor stötte på ett problem. Öppna ”Sök i bilagor” för att se vad som hände.",
+    "status": {
+      "waiting": "Väntar",
+      "importing": "Importerar",
+      "completed": "Klar",
+      "failed": "Misslyckades",
+      "stopped": "Inte importerad"
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   Alert,
   Button,
@@ -12,21 +12,15 @@ import { Dropzone, type FileRejection } from '@mantine/dropzone';
 import { IconBodyScan, IconUpload, IconX } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { formatFileSize } from '../../../utils/helpers';
-import {
-  notifyError as notifyErrorJs,
-  notifySuccess as notifySuccessJs,
-} from '../../../utils/notifyTranslated';
-import {
-  IMAGING_MAX_UPLOAD_BYTES,
-  getStudyTitle,
-  type StudyTitleSource,
-} from '../../../constants/imagingConstants';
+import { IMAGING_MAX_UPLOAD_BYTES } from '../../../constants/imagingConstants';
 import ImagingImportProgress from './ImagingImportProgress';
 import ImagingImportSummary from './ImagingImportSummary';
 import EditStudyButton from './EditStudyButton';
 import { importErrorMessage } from './importErrorMessage';
 import { useImagingImport } from './useImagingImport';
+import { useNotifyWhenClosed, type ImportOutcome } from './useNotifyWhenClosed';
 import { useEditAfterImport } from './useImagingStudyEditor';
+import { useStudyTitles } from './useStudyTitles';
 import type { ImagingStudy } from '../../../types/imaging';
 
 interface ImagingImportModalProps {
@@ -41,10 +35,6 @@ interface ImagingImportModalProps {
   /** The study whose edit dialog is loading, if any. */
   loadingStudyId: number | null;
 }
-
-type Notify = (_key: string, _options: { title: string }) => void;
-const notifySuccess = notifySuccessJs as Notify;
-const notifyError = notifyErrorJs as Notify;
 
 // The extensions also match by name: browsers often report no type for .dcm
 const ACCEPT = {
@@ -80,48 +70,29 @@ const ImagingImportModal = ({
     cancel,
   } = useImagingImport(onImported);
   const [rejection, setRejection] = useState<Rejection | null>(null);
-  const [titleSources, setTitleSources] = useState<
-    Record<number, StudyTitleSource>
-  >({});
-  const isOpenRef = useRef(isOpen);
 
   const summary = phase === 'completed' ? job?.summary : null;
-
-  useEffect(() => {
-    isOpenRef.current = isOpen;
-  }, [isOpen]);
+  const { studyTitle, clear: clearTitles } = useStudyTitles(
+    summary?.studies.map(result => result.study_id) ?? [],
+    studies
+  );
 
   useEditAfterImport(job?.job_id, summary, isOpen, onEditStudy);
 
-  // The last copy seen is kept: a study leaves the page's list when it is moved
-  useEffect(() => {
-    if (!summary) return;
-    setTitleSources(prev => {
-      const next = { ...prev };
-      let changed = false;
-      summary.studies.forEach(({ study_id: id }) => {
-        const study = studies.find(item => item.id === id);
-        if (study && next[id] !== study) {
-          next[id] = study;
-          changed = true;
-        }
-      });
-      return changed ? next : prev;
-    });
-  }, [summary, studies]);
-
-  // An import that ends while the window is closed would otherwise end unseen
-  useEffect(() => {
-    if (isOpenRef.current) return;
-    const options = { title: 'imaging:import.title' };
-    if (phase === 'completed')
-      notifySuccess('imaging:import.notifyDone', options);
-    if (phase === 'failed') notifyError('imaging:import.notifyFailed', options);
-  }, [phase]);
+  let outcome: ImportOutcome = null;
+  if (phase === 'completed') outcome = 'done';
+  if (phase === 'failed') outcome = 'failed';
+  useNotifyWhenClosed(
+    isOpen,
+    outcome,
+    'imaging:import.title',
+    'imaging:import.notifyDone',
+    'imaging:import.notifyFailed'
+  );
 
   const clearImport = () => {
     cancel();
-    setTitleSources({});
+    clearTitles();
   };
 
   // A finished import starts over next time; one still running keeps its progress
@@ -140,13 +111,6 @@ const ImagingImportModal = ({
       item.errors.some(err => err.code === 'file-too-large')
     );
     setRejection(tooLarge ? { tooLarge: tooLarge.file.size } : 'type');
-  };
-
-  const studyTitle = (studyId: number) => {
-    // The page's copy is the newest; the kept one covers a moved study
-    const source =
-      studies.find(item => item.id === studyId) ?? titleSources[studyId];
-    return source ? getStudyTitle(source, t) : t('untitled', 'Untitled study');
   };
 
   return (

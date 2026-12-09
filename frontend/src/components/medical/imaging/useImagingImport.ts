@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiService } from '../../../services/api';
 import logger from '../../../services/logger';
-import type { ImagingImportJob } from '../../../types/imaging';
+import type {
+  ImagingImportJob,
+  ImagingImportSummary,
+} from '../../../types/imaging';
 
 type ImportPhase = 'idle' | 'uploading' | 'processing' | 'completed' | 'failed';
 
@@ -21,7 +24,7 @@ export interface ImportError {
 }
 
 /** The patient an import was started for, which may differ from the active one later. */
-interface ImportPatient {
+export interface ImportPatient {
   id: number | undefined;
   name: string;
 }
@@ -40,7 +43,7 @@ interface ApiError extends Error {
   malformed?: boolean;
 }
 
-interface ImagingApi {
+export interface ImagingApi {
   importImagingFile: (
     _file: File,
     _patientId: number | undefined,
@@ -51,7 +54,8 @@ interface ImagingApi {
   ) => Promise<ImagingImportJob>;
   importImagingAttachment: (
     _fileId: number,
-    _signal: AbortSignal
+    _signal: AbortSignal,
+    _runId?: string
   ) => Promise<ImagingImportJob>;
   getImagingImportJob: (
     _jobId: string,
@@ -74,7 +78,8 @@ const IDLE: ImagingImportState = {
   patient: null,
 };
 
-const isAbort = (error: unknown) => (error as Error)?.name === 'AbortError';
+export const isAbort = (error: unknown) =>
+  (error as Error)?.name === 'AbortError';
 
 const UPLOAD_ERROR_KINDS: Record<number, ImportErrorKind> = {
   0: 'network',
@@ -120,6 +125,66 @@ const wait = (ms: number, signal: AbortSignal) =>
     signal.addEventListener('abort', onAbort, { once: true });
   });
 
+/** Following a job stopped: it is gone from the server, or its status could not be read. */
+export class ImportFollowError extends Error {
+  kind: 'lost' | 'pollFailed';
+
+  constructor(kind: 'lost' | 'pollFailed') {
+    super('Stopped following an imaging import');
+    this.name = 'ImportFollowError';
+    this.kind = kind;
+  }
+}
+
+/**
+ * Polls a queued job until it completes or fails, reporting each change in progress.
+ * Brief errors are retried; rejects with ImportFollowError once the job cannot be followed.
+ */
+export const followImportJob = async (
+  first: ImagingImportJob,
+  signal: AbortSignal,
+  onChange?: (_job: ImagingImportJob) => void
+): Promise<ImagingImportJob> => {
+  let job = first;
+  let failures = 0;
+  while (job.status === 'queued' || job.status === 'running') {
+    await wait(IMPORT_POLL_INTERVAL_MS, signal);
+    try {
+      const next = await api.getImagingImportJob(job.job_id, signal);
+      failures = 0;
+      const changed =
+        next.status !== job.status ||
+        next.processed_files !== job.processed_files ||
+        next.total_files !== job.total_files;
+      job = next;
+      if (changed) onChange?.(next);
+    } catch (error) {
+      if (isAbort(error)) throw error;
+      failures += 1;
+      const lost = (error as ApiError).status === 404;
+      if (lost || failures >= MAX_POLL_FAILURES) {
+        logger.error('imaging_import_poll_error', {
+          message: 'Stopped following an imaging import',
+          status: (error as ApiError).status,
+          failures,
+          component: 'useImagingImport',
+        });
+        throw new ImportFollowError(lost ? 'lost' : 'pollFailed');
+      }
+    }
+  }
+  return job;
+};
+
+/** True when the import left nothing in the attachment but CD viewer and index files. */
+export const attachmentFullyImported = (summary: ImagingImportSummary) =>
+  summary.skipped.length === summary.skipped_count &&
+  summary.skipped.every(file => file.reason === 'ignored');
+
+/** Why an attachment import could not start. */
+export const attachmentImportError = (error: unknown): ImportError =>
+  uploadError(error as ApiError, ATTACHMENT_ERROR_KINDS);
+
 /**
  * Uploads one DICOM file or ZIP, or imports a stored attachment, then polls the import
  * job until it finishes. onFinished runs once per import that completed or may have
@@ -142,39 +207,19 @@ export const useImagingImport = (onFinished?: () => void) => {
     []
   );
 
-  /** Polls until the job ends; brief errors are retried, the job may still be running. */
+  /** Polls until the job ends; a job that may have finished still reloads the list. */
   const follow = useCallback(
     async (first: ImagingImportJob, signal: AbortSignal) => {
-      let job = first;
-      let failures = 0;
-      while (job.status === 'queued' || job.status === 'running') {
-        await wait(IMPORT_POLL_INTERVAL_MS, signal);
-        try {
-          const next = await api.getImagingImportJob(job.job_id, signal);
-          failures = 0;
-          const changed =
-            next.status !== job.status ||
-            next.processed_files !== job.processed_files ||
-            next.total_files !== job.total_files;
-          job = next;
-          if (changed) setState(prev => ({ ...prev, job: next }));
-        } catch (error) {
-          if (isAbort(error)) throw error;
-          failures += 1;
-          const lost = (error as ApiError).status === 404;
-          if (lost || failures >= MAX_POLL_FAILURES) {
-            logger.error('imaging_import_poll_error', {
-              message: 'Stopped following an imaging import',
-              status: (error as ApiError).status,
-              failures,
-              component: 'useImagingImport',
-            });
-            fail({ kind: lost ? 'lost' : 'pollFailed', detail: null });
-            // The job may have finished, so the list is worth reloading
-            onFinishedRef.current?.();
-            return;
-          }
-        }
+      let job: ImagingImportJob;
+      try {
+        job = await followImportJob(first, signal, next =>
+          setState(prev => ({ ...prev, job: next }))
+        );
+      } catch (error) {
+        if (!(error instanceof ImportFollowError)) throw error;
+        fail({ kind: error.kind, detail: null });
+        onFinishedRef.current?.();
+        return;
       }
 
       if (job.status === 'completed') {
@@ -265,7 +310,7 @@ export const useImagingImport = (onFinished?: () => void) => {
           status: (error as ApiError).status,
           component: 'useImagingImport',
         });
-        fail(uploadError(error as ApiError, ATTACHMENT_ERROR_KINDS));
+        fail(attachmentImportError(error));
         return;
       }
       await track(job, signal);

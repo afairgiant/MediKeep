@@ -4,6 +4,7 @@ import shutil
 import threading
 import time
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
@@ -48,6 +49,9 @@ from app.models.activity_log import EntityType
 from app.models.imaging import ImagingStudy
 from app.models.models import EntityFile, User
 from app.schemas.imaging_study import (
+    ImagingAttachmentCandidate,
+    ImagingAttachmentRunCreate,
+    ImagingAttachmentRunResponse,
     ImagingImportJobResponse,
     ImagingImportSummary,
     ImagingInstanceTagsResponse,
@@ -58,9 +62,12 @@ from app.schemas.imaging_study import (
 )
 from app.services.attachment_cleanup import cleanup_attachments, find_record_attachments
 from app.services.generic_entity_file_service import GenericEntityFileService
+from app.services.imaging_attachment_scan import find_attachment_candidates
 from app.services.imaging_import_jobs import ImportJob, StudyLinker, import_jobs
+from app.services.imaging_import_runs import import_runs
 from app.services.imaging_import_service import (
     IMAGING_WRITE_LOCK,
+    IMPORT_FILE_EXTENSIONS,
     ImagingImportError,
     StudyConflictError,
     move_study,
@@ -74,7 +81,6 @@ router = APIRouter()
 logger = get_logger(__name__, "app")
 
 DICOM_MEDIA_TYPE = "application/dicom"
-IMPORT_FILE_EXTENSIONS = {".zip", ".dcm", ".dicom"}
 # Network chunks are small; batching them keeps thread hops per upload low
 _UPLOAD_WRITE_SIZE = 4 * 1024 * 1024
 _import_limiter = SlidingWindowRateLimiter(max_requests=10, window_seconds=3600)
@@ -217,15 +223,35 @@ async def import_imaging_files(
 
     Returns the queued job; poll GET /import/{job_id} for progress and the summary.
     """
-    if not _import_limiter.is_allowed(current_user.id):
-        raise _import_limiter.too_many_requests(
-            current_user.id, "Too many imaging imports.", "imaging_import_rate_limited"
-        )
-    # Only queued imports count toward the limit, so a rejected upload can be retried
-    try:
+    with _import_permit(current_user.id):
         return await _queue_import(request, filename, patient_id, db, current_user)
+
+
+@contextmanager
+def _import_permit(
+    user_id: int, run_id: Optional[str] = None, file_id: Optional[int] = None
+) -> Iterator[None]:
+    """Counts one import against the user's run when it covers file_id, else their limit.
+
+    Raises the 429 once the limit is reached. The count is given back if the body
+    raises, so only queued imports count and a rejected one can be retried.
+    """
+    if (
+        run_id is not None
+        and file_id is not None
+        and import_runs.claim(run_id, user_id, file_id)
+    ):
+        give_back = partial(import_runs.release, run_id, user_id, file_id)
+    elif _import_limiter.is_allowed(user_id):
+        give_back = partial(_import_limiter.release, user_id)
+    else:
+        raise _import_limiter.too_many_requests(
+            user_id, "Too many imaging imports.", "imaging_import_rate_limited"
+        )
+    try:
+        yield
     except BaseException:
-        _import_limiter.release(current_user.id)
+        give_back()
         raise
 
 
@@ -289,17 +315,38 @@ async def _queue_import(
     return _job_response(job)
 
 
-def _attachment_linker(
+def _attachment_links(file_record: EntityFile, patient_id: int) -> List[StudyLinker]:
+    """Marks imported studies as coming from the attachment, then links them to its record.
+
+    Studies already marked from another attachment keep their mark. Each step fails on
+    its own: the mark once the attachment is gone, the link once the record no longer
+    belongs to patient_id.
+    """
+    link_record = _record_linker(
+        file_record.entity_type, file_record.entity_id, patient_id
+    )
+    links = [_source_marker(file_record.id)]
+    return links if link_record is None else [*links, link_record]
+
+
+def _source_marker(file_id: int) -> StudyLinker:
+    def mark_source(db: Session, study_ids: List[int]) -> None:
+        db.query(ImagingStudy).filter(
+            ImagingStudy.id.in_(study_ids), ImagingStudy.source_file_id.is_(None)
+        ).update({ImagingStudy.source_file_id: file_id}, synchronize_session=False)
+        db.commit()
+
+    return mark_source
+
+
+def _record_linker(
     entity_type: str, record_id: int, patient_id: int
 ) -> Optional[StudyLinker]:
-    """Links imported studies to an attachment's record; None for record types without links.
-
-    Raises LookupError, linking nothing, once the record no longer belongs to patient_id.
-    """
+    """Links imported studies to a record; None for record types without links."""
     if entity_type not in ("procedure", "condition", "visit", "encounter"):
         return None
 
-    def link(db: Session, study_ids: List[int]) -> None:
+    def link_record(db: Session, study_ids: List[int]) -> None:
         record = get_entity_by_type_and_id(db, entity_type, record_id)
         if getattr(record, "patient_id", None) != patient_id:
             raise LookupError("The record no longer belongs to the import's patient")
@@ -316,7 +363,7 @@ def _attachment_linker(
                 db, encounter_id=record_id, entity_ids=study_ids
             )
 
-    return link
+    return link_record
 
 
 @router.post(
@@ -328,6 +375,7 @@ async def import_imaging_attachment(
     *,
     file_id: int,
     request: Request,
+    run_id: Optional[str] = Query(None, min_length=1, max_length=64),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
 ) -> Any:
@@ -335,16 +383,67 @@ async def import_imaging_attachment(
 
     The attachment is copied and left in place; on procedures, visits and conditions the
     new studies are linked to the record. Poll GET /import/{job_id} as for uploads.
+    An attachment of the user's run (POST /attachment-runs) does not count against the
+    import limit again; otherwise, an unknown or used run_id is ignored.
     """
-    if not _import_limiter.is_allowed(current_user.id):
-        raise _import_limiter.too_many_requests(
-            current_user.id, "Too many imaging imports.", "imaging_import_rate_limited"
-        )
-    try:
+    with _import_permit(current_user.id, run_id, file_id):
         return await _queue_attachment_import(request, file_id, db, current_user)
-    except BaseException:
-        _import_limiter.release(current_user.id)
-        raise
+
+
+@router.post(
+    "/attachment-runs",
+    response_model=ImagingAttachmentRunResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def start_imaging_attachment_run(
+    *,
+    run_in: ImagingAttachmentRunCreate,
+    request: Request,
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """Open a run that imports these attachments, counted once against the import limit.
+
+    Pass its run_id to POST /from-attachment/{file_id} for each; each file can be
+    imported once under the run, which expires after a few hours.
+    """
+    with _import_permit(current_user.id):
+        run_id = import_runs.start(current_user.id, run_in.file_ids)
+    log_endpoint_access(
+        logger,
+        request,
+        current_user.id,
+        "imaging_attachment_run_started",
+        message="Imaging import run over attachments started",
+        files=len(run_in.file_ids),
+    )
+    return ImagingAttachmentRunResponse(run_id=run_id)
+
+
+@router.get("/attachment-candidates", response_model=List[ImagingAttachmentCandidate])
+def read_imaging_attachment_candidates(
+    *,
+    request: Request,
+    patient_id: Optional[int] = Query(None, gt=0),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """The patient's attachments that look like DICOM files or imaging archives.
+
+    Needs edit access, as importing them does; defaults to the user's active patient.
+    """
+    target_patient_id = _resolve_import_patient(db, current_user, patient_id)
+    with handle_database_errors(request=request):
+        candidates = find_attachment_candidates(db, target_patient_id)
+    log_data_access(
+        logger,
+        request,
+        current_user.id,
+        "read",
+        "ImagingAttachmentCandidate",
+        patient_id=target_patient_id,
+        count=len(candidates),
+    )
+    return candidates
 
 
 def _editable_attachment(
@@ -397,9 +496,7 @@ async def _queue_attachment_import(
         _editable_attachment, db, current_user, file_id, request
     )
     file_name = file_record.file_name
-    link = _attachment_linker(
-        file_record.entity_type, file_record.entity_id, patient_id
-    )
+    links = _attachment_links(file_record, patient_id)
     user_id = current_user.id
 
     work_dir = await run_in_threadpool(create_import_staging_dir)
@@ -418,7 +515,7 @@ async def _queue_attachment_import(
             upload_path=upload_path,
             original_name=file_name,
             work_dir=work_dir,
-            link=link,
+            links=links,
         )
     except BaseException:
         await run_in_threadpool(shutil.rmtree, work_dir, ignore_errors=True)

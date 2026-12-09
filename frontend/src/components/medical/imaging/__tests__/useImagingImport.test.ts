@@ -1,6 +1,7 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import {
+  attachmentFullyImported,
   useImagingImport,
   IMPORT_POLL_INTERVAL_MS,
   MAX_POLL_FAILURES,
@@ -309,5 +310,40 @@ describe('useImagingImport', () => {
       expect(result.current.phase).toBe('failed');
       expect(result.current.error?.kind).toBe('network');
     });
+  });
+});
+
+describe('attachmentFullyImported', () => {
+  const ignored = { name: 'DICOMDIR', reason: 'ignored' };
+
+  it('holds when nothing or only CD viewer and index files were left out', () => {
+    expect(attachmentFullyImported(summary)).toBe(true);
+    expect(
+      attachmentFullyImported({
+        ...summary,
+        skipped: [ignored],
+        skipped_count: 1,
+      })
+    ).toBe(true);
+  });
+
+  it('fails when any other file was left out', () => {
+    expect(
+      attachmentFullyImported({
+        ...summary,
+        skipped: [ignored, { name: 'report.pdf', reason: 'not_dicom' }],
+        skipped_count: 2,
+      })
+    ).toBe(false);
+  });
+
+  it('fails when the server listed only some of what it left out', () => {
+    expect(
+      attachmentFullyImported({
+        ...summary,
+        skipped: [ignored],
+        skipped_count: 2,
+      })
+    ).toBe(false);
   });
 });

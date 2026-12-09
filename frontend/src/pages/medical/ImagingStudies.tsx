@@ -3,7 +3,7 @@ import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Container, Paper, Stack } from '@mantine/core';
-import { IconBodyScan, IconUpload } from '@tabler/icons-react';
+import { IconBodyScan, IconPaperclip, IconUpload } from '@tabler/icons-react';
 import { useMedicalData } from '../../hooks/useMedicalData';
 import { useViewModalNavigation } from '../../hooks/useViewModalNavigation';
 import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
@@ -24,6 +24,7 @@ import MedicalPageLoading from '../../components/shared/MedicalPageLoading';
 import AnimatedCardGridJs from '../../components/shared/AnimatedCardGrid';
 import MedicalPageAlerts from '../../components/shared/MedicalPageAlerts';
 import {
+  ImagingAttachmentScanModal,
   ImagingImportModal,
   ImagingStudyCard,
   ImagingStudyFormWrapper,
@@ -71,15 +72,17 @@ const PageHeader = PageHeaderJs as ComponentType<{
   title: string;
   icon: ReactNode;
 }>;
+interface PageAction {
+  label: string;
+  onClick: () => void;
+  leftSection: ReactNode;
+  size: string;
+  disabled: boolean;
+  tooltip?: string;
+}
 const MedicalPageActions = MedicalPageActionsJs as unknown as ComponentType<{
-  primaryAction: {
-    label: string;
-    onClick: () => void;
-    leftSection: ReactNode;
-    size: string;
-    disabled: boolean;
-    tooltip?: string;
-  };
+  primaryAction: PageAction;
+  secondaryActions: PageAction[];
   viewMode: string;
   onViewModeChange: (_mode: string) => void;
   viewToggleSize: string;
@@ -224,6 +227,7 @@ const ImagingStudies = () => {
   }) as ViewModalNavigation;
 
   const [showImport, setShowImport] = useState(false);
+  const [showScan, setShowScan] = useState(false);
   // The last saved copy of each study, for one the list no longer holds, such as one moved away
   const [savedElsewhere, setSavedElsewhere] = useState<ImagingStudy[]>([]);
   const clearFormError = useCallback(() => setFormError(null), [setFormError]);
@@ -259,6 +263,8 @@ const ImagingStudies = () => {
   useEffect(() => {
     handleCloseForm();
     setSavedElsewhere([]);
+    // The attachments found belong to the patient the window was opened for
+    setShowScan(false);
   }, [currentPatient?.id, handleCloseForm]);
 
   const importStudies = useMemo(
@@ -271,10 +277,10 @@ const ImagingStudies = () => {
     [studies, savedElsewhere]
   );
 
-  // A study still loading for the editor must not open once the import is closed
+  // A study still loading for the editor must not open once its window is closed
   useEffect(() => {
-    if (!showImport) handleCloseForm();
-  }, [showImport, handleCloseForm]);
+    if (!showImport && !showScan) handleCloseForm();
+  }, [showImport, showScan, handleCloseForm]);
 
   const practitionerOptions = useMemo<LinkOption[]>(
     () =>
@@ -344,6 +350,16 @@ const ImagingStudies = () => {
                 disabled: isViewOnly,
                 tooltip: viewOnlyTooltip,
               }}
+              secondaryActions={[
+                {
+                  label: t('scan.button', 'Find in Attachments'),
+                  onClick: () => setShowScan(true),
+                  leftSection: <IconPaperclip size={16} />,
+                  size: 'sm',
+                  disabled: isViewOnly,
+                  tooltip: viewOnlyTooltip,
+                },
+              ]}
               viewMode={viewMode}
               onViewModeChange={setViewMode}
               viewToggleSize="sm"
@@ -467,6 +483,17 @@ const ImagingStudies = () => {
       <ImagingImportModal
         isOpen={showImport}
         onClose={() => setShowImport(false)}
+        patientId={currentPatient?.id}
+        patientName={patientName}
+        studies={importStudies}
+        onImported={refreshData}
+        onEditStudy={handleEditStudyById}
+        loadingStudyId={loadingStudyId}
+      />
+
+      <ImagingAttachmentScanModal
+        isOpen={showScan}
+        onClose={() => setShowScan(false)}
         patientId={currentPatient?.id}
         patientName={patientName}
         studies={importStudies}

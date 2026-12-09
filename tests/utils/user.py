@@ -4,12 +4,14 @@ User utilities for testing.
 
 import random
 import string
+from datetime import date
 from typing import Dict
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.crud.user import user as user_crud
+from app.models.patient import Patient
 from app.models.sharing import PatientShare
 from app.schemas.user import UserCreate
 from app.core.utils.security import create_access_token
@@ -153,3 +155,19 @@ def share_patient(db: Session, owner, patient_id: int, permission: str):
     other.active_patient_id = patient_id
     db.commit()
     return other, create_user_token_headers(other.username)
+
+
+def create_family_member(db: Session, owner) -> Patient:
+    """Another patient owned by owner, so fully accessible to them."""
+    holder = create_random_user(db)
+    patient = Patient(
+        user_id=holder["user"].id,
+        owner_user_id=owner.id,
+        first_name="Sibling",
+        last_name="User",
+        birth_date=date(2012, 6, 1),
+        gender="F",
+    )
+    db.add(patient)
+    db.commit()
+    return patient

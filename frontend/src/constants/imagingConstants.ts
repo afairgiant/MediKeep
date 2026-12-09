@@ -14,6 +14,8 @@ export const IMAGING_REPORT_MAX_LENGTH = 50000;
 
 /** The server's default IMAGING_MAX_UPLOAD_SIZE; a server set higher also needs this raised. */
 export const IMAGING_MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
+/** Most attachments one run imports; the server refuses longer runs. */
+export const IMAGING_MAX_RUN_FILES = 50;
 
 const MODALITY_COLORS: Record<string, string> = {
   CT: 'blue',
