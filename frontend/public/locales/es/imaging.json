@@ -73,7 +73,20 @@
       "length": "Medir longitud",
       "angle": "Medir ángulo",
       "rectangle": "Medir área",
-      "clearMeasurements": "Borrar medidas"
+      "clearMeasurements": "Borrar medidas",
+      "tags": "Etiquetas DICOM"
+    },
+    "tagPanel": {
+      "search": "Buscar etiquetas",
+      "loading": "Cargando etiquetas...",
+      "loadError": "No se pudieron cargar las etiquetas.",
+      "noMatches": "Ninguna etiqueta coincide con su búsqueda.",
+      "truncated": "Esta imagen tiene más etiquetas o elementos de secuencia de los que se pueden mostrar, así que algunos se omiten.",
+      "binary": "Datos binarios, {{size}}",
+      "itemCount": "Elementos: {{count}}",
+      "item": "Elemento {{number}}",
+      "privateTag": "Etiqueta privada",
+      "unknownTag": "Etiqueta desconocida"
     }
   },
   "form": {
@@ -84,7 +97,8 @@
     "nameHint": "Déjelo en blanco para usar el nombre de los archivos importados.",
     "notesPlaceholder": "Sus notas sobre este estudio",
     "reportPlaceholder": "Pegue aquí el informe radiológico",
-    "selectPractitioner": "Seleccione un profesional"
+    "selectPractitioner": "Seleccione un profesional",
+    "loadFailed": "No se pudo abrir el estudio. Inténtelo de nuevo en un momento."
   },
   "modalities": {
     "CT": "TC",
@@ -150,5 +164,17 @@
       "invalid_uid": "Identificador no válido",
       "unsupported": "Formato de imagen no compatible"
     }
+  },
+  "convert": {
+    "title": "Crear un estudio de imagen",
+    "intro": "Las imágenes de {{name}} se añadirán a Estudios de imagen.",
+    "introLinked": "Las imágenes de {{name}} se añadirán a Estudios de imagen y se vincularán a este registro.",
+    "removeAttachment": "Quitar el adjunto cuando se importen sus imágenes",
+    "start": "Importar imágenes",
+    "fetching": "Preparando el archivo...",
+    "removing": "Quitando el adjunto...",
+    "removed": "Se quitó el adjunto.",
+    "removeFailed": "Las imágenes se importaron, pero no se pudo quitar el adjunto. Puede eliminarlo desde el registro.",
+    "keptFailed": "Algunos archivos del adjunto no se pudieron importar, por lo que se ha conservado."
   }
 }

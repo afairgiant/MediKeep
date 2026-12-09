@@ -73,7 +73,20 @@
       "length": "Misura lunghezza",
       "angle": "Misura angolo",
       "rectangle": "Misura area",
-      "clearMeasurements": "Cancella misure"
+      "clearMeasurements": "Cancella misure",
+      "tags": "Tag DICOM"
+    },
+    "tagPanel": {
+      "search": "Cerca tag",
+      "loading": "Caricamento dei tag...",
+      "loadError": "Impossibile caricare i tag.",
+      "noMatches": "Nessun tag corrisponde alla ricerca.",
+      "truncated": "Questa immagine ha più tag o elementi di sequenza di quanti se ne possano mostrare, quindi alcuni sono omessi.",
+      "binary": "Dati binari, {{size}}",
+      "itemCount": "Elementi: {{count}}",
+      "item": "Elemento {{number}}",
+      "privateTag": "Tag privato",
+      "unknownTag": "Tag sconosciuto"
     }
   },
   "form": {
@@ -84,7 +97,8 @@
     "nameHint": "Lascia vuoto per usare il nome dei file importati.",
     "notesPlaceholder": "Le tue note su questo esame",
     "reportPlaceholder": "Incolla qui il referto radiologico",
-    "selectPractitioner": "Seleziona un professionista"
+    "selectPractitioner": "Seleziona un professionista",
+    "loadFailed": "Impossibile aprire lo studio. Riprova tra un momento."
   },
   "modalities": {
     "CT": "TC",
@@ -150,5 +164,17 @@
       "invalid_uid": "Identificativo non valido",
       "unsupported": "Formato immagine non supportato"
     }
+  },
+  "convert": {
+    "title": "Crea un esame di diagnostica per immagini",
+    "intro": "Le immagini in {{name}} verranno aggiunte alla diagnostica per immagini.",
+    "introLinked": "Le immagini in {{name}} verranno aggiunte alla diagnostica per immagini e collegate a questo record.",
+    "removeAttachment": "Rimuovi l'allegato dopo l'importazione delle immagini",
+    "start": "Importa immagini",
+    "fetching": "Preparazione del file...",
+    "removing": "Rimozione dell'allegato...",
+    "removed": "L'allegato è stato rimosso.",
+    "removeFailed": "Le immagini sono state importate, ma non è stato possibile rimuovere l'allegato. Puoi eliminarlo dal record.",
+    "keptFailed": "Alcuni file dell'allegato non sono stati importati, quindi è stato mantenuto."
   }
 }

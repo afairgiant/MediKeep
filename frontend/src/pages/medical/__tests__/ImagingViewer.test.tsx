@@ -21,6 +21,7 @@ const {
   viewportProps,
   viewportMounts,
   handle,
+  tagPanelProps,
 } = vi.hoisted(() => ({
   getImagingStudy: vi.fn(),
   getImagingStudySeries: vi.fn(),
@@ -28,6 +29,7 @@ const {
   clearAllMeasurements: vi.fn(),
   viewportProps: { current: null as null | Record<string, any> },
   viewportMounts: { count: 0 },
+  tagPanelProps: { current: null as null | Record<string, any> },
   handle: {
     reset: vi.fn(),
     rotate: vi.fn(),
@@ -63,6 +65,10 @@ vi.mock('../../../components/medical/imaging/viewer/cornerstone', () => ({
   getSeriesImageIds: (_studyId: number, series: ImagingSeries) =>
     series.instances.map(instance => `img-${instance.id}`),
   getSeriesImageCount: (series: ImagingSeries) => `frames-${series.id}`,
+  getSeriesInstanceAt: (series: ImagingSeries, index: number) =>
+    series.instances[index] ?? null,
+  getSeriesThumbnailImageId: (studyId: number, series: ImagingSeries) =>
+    `thumb-${studyId}-${series.id}`,
   releaseImageMemory,
   clearAllMeasurements,
 }));
@@ -84,6 +90,25 @@ vi.mock('../../../components/medical/imaging/viewer/DicomViewport', () => ({
       </div>
     );
   }),
+}));
+
+vi.mock('../../../components/medical/imaging/viewer/DicomTagPanel', () => ({
+  default: function MockTagPanel(props: Record<string, any>) {
+    tagPanelProps.current = props;
+    return props.opened ? (
+      <div data-testid="tag-panel">
+        tags of {props.instanceId}
+        <button type="button" onClick={props.onClose}>
+          close tags
+        </button>
+      </div>
+    ) : null;
+  },
+}));
+vi.mock('../../../components/medical/imaging/viewer/SeriesThumbnail', () => ({
+  default: ({ imageId }: { imageId: string | null }) => (
+    <span data-testid="thumbnail">{imageId}</span>
+  ),
 }));
 
 import { stubFullscreen } from '../../../test-utils/browserStubs';
@@ -271,6 +296,67 @@ describe('ImagingViewer page', () => {
     act(() => viewportProps.current!.onImageShown(0));
     fireEvent.keyDown(imageBox(), { key: 'w' });
     expect(viewport()).toHaveTextContent('pointer:windowLevel');
+  });
+
+  it('opens the tag panel from the toolbar and the keyboard, following the shown image across series', async () => {
+    renderPage();
+    await showImage();
+    expect(screen.queryByTestId('tag-panel')).not.toBeInTheDocument();
+    expect(tool('DICOM tags')).toHaveAttribute('aria-pressed', 'false');
+
+    await userEvent.click(tool('DICOM tags'));
+    expect(screen.getByTestId('tag-panel')).toHaveTextContent('tags of 100');
+    expect(tool('DICOM tags')).toHaveAttribute('aria-pressed', 'true');
+    expect(tagPanelProps.current!.studyId).toBe(4);
+
+    fireEvent.keyDown(imageBox(), { key: 'ArrowDown' });
+    expect(screen.getByTestId('tag-panel')).toHaveTextContent('tags of 101');
+
+    await userEvent.click(screen.getByRole('button', { name: /Series 3/ }));
+    expect(screen.getByTestId('tag-panel')).toHaveTextContent('tags of 200');
+
+    act(() => viewportProps.current!.onImageShown(0));
+    fireEvent.keyDown(imageBox(), { key: 't' });
+    expect(screen.queryByTestId('tag-panel')).not.toBeInTheDocument();
+
+    fireEvent.keyDown(imageBox(), { key: 't' });
+    await userEvent.click(screen.getByRole('button', { name: 'close tags' }));
+    expect(screen.queryByTestId('tag-panel')).not.toBeInTheDocument();
+  });
+
+  it('shows a thumbnail of each series only where the series list is shown', async () => {
+    const wide = vi.spyOn(window, 'matchMedia').mockImplementation(
+      query =>
+        ({
+          matches: query === '(min-width: 62em)',
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          onchange: null,
+          dispatchEvent: vi.fn(),
+        }) as MediaQueryList
+    );
+    try {
+      renderPage();
+      await ready();
+
+      await waitFor(() =>
+        expect(
+          screen.getAllByTestId('thumbnail').map(item => item.textContent)
+        ).toEqual(['thumb-4-11', 'thumb-4-12'])
+      );
+    } finally {
+      wide.mockRestore();
+    }
+  });
+
+  it('loads no thumbnails on narrow screens, where a menu picks the series', async () => {
+    renderPage();
+    await ready();
+
+    expect(screen.queryByTestId('thumbnail')).not.toBeInTheDocument();
   });
 
   it('removes the selected measurement with Delete or Backspace, and clears them from the toolbar', async () => {
@@ -566,6 +652,8 @@ describe('ImagingViewer page', () => {
       expect(shown).toContainElement(screen.getByRole('toolbar'));
       expect(shown).toContainElement(screen.getByRole('slider'));
       expect(tool('Exit fullscreen')).toBeInTheDocument();
+      await userEvent.click(tool('DICOM tags'));
+      expect(shown).toContainElement(screen.getByTestId('tag-panel'));
 
       fireEvent.keyDown(imageBox(), { key: 'f' });
       expect(fullscreen.exitFullscreen).toHaveBeenCalled();

@@ -249,6 +249,7 @@ def set_primary_emergency_contact(
     db: Session = Depends(deps.get_db),
     emergency_contact_id: int,
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Set an emergency contact as the primary contact."""
     with handle_database_errors(request=request):
@@ -261,15 +262,18 @@ def set_primary_emergency_contact(
                 request=request,
             )
 
-        # Security check: ensure the contact belongs to the current user
+        # Security check: the user must be able to edit the contact's patient
         deps.verify_patient_record_access(
-            getattr(contact_obj, "patient_id"),
+            contact_obj.patient_id,
             current_user_patient_id,
             "emergency contact",
+            db=db,
+            current_user=current_user,
+            permission="edit",
         )
 
         # Set as primary
         updated_contact = emergency_contact.set_primary_contact(
-            db, contact_id=emergency_contact_id, patient_id=current_user_patient_id
+            db, contact_id=emergency_contact_id, patient_id=contact_obj.patient_id
         )
         return updated_contact

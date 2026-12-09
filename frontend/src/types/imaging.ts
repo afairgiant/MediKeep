@@ -42,6 +42,23 @@ export interface ImagingSeries {
   instances: ImagingInstance[];
 }
 
+/** One DICOM header tag; binary values give only binary_length, sequences only items. */
+export interface DicomTag {
+  tag: string;
+  keyword: string;
+  name: string;
+  vr: string;
+  value: string | null;
+  binary_length: number | null;
+  items: DicomTag[][] | null;
+}
+
+/** truncated is set when the server left tags or sequence items out. */
+export interface ImagingInstanceTags {
+  tags: DicomTag[];
+  truncated: boolean;
+}
+
 /** The user-editable fields, as the edit form holds them. */
 export interface ImagingStudyFormData {
   title: string;
@@ -85,6 +102,8 @@ export interface ImagingImportSummary {
   duplicates_skipped: number;
   skipped: ImagingImportSkippedFile[];
   skipped_count: number;
+  /** Skips that may have been images: not ignored entries or non-DICOM files. */
+  failed_count: number;
 }
 
 export type ImagingImportStatus = 'queued' | 'running' | 'completed' | 'failed';

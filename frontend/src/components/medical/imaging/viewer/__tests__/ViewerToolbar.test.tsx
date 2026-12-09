@@ -40,6 +40,7 @@ const renderToolbar = (props = {}) => {
         framesPerSecond={15}
         fullscreen={false}
         pointerTool="windowLevel"
+        tagsOpen={false}
         {...handlers}
         {...props}
       />
@@ -59,6 +60,7 @@ describe('ViewerToolbar', () => {
       'Invert',
       'Abspielen',
       'Fullscreen',
+      'DICOM tags',
     ]) {
       await userEvent.click(screen.getByRole('button', { name }));
     }
@@ -71,6 +73,7 @@ describe('ViewerToolbar', () => {
       'invert',
       'play',
       'fullscreen',
+      'tags',
     ]);
     expect(onReset).toHaveBeenCalledTimes(1);
   });
@@ -130,6 +133,19 @@ describe('ViewerToolbar', () => {
     expect(
       await screen.findByText('Abspielen (Leertaste)')
     ).toBeInTheDocument();
+  });
+
+  it('shows the tag panel button as pressed while the panel is open', () => {
+    renderToolbar({ tagsOpen: true });
+
+    expect(screen.getByRole('button', { name: 'DICOM tags' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'DICOM tags' })).toHaveAttribute(
+      'aria-keyshortcuts',
+      'T'
+    );
   });
 
   it('shows invert as pressed while on', () => {

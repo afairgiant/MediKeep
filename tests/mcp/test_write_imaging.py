@@ -177,8 +177,8 @@ def test_a_study_can_now_be_linked(world, writer, db_session):
 
 
 class TestNameOfAStudy:
-    """A study is named for other records as the web names it: its title, else its
-    description, else its modalities."""
+    """A study is named for other records as ImagingStudy.display_name names it: its
+    title, else its description, else its modality codes."""
 
     @pytest.mark.parametrize(
         "title, description, modalities, name",

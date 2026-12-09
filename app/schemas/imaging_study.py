@@ -182,6 +182,25 @@ class ImagingSeriesResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class DicomTagResponse(BaseModel):
+    """One header tag; binary values give only binary_length, sequences only items."""
+
+    tag: str
+    keyword: str
+    name: str
+    vr: str
+    value: Optional[str] = None
+    binary_length: Optional[int] = None
+    items: Optional[List[List["DicomTagResponse"]]] = None
+
+
+class ImagingInstanceTagsResponse(BaseModel):
+    """truncated is set when tags or sequence items were left out to cap the size."""
+
+    tags: List[DicomTagResponse]
+    truncated: bool
+
+
 class ImagingStudyMove(BaseModel):
     target_patient_id: int = Field(..., gt=0)
 
@@ -206,13 +225,18 @@ class ImagingImportStudyResult(BaseModel):
 
 
 class ImagingImportSummary(BaseModel):
-    """skipped is capped; skipped_count counts every skipped file."""
+    """skipped is capped; skipped_count counts every skipped file.
+
+    failed_count counts the skips that may have been images, leaving out ignored
+    entries and files that are not DICOM.
+    """
 
     studies: List[ImagingImportStudyResult]
     instances_added: int
     duplicates_skipped: int
     skipped: List[ImagingImportSkippedFile]
     skipped_count: int
+    failed_count: int = 0
 
     model_config = ConfigDict(from_attributes=True)
 

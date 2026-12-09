@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
@@ -219,5 +220,63 @@ describe("FileList file stored in another member's Paperless or Papra", () => {
 
     expect(onDownload).toHaveBeenCalledWith(1, 'report.pdf');
     expect(screen.getByTitle('fileList.deleteFile')).toBeInTheDocument();
+  });
+});
+
+describe('FileList imaging conversion', () => {
+  const localFile = (overrides: Record<string, unknown>) => ({
+    ...baseFile,
+    storage_backend: 'local',
+    paperless_document_id: null,
+    file_path: 'uploads/scan.zip',
+    ...overrides,
+  });
+
+  const renderList = (
+    files: Record<string, unknown>[],
+    filesToDelete: number[] = []
+  ) => {
+    const onConvertToImaging = vi.fn();
+    const ConvertibleFileList = FileList as unknown as ComponentType<{
+      files: Record<string, unknown>[];
+      filesToDelete: number[];
+      onConvertToImaging: (_file: Record<string, unknown>) => void;
+    }>;
+    render(
+      <MantineProvider>
+        <ConvertibleFileList
+          files={files}
+          filesToDelete={filesToDelete}
+          onConvertToImaging={onConvertToImaging}
+        />
+      </MantineProvider>
+    );
+    return onConvertToImaging;
+  };
+
+  it.each(['scan.zip', 'IMAGE.DCM', 'slice.dicom'])(
+    'offers to make an imaging study from %s',
+    fileName => {
+      const file = localFile({ file_name: fileName });
+      const onConvertToImaging = renderList([file]);
+
+      fireEvent.click(screen.getByTitle('Make an imaging study'));
+
+      expect(onConvertToImaging).toHaveBeenCalledWith(file);
+    }
+  );
+
+  it.each([
+    ['another kind of file', localFile({ file_name: 'report.pdf' }), []],
+    ['a file marked for deletion', localFile({ file_name: 'scan.zip' }), [1]],
+    [
+      'a file stored out of reach',
+      localFile({ file_name: 'scan.zip', stored_elsewhere: true }),
+      [],
+    ],
+  ])('does not offer it for %s', (_case, file, filesToDelete) => {
+    renderList([file], filesToDelete as number[]);
+
+    expect(screen.queryByTitle('Make an imaging study')).toBeNull();
   });
 });

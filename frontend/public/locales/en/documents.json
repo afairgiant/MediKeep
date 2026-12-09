@@ -46,7 +46,8 @@
       "storedElsewhere": "This document is stored in another member's {{service}}, which your {{service}} connection can't reach. They can open it from their account.",
       "title": "Document not available",
       "unavailable": "This document was not stored successfully, so it can't be opened. You can remove it in the record's Edit form and upload it again."
-    }
+    },
+    "convertToImaging": "Make an imaging study"
   },
   "fileUpload": {
     "accepted": "Accepted: {{types}} • Max size: {{size}}MB",

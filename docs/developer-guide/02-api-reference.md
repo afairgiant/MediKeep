@@ -79,6 +79,17 @@
 - `429`: Too many requests (rate limit)
 - `500`: Internal server error
 
+### References Between Records
+
+A field that names another record (`condition_id` on visits, treatments and procedures,
+`medication_id` on allergies, and the record named in a symptom link) must name a record of the
+same patient. Anything else, including an id that does not exist, returns `404`. On the symptom
+link routes the symptom is the one in the path; `symptom_id` in the body is ignored.
+
+Writing symptom occurrences, symptom links, `POST /emergency-contacts/{id}/set-primary` and
+`POST /medications/{id}/reminders/test` need `edit` access to the patient. With `view` access they
+return `404`.
+
 ### Partial Updates
 
 `PUT` saves only the fields in the request body. Rules that compare two fields are checked on the
@@ -1280,11 +1291,11 @@ Base path: `/api/v1/medications`
 
 - **Authentication**: Yes
 - **Purpose**: Fire a one-shot test reminder for this medication to verify the patient owner's notification channel setup. Test events are flagged `is_test` and carry no scheduled time, so they are excluded from the scheduler's idempotency dedup.
-- **Authorization**: Caller must have access to the medication (same check as `GET /medications/{id}`). The notification is delivered to the **patient owner's** enabled channels, not the caller's.
+- **Authorization**: Needs edit access to the medication's patient. The notification is delivered to the **patient owner's** enabled channels, not the caller's.
 - **Success Response** (204): No content
 - **Error Responses**:
   - `400` — Reminders are not enabled for this medication
-  - `404` — Medication not found or not accessible to the caller
+  - `404` — Medication not found, or the caller does not have edit access to its patient
   - `422` — No notification channel is enabled for the `medication_reminder_due` event type for the patient owner
 
 #### Get Medication Treatments
@@ -4063,6 +4074,33 @@ updates and deletes need edit access. A study the user cannot access returns `40
   - `413`: Upload larger than `IMAGING_MAX_UPLOAD_SIZE`
   - `429` `imaging_import_rate_limited`, with `Retry-After`
 
+##### Import An Attachment
+
+`POST /imaging-studies/from-attachment/{file_id}`
+
+- **Purpose**: Start importing a `.dcm` or `.zip` file already stored as an attachment
+  (`entity_files`) into an imaging study of the attachment's record's patient. Local
+  files are copied; Paperless and Papra files are downloaded first. The attachment is
+  left in place; delete it with `DELETE /entity-files/files/{file_id}` if no longer
+  wanted.
+- **Authentication**: Yes (edit access to the patient of the record the file is attached to)
+- **Behavior**:
+  - Imports exactly as `POST /imaging-studies/import` does, and shares its rate limit
+  - When the attachment belongs to a procedure, visit or condition, each imported study
+    is linked to that record once the import finishes; an existing link is kept as is.
+    A link that fails is logged and the import still completes. Nothing is linked if the
+    record no longer belongs to the import's patient
+  - Attachments on other record types are imported without a link
+- **Success Response** (202): an import job, polled with `GET /imaging-studies/import/{job_id}`
+- **Error Responses**:
+  - `400`: The file name does not end `.zip`, `.dcm` or `.dicom`, the file is empty, or
+    its content fails the same checks as an upload
+  - `403`: No edit access to the patient
+  - `404`: No such attachment, its record is gone, or the local file is missing
+  - `409`: The file is in a Paperless or Papra the user's own connection cannot reach
+  - `413`: File larger than `IMAGING_MAX_UPLOAD_SIZE`
+  - `429` `imaging_import_rate_limited`, with `Retry-After`
+
 ##### Get Import Job
 
 `GET /imaging-studies/import/{job_id}`
@@ -4093,7 +4131,8 @@ updates and deletes need edit access. A study the user cannot access returns `40
     "instances_added": 412,
     "duplicates_skipped": 0,
     "skipped": [{ "name": "DICOMDIR", "reason": "ignored" }],
-    "skipped_count": 3
+    "skipped_count": 3,
+    "failed_count": 0
   },
   "error": null
 }
@@ -4103,7 +4142,13 @@ updates and deletes need edit access. A study the user cannot access returns `40
   message when failed
 - `skipped` lists at most 100 files; `skipped_count` counts all of them. `reason` is
   one of `ignored`, `encrypted`, `unreadable`, `not_dicom`, `not_an_image`,
-  `invalid_uid`, `unsupported` (a deflated DICOM file, which is not read)
+  `invalid_uid`, `unsupported` (a file whose File Meta names the deflated transfer
+  syntax, with or without the Part 10 header, or a file without the header that still
+  reads as DICOM with a valid `SOPInstanceUID`; neither is read). A file without the
+  header that matches neither, such as a deflated dataset with no File Meta, is
+  `not_dicom`
+- `failed_count` counts the skips that may have held images, that is every reason
+  except `ignored` and `not_dicom`
 - A job fails at once if a backup restore is running, and a restore is refused
   with `409` while an import runs
 - **Error Responses**:
@@ -4200,6 +4245,43 @@ updates and deletes need edit access. A study the user cannot access returns `40
 - **Authentication**: Yes (Authorization header)
 - **Success Response** (200): `application/dicom` body, `Cache-Control: private, no-store`
 - **Error Responses**:
+  - `404`: Study not accessible, image not in this study, or file missing from storage
+
+##### Get Image Tags
+
+`GET /imaging-studies/{study_id}/instances/{instance_id}/tags`
+
+- **Purpose**: The image file's header tags (file meta first, pixel data left out), for
+  the viewer's tag panel. Binary values (VR OB, OD, OF, OL, OV, OW, UN, or an
+  implicit-VR dictionary choice such as `OB or OW`) give only `binary_length`; sequences give their item datasets in `items`. Values over 1024
+  characters are cut and end in an ellipsis; values over 1024 bytes are read only
+  that far. At most 5000 tags and 50 items per
+  sequence are returned; `truncated` is true when any were left out. Reads are
+  access-logged like file reads, separately from them.
+- **Authentication**: Yes
+- **Success Response** (200), `Cache-Control: private, no-store`:
+
+```json
+{
+  "tags": [
+    {
+      "tag": "0008,0060",
+      "keyword": "Modality",
+      "name": "Modality",
+      "vr": "CS",
+      "value": "CT",
+      "binary_length": null,
+      "items": null
+    }
+  ],
+  "truncated": false
+}
+```
+
+`keyword` and `name` are empty for private and unknown tags.
+
+- **Error Responses**:
+  - `400`: The stored file cannot be parsed
   - `404`: Study not accessible, image not in this study, or file missing from storage
 
 ##### Update Imaging Study

@@ -46,7 +46,8 @@
       "storedElsewhere": "Dit document is opgeslagen in de {{service}} van een ander lid, die uw {{service}}-verbinding niet kan bereiken. Dat lid kan het openen vanuit het eigen account.",
       "title": "Document niet beschikbaar",
       "unavailable": "Dit document is niet correct opgeslagen en kan niet worden geopend. U kunt het verwijderen in het bewerkingsformulier van het dossier en opnieuw uploaden."
-    }
+    },
+    "convertToImaging": "Beeldvormend onderzoek maken"
   },
   "fileUpload": {
     "accepted": "Geaccepteerd: {{types}} • Max. grootte: {{size}}MB",

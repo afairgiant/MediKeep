@@ -12,6 +12,7 @@ from app.api.v1.endpoints.utils import (
     handle_not_found,
     handle_update_with_logging,
     verify_patient_ownership,
+    verify_same_patient_references,
 )
 from app.core.http.error_handling import handle_database_errors
 from app.core.logging.config import get_logger
@@ -263,6 +264,7 @@ def log_symptom_occurrence(
             "symptom",
             db=db,
             current_user=current_user,
+            permission="edit",
         )
 
         # Create occurrence with symptom_id from path (prevent override from body)
@@ -378,6 +380,7 @@ def update_symptom_occurrence(
             "symptom",
             db=db,
             current_user=current_user,
+            permission="edit",
         )
 
         # Get and update occurrence
@@ -419,6 +422,7 @@ def delete_symptom_occurrence(
             "symptom",
             db=db,
             current_user=current_user,
+            permission="edit",
         )
 
         # Get and delete occurrence
@@ -463,6 +467,13 @@ def link_symptom_to_condition(
             "symptom",
             db=db,
             current_user=current_user,
+            permission="edit",
+        )
+
+        # The symptom is the one in the address, whatever the body says
+        link_data = link_data.model_copy(update={"symptom_id": symptom_id})
+        verify_same_patient_references(
+            db, symptom_condition.model, link_data.model_dump(), symptom_obj.patient_id
         )
 
         # Check if relationship already exists
@@ -520,6 +531,7 @@ def unlink_symptom_from_condition(
             "symptom",
             db=db,
             current_user=current_user,
+            permission="edit",
         )
 
         success = symptom_condition.delete_by_symptom_and_condition(
@@ -552,6 +564,13 @@ def link_symptom_to_medication(
             "symptom",
             db=db,
             current_user=current_user,
+            permission="edit",
+        )
+
+        # The symptom is the one in the address, whatever the body says
+        link_data = link_data.model_copy(update={"symptom_id": symptom_id})
+        verify_same_patient_references(
+            db, symptom_medication.model, link_data.model_dump(), symptom_obj.patient_id
         )
 
         # Check if relationship already exists
@@ -608,6 +627,7 @@ def unlink_symptom_from_medication(
             "symptom",
             db=db,
             current_user=current_user,
+            permission="edit",
         )
 
         success = symptom_medication.delete_by_symptom_and_medication(
@@ -640,6 +660,13 @@ def link_symptom_to_treatment(
             "symptom",
             db=db,
             current_user=current_user,
+            permission="edit",
+        )
+
+        # The symptom is the one in the address, whatever the body says
+        link_data = link_data.model_copy(update={"symptom_id": symptom_id})
+        verify_same_patient_references(
+            db, symptom_treatment.model, link_data.model_dump(), symptom_obj.patient_id
         )
 
         # Check if relationship already exists
@@ -696,6 +723,7 @@ def unlink_symptom_from_treatment(
             "symptom",
             db=db,
             current_user=current_user,
+            permission="edit",
         )
 
         success = symptom_treatment.delete_by_symptom_and_treatment(

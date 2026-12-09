@@ -73,7 +73,20 @@
       "length": "Lengte meten",
       "angle": "Hoek meten",
       "rectangle": "Oppervlakte meten",
-      "clearMeasurements": "Metingen wissen"
+      "clearMeasurements": "Metingen wissen",
+      "tags": "DICOM-tags"
+    },
+    "tagPanel": {
+      "search": "Tags zoeken",
+      "loading": "Tags laden...",
+      "loadError": "De tags konden niet worden geladen.",
+      "noMatches": "Geen tags komen overeen met uw zoekopdracht.",
+      "truncated": "Deze afbeelding heeft meer tags of sequentie-elementen dan er getoond kunnen worden, dus sommige zijn weggelaten.",
+      "binary": "Binaire gegevens, {{size}}",
+      "itemCount": "Elementen: {{count}}",
+      "item": "Element {{number}}",
+      "privateTag": "Privétag",
+      "unknownTag": "Onbekende tag"
     }
   },
   "form": {
@@ -84,7 +97,8 @@
     "nameHint": "Laat leeg om de naam uit de geïmporteerde bestanden te gebruiken.",
     "notesPlaceholder": "Uw notities over dit onderzoek",
     "reportPlaceholder": "Plak hier het radiologieverslag",
-    "selectPractitioner": "Selecteer een zorgverlener"
+    "selectPractitioner": "Selecteer een zorgverlener",
+    "loadFailed": "Het onderzoek kon niet worden geopend. Probeer het zo opnieuw."
   },
   "modalities": {
     "CT": "CT",
@@ -150,5 +164,17 @@
       "invalid_uid": "Ongeldige identificatie",
       "unsupported": "Niet-ondersteund beeldformaat"
     }
+  },
+  "convert": {
+    "title": "Beeldvormend onderzoek maken",
+    "intro": "De beelden in {{name}} worden toegevoegd aan Beeldvormend onderzoek.",
+    "introLinked": "De beelden in {{name}} worden toegevoegd aan Beeldvormend onderzoek en gekoppeld aan dit record.",
+    "removeAttachment": "Bijlage verwijderen zodra de beelden zijn geïmporteerd",
+    "start": "Beelden importeren",
+    "fetching": "Bestand wordt voorbereid...",
+    "removing": "Bijlage wordt verwijderd...",
+    "removed": "De bijlage is verwijderd.",
+    "removeFailed": "De beelden zijn geïmporteerd, maar de bijlage kon niet worden verwijderd. U kunt deze in het record verwijderen.",
+    "keptFailed": "Sommige bestanden in de bijlage konden niet worden geïmporteerd, dus de bijlage is bewaard."
   }
 }

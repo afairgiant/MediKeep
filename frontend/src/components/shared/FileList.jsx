@@ -30,9 +30,11 @@ import {
   IconCopy,
   IconX,
   IconUnlink,
+  IconBodyScan,
 } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { useTranslation } from 'react-i18next';
+import { isImagingAttachment } from '../../constants/imagingConstants';
 import { useDateFormat } from '../../hooks/useDateFormat';
 
 const FileList = ({
@@ -46,6 +48,7 @@ const FileList = ({
   onPreview,
   onRestore,
   onView,
+  onConvertToImaging,
   className = '',
 }) => {
   const { formatDate } = useDateFormat();
@@ -591,6 +594,27 @@ const FileList = ({
                           <IconFile size={16} />
                         </ActionIcon>
                       )}
+
+                      {onConvertToImaging &&
+                        !isMarkedForDeletion &&
+                        !file.stored_elsewhere &&
+                        isImagingAttachment(file.file_name) && (
+                          <ActionIcon
+                            variant="light"
+                            color="grape"
+                            onClick={() => onConvertToImaging(file)}
+                            title={t(
+                              'fileList.convertToImaging',
+                              'Make an imaging study'
+                            )}
+                            aria-label={t(
+                              'fileList.convertToImaging',
+                              'Make an imaging study'
+                            )}
+                          >
+                            <IconBodyScan size={16} />
+                          </ActionIcon>
+                        )}
 
                       {onDelete && !isMarkedForDeletion && (
                         <ActionIcon

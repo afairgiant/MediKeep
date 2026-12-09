@@ -73,7 +73,20 @@
       "length": "Measure length",
       "angle": "Measure angle",
       "rectangle": "Measure area",
-      "clearMeasurements": "Clear measurements"
+      "clearMeasurements": "Clear measurements",
+      "tags": "DICOM tags"
+    },
+    "tagPanel": {
+      "search": "Search tags",
+      "loading": "Loading tags...",
+      "loadError": "The tags couldn't be loaded.",
+      "noMatches": "No tags match your search.",
+      "truncated": "This image has more tags or sequence items than can be shown, so some are left out.",
+      "binary": "Binary data, {{size}}",
+      "itemCount": "Items: {{count}}",
+      "item": "Item {{number}}",
+      "privateTag": "Private tag",
+      "unknownTag": "Unknown tag"
     }
   },
   "form": {
@@ -84,7 +97,8 @@
     "nameHint": "Leave blank to use the name from the imported files.",
     "notesPlaceholder": "Your notes about this study",
     "reportPlaceholder": "Paste the radiology report here",
-    "selectPractitioner": "Select a practitioner"
+    "selectPractitioner": "Select a practitioner",
+    "loadFailed": "The study couldn't be opened. Try again in a moment."
   },
   "modalities": {
     "CT": "CT",
@@ -150,5 +164,17 @@
       "invalid_uid": "Has an invalid identifier",
       "unsupported": "Uses an unsupported image format"
     }
+  },
+  "convert": {
+    "title": "Make an Imaging Study",
+    "intro": "The images in {{name}} will be added to Imaging Studies.",
+    "introLinked": "The images in {{name}} will be added to Imaging Studies and linked to this record.",
+    "removeAttachment": "Remove the attachment once its images are imported",
+    "start": "Import Images",
+    "fetching": "Getting the file ready...",
+    "removing": "Removing the attachment...",
+    "removed": "The attachment was removed.",
+    "removeFailed": "The images were imported, but the attachment couldn't be removed. You can delete it from the record.",
+    "keptFailed": "Some files in the attachment couldn't be imported, so it was kept."
   }
 }

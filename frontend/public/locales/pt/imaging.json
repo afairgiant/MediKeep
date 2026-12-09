@@ -73,7 +73,20 @@
       "length": "Medir comprimento",
       "angle": "Medir ângulo",
       "rectangle": "Medir área",
-      "clearMeasurements": "Limpar medições"
+      "clearMeasurements": "Limpar medições",
+      "tags": "Etiquetas DICOM"
+    },
+    "tagPanel": {
+      "search": "Pesquisar etiquetas",
+      "loading": "A carregar etiquetas...",
+      "loadError": "Não foi possível carregar as etiquetas.",
+      "noMatches": "Nenhuma etiqueta corresponde à sua pesquisa.",
+      "truncated": "Esta imagem tem mais etiquetas ou elementos de sequência do que é possível mostrar, por isso alguns foram omitidos.",
+      "binary": "Dados binários, {{size}}",
+      "itemCount": "Elementos: {{count}}",
+      "item": "Elemento {{number}}",
+      "privateTag": "Etiqueta privada",
+      "unknownTag": "Etiqueta desconhecida"
     }
   },
   "form": {
@@ -84,7 +97,8 @@
     "nameHint": "Deixe em branco para usar o nome dos arquivos importados.",
     "notesPlaceholder": "Suas anotações sobre este exame",
     "reportPlaceholder": "Cole aqui o laudo radiológico",
-    "selectPractitioner": "Selecione um profissional"
+    "selectPractitioner": "Selecione um profissional",
+    "loadFailed": "Não foi possível abrir o estudo. Tente novamente em instantes."
   },
   "modalities": {
     "CT": "TC",
@@ -150,5 +164,17 @@
       "invalid_uid": "Identificador inválido",
       "unsupported": "Formato de imagem não suportado"
     }
+  },
+  "convert": {
+    "title": "Criar um exame de imagem",
+    "intro": "As imagens em {{name}} serão adicionadas aos exames de imagem.",
+    "introLinked": "As imagens em {{name}} serão adicionadas aos exames de imagem e vinculadas a este registro.",
+    "removeAttachment": "Remover o anexo depois que as imagens forem importadas",
+    "start": "Importar imagens",
+    "fetching": "Preparando o arquivo...",
+    "removing": "Removendo o anexo...",
+    "removed": "O anexo foi removido.",
+    "removeFailed": "As imagens foram importadas, mas não foi possível remover o anexo. Você pode excluí-lo no registro.",
+    "keptFailed": "Alguns arquivos do anexo não puderam ser importados, por isso ele foi mantido."
   }
 }

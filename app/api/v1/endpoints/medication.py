@@ -331,6 +331,7 @@ async def send_test_reminder(
             "medication",
             db=db,
             current_user=current_user,
+            permission="edit",
         )
 
         owner_user_id = ensure_reminder_can_send(

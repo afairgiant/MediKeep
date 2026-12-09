@@ -73,7 +73,20 @@
       "length": "Länge messen",
       "angle": "Winkel messen",
       "rectangle": "Fläche messen",
-      "clearMeasurements": "Messungen löschen"
+      "clearMeasurements": "Messungen löschen",
+      "tags": "DICOM-Tags"
+    },
+    "tagPanel": {
+      "search": "Tags durchsuchen",
+      "loading": "Tags werden geladen...",
+      "loadError": "Die Tags konnten nicht geladen werden.",
+      "noMatches": "Keine Tags entsprechen Ihrer Suche.",
+      "truncated": "Dieses Bild hat mehr Tags oder Sequenzelemente, als angezeigt werden können; einige werden ausgelassen.",
+      "binary": "Binärdaten, {{size}}",
+      "itemCount": "Elemente: {{count}}",
+      "item": "Element {{number}}",
+      "privateTag": "Privater Tag",
+      "unknownTag": "Unbekannter Tag"
     }
   },
   "form": {
@@ -84,7 +97,8 @@
     "nameHint": "Leer lassen, um den Namen aus den importierten Dateien zu verwenden.",
     "notesPlaceholder": "Ihre Notizen zu dieser Untersuchung",
     "reportPlaceholder": "Radiologischen Befund hier einfügen",
-    "selectPractitioner": "Arzt auswählen"
+    "selectPractitioner": "Arzt auswählen",
+    "loadFailed": "Die Studie konnte nicht geöffnet werden. Versuchen Sie es gleich noch einmal."
   },
   "modalities": {
     "CT": "CT",
@@ -150,5 +164,17 @@
       "invalid_uid": "Ungültige Kennung",
       "unsupported": "Nicht unterstütztes Bildformat"
     }
+  },
+  "convert": {
+    "title": "Bildgebende Untersuchung erstellen",
+    "intro": "Die Bilder in {{name}} werden zur Bildgebung hinzugefügt.",
+    "introLinked": "Die Bilder in {{name}} werden zur Bildgebung hinzugefügt und mit diesem Eintrag verknüpft.",
+    "removeAttachment": "Anhang entfernen, sobald seine Bilder importiert sind",
+    "start": "Bilder importieren",
+    "fetching": "Datei wird vorbereitet...",
+    "removing": "Anhang wird entfernt...",
+    "removed": "Der Anhang wurde entfernt.",
+    "removeFailed": "Die Bilder wurden importiert, aber der Anhang konnte nicht entfernt werden. Sie können ihn im Eintrag löschen.",
+    "keptFailed": "Einige Dateien im Anhang konnten nicht importiert werden, daher wurde er behalten."
   }
 }

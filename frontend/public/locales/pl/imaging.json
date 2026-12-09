@@ -73,7 +73,20 @@
       "length": "Zmierz długość",
       "angle": "Zmierz kąt",
       "rectangle": "Zmierz pole",
-      "clearMeasurements": "Wyczyść pomiary"
+      "clearMeasurements": "Wyczyść pomiary",
+      "tags": "Tagi DICOM"
+    },
+    "tagPanel": {
+      "search": "Szukaj tagów",
+      "loading": "Wczytywanie tagów...",
+      "loadError": "Nie udało się wczytać tagów.",
+      "noMatches": "Żaden tag nie pasuje do wyszukiwania.",
+      "truncated": "Ten obraz ma więcej tagów lub elementów sekwencji, niż można pokazać, więc niektóre pominięto.",
+      "binary": "Dane binarne, {{size}}",
+      "itemCount": "Elementy: {{count}}",
+      "item": "Element {{number}}",
+      "privateTag": "Tag prywatny",
+      "unknownTag": "Nieznany tag"
     }
   },
   "form": {
@@ -84,7 +97,8 @@
     "nameHint": "Pozostaw puste, aby użyć nazwy z zaimportowanych plików.",
     "notesPlaceholder": "Twoje notatki dotyczące tego badania",
     "reportPlaceholder": "Wklej tutaj opis radiologiczny",
-    "selectPractitioner": "Wybierz lekarza"
+    "selectPractitioner": "Wybierz lekarza",
+    "loadFailed": "Nie udało się otworzyć badania. Spróbuj ponownie za chwilę."
   },
   "modalities": {
     "CT": "TK",
@@ -150,5 +164,17 @@
       "invalid_uid": "Nieprawidłowy identyfikator",
       "unsupported": "Nieobsługiwany format obrazu"
     }
+  },
+  "convert": {
+    "title": "Utwórz badanie obrazowe",
+    "intro": "Obrazy z {{name}} zostaną dodane do badań obrazowych.",
+    "introLinked": "Obrazy z {{name}} zostaną dodane do badań obrazowych i powiązane z tym wpisem.",
+    "removeAttachment": "Usuń załącznik po zaimportowaniu obrazów",
+    "start": "Importuj obrazy",
+    "fetching": "Przygotowywanie pliku...",
+    "removing": "Usuwanie załącznika...",
+    "removed": "Załącznik został usunięty.",
+    "removeFailed": "Obrazy zostały zaimportowane, ale nie udało się usunąć załącznika. Możesz go usunąć z wpisu.",
+    "keptFailed": "Nie udało się zaimportować niektórych plików z załącznika, więc został zachowany."
   }
 }

@@ -1,8 +1,11 @@
 /** Display helpers for imaging studies. */
 
-import type { ImagingStudy } from '../types/imaging';
+import type { ImagingStudy, Practitioner } from '../types/imaging';
 
 type TFunc = (_key: string, _fallback: string) => string;
+
+/** A stable empty list for a practitioner list not loaded yet. */
+export const NO_PRACTITIONERS: Practitioner[] = [];
 
 /** Matches the backend's ImagingStudyUpdate limits. */
 export const IMAGING_TITLE_MAX_LENGTH = 255;
@@ -60,6 +63,23 @@ export const getStudyTitle = (study: StudyTitleSource, t: TFunc): string =>
 export const getImagingViewerPath = (studyId: number): string =>
   `/imaging-studies/${studyId}/viewer`;
 
+// Must match IMPORT_FILE_EXTENSIONS on the server
+const IMAGING_FILE_EXTENSIONS = ['.dcm', '.dicom', '.zip'];
+
+/** Whether an attachment's name marks a file that can become an imaging study. */
+export const isImagingAttachment = (fileName: string): boolean => {
+  const name = fileName.toLowerCase();
+  return IMAGING_FILE_EXTENSIONS.some(extension => name.endsWith(extension));
+};
+
+/** Record types whose attachments, once imported, are linked to the record. */
+export const IMAGING_LINKED_RECORD_TYPES = [
+  'procedure',
+  'visit',
+  'encounter',
+  'condition',
+];
+
 /** Standard CT window presets in Hounsfield units. */
 export const CT_WINDOW_PRESETS = [
   { id: 'softTissue', label: 'Soft tissue', width: 400, center: 40 },
@@ -88,7 +108,8 @@ export type ViewerTool =
   | 'flipVertical'
   | 'invert'
   | 'play'
-  | 'fullscreen';
+  | 'fullscreen'
+  | 'tags';
 
 /**
  * Keys that run each viewer tool while the image has focus, as `KeyboardEvent.key`
@@ -108,6 +129,7 @@ export const VIEWER_TOOL_KEYS: Record<
   invert: { key: 'i', code: 'KeyI', label: 'I' },
   play: { key: ' ', code: 'Space', label: 'Space' },
   fullscreen: { key: 'f', code: 'KeyF', label: 'F' },
+  tags: { key: 't', code: 'KeyT', label: 'T' },
 };
 
 /** Playback speeds offered, in frames per second. */

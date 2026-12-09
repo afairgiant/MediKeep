@@ -17,6 +17,7 @@ from app.models.imaging import ImagingInstance, ImagingSeries, ImagingStudy
 from app.models.procedures import Procedure
 from app.models.sharing import PatientShare
 from app.services.imaging_storage import study_directory
+from tests.utils.dicom import dicom_bytes
 from tests.utils.user import (
     create_random_user,
     create_test_user_with_patient,
@@ -295,6 +296,79 @@ class TestSeriesAndFiles:
         )
 
         assert response.status_code == 404
+
+
+class TestInstanceTags:
+    @pytest.fixture
+    def instance(self, study):
+        instance = study.series[0].instances[0]
+        Path(instance.file_path).write_bytes(dicom_bytes(modality="MR"))
+        return instance
+
+    def test_returns_header_tags(self, client, study, instance, authenticated_headers):
+        response = client.get(
+            f"{URL}{study.id}/instances/{instance.id}/tags",
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "private, no-store"
+        body = response.json()
+        assert body["truncated"] is False
+        modality = next(t for t in body["tags"] if t["keyword"] == "Modality")
+        assert modality["value"] == "MR"
+        assert not any(t["keyword"] == "PixelData" for t in body["tags"])
+
+    def test_unreadable_file_returns_400(self, client, study, authenticated_headers):
+        instance = study.series[0].instances[0]
+        Path(instance.file_path).write_bytes(b"not dicom")
+
+        response = client.get(
+            f"{URL}{study.id}/instances/{instance.id}/tags",
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 400
+
+    def test_requires_access(self, client, db_session, study, instance):
+        _, _, other_headers = _user_with_patient(db_session)
+
+        response = client.get(
+            f"{URL}{study.id}/instances/{instance.id}/tags", headers=other_headers
+        )
+
+        assert response.status_code == 404
+
+    def test_instance_of_another_study_returns_404(
+        self, client, db_session, patient_id, study, authenticated_headers
+    ):
+        other = _make_study(db_session, patient_id, "9.9", series_specs=((1, 1),))
+
+        response = client.get(
+            f"{URL}{study.id}/instances/{other.series[0].instances[0].id}/tags",
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 404
+
+    def test_tag_reads_are_logged_apart_from_file_reads(
+        self, client, study, instance, authenticated_headers, monkeypatch
+    ):
+        logged = []
+        monkeypatch.setattr(
+            imaging_endpoints,
+            "log_data_access",
+            lambda *args, **kwargs: logged.append(args[4]),
+        )
+
+        for _ in range(2):
+            for kind in ("file", "tags"):
+                client.get(
+                    f"{URL}{study.id}/instances/{instance.id}/{kind}",
+                    headers=authenticated_headers,
+                )
+
+        assert logged == ["ImagingInstanceFile", "ImagingInstanceTags"]
 
 
 class TestUpdateImagingStudy:

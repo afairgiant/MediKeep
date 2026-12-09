@@ -46,7 +46,8 @@
       "storedElsewhere": "Ten dokument jest przechowywany w {{service}} innego członka, do którego Twoje połączenie {{service}} nie ma dostępu. Ten członek może go otworzyć ze swojego konta.",
       "title": "Dokument niedostępny",
       "unavailable": "Ten dokument nie został poprawnie zapisany i nie można go otworzyć. Możesz go usunąć w formularzu edycji rekordu i przesłać ponownie."
-    }
+    },
+    "convertToImaging": "Utwórz badanie obrazowe"
   },
   "fileUpload": {
     "accepted": "Akceptowane: {{types}} • Maksymalny rozmiar: {{size}}MB",

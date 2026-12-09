@@ -14,6 +14,7 @@ import {
   IconRefresh,
   IconRotateClockwise,
   IconRuler2,
+  IconTags,
   IconTrash,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -33,6 +34,7 @@ interface ViewerToolbarProps {
   onClearMeasurements: () => void;
   /** The pointer tool shown as pressed. */
   pointerTool: PointerTool;
+  tagsOpen: boolean;
   /** The tools to offer; reset and clearing measurements are always offered. */
   tools: ReadonlySet<ViewerTool>;
   inverted: boolean;
@@ -53,6 +55,7 @@ const ViewerToolbar = ({
   onReset,
   onClearMeasurements,
   pointerTool,
+  tagsOpen,
   tools,
   inverted,
   playing,
@@ -211,6 +214,12 @@ const ViewerToolbar = ({
         ) : (
           <IconMaximize size={ICON_SIZE} aria-hidden="true" />
         )
+      )}
+      {toolButton(
+        'tags',
+        t('viewer.tools.tags', 'DICOM tags'),
+        <IconTags size={ICON_SIZE} aria-hidden="true" />,
+        tagsOpen
       )}
       {iconButton({
         label: t('viewer.reset', 'Reset View'),

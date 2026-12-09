@@ -614,7 +614,7 @@ REGISTRY: dict[str, Category] = {
             default_sort="study_date",
             descending=True,
             name_fields=("title", "study_description"),
-            # An unnamed study is shown by its modalities, as the web app shows it
+            # An unnamed study is named by its modality codes, as ImagingStudy.display_name does
             name_list="modalities",
             refs=(PRACTITIONER_REF,),
         ),
