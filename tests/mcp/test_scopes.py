@@ -36,9 +36,14 @@ class TestCatalog:
     @pytest.mark.usefixtures("everything_implemented")
     def test_read_only_categories_never_offer_more_than_read(self):
         offered = {entry["category"]: entry["levels"] for entry in catalog()}
-        for category in ("patient", "documents", "directory"):
+        for category in ("documents", "directory"):
             assert offered[category] == ["none", "read"]
         assert offered["vitals"] == ["none", "read", "write", "delete"]
+
+    @pytest.mark.usefixtures("everything_implemented")
+    def test_patient_details_are_never_offered_for_delete(self):
+        offered = {entry["category"]: entry["levels"] for entry in catalog()}
+        assert offered["patient"] == ["none", "read", "write"]
 
 
 class TestParse:
@@ -48,7 +53,8 @@ class TestParse:
     @pytest.mark.parametrize(
         "raw",
         [
-            {"patient": "write"},  # read only
+            {"patient": "delete"},  # deleting a patient deletes all its records
+            {"documents": "write"},  # read only
             {"vitals": "delete"},  # not implemented yet
             {"allergies": "delete"},  # not implemented yet
             {"secrets": "read"},  # unknown category
@@ -68,6 +74,12 @@ class TestParse:
         with pytest.raises(ScopeError):
             parse_scopes({"directory": "write"})
 
+    @pytest.mark.usefixtures("everything_implemented")
+    def test_patient_details_can_be_written_but_never_deleted(self):
+        assert parse_scopes({"patient": "write"}) == {"patient": W}
+        with pytest.raises(ScopeError):
+            parse_scopes({"patient": "delete"})
+
     def test_level_names_are_case_insensitive(self):
         assert parse_scopes({"patient": "READ"}) == {"patient": R}
 
@@ -82,7 +94,7 @@ class TestLoad:
                 "allergies": "delete",
                 "bogus": "read",
             }
-        ) == {"patient": R, "vitals": W, "allergies": W}
+        ) == {"patient": W, "vitals": W, "allergies": W}
 
     @pytest.mark.parametrize("stored", [None, [], "patient:read", {"patient": "x"}])
     def test_malformed_storage_grants_nothing(self, stored):

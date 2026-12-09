@@ -12,6 +12,7 @@ from app.mcp.writables import WRITABLES
 
 # The least a create schema needs besides the field under test
 MINIMAL = {
+    "patients": {"first_name": "Pat", "last_name": "Doe", "birth_date": "1990-01-01"},
     "vitals": {"patient_id": 1, "recorded_date": datetime.now(timezone.utc)},
     "visits": {"patient_id": 1, "reason": "Checkup", "date": "2025-01-01"},
     "lab_results": {"patient_id": 1, "test_name": "CBC"},

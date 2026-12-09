@@ -23,11 +23,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.constants import LAB_RESULT_LINK_PURPOSES
+from app.mcp.fields import Field
 from app.mcp.ids import encode_id
 from app.mcp.principal import McpPrincipal
 from app.mcp.registry import REGISTRY, Category, Ref
 from app.mcp.scopes import AccessLevel, level_of
-from app.mcp.writables import Field
 from app.models.associations import (
     ConditionMedication,
     EncounterImagingStudy,

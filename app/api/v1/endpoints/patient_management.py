@@ -19,6 +19,7 @@ from app.core.http.error_handling import (
 from app.core.logging.config import get_logger
 from app.core.logging.helpers import log_data_access, log_endpoint_access
 from app.models.models import Patient, User
+from app.schemas.text_fields import trim_name, trim_text
 from app.schemas.validators import validate_gender as _validate_gender
 from app.services.patient_access import PatientAccessService
 from app.services.patient_management import PatientManagementService
@@ -53,6 +54,9 @@ class PatientCreateRequest(BaseModel):
         max_length=30,
         description="Relationship of this record to the account owner (e.g. self, spouse, child)",
     )
+
+    _trim_names = trim_name("first_name", "last_name")
+    _trim_address = trim_text("address")
 
     @field_validator("gender")
     @classmethod
@@ -92,6 +96,9 @@ class PatientUpdateRequest(BaseModel):
         None, gt=0, description="Primary care physician ID"
     )
     relationship_to_self: Optional[str] = Field(None, max_length=30)
+
+    _trim_names = trim_name("first_name", "last_name")
+    _trim_address = trim_text("address")
 
     @model_validator(mode="before")
     @classmethod

@@ -15,6 +15,7 @@ from app.mcp.registry import (
     DOCUMENT_FIELDS,
     DOCUMENT_KIND,
     DOCUMENT_MODEL,
+    GET_KINDS,
     KINDS,
     REGISTRY,
     column_kind,
@@ -133,12 +134,12 @@ def reject_unknown(arguments: Mapping[str, Any], allowed: frozenset) -> None:
         raise ToolError(f"Unknown argument. Allowed: {', '.join(sorted(allowed))}.")
 
 
-def _kind(arguments: Mapping[str, Any]) -> str:
+def _kind(arguments: Mapping[str, Any], kinds: tuple[str, ...] = KINDS) -> str:
     if "category" not in arguments:
         raise ToolError("category is required.")
     value = check_text(arguments["category"], "category", MAX_ID_LENGTH)
-    if value not in KINDS:
-        raise ToolError(f"category must be one of: {', '.join(KINDS)}.")
+    if value not in kinds:
+        raise ToolError(f"category must be one of: {', '.join(kinds)}.")
     return value
 
 
@@ -286,7 +287,7 @@ def parse_get_args(arguments: Mapping[str, Any]) -> GetArgs:
         ToolError: an argument is missing, or has the wrong type or size.
     """
     reject_unknown(arguments, GET_ARGUMENTS)
-    kind = _kind(arguments)
+    kind = _kind(arguments, GET_KINDS)
     if "id" not in arguments:
         raise ToolError("id is required.")
     return GetArgs(

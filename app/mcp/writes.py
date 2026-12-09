@@ -147,9 +147,11 @@ def _clock(name: str, value: Any) -> time:
 def _choice(field: Field, value: Any) -> str:
     """Checked here because not every schema limits the field to the form's list."""
     text = check_text(value, field.name, MAX_TEXT).strip().lower()
-    if text not in field.choices:
-        raise ToolError(f"{field.name} must be one of: {', '.join(field.choices)}.")
-    return text
+    # Compared in lower case; the value kept is the list's own, such as blood type "AB+"
+    for choice in field.choices:
+        if choice.lower() == text:
+            return choice
+    raise ToolError(f"{field.name} must be one of: {', '.join(field.choices)}.")
 
 
 def _tags(name: str, value: Any) -> list[str]:
@@ -480,11 +482,12 @@ def _changes(spec: Writable, row: Any, values: dict[str, Any]) -> BaseModel:
         raise ToolError(_messages(e.errors(), spec)) from e
 
 
-def _updated_at(raw: Any) -> Optional[datetime]:
+def _updated_at(raw: Any, reading: str = "get_record") -> Optional[datetime]:
     """The version an agent last read, in stored form (UTC without a zone).
 
     Like any moment an agent sends, it carries its zone: one without would be read as
-    the server's local time, and get_record always gives the Z.
+    the server's local time, and the tool that reads the record (reading) always
+    gives the Z.
     """
     if raw is None:
         return None
@@ -496,7 +499,7 @@ def _updated_at(raw: Any) -> Optional[datetime]:
         moment = moment.astimezone(timezone.utc).replace(tzinfo=None)
     except (ValueError, OverflowError) as e:
         raise ToolError(
-            "updated_at must be the record's updated_at as get_record gave it, "
+            f"updated_at must be the record's updated_at as {reading} gave it, "
             "with its time zone, such as 2026-12-05T08:30:00.123456Z."
         ) from e
     return moment
@@ -532,6 +535,15 @@ def _inner_record(principal: McpPrincipal, spec: Writable, row: Any) -> dict[str
 def _written(
     db: Session, principal: McpPrincipal, spec: Writable, row: Any, action: str
 ) -> ToolResult:
+    if spec.standalone is not None:
+        return ToolResult(
+            spec.standalone.render(db, principal, row),
+            patient_id=spec.standalone.patient_of(row),
+            entity_id=row.id,
+            entity_type=spec.entity_type,
+            action=action,
+            entity=row,
+        )
     if spec.parent is not None:
         owner = REGISTRY[spec.parent.kind]
         parent_row = db.get(owner.model, getattr(row, spec.parent.foreign_key))
@@ -702,6 +714,8 @@ def create_records(
 
 def _record_query(principal: McpPrincipal, spec: Writable, record_id: int):
     """The record, or inner row, only if it is in one of the token's patients."""
+    if spec.standalone is not None:
+        return spec.standalone.statement(principal, record_id)
     if spec.parent is None:
         return record_statement(principal, REGISTRY[spec.kind], record_id)
     return child_statement(
@@ -724,7 +738,7 @@ def _row_as_read(
         ToolError: the record changed since it was read.
     """
     subject = f"{spec.label} record"
-    record_id = decode_id(principal.token_id, spec.kind, opaque)
+    record_id = decode_id(principal.token_id, spec.id_kind, opaque)
     if record_id is None:
         raise NotFound(subject, spec.kind, "invalid_id")
     # Locked until the write lands, so the check below cannot go stale. Only the
@@ -744,11 +758,11 @@ def _row_as_read(
         ):
             raise ToolError(
                 "updated_at has lost digits from its seconds, so nothing was "
-                "written. Send it exactly as get_record gave it, every digit."
+                f"written. Send it exactly as {spec.reading} gave it, every digit."
             )
         raise ToolError(
             "The record changed since you read it, so nothing was written. "
-            "Read it again with get_record, then send its new updated_at."
+            f"Read it again with {spec.reading}, then send its new updated_at."
         )
     return row
 
@@ -774,7 +788,7 @@ def update_record(
         if name not in arguments:
             raise ToolError(f"{name} is required.")
     opaque = check_text(arguments["id"], "id", MAX_ID_LENGTH)
-    seen = _updated_at(arguments["updated_at"])
+    seen = _updated_at(arguments["updated_at"], spec.reading)
     _refuse_fixed(spec, arguments["changes"])
     sent = _fields(spec, arguments["changes"], "changes")
     if not sent:
@@ -786,7 +800,7 @@ def update_record(
     row = _row_as_read(db, principal, spec, opaque, seen)
     if spec.check_update is not None:
         spec.check_update(db, row, sent)
-    patient_id = row.patient_id if spec.parent is None else None
+    patient_id = spec.patient_of(row)
     values = _with_links(db, principal, spec, sent, patient_id)
     values = {**values, **_stored_groups(spec, row, values)}
     if spec.follow_on_change is not None:
@@ -954,7 +968,11 @@ def update_definition(spec: Writable) -> mcp_types.Tool:
                 "id": {
                     "type": "string",
                     "maxLength": MAX_ID_LENGTH,
-                    "description": "The record's id from list_records or get_record.",
+                    "description": (
+                        spec.standalone.id_description
+                        if spec.standalone
+                        else "The record's id from list_records or get_record."
+                    ),
                 },
                 "updated_at": {
                     "type": ["string", "null"],

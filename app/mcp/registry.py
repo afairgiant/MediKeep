@@ -729,7 +729,11 @@ DOCUMENT_MODEL = EntityFile
 # Every kind a tool can be asked about, in display order
 KINDS: tuple[str, ...] = tuple(REGISTRY) + (DOCUMENT_KIND,)
 
-# "patient" is not a kind: list_patients serves it
+# A patient is not a kind (list_records does not take it): list_patients serves it, and
+# get_record opens one by the id list_patients gave
+PATIENT_KIND = "patients"
+GET_KINDS: tuple[str, ...] = KINDS + (PATIENT_KIND,)
+
 LABELS = {
     **{kind: spec.label for kind, spec in REGISTRY.items()},
     DOCUMENT_KIND: DOCUMENT_LABEL,

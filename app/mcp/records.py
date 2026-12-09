@@ -12,7 +12,7 @@ import hashlib
 import json
 from datetime import date, datetime, time
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
@@ -24,9 +24,9 @@ from app.mcp.link_pairs import render_links
 from app.mcp.principal import McpPrincipal
 from app.mcp.record_args import (
     Filter,
+    GetArgs,
     ListArgs,
     filter_fields,
-    parse_get_args,
     parse_list_args,
 )
 from app.mcp.registry import (
@@ -37,6 +37,7 @@ from app.mcp.registry import (
     REGISTRY,
     Category,
     Child,
+    Ref,
     column_kind,
     scope_of,
 )
@@ -90,7 +91,8 @@ def _check_document_parents() -> None:
 _check_document_parents()
 
 
-def _value(name: str, value: Any) -> Any:
+def read_value(name: str, value: Any) -> Any:
+    """A stored value as an agent reads it: dates as text, moments marked UTC."""
     if value is None:
         return [] if name in _LISTS else None
     if isinstance(value, datetime):
@@ -217,6 +219,16 @@ def record_statement(principal: McpPrincipal, spec: Category, record_id: int):
     if spec.load:
         statement = statement.options(*spec.load)
     return statement
+
+
+def patient_statement(principal: McpPrincipal, patient_id: int):
+    """One patient, only if it is one of the token's, still owned by its user.
+
+    Missing and not allowed are the same empty result: the scope is in the query.
+    """
+    return select(Patient).where(
+        Patient.id == patient_id, Patient.id.in_(_visible_patients(principal))
+    )
 
 
 def child_statement(
@@ -346,12 +358,12 @@ def _empty(kind: str, reason: str) -> ToolResult:
     )
 
 
-def _resolve_refs(
-    db: Session, principal: McpPrincipal, spec: Category, rows: list
+def resolve_refs(
+    db: Session, principal: McpPrincipal, refs: Sequence[Ref], rows: list
 ) -> _Resolved:
     """The records these rows point to, for each reference the token may show."""
     resolved: _Resolved = {}
-    for ref in spec.refs:
+    for ref in refs:
         target = REGISTRY[ref.target]
         if not _readable(principal, target.scope):
             continue  # the key is left out, not set to null
@@ -377,6 +389,25 @@ def _resolve_refs(
     return resolved
 
 
+def render_ref(
+    principal: McpPrincipal, ref: Ref, resolved: _Resolved, row: Any
+) -> Optional[dict[str, Any]]:
+    """What a row's reference shows: the target's id and name, or null when the row
+    points to nothing the token may see. Call it only for a key in resolved.
+
+    A record of a patient is followed only to a record of the same patient.
+    """
+    target = REGISTRY[ref.target]
+    linked = getattr(row, ref.column)
+    entry = resolved[ref.key].get(linked) if linked is not None else None
+    if entry is not None and (not target.patient_scoped or entry[0] == row.patient_id):
+        return {
+            "id": encode_id(principal.token_id, target.kind, linked),
+            "name": entry[1],
+        }
+    return None
+
+
 def _render(
     db: Session,
     principal: McpPrincipal,
@@ -384,7 +415,7 @@ def _render(
     rows: list,
     detail: bool,
 ) -> list[dict[str, Any]]:
-    resolved = _resolve_refs(db, principal, spec, rows)
+    resolved = resolve_refs(db, principal, spec.refs, rows)
     fields = (*spec.fields, *spec.detail_fields) if detail else spec.fields
     items = []
     for row in rows:
@@ -394,25 +425,13 @@ def _render(
                 principal.token_id, "patient", row.patient_id
             )
         for name in fields:
-            item[name] = _value(name, getattr(row, name))
+            item[name] = read_value(name, getattr(row, name))
         for name, compute in (spec.computed or {}).items():
             item[name] = compute(row)
         for ref in spec.refs:
-            if ref.key not in resolved:
-                continue
-            target = REGISTRY[ref.target]
-            linked = getattr(row, ref.column)
-            entry = resolved[ref.key].get(linked) if linked is not None else None
-            if entry is not None and (
-                not target.patient_scoped or entry[0] == row.patient_id
-            ):
-                item[ref.key] = {
-                    "id": encode_id(principal.token_id, target.kind, linked),
-                    "name": entry[1],
-                }
-            else:
-                item[ref.key] = None
-        item["updated_at"] = _value("updated_at", row.updated_at)
+            if ref.key in resolved:
+                item[ref.key] = render_ref(principal, ref, resolved, row)
+        item["updated_at"] = read_value("updated_at", row.updated_at)
         if detail:
             for child in spec.children:
                 children = db.scalars(
@@ -437,9 +456,9 @@ def render_child(principal: McpPrincipal, child: Child, row: Any) -> dict[str, A
     if child.kind:
         item["id"] = encode_id(principal.token_id, child.kind, row.id)
     for name in child.fields:
-        item[name] = _value(name, getattr(row, name))
+        item[name] = read_value(name, getattr(row, name))
     if child.kind:
-        item["updated_at"] = _value("updated_at", row.updated_at)
+        item["updated_at"] = read_value("updated_at", row.updated_at)
     return item
 
 
@@ -451,8 +470,8 @@ def _render_documents(principal: McpPrincipal, rows: list) -> list[dict[str, Any
             "id": encode_id(principal.token_id, DOCUMENT_KIND, row.id)
         }
         for name in DOCUMENT_FIELDS:
-            item[name] = _value(name, getattr(row, name))
-        item["uploaded_at"] = _value("uploaded_at", row.uploaded_at)
+            item[name] = read_value(name, getattr(row, name))
+        item["uploaded_at"] = read_value("uploaded_at", row.uploaded_at)
         if parent is not None:
             kind = _parent_kind(parent)
             item["attached_to"] = {
@@ -556,16 +575,12 @@ def list_records(
     )
 
 
-def get_record(
-    db: Session, principal: McpPrincipal, arguments: dict[str, Any]
-) -> ToolResult:
-    """One record by its opaque id, in full.
+def read_record(db: Session, principal: McpPrincipal, args: GetArgs) -> ToolResult:
+    """One record by its opaque id, in full. args name a kind in KINDS (not a patient).
 
     Raises:
-        ToolError: a bad argument.
         NotFound: for every record the token may not see, and for ones that do not exist.
     """
-    args = parse_get_args(arguments)
     kind = args.kind
     documents = kind == DOCUMENT_KIND
     spec = None if documents else REGISTRY[kind]

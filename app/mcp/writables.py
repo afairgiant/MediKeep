@@ -34,11 +34,17 @@ from app.crud.lab_result import lab_result as lab_result_crud
 from app.crud.lab_test_component import lab_test_component as component_crud
 from app.crud.medical_equipment import medical_equipment as equipment_crud
 from app.crud.medication import medication as medication_crud
+from app.crud.patient import patient as patient_crud
 from app.crud.procedure import procedure as procedure_crud
 from app.crud.symptom import symptom_occurrence as occurrence_crud
 from app.crud.symptom import symptom_parent as symptom_crud
 from app.crud.treatment import treatment as treatment_crud
 from app.crud.vitals import vitals as vitals_crud
+from app.mcp.fields import Field
+from app.mcp.ids import PREFIXES
+from app.mcp.patients import PHYSICIAN_REF, patient_profiles
+from app.mcp.principal import McpPrincipal
+from app.mcp.records import patient_statement
 from app.mcp.registry import (
     CONDITION_REF,
     MEDICATION_REF,
@@ -63,6 +69,7 @@ from app.models.enums import (
     get_all_medication_types,
     get_all_procedure_outcomes,
     get_all_procedure_statuses,
+    get_all_relationship_to_self,
     get_all_severity_levels,
     InsuranceStatus,
     InsuranceType,
@@ -72,6 +79,10 @@ from app.models.family import FamilyCondition
 from app.models.injuries import InjuryType
 from app.models.labs import LabTestComponent
 from app.models.patient import Patient
+from app.api.v1.endpoints.patient_management import (
+    PatientCreateRequest,
+    PatientUpdateRequest,
+)
 from app.schemas.allergy import AllergyCreate, AllergyUpdate
 from app.schemas.blood_donation import BloodDonationCreate, BloodDonationUpdate
 from app.schemas.condition import ConditionCreate, ConditionUpdate
@@ -146,36 +157,6 @@ _TODAY = "today in the person's own time zone"
 
 
 @dataclass(frozen=True)
-class Field:  # pylint: disable=too-many-instance-attributes
-    """A value an agent sets.
-
-    kind is integer, number, text, choice, boolean, tags, list (of short text), date (a
-    calendar day), time
-    (a wall-clock time without a zone), datetime (an instant, with a zone) or object
-    (a group of keys stored together). A key of a group may also be a phone or a url;
-    no schema checks a key, so app.mcp.writes applies all of its rules.
-    """
-
-    name: str
-    kind: str
-    description: str
-    minimum: Optional[float] = None
-    maximum: Optional[float] = None
-    max_length: Optional[int] = None
-    choices: tuple[str, ...] = ()
-    # The column cannot be null and the field is not required: left out of a new
-    # record it gets its default, and an update cannot clear it
-    non_nullable: bool = False
-    # The column cannot be null, but the schema stores no text as the empty string, as
-    # the web form does: left out or cleared, the field is saved as ""
-    stored_empty: bool = False
-    # The keys of a group (kind object): an update changes only the keys sent
-    fields: tuple["Field", ...] = ()
-    # Set when the record is created; an update cannot change it
-    create_only: bool = False
-
-
-@dataclass(frozen=True)
 class Lookup:
     """A value picked by name from a shared list that agents cannot add to."""
 
@@ -186,6 +167,28 @@ class Lookup:
     # The list's model, with an id and a name
     model: type
     description: str
+
+
+@dataclass(frozen=True)
+class Standalone:  # pylint: disable=too-many-instance-attributes
+    """A writable that is not one of the registry's kinds, such as the patient profile:
+    it says for itself what a registry entry says of a kind, and how its row is found.
+    """
+
+    scope: str
+    model: type
+    entity_type: str
+    label: str
+    # The kind its opaque ids are made with, how an update's id is described, and the
+    # tool that reads it (which gives the updated_at an update needs)
+    id_kind: str
+    id_description: str
+    reading: str
+    # The row an id names, if it is in the token's scope (select statement)
+    statement: Callable[[McpPrincipal, int], Any]
+    # The patient the row belongs to, and the answer a write gives
+    patient_of: Callable[[Any], int]
+    render: Callable[[Session, McpPrincipal, Any], dict[str, Any]]
 
 
 @dataclass(frozen=True)
@@ -243,25 +246,51 @@ class Writable:  # pylint: disable=too-many-instance-attributes
     follow_on_change: Optional[
         Callable[[Mapping[str, Any], dict[str, Any]], dict[str, Any]]
     ] = None
+    # Set for a writable with no registry entry: it says what the entry would
+    standalone: Optional[Standalone] = None
 
     @property
     def scope(self) -> str:
         """The access scope that grants the tools."""
+        if self.standalone:
+            return self.standalone.scope
         return REGISTRY[self.parent.kind].scope if self.parent else self.kind
 
     @property
     def model(self) -> type:
+        if self.standalone:
+            return self.standalone.model
         return self.parent.model if self.parent else REGISTRY[self.kind].model
 
     @property
     def entity_type(self) -> str:
+        if self.standalone:
+            return self.standalone.entity_type
         return (
             self.parent.entity_type if self.parent else REGISTRY[self.kind].entity_type
         )
 
     @property
     def label(self) -> str:
+        if self.standalone:
+            return self.standalone.label
         return self.parent.label if self.parent else REGISTRY[self.kind].label
+
+    @property
+    def reading(self) -> str:
+        """The tool that reads the record, and so gives the updated_at an update needs."""
+        return self.standalone.reading if self.standalone else "get_record"
+
+    @property
+    def id_kind(self) -> str:
+        """The kind the record's opaque ids are made with."""
+        return self.standalone.id_kind if self.standalone else self.kind
+
+    def patient_of(self, row: Any) -> Optional[int]:
+        """The patient a stored row belongs to (none for an inner row)."""
+        if self.standalone:
+            return self.standalone.patient_of(row)
+        return None if self.parent else row.patient_id
 
     @property
     def names(self) -> tuple[str, ...]:
@@ -637,9 +666,95 @@ def _save_contact(db: Session, patient_id: int, record: BaseModel) -> Any:
     )
 
 
+def _patient_profile(
+    db: Session, principal: McpPrincipal, row: Patient
+) -> dict[str, Any]:
+    """The answer to an update of a patient: the profile as list_patients shows it."""
+    return {"patient": patient_profiles(db, principal, [row])[0]}
+
+
+PATIENT_BLOOD_TYPES = ("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
+
 WRITABLES: dict[str, Writable] = {
     spec.kind: spec
     for spec in (
+        Writable(
+            kind="patients",
+            crud=patient_crud,
+            create_schema=PatientCreateRequest,
+            update_schema=PatientUpdateRequest,
+            creatable=False,
+            standalone=Standalone(
+                scope="patient",
+                model=Patient,
+                entity_type=EntityType.PATIENT,
+                label="Patient",
+                id_kind="patient",
+                id_description="The patient's id from list_patients.",
+                reading="get_record or list_patients",
+                statement=patient_statement,
+                patient_of=lambda row: row.id,
+                render=_patient_profile,
+            ),
+            fields=(
+                Field("first_name", "text", "First name.", max_length=100),
+                Field("last_name", "text", "Last name.", max_length=100),
+                Field(
+                    "birth_date",
+                    "date",
+                    "Birth date, YYYY-MM-DD: not after "
+                    f"{_TODAY} and not more than 150 years ago.",
+                ),
+                Field(
+                    "gender",
+                    "choice",
+                    "M (male), F (female), OTHER, or U (prefer not to say).",
+                    choices=("M", "F", "OTHER", "U"),
+                ),
+                Field(
+                    "relationship_to_self",
+                    "choice",
+                    "How the patient relates to the account owner, such as self or "
+                    "spouse.",
+                    choices=tuple(get_all_relationship_to_self()),
+                ),
+                Field(
+                    "address",
+                    "text",
+                    "Home address, at least 5 characters.",
+                    max_length=500,
+                ),
+                Field(
+                    "blood_type",
+                    "choice",
+                    "Blood type, with its Rh factor.",
+                    choices=PATIENT_BLOOD_TYPES,
+                ),
+                Field(
+                    "height",
+                    "number",
+                    "Height as a positive number of inches (in = cm ÷ 2.54).",
+                ),
+                Field(
+                    "weight",
+                    "number",
+                    "Weight as a positive number of pounds (lb = kg × 2.20462).",
+                ),
+            ),
+            required=("first_name", "last_name", "birth_date"),
+            links=(PHYSICIAN_REF,),
+            update_title="Update patient profile",
+            update_description=(
+                "Change a patient's profile: name, birth date, gender, relationship "
+                "to the account owner, address, blood type, height, weight and "
+                "primary care physician (physician, a practitioner's id). Send the "
+                "patient's id and updated_at from list_patients or get_record, and in "
+                "changes only the fields to change; null clears an optional field. "
+                "Name and birth date cannot be cleared. Not the patient's sharing, ownership or "
+                "photo, and a patient cannot be created or deleted here. Returns the "
+                "patient as list_patients shows it."
+            ),
+        ),
         Writable(
             kind="vitals",
             crud=vitals_crud,
@@ -2440,6 +2555,10 @@ WRITABLES: dict[str, Writable] = {
 
 def _check_owner(spec: Writable) -> None:
     """A kind is its own scope, or an inner row of a record that is shown with its id."""
+    if spec.standalone is not None:
+        if spec.kind in REGISTRY or spec.standalone.id_kind not in PREFIXES:
+            raise RuntimeError(f"{spec.kind}: not a standalone writable")
+        return
     if spec.parent is None:
         category = REGISTRY.get(spec.kind)
         if category is None or category.scope != spec.kind:
