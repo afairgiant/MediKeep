@@ -308,6 +308,36 @@ class TestRestoreRaces:
         assert len(restored) == 2
         assert sorted(path.read_bytes() for path in restored) == [b"first", b"second"]
 
+    def test_concurrent_restores_of_one_entry_restore_it_once(
+        self, storage, monkeypatch
+    ):
+        trashed = _trash_file(storage)
+        real_move = shutil.move
+
+        def _slow_move(src, dst):
+            time.sleep(0.2)
+            return real_move(src, dst)
+
+        monkeypatch.setattr(
+            "app.services.file_management_service.shutil.move", _slow_move
+        )
+        results, errors = [], []
+
+        def _run():
+            try:
+                results.append(FileManagementService().restore_from_trash(str(trashed)))
+            except Exception as error:
+                errors.append(error)
+
+        threads = [threading.Thread(target=_run) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        assert len(results) == 1
+        assert [type(error) for error in errors] == [FileNotFoundError]
+
     def test_failed_sidecar_cleanup_still_reports_the_restore(
         self, storage, monkeypatch
     ):

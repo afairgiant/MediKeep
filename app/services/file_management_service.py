@@ -18,7 +18,7 @@ from app.core.utils.stored_files import resolve_storage_path
 
 logger = get_logger(__name__, "app")
 
-# Picking a free restore name and moving into it must not interleave between requests
+# Restores check, name and move an entry as one step so requests cannot interleave
 _RESTORE_LOCK = threading.Lock()
 
 
@@ -278,33 +278,34 @@ class FileManagementService:
             FileNotFoundError: as resolve_trash_entry.
             RuntimeError: the entry could not be moved out of trash.
         """
-        trash_file = self.resolve_trash_entry(trash_path)
-        original_path = _read_metadata(trash_file).get("original_path")
+        # Resolving inside the lock makes a concurrent restore of one entry a 404
+        with _RESTORE_LOCK:
+            trash_file = self.resolve_trash_entry(trash_path)
+            original_path = _read_metadata(trash_file).get("original_path")
 
-        if restore_path:
-            destination = self._restore_destination(restore_path)
-            if destination is None:
-                raise ValueError(
-                    f"Invalid restore path: {restore_path}. Files can only be restored "
-                    "to the uploads directory, outside trash."
+            if restore_path:
+                destination = self._restore_destination(restore_path)
+                if destination is None:
+                    raise ValueError(
+                        f"Invalid restore path: {restore_path}. Files can only be "
+                        "restored to the uploads directory, outside trash."
+                    )
+            else:
+                destination = (
+                    self._restore_destination(original_path)
+                    or self.uploads_dir / trash_file.name
                 )
-        else:
-            destination = (
-                self._restore_destination(original_path)
-                or self.uploads_dir / trash_file.name
-            )
 
-        try:
-            with _RESTORE_LOCK:
+            try:
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 destination = _unused_restore_path(destination, trash_file.is_dir())
                 shutil.move(str(trash_file), str(destination))
-        except OSError as error:
-            # A failed move is a server fault, not a missing or invalid trash entry
-            raise RuntimeError(
-                f"Could not move the entry out of trash: {type(error).__name__} "
-                f"(errno {error.errno})"
-            ) from error
+            except OSError as error:
+                # A failed move is a server fault, not a missing or invalid trash entry
+                raise RuntimeError(
+                    f"Could not move the entry out of trash: {type(error).__name__} "
+                    f"(errno {error.errno})"
+                ) from error
 
         try:
             _metadata_path(trash_file).unlink(missing_ok=True)
