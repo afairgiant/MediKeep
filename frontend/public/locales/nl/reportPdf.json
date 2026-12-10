@@ -1,5 +1,6 @@
 {
   "categories": {
+    "imaging_studies": "Beeldvormend onderzoek",
     "blood_donations": "Bloeddonaties",
     "medications": "Medicatie",
     "conditions": "Aandoeningen",
@@ -20,6 +21,13 @@
     "medical_equipment": "Medische apparatuur"
   },
   "fields": {
+    "modality": "Modaliteit",
+    "institution": "Instelling",
+    "referringPhysician": "Verwijzend arts",
+    "accessionNumber": "Accessienummer",
+    "series": "Series",
+    "images": "Beelden",
+    "report": "Verslag",
     "donationDate": "Donatiedatum",
     "donationType": "Donatietype",
     "hemoglobin": "Hemoglobine",
