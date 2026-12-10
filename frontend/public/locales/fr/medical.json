@@ -1652,11 +1652,6 @@
           "label": "Motif de la visite",
           "placeholder": "ex : Visite de contrôle annuelle, suivi, revue de symptômes"
         },
-        "relatedCondition": {
-          "description": "Connectez cette visite à une condition spécifique si applicable",
-          "label": "Condition concernée (optionnel)",
-          "placeholder": "Sélectionnez une condition concernée par cette visite"
-        },
         "treatmentPlan": {
           "description": "Recommandations de traitement et interventions prescrites",
           "placeholder": "Traitement recommandé ou prochaines étapes..."
@@ -1697,9 +1692,6 @@
         "routineVisit": "Visite de routine",
         "specialistReferral": "Envoi auprès d'un spécialiste"
       }
-    },
-    "relatedCondition": {
-      "label": "Condition concernée (optionnel)"
     },
     "reminders": {
       "allDayNote": "Pas d'heure de début : c'est une visite sur toute la journée, les rappels sont envoyés à {{time}}. Ajoutez une heure de début dans l'onglet Infos de la visite pour utiliser des rappels en heures ou en minutes.",

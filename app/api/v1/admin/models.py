@@ -601,7 +601,6 @@ FIELD_DISPLAY_CONFIG = {
             "priority",
             "patient_id",
             "practitioner_id",
-            "condition_id",
             "notes",
             "created_at",
             "updated_at",

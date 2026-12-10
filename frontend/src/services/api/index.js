@@ -2572,11 +2572,27 @@ class ApiService {
   }
 
   // One try: a request lost after the server queued it would otherwise import twice
-  importImagingAttachment(fileId, signal) {
+  importImagingAttachment(fileId, signal, runId) {
     return this.post(`/imaging-studies/from-attachment/${fileId}`, null, {
+      params: runId ? { run_id: runId } : undefined,
       signal,
       singleAttempt: true,
     });
+  }
+
+  getImagingAttachmentCandidates(patientId, signal) {
+    return this.get('/imaging-studies/attachment-candidates', {
+      params: patientId ? { patient_id: patientId } : undefined,
+      signal,
+    });
+  }
+
+  startImagingAttachmentRun(fileIds, signal) {
+    return this.post(
+      '/imaging-studies/attachment-runs',
+      { file_ids: fileIds },
+      { signal, singleAttempt: true }
+    );
   }
 
   getImagingImportJob(jobId, signal) {

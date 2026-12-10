@@ -176,5 +176,31 @@
     "removed": "附件已删除。",
     "removeFailed": "影像已导入，但无法删除附件。您可以在记录中删除它。",
     "keptFailed": "附件中的部分文件无法导入，因此已保留该附件。"
+  },
+  "scan": {
+    "button": "在附件中查找",
+    "title": "在附件中查找影像",
+    "intro": "这些附件看起来是影像文件。您选择的附件中的图像会添加到影像检查中；如果其记录是手术、就诊或病症，还会与该记录关联。",
+    "loading": "正在查看附件...",
+    "loadError": "无法检查附件。请稍后重试。",
+    "retry": "重试",
+    "empty": "没有看起来像影像文件的附件。",
+    "selectAll": "全选",
+    "imported": "已导入",
+    "recordLabel": "{{type}}：{{name}}",
+    "removeAttachments": "图像导入后删除对应附件",
+    "tooMany": "每次最多选择 {{max}} 个文件。",
+    "start": "导入所选 ({{number}})",
+    "stop": "完成此文件后停止",
+    "findMore": "查找更多",
+    "notifyDone": "从附件导入已完成。",
+    "notifyFailed": "从附件导入时出现问题。打开“在附件中查找”查看详情。",
+    "status": {
+      "waiting": "等待中",
+      "importing": "正在导入",
+      "completed": "完成",
+      "failed": "失败",
+      "stopped": "未导入"
+    }
   }
 }

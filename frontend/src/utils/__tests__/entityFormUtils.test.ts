@@ -244,7 +244,6 @@ describe('visitFormUtils', () => {
     ...INITIAL_VISIT_FORM_DATA,
     reason: 'Annual checkup',
     date: '2026-03-01',
-    condition_id: '12',
     practitioner_id: 5,
   };
 
@@ -261,13 +260,12 @@ describe('visitFormUtils', () => {
     expect(validateVisitForm(filled, 7)).toBeNull();
   });
 
-  it('builds the API body, parsing the condition id and nulling empty fields', () => {
+  it('builds the API body, nulling empty fields', () => {
     expect(buildVisitPayload(filled, 7)).toEqual({
       reason: 'Annual checkup',
       date: '2026-03-01',
       notes: null,
       practitioner_id: 5,
-      condition_id: 12,
       visit_type: null,
       chief_complaint: null,
       diagnosis: null,
@@ -283,9 +281,10 @@ describe('visitFormUtils', () => {
       reminder_include_details: false,
       patient_id: 7,
     });
-    expect(
-      buildVisitPayload({ ...filled, condition_id: '' }, 7).condition_id
-    ).toBeNull();
+  });
+
+  it("sends no condition_id: a visit's conditions are its condition links", () => {
+    expect(buildVisitPayload(filled, 7)).not.toHaveProperty('condition_id');
   });
 
   it('sends reminders sorted, dropping hour offsets from an all-day visit', () => {

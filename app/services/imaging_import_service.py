@@ -46,6 +46,12 @@ DICOM_MAGIC = b"DICM"
 MAX_COMPRESSION_RATIO = 100.0
 MAX_REPORTED_SKIPS = 100
 
+DICOM_FILE_EXTENSIONS = {".dcm", ".dicom"}
+ARCHIVE_EXTENSION = ".zip"
+IMPORT_FILE_EXTENSIONS = DICOM_FILE_EXTENSIONS | {ARCHIVE_EXTENSION}
+# Files whose headers a scan reads per archive; CD exports name their images without extensions
+ARCHIVE_PROBE_LIMIT = 20
+
 _IGNORED_FILE_NAMES = {"DICOMDIR", "AUTORUN.INF"}
 _COPY_CHUNK_SIZE = 1024 * 1024
 _ZIP_ENCRYPTED_FLAG = 0x1
@@ -168,12 +174,51 @@ class _StudyState:
     series: Dict[str, ImagingSeries]
 
 
-def has_dicom_marker(path: Path) -> bool:
+def has_dicom_marker(source: Union[Path, IO[bytes]]) -> bool:
+    """True when the file, or a stream from its start, begins like a DICOM file."""
     try:
-        with open(path, "rb") as f:
-            f.seek(DICOM_PREAMBLE_LENGTH)
-            return f.read(len(DICOM_MAGIC)) == DICOM_MAGIC
-    except OSError:
+        with _binary(source) as f:
+            head = f.read(DICOM_PREAMBLE_LENGTH + len(DICOM_MAGIC))
+    except _ZIP_READ_ERRORS + (OSError,):
+        return False
+    return head[DICOM_PREAMBLE_LENGTH:] == DICOM_MAGIC
+
+
+def archive_may_hold_dicom(path: Path) -> bool:
+    """True when the ZIP names a DICOM file or index, one of its first files starts like one,
+    or it holds more readable files than are probed.
+    """
+    unprobed = False
+    try:
+        with zipfile.ZipFile(path) as zf:
+            probed = 0
+            for member in zf.infolist():
+                if member.is_dir():
+                    continue
+                entry = Path(member.filename)
+                if (
+                    entry.suffix.lower() in DICOM_FILE_EXTENSIONS
+                    or entry.name.upper() == "DICOMDIR"
+                ):
+                    return True
+                if member.flag_bits & _ZIP_ENCRYPTED_FLAG:
+                    continue
+                if probed >= ARCHIVE_PROBE_LIMIT:
+                    unprobed = True
+                    continue
+                probed += 1
+                if _member_has_dicom_marker(zf, member):
+                    return True
+    except _ZIP_READ_ERRORS + (OSError,):
+        return False
+    return unprobed
+
+
+def _member_has_dicom_marker(zf: zipfile.ZipFile, member: zipfile.ZipInfo) -> bool:
+    try:
+        with zf.open(member) as source:
+            return has_dicom_marker(source)
+    except _ZIP_READ_ERRORS + (OSError,):
         return False
 
 
@@ -684,8 +729,8 @@ def move_study(db: Session, study: ImagingStudy, target_patient_id: int) -> None
     """Move a study and its files to another patient and commit.
 
     Caller holds IMAGING_WRITE_LOCK and the study's row lock, and has checked access.
-    All of the study's visit, procedure and condition links are removed: they belong to
-    the old patient. Orphaned files already at the target location are trashed.
+    All of the study's visit, procedure and condition links and its source attachment are
+    removed: they belong to the old patient. Orphaned files already at the target location are trashed.
 
     Raises:
         StudyConflictError: the target patient already has this study.
@@ -729,6 +774,7 @@ def move_study(db: Session, study: ImagingStudy, target_patient_id: int) -> None
                     )
                 )
         study.patient_id = target_patient_id
+        study.source_file_id = None
         study.encounter_relationships.clear()
         study.procedure_relationships.clear()
         study.condition_relationships.clear()

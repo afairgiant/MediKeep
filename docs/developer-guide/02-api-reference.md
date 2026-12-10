@@ -81,7 +81,7 @@
 
 ### References Between Records
 
-A field that names another record (`condition_id` on visits, treatments and procedures,
+A field that names another record (`condition_id` on treatments and procedures,
 `medication_id` on allergies, and the record named in a symptom link) must name a record of the
 same patient. Anything else, including an id that does not exist, returns `404`. On the symptom
 link routes the symptom is the one in the path; `symptom_id` in the body is ignored.
@@ -2726,6 +2726,7 @@ Base path: `/api/v1/encounters`
 ```
 
 - **Dates**: `date` may be in the future, so upcoming visits can be entered ahead of time; there is no upper limit. Create and update both accept future dates.
+- **Conditions**: a visit has no `condition_id`; link conditions with `/encounters/{encounter_id}/conditions`. A create or update that sends a `condition_id` other than `null` returns 422, and a `null` one is ignored. Responses carry no `condition_id`.
 - **Start time**: `visit_time` is an optional facility-local `"HH:MM"` (seconds are dropped; `""` or `null` means an all-day visit). Responses return `"HH:MM:SS"`.
 - **Reminder fields**: `reminder_enabled` (default `false`), `reminder_offsets` (minutes before the visit start; 0 to 43200, at most 10, no duplicates, sorted on save) and `reminder_include_details` (default `false`; adds practitioner and location to the notification, which otherwise carries only the reason, date and time). Whole-day offsets (multiples of 1440, including 0 for the day of the visit) fire at 09:00 facility time on that day, or at the start time when a visit starts before 09:00; other offsets count back from the start time. An all-day visit accepts only whole-day offsets. On update the check uses the saved values for whichever of `visit_time` and `reminder_offsets` the request leaves out, and returns 422 on a mismatch. Delivery uses the patient owner's enabled channels for the `visit_reminder_due` event.
 
@@ -4091,6 +4092,12 @@ updates and deletes need edit access. A study the user cannot access returns `40
     A link that fails is logged and the import still completes. Nothing is linked if the
     record no longer belongs to the import's patient
   - Attachments on other record types are imported without a link
+  - Each imported study that has no source yet records the attachment as its
+    `source_file_id`, which marks the attachment as imported in the candidate list
+- **Query Parameters**: `run_id` (optional) - a run from `POST /imaging-studies/attachment-runs`.
+  When the run is the user's and still covers this file, the file leaves the run and the
+  import does not count against the rate limit; a file whose import is refused stays in
+  the run. An unknown, expired or used run counts as usual
 - **Success Response** (202): an import job, polled with `GET /imaging-studies/import/{job_id}`
 - **Error Responses**:
   - `400`: The file name does not end `.zip`, `.dcm` or `.dicom`, the file is empty, or
@@ -4099,6 +4106,56 @@ updates and deletes need edit access. A study the user cannot access returns `40
   - `404`: No such attachment, its record is gone, or the local file is missing
   - `409`: The file is in a Paperless or Papra the user's own connection cannot reach
   - `413`: File larger than `IMAGING_MAX_UPLOAD_SIZE`
+  - `429` `imaging_import_rate_limited`, with `Retry-After`
+
+##### Find Attachments To Import
+
+`GET /imaging-studies/attachment-candidates`
+
+- **Purpose**: The patient's attachments that look like DICOM files or imaging archives,
+  newest upload first. Files named `.dcm`, `.dicom` or `.zip` qualify; a local `.zip` is
+  opened and left out unless it names a `.dcm`/`.dicom` file or a `DICOMDIR`, or one of
+  its first 20 files starts with the DICOM marker, or it holds more files than that. Paperless and Papra files are listed by
+  name alone, and a local file missing from disk is still listed
+- **Authentication**: Yes (edit access to the patient)
+- **Query Parameters**: `patient_id` (optional) - defaults to the user's active patient
+- **Success Response** (200):
+
+```json
+[
+  {
+    "file_id": 42,
+    "file_name": "knee-mri.zip",
+    "file_size": 104857600,
+    "uploaded_at": "2026-12-01T09:30:00",
+    "entity_type": "procedure",
+    "record_type": "procedures",
+    "record_id": 7,
+    "record_name": "Knee MRI",
+    "record_date": "2026-11-28",
+    "imported": false
+  }
+]
+```
+
+- `record_type` is the export scope of the record's type, such as `procedures` or `encounters`
+- `record_name` and `record_date` are the record's own name and date, or `""` and `null`
+- `imported` is true when a study was already imported from the file
+- **Error Responses**: `403` without edit access
+
+##### Start An Attachment Run
+
+`POST /imaging-studies/attachment-runs`
+
+- **Purpose**: Import several attachments while counting once against the import rate
+  limit. Pass the returned `run_id` to `POST /imaging-studies/from-attachment/{file_id}`
+  for each file; each can be imported once under the run. Runs are kept in server memory
+  for 6 hours and are lost on restart
+- **Authentication**: Yes. Access is checked when each file is imported
+- **Request Body**: `{"file_ids": [42, 43]}` - 1 to 50 distinct positive IDs
+- **Success Response** (201): `{"run_id": "9b2e..."}`
+- **Error Responses**:
+  - `422`: An empty, repeated, non-positive or over-long list
   - `429` `imaging_import_rate_limited`, with `Retry-After`
 
 ##### Get Import Job
@@ -5950,15 +6007,20 @@ Base path: `/api/v1/export`
 
 #### Export Data
 
-`GET /export/{record_type}`
+`GET /export/data`
 
-- **Path Parameters**:
-  - `record_type`: `medications`, `lab-results`, `allergies`, etc.
+Exports the current user's active patient; there is no `patient_id` parameter.
+
 - **Query Parameters**:
-  - `patient_id` (integer, required): Patient to export
-  - `format` (string, optional): `csv` or `pdf` (default: csv)
+  - `scope` (string, optional): `all` (default) or one record type, e.g. `medications`, `lab_results`, `imaging_studies`. `GET /export/formats` lists them.
+  - `format` (string, optional): `json` (default), `csv` or `pdf`
+  - `start_date`, `end_date` (date, optional): Date range filter
+  - `include_files` (boolean, optional): Add the records' attached files; the download is a ZIP when there are any (default: false)
+  - `include_patient_info` (boolean, optional): Default: true
+  - `unit_system` (string, optional): `imperial` (default) or `metric`
 - **Success Response**: File download
 - **Encounters**: each exported visit carries `upcoming` (boolean, true when dated after today in the server timezone). CSV shows it as a Yes/No column; the PDF shows it only on upcoming visits. `time` is the visit start as `HH:MM`, or empty for an all-day visit.
+- **Imaging studies** (`imaging_studies` scope): one entry per study with `name` (the user's title, else the DICOM description, else the modalities), `description`, `study_date`, `modalities`, `body_part`, `institution`, `referring_physician`, `accession_number`, `practitioner`, `series`, `images`, `report`, `notes`, `tags`, `study_instance_uid`, and the names of linked records in `linked_visits` (reason and date), `linked_procedures` and `linked_conditions`. The DICOM files are not included. The date range filters on `study_date`; studies come out newest first, with undated studies last. CSV and PDF join `tags` with `, ` and the other lists with `; `.
 
 ---
 

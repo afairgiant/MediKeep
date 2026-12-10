@@ -247,6 +247,26 @@ describe('ConvertToImagingModal', () => {
     expect(deleteEntityFile).not.toHaveBeenCalled();
   });
 
+  it('keeps the attachment when it held files that are not images', async () => {
+    importImagingAttachment.mockResolvedValue(
+      finished({
+        skipped: [{ name: 'report.pdf', reason: 'not_dicom' }],
+        skipped_count: 1,
+      })
+    );
+    renderModal();
+
+    await convert({ remove: true });
+    await closeEditor();
+
+    expect(
+      await screen.findByText(
+        "Some files in the attachment couldn't be imported, so it was kept."
+      )
+    ).toBeInTheDocument();
+    expect(deleteEntityFile).not.toHaveBeenCalled();
+  });
+
   it('removes the attachment when only ignored entries were skipped', async () => {
     importImagingAttachment.mockResolvedValue(
       finished({

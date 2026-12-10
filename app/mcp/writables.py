@@ -1524,7 +1524,7 @@ WRITABLES: dict[str, Writable] = {
                 ),
             ),
             required=("reason", "date"),
-            links=(PRACTITIONER_REF, CONDITION_REF),
+            links=(PRACTITIONER_REF,),
             create_title="Record visit",
             update_title="Update visit",
             create_description=(

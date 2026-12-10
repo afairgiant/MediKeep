@@ -176,5 +176,31 @@
     "removed": "De bijlage is verwijderd.",
     "removeFailed": "De beelden zijn geïmporteerd, maar de bijlage kon niet worden verwijderd. U kunt deze in het record verwijderen.",
     "keptFailed": "Sommige bestanden in de bijlage konden niet worden geïmporteerd, dus de bijlage is bewaard."
+  },
+  "scan": {
+    "button": "Zoeken in bijlagen",
+    "title": "Beeldvorming zoeken in bijlagen",
+    "intro": "Deze bijlagen lijken op beeldbestanden. De beelden in de bijlagen die u kiest worden toegevoegd aan Beeldvormende onderzoeken en gekoppeld aan hun record als dat een ingreep, bezoek of aandoening is.",
+    "loading": "Bijlagen worden doorzocht...",
+    "loadError": "De bijlagen konden niet worden gecontroleerd. Probeer het zo opnieuw.",
+    "retry": "Opnieuw proberen",
+    "empty": "Geen enkele bijlage lijkt op een beeldbestand.",
+    "selectAll": "Alles selecteren",
+    "imported": "Al geïmporteerd",
+    "recordLabel": "{{type}}: {{name}}",
+    "removeAttachments": "Elke bijlage verwijderen zodra de beelden zijn geïmporteerd",
+    "tooMany": "Kies maximaal {{max}} bestanden tegelijk.",
+    "start": "Selectie importeren ({{number}})",
+    "stop": "Stoppen na dit bestand",
+    "findMore": "Meer zoeken",
+    "notifyDone": "De import uit bijlagen is voltooid.",
+    "notifyFailed": "Er ging iets mis bij het importeren uit bijlagen. Open 'Zoeken in bijlagen' om te zien wat er gebeurde.",
+    "status": {
+      "waiting": "Wacht",
+      "importing": "Bezig met importeren",
+      "completed": "Klaar",
+      "failed": "Mislukt",
+      "stopped": "Niet geïmporteerd"
+    }
   }
 }

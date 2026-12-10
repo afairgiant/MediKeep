@@ -247,6 +247,27 @@ describe('ReportBuilder flow', () => {
     expect(screen.queryByText('blood_donations')).not.toBeInTheDocument();
   });
 
+  it('translates the imaging studies category tab', () => {
+    mockReports.value = buildReports({
+      dataSummary: {
+        total_records: 1,
+        categories: {
+          imaging_studies: {
+            count: 1,
+            has_more: false,
+            records: [{ id: 1, title: 'Chest CT' }],
+          },
+        },
+      },
+    });
+    render(<ReportBuilder />);
+
+    expect(
+      screen.getAllByText('shared:categories.imaging_studies').length
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText('imaging_studies')).not.toBeInTheDocument();
+  });
+
   it('styles the view toggle as two distinct options', () => {
     render(<ReportBuilder />);
 

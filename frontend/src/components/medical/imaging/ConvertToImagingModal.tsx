@@ -32,10 +32,12 @@ import {
 import ImagingImportProgress from './ImagingImportProgress';
 import ImagingImportSummary from './ImagingImportSummary';
 import ImagingStudyFormWrapper from './ImagingStudyFormWrapper';
-import EditStudyButton from './EditStudyButton';
-import OpenViewerButton from './OpenViewerButton';
+import AttachmentRemovalNotice, {
+  type AttachmentRemoval,
+} from './AttachmentRemovalNotice';
+import ImportedStudyActions from './ImportedStudyActions';
 import { importErrorMessage } from './importErrorMessage';
-import { useImagingImport } from './useImagingImport';
+import { attachmentFullyImported, useImagingImport } from './useImagingImport';
 import {
   useEditAfterImport,
   useImagingStudyEditor,
@@ -57,8 +59,6 @@ interface ConvertToImagingModalProps {
   /** Runs when the record's attachments may have changed. */
   onFilesChanged: () => void;
 }
-
-type Removal = 'none' | 'removing' | 'removed' | 'failed' | 'kept';
 
 const api = apiService as unknown as {
   getImagingStudy: (_studyId: number) => Promise<ImagingStudy>;
@@ -87,7 +87,7 @@ const ConvertToImagingModal = ({
   const { phase, job, error, patient, startFromAttachment, cancel } =
     useImagingImport(onFilesChanged);
   const [removeAttachment, setRemoveAttachment] = useState(false);
-  const [removal, setRemoval] = useState<Removal>('none');
+  const [removal, setRemoval] = useState<AttachmentRemoval>('none');
   const [studies, setStudies] = useState<Record<number, ImagingStudy>>({});
   // The file being converted stays named after the dialog's file prop is cleared
   const [converting, setConverting] = useState<ConvertibleFile | null>(null);
@@ -133,8 +133,8 @@ const ConvertToImagingModal = ({
     const jobId = job.job_id;
     if (removalStartedRef.current === jobId) return;
     removalStartedRef.current = jobId;
-    // Images the import could not read exist only in the attachment
-    if (summary.failed_count > 0) {
+    // Anything the import left out, image or not, exists only in the attachment
+    if (!attachmentFullyImported(summary)) {
       setRemoval('kept');
       return;
     }
@@ -344,44 +344,14 @@ const ConvertToImagingModal = ({
                 studyTitle={studyTitle}
                 onMoved={onFilesChanged}
                 studyAction={result => (
-                  <Group>
-                    <OpenViewerButton studyId={result.study_id} size="xs" />
-                    {result.created && (
-                      <EditStudyButton
-                        studyId={result.study_id}
-                        onEdit={openById}
-                        loading={loadingId === result.study_id}
-                      />
-                    )}
-                  </Group>
+                  <ImportedStudyActions
+                    result={result}
+                    onEdit={openById}
+                    loadingStudyId={loadingId}
+                  />
                 )}
               />
-              {removal === 'removing' && (
-                <Text size="sm" c="dimmed">
-                  {t('convert.removing', 'Removing the attachment...')}
-                </Text>
-              )}
-              {removal === 'removed' && (
-                <Text size="sm" c="dimmed">
-                  {t('convert.removed', 'The attachment was removed.')}
-                </Text>
-              )}
-              {removal === 'kept' && (
-                <Alert color="yellow" variant="light">
-                  {t(
-                    'convert.keptFailed',
-                    "Some files in the attachment couldn't be imported, so it was kept."
-                  )}
-                </Alert>
-              )}
-              {removal === 'failed' && (
-                <Alert color="yellow" variant="light">
-                  {t(
-                    'convert.removeFailed',
-                    "The images were imported, but the attachment couldn't be removed. You can delete it from the record."
-                  )}
-                </Alert>
-              )}
+              <AttachmentRemovalNotice removal={removal} />
               <Group justify="flex-end">
                 <Button onClick={onClose}>{t('import.close', 'Done')}</Button>
               </Group>

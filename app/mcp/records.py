@@ -45,7 +45,7 @@ from app.mcp.result import NotFound, ToolError, ToolResult
 from app.mcp.scopes import AccessLevel, level_of
 from app.models.activity_log import EntityType
 from app.models.patient import Patient
-from app.services.export_attachments import ATTACHMENT_SOURCES
+from app.services.export_attachments import ATTACHMENT_SOURCES, SOURCE_BY_ENTITY_TYPE
 
 # Stored in UTC without a zone: say so, so an agent does not read them as local time
 _UTC_STAMPS = frozenset({"created_at", "updated_at", "uploaded_at", "recorded_date"})
@@ -61,14 +61,6 @@ _LISTS = frozenset(
         "locations",
     }
 )
-
-# A document is visible only through a parent record that the token can read. The
-# parents and the names files use for them come from the export's own table.
-_PARENT_BY_ENTITY_TYPE = {
-    entity_type: source
-    for source in ATTACHMENT_SOURCES
-    for entity_type in source.entity_types
-}
 
 # The export calls the visit scope "encounters"; agents are only ever told "visits"
 _KIND_OF_EXPORT_SCOPE = {"encounters": "visits"}
@@ -465,7 +457,8 @@ def render_child(principal: McpPrincipal, child: Child, row: Any) -> dict[str, A
 def _render_documents(principal: McpPrincipal, rows: list) -> list[dict[str, Any]]:
     items = []
     for row in rows:
-        parent = _PARENT_BY_ENTITY_TYPE.get(row.entity_type)
+        # A document is visible only through a parent record the token can read
+        parent = SOURCE_BY_ENTITY_TYPE.get(row.entity_type)
         item: dict[str, Any] = {
             "id": encode_id(principal.token_id, DOCUMENT_KIND, row.id)
         }

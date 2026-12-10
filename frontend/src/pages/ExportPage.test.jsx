@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { MantineProvider } from '@mantine/core';
 import ExportPage from './ExportPage';
 import { exportService } from '../services/exportService';
+import sharedEn from '../../public/locales/en/shared.json';
 
 // Regression test for #1050 / #1051: scope labels must render as the
 // human-readable text the backend provides (e.g. "Immunizations"), not as
@@ -313,6 +314,33 @@ describe('ExportPage scope labels', () => {
       'shared:categories.encounters',
       expect.anything()
     );
+  });
+
+  it('labels the "imaging_studies" scope with its shared category name', async () => {
+    exportService.getSupportedFormats.mockResolvedValue({
+      formats: [{ value: 'json', label: 'JSON', description: 'JSON export' }],
+      scopes: [
+        ...SCOPES,
+        {
+          value: 'imaging_studies',
+          label: 'Imaging Studies',
+          description: 'Imaging study details and reports',
+        },
+      ],
+    });
+    renderExportPage();
+
+    const scopeSelect = await screen.findByPlaceholderText(
+      'export.configuration.dataToExport.placeholder'
+    );
+    await userEvent.click(scopeSelect);
+    await screen.findByText(/Imaging Studies \(/);
+
+    expect(mockT).toHaveBeenCalledWith(
+      'shared:categories.imaging_studies',
+      'Imaging Studies'
+    );
+    expect(sharedEn.categories.imaging_studies).toBeTruthy();
   });
 
   it('builds the "Export as" button text from the localized scope name, not the raw scope value', async () => {

@@ -78,12 +78,6 @@ class _EncounterFieldChecks(BaseModel):
         """Validate practitioner ID"""
         return validate_positive_id(v, field_name="Practitioner ID")
 
-    @field_validator("condition_id", check_fields=False)
-    @classmethod
-    def validate_condition_id(cls, v):
-        """Validate condition ID"""
-        return validate_positive_id(v, field_name="Condition ID")
-
     @field_validator("visit_type", check_fields=False)
     @classmethod
     def validate_visit_type(cls, v):
@@ -160,12 +154,29 @@ class EncounterBase(_EncounterFieldChecks, TaggedEntityMixin):
     reminder_include_details: bool = False
 
 
-class EncounterCreate(EncounterBase):
+class RetiredConditionIdMixin(BaseModel):
+    """Refuses a condition_id: a visit's conditions are its condition links.
+
+    A missing or null one is let through, as a page opened before the field was
+    retired still sends it empty.
+    """
+
+    @model_validator(mode="before")
+    @classmethod
+    def refuse_condition_id(cls, data):
+        if isinstance(data, dict) and data.get("condition_id") is not None:
+            raise ValueError(
+                "condition_id is not a visit field. Link conditions to the visit "
+                "with its conditions links (/encounters/{id}/conditions)."
+            )
+        return data
+
+
+class EncounterCreate(RetiredConditionIdMixin, EncounterBase):
     """Schema for creating a new encounter"""
 
     patient_id: int
     practitioner_id: Optional[int] = None
-    condition_id: Optional[int] = None
 
     @field_validator("patient_id")
     @classmethod
@@ -179,14 +190,15 @@ class EncounterCreate(EncounterBase):
         return self
 
 
-class EncounterUpdate(_EncounterFieldChecks, TaggedEntityUpdateMixin):
+class EncounterUpdate(
+    RetiredConditionIdMixin, _EncounterFieldChecks, TaggedEntityUpdateMixin
+):
     """Schema for updating an existing encounter"""
 
     reason: Optional[str] = None
     date: Optional[DateType] = None
     notes: Optional[str] = None
     practitioner_id: Optional[int] = None
-    condition_id: Optional[int] = None
 
     # Enhanced encounter fields (all optional for updates)
     visit_type: Optional[str] = None
@@ -230,7 +242,6 @@ class EncounterResponse(TaggedEntityResponseMixin, read_model(EncounterBase)):
     id: int
     patient_id: int
     practitioner_id: Optional[int] = None
-    condition_id: Optional[int] = None
 
     model_config = ConfigDict(from_attributes=True)
 

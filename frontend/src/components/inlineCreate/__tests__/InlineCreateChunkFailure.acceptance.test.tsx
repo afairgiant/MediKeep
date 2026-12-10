@@ -63,7 +63,6 @@ const Parent = () => {
     practitioner_id: '',
     visit_type: '',
     priority: '',
-    condition_id: '',
     chief_complaint: '',
     duration_minutes: '',
     location: '',
@@ -86,7 +85,6 @@ const Parent = () => {
       }
       onSubmit={parentSubmit}
       practitioners={[]}
-      conditionsOptions={[]}
       editingVisit={{ id: 55 }}
       patientId={7}
       navigate={vi.fn()}

@@ -245,6 +245,7 @@ class ExportScope(str, Enum):
     EMERGENCY_CONTACTS = "emergency_contacts"
     ENCOUNTERS = "encounters"
     FAMILY_HISTORY = "family_history"
+    IMAGING_STUDIES = "imaging_studies"
     IMMUNIZATIONS = "immunizations"
     INJURIES = "injuries"
     INSURANCE = "insurance"
@@ -586,6 +587,11 @@ async def get_supported_formats():
                 "value": "practitioners",
                 "label": "Healthcare Practitioners",
                 "description": "Healthcare providers and specialists",
+            },
+            {
+                "value": "imaging_studies",
+                "label": "Imaging Studies",
+                "description": "Imaging study details and reports",
             },
             {
                 "value": "immunizations",

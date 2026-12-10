@@ -190,6 +190,7 @@ const ReportBuilder = () => {
     insurance: t('shared:categories.insurance'),
     medical_equipment: t('shared:categories.medical_equipment'),
     blood_donations: t('shared:categories.blood_donations'),
+    imaging_studies: t('shared:categories.imaging_studies'),
   };
 
   // Snapshot the builder's current state into a payload the templates API

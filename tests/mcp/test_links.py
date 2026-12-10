@@ -11,15 +11,16 @@ from sqlalchemy import event
 from app.mcp import server as mcp_server
 from app.mcp import link_writes
 from app.mcp.ids import encode_id
-from app.mcp.link_pairs import MAX_LINKS_PER_CATEGORY, table_for
+from app.mcp.link_pairs import MAX_LINKS_PER_CATEGORY
 from app.models.activity_log import ActionType, EntityType
 from app.models.associations import (
+    EncounterCondition,
     EncounterLabResult,
     EncounterMedication,
     LabResultCondition,
     LabResultMedication,
 )
-from app.models.clinical import Encounter
+from app.models.clinical import Condition, Encounter
 from app.models.labs import LabResult
 from tests.mcp.conftest import JsonLog, call_tool, make_patient, tool_data
 from tests.mcp.factories import READ_EVERYTHING
@@ -588,18 +589,6 @@ class TestCreate:
             "A medication can be linked to: conditions, lab_results, visits, "
             "treatments."
         )
-
-    def test_visit_with_condition_waits_for_the_upstream_decision(
-        self, world, far_linker, visit, condition
-    ):
-        assert table_for("visits", "conditions") is None
-        error = _error(
-            _create(world, far_linker, _link(world, far_linker, visit, condition))
-        )
-
-        assert "Visit records cannot be linked to condition records" in error
-        # The visit has a field for it, which the agent is pointed to
-        assert error.endswith("A visit names its condition in its own condition field.")
 
     def test_a_kind_with_no_partners_offers_none(self, world, linker, monkeypatch):
         # No kind is in this state today; the message must still make sense if one is
@@ -1230,3 +1219,67 @@ class TestRemove:
             "which this token does not have."
         )
         assert len(_rows(db_session, EncounterLabResult)) == 1
+
+
+class TestVisitWithCondition:
+    """A visit's conditions are its links: the visit has no condition field."""
+
+    def test_both_ends_show_the_link(self, world, far_linker, visit, condition):
+        made = _made(
+            world,
+            far_linker,
+            _link(world, far_linker, visit, condition, note="Main problem"),
+        )
+
+        from_visit = _record(world, far_linker, *visit)["links"]
+        from_condition = _record(world, far_linker, *condition)["links"]
+
+        assert [(x["category"], x["id"], x["note"]) for x in from_visit] == [
+            ("conditions", _id(far_linker[0], *condition), "Main problem")
+        ]
+        assert from_visit[0]["updated_at"] == made[0]["updated_at"]
+        assert [(x["category"], x["id"], x["note"]) for x in from_condition] == [
+            ("visits", _id(far_linker[0], *visit), "Main problem")
+        ]
+
+    def test_the_note_can_be_changed_and_the_link_removed(
+        self, world, far_linker, visit, condition, db_session
+    ):
+        link = _made(
+            world, far_linker, _link(world, far_linker, visit, condition, note="First")
+        )[0]
+
+        changed = _updated(world, far_linker, link, {"note": "Second"})
+        assert [r.relevance_note for r in _rows(db_session, EncounterCondition)] == [
+            "Second"
+        ]
+        result = _remove(
+            world, far_linker, {**link, "updated_at": changed["updated_at"]}
+        )
+
+        assert result.get("isError") is not True, result
+        assert _rows(db_session, EncounterCondition) == []
+
+    def test_it_needs_write_access_to_both_kinds(
+        self, world, linker, visit, condition, db_session
+    ):
+        error = _error(_create(world, linker, _link(world, linker, visit, condition)))
+
+        assert "needs write access to conditions" in error
+        assert _rows(db_session, EncounterCondition) == []
+
+    def test_a_condition_of_another_patient_is_refused(self, world, db_session):
+        second = make_patient(db_session, world.user, "Second")
+        theirs = Condition(patient_id=second.id, diagnosis="Asthma", status="active")
+        db_session.add(theirs)
+        db_session.commit()
+        world.set_matrix({**READ_EVERYTHING, "visits": "write", "conditions": "write"})
+        writer = world.token_with(None, patients=[world.patient, second])
+        visit = ("visits", world.records["visits"])
+
+        error = _error(
+            _create(world, writer, _link(world, writer, visit, ("conditions", theirs)))
+        )
+
+        assert "belong to different patients" in error
+        assert _rows(db_session, EncounterCondition) == []

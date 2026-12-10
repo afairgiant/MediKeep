@@ -24,7 +24,6 @@ import { VisitLinkTabButtons, VisitLinkTabPanels } from './VisitLinkTabs';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import { useTagColors } from '../../../hooks/useTagColors';
 import { ClickableTagBadge } from '../../common/ClickableTagBadge';
-import { navigateToEntity } from '../../../utils/linkNavigation';
 import logger from '../../../services/logger';
 import { rememberEditTab } from '../../../utils/editTabHandoff';
 import ViewModalFooter from '../../shared/ViewModalFooter';
@@ -39,7 +38,6 @@ const VisitViewModal = ({
   visit,
   onEdit,
   practitioners,
-  conditions,
   navigate,
   isBlocking,
   onError,
@@ -103,11 +101,6 @@ const VisitViewModal = ({
     });
   };
 
-  const getConditionDetails = conditionId => {
-    if (!conditionId || !conditions) return null;
-    return conditions.find(c => c.id === conditionId);
-  };
-
   const getPriorityColor = priority => {
     switch (priority) {
       case 'urgent':
@@ -146,7 +139,6 @@ const VisitViewModal = ({
     const practitioner = practitioners.find(
       p => p.id === parseInt(visit.practitioner_id)
     );
-    const condition = getConditionDetails(visit.condition_id);
 
     return (
       <Modal
@@ -367,33 +359,6 @@ const VisitViewModal = ({
                     </SimpleGrid>
                   </div>
 
-                  {condition && (
-                    <div>
-                      <Title order={4} mb="sm">
-                        {t(
-                          'shared:labels.relatedCondition',
-                          'Related Condition'
-                        )}
-                      </Title>
-                      <Text
-                        c="blue"
-                        style={{
-                          cursor: 'pointer',
-                          textDecoration: 'underline',
-                        }}
-                        onClick={() =>
-                          navigateToEntity('condition', condition.id, navigate)
-                        }
-                        title={t(
-                          'shared:labels.viewConditionDetails',
-                          'View condition details'
-                        )}
-                      >
-                        {condition.diagnosis}
-                      </Text>
-                    </div>
-                  )}
-
                   <div>
                     <Title order={4} mb="sm">
                       {t(
@@ -543,7 +508,6 @@ VisitViewModal.propTypes = {
   visit: PropTypes.object,
   onEdit: PropTypes.func,
   practitioners: PropTypes.array,
-  conditions: PropTypes.array,
   navigate: PropTypes.func,
   isBlocking: PropTypes.bool,
   onError: PropTypes.func,

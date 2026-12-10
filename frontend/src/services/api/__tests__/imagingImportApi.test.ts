@@ -330,3 +330,43 @@ describe('apiService.importImagingAttachment', () => {
     ]);
   });
 });
+
+describe('apiService.getImagingAttachmentCandidates', () => {
+  const candidateApi = apiService as unknown as {
+    getImagingAttachmentCandidates: (
+      _patientId: number | undefined
+    ) => Promise<unknown>;
+  };
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    fetchMock = vi.fn(
+      (_url: string, _init?: unknown) =>
+        new Response('[]', {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const requestedUrl = () =>
+    String(
+      fetchMock.mock.calls.find(([url]) =>
+        String(url).includes('/attachment-candidates')
+      )?.[0]
+    );
+
+  it('asks for the given patient', async () => {
+    await candidateApi.getImagingAttachmentCandidates(3);
+
+    expect(requestedUrl()).toMatch(/\/attachment-candidates\?patient_id=3$/);
+  });
+
+  it('leaves the patient out when there is none, so the server uses your own', async () => {
+    await candidateApi.getImagingAttachmentCandidates(undefined);
+
+    expect(requestedUrl()).toMatch(/\/attachment-candidates$/);
+  });
+});

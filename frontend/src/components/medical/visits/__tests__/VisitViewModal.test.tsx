@@ -57,7 +57,6 @@ const renderModal = (overrides = {}) =>
       visit={visit}
       onEdit={vi.fn()}
       practitioners={[]}
-      conditions={[]}
       navigate={vi.fn()}
       patientId={7}
       {...overrides}

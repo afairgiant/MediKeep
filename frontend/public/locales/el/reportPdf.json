@@ -1,5 +1,6 @@
 {
   "categories": {
+    "imaging_studies": "Απεικονιστικές Εξετάσεις",
     "blood_donations": "Αιμοδοσίες",
     "medications": "Φαρμακευτική Αγωγή",
     "lab_results": "Εργαστηριακά Αποτελέσματα",
@@ -20,6 +21,19 @@
     "medical_equipment": "Ιατρικός Εξοπλισμός"
   },
   "fields": {
+    "modalities": "Μέθοδοι",
+    "studyDate": "Ημερομηνία εξέτασης",
+    "studyInstanceUid": "UID εξέτασης",
+    "linkedVisits": "Συνδεδεμένες Επισκέψεις",
+    "linkedProcedures": "Συνδεδεμένες Ιατρικές Πράξεις",
+    "linkedConditions": "Συνδεδεμένες Παθήσεις",
+    "modality": "Μέθοδος",
+    "institution": "Ίδρυμα",
+    "referringPhysician": "Παραπέμπων ιατρός",
+    "accessionNumber": "Αριθμός καταχώρισης εξέτασης",
+    "series": "Σειρές",
+    "images": "Εικόνες",
+    "report": "Γνωμάτευση",
     "donationDate": "Ημερομηνία αιμοδοσίας",
     "donationType": "Τύπος αιμοδοσίας",
     "hemoglobin": "Αιμοσφαιρίνη",
@@ -173,6 +187,7 @@
     "anesthesiaType": "Τύπος αναισθησίας",
     "associatedConditions": "Σχετιζόμενες παθήσεις",
     "associatedMedications": "Σχετιζόμενα φάρμακα",
+    "associatedVisits": "Σχετιζόμενες επισκέψεις",
     "attachedFiles": "Συνημμένα αρχεία",
     "birthYear": "Έτος γέννησης",
     "bodyPart": "Μέρος του σώματος",

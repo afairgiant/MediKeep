@@ -187,7 +187,7 @@ The admin side lives in the `admin` namespace: audit-log action names under `aud
 - **common** - Buttons, labels, messages, time, pagination
 - **documents** - Document manager, uploads, Paperless integration
 - **errors** - Error, success, and warning messages
-- **imaging** - Imaging Studies page, view and edit forms, the viewer (`imaging:viewer.*`), and the dialog that turns an attachment into a study (`imaging:convert.*`). `imaging:modalities.*` names DICOM modality codes (`CT`, `MR`, ...); a code without an entry is shown as-is, so add new codes here rather than in code
+- **imaging** - Imaging Studies page, view and edit forms, the viewer (`imaging:viewer.*`), and the dialog that turns an attachment into a study (`imaging:convert.*`), and the window that finds imaging files among a patient's attachments and imports several at once (`imaging:scan.*`). `imaging:modalities.*` names DICOM modality codes (`CT`, `MR`, ...); a code without an entry is shown as-is, so add new codes here rather than in code
 - **invitations** - Patient sharing invitations
 - **labresults** - Lab result forms, tables, trends
 - **medical** - All medical form fields (14 forms)

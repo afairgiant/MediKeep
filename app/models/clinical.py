@@ -125,7 +125,6 @@ class Encounter(Base):
     id = Column(Integer, primary_key=True)
     patient_id = Column(Integer, ForeignKey("patients.id"))
     practitioner_id = Column(Integer, ForeignKey("practitioners.id"))
-    condition_id = Column(Integer, ForeignKey("conditions.id"), nullable=True)
 
     # Basic encounter information
     reason = Column(String, nullable=False)  # Reason for the encounter
@@ -178,7 +177,6 @@ class Encounter(Base):
     # Table Relationships
     patient = orm_relationship("Patient", back_populates="encounters")
     practitioner = orm_relationship("Practitioner", back_populates="encounters")
-    condition = orm_relationship("Condition")
 
     # Many-to-Many relationship with treatments through junction table
     treatment_relationships = orm_relationship(
@@ -302,6 +300,17 @@ class Condition(Base):
     injury_relationships = orm_relationship(
         "InjuryCondition", back_populates="condition", cascade="all, delete-orphan"
     )
+
+    @property
+    def display_name(self):
+        """Name to show, else diagnosis, code description, ICD-10 code or id."""
+        return (
+            self.condition_name
+            or self.diagnosis
+            or self.code_description
+            or self.icd10_code
+            or f"Condition #{self.id}"
+        )
 
     # Indexes for performance
     __table_args__ = (

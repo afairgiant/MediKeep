@@ -11,7 +11,6 @@ export interface VisitFormData {
   date: string;
   notes: string;
   practitioner_id: string | number;
-  condition_id: string | number;
   visit_type: string;
   chief_complaint: string;
   diagnosis: string;
@@ -33,7 +32,6 @@ export const INITIAL_VISIT_FORM_DATA: VisitFormData = {
   date: '',
   notes: '',
   practitioner_id: '',
-  condition_id: '',
   visit_type: '',
   chief_complaint: '',
   diagnosis: '',
@@ -72,9 +70,6 @@ export const buildVisitPayload = (form: VisitFormData, patientId: number) => {
     date: form.date,
     notes: form.notes || null,
     practitioner_id: form.practitioner_id || null,
-    condition_id: form.condition_id
-      ? parseInt(String(form.condition_id))
-      : null,
     visit_type: form.visit_type || null,
     chief_complaint: form.chief_complaint || null,
     diagnosis: form.diagnosis || null,

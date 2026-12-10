@@ -17,13 +17,13 @@ from app.models.associations import (
 )
 from app.models.clinical import Condition, Encounter
 from app.models.imaging import ImagingInstance, ImagingStudy
-from app.models.patient import Patient
 from app.models.procedures import Procedure
 from app.services import imaging_import_jobs
 from app.services.imaging_import_service import IMAGING_WRITE_LOCK, SkipReason
 from app.services.imaging_storage import import_staging_root, study_directory
 from tests.utils.dicom import STUDY_UID, compression_bomb, dicom_bytes, zip_bytes
 from tests.utils.user import (
+    create_family_member,
     create_random_user,
     create_user_token_headers,
     share_patient,
@@ -82,22 +82,6 @@ def _move(client, headers, study_id, target_id):
         json={"target_patient_id": target_id},
         headers=headers,
     )
-
-
-def _second_patient(db, owner):
-    """Another family member owned by owner, so fully accessible to them."""
-    holder = create_random_user(db)
-    patient = Patient(
-        user_id=holder["user"].id,
-        owner_user_id=owner.id,
-        first_name="Sibling",
-        last_name="User",
-        birth_date=date(2012, 6, 1),
-        gender="F",
-    )
-    db.add(patient)
-    db.commit()
-    return patient
 
 
 class TestImport:
@@ -272,7 +256,7 @@ class TestImportAccess:
         self, client, db_session, authenticated_headers
     ):
         stranger = create_random_user(db_session)
-        other_patient = _second_patient(db_session, stranger["user"])
+        other_patient = create_family_member(db_session, stranger["user"])
 
         response = _import(
             client,
@@ -297,7 +281,7 @@ class TestMove:
     ):
         owner = user_with_patient["user"]
         source = user_with_patient["patient"]
-        sibling = _second_patient(db_session, owner)
+        sibling = create_family_member(db_session, owner)
         encounter = Encounter(
             patient_id=source.id, reason="Visit", date=date(2026, 1, 15)
         )
@@ -361,7 +345,7 @@ class TestMove:
         self, client, db_session, authenticated_headers, imported
     ):
         stranger = create_random_user(db_session)
-        target = _second_patient(db_session, stranger["user"])
+        target = create_family_member(db_session, stranger["user"])
 
         response = _move(client, authenticated_headers, imported.id, target.id)
 
@@ -375,7 +359,7 @@ class TestMove:
         viewer, headers = share_patient(
             db_session, user_with_patient["user"], imported.patient_id, "view"
         )
-        own = _second_patient(db_session, viewer)
+        own = create_family_member(db_session, viewer)
 
         response = _move(client, headers, imported.id, own.id)
 
@@ -385,7 +369,7 @@ class TestMove:
     def test_target_already_has_the_study_is_409(
         self, client, db_session, user_with_patient, authenticated_headers, imported
     ):
-        sibling = _second_patient(db_session, user_with_patient["user"])
+        sibling = create_family_member(db_session, user_with_patient["user"])
         _import(
             client,
             authenticated_headers,
@@ -401,7 +385,7 @@ class TestMove:
     def test_running_import_is_409(
         self, client, db_session, user_with_patient, authenticated_headers, imported
     ):
-        sibling = _second_patient(db_session, user_with_patient["user"])
+        sibling = create_family_member(db_session, user_with_patient["user"])
 
         with IMAGING_WRITE_LOCK:
             response = _move(client, authenticated_headers, imported.id, sibling.id)
@@ -418,7 +402,7 @@ class TestMove:
         monkeypatch,
     ):
         source_id = imported.patient_id
-        sibling = _second_patient(db_session, user_with_patient["user"])
+        sibling = create_family_member(db_session, user_with_patient["user"])
 
         @contextmanager
         def restore_running(*_args, **_kwargs):
@@ -434,7 +418,7 @@ class TestMove:
     def test_lock_is_taken_before_the_study_is_read(
         self, client, db_session, user_with_patient, authenticated_headers
     ):
-        sibling = _second_patient(db_session, user_with_patient["user"])
+        sibling = create_family_member(db_session, user_with_patient["user"])
 
         with IMAGING_WRITE_LOCK:
             response = _move(client, authenticated_headers, 999_999, sibling.id)

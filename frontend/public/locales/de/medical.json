@@ -1712,11 +1712,6 @@
           "label": "Grund für den Besuch",
           "placeholder": "z.B. Jahresuntersuchung, Nachuntersuchung, Symptombesprechung"
         },
-        "relatedCondition": {
-          "description": "Diesen Besuch mit einer bestimmten Erkrankung verknüpfen, falls zutreffend",
-          "label": "Zugehörige Erkrankung (optional)",
-          "placeholder": "Erkrankung auswählen, die mit diesem Besuch in Verbindung steht"
-        },
         "treatmentPlan": {
           "description": "Behandlungsempfehlungen und verschriebene Interventionen",
           "placeholder": "Empfohlene Behandlung oder nächste Schritte..."
@@ -1757,9 +1752,6 @@
         "routineVisit": "Routinebesuch",
         "specialistReferral": "Facharztverweisung"
       }
-    },
-    "relatedCondition": {
-      "label": "Zugehörige Erkrankung (optional)"
     },
     "reminders": {
       "allDayNote": "Keine Uhrzeit, daher ist dies ein ganztägiger Besuch: Erinnerungen werden um {{time}} gesendet. Geben Sie im Tab Besuchsinfo eine Uhrzeit an, um Erinnerungen in Stunden oder Minuten zu nutzen.",

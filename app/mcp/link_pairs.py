@@ -5,10 +5,6 @@ condition, and so on). The web app keeps each kind of link in its own table; thi
 module lists the ones agents can use, one table for each pair of kinds, and shows a
 record's links in get_record. app.mcp.link_writes changes them.
 
-Not offered yet (see "Deferred" in plans/mcp.md): visit with condition, which waits
-for the upstream decision on a visit's single condition. A record shows no links of
-that kind either.
-
 A link is the pair of records: the web app allows one link between two records, and
 so does MCP. Two tables have no database rule for it, so an old duplicate can exist;
 reads show the oldest row of the pair.
@@ -30,6 +26,7 @@ from app.mcp.registry import REGISTRY, Category, Ref
 from app.mcp.scopes import AccessLevel, level_of
 from app.models.associations import (
     ConditionMedication,
+    EncounterCondition,
     EncounterImagingStudy,
     EncounterInjury,
     EncounterLabResult,
@@ -250,6 +247,9 @@ LINKS: tuple[LinkTable, ...] = (
     ),
     LinkTable(EncounterSymptom, "visits", "encounter_id", "symptoms", "symptom_id"),
     LinkTable(EncounterInjury, "visits", "encounter_id", "injuries", "injury_id"),
+    LinkTable(
+        EncounterCondition, "visits", "encounter_id", "conditions", "condition_id"
+    ),
     LinkTable(
         EncounterMedication, "visits", "encounter_id", "medications", "medication_id"
     ),

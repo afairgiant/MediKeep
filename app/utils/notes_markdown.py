@@ -21,6 +21,7 @@ MARKDOWN_FIELDS_BY_SECTION = {
         {"notes", "diagnosis", "treatment_plan", "follow_up_instructions"}
     ),
     "family_history": frozenset({"notes"}),
+    "imaging_studies": frozenset({"notes"}),
     "immunizations": frozenset({"notes"}),
     "injuries": frozenset(
         {"notes", "recovery_notes", "mechanism", "treatment_received"}

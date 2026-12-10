@@ -176,5 +176,31 @@
     "removed": "The attachment was removed.",
     "removeFailed": "The images were imported, but the attachment couldn't be removed. You can delete it from the record.",
     "keptFailed": "Some files in the attachment couldn't be imported, so it was kept."
+  },
+  "scan": {
+    "button": "Find in Attachments",
+    "title": "Find Imaging in Attachments",
+    "intro": "These attachments look like imaging files. The images in the ones you choose are added to Imaging Studies, and linked to their record when it is a procedure, visit or condition.",
+    "loading": "Looking through the attachments...",
+    "loadError": "The attachments could not be checked. Try again in a moment.",
+    "retry": "Try Again",
+    "empty": "No attachments look like imaging files.",
+    "selectAll": "Select all",
+    "imported": "Already imported",
+    "recordLabel": "{{type}}: {{name}}",
+    "removeAttachments": "Remove each attachment once its images are imported",
+    "tooMany": "Choose up to {{max}} files at a time.",
+    "start": "Import Selected ({{number}})",
+    "stop": "Stop After This File",
+    "findMore": "Find More",
+    "notifyDone": "The import from attachments has finished.",
+    "notifyFailed": "The import from attachments ran into a problem. Open Find in Attachments to see what happened.",
+    "status": {
+      "waiting": "Waiting",
+      "importing": "Importing",
+      "completed": "Done",
+      "failed": "Failed",
+      "stopped": "Not imported"
+    }
   }
 }

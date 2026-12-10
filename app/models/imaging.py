@@ -44,6 +44,10 @@ class ImagingStudy(Base):
     practitioner_id = Column(
         Integer, ForeignKey("practitioners.id", ondelete="SET NULL"), nullable=True
     )
+    # The attachment the study was first imported from, so a scan can skip it
+    source_file_id = Column(
+        Integer, ForeignKey("entity_files.id", ondelete="SET NULL"), nullable=True
+    )
 
     series_count = Column(Integer, nullable=False, default=0)
     instance_count = Column(Integer, nullable=False, default=0)
@@ -92,6 +96,10 @@ class ImagingStudy(Base):
             or None
         )
 
+    @property
+    def practitioner_name(self):
+        return self.practitioner.name if self.practitioner else None
+
     __table_args__ = (
         UniqueConstraint(
             "patient_id",
@@ -100,6 +108,7 @@ class ImagingStudy(Base):
         ),
         Index("idx_imaging_studies_patient_date", "patient_id", "study_date"),
         Index("idx_imaging_studies_practitioner_id", "practitioner_id"),
+        Index("idx_imaging_studies_source_file_id", "source_file_id"),
     )
 
 

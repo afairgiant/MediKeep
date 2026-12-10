@@ -141,7 +141,7 @@ class TestLocaleFileLoading:
     def test_all_categories_present(self, lang):
         data = _load_locale(lang)
         cats = data.get("categories", {})
-        assert len(cats) == 17
+        assert len(cats) == 19
         assert "vitals" in cats
         assert "medications" in cats
         assert "lab_results" in cats

@@ -5,7 +5,7 @@
 from datetime import date
 
 import pytest
-from sqlalchemy import MetaData, Table, create_engine, delete, inspect
+from sqlalchemy import MetaData, Table, create_engine, delete, inspect, text
 from sqlalchemy.orm import Session
 
 from app.models.models import (
@@ -33,6 +33,12 @@ BACKUP_TABLE = "removed_record_references"
 def engine():
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
+    # The schema as this migration found it: a visit still had a condition_id
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "ALTER TABLE encounters ADD COLUMN condition_id INTEGER "
+            "REFERENCES conditions (id)"
+        )
     yield engine
     engine.dispose()
 
@@ -73,22 +79,25 @@ def _seed(session):
     session.add_all([own, other, symptom])
     session.flush()
     # The last visit has no patient, so no condition is its own patient's
+    named = ((first.id, own), (first.id, other), (None, other))
     visits = [
-        Encounter(
-            patient_id=patient_id,
-            reason="Checkup",
-            date=date(2025, 1, 10),
-            condition_id=condition.id,
-        )
-        for patient_id, condition in ((first.id, own), (first.id, other), (None, other))
+        Encounter(patient_id=patient_id, reason="Checkup", date=date(2025, 1, 10))
+        for patient_id, _ in named
     ]
+    session.add_all(visits)
+    session.flush()
+    for visit, (_, condition) in zip(visits, named):
+        session.execute(
+            text("UPDATE encounters SET condition_id = :condition WHERE id = :id"),
+            {"condition": condition.id, "id": visit.id},
+        )
     links = [
         SymptomCondition(
             symptom_id=symptom.id, condition_id=condition.id, relevance_note="note"
         )
         for condition in (own, other)
     ]
-    session.add_all(visits + links)
+    session.add_all(links)
     session.commit()
     return own.id, other.id, [v.id for v in visits]
 
@@ -96,7 +105,13 @@ def _seed(session):
 def _state(engine, visit_ids):
     with Session(engine) as session:
         return (
-            [session.get(Encounter, i).condition_id for i in visit_ids],
+            [
+                session.execute(
+                    text("SELECT condition_id FROM encounters WHERE id = :id"),
+                    {"id": i},
+                ).scalar_one()
+                for i in visit_ids
+            ],
             sorted(
                 (row.condition_id, row.relevance_note, row.created_at is not None)
                 for row in session.query(SymptomCondition)

@@ -445,7 +445,7 @@ REGISTRY: dict[str, Category] = {
             default_sort="date",
             descending=True,
             name_fields=("reason", "visit_type"),
-            refs=(PRACTITIONER_REF, CONDITION_REF),
+            refs=(PRACTITIONER_REF,),
         ),
         Category(
             kind="treatments",

@@ -1,9 +1,8 @@
-import { useEffect, useState, type ComponentType } from 'react';
+import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { usePractitioners } from '../../hooks/useGlobalData';
 import { apiService } from '../../services/api';
-import logger from '../../services/logger';
 import {
   INITIAL_VISIT_FORM_DATA,
   buildVisitPayload,
@@ -26,27 +25,6 @@ const VisitCreateDialog = (props: InlineCreateDialogProps) => {
     practitioners: unknown[];
   };
 
-  // The visit form can attach a condition: the patient's conditions
-  const [conditions, setConditions] = useState<unknown[]>([]);
-  useEffect(() => {
-    let cancelled = false;
-    apiService
-      .getPatientConditions(props.patientId)
-      .then((response: unknown) => {
-        if (!cancelled) setConditions(Array.isArray(response) ? response : []);
-      })
-      .catch((err: unknown) => {
-        logger.error('inline_create_visit_conditions_failed', {
-          message: 'Failed to fetch conditions for the visit form',
-          error: err instanceof Error ? err.message : String(err),
-          component: 'VisitCreateDialog',
-        });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [props.patientId]);
-
   const flow = useInlineCreateFlow<VisitFormData>({
     ...props,
     entity: 'visit',
@@ -65,7 +43,6 @@ const VisitCreateDialog = (props: InlineCreateDialogProps) => {
       onInputChange={flow.handleInputChange}
       onSubmit={flow.handleSubmit}
       practitioners={practitioners}
-      conditionsOptions={conditions}
       editingVisit={null}
       isLoading={flow.busy}
       formError={flow.error}

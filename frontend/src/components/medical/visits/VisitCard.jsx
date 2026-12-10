@@ -17,7 +17,6 @@ const VisitCard = ({
   fileCount,
   fileCountLoading,
   practitioners,
-  conditions,
   navigate,
   disableActions = false,
   disableActionsTooltip,
@@ -57,11 +56,6 @@ const VisitCard = ({
     });
   };
 
-  const getConditionDetails = conditionId => {
-    if (!conditionId || !conditions) return null;
-    return conditions.find(c => c.id === conditionId);
-  };
-
   const getPriorityColor = priority => {
     switch (priority) {
       case 'urgent':
@@ -95,11 +89,10 @@ const VisitCard = ({
   };
 
   try {
-    // Find practitioner and condition for this visit
+    // Find practitioner for this visit
     const practitioner = practitioners.find(
       p => p.id === visit.practitioner_id
     );
-    const condition = getConditionDetails(visit.condition_id);
 
     // Generate badges
     const badges = [];
@@ -184,28 +177,6 @@ const VisitCard = ({
             : t('shared:labels.notSpecified'),
       },
     ];
-
-    // Add related condition if exists
-    if (condition) {
-      fields.push({
-        label: t('visits.relatedCondition.label'),
-        value: condition.id,
-        render: value => (
-          <Text
-            size="sm"
-            c="blue"
-            style={{ cursor: 'pointer', textDecoration: 'underline' }}
-            onClick={() => navigateToEntity('condition', value, navigate)}
-            title={t(
-              'shared:labels.viewConditionDetails',
-              'View condition details'
-            )}
-          >
-            {condition.diagnosis}
-          </Text>
-        ),
-      });
-    }
 
     // Create additional content sections for SOAP notes
     const additionalContent = (

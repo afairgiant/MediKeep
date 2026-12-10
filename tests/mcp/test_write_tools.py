@@ -13,7 +13,7 @@ from app.mcp import audit as mcp_audit
 from app.mcp import server as mcp_server
 from app.mcp.ids import decode_id, encode_id
 from app.models.activity_log import ActionType, ActivityLog, ActorType, AgentMetadata
-from app.models.clinical import Condition, Encounter, Vitals
+from app.models.clinical import Encounter, Vitals
 from tests.mcp.conftest import (
     MCP_HEADERS,
     call_tool,
@@ -611,9 +611,6 @@ class TestWriteLimit:
 # ---------------------------------------------------------------------------
 
 VISIT = {"reason": "Chest pain", "date": "2025-03-05"}
-CONDITION_NOT_FOUND = (
-    "Referenced condition record could not be found or does not exist."
-)
 REMINDER_NEEDS_TIME = "Reminders in hours or minutes need a visit start time"
 
 
@@ -683,7 +680,6 @@ class TestVisitCreate:
             practitioner=_opaque(
                 token, "practitioners", world.directory["practitioners"]
             ),
-            condition=_opaque(token, "conditions", world.records["conditions"]),
         )
 
         row = _visit(db_session, token, record["id"])
@@ -695,7 +691,6 @@ class TestVisitCreate:
         )
         assert row.tags == ["cardiology", "blood-pressure"]
         assert row.practitioner_id == world.directory["practitioners"].id
-        assert row.condition_id == world.records["conditions"].id
         assert (row.reminder_enabled, row.reminder_offsets) == (False, None)
         assert record["date"] == "2025-03-05"
         (entry,) = _agent_entries(db_session)
@@ -768,46 +763,6 @@ class TestVisitCreate:
             "Unknown field in changes: practitioner_id. Fields:"
         )
         assert stray not in named + unnamed + changed["content"][0]["text"]
-
-    def test_another_patients_condition_reads_like_a_forged_id(self, world, db_session):
-        """Even for a token that covers both patients."""
-        second = make_patient(db_session, world.user, "Second")
-        theirs = Condition(patient_id=second.id, diagnosis="Asthma", status="active")
-        db_session.add(theirs)
-        db_session.commit()
-        world.set_matrix({**READ_EVERYTHING, "visits": "write"})
-        token, secret = world.token_with(None, patients=[world.patient, second])
-
-        answers = [
-            tool_error(
-                world.client,
-                secret,
-                "create_visits",
-                {
-                    "patient_id": encode_id(token.id, "patient", world.patient.id),
-                    "record": {**VISIT, "condition": condition},
-                },
-            )
-            for condition in (_opaque(token, "conditions", theirs), "con_x")
-        ]
-
-        assert answers == [CONDITION_NOT_FOUND, CONDITION_NOT_FOUND]
-
-    def test_a_condition_the_token_cannot_read_reads_like_a_forged_id(self, world):
-        world.set_matrix(
-            {**READ_EVERYTHING, "visits": "write", "conditions": "none"}
-        )
-        token, secret = world.token_with(None)
-        real = _opaque(token, "conditions", world.records["conditions"])
-
-        error = tool_error(
-            world.client,
-            secret,
-            "create_visits",
-            {"record": {**VISIT, "condition": real}},
-        )
-
-        assert error == CONDITION_NOT_FOUND
 
 
 class TestVisitUpdate:
@@ -889,10 +844,10 @@ class TestVisitUpdate:
             world,
             visit_writer,
             db_session,
-            condition_id=world.records["conditions"].id,
+            practitioner_id=world.directory["practitioners"].id,
         )
 
-        cleared = _change_visit(world, visit_writer, record, {"condition": None})
+        cleared = _change_visit(world, visit_writer, record, {"practitioner": None})
         fresh = cleared["structuredContent"]["record"]
         refused = [
             _change_visit(world, visit_writer, fresh, {name: None})["content"][0][
@@ -901,5 +856,5 @@ class TestVisitUpdate:
             for name in ("reason", "date")
         ]
 
-        assert _visit(db_session, visit_writer[0], record["id"]).condition_id is None
+        assert _visit(db_session, visit_writer[0], record["id"]).practitioner_id is None
         assert refused == ["reason cannot be cleared.", "date cannot be cleared."]

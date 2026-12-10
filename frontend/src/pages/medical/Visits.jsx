@@ -155,40 +155,13 @@ const Visits = () => {
     loading,
   });
 
-  // Get patient conditions for linking
-  const [conditions, setConditions] = useState([]);
-
   // Document management state
   const [documentManagerMethods, setDocumentManagerMethods] = useState(null);
 
   // Track if we need to refresh after form submission (but not after uploads)
   const needsRefreshAfterSubmissionRef = useRef(false);
 
-  useEffect(() => {
-    if (currentPatient?.id) {
-      apiService
-        .getPatientConditions(currentPatient.id)
-        .then(response => {
-          setConditions(response || []);
-        })
-        .catch(err => {
-          logger.error('medical_conditions_fetch_error', {
-            message: 'Failed to fetch conditions for visits',
-            patientId: currentPatient.id,
-            error: err.message,
-            component: 'Visits',
-          });
-          setConditions([]);
-        });
-    }
-  }, [currentPatient?.id]);
-
-  const getConditionDetails = conditionId => {
-    if (!conditionId || conditions.length === 0) return null;
-    return conditions.find(cond => cond.id === conditionId);
-  };
-
-  // Get standardized formatters for visits with condition linking
+  // Get standardized formatters for visits
   const visitsBaseFormatters = getEntityFormatters(
     'visits',
     practitioners,
@@ -212,10 +185,6 @@ const Visits = () => {
           <UpcomingVisitBadge visit={visit} size="xs" variant="light" />
         </Group>
       );
-    },
-    condition_name: (value, visit) => {
-      const condition = getConditionDetails(visit.condition_id);
-      return condition?.diagnosis || '';
     },
   };
 
@@ -249,7 +218,6 @@ const Visits = () => {
       date: visit.date ? visit.date.split('T')[0] : '',
       notes: visit.notes || '',
       practitioner_id: visit.practitioner_id || '',
-      condition_id: visit.condition_id ? visit.condition_id.toString() : '',
       visit_type: visit.visit_type || '',
       chief_complaint: visit.chief_complaint || '',
       diagnosis: visit.diagnosis || '',
@@ -475,7 +443,6 @@ const Visits = () => {
                   onDelete={() => handleDeleteVisit(visit.id)}
                   onView={handleViewVisit}
                   practitioners={practitioners}
-                  conditions={conditions}
                   fileCount={fileCounts[visit.id] || 0}
                   fileCountLoading={fileCountsLoading[visit.id] || false}
                   navigate={navigate}
@@ -528,15 +495,6 @@ const Visits = () => {
                     width: 200,
                   },
                   {
-                    header: t(
-                      'shared:labels.relatedCondition',
-                      'Related Condition'
-                    ),
-                    accessor: 'condition_name',
-                    priority: 'low',
-                    width: 200,
-                  },
-                  {
                     header: t('shared:labels.diagnosis', 'Diagnosis'),
                     accessor: 'diagnosis',
                     priority: 'medium',
@@ -560,7 +518,6 @@ const Visits = () => {
                   visit_type: visitsBaseFormatters.simple,
                   location: visitsBaseFormatters.simple,
                   practitioner_name: visitsBaseFormatters.practitioner_name,
-                  condition_name: formatters.condition_name,
                   diagnosis: visitsBaseFormatters.diagnosis,
                   notes: visitsBaseFormatters.notes,
                 }}
@@ -607,7 +564,6 @@ const Visits = () => {
         onInputChange={handleInputChange}
         onSubmit={handleSubmit}
         practitioners={practitioners}
-        conditions={conditions}
         editingItem={editingVisit}
         onDocumentManagerRef={setDocumentManagerMethods}
         onFileUploadComplete={success => {
@@ -627,7 +583,6 @@ const Visits = () => {
         visit={viewingVisit}
         onEdit={handleEditVisit}
         practitioners={practitioners}
-        conditions={conditions}
         navigate={navigate}
         isBlocking={isBlocking}
         disableEdit={isViewOnly}

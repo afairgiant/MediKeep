@@ -1,5 +1,6 @@
 {
   "categories": {
+    "imaging_studies": "Badania obrazowe",
     "blood_donations": "Donacje krwi",
     "medications": "Leki",
     "conditions": "Stany zdrowotne",
@@ -20,6 +21,19 @@
     "medical_equipment": "Sprzęt medyczny"
   },
   "fields": {
+    "modalities": "Modalności",
+    "studyDate": "Data badania",
+    "studyInstanceUid": "UID badania",
+    "linkedVisits": "Powiązane Wizyty",
+    "linkedProcedures": "Powiązane Procedury",
+    "linkedConditions": "Powiązane Schorzenia",
+    "modality": "Modalność",
+    "institution": "Placówka",
+    "referringPhysician": "Lekarz kierujący",
+    "accessionNumber": "Numer dostępu",
+    "series": "Serie",
+    "images": "Obrazy",
+    "report": "Opis badania",
     "donationDate": "Data donacji",
     "donationType": "Rodzaj donacji",
     "hemoglobin": "Hemoglobina",
@@ -173,6 +187,7 @@
     "anesthesiaType": "Rodzaj znieczulenia",
     "associatedConditions": "Powiązane schorzenia",
     "associatedMedications": "Powiązane leki",
+    "associatedVisits": "Powiązane wizyty",
     "attachedFiles": "Załączone pliki",
     "birthYear": "Rok urodzenia",
     "bodyPart": "Część ciała",
