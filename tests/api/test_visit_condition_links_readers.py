@@ -3,9 +3,13 @@
 # pylint: disable=redefined-outer-name
 
 import asyncio
+import io
 from datetime import date
 
+import pdfplumber
 import pytest
+from reportlab.lib.pagesizes import letter
+from reportlab.platypus import SimpleDocTemplate
 
 from app.models.models import (
     Condition,
@@ -333,6 +337,28 @@ class TestCustomReportConditionShowsItsVisits:
         lines = story_texts(generator._format_single_condition(record))
 
         assert "Medical Visits: Newer, 01/20/2025; Older, 01/02/2025 (first)" in lines
+
+    def test_a_condition_with_very_many_visits_still_renders_every_one(self):
+        generator = CustomReportPDFGenerator()
+        generator.translator = get_translator("en", "mdy")
+        record = {
+            "condition_name": "Asthma",
+            "associated_visits": [
+                {"reason": f"Consultation {number:03d}", "date": "2025-01-20"}
+                for number in range(200)
+            ],
+        }
+        output = io.BytesIO()
+
+        SimpleDocTemplate(output, pagesize=letter).build(
+            generator._format_single_condition(record)
+        )
+
+        with pdfplumber.open(io.BytesIO(output.getvalue())) as pdf:
+            text = "".join(page.extract_text() or "" for page in pdf.pages)
+        squeezed = text.replace("\n", "").replace(" ", "")
+        assert len(pdf.pages) > 1
+        assert all(f"Consultation{number:03d}," in squeezed for number in range(200))
 
     def test_a_card_without_visits_has_no_visits_row(self):
         generator = CustomReportPDFGenerator()

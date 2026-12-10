@@ -2620,12 +2620,15 @@ class CustomReportPDFGenerator:
         ]
         if not data:
             return []
+        # splitInRow lets a row taller than a page (a condition with very many
+        # linked visits or medications) split instead of failing the report
         table = _PlainTextTable(
             data,
             colWidths=[
                 self.DETAIL_LABEL_WIDTH,
                 self.DETAIL_TABLE_WIDTH - self.DETAIL_LABEL_WIDTH,
             ],
+            splitInRow=1,
         )
         table.setStyle(self._get_detail_table_style())
         return [table]
