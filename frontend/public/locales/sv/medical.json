@@ -1712,11 +1712,6 @@
           "label": "Orsak till besök",
           "placeholder": "t.ex. Årskontroll, Uppföljning, Symptomgenomgång"
         },
-        "relatedCondition": {
-          "description": "Koppla detta besök till ett specifikt tillstånd om tillämpligt",
-          "label": "Relaterat tillstånd (valfritt)",
-          "placeholder": "Välj ett tillstånd som detta besök är relaterat till"
-        },
         "treatmentPlan": {
           "description": "Behandlingsrekommendationer och ordinerade åtgärder",
           "placeholder": "Rekommenderad behandling eller nästa steg..."
@@ -1757,9 +1752,6 @@
         "routineVisit": "Rutinbesök",
         "specialistReferral": "Specialistremiss"
       }
-    },
-    "relatedCondition": {
-      "label": "Relaterat tillstånd (valfritt)"
     },
     "reminders": {
       "allDayNote": "Ingen starttid, så detta är ett heldagsbesök: påminnelser skickas kl. {{time}}. Lägg till en starttid på fliken Besöksinfo för att använda påminnelser i timmar eller minuter.",

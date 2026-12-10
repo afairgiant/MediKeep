@@ -183,7 +183,6 @@ const baseVisit = {
   practitioner_id: '',
   visit_type: '',
   priority: '',
-  condition_id: '',
   chief_complaint: '',
   duration_minutes: '',
   location: '',
@@ -216,7 +215,6 @@ const ParentVisit = ({
       }
       onSubmit={parentSubmit}
       practitioners={[]}
-      conditionsOptions={[]}
       editingVisit={editing ? { id: 55 } : null}
       patientId={PATIENT_ID}
       navigate={vi.fn()}

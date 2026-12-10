@@ -187,6 +187,7 @@
     "anesthesiaType": "Anesthesia type",
     "associatedConditions": "Associated conditions",
     "associatedMedications": "Associated medications",
+    "associatedVisits": "Associated visits",
     "attachedFiles": "Attached files",
     "birthYear": "Birth year",
     "bodyPart": "Body part",

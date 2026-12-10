@@ -1856,6 +1856,18 @@ class CustomReportPDFGenerator:
         elif record.get("medication_name"):
             rows.append((t.field("treatment"), record["medication_name"]))
 
+        visit_parts = []
+        for visit in record.get("associated_visits") or []:
+            visit_text = visit.get("reason", "")
+            if visit.get("date"):
+                visit_text += f", {self._format_date(visit['date'])}"
+            if visit.get("relevance_note"):
+                visit_text += f" ({visit['relevance_note']})"
+            if visit_text:
+                visit_parts.append(visit_text)
+        if visit_parts:
+            rows.append((t.category("encounters"), "; ".join(visit_parts)))
+
         if record.get("diagnosis") and record.get("condition_name"):
             rows.append((t.field("clinical_diagnosis"), record["diagnosis"]))
         if record.get("notes"):
@@ -2616,7 +2628,8 @@ class CustomReportPDFGenerator:
         ]
         if not data:
             return []
-        # splitInRow lets a value taller than a page (a long report or notes) break
+        # splitInRow lets a row taller than a page (a condition with very many
+        # linked visits or medications) split instead of failing the report
         table = _PlainTextTable(
             data,
             colWidths=[

@@ -103,17 +103,6 @@ export const visitFormFields = [
     ],
   },
   {
-    name: 'condition_id',
-    type: 'select',
-    labelKey: 'medical:visits.form.fields.relatedCondition.label',
-    placeholderKey: 'medical:visits.form.fields.relatedCondition.placeholder',
-    descriptionKey: 'medical:visits.form.fields.relatedCondition.description',
-    gridColumn: 12,
-    searchable: true,
-    clearable: true,
-    dynamicOptions: 'conditions',
-  },
-  {
     name: 'chief_complaint',
     type: 'text',
     labelKey: 'shared:labels.chiefComplaint',

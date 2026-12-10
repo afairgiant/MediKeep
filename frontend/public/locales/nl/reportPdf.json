@@ -187,6 +187,7 @@
     "anesthesiaType": "Type anesthesie",
     "associatedConditions": "Gekoppelde aandoeningen",
     "associatedMedications": "Gekoppelde medicijnen",
+    "associatedVisits": "Gekoppelde consulten",
     "attachedFiles": "Bijgevoegde bestanden",
     "birthYear": "Geboortejaar",
     "bodyPart": "Lichaamsdeel",

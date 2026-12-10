@@ -187,6 +187,7 @@
     "anesthesiaType": "ประเภทการดมยาสลบ",
     "associatedConditions": "ภาวะที่เกี่ยวข้อง",
     "associatedMedications": "ยาที่เกี่ยวข้อง",
+    "associatedVisits": "การพบแพทย์ที่เกี่ยวข้อง",
     "attachedFiles": "ไฟล์แนบ",
     "birthYear": "ปีเกิด",
     "bodyPart": "ส่วนของร่างกาย",
