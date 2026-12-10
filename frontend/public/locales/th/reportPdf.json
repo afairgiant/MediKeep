@@ -21,6 +21,12 @@
     "medical_equipment": "อุปกรณ์ทางการแพทย์"
   },
   "fields": {
+    "modalities": "ประเภทการตรวจ",
+    "studyDate": "วันที่ตรวจ",
+    "studyInstanceUid": "UID การตรวจ",
+    "linkedVisits": "การมาพบแพทย์ที่เชื่อมโยง",
+    "linkedProcedures": "หัตถการที่เชื่อมโยง",
+    "linkedConditions": "โรคและอาการที่เชื่อมโยง",
     "modality": "ประเภทการตรวจ",
     "institution": "สถานพยาบาล",
     "referringPhysician": "แพทย์ผู้ส่งตรวจ",

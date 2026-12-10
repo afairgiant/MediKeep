@@ -21,6 +21,12 @@
     "medical_equipment": "Medizinische Geräte"
   },
   "fields": {
+    "modalities": "Modalitäten",
+    "studyDate": "Untersuchungsdatum",
+    "studyInstanceUid": "Untersuchungs-UID",
+    "linkedVisits": "Verknüpfte Besuche",
+    "linkedProcedures": "Verknüpfte Eingriffe",
+    "linkedConditions": "Verknüpfte Erkrankungen",
     "modality": "Modalität",
     "institution": "Einrichtung",
     "referringPhysician": "Überweisender Arzt",

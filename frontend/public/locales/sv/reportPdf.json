@@ -21,6 +21,12 @@
     "medical_equipment": "Medicinsk utrustning"
   },
   "fields": {
+    "modalities": "Modaliteter",
+    "studyDate": "Undersökningsdatum",
+    "studyInstanceUid": "Undersöknings-UID",
+    "linkedVisits": "Länkade besök",
+    "linkedProcedures": "Länkade ingrepp",
+    "linkedConditions": "Länkade tillstånd",
     "modality": "Modalitet",
     "institution": "Vårdinrättning",
     "referringPhysician": "Remitterande läkare",
