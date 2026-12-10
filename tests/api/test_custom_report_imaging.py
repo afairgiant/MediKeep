@@ -6,6 +6,7 @@ from datetime import date
 from fastapi.testclient import TestClient
 from reportlab.lib.pagesizes import letter
 from reportlab.platypus import SimpleDocTemplate
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from app.models.imaging import ImagingStudy
@@ -91,6 +92,33 @@ class TestImagingRecordPicker:
         record = _summary(client, authenticated_headers)["records"][0]
 
         assert record["practitioner"] == test_practitioner.name
+
+    def test_practitioners_are_not_loaded_per_record(
+        self,
+        client: TestClient,
+        db_session,
+        user_with_patient,
+        authenticated_headers,
+        test_practitioner,
+    ):
+        patient_id = user_with_patient["patient"].id
+        for uid in ("1.1", "1.2", "1.3"):
+            _study(db_session, patient_id, uid, practitioner_id=test_practitioner.id)
+        db_session.expunge_all()
+        statements = []
+
+        def record(conn, cursor, statement, *args):
+            statements.append(statement)
+
+        engine = db_session.get_bind()
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            _summary(client, authenticated_headers)
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+
+        per_row = [s for s in statements if "WHERE practitioners.id = " in s]
+        assert per_row == []
 
     def test_untitled_study_uses_its_description(
         self, client: TestClient, db_session, user_with_patient, authenticated_headers

@@ -251,6 +251,8 @@ class CustomReportService:
             query = self.db.query(model_class).filter(
                 model_class.patient_id == patient_id
             )
+            if category == "imaging_studies":
+                query = query.options(selectinload(ImagingStudy.practitioner))
 
         # Get limited records for display (capped for UI performance)
         limit = MAX_SUMMARY_RECORDS_PER_CATEGORY
