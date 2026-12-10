@@ -1470,7 +1470,7 @@ class CustomReportService:
         )
         if not conditions:
             return None
-        return ", ".join(self._format_condition_name(c) for c in conditions)
+        return ", ".join(c.display_name for c in conditions)
 
     @staticmethod
     def _build_reference_range(component) -> Optional[str]:
