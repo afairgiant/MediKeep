@@ -22,6 +22,7 @@ from app.models.models import (
     ConditionMedication,
     EmergencyContact,
     Encounter,
+    EncounterCondition,
     FamilyCondition,
     FamilyMember,
     Immunization,
@@ -1180,7 +1181,11 @@ class CustomReportService:
                 if practitioner_name:
                     record_dict["practitioner_name"] = practitioner_name
 
-                condition_display = self._resolve_condition_display(record)
+                condition_display = (
+                    self._resolve_linked_condition_display(record)
+                    if category == "encounters"
+                    else self._resolve_condition_display(record)
+                )
                 if condition_display:
                     record_dict["condition_name"] = condition_display
 
@@ -1317,8 +1322,12 @@ class CustomReportService:
                 if associated_medications:
                     record_dict["associated_medications"] = associated_medications
 
+                associated_visits = self._resolve_linked_visits(record)
+                if associated_visits:
+                    record_dict["associated_visits"] = associated_visits
+
                 logger.info(
-                    f"Condition {record.id} enhanced with practitioner and medication info"
+                    f"Condition {record.id} enhanced with practitioner, medication and visit info"
                 )
 
             logger.debug(f"Processed record {record.id}")
@@ -1429,6 +1438,39 @@ class CustomReportService:
         if not condition:
             return None
         return condition.display_name
+
+    def _resolve_linked_visits(self, condition) -> List[Dict[str, Any]]:
+        """The visits linked to a condition of the same patient, newest first."""
+        rows = (
+            self.db.query(Encounter, EncounterCondition.relevance_note)
+            .join(EncounterCondition, EncounterCondition.encounter_id == Encounter.id)
+            .filter(
+                EncounterCondition.condition_id == condition.id,
+                Encounter.patient_id == condition.patient_id,
+            )
+            .order_by(Encounter.date.desc(), Encounter.id.desc())
+            .all()
+        )
+        visits = []
+        for visit, note in rows:
+            entry = {"reason": visit.reason, "date": visit.date.isoformat()}
+            if note:
+                entry["relevance_note"] = note
+            visits.append(entry)
+        return visits
+
+    def _resolve_linked_condition_display(self, visit) -> Optional[str]:
+        """The names of the conditions linked to a visit, oldest link first."""
+        conditions = (
+            self.db.query(Condition)
+            .join(EncounterCondition, EncounterCondition.condition_id == Condition.id)
+            .filter(EncounterCondition.encounter_id == visit.id)
+            .order_by(EncounterCondition.id)
+            .all()
+        )
+        if not conditions:
+            return None
+        return ", ".join(c.display_name for c in conditions)
 
     @staticmethod
     def _build_reference_range(component) -> Optional[str]:

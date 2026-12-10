@@ -10,7 +10,6 @@ import pytest
 from app.models.models import (
     Allergy,
     Condition,
-    Encounter,
     Medication,
     Patient,
     PatientShare,
@@ -42,12 +41,6 @@ class Reference(NamedTuple):
 
 
 REFERENCES = {
-    "visit": Reference(
-        "encounters",
-        Encounter,
-        {"reason": "Checkup", "date": "2025-01-10"},
-        "condition_id",
-    ),
     "treatment": Reference(
         "treatments",
         Treatment,
@@ -180,7 +173,7 @@ def test_another_patient_of_the_same_account_is_refused(
     response = _create(
         client,
         authenticated_headers,
-        REFERENCES["visit"],
+        REFERENCES["treatment"],
         user_with_patient["patient"].id,
         theirs,
     )
@@ -205,7 +198,7 @@ def test_someone_who_may_edit_a_shared_patient_can_name_its_records(
     response = _create(
         client,
         create_user_token_headers(stranger["user"].username),
-        REFERENCES["visit"],
+        REFERENCES["treatment"],
         patient_id,
         theirs,
     )

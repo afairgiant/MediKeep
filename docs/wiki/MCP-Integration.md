@@ -58,7 +58,7 @@ An agent lists the records of one kind for one patient, and opens a single recor
 | Documents | The name, type, size and description of files attached to records the agent can read, and whether each is held in MediKeep (`local`), Paperless or Papra. Never the file itself |
 | Doctors and pharmacies | The shared directory of doctors, pharmacies and practices, which every MediKeep user can already see, not only yours |
 
-- **Links between records** show a name only when the agent can also read what is linked. A medication shows its doctor and pharmacy only with **Doctors and pharmacies**, and a visit shows its condition only with **Conditions**. Otherwise the field is simply missing.
+- **Links between records** show a name only when the agent can also read what is linked. A medication shows its doctor and pharmacy only with **Doctors and pharmacies**, and a treatment shows its condition only with **Conditions**. Otherwise the field is simply missing.
 - **Never returned:** the contents of files, their file paths or Paperless and Papra identifiers, reminder settings, internal numbers and the links that connect records to each other (for example, which conditions a visit is linked to).
 - **Pages:** 20 records at a time, at most 50. An agent can filter on the text, number, date and yes/no fields in a list (not on tags or links to other records) and can sort by date, number, yes/no and name.
 - **Units** are those MediKeep stores: weight in pounds, height in inches, temperature in degrees Fahrenheit, blood glucose in mg/dL.

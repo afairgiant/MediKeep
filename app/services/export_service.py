@@ -26,6 +26,7 @@ from app.models.models import (
     Condition,
     EmergencyContact,
     Encounter,
+    EncounterCondition,
     FamilyMember,
     Immunization,
     Injury,
@@ -750,6 +751,11 @@ class ExportService:
                     ConditionMedication.medication
                 )
             )
+            .options(
+                selectinload(Condition.encounter_relationships).joinedload(
+                    EncounterCondition.encounter
+                )
+            )
             .filter(Condition.patient_id == patient.id)
         )
         query = self._apply_date_filter(query, Condition, start_date, end_date)
@@ -767,6 +773,25 @@ class ExportService:
                 }
                 for rel in condition.medication_relationships
                 if rel.medication is not None
+            ]
+            linked_visits = sorted(
+                (
+                    rel
+                    for rel in condition.encounter_relationships
+                    if rel.encounter is not None
+                    and rel.encounter.patient_id == condition.patient_id
+                ),
+                key=lambda rel: (rel.encounter.date, rel.encounter_id),
+                reverse=True,
+            )
+            associated_visits = [
+                {
+                    "visit_id": rel.encounter_id,
+                    "reason": rel.encounter.reason,
+                    "date": rel.encounter.date.isoformat(),
+                    "relevance_note": rel.relevance_note,
+                }
+                for rel in linked_visits
             ]
             result.append(
                 {
@@ -794,6 +819,7 @@ class ExportService:
                     "notes": condition.notes,
                     "tags": condition.tags,
                     "associated_medications": associated_medications,
+                    "associated_visits": associated_visits,
                 }
             )
         return result
@@ -922,7 +948,11 @@ class ExportService:
         query = (
             self.db.query(Encounter)
             .options(joinedload(Encounter.practitioner))
-            .options(joinedload(Encounter.condition))
+            .options(
+                selectinload(Encounter.condition_relationships).joinedload(
+                    EncounterCondition.condition
+                )
+            )
             .filter(Encounter.patient_id == patient.id)
         )
         query = self._apply_date_filter(query, Encounter, start_date, end_date)
@@ -951,9 +981,19 @@ class ExportService:
                 "practitioner": (
                     encounter.practitioner.name if encounter.practitioner else None
                 ),
-                "condition": (
-                    encounter.condition.condition_name if encounter.condition else None
-                ),
+                "associated_conditions": [
+                    {
+                        "condition_id": rel.condition_id,
+                        "condition_name": (
+                            rel.condition.condition_name or rel.condition.diagnosis
+                        ),
+                        "relevance_note": rel.relevance_note,
+                    }
+                    for rel in sorted(
+                        encounter.condition_relationships, key=lambda rel: rel.id
+                    )
+                    if rel.condition is not None
+                ],
                 "notes": encounter.notes,
                 "tags": encounter.tags,
                 "upcoming": is_future_date(encounter.date, today),
@@ -2307,6 +2347,21 @@ class ExportService:
                         parts.append(f"• {text}")
                 return "\n".join(parts)
 
+            # Format associated visits (for conditions)
+            if field_name == "associated_visits" and isinstance(value, list):
+                if not value:
+                    return t.text("none_listed")
+                parts = []
+                for visit in value:
+                    if isinstance(visit, dict):
+                        text = visit.get("reason") or ""
+                        if visit.get("date"):
+                            text += f", {t.format_date(visit['date'])}"
+                        if visit.get("relevance_note"):
+                            text += f" ({visit['relevance_note']})"
+                        parts.append(f"• {text}")
+                return "\n".join(parts)
+
             # Format nested conditions (for family history)
             if field_name == "conditions" and isinstance(value, list):
                 if not value:
@@ -2435,6 +2490,7 @@ class ExportService:
                     "code_description",
                     "diagnosed_by",
                     "associated_medications",
+                    "associated_visits",
                     "notes",
                     "tags",
                 ]
@@ -2588,7 +2644,7 @@ class ExportService:
                     "location",
                     "priority",
                     "practitioner",
-                    "condition",
+                    "associated_conditions",
                     "notes",
                     "tags",
                 ]

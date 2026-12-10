@@ -1712,11 +1712,6 @@
           "label": "Motivo da Consulta",
           "placeholder": "p. ex., Check-up Anual, Retorno, Revisão de Sintomas"
         },
-        "relatedCondition": {
-          "description": "Vincule esta consulta a uma condição específica, se aplicável",
-          "label": "Condição Relacionada (Opcional)",
-          "placeholder": "Selecione uma condição relacionada a esta consulta"
-        },
         "treatmentPlan": {
           "description": "Recomendações de tratamento e intervenções prescritas",
           "placeholder": "Tratamento recomendado ou próximas etapas..."
@@ -1757,9 +1752,6 @@
         "routineVisit": "Consulta de Rotina",
         "specialistReferral": "Encaminhamento para Especialista"
       }
-    },
-    "relatedCondition": {
-      "label": "Condição Relacionada (Opcional)"
     },
     "reminders": {
       "allDayNote": "Sem hora de início, por isso é uma consulta de dia inteiro: os lembretes são enviados às {{time}}. Adicione uma hora de início no separador Informações da consulta para usar lembretes em horas ou minutos.",

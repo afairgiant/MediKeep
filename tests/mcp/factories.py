@@ -178,7 +178,6 @@ def make_records(db: Session, patient: Patient, directory: dict) -> dict:
         "encounters": Encounter(
             patient_id=pid,
             practitioner_id=doctor.id,
-            condition_id=condition.id,
             reason="Annual physical",
             date=date(2024, 9, 12),
             visit_type="routine",

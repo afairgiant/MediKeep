@@ -187,6 +187,7 @@
     "anesthesiaType": "Anästhesieart",
     "associatedConditions": "Zugehörige Erkrankungen",
     "associatedMedications": "Zugehörige Medikamente",
+    "associatedVisits": "Zugehörige Arztbesuche",
     "attachedFiles": "Angehängte Dateien",
     "birthYear": "Geburtsjahr",
     "bodyPart": "Körperteil",

@@ -1712,11 +1712,6 @@
           "label": "Motivo della visita",
           "placeholder": "ad es., Controllo annuale, Visita di controllo, Revisione sintomi"
         },
-        "relatedCondition": {
-          "description": "Colleghi questa visita a una condizione specifica se applicabile",
-          "label": "Condizione correlata (opzionale)",
-          "placeholder": "Selezioni una condizione a cui questa visita è correlata"
-        },
         "treatmentPlan": {
           "description": "Raccomandazioni terapeutiche e interventi prescritti",
           "placeholder": "Trattamento raccomandato o prossimi passi..."
@@ -1757,9 +1752,6 @@
         "routineVisit": "Visita di routine",
         "specialistReferral": "Invio allo specialista"
       }
-    },
-    "relatedCondition": {
-      "label": "Condizione correlata (opzionale)"
     },
     "reminders": {
       "allDayNote": "Nessuna ora di inizio, quindi è una visita di un giorno intero: i promemoria vengono inviati alle {{time}}. Aggiungi un'ora di inizio nella scheda Informazioni visita per usare promemoria in ore o minuti.",
