@@ -27,7 +27,9 @@ class TestCatalog:
     def test_only_writable_categories_offer_more_than_read(self):
         offered = {entry["category"]: entry["levels"] for entry in catalog()}
         for category, levels in offered.items():
-            if category in scopes.WRITABLE_CATEGORIES:
+            if category in scopes.DELETABLE_CATEGORIES:
+                assert levels == ["none", "read", "write", "delete"]
+            elif category in scopes.WRITABLE_CATEGORIES:
                 assert levels == ["none", "read", "write"]
             else:
                 assert levels == ["none", "read"]
@@ -47,6 +49,9 @@ class TestCatalog:
 
 
 class TestParse:
+    def test_delete_is_accepted_for_a_category_whose_tools_exist(self):
+        assert parse_scopes({"vitals": "delete"}) == {"vitals": D}
+
     def test_valid_scopes_drop_none(self):
         assert parse_scopes({"patient": "read", "vitals": "none"}) == {"patient": R}
 
@@ -55,8 +60,6 @@ class TestParse:
         [
             {"patient": "delete"},  # deleting a patient deletes all its records
             {"documents": "write"},  # read only
-            {"vitals": "delete"},  # not implemented yet
-            {"allergies": "delete"},  # not implemented yet
             {"secrets": "read"},  # unknown category
             {"patient": "admin"},  # unknown level
             {"patient": 1},
@@ -91,10 +94,10 @@ class TestLoad:
             {
                 "patient": "delete",
                 "vitals": "delete",
-                "allergies": "delete",
+                "documents": "delete",
                 "bogus": "read",
             }
-        ) == {"patient": W, "vitals": W, "allergies": W}
+        ) == {"patient": W, "vitals": D, "documents": R}
 
     @pytest.mark.parametrize("stored", [None, [], "patient:read", {"patient": "x"}])
     def test_malformed_storage_grants_nothing(self, stored):

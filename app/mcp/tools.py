@@ -8,11 +8,17 @@ set to null.
 
 from dataclasses import dataclass
 from functools import partial
-from typing import Any, Callable, Optional
+from typing import Any, Callable, ContextManager, Optional
 
 import mcp_types
 from sqlalchemy.orm import Session
 
+from app.mcp.deletes import (
+    DELETABLES,
+    delete_definition,
+    delete_guard,
+    delete_record,
+)
 from app.mcp.link_pairs import can_link_anything
 from app.mcp.link_writes import LINK_TOOLS
 from app.mcp.patients import (
@@ -67,6 +73,12 @@ class ToolSpec:  # pylint: disable=too-many-instance-attributes
     available: Optional[Callable[[McpPrincipal], bool]] = None
     # Changes a record: runs in one transaction, which also holds its activity entry
     writes: bool = False
+    # Deletes a record: also counted against the token's limit on deletes
+    deletes: bool = False
+    # Entered before the call and held until it is done, including a follow-up step
+    # after its commit; raises ToolError to refuse while something else holds what
+    # the call needs. Only for tools that write.
+    guard: Optional[Callable[[], ContextManager[None]]] = None
 
     def granted(self, principal: McpPrincipal) -> bool:
         if self.available is not None:
@@ -248,6 +260,24 @@ def _write_tools() -> list[ToolSpec]:
     return tools
 
 
+def _delete_tools() -> list[ToolSpec]:
+    """delete_<kind> for every kind whose category has its delete tools built."""
+    return [
+        ToolSpec(
+            definition=delete_definition(spec),
+            run=partial(delete_record, spec),
+            entity_type=spec.entity_type,
+            description=f"Agent deleted {spec.label.lower()} record",
+            takes_arguments=True,
+            requires=(spec.scope, AccessLevel.DELETE),
+            writes=True,
+            deletes=True,
+            guard=delete_guard(spec),
+        )
+        for spec in DELETABLES.values()
+    ]
+
+
 def _link_tools() -> list[ToolSpec]:
     """create_links, update_links and remove_links.
 
@@ -334,6 +364,7 @@ TOOLS: dict[str, ToolSpec] = {
             takes_arguments=True,
         ),
         *_write_tools(),
+        *_delete_tools(),
         *_link_tools(),
     )
 }

@@ -75,14 +75,45 @@ WRITABLE_CATEGORIES = frozenset(
     }
 )
 
+# Categories whose records agents can delete (app.mcp.deletes checks it has exactly
+# these). Never more than the writable ones, and a category joins only when the tools
+# for every kind it grants have been built.
+DELETABLE_CATEGORIES = frozenset(
+    {
+        "allergies",
+        "blood_donations",
+        "conditions",
+        "emergency_contacts",
+        "family_history",
+        "imaging_studies",
+        "immunizations",
+        "injuries",
+        "insurance",
+        "lab_results",
+        "medical_equipment",
+        "medications",
+        "procedures",
+        "symptoms",
+        "treatments",
+        "visits",
+        "vitals",
+    }
+)
+
+
+def _implemented(category: str) -> AccessLevel:
+    if category in DELETABLE_CATEGORIES:
+        return AccessLevel.DELETE
+    if category in WRITABLE_CATEGORIES:
+        return AccessLevel.WRITE
+    return AccessLevel.READ
+
+
 # The highest level each category's tools implement. Grows as tools are added;
 # anything above it is refused when set and ignored when stored. Every category
-# can be read; delete tools come in a later phase.
+# can be read.
 IMPLEMENTED_LEVELS: Mapping[str, AccessLevel] = {
-    category: (
-        AccessLevel.WRITE if category in WRITABLE_CATEGORIES else AccessLevel.READ
-    )
-    for category in CATEGORIES
+    category: _implemented(category) for category in CATEGORIES
 }
 
 

@@ -1,7 +1,7 @@
 """What a tool hands back to the server, and the errors an agent is allowed to see."""
 
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 
 class ToolError(Exception):
@@ -44,3 +44,6 @@ class ToolResult:  # pylint: disable=too-many-instance-attributes
     # activity entry for it is written in the same transaction, in place of VIEWED.
     action: Optional[str] = None
     entity: Any = None
+    # Work that must wait until the change has committed, such as moving a deleted
+    # record's files to the trash; it never fails the call
+    after_commit: Optional[Callable[[], None]] = None

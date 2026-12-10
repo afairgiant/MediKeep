@@ -19,6 +19,7 @@ from app.core.config import settings
 from app.core.logging.config import MedicalRecordsJSONFormatter
 from app.mcp import db as mcp_db
 from app.mcp.auth import McpGateway, failed_auth_limiter, token_request_limiter
+from app.mcp.deletes import delete_limiter
 from app.mcp.principal import McpPrincipal
 from app.mcp.scopes import AccessLevel
 from app.mcp.server import mcp_lifespan
@@ -83,10 +84,12 @@ def mcp_enabled(monkeypatch):
     failed_auth_limiter.reset()
     token_request_limiter.reset()
     write_limiter.reset()
+    delete_limiter.reset()
     yield
     failed_auth_limiter.reset()
     token_request_limiter.reset()
     write_limiter.reset()
+    delete_limiter.reset()
 
 
 @pytest.fixture

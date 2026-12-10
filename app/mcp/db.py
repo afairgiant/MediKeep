@@ -7,6 +7,7 @@ here; tests point session_factory at the test database.
 from contextlib import contextmanager
 from typing import Iterator
 
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.database.database import SessionLocal
@@ -25,6 +26,15 @@ def mcp_session() -> Iterator[Session]:
         db.close()
 
 
+def mcp_engine() -> Engine:
+    """The engine the MCP sessions use."""
+    probe = session_factory()
+    try:
+        return probe.get_bind()
+    finally:
+        probe.close()
+
+
 @contextmanager
 def mcp_write_session() -> Iterator[Session]:
     """A session whose work lands as one transaction, or not at all.
@@ -34,12 +44,7 @@ def mcp_write_session() -> Iterator[Session]:
     block ends normally and rolled back when it raises. A record and the activity
     entry for it are therefore saved together, and a failure part-way saves nothing.
     """
-    probe = session_factory()
-    try:
-        engine = probe.get_bind()
-    finally:
-        probe.close()
-    with engine.connect() as connection:
+    with mcp_engine().connect() as connection:
         transaction = connection.begin()
         if connection.dialect.name == "sqlite":
             # pysqlite starts a transaction only before a write, so the first

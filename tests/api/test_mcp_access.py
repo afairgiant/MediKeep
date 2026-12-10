@@ -211,8 +211,6 @@ class TestAccessMatrix:
             {"patient": "delete"},  # never offered for patient details
             {"directory": "write"},  # read only
             {"documents": "delete"},  # read only
-            {"vitals": "delete"},  # not offered yet
-            {"allergies": "delete"},  # not offered yet
             {"unknown": "read"},
             {"patient": "everything"},
         ],

@@ -2,7 +2,7 @@
 
 MediKeep can let AI apps read your medical records through the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), within limits you choose.
 
-> **Preview.** MCP is off unless the server operator sets `FEATURE_MCP_ENABLED=true` and restarts MediKeep. It is still being built: today an agent can **read** your records (see [What agents can read](#what-agents-can-read)) but cannot add, change or delete anything.
+> **Preview.** MCP is off unless the server operator sets `FEATURE_MCP_ENABLED=true` and restarts MediKeep. It is still being built: today an agent can **read** your records (see [What agents can read](#what-agents-can-read)), add and change them where you allow it (see [What agents can change](#what-agents-can-change)), and delete them where you give it **Full** access (see [What agents can delete](#what-agents-can-delete)).
 
 ---
 
@@ -36,7 +36,7 @@ On **Settings > AI access (MCP)**:
 | None | Nothing. It cannot even tell whether records exist |
 | Read | See records |
 | Read & write | Also add and change records (so far Allergies, Blood Donations, Conditions, Emergency Contacts, Immunizations, Insurance, Lab Results, Medical Equipment, Medications, Procedures, Visit History and Vitals offer it) |
-| Full | Also delete records (not yet available) |
+| Full | Also delete records of that kind. A delete cannot be undone (see [What agents can delete](#what-agents-can-delete)). Offered for every kind that offers Read & write, except Patient details |
 
 These settings are the **ceiling** for all your tokens:
 
@@ -69,7 +69,7 @@ An agent lists the records of one kind for one patient, and opens a single recor
 
 ## What agents can change
 
-With **Read & write** on a kind of record, an agent can add records of that kind and change existing ones, for the patients on its token. This is offered for **Patient details**, **Allergies**, **Blood Donations**, **Conditions**, **Emergency Contacts**, **Family History**, **Imaging studies**, **Immunizations**, **Injuries**, **Insurance**, **Lab Results**, **Medical Equipment**, **Medications**, **Procedures**, **Symptoms**, **Treatments**, **Visit History** and **Vitals**. An imaging study can be changed but not added (see below), and the same goes for patient details: an agent can change a patient's profile (name, birth date, gender, relationship, address, blood type, height, weight and primary care doctor) but cannot add or remove a patient, and cannot change who owns it or shares it. Doctors and pharmacies, and documents can only be read. Agents cannot delete records.
+With **Read & write** on a kind of record, an agent can add records of that kind and change existing ones, for the patients on its token. This is offered for **Patient details**, **Allergies**, **Blood Donations**, **Conditions**, **Emergency Contacts**, **Family History**, **Imaging studies**, **Immunizations**, **Injuries**, **Insurance**, **Lab Results**, **Medical Equipment**, **Medications**, **Procedures**, **Symptoms**, **Treatments**, **Visit History** and **Vitals**. An imaging study can be changed but not added (see below), and the same goes for patient details: an agent can change a patient's profile (name, birth date, gender, relationship, address, blood type, height, weight and primary care doctor) but cannot add or remove a patient, and cannot change who owns it or shares it. Doctors and pharmacies, and documents can only be read. Deleting needs **Full** (see [What agents can delete](#what-agents-can-delete)).
 
 - **Only what the form offers.** An agent sets the same fields you can in MediKeep, with the same limits (a blood pressure, temperature or weight outside the form's range is refused). Values are in the units MediKeep stores, so the agent converts first: temperature in degrees Fahrenheit, weight in pounds, blood glucose in mg/dL. A new vitals reading takes its height from the patient's profile, as it does in MediKeep. A visit's type, priority and location, and a lab result's category, type, status and interpretation, must be one of the choices the form lists. A medication's route, status and type are the choices MediKeep accepts (which includes the status Cancelled). A lab result's numbers are saved as entered, in the unit the agent gives, so it should send the unit printed on the report.
 - **Dates and times.** The agent sends the time a vitals reading was taken with its time zone, so it is saved at the right moment; a reading cannot be dated in the future. A visit has a day, which may be in the future, and an optional start time as MediKeep shows it. A lab result has the day it was ordered and the day it came back. A procedure has a day, which may be in the future only while its status is Scheduled, Postponed or Cancelled.
@@ -94,6 +94,20 @@ With **Read & write** on a kind of record, an agent can add records of that kind
 - **At most 30 attempts to change something a minute** per token. An attempt that is refused counts too.
 - **Every change is recorded** with the token's name, and shows in the Recent activity lists on the Dashboard as made by an agent, described as your own changes are (a visit by its reason and day, a lab result by its test name).
 - **Your app asks first.** Changing a record is marked as a change that cannot be undone, so apps that ask before such calls ask you before an agent changes a record.
+
+---
+
+## What agents can delete
+
+With **Full** on a kind of record, an agent can delete records of that kind for the patients on its token. Full is offered for every kind that offers **Read & write** except **Patient details**: a patient can only be removed in MediKeep itself. Doctors, pharmacies and documents stay read only.
+
+- **A delete cannot be undone.** MediKeep has no recycle bin for records: a deleted record can only be brought back from a backup of the server. Give Full only to a token you trust with that, and set it back to Read & write when you no longer need it.
+- **The agent must have just read the record.** To delete, it sends the record's id and the time it last changed, exactly as it read them. If the record changed since, nothing is deleted.
+- **A limit.** Each token can delete 60 records an hour, on top of the limit on all changes.
+- **What goes with a record.** Its links to other records, and the rows kept inside it: a symptom's episodes, a lab result's test components, a relative's conditions. Records that name it stay, without that reference: a procedure or treatment is kept without its condition, and an allergy without its medication. Deleting a relative from **Family History** also ends sharing that relative with other users, as it does in MediKeep. Deleting a single episode, test component or condition of a relative needs Full on the record it belongs to.
+- **Files.** Files attached to the record in MediKeep go to the server's trash folder, as when you delete the record yourself, and a server administrator can recover them there. Documents kept in Paperless-ngx or Papra are not touched; only the attachment is removed. The agent does not need access to Documents for this.
+- **Imaging studies.** A delete is refused while an imaging import or a backup restore is running. The agent can try again afterwards.
+- **Activity.** Each delete is in the activity log as the token's, without the record's contents.
 
 ---
 

@@ -532,44 +532,57 @@ def _inner_record(principal: McpPrincipal, spec: Writable, row: Any) -> dict[str
     }
 
 
-def _written(
-    db: Session, principal: McpPrincipal, spec: Writable, row: Any, action: str
-) -> ToolResult:
+def _activity(db: Session, spec: Writable, row: Any, action: str) -> dict[str, Any]:
+    """What the activity entry for a change to row needs: the patient, the record the
+    entry is about and its type, and the entry's wording when the record's own would not
+    name the right thing (an inner row is described through its record)."""
     if spec.standalone is not None:
-        return ToolResult(
-            spec.standalone.render(db, principal, row),
-            patient_id=spec.standalone.patient_of(row),
-            entity_id=row.id,
-            entity_type=spec.entity_type,
-            action=action,
-            entity=row,
-        )
+        return {
+            "patient_id": spec.standalone.patient_of(row),
+            "entity_id": row.id,
+            "entity_type": spec.entity_type,
+            "action": action,
+            "entity": row,
+        }
     if spec.parent is not None:
         owner = REGISTRY[spec.parent.kind]
         parent_row = db.get(owner.model, getattr(row, spec.parent.foreign_key))
         # Rows with no activity type of their own are logged against their record
         logged = parent_row if spec.entity_type == owner.entity_type else row
-        return ToolResult(
-            {"category": spec.kind, "record": _inner_record(principal, spec, row)},
-            patient_id=parent_row.patient_id,
-            entity_id=logged.id,
-            entity_type=spec.entity_type,
+        return {
+            "patient_id": parent_row.patient_id,
+            "entity_id": logged.id,
+            "entity_type": spec.entity_type,
             # Names the record the row belongs to, as the web names a change to it
-            description=get_entity_description(
+            "description": get_entity_description(
                 parent_row, owner.entity_type, f"{action} a {spec.label.lower()} of"
             ),
-            action=action,
-            entity=logged,
-        )
-    category = REGISTRY[spec.kind]
-    return ToolResult(
-        {"category": spec.kind, "record": render_record(db, principal, category, row)},
-        patient_id=row.patient_id,
-        entity_id=row.id,
-        entity_type=category.entity_type,
-        action=action,
-        entity=row,
-    )
+            "action": action,
+            "entity": logged,
+        }
+    return {
+        "patient_id": row.patient_id,
+        "entity_id": row.id,
+        "entity_type": REGISTRY[spec.kind].entity_type,
+        "action": action,
+        "entity": row,
+    }
+
+
+def _written(
+    db: Session, principal: McpPrincipal, spec: Writable, row: Any, action: str
+) -> ToolResult:
+    activity = _activity(db, spec, row, action)
+    if spec.standalone is not None:
+        data = spec.standalone.render(db, principal, row)
+    elif spec.parent is not None:
+        data = {"category": spec.kind, "record": _inner_record(principal, spec, row)}
+    else:
+        data = {
+            "category": spec.kind,
+            "record": render_record(db, principal, REGISTRY[spec.kind], row),
+        }
+    return ToolResult(data, **activity)
 
 
 # ---------------------------------------------------------------------------
@@ -729,8 +742,11 @@ def _row_as_read(
     spec: Writable,
     opaque: str,
     seen: Optional[datetime],
+    outcome: str = "written",
 ) -> Any:
     """The record an update names, locked, if it is unchanged since the agent read it.
+
+    `outcome` is what did not happen when it changed, for the message: written, deleted.
 
     Raises:
         NotFound: the id is forged or another token's, or the record is missing or
@@ -758,10 +774,10 @@ def _row_as_read(
         ):
             raise ToolError(
                 "updated_at has lost digits from its seconds, so nothing was "
-                f"written. Send it exactly as {spec.reading} gave it, every digit."
+                f"{outcome}. Send it exactly as {spec.reading} gave it, every digit."
             )
         raise ToolError(
-            "The record changed since you read it, so nothing was written. "
+            f"The record changed since you read it, so nothing was {outcome}. "
             f"Read it again with {spec.reading}, then send its new updated_at."
         )
     return row
