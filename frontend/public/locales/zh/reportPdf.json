@@ -173,6 +173,7 @@
     "anesthesiaType": "麻醉类型",
     "associatedConditions": "相关疾病",
     "associatedMedications": "相关药物",
+    "associatedVisits": "相关就诊记录",
     "attachedFiles": "附件",
     "birthYear": "出生年份",
     "bodyPart": "身体部位",

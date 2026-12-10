@@ -7,9 +7,17 @@ from datetime import date
 
 import pytest
 
-from app.models.models import Condition, Encounter, EncounterCondition
+from app.models.models import (
+    Condition,
+    Encounter,
+    EncounterCondition,
+    Patient,
+)
+from app.services.custom_report_pdf_generator import CustomReportPDFGenerator
 from app.services.custom_report_service import CustomReportService
 from app.services.export_service import ExportService
+from app.services.report_translations import get_translator
+from tests.utils.report_story import export_card_rows, story_texts
 
 
 def _condition(db, patient_id, **values):
@@ -24,9 +32,9 @@ def _condition(db, patient_id, **values):
     return condition
 
 
-def _visit(db, patient_id, *conditions, notes=None):
+def _visit(db, patient_id, *conditions, notes=None, reason="Checkup", day=10):
     visit = Encounter(
-        patient_id=patient_id, reason="Checkup", date=date(2025, 1, 10), notes=notes
+        patient_id=patient_id, reason=reason, date=date(2025, 1, day), notes=notes
     )
     db.add(visit)
     db.flush()
@@ -145,6 +153,93 @@ class TestExport:
         ]
 
 
+class TestExportOfAConditionListsItsVisits:
+    """The other end of the link, as `associated_medications` is for medications."""
+
+    @staticmethod
+    def _exported(db_session, user_with_patient):
+        return ExportService(db_session)._export_conditions(
+            user_with_patient["patient"], None, None
+        )
+
+    def test_a_condition_lists_its_linked_visits_newest_first(
+        self, db_session, user_with_patient, patient_id
+    ):
+        condition = _condition(db_session, patient_id)
+        older = _visit(
+            db_session, patient_id, (condition, "first look"), reason="Older", day=2
+        )
+        newer = _visit(
+            db_session, patient_id, (condition, None), reason="Newer", day=20
+        )
+        _visit(db_session, patient_id, reason="Not linked", day=25)
+
+        exported = self._exported(db_session, user_with_patient)
+
+        assert exported[0]["associated_visits"] == [
+            {
+                "visit_id": newer.id,
+                "reason": "Newer",
+                "date": "2025-01-20",
+                "relevance_note": None,
+            },
+            {
+                "visit_id": older.id,
+                "reason": "Older",
+                "date": "2025-01-02",
+                "relevance_note": "first look",
+            },
+        ]
+
+    def test_a_condition_without_visits_exports_an_empty_list(
+        self, db_session, user_with_patient, patient_id
+    ):
+        _condition(db_session, patient_id)
+
+        exported = self._exported(db_session, user_with_patient)
+
+        assert exported[0]["associated_visits"] == []
+
+    def test_a_visit_of_another_patient_is_never_listed(
+        self, db_session, user_with_patient, patient_id
+    ):
+        condition = _condition(db_session, patient_id)
+        other = Patient(
+            user_id=user_with_patient["user"].id,
+            owner_user_id=user_with_patient["user"].id,
+            first_name="Other",
+            last_name="Patient",
+            birth_date=date(1990, 1, 1),
+        )
+        db_session.add(other)
+        db_session.commit()
+        _visit(db_session, other.id, (condition, None), reason="Someone else's visit")
+
+        exported = self._exported(db_session, user_with_patient)
+
+        assert exported[0]["associated_visits"] == []
+
+    @pytest.mark.parametrize(
+        "language, label",
+        [("en", "Associated visits"), ("de", "Zugehörige Arztbesuche")],
+    )
+    def test_the_pdf_card_lists_them_under_a_translated_label(self, language, label):
+        record = {
+            "condition_name": "Asthma",
+            "diagnosis": "Asthma",
+            "associated_visits": [
+                {"reason": "Newer", "date": "2025-01-20", "relevance_note": None},
+                {"reason": "Older", "date": "2025-01-02", "relevance_note": "first"},
+            ],
+        }
+
+        rows = dict(export_card_rows("conditions", record, language))
+
+        value = rows[f"{label}:"]
+        assert value.index("Newer, 01/20/2025") < value.index("Older, 01/02/2025")
+        assert value.endswith("(first)")
+
+
 class TestCustomReport:
     @staticmethod
     def _records(db_session, patient_id, visit):
@@ -173,3 +268,76 @@ class TestCustomReport:
         records = self._records(db_session, patient_id, visit)
 
         assert "condition_name" not in records[0]
+
+
+class TestCustomReportConditionShowsItsVisits:
+    """The other end of the link: a condition lists the visits linked to it."""
+
+    @staticmethod
+    def _records(db_session, condition):
+        return asyncio.run(
+            CustomReportService(db_session)._get_selected_records(
+                condition.patient_id, "conditions", [condition.id]
+            )
+        )
+
+    def test_a_condition_lists_its_linked_visits_newest_first(
+        self, db_session, patient_id
+    ):
+        condition = _condition(db_session, patient_id)
+        _visit(db_session, patient_id, (condition, "first look"), reason="Older", day=2)
+        _visit(db_session, patient_id, (condition, None), reason="Newer", day=20)
+        _visit(db_session, patient_id, reason="Not linked", day=25)
+
+        records = self._records(db_session, condition)
+
+        assert records[0]["associated_visits"] == [
+            {"reason": "Newer", "date": "2025-01-20"},
+            {"reason": "Older", "date": "2025-01-02", "relevance_note": "first look"},
+        ]
+
+    def test_a_condition_without_visits_has_no_entry(self, db_session, patient_id):
+        condition = _condition(db_session, patient_id)
+
+        assert "associated_visits" not in self._records(db_session, condition)[0]
+
+    def test_a_visit_of_another_patient_is_never_listed(
+        self, db_session, user_with_patient, patient_id
+    ):
+        condition = _condition(db_session, patient_id)
+        other = Patient(
+            user_id=user_with_patient["user"].id,
+            owner_user_id=user_with_patient["user"].id,
+            first_name="Other",
+            last_name="Patient",
+            birth_date=date(1990, 1, 1),
+        )
+        db_session.add(other)
+        db_session.commit()
+        # Not possible through the API; written directly to see that a report holds
+        _visit(db_session, other.id, (condition, None), reason="Someone else's visit")
+
+        assert "associated_visits" not in self._records(db_session, condition)[0]
+
+    def test_the_card_draws_the_visits_under_the_translated_visits_label(self):
+        generator = CustomReportPDFGenerator()
+        generator.translator = get_translator("en", "mdy")
+        record = {
+            "condition_name": "Asthma",
+            "associated_visits": [
+                {"reason": "Newer", "date": "2025-01-20"},
+                {"reason": "Older", "date": "2025-01-02", "relevance_note": "first"},
+            ],
+        }
+
+        lines = story_texts(generator._format_single_condition(record))
+
+        assert "Medical Visits: Newer, 01/20/2025; Older, 01/02/2025 (first)" in lines
+
+    def test_a_card_without_visits_has_no_visits_row(self):
+        generator = CustomReportPDFGenerator()
+        generator.translator = get_translator("en", "mdy")
+
+        lines = story_texts(generator._format_single_condition({"condition_name": "A"}))
+
+        assert not any(line.startswith("Medical Visits") for line in lines)

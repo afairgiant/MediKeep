@@ -29,7 +29,11 @@ column; its downgrade puts back the oldest link of each visit and keeps the link
 create and update routes refuse a `condition_id` that is not null, with a pointer to the links,
 and ignore a null one, so a page opened before the change keeps saving visits. Visit exports list
 the linked conditions as `associated_conditions`, and the custom report's visit section shows
-their names under "Related Condition". The visit form, card and view dialog no longer have a
+their names under "Related Condition". Its Conditions section shows the other end of the link:
+a condition's card lists the visits linked to it (reason, date and note, newest first) under
+"Medical Visits". The data export of conditions carries the same list as `associated_visits`
+(`visit_id`, `reason`, `date`, `relevance_note`, newest first), like `associated_medications`;
+in the CSV it is JSON text and in the PDF a bulleted list under "Associated visits". The visit form, card and view dialog no longer have a
 condition field of their own; the visit's conditions are shown and changed in its Conditions
 links tab. Tests: `tests/api/test_visit_condition_links_migration.py`,
 `tests/api/test_visit_condition_links_readers.py`.

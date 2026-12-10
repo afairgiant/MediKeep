@@ -173,6 +173,7 @@
     "anesthesiaType": "Вид анестезии",
     "associatedConditions": "Связанные заболевания",
     "associatedMedications": "Связанные препараты",
+    "associatedVisits": "Связанные визиты",
     "attachedFiles": "Прикреплённые файлы",
     "birthYear": "Год рождения",
     "bodyPart": "Часть тела",
