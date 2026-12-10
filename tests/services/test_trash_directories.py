@@ -3,11 +3,16 @@
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Optional
 
 import pytest
 
 from app.core.config import settings
-from app.services.file_management_service import FileManagementService
+from app.services.file_management_service import (
+    FileManagementService,
+    _metadata_path,
+    _write_metadata,
+)
 
 PERMANENT_DELETE_URL = "/api/v1/admin/trash/permanently-delete"
 RESTORE_URL = "/api/v1/admin/trash/restore"
@@ -104,7 +109,7 @@ class TestTrashListingAndRestore:
         _trash(storage)
         day_folder = next(settings.TRASH_DIR.iterdir())
 
-        with pytest.raises(Exception):
+        with pytest.raises(ValueError):
             FileManagementService().restore_from_trash(str(day_folder))
         assert day_folder.is_dir()
 
@@ -119,7 +124,7 @@ class TestPermanentDeleteEndpoint:
 
         assert response.status_code == 200
         assert not trashed.exists()
-        assert not trashed.with_suffix(trashed.suffix + ".meta").exists()
+        assert not _metadata_path(trashed).exists()
 
     def test_refuses_the_trash_root_and_day_folders(self, storage, admin_client):
         trashed = _trash(storage)
@@ -146,6 +151,117 @@ class TestPermanentDeleteEndpoint:
 
         assert response.status_code == 400
         assert victim.exists()
+
+
+def _trash_file(uploads: Path) -> Path:
+    source = uploads / "files" / "note.txt"
+    source.parent.mkdir(parents=True)
+    source.write_bytes(b"note")
+    return Path(FileManagementService().move_to_trash(str(source))["trash_path"])
+
+
+def _restore(client, trash_path: Path, restore_path: Optional[Path] = None):
+    body = {"trash_path": str(trash_path)}
+    if restore_path is not None:
+        body["restore_path"] = str(restore_path)
+    return client.post(RESTORE_URL, json=body)
+
+
+class TestRestoreEndpoint:
+    def test_restores_a_file_from_a_json_body(self, storage, admin_client):
+        trashed = _trash_file(storage)
+
+        response = _restore(admin_client, trashed)
+
+        assert response.status_code == 200
+        assert (storage / "files" / "note.txt").read_bytes() == b"note"
+        assert not trashed.exists()
+        assert not _metadata_path(trashed).exists()
+
+    def test_restores_a_trashed_directory(self, storage, admin_client):
+        trashed = _trash(storage)
+
+        response = _restore(admin_client, trashed)
+
+        assert response.status_code == 200
+        source = storage / "imaging" / "7" / "1.2.3"
+        assert (source / "1.2.3.4" / "a.dcm").read_bytes() == b"a" * 10
+
+    def test_restores_to_a_chosen_path(self, storage, admin_client):
+        trashed = _trash_file(storage)
+        target = storage / "elsewhere" / "note.txt"
+
+        response = _restore(admin_client, trashed, target)
+
+        assert response.status_code == 200
+        assert target.read_bytes() == b"note"
+
+    def test_missing_entry_is_404(self, storage, admin_client):
+        missing = settings.TRASH_DIR / "2026-01-01" / "gone.txt"
+
+        assert _restore(admin_client, missing).status_code == 404
+
+    def test_refuses_paths_outside_trash_and_day_folders(
+        self, storage, admin_client, tmp_path
+    ):
+        trashed = _trash(storage)
+        outside = tmp_path / "outside.txt"
+        outside.write_bytes(b"keep")
+
+        for path in (outside, settings.TRASH_DIR, trashed.parent):
+            assert _restore(admin_client, path).status_code == 400
+
+        assert trashed.is_dir()
+        assert outside.read_bytes() == b"keep"
+
+    def test_refuses_restore_paths_outside_storage_or_inside_trash(
+        self, storage, admin_client, tmp_path
+    ):
+        trashed = _trash_file(storage)
+        study = _trash(storage)
+
+        for target in (
+            tmp_path / "outside.txt",
+            settings.TRASH_DIR / "x.txt",
+            study / "x.txt",
+        ):
+            assert _restore(admin_client, trashed, target).status_code == 400
+
+        assert trashed.exists()
+
+    def test_original_path_inside_trash_falls_back_to_uploads(
+        self, storage, admin_client
+    ):
+        trashed = _trash_file(storage)
+        _write_metadata(trashed, settings.TRASH_DIR / "x.txt", "test")
+
+        response = _restore(admin_client, trashed)
+
+        assert response.status_code == 200
+        assert Path(response.json()["restored_path"]).parent == settings.UPLOAD_DIR
+
+    def test_failed_move_is_500_and_keeps_the_entry(
+        self, storage, admin_client, monkeypatch
+    ):
+        trashed = _trash_file(storage)
+
+        def _fail(*args, **kwargs):
+            raise FileNotFoundError("path too long")
+
+        monkeypatch.setattr("app.services.file_management_service.shutil.move", _fail)
+
+        assert _restore(admin_client, trashed).status_code == 500
+        assert trashed.exists()
+
+    def test_missing_trash_path_is_422(self, storage, admin_client):
+        assert admin_client.post(RESTORE_URL, json={}).status_code == 422
+
+    def test_non_admin_is_refused(self, storage, client, user_token_headers):
+        trashed = _trash_file(storage)
+        client.headers.update(user_token_headers)
+
+        assert _restore(client, trashed).status_code == 403
+        assert trashed.exists()
 
 
 class TestMoveDirectoryRollback:

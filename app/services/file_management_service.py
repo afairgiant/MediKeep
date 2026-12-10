@@ -12,6 +12,7 @@ from typing import Dict, List, Optional
 
 from app.core.config import settings
 from app.core.logging.config import get_logger
+from app.core.logging.constants import LogFields
 from app.core.utils.stored_files import resolve_storage_path
 
 logger = get_logger(__name__, "app")
@@ -31,6 +32,21 @@ def _read_metadata(trash_path: Path) -> Dict:
             return json.load(f)
     except (json.JSONDecodeError, OSError):
         return {}
+
+
+def _unused_restore_path(destination: Path, is_dir: bool) -> Path:
+    """``destination``, or a ``_restored_N`` variant of it that does not exist yet."""
+    if not destination.exists():
+        return destination
+    # Directory names (DICOM UIDs) contain dots that are not extensions
+    name_parts = [destination.name] if is_dir else destination.name.rsplit(".", 1)
+    suffix = f".{name_parts[1]}" if len(name_parts) == 2 else ""
+    counter = 1
+    while True:
+        candidate = destination.parent / f"{name_parts[0]}_restored_{counter}{suffix}"
+        if not candidate.exists():
+            return candidate
+        counter += 1
 
 
 def _write_metadata(trash_path: Path, source: Path, reason: Optional[str], **extra):
@@ -251,64 +267,62 @@ class FileManagementService:
 
         Returns:
             Dictionary with restore operation details
+
+        Raises:
+            ValueError: ``restore_path`` is outside storage or inside trash, or as
+                resolve_trash_entry.
+            FileNotFoundError: as resolve_trash_entry.
+            RuntimeError: the entry could not be moved out of trash.
         """
-        try:
-            trash_file = self.resolve_trash_entry(trash_path)
-            metadata_path = _metadata_path(trash_file)
-            original_path = _read_metadata(trash_file).get("original_path")
+        trash_file = self.resolve_trash_entry(trash_path)
+        original_path = _read_metadata(trash_file).get("original_path")
 
-            # Determine restore destination
-            if restore_path:
-                destination = resolve_storage_path(restore_path)
-                if destination is None:
-                    raise ValueError(
-                        f"Invalid restore path: {restore_path}. Files can only be restored to uploads directory."
-                    )
-            elif original_destination := resolve_storage_path(original_path):
-                destination = original_destination
-            else:
-                # Fallback to uploads directory
-                destination = self.uploads_dir / trash_file.name
-
-            # Ensure destination directory exists
-            destination.parent.mkdir(parents=True, exist_ok=True)
-
-            # Handle destination conflicts
-            if destination.exists():
-                # Directory names (DICOM UIDs) contain dots that are not extensions
-                name_parts = (
-                    [destination.name]
-                    if trash_file.is_dir()
-                    else destination.name.rsplit(".", 1)
+        if restore_path:
+            destination = self._restore_destination(restore_path)
+            if destination is None:
+                raise ValueError(
+                    f"Invalid restore path: {restore_path}. Files can only be restored "
+                    "to the uploads directory, outside trash."
                 )
-                suffix = f".{name_parts[1]}" if len(name_parts) == 2 else ""
-                counter = 1
-                while destination.exists():
-                    destination = (
-                        destination.parent
-                        / f"{name_parts[0]}_restored_{counter}{suffix}"
-                    )
-                    counter += 1
+        else:
+            destination = (
+                self._restore_destination(original_path)
+                or self.uploads_dir / trash_file.name
+            )
 
-            # Move file back from trash
+        try:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination = _unused_restore_path(destination, trash_file.is_dir())
             shutil.move(str(trash_file), str(destination))
+        except OSError as error:
+            # A failed move is a server fault, not a missing or invalid trash entry
+            raise RuntimeError(
+                f"Could not move the entry out of trash: {type(error).__name__} "
+                f"(errno {error.errno})"
+            ) from error
 
-            # Remove metadata file
-            if metadata_path.exists():
-                metadata_path.unlink()
+        _metadata_path(trash_file).unlink(missing_ok=True)
 
-            logger.info(f"File restored from trash: {trash_path} -> {destination}")
+        logger.info(
+            "Trash entry restored",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "trash_entry_restored",
+            },
+        )
 
-            return {
-                "status": "success",
-                "trash_path": str(trash_file),
-                "restored_path": str(destination),
-            }
+        return {
+            "status": "success",
+            "trash_path": str(trash_file),
+            "restored_path": str(destination),
+        }
 
-        except Exception as e:
-            error_msg = f"Failed to restore file from trash: {str(e)}"
-            logger.error(error_msg)
-            raise Exception(error_msg)
+    def _restore_destination(self, path: Optional[str]) -> Optional[Path]:
+        """``path`` resolved inside storage but outside trash, else None."""
+        destination = resolve_storage_path(path)
+        if destination is None or destination.is_relative_to(self.trash_dir.resolve()):
+            return None
+        return destination
 
     def cleanup_old_trash(self) -> Dict[str, int]:
         """
