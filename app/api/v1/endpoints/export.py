@@ -491,6 +491,9 @@ async def export_patient_data(
 
         zip_files = (attachments or []) + imaging_files
         if zip_files:
+            access = RemoteStorageAccess.for_user(db, current_user_id)
+            # Last DB read: free the connection for the long ZIP write and download
+            db.close()
             with _staged_export_zip() as (zip_path, zip_file):
                 zip_file.writestr(filename, content_bytes)
                 files_added, files_left_out = await _write_attachments_to_zip(
@@ -500,7 +503,7 @@ async def export_patient_data(
                     current_user_id,
                     language,
                     date_format_pref,
-                    RemoteStorageAccess.for_user(db, current_user_id),
+                    access,
                 )
 
             zip_filename = f"medical_records_{scope.value}_with_files_{timestamp}.zip"
@@ -876,6 +879,9 @@ async def create_bulk_export(
                     detail="No data could be exported for the selected scopes",
                 )
 
+            access = RemoteStorageAccess.for_user(db, current_user_id)
+            # Last DB read: free the connection for the long ZIP write and download
+            db.close()
             # Files go with the scopes that made it into the ZIP
             files_added, files_left_out = await _write_attachments_to_zip(
                 zip_file,
@@ -888,7 +894,7 @@ async def create_bulk_export(
                 current_user_id,
                 language,
                 date_format_pref,
-                RemoteStorageAccess.for_user(db, current_user_id),
+                access,
             )
 
         zip_filename = f"medical_records_bulk_{timestamp}.zip"

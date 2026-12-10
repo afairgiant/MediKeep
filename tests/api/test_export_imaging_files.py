@@ -6,6 +6,7 @@ from datetime import date
 
 from fastapi.testclient import TestClient
 
+from app.api.v1.endpoints import export as export_endpoints
 from app.core.config import settings
 from app.services.export_attachments import INDEX_NAME, LEFT_OUT_MANIFEST_NAME
 from app.services.imaging_storage import import_staging_root
@@ -183,6 +184,37 @@ class TestImagingFilesExport:
 
         assert response.status_code == 416
         assert not any(import_staging_root().iterdir())
+
+    def test_database_connection_is_released_before_the_zip_is_written(
+        self,
+        client: TestClient,
+        db_session,
+        user_with_patient,
+        authenticated_headers,
+        monkeypatch,
+    ):
+        _stored_study(db_session, user_with_patient["patient"].id)
+        write_zip = export_endpoints._write_attachments_to_zip
+        in_transaction = []
+
+        async def recording_write(*args, **kwargs):
+            in_transaction.append(db_session.in_transaction())
+            return await write_zip(*args, **kwargs)
+
+        monkeypatch.setattr(
+            export_endpoints, "_write_attachments_to_zip", recording_write
+        )
+
+        _zip(_export(client, authenticated_headers))
+        _zip(
+            client.post(
+                BULK_URL,
+                json={"scopes": ["imaging_studies"], "include_imaging_files": True},
+                headers=authenticated_headers,
+            )
+        )
+
+        assert in_transaction == [False, False]
 
     def test_summary_reports_file_count_size_and_limit(
         self, client: TestClient, db_session, user_with_patient, authenticated_headers
