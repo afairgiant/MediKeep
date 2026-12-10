@@ -1,5 +1,6 @@
 {
   "categories": {
+    "imaging_studies": "Imaging Studies",
     "blood_donations": "Blood Donations",
     "medications": "Medications",
     "conditions": "Medical Conditions",
@@ -20,6 +21,19 @@
     "medical_equipment": "Medical Equipment"
   },
   "fields": {
+    "modalities": "Modalities",
+    "studyDate": "Study Date",
+    "studyInstanceUid": "Study UID",
+    "linkedVisits": "Linked Visits",
+    "linkedProcedures": "Linked Procedures",
+    "linkedConditions": "Linked Conditions",
+    "modality": "Modality",
+    "institution": "Institution",
+    "referringPhysician": "Referring Physician",
+    "accessionNumber": "Accession Number",
+    "series": "Series",
+    "images": "Images",
+    "report": "Report",
     "donationDate": "Donation Date",
     "donationType": "Donation Type",
     "hemoglobin": "Hemoglobin",

@@ -1,5 +1,6 @@
 {
   "categories": {
+    "imaging_studies": "影像检查",
     "blood_donations": "献血记录",
     "medications": "药物",
     "lab_results": "检验结果",
@@ -20,6 +21,19 @@
     "medical_equipment": "医疗设备"
   },
   "fields": {
+    "modalities": "检查类型",
+    "studyDate": "检查日期",
+    "studyInstanceUid": "检查 UID",
+    "linkedVisits": "关联就诊",
+    "linkedProcedures": "关联医疗程序",
+    "linkedConditions": "关联疾病状况",
+    "modality": "检查类型",
+    "institution": "医疗机构",
+    "referringPhysician": "申请医生",
+    "accessionNumber": "检查号",
+    "series": "序列",
+    "images": "图像",
+    "report": "报告",
     "donationDate": "献血日期",
     "donationType": "献血类型",
     "hemoglobin": "血红蛋白",

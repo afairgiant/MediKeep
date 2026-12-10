@@ -1,5 +1,6 @@
 {
   "categories": {
+    "imaging_studies": "Diagnostica per immagini",
     "blood_donations": "Donazioni di sangue",
     "medications": "Farmaci",
     "conditions": "Condizioni",
@@ -20,6 +21,19 @@
     "medical_equipment": "Attrezzature mediche"
   },
   "fields": {
+    "modalities": "Modalità",
+    "studyDate": "Data dell'esame",
+    "studyInstanceUid": "UID dell'esame",
+    "linkedVisits": "Visite collegate",
+    "linkedProcedures": "Procedure collegate",
+    "linkedConditions": "Condizioni collegate",
+    "modality": "Modalità",
+    "institution": "Struttura",
+    "referringPhysician": "Medico richiedente",
+    "accessionNumber": "Numero di accesso",
+    "series": "Serie",
+    "images": "Immagini",
+    "report": "Referto",
     "donationDate": "Data della donazione",
     "donationType": "Tipo di donazione",
     "hemoglobin": "Emoglobina",

@@ -1,5 +1,6 @@
 {
   "categories": {
+    "imaging_studies": "Исследования визуализации",
     "blood_donations": "Донации крови",
     "medications": "Лекарства",
     "conditions": "Заболевания",
@@ -20,6 +21,19 @@
     "medical_equipment": "Медицинское оборудование"
   },
   "fields": {
+    "modalities": "Модальности",
+    "studyDate": "Дата исследования",
+    "studyInstanceUid": "UID исследования",
+    "linkedVisits": "Связанные визиты",
+    "linkedProcedures": "Связанные процедуры",
+    "linkedConditions": "Связанные заболевания",
+    "modality": "Модальность",
+    "institution": "Учреждение",
+    "referringPhysician": "Направивший врач",
+    "accessionNumber": "Номер направления",
+    "series": "Серии",
+    "images": "Изображения",
+    "report": "Заключение",
     "donationDate": "Дата донации",
     "donationType": "Тип донации",
     "hemoglobin": "Гемоглобин",

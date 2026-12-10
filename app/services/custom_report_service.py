@@ -42,6 +42,7 @@ from app.models.models import (
     Vitals,
 )
 from app.models.clinical import BloodDonation
+from app.models.imaging import ImagingStudy
 from app.models.procedures import MedicalEquipment
 from app.schemas.custom_reports import (
     CategorySummary,
@@ -107,6 +108,7 @@ class CustomReportService:
         "insurance": Insurance,
         "medical_equipment": MedicalEquipment,
         "blood_donations": BloodDonation,
+        "imaging_studies": ImagingStudy,
     }
 
     def __init__(self, db: Session):
@@ -250,6 +252,8 @@ class CustomReportService:
             query = self.db.query(model_class).filter(
                 model_class.patient_id == patient_id
             )
+            if category == "imaging_studies":
+                query = query.options(selectinload(ImagingStudy.practitioner))
 
         # Get limited records for display (capped for UI performance)
         limit = MAX_SUMMARY_RECORDS_PER_CATEGORY
@@ -350,6 +354,8 @@ class CustomReportService:
         """Get the appropriate title field for the category"""
         if category == "blood_donations":
             return self._translator.value(getattr(item, "donation_type", None)) or None
+        if category == "imaging_studies":
+            return item.display_name
 
         # Map categories to their specific name fields and fallback fields
         category_field_map = {
@@ -472,6 +478,7 @@ class CustomReportService:
         "insurance": "effective_date",
         "medical_equipment": "prescribed_date",
         "blood_donations": "donation_date",
+        "imaging_studies": "study_date",
     }
 
     # Categories without a patient_id column (shared across patients)
@@ -673,6 +680,14 @@ class CustomReportService:
                 hemoglobin = format_hemoglobin(get("hemoglobin"), self._hemoglobin_unit)
                 if hemoglobin:
                     parts.append(labeled("hemoglobin", hemoglobin))
+
+            elif category == "imaging_studies":
+                if get("modalities"):
+                    parts.append(labeled("modality", ", ".join(get("modalities"))))
+                if get("body_part"):
+                    parts.append(labeled("body_part", get("body_part")))
+                if get("institution_name"):
+                    parts.append(labeled("institution", get("institution_name")))
 
             else:
                 return f"{category.replace('_', ' ').title()} record"
@@ -1117,6 +1132,8 @@ class CustomReportService:
             query = query.options(selectinload(LabResult.test_components))
         elif category == "symptoms":
             query = query.options(selectinload(Symptom.occurrences))
+        elif category == "imaging_studies":
+            query = query.options(selectinload(ImagingStudy.practitioner))
 
         records = self._apply_report_filters(query.all(), category, date_range, tags)
 
@@ -1153,6 +1170,10 @@ class CustomReportService:
                     self._model_to_dict(occurrence)
                     for occurrence in record.occurrences
                 ]
+
+            elif category == "imaging_studies":
+                record_dict["display_name"] = record.display_name
+                record_dict["practitioner_name"] = record.practitioner_name
 
             # Enrich records with practitioner and condition names
             elif category in ("encounters", "treatments", "procedures"):
@@ -1256,9 +1277,7 @@ class CustomReportService:
                         .first()
                     )
                     if condition:
-                        entry = {
-                            "condition_name": self._format_condition_name(condition)
-                        }
+                        entry = {"condition_name": condition.display_name}
                         if rel.relevance_note:
                             entry["relevance_note"] = rel.relevance_note
                         associated_conditions.append(entry)
@@ -1408,16 +1427,6 @@ class CustomReportService:
         )
         return practitioner.name if practitioner else None
 
-    @staticmethod
-    def _format_condition_name(condition) -> str:
-        return (
-            condition.condition_name
-            or condition.diagnosis
-            or condition.code_description
-            or condition.icd10_code
-            or f"Condition #{condition.id}"
-        )
-
     def _resolve_condition_display(self, record) -> Optional[str]:
         """Look up a display name for a record with a condition_id foreign key."""
         condition_id = getattr(record, "condition_id", None)
@@ -1428,7 +1437,7 @@ class CustomReportService:
         )
         if not condition:
             return None
-        return self._format_condition_name(condition)
+        return condition.display_name
 
     def _resolve_linked_visits(self, condition) -> List[Dict[str, Any]]:
         """The visits linked to a condition of the same patient, newest first."""

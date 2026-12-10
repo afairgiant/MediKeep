@@ -1,5 +1,6 @@
 {
   "categories": {
+    "imaging_studies": "Bildgebung",
     "blood_donations": "Blutspenden",
     "medications": "Medikamente",
     "conditions": "Erkrankungen",
@@ -20,6 +21,19 @@
     "medical_equipment": "Medizinische Geräte"
   },
   "fields": {
+    "modalities": "Modalitäten",
+    "studyDate": "Untersuchungsdatum",
+    "studyInstanceUid": "Untersuchungs-UID",
+    "linkedVisits": "Verknüpfte Besuche",
+    "linkedProcedures": "Verknüpfte Eingriffe",
+    "linkedConditions": "Verknüpfte Erkrankungen",
+    "modality": "Modalität",
+    "institution": "Einrichtung",
+    "referringPhysician": "Überweisender Arzt",
+    "accessionNumber": "Auftragsnummer",
+    "series": "Serien",
+    "images": "Bilder",
+    "report": "Befund",
     "donationDate": "Spendedatum",
     "donationType": "Spendenart",
     "hemoglobin": "Hämoglobin",

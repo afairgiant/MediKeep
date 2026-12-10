@@ -301,6 +301,17 @@ class Condition(Base):
         "InjuryCondition", back_populates="condition", cascade="all, delete-orphan"
     )
 
+    @property
+    def display_name(self):
+        """Name to show, else diagnosis, code description, ICD-10 code or id."""
+        return (
+            self.condition_name
+            or self.diagnosis
+            or self.code_description
+            or self.icd10_code
+            or f"Condition #{self.id}"
+        )
+
     # Indexes for performance
     __table_args__ = (
         Index("idx_conditions_patient_id", "patient_id"),
