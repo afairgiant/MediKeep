@@ -1138,7 +1138,7 @@ class TestRemove:
         db_session.expire_all()
         assert (visit[1].updated_at, lab[1].updated_at) == before
 
-    def test_the_activity_entry_keeps_what_was_removed(
+    def test_the_activity_entry_names_the_records_but_not_what_the_link_carried(
         self, world, linker, linked, db_session
     ):
         _remove(world, linker, linked)
@@ -1147,9 +1147,12 @@ class TestRemove:
         assert entry.action == ActionType.UPDATED
         assert entry.description.startswith("Unlinked Visit: ")
         assert entry.event_metadata["tool"] == "remove_links"
-        kept = entry.event_metadata["removed_1"]
-        assert "lab_results: Lipid panel" in kept
-        assert kept.endswith("| note: First | attributes: purpose=ordered_during")
+        assert "lab_results: Lipid panel" in entry.event_metadata["between"]
+        # The note and attributes can hold personal details: nowhere in the entry
+        assert not [key for key in entry.event_metadata if key.startswith("removed_")]
+        everything = f"{entry.description} {entry.event_metadata}"
+        assert "First" not in everything
+        assert "ordered_during" not in everything
 
     def test_a_link_changed_since_it_was_read_stays(
         self, world, linker, linked, db_session
@@ -1195,10 +1198,9 @@ class TestRemove:
         assert result.get("isError") is not True, result
         assert _rows(db_session, LabResultCondition) == []
         entry = _agent_entries(db_session)[-1]
-        assert [
-            entry.event_metadata[key].split("| note: ")[1].split(" |")[0]
-            for key in ("removed_1", "removed_2")
-        ] == ["first", "second"]
+        everything = f"{entry.description} {entry.event_metadata}"
+        assert "first" not in everything
+        assert "second" not in everything
 
     def test_a_removal_needs_write_access_to_both_kinds(
         self, world, linker, linked, visit, lab, db_session

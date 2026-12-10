@@ -36,12 +36,10 @@ from app.mcp.link_pairs import (
     LINKS,
     MAX_NOTE_LENGTH,
     LinkTable,
-    attributes_of,
     can_link,
     partners,
     tables_of,
     record_name,
-    referenced_names,
     shown_attributes,
     stamp,
     table_for,
@@ -540,15 +538,6 @@ def _shown(
     }
 
 
-def _kept_attributes(db: Session, table: LinkTable, row: Any) -> str:
-    """What a removed link carried, for the user's activity log: references by name,
-    whether or not the token could read them."""
-    values = attributes_of(table, row)
-    for ref in table.refs:
-        values[ref.key] = referenced_names(db, ref, [row]).get(getattr(row, ref.column))
-    return ", ".join(f"{name}={value}" for name, value in values.items() if value)
-
-
 def _between(link: _Link) -> str:
     """Both records by kind and name, for the activity entry."""
     return " / ".join(
@@ -697,27 +686,16 @@ def remove_links(
     )
     _lock_rows(db, links)
     removed = []
-    kept: dict[str, str] = {}
     for link in links:
-        table = link.table
-        assert table is not None
-        rows = _linked_rows(link)
         removed.append(
             {"from": _ref(principal, link.first), "to": _ref(principal, link.second)}
         )
-        for row in rows:
-            # A deliberate exception to "names only" in an activity entry: the note
-            # and attributes of a removed link are kept here, because nothing else
-            # holds them, so the link can be made again. One entry of the details for
-            # each row, as each is kept as text of its own
-            attributes = _kept_attributes(db, table, row)
-            kept[f"removed_{len(kept) + 1}"] = (
-                f"{_between(link)} | note: {row.relevance_note or '-'} | "
-                f"attributes: {attributes or '-'}"
-            )
+        # The note and attributes can hold personal details, so the activity entry
+        # names the two records and nothing of what the link carried
+        for row in _linked_rows(link):
             db.delete(row)
     db.flush()
-    return _result(links, {"removed": removed}, "unlinked", kept)
+    return _result(links, {"removed": removed}, "unlinked", {})
 
 
 # ---------------------------------------------------------------------------
@@ -946,7 +924,7 @@ def remove_definition() -> mcp_types.Tool:
             f"both kinds. 1 to {MAX_BATCH} links per call, all for one patient, saved "
             "together or not at all. Send each link's updated_at exactly as read: if "
             "the link changed since, nothing is written. The note and attributes of "
-            "a removed link are kept in the activity log."
+            "a removed link are not kept."
         ),
         input_schema=_list_schema(item, "The links to remove."),
         annotations=UPDATE_ANNOTATIONS,
