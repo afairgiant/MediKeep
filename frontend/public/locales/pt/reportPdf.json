@@ -21,6 +21,12 @@
     "medical_equipment": "Equipamento Médico"
   },
   "fields": {
+    "modalities": "Modalidades",
+    "studyDate": "Data do exame",
+    "studyInstanceUid": "UID do exame",
+    "linkedVisits": "Consultas Vinculadas",
+    "linkedProcedures": "Procedimentos Vinculados",
+    "linkedConditions": "Condições Vinculadas",
     "modality": "Modalidade",
     "institution": "Instituição",
     "referringPhysician": "Médico solicitante",

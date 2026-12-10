@@ -15,30 +15,11 @@ from app.services.custom_report_pdf_generator import (
     escape_report_data,
 )
 from tests.utils.report_story import story_texts
+from tests.utils.imaging import create_imaging_study
 from tests.utils.user import create_test_user_with_patient
 
 SUMMARY_URL = "/api/v1/custom-reports/data-summary"
 GENERATE_URL = "/api/v1/custom-reports/generate"
-
-
-def _study(db: Session, patient_id: int, uid: str = "1.2.3", **overrides):
-    fields = {
-        "patient_id": patient_id,
-        "study_instance_uid": uid,
-        "study_date": date(2026, 5, 1),
-        "modalities": ["CT", "SR"],
-        "study_description": "CT CHEST",
-        "body_part": "CHEST",
-        "institution_name": "City Hospital",
-        "series_count": 2,
-        "instance_count": 40,
-        "total_size": 0,
-    }
-    fields.update(overrides)
-    study = ImagingStudy(**fields)
-    db.add(study)
-    db.commit()
-    return study
 
 
 def _summary(client, headers, **params):
@@ -63,7 +44,9 @@ class TestImagingRecordPicker:
     def test_listed_by_display_name_with_details(
         self, client: TestClient, db_session, user_with_patient, authenticated_headers
     ):
-        _study(db_session, user_with_patient["patient"].id, title="Chest scan")
+        create_imaging_study(
+            db_session, user_with_patient["patient"].id, title="Chest scan"
+        )
 
         category = _summary(client, authenticated_headers)
 
@@ -83,7 +66,7 @@ class TestImagingRecordPicker:
         authenticated_headers,
         test_practitioner,
     ):
-        _study(
+        create_imaging_study(
             db_session,
             user_with_patient["patient"].id,
             practitioner_id=test_practitioner.id,
@@ -103,7 +86,9 @@ class TestImagingRecordPicker:
     ):
         patient_id = user_with_patient["patient"].id
         for uid in ("1.1", "1.2", "1.3"):
-            _study(db_session, patient_id, uid, practitioner_id=test_practitioner.id)
+            create_imaging_study(
+                db_session, patient_id, uid, practitioner_id=test_practitioner.id
+            )
         db_session.expunge_all()
         statements = []
 
@@ -123,7 +108,7 @@ class TestImagingRecordPicker:
     def test_untitled_study_uses_its_description(
         self, client: TestClient, db_session, user_with_patient, authenticated_headers
     ):
-        _study(db_session, user_with_patient["patient"].id)
+        create_imaging_study(db_session, user_with_patient["patient"].id)
 
         record = _summary(client, authenticated_headers)["records"][0]
 
@@ -133,8 +118,12 @@ class TestImagingRecordPicker:
         self, client: TestClient, db_session, user_with_patient, authenticated_headers
     ):
         patient_id = user_with_patient["patient"].id
-        _study(db_session, patient_id, "1.1", study_date=date(2026, 1, 10))
-        kept = _study(db_session, patient_id, "1.2", study_date=date(2026, 6, 10))
+        create_imaging_study(
+            db_session, patient_id, "1.1", study_date=date(2026, 1, 10)
+        )
+        kept = create_imaging_study(
+            db_session, patient_id, "1.2", study_date=date(2026, 6, 10)
+        )
 
         category = _summary(
             client,
@@ -149,8 +138,8 @@ class TestImagingRecordPicker:
         self, client: TestClient, db_session, user_with_patient, authenticated_headers
     ):
         patient_id = user_with_patient["patient"].id
-        tagged = _study(db_session, patient_id, "1.1", tags=["knee"])
-        _study(db_session, patient_id, "1.2")
+        tagged = create_imaging_study(db_session, patient_id, "1.1", tags=["knee"])
+        create_imaging_study(db_session, patient_id, "1.2")
 
         category = _summary(client, authenticated_headers, tags="knee")
 
@@ -166,7 +155,7 @@ class TestImagingReportGeneration:
         authenticated_headers,
         test_practitioner,
     ):
-        study = _study(
+        study = create_imaging_study(
             db_session,
             user_with_patient["patient"].id,
             practitioner_id=test_practitioner.id,
@@ -182,7 +171,7 @@ class TestImagingReportGeneration:
         self, client: TestClient, db_session, user_with_patient, authenticated_headers
     ):
         stranger = create_test_user_with_patient(db_session)["patient"]
-        foreign = _study(db_session, stranger.id)
+        foreign = create_imaging_study(db_session, stranger.id)
 
         response = _generate(client, authenticated_headers, [foreign.id])
 

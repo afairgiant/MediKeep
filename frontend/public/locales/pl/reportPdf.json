@@ -21,6 +21,12 @@
     "medical_equipment": "Sprzęt medyczny"
   },
   "fields": {
+    "modalities": "Modalności",
+    "studyDate": "Data badania",
+    "studyInstanceUid": "UID badania",
+    "linkedVisits": "Powiązane Wizyty",
+    "linkedProcedures": "Powiązane Procedury",
+    "linkedConditions": "Powiązane Schorzenia",
     "modality": "Modalność",
     "institution": "Placówka",
     "referringPhysician": "Lekarz kierujący",

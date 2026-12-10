@@ -21,6 +21,12 @@
     "medical_equipment": "Medical Equipment"
   },
   "fields": {
+    "modalities": "Modalities",
+    "studyDate": "Study Date",
+    "studyInstanceUid": "Study UID",
+    "linkedVisits": "Linked Visits",
+    "linkedProcedures": "Linked Procedures",
+    "linkedConditions": "Linked Conditions",
     "modality": "Modality",
     "institution": "Institution",
     "referringPhysician": "Referring Physician",

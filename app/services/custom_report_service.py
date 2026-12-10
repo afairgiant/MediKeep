@@ -1272,9 +1272,7 @@ class CustomReportService:
                         .first()
                     )
                     if condition:
-                        entry = {
-                            "condition_name": self._format_condition_name(condition)
-                        }
+                        entry = {"condition_name": condition.display_name}
                         if rel.relevance_note:
                             entry["relevance_note"] = rel.relevance_note
                         associated_conditions.append(entry)
@@ -1420,16 +1418,6 @@ class CustomReportService:
         )
         return practitioner.name if practitioner else None
 
-    @staticmethod
-    def _format_condition_name(condition) -> str:
-        return (
-            condition.condition_name
-            or condition.diagnosis
-            or condition.code_description
-            or condition.icd10_code
-            or f"Condition #{condition.id}"
-        )
-
     def _resolve_condition_display(self, record) -> Optional[str]:
         """Look up a display name for a record with a condition_id foreign key."""
         condition_id = getattr(record, "condition_id", None)
@@ -1440,7 +1428,7 @@ class CustomReportService:
         )
         if not condition:
             return None
-        return self._format_condition_name(condition)
+        return condition.display_name
 
     @staticmethod
     def _build_reference_range(component) -> Optional[str]:

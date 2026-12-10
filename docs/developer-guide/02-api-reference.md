@@ -5951,6 +5951,7 @@ Base path: `/api/v1/export`
   - `format` (string, optional): `csv` or `pdf` (default: csv)
 - **Success Response**: File download
 - **Encounters**: each exported visit carries `upcoming` (boolean, true when dated after today in the server timezone). CSV shows it as a Yes/No column; the PDF shows it only on upcoming visits. `time` is the visit start as `HH:MM`, or empty for an all-day visit.
+- **Imaging studies** (`imaging_studies` scope): one entry per study with `name` (the user's title, else the DICOM description, else the modalities), `description`, `study_date`, `modalities`, `body_part`, `institution`, `referring_physician`, `accession_number`, `practitioner`, `series`, `images`, `report`, `notes`, `tags`, `study_instance_uid`, and the names of linked records in `linked_visits` (reason and date), `linked_procedures` and `linked_conditions`. The DICOM files are not included. The date range filters on `study_date`; studies come out newest first, with undated studies last. CSV and PDF join lists with `; `.
 
 ---
 

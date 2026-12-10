@@ -21,6 +21,12 @@
     "medical_equipment": "Medische apparatuur"
   },
   "fields": {
+    "modalities": "Modaliteiten",
+    "studyDate": "Onderzoeksdatum",
+    "studyInstanceUid": "Onderzoeks-UID",
+    "linkedVisits": "Gekoppelde consulten",
+    "linkedProcedures": "Gekoppelde ingrepen",
+    "linkedConditions": "Gekoppelde aandoeningen",
     "modality": "Modaliteit",
     "institution": "Instelling",
     "referringPhysician": "Verwijzend arts",

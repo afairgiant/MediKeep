@@ -21,6 +21,12 @@
     "medical_equipment": "Медицинское оборудование"
   },
   "fields": {
+    "modalities": "Модальности",
+    "studyDate": "Дата исследования",
+    "studyInstanceUid": "UID исследования",
+    "linkedVisits": "Связанные визиты",
+    "linkedProcedures": "Связанные процедуры",
+    "linkedConditions": "Связанные заболевания",
     "modality": "Модальность",
     "institution": "Учреждение",
     "referringPhysician": "Направивший врач",
