@@ -1714,11 +1714,6 @@
           "label": "Powód wizyty",
           "placeholder": "np. Badania kontrolne, Wizyta kontrolna, Przegląd objawów"
         },
-        "relatedCondition": {
-          "description": "Powiąż tę wizytę z konkretnym schorzeniem, jeśli dotyczy",
-          "label": "Powiązane schorzenie (opcjonalnie)",
-          "placeholder": "Wybierz schorzenie związane z tą wizytą"
-        },
         "treatmentPlan": {
           "description": "Zalecenia leczenia i przepisane interwencje",
           "placeholder": "Zalecane leczenie lub kolejne kroki..."
@@ -1759,9 +1754,6 @@
         "routineVisit": "Wizyta rutynowa",
         "specialistReferral": "Skierowanie do specjalisty"
       }
-    },
-    "relatedCondition": {
-      "label": "Powiązane schorzenie (opcjonalnie)"
     },
     "reminders": {
       "allDayNote": "Brak godziny rozpoczęcia, więc to wizyta całodniowa: przypomnienia są wysyłane o {{time}}. Dodaj godzinę rozpoczęcia na karcie Informacje o wizycie, aby używać przypomnień w godzinach lub minutach.",

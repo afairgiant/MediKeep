@@ -1707,11 +1707,6 @@
           "label": "就诊原因",
           "placeholder": "如：年度体检、随访、症状复查"
         },
-        "relatedCondition": {
-          "description": "如适用，将此次就诊关联到特定疾病",
-          "label": "相关疾病（可选）",
-          "placeholder": "选择此次就诊相关的疾病"
-        },
         "treatmentPlan": {
           "description": "治疗建议和处方干预",
           "placeholder": "推荐治疗或下一步措施..."
@@ -1752,9 +1747,6 @@
         "routineVisit": "常规就诊",
         "specialistReferral": "专科转诊"
       }
-    },
-    "relatedCondition": {
-      "label": "相关疾病（可选）"
     },
     "reminders": {
       "allDayNote": "未设置开始时间，因此这是全天就诊：提醒将在 {{time}} 发送。在“就诊信息”标签页添加开始时间即可使用以小时或分钟计的提醒。",

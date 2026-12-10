@@ -22,6 +22,7 @@ from app.models.models import (
     ConditionMedication,
     EmergencyContact,
     Encounter,
+    EncounterCondition,
     FamilyCondition,
     FamilyMember,
     Immunization,
@@ -1159,7 +1160,11 @@ class CustomReportService:
                 if practitioner_name:
                     record_dict["practitioner_name"] = practitioner_name
 
-                condition_display = self._resolve_condition_display(record)
+                condition_display = (
+                    self._resolve_linked_condition_display(record)
+                    if category == "encounters"
+                    else self._resolve_condition_display(record)
+                )
                 if condition_display:
                     record_dict["condition_name"] = condition_display
 
@@ -1420,6 +1425,19 @@ class CustomReportService:
         if not condition:
             return None
         return self._format_condition_name(condition)
+
+    def _resolve_linked_condition_display(self, visit) -> Optional[str]:
+        """The names of the conditions linked to a visit, oldest link first."""
+        conditions = (
+            self.db.query(Condition)
+            .join(EncounterCondition, EncounterCondition.condition_id == Condition.id)
+            .filter(EncounterCondition.encounter_id == visit.id)
+            .order_by(EncounterCondition.id)
+            .all()
+        )
+        if not conditions:
+            return None
+        return ", ".join(self._format_condition_name(c) for c in conditions)
 
     @staticmethod
     def _build_reference_range(component) -> Optional[str]:

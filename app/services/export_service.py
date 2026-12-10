@@ -26,6 +26,7 @@ from app.models.models import (
     Condition,
     EmergencyContact,
     Encounter,
+    EncounterCondition,
     FamilyMember,
     Immunization,
     Injury,
@@ -870,7 +871,11 @@ class ExportService:
         query = (
             self.db.query(Encounter)
             .options(joinedload(Encounter.practitioner))
-            .options(joinedload(Encounter.condition))
+            .options(
+                selectinload(Encounter.condition_relationships).joinedload(
+                    EncounterCondition.condition
+                )
+            )
             .filter(Encounter.patient_id == patient.id)
         )
         query = self._apply_date_filter(query, Encounter, start_date, end_date)
@@ -899,9 +904,19 @@ class ExportService:
                 "practitioner": (
                     encounter.practitioner.name if encounter.practitioner else None
                 ),
-                "condition": (
-                    encounter.condition.condition_name if encounter.condition else None
-                ),
+                "associated_conditions": [
+                    {
+                        "condition_id": rel.condition_id,
+                        "condition_name": (
+                            rel.condition.condition_name or rel.condition.diagnosis
+                        ),
+                        "relevance_note": rel.relevance_note,
+                    }
+                    for rel in sorted(
+                        encounter.condition_relationships, key=lambda rel: rel.id
+                    )
+                    if rel.condition is not None
+                ],
                 "notes": encounter.notes,
                 "tags": encounter.tags,
                 "upcoming": is_future_date(encounter.date, today),
@@ -2452,7 +2467,7 @@ class ExportService:
                     "location",
                     "priority",
                     "practitioner",
-                    "condition",
+                    "associated_conditions",
                     "notes",
                     "tags",
                 ]

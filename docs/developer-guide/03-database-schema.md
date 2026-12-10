@@ -816,7 +816,6 @@ JUNCTION TABLES (Many-to-Many)
 | id | Integer | PRIMARY KEY | Unique encounter ID |
 | patient_id | Integer | FK(patients.id) | Associated patient |
 | practitioner_id | Integer | FK(practitioners.id) | Attending practitioner |
-| condition_id | Integer | FK(conditions.id) | Related condition |
 | reason | String | NOT NULL | Reason for encounter |
 | date | Date | NOT NULL | Encounter date |
 | notes | String | | Additional notes |
@@ -844,7 +843,7 @@ JUNCTION TABLES (Many-to-Many)
 **Relationships**:
 - `patient`: Many-to-one with Patient
 - `practitioner`: Many-to-one with Practitioner
-- `condition`: Many-to-one with Condition
+- `condition_relationships`: One-to-many with EncounterCondition; a visit's conditions are its `encounter_conditions` links (there is no `condition_id` column)
 
 **Indexes**:
 - `idx_encounters_patient_id` on patient_id

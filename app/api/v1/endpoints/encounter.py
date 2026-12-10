@@ -142,7 +142,7 @@ def read_encounter(
         encounter_obj = encounter.get_with_relations(
             db=db,
             record_id=encounter_id,
-            relations=["patient", "practitioner", "condition"],
+            relations=["patient", "practitioner"],
         )
         handle_not_found(encounter_obj, "Encounter", request)
         verify_patient_ownership(

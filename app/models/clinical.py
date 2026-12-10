@@ -125,7 +125,6 @@ class Encounter(Base):
     id = Column(Integer, primary_key=True)
     patient_id = Column(Integer, ForeignKey("patients.id"))
     practitioner_id = Column(Integer, ForeignKey("practitioners.id"))
-    condition_id = Column(Integer, ForeignKey("conditions.id"), nullable=True)
 
     # Basic encounter information
     reason = Column(String, nullable=False)  # Reason for the encounter
@@ -178,7 +177,6 @@ class Encounter(Base):
     # Table Relationships
     patient = orm_relationship("Patient", back_populates="encounters")
     practitioner = orm_relationship("Practitioner", back_populates="encounters")
-    condition = orm_relationship("Condition")
 
     # Many-to-Many relationship with treatments through junction table
     treatment_relationships = orm_relationship(

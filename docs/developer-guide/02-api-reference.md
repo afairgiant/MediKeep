@@ -81,7 +81,7 @@
 
 ### References Between Records
 
-A field that names another record (`condition_id` on visits, treatments and procedures,
+A field that names another record (`condition_id` on treatments and procedures,
 `medication_id` on allergies, and the record named in a symptom link) must name a record of the
 same patient. Anything else, including an id that does not exist, returns `404`. On the symptom
 link routes the symptom is the one in the path; `symptom_id` in the body is ignored.
@@ -2712,6 +2712,7 @@ Base path: `/api/v1/encounters`
 ```
 
 - **Dates**: `date` may be in the future, so upcoming visits can be entered ahead of time; there is no upper limit. Create and update both accept future dates.
+- **Conditions**: a visit has no `condition_id`; link conditions with `/encounters/{encounter_id}/conditions`. A create or update that sends a `condition_id` other than `null` returns 422, and a `null` one is ignored. Responses carry no `condition_id`.
 - **Start time**: `visit_time` is an optional facility-local `"HH:MM"` (seconds are dropped; `""` or `null` means an all-day visit). Responses return `"HH:MM:SS"`.
 - **Reminder fields**: `reminder_enabled` (default `false`), `reminder_offsets` (minutes before the visit start; 0 to 43200, at most 10, no duplicates, sorted on save) and `reminder_include_details` (default `false`; adds practitioner and location to the notification, which otherwise carries only the reason, date and time). Whole-day offsets (multiples of 1440, including 0 for the day of the visit) fire at 09:00 facility time on that day, or at the start time when a visit starts before 09:00; other offsets count back from the start time. An all-day visit accepts only whole-day offsets. On update the check uses the saved values for whichever of `visit_time` and `reminder_offsets` the request leaves out, and returns 422 on a mismatch. Delivery uses the patient owner's enabled channels for the `visit_reminder_due` event.
 
