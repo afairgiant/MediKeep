@@ -5,15 +5,20 @@ This module provides endpoints for exporting patient medical data in various for
 Supports JSON, CSV, and PDF exports with different data scopes.
 """
 
-import io
+import asyncio
 import json
+import shutil
 import zipfile
 from datetime import date, datetime
 from enum import Enum
+from contextlib import contextmanager
 from functools import partial
-from typing import Callable, List, Optional, Tuple
+from pathlib import Path
+from typing import Callable, Iterator, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
@@ -30,7 +35,8 @@ from app.services.export_attachments import (
     build_attachments_index,
     build_left_out_manifest,
 )
-from app.services.export_service import ExportService
+from app.services.export_imaging_files import ImagingExportTooLarge
+from app.services.export_service import ExportService, format_file_size
 from app.services.generic_entity_file_service import (
     RemoteStorageAccess,
     effective_papra_organization,
@@ -40,6 +46,7 @@ from app.services.paperless_auth_methods import (
     has_usable_credentials,
 )
 from app.services.paperless_client import create_paperless_client
+from app.services.imaging_storage import create_import_staging_dir
 from app.services.papra_client import create_papra_client
 
 logger = get_logger(__name__, "app")
@@ -174,7 +181,8 @@ async def _write_attachments_to_zip(
     """Add attachments to a ZIP, with an index of what was added and a list of what
     could not be. Returns how many files were added and how many were left out.
 
-    Files ``access`` says are stored elsewhere are left out.
+    Files ``access`` says are stored elsewhere are left out. A local entry's optional
+    ``compress_type`` overrides the ZIP's compression.
     """
     included: List[dict] = []
     left_out: List[LeftOutFile] = []
@@ -185,7 +193,12 @@ async def _write_attachments_to_zip(
             if backend == "local":
                 if not attachment["file_path"]:
                     raise _FileLeftOut("not_found")
-                zip_file.write(attachment["file_path"], attachment["zip_path"])
+                await asyncio.to_thread(
+                    zip_file.write,
+                    attachment["file_path"],
+                    attachment["zip_path"],
+                    attachment.get("compress_type"),
+                )
             else:
                 if access.stored_elsewhere(
                     backend,
@@ -231,6 +244,63 @@ async def _write_attachments_to_zip(
     return len(included), len(left_out)
 
 
+def _discard_export_zip(zip_path: Path) -> None:
+    shutil.rmtree(zip_path.parent, ignore_errors=True)
+
+
+@contextmanager
+def _staged_export_zip() -> Iterator[Tuple[Path, zipfile.ZipFile]]:
+    """(path, open ZipFile) for a new export ZIP in its own staging directory.
+
+    The directory is removed if the block raises; otherwise send the path with
+    _ExportZipResponse, which removes it. Startup empties any that are left.
+    """
+    zip_path = create_import_staging_dir() / "export.zip"
+    try:
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zip_file:
+            yield zip_path, zip_file
+    except BaseException:
+        _discard_export_zip(zip_path)
+        raise
+
+
+class _ExportZipResponse(FileResponse):
+    """A ZIP download whose staging directory is removed however the response ends."""
+
+    def __init__(self, zip_path: Path, filename: str):
+        super().__init__(zip_path, media_type="application/zip", filename=filename)
+
+    async def __call__(self, scope, receive, send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            await asyncio.to_thread(_discard_export_zip, Path(self.path))
+
+
+async def _imaging_files_or_413(
+    export_service: ExportService,
+    user_id: int,
+    scopes: List[str],
+    start_date: Optional[date],
+    end_date: Optional[date],
+) -> List[dict]:
+    try:
+        # Stats every stored file, so keep it off the event loop
+        return await run_in_threadpool(
+            export_service.get_imaging_files, user_id, scopes, start_date, end_date
+        )
+    except ImagingExportTooLarge as too_large:
+        raise HTTPException(
+            status_code=413,
+            detail=(
+                f"The imaging files come to {format_file_size(too_large.total_bytes)}, "
+                f"over the {format_file_size(too_large.max_bytes)} export limit. "
+                "A date range that covers fewer studies may fit; if a single "
+                "study is over the limit on its own, leave the imaging files out."
+            ),
+        )
+
+
 class ExportFormat(str, Enum):
     JSON = "json"
     CSV = "csv"
@@ -266,6 +336,7 @@ class BulkExportRequest(BaseModel):
     start_date: Optional[date] = None
     end_date: Optional[date] = None
     include_patient_info: bool = True
+    include_imaging_files: bool = False
     unit_system: str = "imperial"
 
     @field_validator("unit_system")
@@ -291,6 +362,9 @@ async def export_patient_data(
     include_files: bool = Query(
         False, description="Include files attached to the exported records (ZIP)"
     ),
+    include_imaging_files: bool = Query(
+        False, description="Include the DICOM files of exported imaging studies (ZIP)"
+    ),
     include_patient_info: bool = Query(
         True, description="Include patient information in export (all formats)"
     ),
@@ -311,6 +385,8 @@ async def export_patient_data(
     - **end_date**: Filter records up to this date
     - **include_files**: Whether to include the files attached to the exported records
       (any format; the download is then a ZIP with the export and the files)
+    - **include_imaging_files**: Whether to include the DICOM files of the exported
+      imaging studies (ZIP); 413 when they are over IMAGING_EXPORT_MAX_SIZE
     - **include_patient_info**: Whether to include patient information in export
     - **unit_system**: Unit system for measurements (imperial or metric)"""
 
@@ -339,6 +415,13 @@ async def export_patient_data(
             )
             if include_files
             else None
+        )
+        imaging_files = (
+            await _imaging_files_or_413(
+                export_service, current_user_id, [scope.value], start_date, end_date
+            )
+            if include_imaging_files
+            else []
         )
 
         # Generate the export
@@ -406,13 +489,13 @@ async def export_patient_data(
         if not content_bytes:
             raise HTTPException(status_code=500, detail="Generated content is empty")
 
-        if attachments:
-            zip_buffer = io.BytesIO()
-            with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+        zip_files = (attachments or []) + imaging_files
+        if zip_files:
+            with _staged_export_zip() as (zip_path, zip_file):
                 zip_file.writestr(filename, content_bytes)
                 files_added, files_left_out = await _write_attachments_to_zip(
                     zip_file,
-                    attachments,
+                    zip_files,
                     user_prefs,
                     current_user_id,
                     language,
@@ -421,7 +504,6 @@ async def export_patient_data(
                 )
 
             zip_filename = f"medical_records_{scope.value}_with_files_{timestamp}.zip"
-            zip_content = zip_buffer.getvalue()
             log_endpoint_access(
                 logger,
                 request,
@@ -429,18 +511,11 @@ async def export_patient_data(
                 "export_zip_generated",
                 message=f"Generated ZIP export with {files_added} files",
                 export_filename=zip_filename,
-                size_bytes=len(zip_content),
+                size_bytes=zip_path.stat().st_size,
                 files_included=files_added,
                 files_left_out=files_left_out,
             )
-            return Response(
-                content=zip_content,
-                media_type="application/zip",
-                headers={
-                    "Content-Disposition": f'attachment; filename="{zip_filename}"',
-                    "Content-Length": str(len(zip_content)),
-                },
-            )
+            return _ExportZipResponse(zip_path, filename=zip_filename)
 
         return Response(
             content=content_bytes,
@@ -691,12 +766,21 @@ async def create_bulk_export(
         attachments = export_service.get_attachments(
             current_user_id, request.scopes, request.start_date, request.end_date
         )
+        imaging_files = (
+            await _imaging_files_or_413(
+                export_service,
+                current_user_id,
+                request.scopes,
+                request.start_date,
+                request.end_date,
+            )
+            if request.include_imaging_files
+            else []
+        )
 
-        zip_buffer = io.BytesIO()
         failed_scopes = []
         exported_scopes = set()
-
-        with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+        with _staged_export_zip() as (zip_path, zip_file):
             exported_count = 0
 
             for scope in request.scopes:
@@ -779,46 +863,35 @@ async def create_bulk_export(
                     failed_scopes.append((scope, "an unexpected error occurred"))
                     continue
 
-            files_added = files_left_out = 0
-            if exported_count:
-                # Files go with the scopes that made it into the ZIP
-                files_added, files_left_out = await _write_attachments_to_zip(
-                    zip_file,
-                    [
-                        a
-                        for a in attachments
-                        if "all" in exported_scopes or a["scope"] in exported_scopes
-                    ],
-                    user_prefs,
-                    current_user_id,
-                    language,
-                    date_format_pref,
-                    RemoteStorageAccess.for_user(db, current_user_id),
-                )
-
-        if exported_count == 0:
-            # Include the actual failure reasons in the error message
-            if failed_scopes:
-                first_error = failed_scopes[0][1]
+            if exported_count == 0:
+                # Include the actual failure reasons in the error message
+                if failed_scopes:
+                    first_error = failed_scopes[0][1]
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Export failed: {first_error}",
+                    )
                 raise HTTPException(
                     status_code=400,
-                    detail=f"Export failed: {first_error}",
+                    detail="No data could be exported for the selected scopes",
                 )
-            raise HTTPException(
-                status_code=400,
-                detail="No data could be exported for the selected scopes",
+
+            # Files go with the scopes that made it into the ZIP
+            files_added, files_left_out = await _write_attachments_to_zip(
+                zip_file,
+                [
+                    a
+                    for a in attachments + imaging_files
+                    if "all" in exported_scopes or a["scope"] in exported_scopes
+                ],
+                user_prefs,
+                current_user_id,
+                language,
+                date_format_pref,
+                RemoteStorageAccess.for_user(db, current_user_id),
             )
 
-        zip_buffer.seek(0)
         zip_filename = f"medical_records_bulk_{timestamp}.zip"
-        zip_content = zip_buffer.getvalue()
-
-        if not zip_content:
-            raise HTTPException(
-                status_code=500,
-                detail="ZIP file generation produced empty content",
-            )
-
         log_endpoint_access(
             logger,
             http_request,
@@ -829,17 +902,9 @@ async def create_bulk_export(
             files_included=files_added,
             files_left_out=files_left_out,
             export_filename=zip_filename,
-            size_bytes=len(zip_content),
+            size_bytes=zip_path.stat().st_size,
         )
-
-        return Response(
-            content=zip_content,
-            media_type="application/zip",
-            headers={
-                "Content-Disposition": f'attachment; filename="{zip_filename}"',
-                "Content-Length": str(len(zip_content)),
-            },
-        )
+        return _ExportZipResponse(zip_path, filename=zip_filename)
 
     except HTTPException:
         # Re-raise HTTP exceptions as-is (don't wrap them)

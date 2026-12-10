@@ -337,6 +337,9 @@ class Settings:  # App Info
     IMAGING_MAX_UPLOAD_SIZE: int = int(
         os.getenv("IMAGING_MAX_UPLOAD_SIZE", str(2 * 1024 * 1024 * 1024))
     )  # bytes
+    IMAGING_EXPORT_MAX_SIZE: int = int(
+        os.getenv("IMAGING_EXPORT_MAX_SIZE", str(2 * 1024 * 1024 * 1024))
+    )  # bytes
 
     # Backup Configuration
     # Note: Backups not supported in Windows EXE mode (SQLite-only, no PostgreSQL backups)

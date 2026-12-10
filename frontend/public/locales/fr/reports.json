@@ -170,6 +170,13 @@
         "placeholder": "Sélectionnez le format"
       },
       "includeFiles": "Inclure les pièces jointes (crée un fichier ZIP)",
+      "includeImagingFiles": {
+        "description": "{{count}} examens d'imagerie, {{size}} au total",
+        "description_one": "{{count}} examen d'imagerie, {{size}} au total",
+        "description_other": "{{count}} examens d'imagerie, {{size}} au total",
+        "label": "Inclure les fichiers d'imagerie (DICOM, crée un fichier ZIP)",
+        "overLimit": "L'ensemble des examens d'imagerie représente {{size}}, au-delà de la limite d'export de {{limit}}. Une plage de dates couvrant moins d'examens peut suffire ; si un seul examen dépasse à lui seul la limite, excluez les fichiers d'imagerie."
+      },
       "includePatientInfo": {
         "description": "Décochez pour exclure les détails personnels du patient pour respecter sa vie privée",
         "label": "Inclure les informations du patient (nom, démographie, etc.)"
@@ -182,6 +189,7 @@
       "bulkInvalidSettings": "Veuillez vérifier vos paramètres d'exportation de masse. Assurez-vous d'avoir sélectionné au moins un type et format de données valides.",
       "bulkNoDataFound": "Aucune donnée trouvée pour les critères d'exportation sélectionnés. Essayez de sélectionner un type de données et des dates différents.",
       "exportFailed": "Echec de l'exportation : {{message}}",
+      "imagingTooLarge": "Les fichiers d'imagerie dépassent la taille maximale d'export. Une plage de dates couvrant moins d'examens peut suffire ; si un seul examen dépasse à lui seul la limite, excluez les fichiers d'imagerie.",
       "invalidSettings": "Veuillez vérifier vos paramètres d'exportation. Assurez-vous d'avoir sélectionné au moins un type et format de données valides.",
       "loadFailed": "Echec du chargement des données exportées : {{message}}",
       "noActivePatient": "Aucun profil de patient n'est actuellement sélectionné. Veuillez sélectionner un patient dans le tableau de bord pour utiliser la fonctionnalité d'exportation.",

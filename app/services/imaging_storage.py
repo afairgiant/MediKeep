@@ -15,7 +15,7 @@ logger = get_logger(__name__, "app")
 
 IMAGING_SUBDIR = "imaging"
 
-# Holds one work directory per import; backups skip it, startup empties it
+# Holds one work directory per import or export ZIP; backups skip it, startup empties it
 IMPORT_STAGING_DIR = ".imaging-staging"
 
 # DICOM UIDs are digits and dots, at most 64 characters (PS3.5 9.1)
@@ -64,14 +64,14 @@ def import_staging_root() -> Path:
 
 
 def create_import_staging_dir() -> Path:
-    """A new empty directory under UPLOAD_DIR for one import; the caller removes it."""
+    """A new empty directory under UPLOAD_DIR for one import or export; the caller removes it."""
     root = import_staging_root()
     root.mkdir(parents=True, exist_ok=True)
     return Path(tempfile.mkdtemp(dir=root))
 
 
 def remove_stale_import_staging() -> int:
-    """Delete staging directories left by interrupted imports; returns how many.
+    """Delete staging directories left by interrupted imports or exports; returns how many.
 
     Call only at startup, before any import can be running. Raises OSError when a
     directory could not be removed.
