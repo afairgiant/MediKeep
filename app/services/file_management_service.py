@@ -5,6 +5,7 @@ File Management Service for handling file operations including trash management.
 import json
 import os
 import shutil
+import threading
 from contextlib import suppress
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -16,6 +17,9 @@ from app.core.logging.constants import LogFields
 from app.core.utils.stored_files import resolve_storage_path
 
 logger = get_logger(__name__, "app")
+
+# Picking a free restore name and moving into it must not interleave between requests
+_RESTORE_LOCK = threading.Lock()
 
 
 def _metadata_path(trash_path: Path) -> Path:
@@ -291,9 +295,10 @@ class FileManagementService:
             )
 
         try:
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination = _unused_restore_path(destination, trash_file.is_dir())
-            shutil.move(str(trash_file), str(destination))
+            with _RESTORE_LOCK:
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination = _unused_restore_path(destination, trash_file.is_dir())
+                shutil.move(str(trash_file), str(destination))
         except OSError as error:
             # A failed move is a server fault, not a missing or invalid trash entry
             raise RuntimeError(
@@ -301,7 +306,18 @@ class FileManagementService:
                 f"(errno {error.errno})"
             ) from error
 
-        _metadata_path(trash_file).unlink(missing_ok=True)
+        try:
+            _metadata_path(trash_file).unlink(missing_ok=True)
+        except OSError as error:
+            # The entry is already restored; a leftover sidecar is never listed
+            logger.warning(
+                "Trash sidecar left after restore",
+                extra={
+                    LogFields.CATEGORY: "app",
+                    LogFields.EVENT: "trash_sidecar_cleanup_failed",
+                    LogFields.ERROR: type(error).__name__,
+                },
+            )
 
         logger.info(
             "Trash entry restored",
@@ -318,11 +334,21 @@ class FileManagementService:
         }
 
     def _restore_destination(self, path: Optional[str]) -> Optional[Path]:
-        """``path`` resolved inside storage but outside trash, else None."""
-        destination = resolve_storage_path(path)
-        if destination is None or destination.is_relative_to(self.trash_dir.resolve()):
+        """``path`` resolved strictly inside UPLOAD_DIR and outside trash, else None."""
+        if not path:
             return None
-        return destination
+        try:
+            real_path = os.path.realpath(path)
+        except (OSError, ValueError):
+            return None
+        # realpath plus a separator-terminated prefix is the check CodeQL recognises
+        upload_root = os.path.realpath(self.uploads_dir) + os.sep
+        trash_root = os.path.realpath(self.trash_dir)
+        if not real_path.startswith(upload_root):
+            return None
+        if real_path == trash_root or real_path.startswith(trash_root + os.sep):
+            return None
+        return Path(real_path)
 
     def cleanup_old_trash(self) -> Dict[str, int]:
         """

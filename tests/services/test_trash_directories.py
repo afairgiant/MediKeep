@@ -1,6 +1,9 @@
 """Directories moved to trash as one entry: listing, restore and permanent delete."""
 
 import os
+import shutil
+import threading
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
@@ -262,6 +265,66 @@ class TestRestoreEndpoint:
 
         assert _restore(client, trashed).status_code == 403
         assert trashed.exists()
+
+
+class TestRestoreRaces:
+    def test_concurrent_restores_to_one_place_get_separate_names(
+        self, storage, monkeypatch
+    ):
+        source = storage / "files" / "note.txt"
+        source.parent.mkdir(parents=True)
+        trashed = []
+        for content in (b"first", b"second"):
+            source.write_bytes(content)
+            trashed.append(
+                Path(FileManagementService().move_to_trash(str(source))["trash_path"])
+            )
+
+        real_move = shutil.move
+
+        def _slow_move(src, dst):
+            time.sleep(0.2)
+            return real_move(src, dst)
+
+        monkeypatch.setattr(
+            "app.services.file_management_service.shutil.move", _slow_move
+        )
+        results, errors = [], []
+
+        def _run(path):
+            try:
+                results.append(FileManagementService().restore_from_trash(str(path)))
+            except Exception as error:
+                errors.append(error)
+
+        threads = [threading.Thread(target=_run, args=(path,)) for path in trashed]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        assert errors == []
+        restored = {Path(result["restored_path"]) for result in results}
+        assert len(restored) == 2
+        assert sorted(path.read_bytes() for path in restored) == [b"first", b"second"]
+
+    def test_failed_sidecar_cleanup_still_reports_the_restore(
+        self, storage, monkeypatch
+    ):
+        trashed = _trash_file(storage)
+        real_unlink = Path.unlink
+
+        def _unlink(self, *args, **kwargs):
+            if self.name.endswith(".meta"):
+                raise PermissionError("locked")
+            return real_unlink(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "unlink", _unlink)
+
+        result = FileManagementService().restore_from_trash(str(trashed))
+
+        assert Path(result["restored_path"]).read_bytes() == b"note"
+        assert not trashed.exists()
 
 
 class TestMoveDirectoryRollback:
