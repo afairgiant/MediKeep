@@ -5952,11 +5952,28 @@ Exports the current user's active patient; there is no `patient_id` parameter.
   - `format` (string, optional): `json` (default), `csv` or `pdf`
   - `start_date`, `end_date` (date, optional): Date range filter
   - `include_files` (boolean, optional): Add the records' attached files; the download is a ZIP when there are any (default: false)
+  - `include_imaging_files` (boolean, optional): Add the DICOM files of the exported imaging studies; ignored unless `scope` is `all` or `imaging_studies`. The download is a ZIP when there are any (default: false)
   - `include_patient_info` (boolean, optional): Default: true
   - `unit_system` (string, optional): `imperial` (default) or `metric`
 - **Success Response**: File download
+- **Error Responses**:
+  - `413`: `include_imaging_files` is set and the studies in the date range total more than `IMAGING_EXPORT_MAX_SIZE` bytes
 - **Encounters**: each exported visit carries `upcoming` (boolean, true when dated after today in the server timezone). CSV shows it as a Yes/No column; the PDF shows it only on upcoming visits. `time` is the visit start as `HH:MM`, or empty for an all-day visit.
-- **Imaging studies** (`imaging_studies` scope): one entry per study with `name` (the user's title, else the DICOM description, else the modalities), `description`, `study_date`, `modalities`, `body_part`, `institution`, `referring_physician`, `accession_number`, `practitioner`, `series`, `images`, `report`, `notes`, `tags`, `study_instance_uid`, and the names of linked records in `linked_visits` (reason and date), `linked_procedures` and `linked_conditions`. The DICOM files are not included. The date range filters on `study_date`; studies come out newest first, with undated studies last. CSV and PDF join `tags` with `, ` and the other lists with `; `.
+- **Imaging studies** (`imaging_studies` scope): one entry per study with `name` (the user's title, else the DICOM description, else the modalities), `description`, `study_date`, `modalities`, `body_part`, `institution`, `referring_physician`, `accession_number`, `practitioner`, `series`, `images`, `report`, `notes`, `tags`, `study_instance_uid`, and the names of linked records in `linked_visits` (reason and date), `linked_procedures` and `linked_conditions`. With `include_imaging_files`, each study's files are stored uncompressed under `imaging/{study date}_{name}/{series number}_{modality}_{series description}/{image number}.dcm`, listed in `attachments/INDEX.csv` with the attachments; files missing on disk are listed in `FILES_NOT_INCLUDED.txt`. The date range filters on `study_date`; studies come out newest first, with undated studies last. CSV and PDF join `tags` with `, ` and the other lists with `; `.
+
+#### Export Summary
+
+`GET /export/summary`
+
+Record counts per scope for the active patient in `data.counts`, and `data.imaging_files` with `studies` (imaging studies that have files) and their `total_bytes` (no date range) and `max_bytes` (`IMAGING_EXPORT_MAX_SIZE`).
+
+#### Bulk Export
+
+`POST /export/bulk`
+
+- **Request Body**: `scopes` (list), `format`, `start_date`, `end_date`, `include_patient_info`, `unit_system`, and `include_imaging_files` (default false; used when `scopes` contains `imaging_studies`)
+- **Success Response**: ZIP with one file per scope plus the records' attachments
+- **Error Responses**: `413` as for `GET /export/data`
 
 ---
 

@@ -485,6 +485,7 @@ SSL_KEYFILE=/app/certs/medikeep.key
 | `UPLOAD_DIR`              | path    | `./uploads`  | Upload directory path                               |
 | `MAX_FILE_SIZE`           | integer | `10485760`   | Max file size in bytes (10MB)                       |
 | `IMAGING_MAX_UPLOAD_SIZE` | integer | `2147483648` | Max DICOM import upload (a `.dcm` or a CD-export ZIP) in bytes (2GB) |
+| `IMAGING_EXPORT_MAX_SIZE` | integer | `2147483648` | Max total size in bytes (2GB) of the DICOM files in one patient data export; larger exports are refused with 413. Export ZIPs are built under `UPLOAD_DIR/.imaging-staging`, so the uploads volume needs free space for the largest export (times concurrent exports) |
 
 **Example:**
 
