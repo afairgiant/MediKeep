@@ -1000,6 +1000,7 @@ class CustomReportPDFGenerator:
             "insurance": "[INS]",
             "medical_equipment": "[EQUIP]",
             "blood_donations": "[DON]",
+            "imaging_studies": "[IMG]",
         }
         return icons.get(category, "[INFO]")
 
@@ -1504,6 +1505,8 @@ class CustomReportPDFGenerator:
             story.extend(self._format_medical_equipment(records))
         elif category == "blood_donations":
             story.extend(self._format_blood_donations(records))
+        elif category == "imaging_studies":
+            story.extend(self._format_imaging_studies(records))
         elif category == "vitals":
             story.extend(self._format_vitals(records))
         else:
@@ -1519,6 +1522,11 @@ class CustomReportPDFGenerator:
         if not tags:
             return ""
         return tags if isinstance(tags, str) else ", ".join(tags)
+
+    @staticmethod
+    def _line_breaks(text: str) -> str:
+        """Escaped plain text with its line breaks kept; Paragraph would fold them."""
+        return text.replace("\r\n", "\n").replace("\n", "<br/>")
 
     def _group_header(self, text: str) -> Paragraph:
         """Label above a group of records, e.g. "Active Medications"."""
@@ -2608,12 +2616,14 @@ class CustomReportPDFGenerator:
         ]
         if not data:
             return []
+        # splitInRow lets a value taller than a page (a long report or notes) break
         table = _PlainTextTable(
             data,
             colWidths=[
                 self.DETAIL_LABEL_WIDTH,
                 self.DETAIL_TABLE_WIDTH - self.DETAIL_LABEL_WIDTH,
             ],
+            splitInRow=1,
         )
         table.setStyle(self._get_detail_table_style())
         return [table]
@@ -3155,9 +3165,49 @@ class CustomReportPDFGenerator:
             if hemoglobin:
                 rows.append((t.field("hemoglobin"), hemoglobin))
             if record.get("notes"):
-                # Plain-text notes, already escaped; Paragraph would fold newlines
-                notes = record["notes"].replace("\r\n", "\n").replace("\n", "<br/>")
-                rows.append((t.field("notes"), notes))
+                rows.append((t.field("notes"), self._line_breaks(record["notes"])))
+            rows.append((t.field("tags"), self._tags_text(record)))
+
+            story.extend(self._detail_table(rows))
+            story.append(Spacer(1, 0.08 * inch))
+
+        return story
+
+    def _format_imaging_studies(self, records: List[Dict[str, Any]]) -> List:
+        """Format imaging studies as their details only; images are never included."""
+        story = []
+        t = self.translator
+        for record in self._sort_records(records, "study_date", "display_name"):
+            modalities = ", ".join(record.get("modalities") or [])
+            name = record.get("display_name") or t.category("imaging_studies")
+            header_parts = [f"<b>{name}</b>"]
+            if record.get("study_date"):
+                header_parts.append(f"- {self._format_date(record['study_date'])}")
+            story.append(
+                Paragraph(" ".join(header_parts), self.styles["SubsectionHeader"])
+            )
+
+            rows = []
+            if modalities:
+                rows.append((t.field("modality"), modalities))
+            if record.get("title") and record.get("study_description"):
+                rows.append((t.field("description"), record["study_description"]))
+            for field, key in (
+                ("body_part", "body_part"),
+                ("institution", "institution_name"),
+                ("referring_physician", "referring_physician"),
+                ("practitioner", "practitioner_name"),
+                ("accession_number", "accession_number"),
+            ):
+                if record.get(key):
+                    rows.append((t.field(field), record[key]))
+            rows.append((t.field("series"), record.get("series_count") or 0))
+            rows.append((t.field("images"), record.get("instance_count") or 0))
+            if record.get("report_text"):
+                report = self._line_breaks(record["report_text"])
+                rows.append((t.field("report"), report))
+            if record.get("notes"):
+                rows.append((t.field("notes"), record["notes"]))
             rows.append((t.field("tags"), self._tags_text(record)))
 
             story.extend(self._detail_table(rows))

@@ -1,5 +1,6 @@
 {
   "categories": {
+    "imaging_studies": "Απεικονιστικές Εξετάσεις",
     "blood_donations": "Αιμοδοσίες",
     "medications": "Φαρμακευτική Αγωγή",
     "lab_results": "Εργαστηριακά Αποτελέσματα",
@@ -20,6 +21,13 @@
     "medical_equipment": "Ιατρικός Εξοπλισμός"
   },
   "fields": {
+    "modality": "Μέθοδος",
+    "institution": "Ίδρυμα",
+    "referringPhysician": "Παραπέμπων ιατρός",
+    "accessionNumber": "Αριθμός καταχώρισης εξέτασης",
+    "series": "Σειρές",
+    "images": "Εικόνες",
+    "report": "Γνωμάτευση",
     "donationDate": "Ημερομηνία αιμοδοσίας",
     "donationType": "Τύπος αιμοδοσίας",
     "hemoglobin": "Αιμοσφαιρίνη",

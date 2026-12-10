@@ -96,6 +96,10 @@ class ImagingStudy(Base):
             or None
         )
 
+    @property
+    def practitioner_name(self):
+        return self.practitioner.name if self.practitioner else None
+
     __table_args__ = (
         UniqueConstraint(
             "patient_id",

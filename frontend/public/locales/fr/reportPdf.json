@@ -1,5 +1,6 @@
 {
   "categories": {
+    "imaging_studies": "Examens d'imagerie",
     "blood_donations": "Dons de sang",
     "medications": "Médicaments",
     "conditions": "Conditions médicales",
@@ -20,6 +21,13 @@
     "medical_equipment": "Équipement médical"
   },
   "fields": {
+    "modality": "Modalité",
+    "institution": "Établissement",
+    "referringPhysician": "Médecin prescripteur",
+    "accessionNumber": "Numéro d'accès",
+    "series": "Séries",
+    "images": "Images",
+    "report": "Compte rendu",
     "donationDate": "Date du don",
     "donationType": "Type de don",
     "hemoglobin": "Hémoglobine",
