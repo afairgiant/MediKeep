@@ -190,3 +190,208 @@ class TestCountLabTestRecords:
             )
             == 4
         )
+
+
+class TestLegacyResultsInReportTrends:
+    """Legacy (component-less) results count toward the report builder's test list
+    and record counts the way they already do in the chart itself (#1425)."""
+
+    @staticmethod
+    def _legacy(db, patient, name, value, completed, unit="%"):
+        return lab_result_crud.create(
+            db,
+            obj_in=LabResultCreate(
+                patient_id=patient.id,
+                test_name=name,
+                status="completed",
+                completed_date=completed,
+                value=value,
+                unit=unit,
+            ),
+        )
+
+    @staticmethod
+    def _linked_component(db, patient, value, completed):
+        order = lab_result_crud.create(
+            db,
+            obj_in=LabResultCreate(
+                patient_id=patient.id,
+                test_name="Panel",
+                status="completed",
+                completed_date=completed,
+            ),
+        )
+        lab_test_component_crud.create(
+            db,
+            obj_in=LabTestComponentCreate(
+                lab_result_id=order.id,
+                test_name="Hemoglobin A1c",
+                canonical_test_name="Hemoglobin A1c",
+                value=value,
+                unit="%",
+            ),
+        )
+
+    def test_legacy_variant_names_count_toward_the_canonical_entry(
+        self, db_session: Session, test_patient
+    ):
+        self._linked_component(db_session, test_patient, 5.5, date(2024, 6, 1))
+        self._legacy(db_session, test_patient, "A1C", 6.1, date(2024, 1, 1))
+        self._legacy(db_session, test_patient, "HbA1c", 6.4, date(2023, 1, 1))
+
+        available = TrendDataFetcher(db_session).get_available_lab_test_names(
+            test_patient.id
+        )
+
+        assert available == [{"test_name": "Hemoglobin A1c", "unit": "%", "count": 3}]
+
+    def test_one_component_and_one_legacy_result_make_a_listed_test(
+        self, db_session: Session, test_patient
+    ):
+        """A test needs two readings, and the second may be a legacy one."""
+        self._linked_component(db_session, test_patient, 5.5, date(2024, 6, 1))
+        self._legacy(db_session, test_patient, "A1C", 6.1, date(2024, 1, 1))
+
+        available = TrendDataFetcher(db_session).get_available_lab_test_names(
+            test_patient.id
+        )
+
+        assert [(a["test_name"], a["count"]) for a in available] == [
+            ("Hemoglobin A1c", 2)
+        ]
+
+    def test_legacy_only_test_is_listed_with_its_unit(
+        self, db_session: Session, test_patient
+    ):
+        self._legacy(
+            db_session, test_patient, "Zorblax Index", 3.0, date(2024, 2, 1), "u"
+        )
+        self._legacy(
+            db_session, test_patient, "Zorblax Index", 4.0, date(2024, 3, 1), "u"
+        )
+        self._legacy(
+            db_session, test_patient, "Lonely Test", 1.0, date(2024, 3, 1), "u"
+        )
+
+        available = TrendDataFetcher(db_session).get_available_lab_test_names(
+            test_patient.id
+        )
+
+        assert available == [{"test_name": "Zorblax Index", "unit": "u", "count": 2}]
+
+    def test_legacy_result_without_a_value_is_not_listed(
+        self, db_session: Session, test_patient
+    ):
+        for month in (1, 2):
+            lab_result_crud.create(
+                db_session,
+                obj_in=LabResultCreate(
+                    patient_id=test_patient.id,
+                    test_name="Zorblax Index",
+                    status="completed",
+                    completed_date=date(2024, month, 1),
+                    labs_result="abnormal",
+                ),
+            )
+
+        assert (
+            TrendDataFetcher(db_session).get_available_lab_test_names(test_patient.id)
+            == []
+        )
+
+    def test_count_includes_legacy_results_the_chart_plots(
+        self, db_session: Session, test_patient
+    ):
+        self._linked_component(db_session, test_patient, 5.5, date(2024, 6, 1))
+        self._legacy(db_session, test_patient, "A1C", 6.1, date(2024, 1, 1))
+        self._legacy(db_session, test_patient, "HbA1c", 6.4, date(2023, 1, 1))
+        fetcher = TrendDataFetcher(db_session)
+
+        count = fetcher.count_lab_test_records(
+            test_patient.id, "Hemoglobin A1c", unit="%"
+        )
+        plotted = fetcher.fetch_lab_test_trend(
+            test_patient.id, "Hemoglobin A1c", unit="%"
+        )
+
+        assert count == 3
+        assert count == len(plotted["values"])
+
+    def test_count_applies_date_range_and_unit_to_legacy_results(
+        self, db_session: Session, test_patient
+    ):
+        self._legacy(db_session, test_patient, "A1C", 6.1, date(2024, 1, 1))
+        self._legacy(db_session, test_patient, "A1C", 6.4, date(2023, 1, 1))
+        self._legacy(
+            db_session, test_patient, "A1C", 42.0, date(2024, 1, 1), "mmol/mol"
+        )
+        fetcher = TrendDataFetcher(db_session)
+
+        assert (
+            fetcher.count_lab_test_records(
+                test_patient.id,
+                "Hemoglobin A1c",
+                date_from=date(2024, 1, 1),
+                date_to=date(2024, 12, 31),
+                unit="%",
+            )
+            == 1
+        )
+        assert fetcher.count_lab_test_records(test_patient.id, "Hemoglobin A1c") == 3
+
+
+class TestLegacyResultWithoutUnitInReportTrends:
+    """A legacy result without a unit is listed and counted under the unit its test
+    is measured in, the same as in the trend (#1425)."""
+
+    @staticmethod
+    def _seed(db, patient):
+        order = lab_result_crud.create(
+            db,
+            obj_in=LabResultCreate(
+                patient_id=patient.id,
+                test_name="Lipid Panel",
+                status="completed",
+                completed_date=date(2024, 6, 1),
+            ),
+        )
+        lab_test_component_crud.create(
+            db,
+            obj_in=LabTestComponentCreate(
+                lab_result_id=order.id,
+                test_name="HDL Cholesterol",
+                canonical_test_name="HDL Cholesterol",
+                value=55.0,
+                unit="mg/dL",
+            ),
+        )
+        lab_result_crud.create(
+            db,
+            obj_in=LabResultCreate(
+                patient_id=patient.id,
+                test_name="HDL Cholesterol",
+                status="completed",
+                completed_date=date(2023, 1, 1),
+                value=48.0,
+            ),
+        )
+
+    def test_listed_and_counted_under_the_tests_unit(
+        self, db_session: Session, test_patient
+    ):
+        self._seed(db_session, test_patient)
+        fetcher = TrendDataFetcher(db_session)
+
+        available = fetcher.get_available_lab_test_names(test_patient.id)
+        count = fetcher.count_lab_test_records(
+            test_patient.id, "HDL Cholesterol", unit="mg/dL"
+        )
+        plotted = fetcher.fetch_lab_test_trend(
+            test_patient.id, "HDL Cholesterol", unit="mg/dL"
+        )
+
+        assert available == [
+            {"test_name": "HDL Cholesterol", "unit": "mg/dL", "count": 2}
+        ]
+        assert count == 2
+        assert sorted(plotted["values"]) == [48.0, 55.0]

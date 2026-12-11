@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.logging.config import get_logger
 from app.crud.lab_test_component import (
     _component_sort_date,
+    _normalized_test_name,
     apply_unit_filter,
     lab_test_component as crud_lab_test_component,
 )
@@ -307,6 +308,10 @@ class TrendDataFetcher:
         apply_unit_filter's comparison rules. The display unit returned is a
         representative raw value (MAX) from the group so conventional casing
         (e.g. the capital L in 'mg/L') is preserved.
+
+        Legacy (component-less) results with a value count toward the group of the
+        name they are grouped under, the same as in the trend itself (#1425). A test
+        needs at least two readings, counting both kinds.
         """
         # Treat empty / whitespace-only canonical_test_name as NULL (sync service uses "" for "no library match").
         name_expr = func.coalesce(
@@ -331,12 +336,11 @@ class TrendDataFetcher:
                 func.length(func.trim(name_expr)) >= 2,
             )
             .group_by(name_expr, unit_group_expr)
-            .having(func.count(LabTestComponent.id) >= 2)
             .order_by(name_expr, unit_group_expr)
             .all()
         )
 
-        return [
+        available = [
             {
                 "test_name": row.name.strip(),
                 "unit": (row.unit or "").strip(),
@@ -344,6 +348,42 @@ class TrendDataFetcher:
             }
             for row in results
         ]
+        available_by_group = {}
+        for entry in available:
+            available_by_group.setdefault(self._lab_group_key(entry), entry)
+
+        legacy_only_added = False
+        for legacy in crud_lab_test_component.get_legacy_components(
+            self.db, patient_id=patient_id
+        ):
+            name = (legacy.canonical_test_name or legacy.test_name or "").strip()
+            if legacy.value is None or len(name) < 2:
+                continue
+            entry = {
+                "test_name": name,
+                "unit": (legacy.trend_unit or legacy.unit or "").strip(),
+                "count": 1,
+            }
+            existing = available_by_group.get(self._lab_group_key(entry))
+            if existing is not None:
+                existing["count"] += 1
+            else:
+                available.append(entry)
+                available_by_group[self._lab_group_key(entry)] = entry
+                legacy_only_added = True
+
+        available = [entry for entry in available if entry["count"] >= 2]
+        if legacy_only_added:
+            available.sort(key=lambda e: (e["test_name"].casefold(), e["unit"].lower()))
+        return available
+
+    @staticmethod
+    def _lab_group_key(entry: Dict[str, Any]) -> Tuple[str, str]:
+        """(normalized test name, normalized unit) of an available-test entry."""
+        return (
+            _normalized_test_name(entry["test_name"]),
+            entry["unit"].strip().lower(),
+        )
 
     def count_vital_records(
         self,
@@ -370,7 +410,9 @@ class TrendDataFetcher:
         date_to: Optional[date] = None,
         unit: Optional[str] = None,
     ) -> int:
-        """Count lab test component records for a (test_name, unit) within a date range.
+        """Count lab test records for a (test_name, unit) within a date range: real
+        components plus legacy (component-less) results in the same trend (#1425),
+        so the count matches the points fetch_lab_test_trend plots.
 
         Unit semantics match `get_by_patient_and_test_name`:
           - None: no unit filter (legacy).
@@ -415,7 +457,17 @@ class TrendDataFetcher:
             if date_to:
                 query = query.filter(recorded_date_expr <= date_to)
 
-        return query.scalar() or 0
+        legacy_count = len(
+            crud_lab_test_component.get_legacy_components(
+                self.db,
+                patient_id=patient_id,
+                test_name=test_name,
+                date_from=date_from,
+                date_to=date_to,
+                unit=unit,
+            )
+        )
+        return (query.scalar() or 0) + legacy_count
 
 
 def _compute_vital_statistics(values: List[float]) -> Dict[str, Any]:
