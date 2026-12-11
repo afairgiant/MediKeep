@@ -69,15 +69,18 @@ def _record_gone(db: Session, saved_rows: List[Dict[str, Any]]) -> bool:
     return not all(_parent_exists(db, saved) for saved in saved_rows)
 
 
-def _row_still_exists(db: Session, saved: Dict[str, Any]) -> bool:
+def _surviving_row(db: Session, saved: Dict[str, Any]) -> Optional[EntityFile]:
+    """The saved row if it was never deleted (its delete failed to commit), else None."""
     stored = resolve_storage_path(saved.get("file_path"))
-    rows = db.query(EntityFile.file_path).filter(
+    if stored is None:
+        return None
+    rows = db.query(EntityFile).filter(
         EntityFile.entity_type == saved.get("entity_type"),
         EntityFile.entity_id == saved.get("entity_id"),
     )
     # Compared resolved, as paths_in_use does, so relative and absolute spellings match
-    return stored is not None and any(
-        resolve_storage_path(file_path) == stored for (file_path,) in rows
+    return next(
+        (row for row in rows if resolve_storage_path(row.file_path) == stored), None
     )
 
 
@@ -111,12 +114,16 @@ def _reattach(
     back to trash.
     """
     try:
-        # A delete whose commit failed left its row in place; restoring revives it as is
-        missing = [saved for saved in saved_rows if not _row_still_exists(db, saved)]
-        rows = [_rebuilt_row(db, saved, restored) for saved in missing]
-        if rows:
-            db.add_all(rows)
-            db.commit()
+        rows = []
+        for saved in saved_rows:
+            survivor = _surviving_row(db, saved)
+            if survivor is None:
+                rows.append(_rebuilt_row(db, saved, restored))
+            elif resolve_storage_path(survivor.file_path) != restored:
+                # The restore renamed the file, so the surviving row must follow it
+                survivor.file_path = str(restored)
+        db.add_all(rows)
+        db.commit()
     except Exception as error:
         db.rollback()
         try:
@@ -399,8 +406,8 @@ class FileManagementService:
         """
         Restore a file from trash to its original location or specified path.
 
-        File rows saved when the file was trashed are recreated, pointing at the
-        restored path, and committed.
+        File rows saved when the file was trashed are recreated, or repointed if they
+        survived, at the restored path, and committed.
 
         Args:
             db: Session the recreated file rows are committed in
@@ -408,7 +415,8 @@ class FileManagementService:
             restore_path: Optional custom restore path
 
         Returns:
-            status, trash_path, restored_path, and reattached (rows recreated)
+            status, trash_path, restored_path, and reattached (rows the file is
+            attached to, recreated or surviving)
 
         Raises:
             ValueError: ``restore_path`` is outside storage or inside trash, or as

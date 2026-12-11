@@ -7396,8 +7396,10 @@ Base path: `/api/v1/admin/trash`
 - **Error Responses**: `400` for a path outside trash, a day folder or a `restore_path`
   outside the upload directory or inside trash; `404` when nothing is at `trash_path`;
   `409` when the record the file was attached to has been deleted, in which case it stays
-  in trash; `500` when the entry cannot be moved or its row cannot be saved, in which case
-  it stays in trash
+  in trash; `500` when the entry cannot be moved out of trash, in which case it stays in
+  trash, or when its row cannot be saved. In that case the restore tries to move the file
+  back into trash; if that also fails, the file stays at its restored location, which the
+  server error log records so an administrator can recover it
 
 #### Permanently Delete from Trash
 

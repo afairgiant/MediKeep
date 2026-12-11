@@ -220,6 +220,23 @@ class TestRestoreReattaches:
         assert result["reattached"] == 1
         assert [r.id for r in _rows(db_session, lab_result)] == [row.id]
 
+    def test_surviving_row_follows_a_renamed_restore(
+        self, db_session, storage, lab_result
+    ):
+        row = _attachment(db_session, storage, lab_result)
+        trashed = FileManagementService().move_to_trash(
+            row.file_path, reason="test", entity_files=[row]
+        )["trash_path"]
+        (storage / "files" / "lab_results" / "report.txt").write_bytes(b"other")
+
+        result = FileManagementService().restore_from_trash(db_session, trashed)
+
+        db_session.refresh(row)
+        assert row.file_path == result["restored_path"]
+        assert Path(row.file_path).name == "report_restored_1.txt"
+        assert Path(row.file_path).read_bytes() == b"report"
+        assert [r.id for r in _rows(db_session, lab_result)] == [row.id]
+
     def test_failed_move_back_still_reports_the_failure(
         self, db_session, storage, lab_result, monkeypatch
     ):
@@ -256,7 +273,7 @@ class TestRestoreReattaches:
             raise RuntimeError("database down")
 
         monkeypatch.setattr(
-            "app.services.file_management_service._row_still_exists", _fail_lookup
+            "app.services.file_management_service._surviving_row", _fail_lookup
         )
 
         with pytest.raises(RuntimeError, match="reattach"):
