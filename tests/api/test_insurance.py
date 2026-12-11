@@ -769,9 +769,39 @@ class TestInsuranceAPI:
                 "Invalid basic_coverage: must be a valid percentage",
             ),
             (
+                "dental",
+                {"basic_coverage": "nan"},
+                "Invalid basic_coverage: must be a valid percentage",
+            ),
+            (
+                "dental",
+                {"major_coverage": 10**400},
+                "Invalid major_coverage: must be a valid percentage",
+            ),
+            (
                 "medical",
                 {"copay_primary_care": "abc"},
                 "Invalid copay_primary_care: must be a valid number",
+            ),
+            (
+                "medical",
+                {"copay_primary_care": True},
+                "Invalid copay_primary_care: must be a valid number",
+            ),
+            (
+                "medical",
+                {"copay_specialist": False},
+                "Invalid copay_specialist: must be a valid number",
+            ),
+            (
+                "medical",
+                {"copay_specialist": "inf"},
+                "Invalid copay_specialist: must be a valid number",
+            ),
+            (
+                "medical",
+                {"copay_emergency_room": "1e999"},
+                "Invalid copay_emergency_room: must be a valid number",
             ),
             (
                 "medical",
@@ -884,6 +914,10 @@ class TestInsuranceAPI:
             (
                 {"coverage_details": {"copay_specialist": "abc"}},
                 "Invalid copay_specialist: must be a valid number",
+            ),
+            (
+                {"coverage_details": {"copay_urgent_care": 10**400}},
+                "Invalid copay_urgent_care: must be a valid number",
             ),
         ],
     )

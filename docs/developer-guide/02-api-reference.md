@@ -4465,7 +4465,9 @@ Base path: `/api/v1/insurances`
     spaces replaced with `-`, deduplicated, 50 chars max each).
   - `coverage_details` (object): Type-specific details, such as the keys the
     web form sends. Some keys are checked against `insurance_type`; an empty
-    value (`null`, `""` or `0`) is not checked:
+    value (`null`, `""` or `0`) is not checked. Where a number is required, a
+    boolean (even `false`), `NaN`, an infinity or a number too large to
+    convert is refused:
     - `medical`: `copay_primary_care`, `copay_specialist`,
       `copay_emergency_room` and `copay_urgent_care` must be numbers (a
       number or a numeric string).
