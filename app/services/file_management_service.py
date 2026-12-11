@@ -9,17 +9,137 @@ import threading
 from contextlib import suppress
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
+
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
 from app.core.utils.stored_files import resolve_storage_path
+from app.models.models import EntityFile, User
+from app.services.export_attachments import SOURCE_BY_ENTITY_TYPE
 
 logger = get_logger(__name__, "app")
 
 # Restores check, name and move an entry as one step so requests cannot interleave
 _RESTORE_LOCK = threading.Lock()
+
+
+# File row columns kept in the sidecar and copied back as-is on restore
+_SAVED_ROW_FIELDS = (
+    "entity_type",
+    "entity_id",
+    "file_name",
+    "file_type",
+    "file_size",
+    "description",
+    "category",
+)
+
+
+class TrashRecordGoneError(Exception):
+    """The record a trashed file was attached to no longer exists."""
+
+
+def _saved_row(file_row: EntityFile) -> Dict[str, Any]:
+    saved = {field: getattr(file_row, field) for field in _SAVED_ROW_FIELDS}
+    saved["uploaded_at"] = file_row.uploaded_at.isoformat()
+    saved["uploaded_by_user_id"] = file_row.uploaded_by_user_id
+    saved["file_path"] = file_row.file_path
+    return saved
+
+
+def _saved_rows(metadata: Dict) -> List[Dict[str, Any]]:
+    saved_rows = metadata.get("entity_files")
+    if not isinstance(saved_rows, list):
+        return []
+    return [saved for saved in saved_rows if isinstance(saved, dict)]
+
+
+def _parent_exists(db: Session, saved: Dict[str, Any]) -> bool:
+    source = SOURCE_BY_ENTITY_TYPE.get(saved.get("entity_type"))
+    return (
+        source is not None and db.get(source.model, saved.get("entity_id")) is not None
+    )
+
+
+def _record_gone(db: Session, saved_rows: List[Dict[str, Any]]) -> bool:
+    """True when a record the saved rows belong to no longer exists."""
+    return not all(_parent_exists(db, saved) for saved in saved_rows)
+
+
+def _row_still_exists(db: Session, saved: Dict[str, Any]) -> bool:
+    stored = resolve_storage_path(saved.get("file_path"))
+    rows = db.query(EntityFile.file_path).filter(
+        EntityFile.entity_type == saved.get("entity_type"),
+        EntityFile.entity_id == saved.get("entity_id"),
+    )
+    # Compared resolved, as paths_in_use does, so relative and absolute spellings match
+    return stored is not None and any(
+        resolve_storage_path(file_path) == stored for (file_path,) in rows
+    )
+
+
+def _rebuilt_row(db: Session, saved: Dict[str, Any], restored: Path) -> EntityFile:
+    stored_path = saved.get("file_path")
+    # Keep the path as originally stored unless the restore had to rename the file
+    if resolve_storage_path(stored_path) != restored:
+        stored_path = str(restored)
+    uploader_id = saved.get("uploaded_by_user_id")
+    # The uploader may have been deleted since; the column would have been nulled
+    if uploader_id is not None and db.get(User, uploader_id) is None:
+        uploader_id = None
+    return EntityFile(
+        **{field: saved.get(field) for field in _SAVED_ROW_FIELDS},
+        uploaded_by_user_id=uploader_id,
+        uploaded_at=datetime.fromisoformat(saved["uploaded_at"]),
+        file_path=stored_path,
+        storage_backend="local",
+    )
+
+
+def _reattach(
+    db: Session,
+    saved_rows: List[Dict[str, Any]],
+    restored: Path,
+    trash_file: Path,
+) -> int:
+    """Commit rebuilt file rows for ``restored``; on failure move it back to trash."""
+    # A delete whose commit failed left its row in place; restoring revives it as is
+    saved_rows = [saved for saved in saved_rows if not _row_still_exists(db, saved)]
+    if not saved_rows:
+        return 0
+    try:
+        rows = [_rebuilt_row(db, saved, restored) for saved in saved_rows]
+        db.add_all(rows)
+        db.commit()
+    except Exception as error:
+        db.rollback()
+        try:
+            # A restored file with no row is unreachable, so keep it restorable instead
+            shutil.move(str(restored), str(trash_file))
+        except OSError as move_error:
+            logger.error(
+                "Restored file could not be moved back to trash",
+                extra={
+                    LogFields.CATEGORY: "app",
+                    LogFields.EVENT: "trash_reattach_rollback_failed",
+                    LogFields.ERROR: type(move_error).__name__,
+                },
+            )
+        raise RuntimeError(
+            f"Could not reattach the restored file: {type(error).__name__}"
+        ) from error
+    logger.info(
+        "Trashed file reattached to its record",
+        extra={
+            LogFields.CATEGORY: "app",
+            LogFields.EVENT: "trash_file_reattached",
+            LogFields.RECORD_ID: [row.id for row in rows],
+        },
+    )
+    return len(rows)
 
 
 def _metadata_path(trash_path: Path) -> Path:
@@ -94,7 +214,10 @@ def _tree_size(directory: Path) -> int:
     return sum(p.stat().st_size for p in directory.rglob("*") if p.is_file())
 
 
-def _trash_entry(path: Path, metadata: Dict, size_bytes: int) -> Dict:
+def _trash_entry(
+    path: Path, metadata: Dict, size_bytes: int, db: Session
+) -> Dict[str, Any]:
+    saved_rows = _saved_rows(metadata)
     return {
         "filename": path.name,
         "trash_path": str(path),
@@ -102,6 +225,8 @@ def _trash_entry(path: Path, metadata: Dict, size_bytes: int) -> Dict:
         "deleted_at": metadata.get("deleted_at", "Unknown"),
         "reason": metadata.get("reason", "Unknown"),
         "size_bytes": size_bytes,
+        "entity_type": saved_rows[0].get("entity_type") if saved_rows else None,
+        "record_deleted": _record_gone(db, saved_rows),
     }
 
 
@@ -158,7 +283,10 @@ class FileManagementService:
         _metadata_path(trash_entry).unlink(missing_ok=True)
 
     def move_to_trash(
-        self, file_path: str, reason: Optional[str] = None
+        self,
+        file_path: str,
+        reason: Optional[str] = None,
+        entity_files: Sequence[EntityFile] = (),
     ) -> Dict[str, str]:
         """
         Move a file to trash directory instead of deleting it permanently.
@@ -166,6 +294,7 @@ class FileManagementService:
         Args:
             file_path: Path to the file to be moved to trash
             reason: Optional reason for deletion
+            entity_files: File rows being deleted with the file; restore recreates them
 
         Returns:
             Dictionary with trash operation details
@@ -195,9 +324,12 @@ class FileManagementService:
                 counter += 1
 
             # Move file to trash
+            saved_rows = [_saved_row(file_row) for file_row in entity_files]
             shutil.move(str(source_path), str(trash_path))
             try:
-                metadata = _write_metadata(trash_path, source_path, reason)
+                metadata = _write_metadata(
+                    trash_path, source_path, reason, entity_files=saved_rows
+                )
             except OSError:
                 _undo_move_to_trash(trash_path, source_path)
                 raise
@@ -260,28 +392,42 @@ class FileManagementService:
         return path.is_dir() and bool(_read_metadata(path).get("is_directory"))
 
     def restore_from_trash(
-        self, trash_path: str, restore_path: Optional[str] = None
-    ) -> Dict[str, str]:
+        self, db: Session, trash_path: str, restore_path: Optional[str] = None
+    ) -> Dict[str, Any]:
         """
         Restore a file from trash to its original location or specified path.
 
+        File rows saved when the file was trashed are recreated, pointing at the
+        restored path, and committed.
+
         Args:
+            db: Session the recreated file rows are committed in
             trash_path: Path to the file in trash
             restore_path: Optional custom restore path
 
         Returns:
-            Dictionary with restore operation details
+            status, trash_path, restored_path, and reattached (rows recreated)
 
         Raises:
             ValueError: ``restore_path`` is outside storage or inside trash, or as
                 resolve_trash_entry.
             FileNotFoundError: as resolve_trash_entry.
-            RuntimeError: the entry could not be moved out of trash.
+            TrashRecordGoneError: a record the file was attached to was deleted; the
+                entry stays in trash.
+            RuntimeError: the entry could not be moved out of trash, or its rows could
+                not be saved (the entry is moved back).
         """
         # Resolving inside the lock makes a concurrent restore of one entry a 404
         with _RESTORE_LOCK:
             trash_file = self.resolve_trash_entry(trash_path)
-            original_path = _read_metadata(trash_file).get("original_path")
+            metadata = _read_metadata(trash_file)
+            original_path = metadata.get("original_path")
+            saved_rows = _saved_rows(metadata)
+            if _record_gone(db, saved_rows):
+                raise TrashRecordGoneError(
+                    "The record this file was attached to has been deleted, so the "
+                    "file cannot be reattached."
+                )
 
             if restore_path:
                 destination = self._restore_destination(restore_path)
@@ -306,6 +452,8 @@ class FileManagementService:
                     f"Could not move the entry out of trash: {type(error).__name__} "
                     f"(errno {error.errno})"
                 ) from error
+
+            reattached = _reattach(db, saved_rows, destination, trash_file)
 
         try:
             _metadata_path(trash_file).unlink(missing_ok=True)
@@ -332,6 +480,7 @@ class FileManagementService:
             "status": "success",
             "trash_path": str(trash_file),
             "restored_path": str(destination),
+            "reattached": reattached,
         }
 
     def _restore_destination(self, path: Optional[str]) -> Optional[Path]:
@@ -400,9 +549,12 @@ class FileManagementService:
             logger.error(error_msg)
             raise Exception(error_msg)
 
-    def list_trash_contents(self) -> List[Dict[str, str]]:
+    def list_trash_contents(self, db: Session) -> List[Dict[str, Any]]:
         """
         List all files currently in trash with their metadata.
+
+        Args:
+            db: Session used to check whether each file's record still exists
 
         Returns:
             List of dictionaries containing trash file information
@@ -425,7 +577,9 @@ class FileManagementService:
                     size_bytes = metadata.get("size_bytes")
                     if size_bytes is None:
                         size_bytes = _tree_size(dir_path)
-                    trash_contents.append(_trash_entry(dir_path, metadata, size_bytes))
+                    trash_contents.append(
+                        _trash_entry(dir_path, metadata, size_bytes, db)
+                    )
 
                 for file in files:
                     if file.endswith(".meta"):
@@ -437,6 +591,7 @@ class FileManagementService:
                             file_path,
                             _read_metadata(file_path),
                             file_path.stat().st_size,
+                            db,
                         )
                     )
 
