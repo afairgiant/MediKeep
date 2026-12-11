@@ -105,41 +105,43 @@ def _reattach(
     restored: Path,
     trash_file: Path,
 ) -> int:
-    """Commit rebuilt file rows for ``restored``; on failure move it back to trash."""
-    # A delete whose commit failed left its row in place; restoring revives it as is
-    saved_rows = [saved for saved in saved_rows if not _row_still_exists(db, saved)]
-    if not saved_rows:
-        return 0
+    """Attach ``restored`` to its saved rows and return how many rows it is attached to.
+
+    Rows that still exist count without being recreated. On failure the file is moved
+    back to trash.
+    """
     try:
-        rows = [_rebuilt_row(db, saved, restored) for saved in saved_rows]
-        db.add_all(rows)
-        db.commit()
+        # A delete whose commit failed left its row in place; restoring revives it as is
+        missing = [saved for saved in saved_rows if not _row_still_exists(db, saved)]
+        rows = [_rebuilt_row(db, saved, restored) for saved in missing]
+        if rows:
+            db.add_all(rows)
+            db.commit()
     except Exception as error:
         db.rollback()
         try:
             # A restored file with no row is unreachable, so keep it restorable instead
             shutil.move(str(restored), str(trash_file))
         except OSError as move_error:
-            logger.error(
-                "Restored file could not be moved back to trash",
-                extra={
-                    LogFields.CATEGORY: "app",
-                    LogFields.EVENT: "trash_reattach_rollback_failed",
-                    LogFields.ERROR: type(move_error).__name__,
-                },
-            )
+            # Name where the file is, so it can be found without a trash entry
+            raise RuntimeError(
+                f"Could not reattach the restored file ({type(error).__name__}) or "
+                f"move it back to trash ({type(move_error).__name__}); it is at "
+                f"{restored}"
+            ) from error
         raise RuntimeError(
             f"Could not reattach the restored file: {type(error).__name__}"
         ) from error
-    logger.info(
-        "Trashed file reattached to its record",
-        extra={
-            LogFields.CATEGORY: "app",
-            LogFields.EVENT: "trash_file_reattached",
-            LogFields.RECORD_ID: [row.id for row in rows],
-        },
-    )
-    return len(rows)
+    if rows:
+        logger.info(
+            "Trashed file reattached to its record",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "trash_file_reattached",
+                LogFields.RECORD_ID: [row.id for row in rows],
+            },
+        )
+    return len(saved_rows)
 
 
 def _metadata_path(trash_path: Path) -> Path:

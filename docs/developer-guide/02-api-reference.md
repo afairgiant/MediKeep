@@ -7371,7 +7371,8 @@ Base path: `/api/v1/admin/trash`
 }
 ```
 
-- `reattached` is the number of `entity_files` rows recreated; `0` for a file-only restore
+- `reattached` is the number of `entity_files` rows the restored file is attached to,
+  recreated or still present; `0` for a file-only restore
 - **Error Responses**: `400` for a path outside trash, a day folder or a `restore_path`
   outside the upload directory or inside trash; `404` when nothing is at `trash_path`;
   `409` when the record the file was attached to has been deleted, in which case it stays

@@ -216,7 +216,8 @@ class TestRestoreReattaches:
 
         result = FileManagementService().restore_from_trash(db_session, trashed)
 
-        assert result["reattached"] == 0
+        # Still attached through the surviving row, so the restore says so
+        assert result["reattached"] == 1
         assert [r.id for r in _rows(db_session, lab_result)] == [row.id]
 
     def test_failed_move_back_still_reports_the_failure(
@@ -237,8 +238,32 @@ class TestRestoreReattaches:
         monkeypatch.setattr("app.services.file_management_service.shutil.move", _move)
         monkeypatch.setattr(db_session, "commit", _fail_commit)
 
+        with pytest.raises(RuntimeError, match="reattach") as raised:
+            FileManagementService().restore_from_trash(db_session, str(trashed))
+
+        restored = storage / "files" / "lab_results" / "report.txt"
+        assert restored.read_bytes() == b"report"
+        assert str(restored.resolve()) in str(raised.value)
+
+    def test_failed_row_lookup_moves_the_file_back(
+        self, db_session, storage, lab_result, monkeypatch
+    ):
+        trashed = _trash_with_row(
+            db_session, _attachment(db_session, storage, lab_result)
+        )
+
+        def _fail_lookup(*args, **kwargs):
+            raise RuntimeError("database down")
+
+        monkeypatch.setattr(
+            "app.services.file_management_service._row_still_exists", _fail_lookup
+        )
+
         with pytest.raises(RuntimeError, match="reattach"):
             FileManagementService().restore_from_trash(db_session, str(trashed))
+
+        assert trashed.read_bytes() == b"report"
+        assert _metadata_path(trashed).exists()
 
     def test_failed_commit_moves_the_file_back(
         self, db_session, storage, lab_result, monkeypatch
