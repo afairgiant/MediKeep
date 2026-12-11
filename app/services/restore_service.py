@@ -96,8 +96,9 @@ PSQL_TOO_OLD_MESSAGE = (
     "The bundled psql is too old to restore SQL backups safely. Update the PostgreSQL "
     "client tools, or use a .dump backup instead."
 )
-# pg_dump 17.6+ brackets a plain dump with these; the restore replaces them with its own key
-_DUMP_RESTRICT_LINE = re.compile(rb"^\\(?:un)?restrict [A-Za-z0-9]+\r?\n?$")
+# pg_dump 17.6+ opens a plain dump with the first and closes it with the second
+_RESTRICT_LINE = re.compile(rb"^\\restrict ([A-Za-z0-9]+)\r?\n?$")
+_UNRESTRICT_LINE = re.compile(rb"^\\unrestrict ([A-Za-z0-9]+)\r?\n?$")
 # Only to skip COPY data; \restrict, not this scan, is what blocks psql commands
 _COPY_FROM_STDIN = re.compile(rb"(?i)^\s*copy\s.*\sfrom\s+stdin\b")
 _CONNECT_LINE = re.compile(rb"^\s*\\(?:connect|c)\s")
@@ -246,24 +247,53 @@ def _open_plain_sql(path: Path, backup_type: str) -> Iterator[IO[bytes]]:
         yield sql
 
 
+def _is_blank_or_comment(line: bytes) -> bool:
+    stripped = line.strip()
+    return not stripped or stripped.startswith(b"--")
+
+
 def _restricted_sql_lines(sql: IO[bytes]) -> Iterator[bytes]:
     """The SQL's lines without pg_dump's own restrict pair.
+
+    Only the pair's positions are dropped: a \\restrict before any SQL, and the
+    \\unrestrict with its key after all SQL. Matching lines elsewhere are kept.
 
     Raises:
         RestoreRefusedError: a line outside COPY data is a \\connect, which a restricted
             psql would reject only after tables are dropped.
     """
     in_copy = False
+    in_header = True
+    dump_key = None
+    # A closing \unrestrict and the lines after it, held until no SQL follows
+    held: List[bytes] = []
     for line in sql:
+        if held:
+            if _is_blank_or_comment(line):
+                held.append(line)
+                continue
+            yield from held
+            held = []
         if in_copy:
             in_copy = line.rstrip(b"\r\n") != b"\\."
-        elif _DUMP_RESTRICT_LINE.match(line):
+            yield line
             continue
-        elif _CONNECT_LINE.match(line):
+        if in_header:
+            opening = _RESTRICT_LINE.match(line)
+            if opening:
+                dump_key = opening.group(1)
+                in_header = False
+                continue
+            in_header = _is_blank_or_comment(line)
+        closing = _UNRESTRICT_LINE.match(line)
+        if dump_key is not None and closing and closing.group(1) == dump_key:
+            held = [line]
+            continue
+        if _CONNECT_LINE.match(line):
             raise RestoreRefusedError(SQL_CONNECT_REFUSED_MESSAGE)
-        else:
-            in_copy = _COPY_FROM_STDIN.match(line) is not None
+        in_copy = _COPY_FROM_STDIN.match(line) is not None
         yield line
+    yield from held[1:]
 
 
 def _plain_sql_refusal(path: Path, backup_type: str) -> Optional[str]:

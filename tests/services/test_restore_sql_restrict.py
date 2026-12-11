@@ -44,6 +44,33 @@ class TestRestrictedSqlLines:
         assert b"restrict AbC123" not in kept
         assert b"SELECT 1;" in kept
 
+    def test_trailing_blank_lines_after_the_closing_line_are_kept(self):
+        kept = _lines(PG_DUMP_SQL + b"\n--\n")
+
+        assert b"unrestrict" not in kept
+        assert kept.endswith(b"SELECT 1;\n\n--\n")
+
+    def test_restrict_shaped_lines_inside_sql_are_kept(self):
+        body = (
+            b"CREATE FUNCTION f() RETURNS text AS $$\n"
+            b"\\restrict AbC123\n"
+            b"\\unrestrict AbC123\n"
+            b"$$ LANGUAGE sql;\n"
+        )
+        sql = b"--\n\\restrict AbC123\n" + body + b"SELECT 1;\n\\unrestrict AbC123\n"
+
+        assert _lines(sql) == b"--\n" + body + b"SELECT 1;\n"
+
+    def test_closing_line_with_another_key_is_kept(self):
+        sql = b"\\restrict AbC123\nSELECT 1;\n\\unrestrict Other9\n"
+
+        assert _lines(sql) == b"SELECT 1;\n\\unrestrict Other9\n"
+
+    def test_restrict_after_sql_is_not_the_dumps_own(self):
+        sql = b"SELECT 1;\n\\restrict AbC123\n"
+
+        assert _lines(sql) == sql
+
     @pytest.mark.parametrize(
         "command", [b"\\connect other\n", b"  \\connect other\n", b"\\c other\n"]
     )
