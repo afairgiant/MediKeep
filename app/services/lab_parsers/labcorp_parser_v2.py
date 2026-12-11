@@ -61,6 +61,10 @@ class LabCorpParserV2(BaseLabParser):
     _PREVIOUS_RESULT_DATE = re.compile(r"\d{1,2}/\d{1,2}/\d{4}")
     _LEADING_NUMBER = re.compile(r"^[<>]?\d+\.?\d*\*?\s+")
 
+    # "Albumin/Creatinine Ratio,Urine (Cont.)": a section heading repeated on the
+    # next page, directly above its first row
+    _CONTINUED_HEADING = re.compile(r"\(cont(?:\.|inued|'d)?\)\s*$", re.IGNORECASE)
+
     # Text that is only a reference interval; "10 - 24" starts with a number
     # that must not be taken for a previous result
     _REFERENCE_ONLY = re.compile(rf"^{_REFERENCE}$", re.IGNORECASE)
@@ -125,14 +129,10 @@ class LabCorpParserV2(BaseLabParser):
                 i += 1
                 continue
 
-            # Try multi-line parse (combine with next line), unless the next
-            # line is a result on its own: then this line is a heading, not a
-            # wrapped test name. A name ending in a comma is unfinished
-            # ("Glucose," / "Serum 01 91 ..."), so the next line continues it.
-            if i + 1 < len(lines) and (
-                line.endswith(",")
-                or self._parse_line(lines[i + 1].strip(), test_date=test_date) is None
-            ):
+            # Try multi-line parse (combine with next line), unless this line is
+            # the heading of a section continued from the page before: that is
+            # not the first half of the next row's wrapped test name
+            if i + 1 < len(lines) and not self._CONTINUED_HEADING.search(line):
                 next_line = lines[i + 1].strip()
                 combined = line + " " + next_line
                 result = self._parse_line(combined, test_date=test_date)

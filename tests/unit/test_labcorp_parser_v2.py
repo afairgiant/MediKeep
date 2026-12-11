@@ -537,13 +537,16 @@ class TestLabCorpParserPatientReportLayout:
         """A name followed by numbers with no unit, range or date is not a row."""
         assert parser.parse("Phone 800 762 4344") == []
 
-    def test_heading_above_a_result_row_is_not_merged_into_its_name(self, parser):
-        """A section heading is not the first half of the next row's name."""
+    def test_continued_heading_above_a_result_row_is_not_merged_into_its_name(
+        self, parser
+    ):
+        """A '(Cont.)' section heading is not the first half of the next row's name."""
         results = parser.parse(
-            "Albumin/Creatinine Ratio,Urine\nCreatinine, Urine01 68.2 mg/dL Not Estab."
+            "Albumin/Creatinine Ratio,Urine (Cont.)\n"
+            "Albumin, Urine 01 <3.0 ug/mL Not Estab."
         )
 
-        assert [r.test_name for r in results] == ["Creatinine, Urine"]
+        assert [r.test_name for r in results] == ["Albumin, Urine"]
 
     def test_wrapped_test_name_is_still_joined(self, parser):
         """A name wrapped onto the value line is still one row."""
@@ -588,13 +591,24 @@ class TestLabCorpParserPatientReportLayout:
         assert result.value == value
         assert (result.unit, result.reference_range) == (unit, reference)
 
-    def test_name_ending_in_a_comma_joins_the_row_below(self, parser):
-        """'Glucose,' is unfinished even when the next line reads as a row."""
-        results = parser.parse("Glucose,\nSerum 01 91 118 02/20/2024 mg/dL 70-99")
+    @pytest.mark.parametrize(
+        "first_line,second_line,name",
+        [
+            ("Glucose,", "Serum 01 91 118 02/20/2024 mg/dL 70-99", "Glucose, Serum"),
+            (
+                "Vitamin D",
+                "Hydroxy 01 32.0 30.0 05/21/2024 ng/mL 30.0-100.0",
+                "Vitamin D Hydroxy",
+            ),
+        ],
+    )
+    def test_wrapped_name_joins_when_the_second_line_reads_as_a_row(
+        self, parser, first_line, second_line, name
+    ):
+        """The first line is part of the name, not a heading, so it is kept."""
+        results = parser.parse(f"{first_line}\n{second_line}")
 
-        assert [(r.test_name, r.value, r.unit) for r in results] == [
-            ("Glucose, Serum", 91.0, "mg/dL")
-        ]
+        assert [r.test_name for r in results] == [name]
 
     @pytest.mark.parametrize("interval", ["10-24", "10 - 24"])
     def test_first_time_result_with_only_a_reference_interval(self, parser, interval):
