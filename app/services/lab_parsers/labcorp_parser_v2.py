@@ -18,6 +18,42 @@ class LabCorpParserV2(BaseLabParser):
 
     LAB_NAME = "LabCorp"
 
+    # One result row. The current result is always the first number after the
+    # name (and optional footnote marker); the previous result, its date, the
+    # unit and the reference interval follow in the "rest" group.
+    _ROW_PATTERN = re.compile(
+        # Name: an optional initial ("T. Chol/HDL Ratio"), then letters, digits
+        # and the punctuation seen in test names. OCR artifacts are allowed here
+        # and removed by clean_test_name() after matching.
+        r'^(?P<name>(?:[A-Z]\.\s+)?[%A-Za-z"\'^<>][A-Za-z0-9\s,()/\-%"\'^<>]+?)'
+        # Footnote marker: a zero-padded two-digit index into the report's
+        # "Performing Labs" legend ("01: BN - Labcorp Burlington"), sometimes
+        # printed directly against the name ("Creatinine01"). The zero padding
+        # is what tells it apart from a real two-digit result such as an eGFR
+        # of 75, which has no marker.
+        r"(?:\s*(?P<marker>0[1-9]))?"
+        # Current result; "<3.0" is a below-range result
+        r"\s+(?P<current>[<>]?\d+\.?\d*)"
+        r"(?:\s+(?P<flag>High|Low|Critical|H|L))?"
+        r"(?=\s|$)(?P<rest>.*)$"
+    )
+
+    # Reference interval at the end of the unit/interval text
+    _REFERENCE = r"(?:\d+\.?\d*\s*-\s*\d+\.?\d*|[<>≤≥]=?\s*\d+\.?\d*|Not\s+Estab\.?)"
+    _UNIT_AND_REFERENCE = re.compile(
+        rf"^(?P<unit>.*?)\s*(?P<reference>{_REFERENCE})\s*$", re.IGNORECASE
+    )
+
+    # The previous result is followed by its date; the unit comes after that
+    _PREVIOUS_RESULT_DATE = re.compile(r"\d{1,2}/\d{1,2}/\d{4}")
+    _LEADING_NUMBER = re.compile(r"^[<>]?\d+\.?\d*\*?\s+")
+
+    # A date, or a date garbled by OCR ("11/23/2O22"), is never a unit
+    _DATE_FRAGMENT = re.compile(r"\d{1,2}/\d{1,2}/\w{2,4}")
+
+    # "mg/g creat" -> "mg/g": the preview reads a unit as a single token
+    _UNIT_DESCRIPTOR = re.compile(r"(?<=mg/g)\s+creat\b", re.IGNORECASE)
+
     def can_parse(self, text: str) -> bool:
         """Detect LabCorp format by looking for signature elements."""
         indicators = [
@@ -72,8 +108,13 @@ class LabCorpParserV2(BaseLabParser):
                 i += 1
                 continue
 
-            # Try multi-line parse (combine with next line)
-            if i + 1 < len(lines):
+            # Try multi-line parse (combine with next line), unless the next
+            # line is a result on its own: then this line is a heading, not a
+            # wrapped test name
+            if (
+                i + 1 < len(lines)
+                and self._parse_line(lines[i + 1].strip(), test_date=test_date) is None
+            ):
                 next_line = lines[i + 1].strip()
                 combined = line + " " + next_line
                 result = self._parse_line(combined, test_date=test_date)
@@ -101,7 +142,7 @@ class LabCorpParserV2(BaseLabParser):
         """
         Parse a single line looking for lab result pattern.
 
-        Pattern: TestName [superscript] Value [Flag] ... Unit ... Range
+        Pattern: TestName [marker] Current [Flag] [Previous [Date]] [Unit] [Range]
         """
         # Skip obvious noise first
         if self._is_noise(line):
@@ -110,158 +151,77 @@ class LabCorpParserV2(BaseLabParser):
         # Clean OCR artifacts before parsing
         line = self.clean_ocr_artifacts(line)
 
-        # Pattern to match lab results:
-        # Group 1: Test name (letters, spaces, commas, parentheses, slashes, hyphens, NUMBERS for B12, etc.)
-        # Group 2: Optional superscript (01, 02, 03, etc.)
-        # Group 3: Numeric value (can have decimal)
-        # Group 4: Optional flag (High, Low, etc.)
-        # Rest: previous results, unit, range (we'll extract separately)
-
-        # Try pattern WITH superscript first (more specific)
-        # Allow % at start for tests like "% Free Testosterone"
-        # Include OCR artifacts (", ', <, >, ^) in pattern - cleanup happens after matching
-        # This allows regex to match corrupted text, then clean_test_name() removes artifacts
-        # Note: Caret (^) is escaped as \^ to avoid confusion with negation
-        pattern_with_super = r'^([\%A-Za-z"\'\^<>][A-Za-z0-9\s,\(\)/\-\%"\'\^<>]+?)\s+(\d{2})\s+(\d+\.?\d*)\s*(High|Low|Critical|H|L)?\s+'
-        match = re.match(pattern_with_super, line)
-
-        # If no match, try pattern WITHOUT superscript
-        if not match:
-            # Allow < or > before previous value (e.g., <5.0, >10.0)
-            # Allow % at start for tests like "% Free Testosterone"
-            # Include OCR artifacts in pattern - cleanup happens after matching
-            pattern_no_super = r'^([\%A-Za-z"\'\^<>][A-Za-z0-9\s,\(\)/\-\%"\'\^<>]+?)\s+(\d+\.?\d*)\s+(High|Low|Critical|H|L)?\s*([<>]?\d+\.?\d*)\s+'
-            match = re.match(pattern_no_super, line)
-            if match:
-                # Reorder groups to match expected structure (name, superscript, value, flag)
-                # In this pattern: group1=name, group2=value, group3=flag, group4=previous_value
-                # We need to pretend superscript is None and use group2 as value
-                test_name = self.clean_test_name(match.group(1))
-                value_str = match.group(2)
-                flag = match.group(3) or ""
-
-                # Validate and create result with adjusted groups
-                if not self._is_valid_test_name(test_name):
-                    return None
-
-                try:
-                    value = float(value_str)
-                except ValueError:
-                    return None
-
-                remainder = line[match.end() :].strip()
-                unit = self._extract_unit(remainder)
-                ref_range = self._extract_range(remainder)
-
-                return LabTestResult(
-                    test_name=test_name,
-                    value=value,
-                    unit=unit,
-                    reference_range=ref_range,
-                    flag=flag,
-                    confidence=0.9,  # Slightly lower confidence without superscript
-                    test_date=test_date,
-                )
-
+        match = self._ROW_PATTERN.match(line)
         if not match:
             return None
 
-        test_name = self.clean_test_name(match.group(1))
-        value_str = match.group(3)
-        flag = match.group(4) or ""
-
-        # Validate test name - reject if it's likely not a real test
+        # Reject if the name is likely not a real test
+        test_name = self.clean_test_name(match.group("name"))
         if not self._is_valid_test_name(test_name):
             return None
 
-        # Parse value
-        try:
-            value = float(value_str)
-        except ValueError:
+        rest = match.group("rest")
+        unit, ref_range = self._split_unit_and_reference(rest)
+
+        # A real row carries a previous result, a unit or a reference interval;
+        # without any of them the numbers are most likely something else.
+        if not (unit or ref_range or self._PREVIOUS_RESULT_DATE.search(rest)):
             return None
 
-        # Extract unit and reference range from the rest of the line
-        remainder = line[match.end() :].strip()
-
-        unit = self._extract_unit(remainder)
-        ref_range = self._extract_range(remainder)
+        current = match.group("current")
+        if current[0] in "<>":
+            # Below/above the measuring range: the exact value isn't known
+            value, qualitative_value = None, current
+        else:
+            value, qualitative_value = float(current), ""
 
         return LabTestResult(
             test_name=test_name,
             value=value,
             unit=unit,
             reference_range=ref_range,
-            flag=flag,
-            confidence=0.95,
+            flag=match.group("flag") or "",
+            # Slightly lower confidence without a footnote marker
+            confidence=0.95 if match.group("marker") else 0.9,
             test_date=test_date,
+            qualitative_value=qualitative_value,
         )
 
-    def _extract_unit(self, text: str) -> str:
+    def _split_unit_and_reference(self, rest: str) -> tuple:
         """
-        Extract unit from text.
+        Split the text after the current result into (unit, reference interval).
 
-        LabCorp format: "Value PreviousValue Date Unit RefRange"
-        Example: "391 373 05/13/2022 ng/dL 264-916"
-
-        Strategy: Look for unit after the date pattern but before reference range.
+        LabCorp format: "[Previous] [Date] Unit RefRange", for example
+        "391 373 05/13/2022 ng/dL 264-916". A first-time result has no previous
+        result or date: "ug/mL Not Estab.".
         """
-        # Try to extract the unit between date and reference range
-        # Pattern: after date (MM/DD/YYYY), look for unit
-        date_pattern = r"\d{2}/\d{2}/\d{4}\s+"
-        match = re.search(date_pattern, text)
+        rest = rest.strip()
 
+        date_match = self._PREVIOUS_RESULT_DATE.search(rest)
+        if date_match:
+            rest = rest[date_match.end() :].strip()
+        else:
+            # No date (for example garbled by OCR): drop a leading previous result
+            rest = self._LEADING_NUMBER.sub("", rest, count=1)
+
+        match = self._UNIT_AND_REFERENCE.match(rest)
         if match:
-            # Get text after the date
-            after_date = text[match.end() :].strip()
+            unit_text, ref_range = match.group("unit"), match.group("reference")
+        else:
+            unit_text, ref_range = rest, self._extract_range(rest)
 
-            # Unit should be at the start of this text, before the reference range
-            # Common unit patterns - ORDER MATTERS (most specific first)
-            unit_patterns = [
-                r"^(x10E\d+/[µu]L)",  # x10E3/uL, x10E6/uL
-                r"^(mL/min/[\d\.]+)",  # mL/min/1.73
-                r"^(ng/dL)",  # ng/dL
-                r"^(pg/mL)",  # pg/mL
-                r"^(ng/mL)",  # ng/mL
-                r"^(mg/dL)",  # mg/dL
-                r"^(mmol/L)",  # mmol/L
-                r"^(mEq/L)",  # mEq/L
-                r"^(g/dL)",  # g/dL
-                r"^(IU/L)",  # IU/L
-                r"^(U/L)",  # U/L
-                r"^(fL)",  # fL
-                r"^(pg)\s",  # pg (with space after)
-                r"^(ratio)\b",  # ratio (word boundary)
-                r"^(%)",  # %
-            ]
+        return self._normalize_unit(unit_text), ref_range.strip()
 
-            for pattern in unit_patterns:
-                unit_match = re.search(pattern, after_date, re.IGNORECASE)
-                if unit_match:
-                    return unit_match.group(1)
+    def _normalize_unit(self, text: str) -> str:
+        """Pick the unit, a single token, from the text before the reference."""
+        text = self._UNIT_DESCRIPTOR.sub("", text)
 
-        # Fallback: search anywhere in text (old behavior)
-        unit_patterns_fallback = [
-            r"(x10E\d+/[µu]L)",
-            r"(ng/dL)",
-            r"(pg/mL)",
-            r"(ng/mL)",
-            r"(mg/dL)",
-            r"(mmol/L)",
-            r"(mEq/L)",
-            r"(g/dL)",
-            r"(IU/L)",
-            r"(U/L)",
-            r"(fL)",
-            r"(pg)(?!\s*/)",
-            r"\b(ratio)\b",
-            r"(%)",
-        ]
-
-        for pattern in unit_patterns_fallback:
-            match = re.search(pattern, text, re.IGNORECASE)
-            if match:
-                return match.group(1)
-
+        for token in text.split():
+            # A unit has letters or a percent sign; digits alone are something else
+            if re.search(r"[A-Za-zµμ%]", token) and not self._DATE_FRAGMENT.match(
+                token
+            ):
+                return token
         return ""
 
     def _extract_range(self, text: str) -> str:

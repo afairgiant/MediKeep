@@ -396,3 +396,228 @@ HEPC Anti-HCV nicht nachweisbar
 NEUP Neutrophile 58.2 % 40.0 - 75.0
 NEUA Neutrophile absolut 2.98 G/l 1.80 - 7.70
 """
+
+# Synthetic text in the layout of a LabCorp "Patient Report" PDF (values invented).
+# Rows carry a zero-padded footnote marker ("01", an index into the Performing
+# Labs legend) except some that do not; a two-digit current result such as
+# "eGFR 88" has no marker. First-time results have no previous result or date.
+LABCORP_PATIENT_REPORT_TEXT = """
+Patient Report
+Date Collected: 03/14/2025 Date Received: 03/14/2025 Fasting: No
+Comp. Metabolic Panel (14)
+Test Current Result and Flag Previous Result and Date Units Reference Interval
+Glucose 01 91 118 02/20/2024 mg/dL 70-99
+Creatinine01 0.95 0.91 02/20/2024 mg/dL 0.76-1.27
+eGFR 88 84 02/20/2024 mL/min/1.73 >59
+BUN/Creatinine Ratio 14 15 02/20/2024 10-24
+Sodium 01 141 140 02/20/2024 mmol/L 134-144
+Alkaline Phosphatase 01 104 90* 02/20/2024 IU/L 47-123
+* Previous Reference Interval: (Alkaline Phosphatase: 44-121 IU/L)
+Lipid Panel w/ Chol/HDL Ratio
+Test Current Result and Flag Previous Result and Date Units Reference Interval
+VLDL Cholesterol Cal 21 30 02/20/2024 mg/dL 5-40
+LDL Chol Calc (NIH) 79 85 02/20/2024 mg/dL 0-99
+T. Chol/HDL Ratio 2.6 3.4 09/30/2021 ratio 0.0-5.0
+Please Note: 01
+T. Chol/HDL Ratio
+Men Women
+1/2 Avg.Risk 3.4 3.3
+Avg.Risk 5.0 4.4
+2X Avg.Risk 9.6 7.1
+3X Avg.Risk 23.4 11.0
+Albumin/Creatinine Ratio,Urine
+Test Current Result and Flag Previous Result and Date Units Reference Interval
+Creatinine, Urine01 68.2 mg/dL Not Estab.
+Albumin/Creatinine Ratio,Urine (Cont.)
+Albumin, Urine 01 <3.0 ug/mL Not Estab.
+Alb/Creat Ratio <4 mg/g creat 0-29
+Normal: 0 - 29
+Moderately increased: 30 - 300
+Severely increased: >300
+Lamotrigine (Lamictal), Serum
+Test Current Result and Flag Previous Result and Date Units Reference Interval
+Lamotrigine, Serum 01 4.1 ug/mL 2.0-20.0
+Detection Limit = 1.0
+Performing Labs
+01: BN - Labcorp Burlington
+"""
+
+# Anonymized copy of a real four-page LabCorp "Patient Report" PDF (text layer
+# as extracted natively). The layout is kept as printed, including what tripped
+# up the parser: footnote markers on most rows but not all ("Globulin", "eGFR"),
+# a marker glued to the name ("Creatinine01"), two-digit results next to
+# two-digit previous results, first-time results with no previous result or date,
+# "<" results, the section repeated under "(Cont.)", page headers and footers,
+# and the "Historical Results & Insights" pages, whose numbers are not results.
+# Everything identifying is replaced (patient, physician, IDs, phone numbers,
+# addresses, dates) and the values are changed but stay in range and keep their
+# shape. Every previous result differs from its current result.
+LABCORP_PATIENT_REPORT_FOUR_PAGES_TEXT = """Sample, Patient 01/01/1970 Patient Report
+DOB:
+Patient ID: 0000 Age: 55 Account Number: 00000000
+Specimen ID: 000-000-0000-0 Sex: Female Ordering Physician: A DOCTOR
+Date Collected: 06/10/2025 Date Received: 06/10/2025 Date Reported: 06/11/2025 Fasting: No
+Ordered Items: Comp. Metabolic Panel (14); Lipid Panel w/ Chol/HDL Ratio; Albumin/Creatinine Ratio,Urine; Lamotrigine
+(Lamictal), Serum; Drawing Fee
+Date Collected: 06/10/2025
+Comp. Metabolic Panel (14)
+Test Current Result and Flag Previous Result and Date Units Reference Interval
+Glucose 01 92 118 05/21/2024 mg/dL 70-99
+BUN 01 16 15 05/21/2024 mg/dL 8-27
+Creatinine01 1.04 1.12 05/21/2024 mg/dL 0.76-1.27
+eGFR 81 78 05/21/2024 mL/min/1.73 >59
+BUN/Creatinine Ratio 15 13 05/21/2024 10-24
+Sodium 01 141 138 05/21/2024 mmol/L 134-144
+Potassium 01 4.3 4.7 05/21/2024 mmol/L 3.5-5.2
+Chloride 01 103 100 05/21/2024 mmol/L 96-106
+Carbon Dioxide, Total 01 24 27 05/21/2024 mmol/L 20-29
+Calcium 01 9.4 9.2 05/21/2024 mg/dL 8.6-10.2
+Protein, Total 01 6.9 6.6 05/21/2024 g/dL 6.0-8.5
+Albumin 01 4.2 4.4 05/21/2024 g/dL 3.9-4.9
+Globulin, Total 2.7 2.2 05/21/2024 g/dL 1.5-4.5
+Bilirubin, Total 01 0.4 0.7 05/21/2024 mg/dL 0.0-1.2
+Alkaline Phosphatase 01 108 86* 05/21/2024 IU/L 47-123
+AST (SGOT) 01 27 31 05/21/2024 IU/L 0-40
+ALT (SGPT) 01 29 58 05/21/2024 IU/L 0-44
+* Previous Reference Interval: (Alkaline Phosphatase: 44-121 IU/L)
+Lipid Panel w/ Chol/HDL Ratio
+Test Current Result and Flag Previous Result and Date Units Reference Interval
+Cholesterol, Total 01 172 168 05/21/2024 mg/dL 100-199
+Triglycerides 01 112 148 05/21/2024 mg/dL 0-149
+HDL Cholesterol 01 58 52 05/21/2024 mg/dL >39
+VLDL Cholesterol Cal 22 29 05/21/2024 mg/dL 5-40
+LDL Chol Calc (NIH) 92 87 05/21/2024 mg/dL 0-99
+T. Chol/HDL Ratio 3.0 3.6 10/14/2021 ratio 0.0-5.0
+Please Note: 01
+T. Chol/HDL Ratio
+Men Women
+1/2 Avg.Risk 3.4 3.3
+Avg.Risk 5.0 4.4
+2X Avg.Risk 9.6 7.1
+3X Avg.Risk 23.4 11.0
+Albumin/Creatinine Ratio,Urine
+Test Current Result and Flag Previous Result and Date Units Reference Interval
+Creatinine, Urine01 84.3 mg/dL Not Estab.
+Date Created and Stored 06/15/25 1200 ET Duplicate Final Report Page 1 of 4
+©2025 Laboratory Corporation of America® Holdings This document contains private and confidential health information protected by state and federal law.
+All Rights Reserved - Enterprise Report Version 2.00 If you have received this document in error please call 800-762-4344
+Sample, Patient 01/01/1970 Patient Report
+DOB:
+Patient ID: 0000 Age: 55 Account Number: 00000000
+Specimen ID: 000-000-0000-0 Sex: Female Ordering Physician: A DOCTOR
+Date Collected: 06/10/2025
+Albumin/Creatinine Ratio,Urine (Cont.)
+Albumin, Urine 01 <3.0 ug/mL Not Estab.
+Alb/Creat Ratio <4 mg/g creat 0-29
+Normal: 0 - 29
+Moderately increased: 30 - 300
+Severely increased: >300
+Lamotrigine (Lamictal), Serum
+Test Current Result and Flag Previous Result and Date Units Reference Interval
+Lamotrigine, Serum 01 5.6 ug/mL 2.0-20.0
+Detection Limit = 1.0
+Previous Result
+The Previous Result is listed for the most recent test performed by Labcorp in the past 5 years where there is sufficient patient demographic data to
+match the result to the patient. Results from certain tests are excluded from the Previous Result display.
+Icon Legend
+Out of Reference Range Critical or Alert
+Performing Labs
+01: BN - Labcorp Burlington, 1447 York Court, Burlington, NC 27215-3361 Dir: A Director, MD
+For inquiries, the physician may contact Branch: 800-762-4344 Lab: 800-762-4344
+Patient Details Physician Details Specimen Details
+Sample, Patient A DOCTOR Specimen ID: 000-000-0000-0
+100 EXAMPLE STREET, ANYTOWN, NC, 00000 Example Medical Group Control ID: 000000000000
+200 Example Road Ste100, Anytown, NC, 00000 Alternate Control Number: 000000000000
+Date Collected: 06/10/2025 0900 Local
+Phone: 555-0100
+Date Received: 06/10/2025 0000 ET
+Date of Birth: 01/01/1970 Phone: 555-0101
+Date Entered: 06/10/2025 1100 ET
+Age: 55 Account Number: 00000000
+Date Reported: 06/11/2025 1400 ET
+Sex: Female Physician ID:
+Patient ID: 0000 NPI: 0000000000
+Alternate Patient ID: 0000
+Date Created and Stored 06/15/25 1200 ET Duplicate Final Report Page 2 of 4
+©2025 Laboratory Corporation of America® Holdings This document contains private and confidential health information protected by state and federal law.
+All Rights Reserved - Enterprise Report Version 2.00 If you have received this document in error please call 800-762-4344
+Sample, Patient 01/01/1970 Patient Report
+DOB:
+Patient ID: 0000 Age: 55 Account Number: 00000000
+Specimen ID: 000-000-0000-0 Sex: Female Ordering Physician: A DOCTOR
+Historical Results & Insights
+Labcorp offers historical lab results data with easy-to-interpret visualizations to provide a more complete picture of a patient’slab history and improve patient care.
+Creatinine eGFR
+Current Result: 1.04 mg/dL Current Result: 81 mL/min/1.73
+1.12 93
+1.08
+89
+0.99 85
+0.96
+81
+0.93
+Oct
+14,
+2021
+Nov
+3,
+2022
+May
+21,
+2024
+Jun
+10,
+2025
+Nov
+3,
+2022
+May
+21,
+2024
+Jun
+10,
+2025
+Reference Interval: 0.76-1.27mg/dL Reference Interval: >59 mL/min/1.73
+ALT (SGPT)
+Current Result: 29 IU/L
+58†
+46†
+41
+41
+33 29
+Oct
+14,
+2021
+Nov
+3,
+2022
+May
+21,
+2024
+Jun
+10,
+2025
+Reference Interval: 0-44 IU/L
+† Fasting
+Date Created and Stored 06/15/25 1200 ET Duplicate Final Report Page 3 of 4
+©2025 Laboratory Corporation of America® Holdings This document contains private and confidential health information protected by state and federal law.
+All Rights Reserved - Enterprise Report Version 2.00 If you have received this document in error please call 800-762-4344
+Sample, Patient 01/01/1970 Patient Report
+DOB:
+Patient ID: 0000 Age: 55 Account Number: 00000000
+Specimen ID: 000-000-0000-0 Sex: Female Ordering Physician: A DOCTOR
+Cardiovascular Tests
+Total
+Date Chol. TG HDL-C VLDL LDL-C
+06/10/2025 172 112 58 22 92
+05/21/2024† 168 148 52 29 87
+11/03/2022† 181 131 63 26 92
+08/17/2022 176 190 61 38 77
+10/14/2021 198 180 59 36 103
+Ref. Interval 100-199 0-149 >39 5-40 0-99
+Units mg/dL mg/dL mg/dL mg/dL mg/dL
+† Fasting
+Date Created and Stored 06/15/25 1200 ET Duplicate Final Report Page 4 of 4
+©2025 Laboratory Corporation of America® Holdings This document contains private and confidential health information protected by state and federal law.
+All Rights Reserved - Enterprise Report Version 2.00 If you have received this document in error please call 800-762-4344
+"""
