@@ -102,6 +102,10 @@ _UNRESTRICT_LINE = re.compile(rb"^\\unrestrict ([A-Za-z0-9]+)\r?\n?$")
 # Only to skip COPY data; \restrict, not this scan, is what blocks psql commands
 _COPY_FROM_STDIN = re.compile(rb"(?i)^\s*copy\s.*\sfrom\s+stdin\b")
 _CONNECT_LINE = re.compile(rb"^\s*\\(?:connect|c)\s")
+_SQL_SPECIAL = re.compile(rb"""['"$;]|--|/\*""")
+_DOLLAR_TAG = re.compile(rb"\$(?:[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)?\$")
+_IDENT_CHAR = re.compile(rb"[A-Za-z0-9_$\x80-\xff]")
+_BLOCK_COMMENT_MARK = re.compile(rb"/\*|\*/")
 MISTYPED_FILES_BACKUP_MESSAGE = (
     "This backup was uploaded as a files backup but holds a database. Upload it "
     "again so it restores as a full backup."
@@ -252,6 +256,91 @@ def _is_blank_or_comment(line: bytes) -> bool:
     return not stripped or stripped.startswith(b"--")
 
 
+class _SqlLexState:
+    """Whether each fed line of a psql script starts outside SQL quotes and comments."""
+
+    def __init__(self) -> None:
+        self._closer: Optional[bytes] = None
+        self._backslash_escapes = False
+        self._comment_depth = 0
+        self.in_statement = False
+
+    @property
+    def neutral(self) -> bool:
+        return self._closer is None and not self._comment_depth
+
+    def feed(self, line: bytes) -> None:
+        pos = 0
+        while pos < len(line):
+            if self._comment_depth:
+                pos = self._skip_block_comment(line, pos)
+            elif self._closer is not None:
+                pos = self._skip_quoted(line, pos)
+            else:
+                pos = self._skip_code(line, pos)
+
+    def _skip_code(self, line: bytes, pos: int) -> int:
+        match = _SQL_SPECIAL.search(line, pos)
+        code_end = match.start() if match else len(line)
+        if line[pos:code_end].strip():
+            self.in_statement = True
+        if match is None:
+            return len(line)
+        token, start = match.group(), match.start()
+        if token == b"--":
+            return len(line)
+        if token == b"/*":
+            self._comment_depth = 1
+            return match.end()
+        if token == b";":
+            self.in_statement = False
+            return match.end()
+        self.in_statement = True
+        # A $ or quote that continues an identifier, like a$b$, opens nothing
+        follows_ident = start > 0 and _IDENT_CHAR.match(line, start - 1) is not None
+        if token == b"$":
+            tag = None if follows_ident else _DOLLAR_TAG.match(line, start)
+            if tag is None:
+                return match.end()
+            self._closer = tag.group()
+            return tag.end()
+        if token == b"'" and follows_ident and line[start - 1 : start] in (b"E", b"e"):
+            self._backslash_escapes = (
+                start < 2 or _IDENT_CHAR.match(line, start - 2) is None
+            )
+        self._closer = token
+        return match.end()
+
+    def _skip_quoted(self, line: bytes, pos: int) -> int:
+        closer = self._closer
+        while True:
+            found = line.find(closer, pos)
+            if self._backslash_escapes:
+                backslash = line.find(b"\\", pos)
+                if backslash >= 0 and (found < 0 or backslash < found):
+                    pos = backslash + 2
+                    continue
+            if found < 0:
+                return len(line)
+            pos = found + len(closer)
+            # A doubled quote stands for itself; dollar quotes have no escape
+            if len(closer) == 1 and line[pos : pos + 1] == closer:
+                pos += 1
+                continue
+            self._closer = None
+            self._backslash_escapes = False
+            return pos
+
+    def _skip_block_comment(self, line: bytes, pos: int) -> int:
+        while self._comment_depth:
+            mark = _BLOCK_COMMENT_MARK.search(line, pos)
+            if mark is None:
+                return len(line)
+            self._comment_depth += 1 if mark.group() == b"/*" else -1
+            pos = mark.end()
+        return pos
+
+
 def _restricted_sql_lines(sql: IO[bytes]) -> Iterator[bytes]:
     """The SQL's lines without pg_dump's own restrict pair.
 
@@ -259,9 +348,10 @@ def _restricted_sql_lines(sql: IO[bytes]) -> Iterator[bytes]:
     \\unrestrict with its key after all SQL. Matching lines elsewhere are kept.
 
     Raises:
-        RestoreRefusedError: a line outside COPY data is a \\connect, which a restricted
-            psql would reject only after tables are dropped.
+        RestoreRefusedError: a line outside COPY data and SQL quotes is a \\connect,
+            which a restricted psql would reject only after tables are dropped.
     """
+    lex = _SqlLexState()
     in_copy = False
     in_header = True
     dump_key = None
@@ -285,13 +375,19 @@ def _restricted_sql_lines(sql: IO[bytes]) -> Iterator[bytes]:
                 in_header = False
                 continue
             in_header = _is_blank_or_comment(line)
-        closing = _UNRESTRICT_LINE.match(line)
-        if dump_key is not None and closing and closing.group(1) == dump_key:
-            held = [line]
-            continue
-        if _CONNECT_LINE.match(line):
-            raise RestoreRefusedError(SQL_CONNECT_REFUSED_MESSAGE)
-        in_copy = _COPY_FROM_STDIN.match(line) is not None
+        if lex.neutral:
+            closing = _UNRESTRICT_LINE.match(line)
+            if dump_key is not None and closing and closing.group(1) == dump_key:
+                held = [line]
+                continue
+            if _CONNECT_LINE.match(line):
+                raise RestoreRefusedError(SQL_CONNECT_REFUSED_MESSAGE)
+            # psql takes the rest of a backslash line as the command's arguments
+            if line.lstrip().startswith(b"\\"):
+                yield line
+                continue
+            in_copy = not lex.in_statement and _COPY_FROM_STDIN.match(line) is not None
+        lex.feed(line)
         yield line
     yield from held[1:]
 

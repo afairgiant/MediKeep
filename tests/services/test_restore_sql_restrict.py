@@ -94,10 +94,46 @@ class TestRestrictedSqlLines:
             b"INSERT INTO notes VALUES ('share at\n\\server\\share');\n",
             # COPY headers other than pg_dump's exact form
             b"copy t (a) from STDIN with (format text);\n\\connect x\n\\.\n",
+            # Inside SQL quotes and comments psql reads these as text
+            b"CREATE FUNCTION f() RETURNS text AS $body$\n\\connect x\n$body$;\n",
+            b"SELECT 'it''s\n\\c x\n';\n",
+            b"SELECT E'it\\'s\n\\c x\n';\n",
+            b'CREATE TABLE "odd\n\\c x\n" (a int);\n',
+            b"/* outer /* inner */\n\\connect x\n*/ SELECT 1;\n",
         ],
     )
     def test_keeps_lines_that_are_not_a_database_switch(self, sql):
         assert _lines(sql) == sql
+
+    @pytest.mark.parametrize(
+        "sql",
+        [
+            b"SELECT $$\n\\connect x\n$$;\n\\connect other\n",
+            b"SELECT 'a;b';\n\\c other\n",
+            b"SELECT a$b$c FROM t;\n\\connect other\n",
+            b"SELECT 1; -- it's\n\\connect other\n",
+        ],
+    )
+    def test_refuses_a_connect_after_quotes_close(self, sql):
+        with pytest.raises(RestoreRefusedError):
+            _lines(sql)
+
+    @pytest.mark.parametrize(
+        "quoted",
+        [
+            b"COMMENT ON TABLE t IS '\ncopy t from stdin;\n';\n",
+            b"CREATE FUNCTION f() RETURNS void AS $$\nCOPY t FROM stdin;\n$$;\n",
+            b"SELECT 1,\ncopy t from stdin;\n",
+        ],
+    )
+    def test_copy_shaped_sql_does_not_hide_later_lines(self, quoted):
+        sql = b"\\restrict AbC123\n" + quoted + b"\\connect other\n"
+
+        with pytest.raises(RestoreRefusedError):
+            _lines(sql)
+        assert (
+            _lines(b"\\restrict AbC123\n" + quoted + b"\\unrestrict AbC123\n") == quoted
+        )
 
 
 class TestWriteRestrictedSql:
