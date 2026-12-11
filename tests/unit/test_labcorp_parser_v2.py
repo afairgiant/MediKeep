@@ -559,6 +559,29 @@ class TestLabCorpParserPatientReportLayout:
             ("Neutrophils (Absolute)", 3.2)
         ]
 
+    def test_space_after_a_comparator_still_makes_a_comparison(self, parser):
+        """'< 3.0' is the same result as '<3.0', and the name stays whole."""
+        result = parser.parse("Albumin, Urine 01 < 3.0 ug/mL Not Estab.")[0]
+
+        assert result.test_name == "Albumin, Urine"
+        assert result.value is None
+        assert result.qualitative_value == "<3.0"
+        assert (result.unit, result.reference_range) == ("ug/mL", "Not Estab.")
+
+    def test_garbled_date_does_not_borrow_the_next_rows_unit(self, parser):
+        """A row with a garbled date and no interval is not joined to the next row."""
+        results = parser.parse(
+            "WBC 6.2 8.6 11/23/2O22 x10E3/uL\n"
+            "RBC 4.85 4.66 11/23/2022 x10E6/uL 4.14-5.80"
+        )
+
+        assert [
+            (r.test_name, r.value, r.unit, r.reference_range) for r in results
+        ] == [
+            ("WBC", 6.2, "x10E3/uL", ""),
+            ("RBC", 4.85, "x10E6/uL", "4.14-5.80"),
+        ]
+
     def test_text_after_the_marker_is_not_a_numeric_result(self, parser):
         """With no number after the marker, the marker is not the result."""
         assert parser.parse("Hep C Virus Ab 01 Non Reactive Non Reactive") == []
@@ -688,6 +711,17 @@ class TestLabCorpReportWithComments:
             ("Hematocrit", 44.1, "%", "37.5-51.0"),
         ]
         assert {r.test_date for r in results} == {"2025-09-16"}
+
+    def test_commentary_wrapped_after_its_unit_is_not_a_result(self):
+        """A sentence wrapped right after 'ng/mL' leaves a fragment that is no row."""
+        text = (
+            "PSA value 0.2 ng/mL\n"
+            "or greater followed by a subsequent confirmatory\n"
+            "PSA value 0.2 ng/mL\n"
+            "or greater."
+        )
+
+        assert LabCorpParserV2().parse(text) == []
 
 
 class TestLabCorpFormattedText:

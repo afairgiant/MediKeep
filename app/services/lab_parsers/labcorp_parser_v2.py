@@ -39,7 +39,7 @@ class LabCorpParserV2(BaseLabParser):
     # with text after its marker ("Hep C Virus Ab 01 Non Reactive") would give up
     # the marker and store 1.0 as the result.
     _CURRENT_AND_REST = (
-        r"\s+(?P<current>[<>]?(?!0\d)\d+\.?\d*)"
+        r"\s+(?P<current>(?:[<>]\s*)?(?!0\d)\d+\.?\d*)"
         r"(?:\s+(?P<flag>High|Low|Critical|H|L))?"
         r"(?=\s|$)(?P<rest>.*)$"
     )
@@ -183,12 +183,18 @@ class LabCorpParserV2(BaseLabParser):
         rest = match.group("rest")
         unit, ref_range = self._split_unit_and_reference(rest)
 
-        # A real row carries a previous result, a unit or a reference interval;
-        # without any of them the numbers are most likely something else.
-        if not (unit or ref_range or self._PREVIOUS_RESULT_DATE.search(rest)):
+        # A real row has a footnote marker, a reference interval or a previous
+        # result's date (garbled by OCR or not), and a unit, interval or date. A
+        # unit alone is not enough: a sentence such as "PSA value 0.2 ng/mL or
+        # greater ..." has one, and so does a fragment of it wrapped after the unit.
+        has_date = bool(self._DATE_FRAGMENT.search(rest))
+        has_marker = bool(match.groupdict().get("marker"))
+        if not (has_marker or ref_range or has_date):
+            return None
+        if not (unit or ref_range or has_date):
             return None
 
-        current = match.group("current")
+        current = re.sub(r"\s+", "", match.group("current"))
         if current[0] in "<>":
             # Below/above the measuring range: the exact value isn't known
             value, qualitative_value = None, current
@@ -231,16 +237,6 @@ class LabCorpParserV2(BaseLabParser):
             unit_text, ref_range = match.group("unit"), match.group("reference")
         else:
             unit_text, ref_range = rest, self._extract_range(rest)
-
-        # A unit alone is a single token. More text after it, with no reference
-        # interval or previous date, is a sentence that happens to hold a number
-        # ("PSA value 0.2 ng/mL or greater followed by ..."), not a result row.
-        if (
-            not ref_range
-            and not date_match
-            and len(self._UNIT_DESCRIPTOR.sub("", unit_text).split()) > 1
-        ):
-            return "", ""
 
         return self._normalize_unit(unit_text), ref_range.strip()
 
