@@ -135,6 +135,29 @@ class TestRestrictedSqlLines:
             _lines(b"\\restrict AbC123\n" + quoted + b"\\unrestrict AbC123\n") == quoted
         )
 
+    @pytest.mark.parametrize(
+        "setting",
+        [
+            b"SET standard_conforming_strings = off;\n",
+            b"set standard_conforming_strings to 'false';\n",
+        ],
+    )
+    def test_plain_strings_honor_backslash_escapes_when_not_standard(self, setting):
+        sql = setting + b"INSERT INTO t VALUES ('it\\'s');\n"
+
+        assert _lines(b"\\restrict AbC123\n" + sql + b"\\unrestrict AbC123\n") == sql
+        with pytest.raises(RestoreRefusedError):
+            _lines(sql + b"\\connect other\n")
+
+    def test_standard_strings_turned_back_on_end_backslash_escapes(self):
+        sql = (
+            b"SET standard_conforming_strings = off;\n"
+            b"SET standard_conforming_strings = on;\n"
+            b"INSERT INTO t VALUES ('C:\\');\n"
+        )
+
+        assert _lines(b"\\restrict AbC123\n" + sql + b"\\unrestrict AbC123\n") == sql
+
 
 class TestWriteRestrictedSql:
     def test_starts_with_the_given_key(self, tmp_path):

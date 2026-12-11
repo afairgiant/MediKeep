@@ -106,6 +106,11 @@ _SQL_SPECIAL = re.compile(rb"""['"$;]|--|/\*""")
 _DOLLAR_TAG = re.compile(rb"\$(?:[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)?\$")
 _IDENT_CHAR = re.compile(rb"[A-Za-z0-9_$\x80-\xff]")
 _BLOCK_COMMENT_MARK = re.compile(rb"/\*|\*/")
+_QUOTE_OR_BACKSLASH = re.compile(rb"['\\]")
+_STANDARD_STRINGS_SET = re.compile(
+    rb"(?i)^\s*set\s+(?:session\s+|local\s+)?standard_conforming_strings"
+    rb"\s*(?:=|to\b)\s*'?(on|off|true|false|default)\b"
+)
 MISTYPED_FILES_BACKUP_MESSAGE = (
     "This backup was uploaded as a files backup but holds a database. Upload it "
     "again so it restores as a full backup."
@@ -263,6 +268,7 @@ class _SqlLexState:
         self._closer: Optional[bytes] = None
         self._backslash_escapes = False
         self._comment_depth = 0
+        self._standard_strings = True
         self.in_statement = False
 
     @property
@@ -270,6 +276,13 @@ class _SqlLexState:
         return self._closer is None and not self._comment_depth
 
     def feed(self, line: bytes) -> None:
+        if self.neutral and not self.in_statement:
+            setting = _STANDARD_STRINGS_SET.match(line)
+            if setting:
+                self._standard_strings = setting.group(1).lower() not in (
+                    b"off",
+                    b"false",
+                )
         pos = 0
         while pos < len(line):
             if self._comment_depth:
@@ -304,24 +317,31 @@ class _SqlLexState:
                 return match.end()
             self._closer = tag.group()
             return tag.end()
-        if token == b"'" and follows_ident and line[start - 1 : start] in (b"E", b"e"):
-            self._backslash_escapes = (
-                start < 2 or _IDENT_CHAR.match(line, start - 2) is None
-            )
+        if token == b"'":
+            if follows_ident and line[start - 1 : start] in (b"E", b"e"):
+                self._backslash_escapes = (
+                    start < 2 or _IDENT_CHAR.match(line, start - 2) is None
+                )
+            else:
+                self._backslash_escapes = not self._standard_strings
         self._closer = token
         return match.end()
 
     def _skip_quoted(self, line: bytes, pos: int) -> int:
         closer = self._closer
         while True:
-            found = line.find(closer, pos)
             if self._backslash_escapes:
-                backslash = line.find(b"\\", pos)
-                if backslash >= 0 and (found < 0 or backslash < found):
-                    pos = backslash + 2
+                stop = _QUOTE_OR_BACKSLASH.search(line, pos)
+                if stop is None:
+                    return len(line)
+                if stop.group() == b"\\":
+                    pos = stop.end() + 1
                     continue
-            if found < 0:
-                return len(line)
+                found = stop.start()
+            else:
+                found = line.find(closer, pos)
+                if found < 0:
+                    return len(line)
             pos = found + len(closer)
             # A doubled quote stands for itself; dollar quotes have no escape
             if len(closer) == 1 and line[pos : pos + 1] == closer:
