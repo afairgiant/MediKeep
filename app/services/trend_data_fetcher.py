@@ -15,6 +15,7 @@ from app.core.logging.config import get_logger
 from app.crud.lab_test_component import (
     _component_sort_date,
     _normalized_test_name,
+    _recorded_date,
     apply_unit_filter,
     lab_test_component as crud_lab_test_component,
 )
@@ -203,6 +204,10 @@ class TrendDataFetcher:
             unit=unit,
         )
 
+        # Undated readings are left out of the statistics shown beside the chart as
+        # well, not only out of the plot.
+        components = self._dated(components)
+
         display_name = f"{test_name} ({unit})" if unit else test_name
 
         if not components:
@@ -234,12 +239,7 @@ class TrendDataFetcher:
         values = []
         statuses = []
         for comp in components_chronological:
-            recorded = (
-                comp.lab_result.completed_date
-                if comp.lab_result and comp.lab_result.completed_date
-                else comp.created_at
-            )
-            dates.append(recorded)
+            dates.append(_recorded_date(comp))
             values.append(comp.value)
             statuses.append(comp.status or "unknown")
 
@@ -359,8 +359,10 @@ class TrendDataFetcher:
                 available_by_group[self._lab_group_key(entry)] = entry
 
         legacy_only_added = False
-        for legacy in crud_lab_test_component.get_legacy_components(
-            self.db, patient_id=patient_id
+        for legacy in self._dated(
+            crud_lab_test_component.get_legacy_components(
+                self.db, patient_id=patient_id
+            )
         ):
             name = (legacy.canonical_test_name or legacy.test_name or "").strip()
             if legacy.value is None or len(name) < 2:
@@ -382,6 +384,13 @@ class TrendDataFetcher:
         if legacy_only_added:
             available.sort(key=lambda e: (e["test_name"].casefold(), e["unit"].lower()))
         return available
+
+    @staticmethod
+    def _dated(components: List[Any]) -> List[Any]:
+        """The readings that have a date. One without any (a legacy result saved
+        before created_at had a default) has no place on a chart's time axis, so it
+        is not plotted, counted or summarized in the report builder."""
+        return [c for c in components if _recorded_date(c) is not None]
 
     @staticmethod
     def _lab_group_key(entry: Dict[str, Any]) -> Tuple[str, str]:
@@ -435,8 +444,13 @@ class TrendDataFetcher:
                         and_(
                             LabTestComponent.canonical_test_name.isnot(None),
                             func.trim(LabTestComponent.canonical_test_name) != "",
-                            func.lower(func.trim(LabTestComponent.canonical_test_name))
-                            == func.lower(func.trim(test_name)),
+                            func.lower(
+                                func.rtrim(
+                                    func.trim(LabTestComponent.canonical_test_name),
+                                    ",;: ",
+                                )
+                            )
+                            == func.lower(test_name.strip().rstrip(",;: ")),
                         ),
                         and_(
                             or_(
@@ -444,7 +458,7 @@ class TrendDataFetcher:
                                 func.trim(LabTestComponent.canonical_test_name) == "",
                             ),
                             func.lower(func.rtrim(LabTestComponent.test_name, ",;: "))
-                            == func.lower(test_name),
+                            == func.lower(test_name.rstrip(",;: ")),
                         ),
                     ),
                 )
@@ -464,13 +478,15 @@ class TrendDataFetcher:
                 query = query.filter(recorded_date_expr <= date_to)
 
         legacy_count = len(
-            crud_lab_test_component.get_legacy_components(
-                self.db,
-                patient_id=patient_id,
-                test_name=test_name,
-                date_from=date_from,
-                date_to=date_to,
-                unit=unit,
+            self._dated(
+                crud_lab_test_component.get_legacy_components(
+                    self.db,
+                    patient_id=patient_id,
+                    test_name=test_name,
+                    date_from=date_from,
+                    date_to=date_to,
+                    unit=unit,
+                )
             )
         )
         return (query.scalar() or 0) + legacy_count

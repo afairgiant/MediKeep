@@ -281,6 +281,112 @@ class TestLegacyResultsInReportTrends:
             test_patient.id, available[0]["test_name"], unit="%"
         )
 
+    def test_undated_legacy_result_is_left_out_of_statistics_picker_and_count(
+        self, db_session: Session, test_patient
+    ):
+        """A legacy result with neither a completed nor a created date cannot be
+        plotted. The statistics shown beside the chart, the picker count and the
+        record count must not include a point the chart leaves out."""
+        self._linked_component(db_session, test_patient, 5.0, date(2024, 1, 1))
+        self._linked_component(db_session, test_patient, 7.0, date(2024, 6, 1))
+        undated = self._legacy(db_session, test_patient, "A1C", 100.0, None)
+        undated.created_at = None
+        undated.updated_at = None
+        db_session.commit()
+        fetcher = TrendDataFetcher(db_session)
+
+        plotted = fetcher.fetch_lab_test_trend(
+            test_patient.id, "Hemoglobin A1c", unit="%"
+        )
+        available = fetcher.get_available_lab_test_names(test_patient.id)
+        count = fetcher.count_lab_test_records(
+            test_patient.id, "Hemoglobin A1c", unit="%"
+        )
+
+        assert plotted["values"] == [5.0, 7.0]
+        stats = plotted["statistics"]
+        assert (stats["count"], stats["average"], stats["max"]) == (2, 6.0, 7.0)
+        assert [a["count"] for a in available] == [2]
+        assert count == 2
+
+    def test_canonical_names_differing_in_trailing_punctuation_are_one_trend(
+        self, db_session: Session, test_patient
+    ):
+        """The picker merges these two canonical names into one entry, so selecting
+        it must read both: the lookups ignore trailing punctuation the same way."""
+        for canonical, month in [
+            ("Hemoglobin A1c", 1),
+            ("Hemoglobin A1c", 2),
+            ("Hemoglobin A1c,", 3),
+            ("Hemoglobin A1c,", 4),
+        ]:
+            order = lab_result_crud.create(
+                db_session,
+                obj_in=LabResultCreate(
+                    patient_id=test_patient.id,
+                    test_name="Panel",
+                    status="completed",
+                    completed_date=date(2024, month, 1),
+                ),
+            )
+            lab_test_component_crud.create(
+                db_session,
+                obj_in=LabTestComponentCreate(
+                    lab_result_id=order.id,
+                    test_name="HbA1c",
+                    canonical_test_name=canonical,
+                    value=5.0 + month / 10,
+                    unit="%",
+                ),
+            )
+        fetcher = TrendDataFetcher(db_session)
+
+        available = fetcher.get_available_lab_test_names(test_patient.id)
+
+        assert len(available) == 1
+        assert available[0]["count"] == 4
+        name = available[0]["test_name"]
+        assert fetcher.count_lab_test_records(test_patient.id, name, unit="%") == 4
+        assert (
+            len(fetcher.fetch_lab_test_trend(test_patient.id, name, unit="%")["values"])
+            == 4
+        )
+
+    def test_count_ignores_trailing_punctuation_in_the_requested_name(
+        self, db_session: Session, test_patient
+    ):
+        """The trend lookup ignores trailing punctuation in the requested name, so
+        the count for the same name must too."""
+        for month in (1, 2):
+            order = lab_result_crud.create(
+                db_session,
+                obj_in=LabResultCreate(
+                    patient_id=test_patient.id,
+                    test_name="Panel",
+                    status="completed",
+                    completed_date=date(2024, month, 1),
+                ),
+            )
+            lab_test_component_crud.create(
+                db_session,
+                obj_in=LabTestComponentCreate(
+                    lab_result_id=order.id,
+                    test_name="Zorblax Index",
+                    value=float(month),
+                    unit="u",
+                ),
+            )
+        fetcher = TrendDataFetcher(db_session)
+
+        count = fetcher.count_lab_test_records(
+            test_patient.id, "Zorblax Index,", unit="u"
+        )
+        plotted = fetcher.fetch_lab_test_trend(
+            test_patient.id, "Zorblax Index,", unit="u"
+        )
+
+        assert count == len(plotted["values"]) == 2
+
     def test_one_component_and_one_legacy_result_make_a_listed_test(
         self, db_session: Session, test_patient
     ):

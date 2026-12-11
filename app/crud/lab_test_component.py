@@ -579,8 +579,12 @@ class CRUDLabTestComponent(
                         and_(
                             self.model.canonical_test_name.isnot(None),
                             func.trim(self.model.canonical_test_name) != "",
-                            func.lower(func.trim(self.model.canonical_test_name))
-                            == func.lower(func.trim(test_name)),
+                            func.lower(
+                                func.rtrim(
+                                    func.trim(self.model.canonical_test_name), ",;: "
+                                )
+                            )
+                            == func.lower(test_name.strip().rstrip(",;: ")),
                         ),
                         and_(
                             or_(
