@@ -7344,18 +7344,26 @@ Base path: `/api/v1/admin/trash`
 
 `POST /admin/trash/restore`
 
-- **Purpose**: Restore a file, or a folder trashed as one entry, from trash
-- **Query Parameters**:
+- **Purpose**: Restore a file, or a folder trashed as one entry, from trash. Only the
+  stored file comes back; it is not reattached to a record
+- **Request Body** (JSON):
   - `trash_path` (string, required): Path to file in trash; any other folder is refused
-  - `restore_path` (string, optional): Target restore path
+  - `restore_path` (string, optional): Target restore path inside the upload directory and
+    outside trash; defaults to the original location, or the upload directory when that is
+    no longer valid
 - **Success Response** (200):
 
 ```json
 {
   "status": "success",
-  "message": "File restored to original location"
+  "trash_path": "/app/uploads/trash/2026-01-01/note.txt",
+  "restored_path": "/app/uploads/files/note.txt"
 }
 ```
+
+- **Error Responses**: `400` for a path outside trash, a day folder or a `restore_path`
+  outside the upload directory or inside trash; `404` when nothing is at `trash_path`;
+  `500` when the entry cannot be moved, in which case it stays in trash
 
 #### Permanently Delete from Trash
 

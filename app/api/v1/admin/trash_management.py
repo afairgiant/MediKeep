@@ -5,6 +5,7 @@ Admin API endpoints for trash management.
 from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from app.api.deps import get_current_admin_user
 from app.core.logging.config import get_logger
@@ -14,6 +15,11 @@ from app.services.file_management_service import file_management_service
 
 router = APIRouter()
 logger = get_logger(__name__, "app")
+
+
+class TrashRestoreRequest(BaseModel):
+    trash_path: str
+    restore_path: Optional[str] = None
 
 
 def _log_trash_failure(event: str, user: User, error: Exception) -> None:
@@ -58,16 +64,17 @@ async def cleanup_old_trash(
 
 
 @router.post("/trash/restore")
-async def restore_file_from_trash(
-    trash_path: str,
-    restore_path: Optional[str] = None,
+def restore_file_from_trash(
+    request: TrashRestoreRequest,
     current_user: User = Depends(get_current_admin_user),
 ) -> Dict[str, str]:
     """
     Restore a file from trash to its original location or specified path.
     """
     try:
-        return file_management_service.restore_from_trash(trash_path, restore_path)
+        return file_management_service.restore_from_trash(
+            request.trash_path, request.restore_path
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except FileNotFoundError:

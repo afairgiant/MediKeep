@@ -5,6 +5,7 @@ File Management Service for handling file operations including trash management.
 import json
 import os
 import shutil
+import threading
 from contextlib import suppress
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -12,9 +13,13 @@ from typing import Dict, List, Optional
 
 from app.core.config import settings
 from app.core.logging.config import get_logger
+from app.core.logging.constants import LogFields
 from app.core.utils.stored_files import resolve_storage_path
 
 logger = get_logger(__name__, "app")
+
+# Restores check, name and move an entry as one step so requests cannot interleave
+_RESTORE_LOCK = threading.Lock()
 
 
 def _metadata_path(trash_path: Path) -> Path:
@@ -31,6 +36,21 @@ def _read_metadata(trash_path: Path) -> Dict:
             return json.load(f)
     except (json.JSONDecodeError, OSError):
         return {}
+
+
+def _unused_restore_path(destination: Path, is_dir: bool) -> Path:
+    """``destination``, or a ``_restored_N`` variant of it that does not exist yet."""
+    if not destination.exists():
+        return destination
+    # Directory names (DICOM UIDs) contain dots that are not extensions
+    name_parts = [destination.name] if is_dir else destination.name.rsplit(".", 1)
+    suffix = f".{name_parts[1]}" if len(name_parts) == 2 else ""
+    counter = 1
+    while True:
+        candidate = destination.parent / f"{name_parts[0]}_restored_{counter}{suffix}"
+        if not candidate.exists():
+            return candidate
+        counter += 1
 
 
 def _write_metadata(trash_path: Path, source: Path, reason: Optional[str], **extra):
@@ -251,64 +271,85 @@ class FileManagementService:
 
         Returns:
             Dictionary with restore operation details
+
+        Raises:
+            ValueError: ``restore_path`` is outside storage or inside trash, or as
+                resolve_trash_entry.
+            FileNotFoundError: as resolve_trash_entry.
+            RuntimeError: the entry could not be moved out of trash.
         """
-        try:
+        # Resolving inside the lock makes a concurrent restore of one entry a 404
+        with _RESTORE_LOCK:
             trash_file = self.resolve_trash_entry(trash_path)
-            metadata_path = _metadata_path(trash_file)
             original_path = _read_metadata(trash_file).get("original_path")
 
-            # Determine restore destination
             if restore_path:
-                destination = resolve_storage_path(restore_path)
+                destination = self._restore_destination(restore_path)
                 if destination is None:
                     raise ValueError(
-                        f"Invalid restore path: {restore_path}. Files can only be restored to uploads directory."
+                        f"Invalid restore path: {restore_path}. Files can only be "
+                        "restored to the uploads directory, outside trash."
                     )
-            elif original_destination := resolve_storage_path(original_path):
-                destination = original_destination
             else:
-                # Fallback to uploads directory
-                destination = self.uploads_dir / trash_file.name
-
-            # Ensure destination directory exists
-            destination.parent.mkdir(parents=True, exist_ok=True)
-
-            # Handle destination conflicts
-            if destination.exists():
-                # Directory names (DICOM UIDs) contain dots that are not extensions
-                name_parts = (
-                    [destination.name]
-                    if trash_file.is_dir()
-                    else destination.name.rsplit(".", 1)
+                destination = (
+                    self._restore_destination(original_path)
+                    or self.uploads_dir / trash_file.name
                 )
-                suffix = f".{name_parts[1]}" if len(name_parts) == 2 else ""
-                counter = 1
-                while destination.exists():
-                    destination = (
-                        destination.parent
-                        / f"{name_parts[0]}_restored_{counter}{suffix}"
-                    )
-                    counter += 1
 
-            # Move file back from trash
-            shutil.move(str(trash_file), str(destination))
+            try:
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination = _unused_restore_path(destination, trash_file.is_dir())
+                shutil.move(str(trash_file), str(destination))
+            except OSError as error:
+                # A failed move is a server fault, not a missing or invalid trash entry
+                raise RuntimeError(
+                    f"Could not move the entry out of trash: {type(error).__name__} "
+                    f"(errno {error.errno})"
+                ) from error
 
-            # Remove metadata file
-            if metadata_path.exists():
-                metadata_path.unlink()
+        try:
+            _metadata_path(trash_file).unlink(missing_ok=True)
+        except OSError as error:
+            # The entry is already restored; a leftover sidecar is never listed
+            logger.warning(
+                "Trash sidecar left after restore",
+                extra={
+                    LogFields.CATEGORY: "app",
+                    LogFields.EVENT: "trash_sidecar_cleanup_failed",
+                    LogFields.ERROR: type(error).__name__,
+                },
+            )
 
-            logger.info(f"File restored from trash: {trash_path} -> {destination}")
+        logger.info(
+            "Trash entry restored",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "trash_entry_restored",
+            },
+        )
 
-            return {
-                "status": "success",
-                "trash_path": str(trash_file),
-                "restored_path": str(destination),
-            }
+        return {
+            "status": "success",
+            "trash_path": str(trash_file),
+            "restored_path": str(destination),
+        }
 
-        except Exception as e:
-            error_msg = f"Failed to restore file from trash: {str(e)}"
-            logger.error(error_msg)
-            raise Exception(error_msg)
+    def _restore_destination(self, path: Optional[str]) -> Optional[Path]:
+        """``path`` resolved strictly inside UPLOAD_DIR and outside trash, else None."""
+        if not path:
+            return None
+        try:
+            real_path = os.path.realpath(path)
+        except (OSError, ValueError):
+            return None
+        # realpath plus a separator-terminated prefix is the check CodeQL recognises
+        upload_root = os.path.realpath(self.uploads_dir) + os.sep
+        trash_root = os.path.realpath(self.trash_dir)
+        if not real_path.startswith(upload_root):
+            return None
+        if real_path == trash_root or real_path.startswith(trash_root + os.sep):
+            return None
+        return Path(real_path)
 
     def cleanup_old_trash(self) -> Dict[str, int]:
         """
