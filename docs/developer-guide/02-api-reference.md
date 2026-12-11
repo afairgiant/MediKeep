@@ -4463,6 +4463,26 @@ Base path: `/api/v1/insurances`
   - `tags` (array of strings, max 15): User-defined tags, same
     normalization/validation as other medical entities (lowercased,
     spaces replaced with `-`, deduplicated, 50 chars max each).
+  - `coverage_details` (object): Type-specific details, such as the keys the
+    web form sends. Some keys are checked against `insurance_type`; an empty
+    value (`null`, `""` or `0`) is not checked. Where a number is required, a
+    boolean (even `false`), `NaN`, an infinity or a number too large to
+    convert is refused:
+    - `medical`: `copay_primary_care`, `copay_specialist`,
+      `copay_emergency_room` and `copay_urgent_care` must be numbers (a
+      number or a numeric string).
+    - `dental`: `preventive_coverage`, `basic_coverage` and `major_coverage`
+      must be percentages from 0 to 100.
+    - `prescription`: `bin_number` must be 10 characters or less.
+
+    Other keys and other insurance types are stored as sent. A failed check
+    is a `422`.
+
+- **Note**: `PUT /insurances/{id}` applies the same `coverage_details` checks
+  as create, using the merged values. They run only when the update changes
+  `coverage_details` or `insurance_type`, so sending only a new
+  `insurance_type` checks the stored `coverage_details` against it, and a
+  stored row that already breaks a check can still take other edits.
 
 ### 7.2 Emergency Contacts
 
