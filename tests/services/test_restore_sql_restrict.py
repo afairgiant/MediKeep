@@ -149,12 +149,25 @@ class TestRestrictedSqlLines:
         with pytest.raises(RestoreRefusedError):
             _lines(sql + b"\\connect other\n")
 
-    def test_standard_strings_turned_back_on_end_backslash_escapes(self):
+    @pytest.mark.parametrize(
+        "back_on",
+        [
+            b"SET standard_conforming_strings = on;\n",
+            b"RESET standard_conforming_strings;\n",
+            b"reset all;\n",
+        ],
+    )
+    def test_standard_strings_turned_back_on_end_backslash_escapes(self, back_on):
         sql = (
             b"SET standard_conforming_strings = off;\n"
-            b"SET standard_conforming_strings = on;\n"
-            b"INSERT INTO t VALUES ('C:\\');\n"
+            + back_on
+            + b"INSERT INTO t VALUES ('C:\\');\n"
+            + b"\\connect other\n"
         )
+
+        with pytest.raises(RestoreRefusedError):
+            _lines(sql)
+        sql = sql.replace(b"\\connect other\n", b"")
 
         assert _lines(b"\\restrict AbC123\n" + sql + b"\\unrestrict AbC123\n") == sql
 

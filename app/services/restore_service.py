@@ -111,6 +111,9 @@ _STANDARD_STRINGS_SET = re.compile(
     rb"(?i)^\s*set\s+(?:session\s+|local\s+)?standard_conforming_strings"
     rb"\s*(?:=|to\b)\s*'?(on|off|true|false|default)\b"
 )
+_STANDARD_STRINGS_RESET = re.compile(
+    rb"(?i)^\s*reset\s+(?:standard_conforming_strings|all)\b"
+)
 MISTYPED_FILES_BACKUP_MESSAGE = (
     "This backup was uploaded as a files backup but holds a database. Upload it "
     "again so it restores as a full backup."
@@ -283,6 +286,8 @@ class _SqlLexState:
                     b"off",
                     b"false",
                 )
+            elif _STANDARD_STRINGS_RESET.match(line):
+                self._standard_strings = True
         pos = 0
         while pos < len(line):
             if self._comment_depth:
