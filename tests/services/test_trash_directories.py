@@ -21,16 +21,6 @@ PERMANENT_DELETE_URL = "/api/v1/admin/trash/permanently-delete"
 RESTORE_URL = "/api/v1/admin/trash/restore"
 
 
-@pytest.fixture
-def storage(tmp_path, monkeypatch):
-    uploads = tmp_path / "uploads"
-    trash = uploads / "trash"
-    trash.mkdir(parents=True)
-    monkeypatch.setattr(settings, "UPLOAD_DIR", uploads)
-    monkeypatch.setattr(settings, "TRASH_DIR", trash)
-    return uploads
-
-
 def _study_dir(uploads: Path, name: str = "1.2.3") -> Path:
     directory = uploads / "imaging" / "7" / name
     (directory / "1.2.3.4").mkdir(parents=True)
@@ -80,40 +70,40 @@ class TestMoveDirectoryToTrash:
 
 
 class TestTrashListingAndRestore:
-    def test_listing_shows_directory_once_with_total_size(self, storage):
+    def test_listing_shows_directory_once_with_total_size(self, db_session, storage):
         trashed = _trash(storage)
 
-        contents = FileManagementService().list_trash_contents()
+        contents = FileManagementService().list_trash_contents(db_session)
 
         assert len(contents) == 1
         assert contents[0]["trash_path"] == str(trashed)
         assert contents[0]["size_bytes"] == 15
         assert contents[0]["reason"] == "test"
 
-    def test_restore_returns_directory_to_original_place(self, storage):
+    def test_restore_returns_directory_to_original_place(self, db_session, storage):
         trashed = _trash(storage)
 
-        result = FileManagementService().restore_from_trash(str(trashed))
+        result = FileManagementService().restore_from_trash(db_session, str(trashed))
 
         restored = Path(result["restored_path"])
         assert restored == (storage / "imaging" / "7" / "1.2.3").resolve()
         assert (restored / "1.2.3.4" / "b.dcm").exists()
-        assert FileManagementService().list_trash_contents() == []
+        assert FileManagementService().list_trash_contents(db_session) == []
 
-    def test_restore_conflict_keeps_uid_dots(self, storage):
+    def test_restore_conflict_keeps_uid_dots(self, db_session, storage):
         trashed = _trash(storage)
         _study_dir(storage)  # a re-import recreated the folder meanwhile
 
-        result = FileManagementService().restore_from_trash(str(trashed))
+        result = FileManagementService().restore_from_trash(db_session, str(trashed))
 
         assert Path(result["restored_path"]).name == "1.2.3_restored_1"
 
-    def test_restore_refuses_a_plain_trash_folder(self, storage):
+    def test_restore_refuses_a_plain_trash_folder(self, db_session, storage):
         _trash(storage)
         day_folder = next(settings.TRASH_DIR.iterdir())
 
         with pytest.raises(ValueError):
-            FileManagementService().restore_from_trash(str(day_folder))
+            FileManagementService().restore_from_trash(db_session, str(day_folder))
         assert day_folder.is_dir()
 
 
@@ -269,7 +259,7 @@ class TestRestoreEndpoint:
 
 class TestRestoreRaces:
     def test_concurrent_restores_to_one_place_get_separate_names(
-        self, storage, monkeypatch
+        self, db_session, storage, monkeypatch
     ):
         source = storage / "files" / "note.txt"
         source.parent.mkdir(parents=True)
@@ -293,7 +283,9 @@ class TestRestoreRaces:
 
         def _run(path):
             try:
-                results.append(FileManagementService().restore_from_trash(str(path)))
+                results.append(
+                    FileManagementService().restore_from_trash(db_session, str(path))
+                )
             except Exception as error:
                 errors.append(error)
 
@@ -309,7 +301,7 @@ class TestRestoreRaces:
         assert sorted(path.read_bytes() for path in restored) == [b"first", b"second"]
 
     def test_concurrent_restores_of_one_entry_restore_it_once(
-        self, storage, monkeypatch
+        self, db_session, storage, monkeypatch
     ):
         trashed = _trash_file(storage)
         real_move = shutil.move
@@ -325,7 +317,9 @@ class TestRestoreRaces:
 
         def _run():
             try:
-                results.append(FileManagementService().restore_from_trash(str(trashed)))
+                results.append(
+                    FileManagementService().restore_from_trash(db_session, str(trashed))
+                )
             except Exception as error:
                 errors.append(error)
 
@@ -339,7 +333,7 @@ class TestRestoreRaces:
         assert [type(error) for error in errors] == [FileNotFoundError]
 
     def test_failed_sidecar_cleanup_still_reports_the_restore(
-        self, storage, monkeypatch
+        self, db_session, storage, monkeypatch
     ):
         trashed = _trash_file(storage)
         real_unlink = Path.unlink
@@ -351,7 +345,7 @@ class TestRestoreRaces:
 
         monkeypatch.setattr(Path, "unlink", _unlink)
 
-        result = FileManagementService().restore_from_trash(str(trashed))
+        result = FileManagementService().restore_from_trash(db_session, str(trashed))
 
         assert Path(result["restored_path"]).read_bytes() == b"note"
         assert not trashed.exists()
@@ -419,10 +413,10 @@ class TestTrashRetention:
 
 
 class TestTrashedDirectorySize:
-    def test_listing_uses_the_size_recorded_at_trash_time(self, storage):
+    def test_listing_uses_the_size_recorded_at_trash_time(self, db_session, storage):
         trashed = _trash(storage)
         (trashed / "1.2.3.4" / "a.dcm").unlink()  # the walk would now say 5
 
-        [entry] = FileManagementService().list_trash_contents()
+        [entry] = FileManagementService().list_trash_contents(db_session)
 
         assert entry["size_bytes"] == 15
