@@ -982,7 +982,9 @@ JUNCTION TABLES (Many-to-Many)
   at 12:00 UTC and is removed when all three are cleared or the donation is deleted. Values outside the
   Vitals limits (systolic 60-250, diastolic 30-150, temperature 80-115) are left out, and so is a
   measurement that a reading entered by hand already records for the patient on the same UTC day with the
-  same value (blood pressure is compared as one measurement). Hemoglobin is not carried over
+  same value (blood pressure is compared as one measurement). That check applies when a measurement is
+  first added to the reading; one the reading already holds keeps following the donation. Hemoglobin is
+  not carried over
 - Eligibility is computed, not stored: the latest of donation date plus the per-type interval over all donations
   from `user_preferences.blood_donation_intervals` (defaults: whole_blood 56, plasma 14,
   platelets 14, double_red_cells 112 days)

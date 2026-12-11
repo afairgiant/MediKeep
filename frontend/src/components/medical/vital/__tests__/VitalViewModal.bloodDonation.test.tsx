@@ -82,4 +82,15 @@ describe('VitalViewModal readings from a blood donation', () => {
     expect(onEdit).toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('shows the blood pressure value a donation recorded alone', () => {
+    renderModal({
+      ...reading,
+      systolic_bp: 130,
+      diastolic_bp: null,
+      blood_donation_id: 7,
+    });
+
+    expect(screen.getAllByText(/130\/\u2014/)).toHaveLength(2);
+  });
 });

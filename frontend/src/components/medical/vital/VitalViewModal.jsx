@@ -37,6 +37,7 @@ import {
 import { navigateToEntity } from '../../../utils/linkNavigation';
 import StatusBadge from '../StatusBadge';
 import BloodDonationSource from '../vitals/BloodDonationSource';
+import { formatBloodPressure } from '../../../utils/formatBloodPressure';
 import ViewModalFooter from '../../shared/ViewModalFooter';
 import NotesView from '../../shared/NotesView';
 
@@ -69,10 +70,8 @@ const VitalViewModal = ({
   const practitioner = practitioners.find(p => p.id === vital.practitioner_id);
 
   // Helper functions from VitalsList
-  const getBPDisplay = (systolic, diastolic) => {
-    if (!systolic || !diastolic) return t('labels.notAvailable', 'N/A');
-    return `${systolic}/${diastolic}`;
-  };
+  const getBPDisplay = (systolic, diastolic) =>
+    formatBloodPressure(systolic, diastolic, t('labels.notAvailable', 'N/A'));
 
   const getBMIDisplay = (weight, height) => {
     if (!weight || !height) return t('labels.notAvailable', 'N/A');
@@ -284,7 +283,7 @@ const VitalViewModal = ({
                 </Text>
               )}
             </div>
-            {vital.systolic_bp && vital.diastolic_bp && (
+            {(vital.systolic_bp != null || vital.diastolic_bp != null) && (
               <Badge variant="filled" color="red" size="lg">
                 {getBPDisplay(vital.systolic_bp, vital.diastolic_bp)}{' '}
                 {t('vitals:units.mmHg')}

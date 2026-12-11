@@ -86,6 +86,9 @@ def sync_donation_reading(db: Session, donation: BloodDonation) -> Optional[Vita
     """
     # A new donation has no id until it is flushed
     db.flush()
+    # Another request may have saved the donation after it was loaded. Read its
+    # current values, and hold its row so that request finishes first.
+    db.refresh(donation, with_for_update=True)
 
     systolic = _within(donation.systolic_bp, SYSTOLIC_RANGE)
     diastolic = _within(donation.diastolic_bp, DIASTOLIC_RANGE)

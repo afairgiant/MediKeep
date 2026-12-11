@@ -74,6 +74,7 @@ import {
 import logger from '../../services/logger';
 import NotesView from '../shared/NotesView';
 import BloodDonationSource from './vitals/BloodDonationSource';
+import { formatBloodPressure } from '../../utils/formatBloodPressure';
 import { timezoneService } from '../../services/timezoneService';
 import {
   GLUCOSE_CONTEXT_MANTINE_COLORS,
@@ -274,10 +275,8 @@ const VitalsList = ({
     }
   };
 
-  const getBPDisplay = (systolic, diastolic) => {
-    if (!systolic || !diastolic) return 'N/A';
-    return `${systolic}/${diastolic}`;
-  };
+  const getBPDisplay = (systolic, diastolic) =>
+    formatBloodPressure(systolic, diastolic, 'N/A');
 
   const getBMIDisplay = (weight, height) => {
     if (!weight || !height) return 'N/A';
@@ -797,7 +796,7 @@ const VitalsList = ({
   const renderVitalValueCells = (vital, glucoseRange = null) => (
     <>
       <Table.Td>
-        {vital.systolic_bp != null && vital.diastolic_bp != null ? (
+        {vital.systolic_bp != null || vital.diastolic_bp != null ? (
           <Text size="sm" fw={500}>
             {getBPDisplay(vital.systolic_bp, vital.diastolic_bp)}
           </Text>

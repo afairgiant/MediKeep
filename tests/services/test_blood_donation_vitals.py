@@ -4,6 +4,7 @@ import warnings
 from datetime import date, datetime
 
 import pytest
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.core.http.error_handling import ConflictException
@@ -178,6 +179,26 @@ class TestKeepingInStep:
         _update(db_session, donation, notes="Felt fine")
 
         assert _values(_reading(db_session, donation)) == (120, 80, 98.0)
+
+    def test_a_value_saved_by_another_request_is_not_overwritten(
+        self, db_session: Session, test_patient
+    ):
+        donation = _create(
+            db_session, test_patient.id, systolic_bp=120, diastolic_bp=80
+        )
+        # Another request saves 130/85 after this one loaded the donation, which
+        # still holds 120/80
+        db_session.execute(
+            update(BloodDonation)
+            .where(BloodDonation.id == donation.id)
+            .values(systolic_bp=130, diastolic_bp=85)
+            .execution_options(synchronize_session=False)
+        )
+        assert (donation.systolic_bp, donation.diastolic_bp) == (120, 80)
+
+        _update(db_session, donation, temperature=98.6)
+
+        assert _values(_reading(db_session, donation)) == (130, 85, 98.6)
 
     def test_value_added_later_is_recorded(self, db_session: Session, test_patient):
         donation = _create(db_session, test_patient.id, temperature=98.0)

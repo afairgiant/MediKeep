@@ -102,4 +102,10 @@ describe('VitalsList readings from a blood donation', () => {
     expect(deleteButton).not.toHaveAttribute('data-disabled');
     expect(onDelete).toHaveBeenCalledWith(manualReading.id);
   });
+
+  it('shows the blood pressure value a donation recorded alone', () => {
+    renderList([{ ...donationReading, systolic_bp: 130, diastolic_bp: null }]);
+
+    expect(screen.getAllByText('130/\u2014').length).toBeGreaterThan(0);
+  });
 });
