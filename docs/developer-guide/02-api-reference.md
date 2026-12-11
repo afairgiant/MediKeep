@@ -1941,8 +1941,10 @@ Base path: `/api/v1/vitals`
 systolic, diastolic or temperature value keeps a Vitals reading in step with it, dated to the donation
 at 12:00 UTC. Responses carry its `blood_donation_id`, which is `null` for readings entered by hand and
 is never accepted on create or update. A measurement that a reading entered by hand already records for
-the same patient on the same UTC day, with the same value, is left out of the donation's reading. This
-is checked when a measurement is first added to the reading: one the reading already holds keeps
+the same patient on the same UTC day, with the same value, is left out of the donation's reading. Blood
+pressure is one measurement: systolic and diastolic must both match, and an empty value matches only an
+empty one, so a hand-entered 130/80 does not leave out a donation's 130 with no diastolic. This is
+checked when a measurement is first added to the reading: one the reading already holds keeps
 following the donation, even if a reading entered by hand now has the same value.
 Blood donation responses carry the reading's id as `vitals_reading_id`, `null` when the donation has none.
 
