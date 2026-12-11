@@ -555,6 +555,29 @@ class TestLabCorpParserPatientReportLayout:
             ("Neutrophils (Absolute)", 3.2)
         ]
 
+    def test_text_after_the_marker_is_not_a_numeric_result(self, parser):
+        """With no number after the marker, the marker is not the result."""
+        assert parser.parse("Hep C Virus Ab 01 Non Reactive Non Reactive") == []
+
+    def test_name_ending_in_a_comma_joins_the_row_below(self, parser):
+        """'Glucose,' is unfinished even when the next line reads as a row."""
+        results = parser.parse("Glucose,\nSerum 01 91 118 02/20/2024 mg/dL 70-99")
+
+        assert [(r.test_name, r.value, r.unit) for r in results] == [
+            ("Glucose, Serum", 91.0, "mg/dL")
+        ]
+
+    @pytest.mark.parametrize("interval", ["10-24", "10 - 24"])
+    def test_first_time_result_with_only_a_reference_interval(self, parser, interval):
+        """No unit, previous result or date: the interval is not a previous result."""
+        result = parser.parse(f"BUN/Creatinine Ratio 01 14 {interval}")[0]
+
+        assert (result.value, result.unit, result.reference_range) == (
+            14.0,
+            "",
+            interval,
+        )
+
     def test_existing_two_digit_fixture_rows_use_the_current_column(self, parser):
         """MCV 85 87: 85 is the current result (older layout, no markers)."""
         by_name = {r.test_name: r.value for r in parser.parse(LABCORP_CLEAN_TEXT)}

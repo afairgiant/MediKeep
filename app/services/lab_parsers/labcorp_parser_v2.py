@@ -32,8 +32,11 @@ class LabCorpParserV2(BaseLabParser):
         # is what tells it apart from a real two-digit result such as an eGFR
         # of 75, which has no marker.
         r"(?:\s*(?P<marker>0[1-9]))?"
-        # Current result; "<3.0" is a below-range result
-        r"\s+(?P<current>[<>]?\d+\.?\d*)"
+        # Current result; "<3.0" is a below-range result. A zero-padded integer
+        # ("01") is a marker, never a result: without this, a row with text
+        # after its marker ("Hep C Virus Ab 01 Non Reactive") would give up the
+        # marker and store 1.0 as the result.
+        r"\s+(?P<current>[<>]?(?!0\d)\d+\.?\d*)"
         r"(?:\s+(?P<flag>High|Low|Critical|H|L))?"
         r"(?=\s|$)(?P<rest>.*)$"
     )
@@ -47,6 +50,10 @@ class LabCorpParserV2(BaseLabParser):
     # The previous result is followed by its date; the unit comes after that
     _PREVIOUS_RESULT_DATE = re.compile(r"\d{1,2}/\d{1,2}/\d{4}")
     _LEADING_NUMBER = re.compile(r"^[<>]?\d+\.?\d*\*?\s+")
+
+    # Text that is only a reference interval; "10 - 24" starts with a number
+    # that must not be taken for a previous result
+    _REFERENCE_ONLY = re.compile(rf"^{_REFERENCE}$", re.IGNORECASE)
 
     # A date, or a date garbled by OCR ("11/23/2O22"), is never a unit
     _DATE_FRAGMENT = re.compile(r"\d{1,2}/\d{1,2}/\w{2,4}")
@@ -110,10 +117,11 @@ class LabCorpParserV2(BaseLabParser):
 
             # Try multi-line parse (combine with next line), unless the next
             # line is a result on its own: then this line is a heading, not a
-            # wrapped test name
-            if (
-                i + 1 < len(lines)
-                and self._parse_line(lines[i + 1].strip(), test_date=test_date) is None
+            # wrapped test name. A name ending in a comma is unfinished
+            # ("Glucose," / "Serum 01 91 ..."), so the next line continues it.
+            if i + 1 < len(lines) and (
+                line.endswith(",")
+                or self._parse_line(lines[i + 1].strip(), test_date=test_date) is None
             ):
                 next_line = lines[i + 1].strip()
                 combined = line + " " + next_line
@@ -201,8 +209,10 @@ class LabCorpParserV2(BaseLabParser):
         if date_match:
             rest = rest[date_match.end() :].strip()
         else:
-            # No date (for example garbled by OCR): drop a leading previous result
-            rest = self._LEADING_NUMBER.sub("", rest, count=1)
+            # No date (for example garbled by OCR): drop a leading previous
+            # result, unless all that is left is a reference interval
+            if not self._REFERENCE_ONLY.match(rest):
+                rest = self._LEADING_NUMBER.sub("", rest, count=1)
 
         match = self._UNIT_AND_REFERENCE.match(rest)
         if match:
