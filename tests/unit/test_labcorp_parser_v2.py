@@ -559,6 +559,35 @@ class TestLabCorpParserPatientReportLayout:
         """With no number after the marker, the marker is not the result."""
         assert parser.parse("Hep C Virus Ab 01 Non Reactive Non Reactive") == []
 
+    @pytest.mark.parametrize(
+        "line,name,value,unit,reference",
+        [
+            (
+                "CA 125 01 18.0 16.0 05/21/2024 U/mL 0.0-38.1",
+                "CA 125",
+                18.0,
+                "U/mL",
+                "0.0-38.1",
+            ),
+            (
+                "Beta 2 Microglobulin 01 1.5 1.4 05/21/2024 mg/L 0.6-2.4",
+                "Beta 2 Microglobulin",
+                1.5,
+                "mg/L",
+                "0.6-2.4",
+            ),
+        ],
+    )
+    def test_number_in_the_name_is_not_the_result(
+        self, parser, line, name, value, unit, reference
+    ):
+        """The marker separates a name that holds a number from the result."""
+        result = parser.parse(line)[0]
+
+        assert result.test_name == name
+        assert result.value == value
+        assert (result.unit, result.reference_range) == (unit, reference)
+
     def test_name_ending_in_a_comma_joins_the_row_below(self, parser):
         """'Glucose,' is unfinished even when the next line reads as a row."""
         results = parser.parse("Glucose,\nSerum 01 91 118 02/20/2024 mg/dL 70-99")

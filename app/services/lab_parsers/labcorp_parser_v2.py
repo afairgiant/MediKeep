@@ -21,25 +21,35 @@ class LabCorpParserV2(BaseLabParser):
     # One result row. The current result is always the first number after the
     # name (and optional footnote marker); the previous result, its date, the
     # unit and the reference interval follow in the "rest" group.
-    _ROW_PATTERN = re.compile(
-        # Name: an optional initial ("T. Chol/HDL Ratio"), then letters, digits
-        # and the punctuation seen in test names. OCR artifacts are allowed here
-        # and removed by clean_test_name() after matching.
-        r'^(?P<name>(?:[A-Z]\.\s+)?[%A-Za-z"\'^<>][A-Za-z0-9\s,()/\-%"\'^<>]+?)'
-        # Footnote marker: a zero-padded two-digit index into the report's
-        # "Performing Labs" legend ("01: BN - Labcorp Burlington"), sometimes
-        # printed directly against the name ("Creatinine01"). The zero padding
-        # is what tells it apart from a real two-digit result such as an eGFR
-        # of 75, which has no marker.
-        r"(?:\s*(?P<marker>0[1-9]))?"
-        # Current result; "<3.0" is a below-range result. A zero-padded integer
-        # ("01") is a marker, never a result: without this, a row with text
-        # after its marker ("Hep C Virus Ab 01 Non Reactive") would give up the
-        # marker and store 1.0 as the result.
+
+    # Name: an optional initial ("T. Chol/HDL Ratio"), then letters, digits and
+    # the punctuation seen in test names. OCR artifacts are allowed here and
+    # removed by clean_test_name() after matching.
+    _NAME = r'(?P<name>(?:[A-Z]\.\s+)?[%A-Za-z"\'^<>][A-Za-z0-9\s,()/\-%"\'^<>]+?)'
+
+    # Footnote marker: a zero-padded two-digit index into the report's
+    # "Performing Labs" legend ("01: BN - Labcorp Burlington"), sometimes printed
+    # directly against the name ("Creatinine01"). The zero padding is what tells
+    # it apart from a real two-digit result such as an eGFR of 75, which has no
+    # marker. It is never read out of a number ("2024", "1.05").
+    _MARKER = r"\s*(?<![\d.])(?P<marker>0[1-9])"
+
+    # Current result, then flag and the rest. "<3.0" is a below-range result. A
+    # zero-padded integer ("01") is a marker, never a result: without this, a row
+    # with text after its marker ("Hep C Virus Ab 01 Non Reactive") would give up
+    # the marker and store 1.0 as the result.
+    _CURRENT_AND_REST = (
         r"\s+(?P<current>[<>]?(?!0\d)\d+\.?\d*)"
         r"(?:\s+(?P<flag>High|Low|Critical|H|L))?"
         r"(?=\s|$)(?P<rest>.*)$"
     )
+
+    # Tried first. The marker is what separates a name that holds a number
+    # ("CA 125 01 18.0 ...") from the result that follows it.
+    _MARKED_ROW_PATTERN = re.compile("^" + _NAME + _MARKER + _CURRENT_AND_REST)
+
+    # Calculated results, such as eGFR, have no marker ("eGFR 88 84 ...")
+    _UNMARKED_ROW_PATTERN = re.compile("^" + _NAME + _CURRENT_AND_REST)
 
     # Reference interval at the end of the unit/interval text
     _REFERENCE = r"(?:\d+\.?\d*\s*-\s*\d+\.?\d*|[<>≤≥]=?\s*\d+\.?\d*|Not\s+Estab\.?)"
@@ -159,7 +169,9 @@ class LabCorpParserV2(BaseLabParser):
         # Clean OCR artifacts before parsing
         line = self.clean_ocr_artifacts(line)
 
-        match = self._ROW_PATTERN.match(line)
+        match = self._MARKED_ROW_PATTERN.match(line)
+        if not match:
+            match = self._UNMARKED_ROW_PATTERN.match(line)
         if not match:
             return None
 
@@ -190,7 +202,7 @@ class LabCorpParserV2(BaseLabParser):
             reference_range=ref_range,
             flag=match.group("flag") or "",
             # Slightly lower confidence without a footnote marker
-            confidence=0.95 if match.group("marker") else 0.9,
+            confidence=0.95 if match.groupdict().get("marker") else 0.9,
             test_date=test_date,
             qualitative_value=qualitative_value,
         )
