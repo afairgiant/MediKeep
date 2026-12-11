@@ -7353,7 +7353,10 @@ Base path: `/api/v1/admin/trash`
 
 - **Purpose**: List all files currently in trash
 - **Success Response** (200): Array of trash file objects. A folder trashed as one entry
-  (an imaging study) is listed once, with the total size of its files
+  (an imaging study) is listed once, with the total size of its files. `entity_type` names
+  the kind of record a file was deleted from (for example `lab-result`), or is `null` when
+  restoring it will not reattach it to a record. `record_deleted` is `true` when that record
+  no longer exists, so the file cannot be restored
 
 #### Cleanup Old Trash
 
@@ -7373,8 +7376,14 @@ Base path: `/api/v1/admin/trash`
 
 `POST /admin/trash/restore`
 
-- **Purpose**: Restore a file, or a folder trashed as one entry, from trash. Only the
-  stored file comes back; it is not reattached to a record
+- **Purpose**: Restore a file, or a folder trashed as one entry, from trash. An attachment
+  deleted on its own (`DELETE /entity-files/files/{file_id}`) or along with its record keeps
+  its `entity_files` row in the trash metadata; restoring it recreates the row, pointing at
+  the restored path, so the file shows on its record again. When that record no longer
+  exists the restore is refused, rather than bringing back a file nothing links to. A row
+  that still exists (its delete failed) is not duplicated. Other entries (imaging study
+  folders, legacy lab result files, rows deleted in the admin data editor, and anything
+  trashed before this was added) come back as files only
 - **Request Body** (JSON):
   - `trash_path` (string, required): Path to file in trash; any other folder is refused
   - `restore_path` (string, optional): Target restore path inside the upload directory and
@@ -7386,13 +7395,20 @@ Base path: `/api/v1/admin/trash`
 {
   "status": "success",
   "trash_path": "/app/uploads/trash/2026-01-01/note.txt",
-  "restored_path": "/app/uploads/files/note.txt"
+  "restored_path": "/app/uploads/files/note.txt",
+  "reattached": 1
 }
 ```
 
+- `reattached` is the number of `entity_files` rows the restored file is attached to,
+  recreated or still present; `0` for a file-only restore
 - **Error Responses**: `400` for a path outside trash, a day folder or a `restore_path`
   outside the upload directory or inside trash; `404` when nothing is at `trash_path`;
-  `500` when the entry cannot be moved, in which case it stays in trash
+  `409` when the record the file was attached to has been deleted, in which case it stays
+  in trash; `500` when the entry cannot be moved out of trash, in which case it stays in
+  trash, or when its row cannot be saved. In that case the restore tries to move the file
+  back into trash; if that also fails, the file stays at its restored location, which the
+  server error log records so an administrator can recover it
 
 #### Permanently Delete from Trash
 
