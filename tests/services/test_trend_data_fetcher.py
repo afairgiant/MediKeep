@@ -245,6 +245,42 @@ class TestLegacyResultsInReportTrends:
 
         assert available == [{"test_name": "Hemoglobin A1c", "unit": "%", "count": 3}]
 
+    def test_spellings_of_one_name_are_one_entry_counted_together(
+        self, db_session: Session, test_patient
+    ):
+        """Two components whose names differ only in case are one trend, so they are
+        one entry with their counts added, and a legacy result joins that count."""
+        self._linked_component(db_session, test_patient, 5.5, date(2024, 6, 1))
+        order = lab_result_crud.create(
+            db_session,
+            obj_in=LabResultCreate(
+                patient_id=test_patient.id,
+                test_name="Panel",
+                status="completed",
+                completed_date=date(2024, 7, 1),
+            ),
+        )
+        lab_test_component_crud.create(
+            db_session,
+            obj_in=LabTestComponentCreate(
+                lab_result_id=order.id,
+                test_name="hemoglobin a1c",
+                value=5.7,
+                unit="%",
+            ),
+        )
+        self._legacy(db_session, test_patient, "A1C", 6.1, date(2024, 1, 1))
+        fetcher = TrendDataFetcher(db_session)
+
+        available = fetcher.get_available_lab_test_names(test_patient.id)
+
+        assert len(available) == 1
+        assert available[0]["test_name"].lower() == "hemoglobin a1c"
+        assert available[0]["count"] == 3
+        assert available[0]["count"] == fetcher.count_lab_test_records(
+            test_patient.id, available[0]["test_name"], unit="%"
+        )
+
     def test_one_component_and_one_legacy_result_make_a_listed_test(
         self, db_session: Session, test_patient
     ):

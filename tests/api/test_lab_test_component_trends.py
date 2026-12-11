@@ -8,10 +8,12 @@ by an overly strict search-query validator.
 
 import pytest
 from datetime import date
+from types import SimpleNamespace
 from sqlalchemy.orm import Session
 
 from app.crud.patient import patient as patient_crud
 from app.schemas.patient import PatientCreate
+from app.api.v1.endpoints.lab_test_component import resolve_series_result_type
 from tests.utils.user import create_random_user, create_user_token_headers
 
 
@@ -319,6 +321,62 @@ class TestLegacyLabResultsInComponentEndpoints:
         stats = data["statistics"]
         assert (stats["average"], stats["min"], stats["max"]) == (5.5, 5.5, 5.5)
 
+    def test_unit_trend_keeps_its_unit_when_the_newest_point_has_none(
+        self, client, user_with_patient, authenticated_headers
+    ):
+        """A legacy result without a unit joins the trend of its test's unit, and may
+        be its newest point. The series unit must not become empty because of it, and
+        the point's own recorded unit stays as recorded."""
+        patient_id = user_with_patient["patient"].id
+        self._create_linked_a1c_component(
+            client, authenticated_headers, patient_id, "2024-01-01", 5.5
+        )
+        self._create_legacy_result(
+            client, authenticated_headers, patient_id, "A1C", 6.1, unit=None
+        )
+
+        response = client.get(
+            f"/api/v1/lab-test-components/patient/{patient_id}/trends",
+            params={"test_name": "Hemoglobin A1c", "unit": "%"},
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["unit"] == "%"
+        newest = data["data_points"][0]
+        assert (newest["value"], newest["unit"], newest["is_legacy"]) == (
+            6.1,
+            None,
+            True,
+        )
+
+    def test_newest_status_only_legacy_result_keeps_a_numeric_series_numeric(
+        self, client, user_with_patient, authenticated_headers
+    ):
+        """The type the chart is chosen by must agree with the statistics beside it:
+        a series with numeric points is quantitative even when its newest point is a
+        status-only legacy result."""
+        patient_id = user_with_patient["patient"].id
+        self._create_linked_a1c_component(
+            client, authenticated_headers, patient_id, "2024-01-01", 5.5
+        )
+        self._create_legacy_status_only_result(
+            client, authenticated_headers, patient_id, "A1C", "abnormal"
+        )
+
+        response = client.get(
+            f"/api/v1/lab-test-components/patient/{patient_id}/trends",
+            params={"test_name": "Hemoglobin A1c"},
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert [p["value"] for p in data["data_points"]] == [None, 5.5]
+        assert data["result_type"] == "quantitative"
+        assert data["statistics"]["average"] == 5.5
+
     def test_date_ranged_trend_includes_result_without_completed_date(
         self, client, user_with_patient, authenticated_headers
     ):
@@ -428,3 +486,24 @@ class TestLegacyLabResultsInComponentEndpoints:
         assert response.status_code == 200
         data = response.json()
         assert all(e["test_name"] != "Pending Test" for e in data)
+
+
+@pytest.mark.parametrize(
+    "types, expected",
+    [
+        (["quantitative"], "quantitative"),
+        ([None], "quantitative"),
+        (["status_only", "status_only"], "status_only"),
+        (["qualitative", "qualitative"], "qualitative"),
+        (["status_only", "quantitative"], "quantitative"),
+        (["quantitative", "status_only"], "quantitative"),
+        (["status_only", "qualitative"], "status_only"),
+        (["qualitative", "status_only"], "qualitative"),
+    ],
+)
+def test_resolve_series_result_type(types, expected):
+    """Points are newest first. A series is quantitative when any point is, as
+    calculate_trend_statistics treats it; otherwise the newest point decides."""
+    components = [SimpleNamespace(result_type=t) for t in types]
+
+    assert resolve_series_result_type(components) == expected

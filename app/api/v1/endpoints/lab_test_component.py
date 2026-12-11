@@ -720,6 +720,25 @@ def get_component_defaults(
 
 
 # Helper function for trend statistics
+def resolve_series_result_type(components: List[Any]) -> str:
+    """The result type a trend series is treated as.
+
+    A series that mixes types is quantitative when any point is, the same rule
+    calculate_trend_statistics applies to its statistics, so the type the chart is
+    chosen by agrees with the numbers shown beside it. Without a quantitative point
+    the most recent point's type decides. A newest status-only legacy result
+    therefore no longer turns a numeric series into a status chart (#1425).
+    """
+    result_types = {
+        getattr(c, "result_type", None) or "quantitative" for c in components
+    }
+    if "quantitative" in result_types:
+        return "quantitative"
+    if len(result_types) == 1:
+        return result_types.pop()
+    return getattr(components[0], "result_type", None) or "quantitative"
+
+
 def calculate_trend_statistics(
     components: List[Any],
 ) -> LabTestComponentTrendStatistics:
@@ -994,10 +1013,14 @@ def get_lab_test_component_trends(
             )
             data_points.append(data_point)
 
-        # Get unit, category, and result_type from most recent component
-        unit = components[0].unit
+        # Category comes from the most recent component. The unit is the most
+        # recent one that has a value: a legacy result recorded without a unit can
+        # be the newest point of a unit's trend (#1425) and must not blank it.
+        unit = next(
+            (c.unit for c in components if (c.unit or "").strip()), components[0].unit
+        )
         category = components[0].category
-        result_type = components[0].result_type or "quantitative"
+        result_type = resolve_series_result_type(components)
 
         # Build response
         response = LabTestComponentTrendResponse(

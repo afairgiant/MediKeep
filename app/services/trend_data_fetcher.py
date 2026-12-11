@@ -340,17 +340,23 @@ class TrendDataFetcher:
             .all()
         )
 
-        available = [
-            {
+        # The SQL groups on the name as recorded, so spellings of one test that
+        # differ only in case or trailing punctuation come back as separate rows.
+        # They are one trend (the trend lookup ignores both), so their counts add up.
+        available = []
+        available_by_group = {}
+        for row in results:
+            entry = {
                 "test_name": row.name.strip(),
                 "unit": (row.unit or "").strip(),
                 "count": row.count,
             }
-            for row in results
-        ]
-        available_by_group = {}
-        for entry in available:
-            available_by_group.setdefault(self._lab_group_key(entry), entry)
+            existing = available_by_group.get(self._lab_group_key(entry))
+            if existing is not None:
+                existing["count"] += entry["count"]
+            else:
+                available.append(entry)
+                available_by_group[self._lab_group_key(entry)] = entry
 
         legacy_only_added = False
         for legacy in crud_lab_test_component.get_legacy_components(
