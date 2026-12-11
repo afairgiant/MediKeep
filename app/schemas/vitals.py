@@ -241,6 +241,8 @@ class VitalsResponse(read_model(VitalsBase)):
     """Schema for vitals response"""
 
     id: int
+    # Set when the reading comes from a blood donation; never accepted on write
+    blood_donation_id: Optional[int] = None
     created_at: datetime
     updated_at: datetime
 

@@ -16,7 +16,7 @@ from app.api.v1.endpoints.utils import (
 from app.core.http.error_handling import handle_database_errors
 from app.core.logging.config import get_logger
 from app.core.logging.helpers import log_data_access, log_endpoint_error
-from app.crud.vitals import vitals
+from app.crud.vitals import ensure_not_donation_reading, vitals
 from app.models.activity_log import EntityType
 from app.models.models import User
 from app.schemas.vitals import (
@@ -58,6 +58,33 @@ def _normalize_glucose_context(
             request=request,
         )
     return normalized
+
+
+def _refuse_donation_reading(
+    db: Session,
+    vitals_id: int,
+    current_user: User,
+    current_user_patient_id: int,
+    request: Request,
+) -> None:
+    """Answer 409 for a reading that belongs to a blood donation.
+
+    Checked after the patient access check, so a reading of someone else's is
+    still a 404. Other records are left to the generic update and delete handlers.
+    """
+    with handle_database_errors(request=request):
+        reading = vitals.get(db, id=vitals_id)
+        if reading is None or reading.blood_donation_id is None:
+            return
+        verify_patient_ownership(
+            reading,
+            current_user_patient_id,
+            "vitals",
+            db=db,
+            current_user=current_user,
+            permission="edit",
+        )
+        ensure_not_donation_reading(reading)
 
 
 @router.post("/", response_model=VitalsResponse)
@@ -485,7 +512,10 @@ def update_vitals(
     current_user: User = Depends(deps.get_current_user),
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
-    """Update vitals reading."""
+    """Update vitals reading. A reading from a blood donation is refused (409)."""
+    _refuse_donation_reading(
+        db, vitals_id, current_user, current_user_patient_id, request
+    )
     return handle_update_with_logging(
         db=db,
         crud_obj=vitals,
@@ -510,7 +540,10 @@ def delete_vitals(
     current_user: User = Depends(deps.get_current_user),
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
-    """Delete a vitals reading."""
+    """Delete a vitals reading. A reading from a blood donation is refused (409)."""
+    _refuse_donation_reading(
+        db, vitals_id, current_user, current_user_patient_id, request
+    )
     return handle_delete_with_logging(
         db=db,
         crud_obj=vitals,

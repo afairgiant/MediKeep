@@ -75,6 +75,13 @@
     },
     "exampleValue": "ex : {{value}}"
   },
+  "fromBloodDonation": {
+    "label": "Don de sang",
+    "open": "Ouvrir le don de sang dont provient cette mesure",
+    "edit": "Modifiez le don de sang pour changer cette mesure",
+    "delete": "Supprimée lorsque le don de sang est supprimé ou que ses valeurs sont effacées",
+    "notice": "Cette mesure provient d'un don de sang. Pour la modifier, modifiez le don."
+  },
   "glucoseContext": {
     "after_meal": "Après un repas",
     "before_meal": "Avant un repas",

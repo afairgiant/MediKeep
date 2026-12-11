@@ -75,6 +75,13 @@
     },
     "exampleValue": "t.ex. {{value}}"
   },
+  "fromBloodDonation": {
+    "label": "Blodgivning",
+    "open": "Öppna blodgivningen som den här mätningen kommer från",
+    "edit": "Redigera blodgivningen för att ändra den här mätningen",
+    "delete": "Tas bort när blodgivningen raderas eller dess värden rensas",
+    "notice": "Den här mätningen kommer från en blodgivning. Redigera blodgivningen för att ändra den."
+  },
   "glucoseContext": {
     "after_meal": "Efter måltid",
     "before_meal": "Före måltid",
