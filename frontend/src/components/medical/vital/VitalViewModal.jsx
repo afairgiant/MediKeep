@@ -36,6 +36,7 @@ import {
 } from '../../../utils/unitConversion';
 import { navigateToEntity } from '../../../utils/linkNavigation';
 import StatusBadge from '../StatusBadge';
+import BloodDonationSource from '../vitals/BloodDonationSource';
 import ViewModalFooter from '../../shared/ViewModalFooter';
 import NotesView from '../../shared/NotesView';
 
@@ -60,7 +61,9 @@ const VitalViewModal = ({
 
   const handleEdit = () => {
     onEdit(vital);
-    onClose();
+    // A reading from a blood donation opens that donation, so this page is left
+    // behind; closing the modal here would navigate back to it
+    if (!vital.blood_donation_id) onClose();
   };
 
   const practitioner = practitioners.find(p => p.id === vital.practitioner_id);
@@ -268,7 +271,18 @@ const VitalViewModal = ({
                   </Badge>
                 )}
                 {vital.status && <StatusBadge status={vital.status} />}
+                {vital.blood_donation_id && (
+                  <BloodDonationSource donationId={vital.blood_donation_id} />
+                )}
               </Group>
+              {vital.blood_donation_id && (
+                <Text size="sm" c="dimmed" mt="xs">
+                  {t(
+                    'vitals:fromBloodDonation.notice',
+                    'This reading comes from a blood donation. To change it, edit the donation.'
+                  )}
+                </Text>
+              )}
             </div>
             {vital.systolic_bp && vital.diastolic_bp && (
               <Badge variant="filled" color="red" size="lg">

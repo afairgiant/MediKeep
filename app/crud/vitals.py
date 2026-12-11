@@ -4,6 +4,7 @@ from typing import List, Optional, Set, Tuple
 from sqlalchemy import asc, desc, func
 from sqlalchemy.orm import Query, Session, joinedload
 
+from app.core.http.error_handling import ConflictException
 from app.crud.base import CRUDBase
 from app.models.models import Vitals
 from app.schemas.vitals import VitalsCreate, VitalsUpdate
@@ -56,6 +57,23 @@ def _apply_vital_type_filter(query: Query, vital_type: str) -> Query:
     return query
 
 
+def ensure_not_donation_reading(reading: Vitals) -> None:
+    """Refuse a change to a reading that belongs to a blood donation.
+
+    Such a reading is changed only through its donation, so the two cannot disagree.
+
+    Raises:
+        ConflictException: the reading is linked to a blood donation (409)
+    """
+    if reading.blood_donation_id is not None:
+        raise ConflictException(
+            message="This reading comes from a blood donation",
+            description=(
+                "Change or delete it by editing the blood donation it comes from."
+            ),
+        )
+
+
 class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
     """
     CRUD operations for Vitals model.
@@ -69,6 +87,18 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
         # Frontend sends UTC via toISOString(), backend stores as UTC,
         # frontend converts back to local for display.
         super().__init__(Vitals, timezone_fields=["recorded_date"])
+
+    def update(self, db: Session, *, db_obj: Vitals, obj_in) -> Vitals:
+        """Update a reading, unless it belongs to a blood donation."""
+        ensure_not_donation_reading(db_obj)
+        return super().update(db, db_obj=db_obj, obj_in=obj_in)
+
+    def delete(self, db: Session, *, id: int, commit: bool = True) -> Vitals:
+        """Delete a reading, unless it belongs to a blood donation."""
+        reading = self.get(db, id=id)
+        if reading is not None:
+            ensure_not_donation_reading(reading)
+        return super().delete(db, id=id, commit=commit)
 
     def count_by_patient(
         self,

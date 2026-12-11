@@ -73,6 +73,7 @@ import {
 } from '../../utils/unitConversion';
 import logger from '../../services/logger';
 import NotesView from '../shared/NotesView';
+import BloodDonationSource from './vitals/BloodDonationSource';
 import { timezoneService } from '../../services/timezoneService';
 import {
   GLUCOSE_CONTEXT_MANTINE_COLORS,
@@ -94,6 +95,9 @@ function normalizePageSize(value) {
   );
 }
 
+// A reading kept in step with a blood donation is changed only through the donation
+const isDonationReading = vital => Boolean(vital.blood_donation_id);
+
 const VitalsList = ({
   patientId,
   onEdit,
@@ -110,14 +114,15 @@ const VitalsList = ({
 }) => {
   const { t } = useTranslation(['common', 'shared']);
 
-  const withActionsTooltip = actionIcon => (
-    <MantineTooltip
-      label={disableActionsTooltip}
-      disabled={!disableActions || !disableActionsTooltip}
-    >
-      {actionIcon}
-    </MantineTooltip>
-  );
+  // lockedReason explains an action that is unavailable for this row alone
+  const withActionsTooltip = (actionIcon, lockedReason) => {
+    const label = disableActions ? disableActionsTooltip : lockedReason;
+    return (
+      <MantineTooltip label={label} disabled={!label}>
+        {actionIcon}
+      </MantineTooltip>
+    );
+  };
   const { unitSystem } = useUserPreferences();
   const { formatDate, formatDateTime } = useDateFormat();
   // Use passed data if available, otherwise load internally
@@ -1000,6 +1005,9 @@ const VitalsList = ({
             ? formatDateTime(vital.recorded_date)
             : formatDate(vital.recorded_date)}
         </Text>
+        {isDonationReading(vital) && (
+          <BloodDonationSource donationId={vital.blood_donation_id} />
+        )}
       </Table.Td>
       {renderVitalValueCells(vital)}
       {showActions && (
@@ -1029,7 +1037,14 @@ const VitalsList = ({
                     e.stopPropagation();
                     if (!disableActions) onEdit(vital);
                   }}
-                  title="Edit vitals"
+                  title={
+                    isDonationReading(vital)
+                      ? t(
+                          'vitals:fromBloodDonation.edit',
+                          'Edit the blood donation to change this reading'
+                        )
+                      : 'Edit vitals'
+                  }
                 >
                   <IconEdit size={14} />
                 </ActionIcon>
@@ -1039,16 +1054,28 @@ const VitalsList = ({
                   variant="filled"
                   color="red"
                   size="sm"
-                  data-disabled={disableActions || undefined}
-                  aria-disabled={disableActions || undefined}
+                  data-disabled={
+                    disableActions || isDonationReading(vital) || undefined
+                  }
+                  aria-disabled={
+                    disableActions || isDonationReading(vital) || undefined
+                  }
                   onClick={e => {
                     e.stopPropagation();
-                    if (!disableActions) handleDelete(vital.id);
+                    if (!disableActions && !isDonationReading(vital)) {
+                      handleDelete(vital.id);
+                    }
                   }}
                   title="Delete vitals"
                 >
                   <IconTrash size={14} />
-                </ActionIcon>
+                </ActionIcon>,
+                isDonationReading(vital)
+                  ? t(
+                      'vitals:fromBloodDonation.delete',
+                      'Removed when its blood donation is deleted or its values are cleared'
+                    )
+                  : undefined
               )}
             </Group>
           )}

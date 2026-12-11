@@ -1927,6 +1927,7 @@ Base path: `/api/v1/vitals`
 - **Authentication**: Yes
 - **Request Body**: Same as create (all fields optional)
 - **Success Response** (200): Updated vitals object
+- **Error Response** (409): The reading comes from a blood donation (its `blood_donation_id` is set). Change it by updating the donation
 
 #### Delete Vitals
 
@@ -1934,6 +1935,14 @@ Base path: `/api/v1/vitals`
 
 - **Authentication**: Yes
 - **Success Response** (200): `{"message": "Vitals deleted successfully"}`
+- **Error Response** (409): The reading comes from a blood donation. It is deleted with the donation, or when the donation's blood pressure and temperature are cleared
+
+**Readings from blood donations**: saving a blood donation (`POST`/`PUT /blood-donations/`) with a
+systolic, diastolic or temperature value keeps a Vitals reading in step with it, dated to the donation
+at 12:00 UTC. Responses carry its `blood_donation_id`, which is `null` for readings entered by hand and
+is never accepted on create or update. A measurement that a reading entered by hand already records for
+the same patient on the same UTC day, with the same value, is left out of the donation's reading.
+Blood donation responses carry the reading's id as `vitals_reading_id`, `null` when the donation has none.
 
 #### Get Vitals Statistics
 
