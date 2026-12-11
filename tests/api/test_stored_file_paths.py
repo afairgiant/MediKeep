@@ -177,7 +177,7 @@ class TestTrashService:
         trashed.parent.mkdir()
         trashed.write_bytes(b"restored")
 
-        with pytest.raises(Exception, match="Invalid restore path"):
+        with pytest.raises(ValueError, match="Invalid restore path"):
             FileManagementService().restore_from_trash(str(trashed), restore_to)
         assert trashed.exists()
 
