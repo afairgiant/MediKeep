@@ -1,0 +1,87 @@
+"""Plain SQL reaches psql only behind its own \\restrict, and never switches database."""
+
+import io
+
+import pytest
+
+from app.services.restore_service import (
+    SQL_CONNECT_REFUSED_MESSAGE,
+    RestoreRefusedError,
+    _restricted_sql_lines,
+    _write_restricted_sql,
+)
+
+# The shape pg_dump 17.6+ writes: its own restrict pair around SQL and COPY data
+PG_DUMP_SQL = (
+    b"--\n"
+    b"\\restrict AbC123\n"
+    b"SET client_encoding = 'UTF8';\n"
+    b"COPY public.notes (id, body) FROM stdin;\n"
+    b"1\t\\N\n"
+    b"2\t\\\\! not a command, escaped data\n"
+    b"\\.\n"
+    b"SELECT 1;\n"
+    b"\\unrestrict AbC123\n"
+)
+
+
+def _lines(sql: bytes) -> bytes:
+    return b"".join(_restricted_sql_lines(io.BytesIO(sql)))
+
+
+class TestRestrictedSqlLines:
+    def test_drops_only_the_dumps_own_restrict_pair(self):
+        kept = _lines(PG_DUMP_SQL)
+
+        assert b"restrict AbC123" not in kept
+        assert b"COPY public.notes" in kept
+        assert b"1\t\\N\n" in kept
+        assert b"\\.\n" in kept
+
+    def test_windows_line_endings_are_handled(self):
+        kept = _lines(PG_DUMP_SQL.replace(b"\n", b"\r\n"))
+
+        assert b"restrict AbC123" not in kept
+        assert b"SELECT 1;" in kept
+
+    @pytest.mark.parametrize(
+        "command", [b"\\connect other\n", b"  \\connect other\n", b"\\c other\n"]
+    )
+    def test_refuses_switching_databases(self, command):
+        with pytest.raises(RestoreRefusedError) as exc:
+            _lines(b"SELECT 1;\n" + command)
+
+        assert str(exc.value) == SQL_CONNECT_REFUSED_MESSAGE
+
+    def test_refuses_a_connect_after_copy_data_ends(self):
+        with pytest.raises(RestoreRefusedError):
+            _lines(b"COPY t (a) FROM stdin;\n1\n\\.\n\\connect other\n")
+
+    @pytest.mark.parametrize(
+        "sql",
+        [
+            # Left for \restrict to block, not refused here
+            b"SELECT 1;\n\\! id\n",
+            b"\\copy t to '/x'\n",
+            # A multi-line string whose second line starts with a backslash
+            b"INSERT INTO notes VALUES ('share at\n\\server\\share');\n",
+            # COPY headers other than pg_dump's exact form
+            b"copy t (a) from STDIN with (format text);\n\\connect x\n\\.\n",
+        ],
+    )
+    def test_keeps_lines_that_are_not_a_database_switch(self, sql):
+        assert _lines(sql) == sql
+
+
+class TestWriteRestrictedSql:
+    def test_starts_with_the_given_key(self, tmp_path):
+        source = tmp_path / "dump.sql"
+        source.write_bytes(PG_DUMP_SQL)
+        destination = tmp_path / "restricted.sql"
+
+        _write_restricted_sql(source, destination, "k3y")
+
+        written = destination.read_bytes()
+        assert written.startswith(b"\\restrict k3y\n")
+        assert b"AbC123" not in written
+        assert written.count(b"\\restrict") == 1

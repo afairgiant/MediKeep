@@ -1,6 +1,5 @@
-"""Uploaded plain SQL never reaches psql; backups this instance made still restore."""
+"""Plain SQL restores, uploaded or not, unless it switches database; archives restore."""
 
-import contextlib
 import subprocess
 import zipfile
 from datetime import datetime
@@ -14,7 +13,7 @@ from app.core.database.postgres_tools import PostgresClientError
 from app.services.restore_service import (
     EMPTY_ARCHIVE_REFUSED_MESSAGE,
     MISTYPED_FILES_BACKUP_MESSAGE,
-    UPLOADED_SQL_REFUSED_MESSAGE,
+    SQL_CONNECT_REFUSED_MESSAGE,
     RestoreRefusedError,
     RestoreService,
 )
@@ -79,8 +78,19 @@ PAYLOADS = {
         "files.zip",
         lambda p: _zip(p, {"database.dump": "PGDMP", "uploads/a.pdf": "x"}),
     ),
+    "bare_sql_connect": (
+        "database",
+        "database.sql",
+        lambda p: _write(p, b"SELECT 1;\n\\connect other\n"),
+    ),
+    "zip_sql_connect": (
+        "full",
+        "full.zip",
+        lambda p: _zip(p, {"database.sql": "SELECT 1;\n\\connect other\n"}),
+    ),
 }
 PLAIN_SQL = ["bare_sql", "zip_sql"]
+SQL_WITH_CONNECT = ["bare_sql_connect", "zip_sql_connect"]
 ARCHIVES = ["bare_dump", "renamed_dump", "zip_dump", "zip_renamed_dump", "zip_both"]
 
 
@@ -142,32 +152,57 @@ def _assert_nothing_changed(service):
     service._restore_with_pg_restore.assert_not_awaited()
 
 
-class TestUploadedPlainSqlIsRefused:
+class TestSqlThatSwitchesDatabaseIsRefused:
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("payload", PLAIN_SQL)
-    async def test_refused_before_the_safety_backup(self, service, record, payload):
-        record(payload, status="uploaded", uploaded=True)
+    @pytest.mark.parametrize("payload", SQL_WITH_CONNECT)
+    @pytest.mark.parametrize("uploaded", [True, False])
+    async def test_refused_before_the_safety_backup(
+        self, service, record, payload, uploaded
+    ):
+        record(payload, status="uploaded" if uploaded else "created", uploaded=uploaded)
 
         with pytest.raises(RestoreRefusedError) as exc:
             await _execute(service)
 
-        assert str(exc.value) == UPLOADED_SQL_REFUSED_MESSAGE
+        assert str(exc.value) == SQL_CONNECT_REFUSED_MESSAGE
         _assert_nothing_changed(service)
         service.db.rollback.assert_not_called()
 
+
+class TestUploadedPlainSqlRestores:
     @pytest.mark.asyncio
-    @pytest.mark.parametrize(
-        "status", ["corrupted", "size_mismatch", "checksum_failed"]
-    )
-    async def test_still_refused_after_verify_relabels_it(
-        self, service, record, status
+    @pytest.mark.parametrize("payload", PLAIN_SQL)
+    @pytest.mark.parametrize("status", ["uploaded", "corrupted"])
+    async def test_restores_through_restricted_psql(
+        self, service, record, payload, status
     ):
-        record("bare_sql", status=status, uploaded=True)
+        record(payload, status=status, uploaded=True)
 
-        with pytest.raises(RestoreRefusedError):
-            await _execute(service)
+        result = await _execute(service)
 
-        _assert_nothing_changed(service)
+        assert result["safety_backup_id"] == 7
+        (restricted, _), _ = service._restore_with_native_psql.await_args
+        assert restricted.name == "restricted.sql"
+        service._restore_with_pg_restore.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_restricted_copy_is_removed_afterwards(self, service, record):
+        record("bare_sql", status="uploaded", uploaded=True)
+
+        await _execute(service)
+
+        assert not list(service.backup_dir.glob("restore-work-*"))
+
+    @pytest.mark.asyncio
+    async def test_copies_a_killed_restore_left_are_removed(self, service, record):
+        leftover = service.backup_dir / "restore-work-killed"
+        leftover.mkdir()
+        (leftover / "restricted.sql").write_text("SELECT 1;")
+        record("bare_dump", status="created", uploaded=False)
+
+        await _execute(service)
+
+        assert not leftover.exists()
 
 
 class TestMistypedFilesUploadIsRefused:
@@ -272,21 +307,6 @@ class TestRestoreListIsBuiltOnce:
         assert restore_list == TOC
 
 
-class TestNoUploadReachesPsql:
-    @pytest.mark.asyncio
-    @pytest.mark.parametrize("payload", PLAIN_SQL + ARCHIVES)
-    @pytest.mark.parametrize("status", ["uploaded", "corrupted"])
-    async def test_psql_never_runs_an_uploaded_file(
-        self, service, record, payload, status
-    ):
-        record(payload, status=status, uploaded=True)
-
-        with contextlib.suppress(RestoreRefusedError):
-            await _execute(service)
-
-        service._restore_with_native_psql.assert_not_awaited()
-
-
 class TestUserFacingErrors:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("payload", ["bare_dump", "zip_dump"])
@@ -331,21 +351,26 @@ class TestPreview:
         service._get_database_stats = AsyncMock(return_value={})
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("payload", PLAIN_SQL)
-    async def test_uploaded_plain_sql_warns_first(self, service, record, payload):
+    @pytest.mark.parametrize("payload", SQL_WITH_CONNECT)
+    async def test_sql_that_switches_database_warns_first(
+        self, service, record, payload
+    ):
         record(payload, status="uploaded", uploaded=True)
 
         preview = await service.preview_restore(BACKUP_ID)
 
-        assert preview["warnings"][0] == UPLOADED_SQL_REFUSED_MESSAGE
+        assert preview["warnings"][0] == SQL_CONNECT_REFUSED_MESSAGE
 
     @pytest.mark.asyncio
-    async def test_own_plain_sql_has_no_refusal(self, service, record):
-        record("bare_sql", status="created", uploaded=False)
+    @pytest.mark.parametrize("uploaded", [True, False])
+    async def test_plain_sql_has_no_refusal(self, service, record, uploaded):
+        record(
+            "bare_sql", status="uploaded" if uploaded else "created", uploaded=uploaded
+        )
 
         preview = await service.preview_restore(BACKUP_ID)
 
-        assert UPLOADED_SQL_REFUSED_MESSAGE not in preview["warnings"]
+        assert SQL_CONNECT_REFUSED_MESSAGE not in preview["warnings"]
 
     @pytest.mark.asyncio
     async def test_too_new_archive_names_the_client(self, service, record):
