@@ -21,6 +21,7 @@ from tests.fixtures.lab_text_samples import (
     LABCORP_COMPREHENSIVE_CORRUPTED,
     LABCORP_PATIENT_REPORT_TEXT,
     LABCORP_PATIENT_REPORT_FOUR_PAGES_TEXT,
+    LABCORP_PATIENT_REPORT_WITH_COMMENTS_TEXT,
 )
 
 
@@ -669,6 +670,24 @@ class TestLabCorpFourPageReport:
             ("Lamotrigine, Serum", 5.6, "", "ug/mL", "2.0-20.0"),
         ]
         assert {r.test_date for r in results} == {"2025-06-10"}
+
+
+class TestLabCorpReportWithComments:
+    """An anonymized real report with commentary paragraphs under its results."""
+
+    def test_commentary_with_a_number_and_unit_is_not_a_result(self):
+        """'PSA value 0.2 ng/mL or greater followed by ...' is a sentence, not a row."""
+        results = LabCorpParserV2().parse(LABCORP_PATIENT_REPORT_WITH_COMMENTS_TEXT)
+
+        assert [
+            (r.test_name, r.value, r.unit, r.reference_range) for r in results
+        ] == [
+            ("Testosterone", 588.0, "ng/dL", "264-916"),
+            ("Estradiol", 18.4, "pg/mL", "7.6-42.6"),
+            ("Prostate Specific Ag", 2.3, "ng/mL", "0.0-4.0"),
+            ("Hematocrit", 44.1, "%", "37.5-51.0"),
+        ]
+        assert {r.test_date for r in results} == {"2025-09-16"}
 
 
 class TestLabCorpFormattedText:

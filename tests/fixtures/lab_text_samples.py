@@ -621,3 +621,76 @@ Date Created and Stored 06/15/25 1200 ET Duplicate Final Report Page 4 of 4
 ©2025 Laboratory Corporation of America® Holdings This document contains private and confidential health information protected by state and federal law.
 All Rights Reserved - Enterprise Report Version 2.00 If you have received this document in error please call 800-762-4344
 """
+
+# Anonymized copy of a real two-page LabCorp "Patient Report" PDF whose results
+# are followed by the lab's own commentary paragraphs. Some of that commentary
+# holds a number and a unit ("PSA value 0.2 ng/mL or greater followed by ...")
+# and must not be read as a result row. Patient, physician, IDs, phone numbers,
+# addresses and dates are replaced and the values are changed.
+LABCORP_PATIENT_REPORT_WITH_COMMENTS_TEXT = """Sample, Patient 01/01/1970 Patient Report
+DOB:
+Patient ID: 0000 Age: 55 Account Number: 00000000
+Specimen ID: 000-000-0000-0 Sex: Male Ordering Physician: A DOCTOR
+Date Collected: 09/16/2025 Date Received: 09/16/2025 Date Reported: 09/17/2025 Fasting: Not Given
+Ordered Items: Testosterone; Estradiol; Prostate-Specific Ag; Hematocrit
+General Comments & Additional Information
+Clinical Info: patient@example.com
+Date Collected: 09/16/2025
+Testosterone
+Test Current Result and Flag Previous Result and Date Units Reference Interval
+Testosterone 01 588 541 03/11/2025 ng/dL 264-916
+Adult male reference interval is based on a population of
+healthy nonobese males (BMI <30) between 19 and 39 years old.
+Travison, et.al. JCEM 2017,102;1161-1173. PMID: 28324103.
+Estradiol
+Test Current Result and Flag Previous Result and Date Units Reference Interval
+Estradiol 01 18.4 16.2 09/10/2024 pg/mL 7.6-42.6
+Roche ECLIA methodology
+Prostate-Specific Ag
+Test Current Result and Flag Previous Result and Date Units Reference Interval
+Prostate Specific Ag 01 2.3 1.8 03/05/2024 ng/mL 0.0-4.0
+Roche ECLIA methodology.
+According to the American Urological Association, Serum PSA should
+decrease and remain at undetectable levels after radical
+prostatectomy. The AUA defines biochemical recurrence as an initial
+PSA value 0.2 ng/mL or greater followed by a subsequent confirmatory
+PSA value 0.2 ng/mL or greater.
+Values obtained with different assay methods or kits cannot be used
+interchangeably. Results cannot be interpreted as absolute evidence
+of the presence or absence of malignant disease.
+Hematocrit
+Test Current Result and Flag Previous Result and Date Units Reference Interval
+Hematocrit 01 44.1 43.2 03/11/2025 % 37.5-51.0
+Previous Result
+The Previous Result is listed for the most recent test performed by Labcorp in the past 5 years where there is sufficient patient demographic data to
+match the result to the patient. Results from certain tests are excluded from the Previous Result display.
+Icon Legend
+Out of Reference Range Critical or Alert
+Performing Labs
+01: BN - Labcorp Burlington, 1447 York Court, Burlington, NC 27215-3361 Dir: A Director, MD
+For inquiries, the physician may contact Branch: 800-762-4344 Lab: 800-762-4344
+Date Created and Stored 09/20/25 1200 ET Final Report Page 1 of 2
+©2025 Laboratory Corporation of America® Holdings This document contains private and confidential health information protected by state and federal law.
+All Rights Reserved - Enterprise Report Version 2.00 If you have received this document in error please call 800-762-4344
+Sample, Patient 01/01/1970 Patient Report
+DOB:
+Patient ID: 0000 Age: 55 Account Number: 00000000
+Specimen ID: 000-000-0000-0 Sex: Male Ordering Physician: A DOCTOR
+Patient Details Physician Details Specimen Details
+Sample, Patient A DOCTOR Specimen ID: 000-000-0000-0
+100 Example Street, Anytown, NC, 00000 Example Urology Group Control ID: 000000000000
+200 Example Road Ste 100, Anytown, NC, Alternate Control Number: 000000000000
+00000 Date Collected: 09/16/2025 0900 Local
+Phone: 555-0102
+Date Received: 09/16/2025 0000 ET
+Date of Birth: 01/01/1970
+Date Entered: 09/16/2025 2100 ET
+Age: 55 Phone: 555-0103
+Date Reported: 09/17/2025 0400 ET
+Sex: Male Account Number: 00000000
+Patient ID: 0000 Physician ID:
+Alternate Patient ID: 0000 NPI: 0000000000
+Date Created and Stored 09/20/25 1200 ET Final Report Page 2 of 2
+©2025 Laboratory Corporation of America® Holdings This document contains private and confidential health information protected by state and federal law.
+All Rights Reserved - Enterprise Report Version 2.00 If you have received this document in error please call 800-762-4344
+"""

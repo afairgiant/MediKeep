@@ -232,6 +232,16 @@ class LabCorpParserV2(BaseLabParser):
         else:
             unit_text, ref_range = rest, self._extract_range(rest)
 
+        # A unit alone is a single token. More text after it, with no reference
+        # interval or previous date, is a sentence that happens to hold a number
+        # ("PSA value 0.2 ng/mL or greater followed by ..."), not a result row.
+        if (
+            not ref_range
+            and not date_match
+            and len(self._UNIT_DESCRIPTOR.sub("", unit_text).split()) > 1
+        ):
+            return "", ""
+
         return self._normalize_unit(unit_text), ref_range.strip()
 
     def _normalize_unit(self, text: str) -> str:
