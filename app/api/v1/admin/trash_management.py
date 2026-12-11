@@ -2,16 +2,20 @@
 Admin API endpoints for trash management.
 """
 
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_admin_user
+from app.api.deps import get_current_admin_user, get_db
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
 from app.models.models import User
-from app.services.file_management_service import file_management_service
+from app.services.file_management_service import (
+    TrashRecordGoneError,
+    file_management_service,
+)
 
 router = APIRouter()
 logger = get_logger(__name__, "app")
@@ -36,14 +40,15 @@ def _log_trash_failure(event: str, user: User, error: Exception) -> None:
 
 
 @router.get("/trash/", response_model=List[Dict])
-async def list_trash_contents(
+def list_trash_contents(
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> List[Dict]:
     """
     List all files currently in trash.
     """
     try:
-        return file_management_service.list_trash_contents()
+        return file_management_service.list_trash_contents(db)
     except Exception as e:
         _log_trash_failure("trash_list_failed", current_user, e)
         raise HTTPException(status_code=500, detail="Failed to list trash contents")
@@ -66,15 +71,19 @@ async def cleanup_old_trash(
 @router.post("/trash/restore")
 def restore_file_from_trash(
     request: TrashRestoreRequest,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
-) -> Dict[str, str]:
+) -> Dict[str, Any]:
     """
-    Restore a file from trash to its original location or specified path.
+    Restore a file from trash to its original location or specified path, and
+    reattach it to the record it was deleted from.
     """
     try:
         return file_management_service.restore_from_trash(
-            request.trash_path, request.restore_path
+            db, request.trash_path, request.restore_path
         )
+    except TrashRecordGoneError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except FileNotFoundError:
