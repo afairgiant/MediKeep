@@ -274,7 +274,10 @@ class TrendChartGenerator:
 
             bp_display = bp_data.get("display_name", "Blood Pressure")
             ax.set_ylabel(
-                f"{bp_display} (mmHg)", fontsize=9, color=COLOR_TEXT, **self._text_kwargs()
+                f"{bp_display} (mmHg)",
+                fontsize=9,
+                color=COLOR_TEXT,
+                **self._text_kwargs(),
             )
             bp_title = bp_data.get("chart_title", f"{bp_display} Trend")
             ax.set_title(
@@ -323,9 +326,13 @@ class TrendChartGenerator:
         if not dates or not values:
             return None
 
-        # Filter out None values
+        # Filter out points without a value, and points without a date: a legacy
+        # result saved before created_at had a default can have neither a completed
+        # nor a created date, so it has no place on the time axis.
         filtered = [
-            (d, v, s) for d, v, s in zip(dates, values, statuses) if v is not None
+            (d, v, s)
+            for d, v, s in zip(dates, values, statuses)
+            if v is not None and d is not None
         ]
         if not filtered:
             return None
@@ -395,7 +402,9 @@ class TrendChartGenerator:
                 **self._text_kwargs(),
             )
 
-            self._apply_date_axis(ax, lab_data.get("date_from"), lab_data.get("date_to"))
+            self._apply_date_axis(
+                ax, lab_data.get("date_from"), lab_data.get("date_to")
+            )
 
             fig.tight_layout()
             return _figure_to_png(fig, canvas)
