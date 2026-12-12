@@ -2919,6 +2919,27 @@
       "is_common": true,
       "result_type": "quantitative",
       "display_order": 192
+    },
+    {
+      "test_name": "Helicobacter pylori",
+      "abbreviation": "H. pylori",
+      "test_code": "5176-3",
+      "default_unit": "",
+      "category": "immunology",
+      "common_names": [
+        "H. pylori",
+        "H pylori",
+        "Helicobacter pylori",
+        "H. pylori Antibody",
+        "Helicobacter pylori Antibody",
+        "H. pylori IgG",
+        "Helicobacter pylori IgG",
+        "H. pylori IgG Antibody",
+        "Helicobacter pylori IgG Antibody"
+      ],
+      "is_common": false,
+      "result_type": "quantitative",
+      "display_order": 193
     }
   ]
 }
