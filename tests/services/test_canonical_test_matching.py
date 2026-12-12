@@ -555,8 +555,8 @@ class TestCytologyMolecularAndFlowEntries:
         assert canonical_test_matching.find_canonical_match("PCR") is None
 
 
-class TestOgttInsulinProthrombinActivityAndUrineClarity:
-    """Lock in the 2-hour insulin, PT% and urine clarity library entries."""
+class TestOgttInsulinProthrombinActivityUrineClarityAndHsCrp:
+    """Lock in the 2-hour insulin, PT%, urine clarity and hsCRP library entries."""
 
     @pytest.mark.parametrize(
         "lab_name, canonical",
@@ -583,6 +583,13 @@ class TestOgttInsulinProthrombinActivityAndUrineClarity:
             ("Clarity of Urine", "Urine Clarity"),
             ("Urine Appearance", "Urine Clarity"),
             ("Urine Turbidity", "Urine Clarity"),
+            ("hsCRP", "High-Sensitivity C-Reactive Protein"),
+            ("hs-CRP", "High-Sensitivity C-Reactive Protein"),
+            ("High Sensitivity CRP", "High-Sensitivity C-Reactive Protein"),
+            ("C-Reactive Protein, High Sensitivity", "High-Sensitivity C-Reactive Protein"),
+            ("CRP-HS", "High-Sensitivity C-Reactive Protein"),
+            ("Cardiac CRP", "High-Sensitivity C-Reactive Protein"),
+            ("us-CRP", "High-Sensitivity C-Reactive Protein"),
         ],
     )
     def test_lab_names_resolve_to_their_entry(self, lab_name, canonical):
@@ -633,8 +640,18 @@ class TestOgttInsulinProthrombinActivityAndUrineClarity:
             == "14979-9"
         )
         assert (
-            canonical_test_matching.get_test_info("Prothrombin Time")["test_code"]
+            canonical_test_matching.get_test_info            ("Prothrombin Time")["test_code"]
             == "5902-2"
+        )
+        assert (
+            canonical_test_matching.get_test_info("C-Reactive Protein")["test_code"]
+            == "1988-5"
+        )
+        assert (
+            canonical_test_matching.get_test_info(
+                "High-Sensitivity C-Reactive Protein"
+            )["test_code"]
+            == "30522-7"
         )
 
     def test_urine_color_stays_separate_from_clarity(self):
@@ -642,6 +659,18 @@ class TestOgttInsulinProthrombinActivityAndUrineClarity:
         assert (
             canonical_test_matching.find_canonical_match("Urine Clarity")
             == "Urine Clarity"
+        )
+
+    def test_standard_crp_stays_separate_from_high_sensitivity_crp(self):
+        """Standard CRP measures inflammation; hsCRP is the cardiac-risk assay."""
+        assert canonical_test_matching.find_canonical_match("CRP") == "C-Reactive Protein"
+        assert (
+            canonical_test_matching.find_canonical_match("C-Reactive Protein")
+            == "C-Reactive Protein"
+        )
+        assert (
+            canonical_test_matching.find_canonical_match("hsCRP")
+            == "High-Sensitivity C-Reactive Protein"
         )
 
     @pytest.mark.parametrize(
@@ -669,6 +698,12 @@ class TestOgttInsulinProthrombinActivityAndUrineClarity:
             ("Insulin, 2-Hour Postprandial", "uU/mL", "quantitative", "endocrinology"),
             ("Prothrombin Activity", "%", "quantitative", "hematology"),
             ("Urine Clarity", "", "textual", "chemistry"),
+            (
+                "High-Sensitivity C-Reactive Protein",
+                "mg/L",
+                "quantitative",
+                "cardiology",
+            ),
         ],
     )
     def test_entries_keep_the_expected_unit_and_result_type(

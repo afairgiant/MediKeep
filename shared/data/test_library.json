@@ -2871,6 +2871,38 @@
       "is_common": true,
       "result_type": "textual",
       "display_order": 190
+    },
+    {
+      "test_name": "High-Sensitivity C-Reactive Protein",
+      "abbreviation": "hsCRP",
+      "test_code": "30522-7",
+      "default_unit": "mg/L",
+      "category": "cardiology",
+      "common_names": [
+        "hsCRP",
+        "hs-CRP",
+        "HSCRP",
+        "HS-CRP",
+        "High-Sensitivity C-Reactive Protein",
+        "High Sensitivity C-Reactive Protein",
+        "High-Sensitivity CRP",
+        "High Sensitivity CRP",
+        "C-Reactive Protein, High Sensitivity",
+        "C-Reactive Protein (High Sensitivity)",
+        "C-Reactive Protein, High Sens",
+        "CRP, High Sensitivity",
+        "CRP High Sensitivity",
+        "CRP-HS",
+        "CRP (hs)",
+        "Cardio CRP",
+        "Cardiac CRP",
+        "Ultrasensitive CRP",
+        "usCRP",
+        "us-CRP"
+      ],
+      "is_common": false,
+      "result_type": "quantitative",
+      "display_order": 191
     }
   ]
 }
