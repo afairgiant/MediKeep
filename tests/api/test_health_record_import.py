@@ -3686,6 +3686,35 @@ class TestEncounterFixture:
         assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
         assert self._stored(db_session, row) == kept
 
+    def test_an_id_less_timed_copy_after_a_date_only_duplicate_is_a_second_visit(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a timed copy without an id, after a date-only duplicate kept the time, is a second visit."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        timed = _visits_bundle(_visit("v", "2024-05-01T09:00:00-05:00"))
+        dated = _visits_bundle(_visit("v", "2024-05-01"))
+        copy = _visits_bundle(self._idless("2024-05-01T09:00:00-05:00"))
+        kept = (date(2024, 5, 1), clock_time(9, 0))
+
+        body = self._execute(client, patient_id, headers, timed)
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        row = _encounters(db_session, patient_id)[0]
+        body = self._execute(client, patient_id, headers, dated)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        assert self._stored(db_session, row) == kept
+
+        body = self._execute(client, patient_id, headers, copy)
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        rows = _encounters(db_session, patient_id)
+        assert len(rows) == 2
+        assert self._ids(db_session, patient_id) == {"v", None}
+        assert {self._stored(db_session, r) for r in rows} == {kept}
+
     def test_a_file_time_replaces_a_time_added_by_hand(
         self,
         client: TestClient,
