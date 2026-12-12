@@ -644,6 +644,7 @@ JUNCTION TABLES (Many-to-Many)
 | notes | Text | | Additional notes |
 | location | String | | Where recorded (home, clinic) |
 | device_used | String | | Measurement device |
+| blood_donation_id | Integer | FK(blood_donations.id, ON DELETE CASCADE), UNIQUE, nullable | Set on the reading kept in step with a blood donation; NULL for readings entered by hand |
 | created_at | DateTime | NOT NULL | Record creation timestamp |
 | updated_at | DateTime | NOT NULL | Last modification timestamp |
 
@@ -653,11 +654,14 @@ JUNCTION TABLES (Many-to-Many)
 
 **Indexes**:
 - `idx_vitals_patient_id` on patient_id
+- `idx_vitals_blood_donation_id` on blood_donation_id (unique)
 
 **Business Rules**:
 - At least one vital measurement required
 - BMI auto-calculated from height and weight when available
 - recorded_date tracks when measurement was taken
+- A reading with `blood_donation_id` set is changed only through its blood donation; updating or
+  deleting it through `/vitals` is refused (409)
 
 ### immunizations
 **Purpose**: Patient vaccination records
@@ -963,6 +967,7 @@ JUNCTION TABLES (Many-to-Many)
 
 **Relationships**:
 - `patient`: Many-to-one with Patient
+- `vitals_reading`: One-to-one with Vitals (`vitals.blood_donation_id`, deleted with the donation)
 
 **Indexes**:
 - `idx_blood_donations_patient_date` on (patient_id, donation_date)
@@ -972,6 +977,14 @@ JUNCTION TABLES (Many-to-Many)
 - Screening values are optional; systolic must be greater than diastolic when both are set
 - Temperature is always stored in Fahrenheit and converted for display
 - Hemoglobin is always stored in g/dL and converted to `user_preferences.hemoglobin_unit` for display
+- Saving a donation keeps a Vitals reading in step with its systolic, diastolic and temperature values
+  (`app/services/blood_donation_vitals.py`), in the same transaction. The reading is dated to the donation
+  at 12:00 UTC and is removed when all three are cleared or the donation is deleted. Values outside the
+  Vitals limits (systolic 60-250, diastolic 30-150, temperature 80-115) are left out, and so is a
+  measurement that a reading entered by hand already records for the patient on the same UTC day with the
+  same value (blood pressure is compared as one measurement). That check applies when a measurement is
+  first added to the reading; one the reading already holds keeps following the donation. Hemoglobin is
+  not carried over
 - Eligibility is computed, not stored: the latest of donation date plus the per-type interval over all donations
   from `user_preferences.blood_donation_intervals` (defaults: whole_blood 56, plasma 14,
   platelets 14, double_red_cells 112 days)
@@ -2660,6 +2673,7 @@ def get_utc_now():
 
 **Vitals**:
 - `idx_vitals_patient_id` on patient_id
+- `idx_vitals_blood_donation_id` on blood_donation_id (unique)
 
 **Entity Files**:
 - `idx_entity_type_id` on (entity_type, entity_id)

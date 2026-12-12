@@ -126,10 +126,12 @@
       "notesPlaceholder": "Weitere Notizen zu dieser Spende",
       "save": "Spende speichern",
       "update": "Spende aktualisieren",
-      "saving": "Spende wird gespeichert..."
+      "saving": "Spende wird gespeichert...",
+      "vitalsNote": "Blutdruck und Temperatur werden auch unter Vitalzeichen erfasst."
     },
     "viewModal": {
-      "title": "Details zur Blutspende"
+      "title": "Details zur Blutspende",
+      "viewInVitals": "In Vitalzeichen ansehen"
     },
     "eligibility": {
       "title": "Nächste Spende",

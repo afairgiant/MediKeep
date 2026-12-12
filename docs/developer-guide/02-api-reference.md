@@ -1927,6 +1927,7 @@ Base path: `/api/v1/vitals`
 - **Authentication**: Yes
 - **Request Body**: Same as create (all fields optional)
 - **Success Response** (200): Updated vitals object
+- **Error Response** (409): The reading comes from a blood donation (its `blood_donation_id` is set). Change it by updating the donation
 
 #### Delete Vitals
 
@@ -1934,6 +1935,19 @@ Base path: `/api/v1/vitals`
 
 - **Authentication**: Yes
 - **Success Response** (200): `{"message": "Vitals deleted successfully"}`
+- **Error Response** (409): The reading comes from a blood donation. It is deleted with the donation, or when the donation's blood pressure and temperature are cleared
+
+**Readings from blood donations**: saving a blood donation (`POST /blood-donations/`, `PUT /blood-donations/{donation_id}`) with a
+systolic, diastolic or temperature value keeps a Vitals reading in step with it, dated to the donation
+at 12:00 UTC. Responses carry its `blood_donation_id`, which is `null` for readings entered by hand and
+is never accepted on create or update. A measurement that a reading entered by hand already records for
+the same patient on the same UTC day, with the same value, is left out of the donation's reading. Blood
+pressure is one measurement: systolic and diastolic must both match, and an empty value matches only an
+empty one, so a hand-entered 130/80 does not leave out a donation's 130 with no diastolic. A donation
+value outside the Vitals limits counts as empty before the comparison, while stored readings are compared
+as they are. This is checked when a measurement is first added to the reading: one the reading already holds keeps
+following the donation, even if a reading entered by hand now has the same value.
+Blood donation responses carry the reading's id as `vitals_reading_id`, `null` when the donation has none.
 
 #### Get Vitals Statistics
 
@@ -7185,7 +7199,7 @@ Base path: `/api/v1/admin/restore`
   - **Database backup:** a `.sql` or `.dump` file.
   - **Full backup:** a `.zip` with `database.dump` or `database.sql` at its top level. Without `uploads/` entries or a manifest files component, restoring it replaces only the database and leaves the uploads directory alone.
   - **Files backup:** any other `.zip`.
-- **Note**: An uploaded database or full backup whose database content is plain SQL is accepted but cannot be restored (see Execute Restore). A file named `.sql` or `database.sql` that holds a custom-format archive restores normally.
+- **Note**: An uploaded database or full backup whose database content is plain SQL restores through psql with its backslash commands blocked (see Execute Restore). A file named `.sql` or `database.sql` that holds a custom-format archive restores through `pg_restore`.
 - **Note**: A file named `.dump` is always treated as a custom-format archive and is never run by psql. If it actually holds plain SQL, `pg_restore` rejects it with a `500` before any table is dropped (after the safety backup is taken)
 - **Success Response** (200):
 
@@ -7205,7 +7219,7 @@ Base path: `/api/v1/admin/restore`
 `POST /admin/restore/preview/{backup_id}`
 
 - **Purpose**: Preview what will be affected by restore
-- **Note**: When execute would refuse a backup (uploaded plain SQL, an uploaded files backup holding a database, or an archive with nothing to restore), the refusal is the first entry in `warnings`. Object counts leave out backup history, which a restore skips. A full backup that restores no files says it restores the database only. For a database backup (not a full backup), an archive newer than the bundled `pg_restore` is reported the same way
+- **Note**: When execute would refuse a backup (plain SQL that switches database with `\connect`, an uploaded files backup holding a database, or an archive with nothing to restore), the refusal is the first entry in `warnings`. Object counts leave out backup history, which a restore skips. A full backup that restores no files says it restores the database only. For a database backup (not a full backup), an archive newer than the bundled `pg_restore` is reported the same way
 - **Success Response** (200):
 
 ```json
@@ -7268,7 +7282,7 @@ Base path: `/api/v1/admin/restore`
 ```
 
 - **Error Responses**:
-  - `400`: A refused restore, or a PostgreSQL client version mismatch; `detail` says which. An uploaded database or full backup whose database content is plain SQL is refused before the safety backup is taken, because psql would run any commands in it. That covers a bare `.sql`, and `database.sql` inside a full backup. A file named `.sql` that holds a custom-format archive restores through `pg_restore`. A file named `.dump` always goes to `pg_restore`, even if it holds plain SQL; then `pg_restore` rejects it before any table is dropped, and the response is a `500`. An uploaded files backup holding `database.dump` or `database.sql` at its top level, typed before such ZIPs counted as full backups, is refused the same way; uploading it again types it as a full backup. A custom-format archive, bare or inside a full backup, with nothing left to restore once backup history is skipped is refused before the safety backup is taken. A backup this instance created in `.sql` form still restores. The version mismatch is a backup written by a newer `pg_dump` than the bundled `pg_restore`, or a server newer than every bundled `pg_dump` when the safety backup is taken. A custom-format restore connects with the lowest bundled `pg_restore` at or above the server's major version, which is not an exact match when that major is not bundled (a PostgreSQL 16 server with only client 17 bundled uses 17), or with the bare `pg_restore` on `PATH` when no client is bundled. It first runs that client with nothing selected, so a backup too new for it, or a session setting the server rejects (a newer `pg_restore` against an older server), is refused before any table is dropped. A missing `pg_dump`, `pg_restore` or `psql` is reported by name. It returns 400 only while nothing has changed; once tables are dropped, any failure returns 500. A backup that is unreadable for any other reason returns 500
+  - `400`: A refused restore, or a PostgreSQL client version mismatch; `detail` says which. Plain SQL, uploaded or created here (a bare `.sql`, or `database.sql` inside a full backup), runs through psql in `\restrict` mode, which blocks psql's backslash commands such as `\!`. The `\restrict`/`\unrestrict` lines that `pg_dump` 17.6 and later write into the file are dropped first. SQL that switches database with `\connect` at the start of a line outside `COPY` data (`pg_dumpall` or `pg_dump --create` output) is refused before the safety backup is taken; any other backslash command fails the restore once tables are dropped (500), and nothing in it runs. A bundled psql too old for `\restrict` (before 17.6, 16.10, 15.14, 14.19 or 13.22) is refused before any table is dropped. A file named `.sql` that holds a custom-format archive restores through `pg_restore`. A file named `.dump` always goes to `pg_restore`, even if it holds plain SQL; then `pg_restore` rejects it before any table is dropped, and the response is a `500`. An uploaded files backup holding `database.dump` or `database.sql` at its top level, typed before such ZIPs counted as full backups, is refused the same way; uploading it again types it as a full backup. A custom-format archive, bare or inside a full backup, with nothing left to restore once backup history is skipped is refused before the safety backup is taken. The version mismatch is a backup written by a newer `pg_dump` than the bundled `pg_restore`, or a server newer than every bundled `pg_dump` when the safety backup is taken. A custom-format restore connects with the lowest bundled `pg_restore` at or above the server's major version, which is not an exact match when that major is not bundled (a PostgreSQL 16 server with only client 17 bundled uses 17), or with the bare `pg_restore` on `PATH` when no client is bundled. It first runs that client with nothing selected, so a backup too new for it, or a session setting the server rejects (a newer `pg_restore` against an older server), is refused before any table is dropped. A missing `pg_dump`, `pg_restore` or `psql` is reported by name. It returns 400 only while nothing has changed; once tables are dropped, any failure returns 500. A backup that is unreadable for any other reason returns 500
   - `409`: Another restore or an imaging import is in progress
   - `500`: Any other failure, with a generic `detail`
 - **Note**: The restore always keeps this instance's backup history. A custom-format archive that includes the `backup_records` table, such as a manual `pg_dump` of the whole database, restores everything else and skips that table and its indexes

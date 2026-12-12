@@ -75,6 +75,13 @@
     },
     "exampleValue": "例如：{{value}}"
   },
+  "fromBloodDonation": {
+    "label": "献血",
+    "open": "打开此记录所属的献血记录",
+    "edit": "编辑献血记录以更改此记录",
+    "delete": "献血记录被删除或其数值被清除时，此记录会一并删除",
+    "notice": "此记录来自献血记录。如需更改，请编辑该献血记录。"
+  },
   "glucoseContext": {
     "after_meal": "餐后",
     "before_meal": "餐前",
