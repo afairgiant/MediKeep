@@ -251,6 +251,11 @@ class MedicalRecordsJSONFormatter(logging.Formatter):
             LogFields.IP,
             LogFields.DURATION,
             "client_user_id",  # unverified id from the frontend log endpoints
+            LogFields.MCP_TOKEN_ID,
+            LogFields.MCP_TOOL,
+            LogFields.MCP_RECORD_KIND,
+            LogFields.MCP_DENIAL_REASON,
+            LogFields.MCP_ERROR_REFERENCE,
         ]
         for field in extra_fields:
             value = getattr(record, field, None)

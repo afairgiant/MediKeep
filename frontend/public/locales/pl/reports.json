@@ -178,6 +178,15 @@
         "placeholder": "Wybierz format"
       },
       "includeFiles": "Dołącz załączniki plików (tworzy plik ZIP)",
+      "includeImagingFiles": {
+        "description": "{{count}} badań obrazowych, łącznie {{size}}",
+        "description_few": "{{count}} badania obrazowe, łącznie {{size}}",
+        "description_many": "{{count}} badań obrazowych, łącznie {{size}}",
+        "description_one": "{{count}} badanie obrazowe, łącznie {{size}}",
+        "description_other": "{{count}} badania obrazowego, łącznie {{size}}",
+        "label": "Dołącz pliki obrazowe (DICOM, tworzy plik ZIP)",
+        "overLimit": "Wszystkie badania obrazowe zajmują {{size}}, ponad limit eksportu {{limit}}. Zakres dat obejmujący mniej badań może się zmieścić; jeśli pojedyncze badanie samo przekracza limit, pomiń pliki obrazowe."
+      },
       "includePatientInfo": {
         "description": "Odznacz, aby wykluczyć osobiste dane pacjenta w celu ochrony prywatności",
         "label": "Dołącz informacje o pacjencie (imię, nazwisko, dane demograficzne itp.)"
@@ -190,6 +199,7 @@
       "bulkInvalidSettings": "Sprawdź ustawienia eksportu zbiorczego. Upewnij się, że wybrałeś co najmniej jeden typ danych i prawidłowy format.",
       "bulkNoDataFound": "Nie znaleziono danych dla wybranych kryteriów eksportu. Spróbuj wybrać inne typy danych lub dostosować zakres dat.",
       "exportFailed": "Eksport nieudany: {{message}}",
+      "imagingTooLarge": "Pliki obrazowe przekraczają maksymalny rozmiar eksportu. Zakres dat obejmujący mniej badań może się zmieścić; jeśli pojedyncze badanie samo przekracza limit, pomiń pliki obrazowe.",
       "invalidSettings": "Sprawdź ustawienia eksportu. Upewnij się, że wybrałeś prawidłowy typ danych i format.",
       "loadFailed": "Nie udało się załadować danych eksportu: {{message}}",
       "noActivePatient": "Aktualnie nie wybrano profilu pacjenta. Wybierz pacjenta z panelu głównego, aby skorzystać z funkcji eksportu.",

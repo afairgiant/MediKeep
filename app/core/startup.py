@@ -92,12 +92,12 @@ def _warn_if_temp_dir_unwritable():
 
 
 def _remove_stale_imaging_staging():
-    """Delete imaging import work directories left by a restart. Never raises."""
+    """Delete imaging import and export work directories left by a restart. Never raises."""
     try:
         removed = remove_stale_import_staging()
     except OSError as e:
         logger.warning(
-            "Could not remove leftover imaging import directories",
+            "Could not remove leftover imaging import or export directories",
             extra={
                 LogFields.CATEGORY: "app",
                 LogFields.EVENT: "imaging_staging_cleanup_failed",
@@ -107,13 +107,38 @@ def _remove_stale_imaging_staging():
         return
     if removed:
         logger.info(
-            "Removed leftover imaging import directories",
+            "Removed leftover imaging import or export directories",
             extra={
                 LogFields.CATEGORY: "app",
                 LogFields.EVENT: "imaging_staging_cleaned",
                 "count": removed,
             },
         )
+
+
+def _log_mcp_feature_state():
+    """Log the MCP preview flag and the instance switch the app came up with."""
+    values = {
+        "feature_mcp_enabled": settings.FEATURE_MCP_ENABLED,
+        "mcp_instance_enabled": settings.MCP_INSTANCE_ENABLED,
+    }
+    if not settings.FEATURE_MCP_ENABLED:
+        message = "MCP: feature not available (FEATURE_MCP_ENABLED=False)"
+    elif settings.MCP_INSTANCE_ENABLED:
+        message = "MCP: feature available (FEATURE_MCP_ENABLED=True)"
+    else:
+        message = (
+            "MCP: feature available (FEATURE_MCP_ENABLED=True): "
+            "Use admin switch to enable"
+        )
+    logger.info(
+        message,
+        extra={
+            LogFields.CATEGORY: "app",
+            LogFields.EVENT: "mcp_feature_configured",
+            **values,
+        },
+    )
 
 
 def _log_effective_auth_mode():
@@ -220,6 +245,7 @@ async def startup_event():
         _emit_auth_mode_warnings()
         _log_effective_auth_mode()
         _log_client_ip_resolution()
+        _log_mcp_feature_state()
         logger.info("⏭️ Skipping database operations (test mode)")
         logger.info("Application startup completed (test mode)")
         return
@@ -296,13 +322,29 @@ async def startup_event():
     except Exception as e:
         logger.warning(f"Could not load persisted admin settings: {e}")
         # Non-fatal - app falls back to env-var defaults already in memory
+    mcp_reset_user_ids: tuple = ()
+    try:
+        from app.mcp.lifecycle import sync_at_startup
+
+        if db is not None:
+            mcp_reset_user_ids = sync_at_startup(db)
+    except Exception as e:
+        # Non-fatal, and closed: MCP_INSTANCE_ENABLED keeps its default of off, and a
+        # pending kill switch is applied before an administrator can turn MCP on
+        logger.warning(f"Could not apply the MCP kill switch or load its settings: {e}")
     try:
         _emit_auth_mode_warnings(db)
         _log_effective_auth_mode()
         _log_client_ip_resolution()
+        _log_mcp_feature_state()
     finally:
         if db is not None:
             db.close()
+    if mcp_reset_user_ids:
+        from app.mcp.lifecycle import notify_reset
+        from app.services.mcp_access_service import Notice
+
+        notify_reset(mcp_reset_user_ids, Notice.FEATURE_DISABLED)
 
     # Initialize activity tracking
     # NOTE: Automatic activity tracking disabled to prevent double logging
@@ -346,5 +388,12 @@ async def startup_event():
         await DataRetentionSchedulerService.get_instance().start()
     except Exception as e:
         logger.warning(f"Could not initialize data retention scheduler: {e}")
+
+    try:
+        from app.services.lockout_watch import LockoutWatchService
+
+        await LockoutWatchService.get_instance().start()
+    except Exception as e:
+        logger.warning(f"Could not initialize sign-in lockout watch: {e}")
 
     logger.info("Application startup completed")

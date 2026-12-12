@@ -3,6 +3,7 @@
  * Displays a list of patient vital signs with options to edit/delete/view details
  */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { notifySuccess, notifyError } from '../../utils/notifyTranslated';
 import {
@@ -26,6 +27,7 @@ import {
   Select,
   Pagination,
   Badge,
+  Tooltip as MantineTooltip,
 } from '@mantine/core';
 import {
   IconEdit,
@@ -71,6 +73,8 @@ import {
 } from '../../utils/unitConversion';
 import logger from '../../services/logger';
 import NotesView from '../shared/NotesView';
+import BloodDonationSource from './vitals/BloodDonationSource';
+import { formatBloodPressure } from '../../utils/formatBloodPressure';
 import { timezoneService } from '../../services/timezoneService';
 import {
   GLUCOSE_CONTEXT_MANTINE_COLORS,
@@ -92,6 +96,9 @@ function normalizePageSize(value) {
   );
 }
 
+// A reading kept in step with a blood donation is changed only through the donation
+const isDonationReading = vital => Boolean(vital.blood_donation_id);
+
 const VitalsList = ({
   patientId,
   onEdit,
@@ -102,9 +109,21 @@ const VitalsList = ({
   loading,
   error,
   showActions = true,
+  disableActions = false,
+  disableActionsTooltip,
   limit = 10,
 }) => {
   const { t } = useTranslation(['common', 'shared']);
+
+  // lockedReason explains an action that is unavailable for this row alone
+  const withActionsTooltip = (actionIcon, lockedReason) => {
+    const label = disableActions ? disableActionsTooltip : lockedReason;
+    return (
+      <MantineTooltip label={label} disabled={!label}>
+        {actionIcon}
+      </MantineTooltip>
+    );
+  };
   const { unitSystem } = useUserPreferences();
   const { formatDate, formatDateTime } = useDateFormat();
   // Use passed data if available, otherwise load internally
@@ -256,10 +275,8 @@ const VitalsList = ({
     }
   };
 
-  const getBPDisplay = (systolic, diastolic) => {
-    if (!systolic || !diastolic) return 'N/A';
-    return `${systolic}/${diastolic}`;
-  };
+  const getBPDisplay = (systolic, diastolic) =>
+    formatBloodPressure(systolic, diastolic, 'N/A');
 
   const getBMIDisplay = (weight, height) => {
     if (!weight || !height) return 'N/A';
@@ -779,7 +796,7 @@ const VitalsList = ({
   const renderVitalValueCells = (vital, glucoseRange = null) => (
     <>
       <Table.Td>
-        {vital.systolic_bp != null && vital.diastolic_bp != null ? (
+        {vital.systolic_bp != null || vital.diastolic_bp != null ? (
           <Text size="sm" fw={500}>
             {getBPDisplay(vital.systolic_bp, vital.diastolic_bp)}
           </Text>
@@ -987,6 +1004,9 @@ const VitalsList = ({
             ? formatDateTime(vital.recorded_date)
             : formatDate(vital.recorded_date)}
         </Text>
+        {isDonationReading(vital) && (
+          <BloodDonationSource donationId={vital.blood_donation_id} />
+        )}
       </Table.Td>
       {renderVitalValueCells(vital)}
       {showActions && (
@@ -1005,30 +1025,57 @@ const VitalsList = ({
               >
                 <IconEye size={14} />
               </ActionIcon>
-              <ActionIcon
-                variant="filled"
-                color="blue"
-                size="sm"
-                onClick={e => {
-                  e.stopPropagation();
-                  onEdit(vital);
-                }}
-                title="Edit vitals"
-              >
-                <IconEdit size={14} />
-              </ActionIcon>
-              <ActionIcon
-                variant="filled"
-                color="red"
-                size="sm"
-                onClick={e => {
-                  e.stopPropagation();
-                  handleDelete(vital.id);
-                }}
-                title="Delete vitals"
-              >
-                <IconTrash size={14} />
-              </ActionIcon>
+              {withActionsTooltip(
+                <ActionIcon
+                  variant="filled"
+                  color="blue"
+                  size="sm"
+                  data-disabled={disableActions || undefined}
+                  aria-disabled={disableActions || undefined}
+                  onClick={e => {
+                    e.stopPropagation();
+                    if (!disableActions) onEdit(vital);
+                  }}
+                  title={
+                    isDonationReading(vital)
+                      ? t(
+                          'vitals:fromBloodDonation.edit',
+                          'Edit the blood donation to change this reading'
+                        )
+                      : 'Edit vitals'
+                  }
+                >
+                  <IconEdit size={14} />
+                </ActionIcon>
+              )}
+              {withActionsTooltip(
+                <ActionIcon
+                  variant="filled"
+                  color="red"
+                  size="sm"
+                  data-disabled={
+                    disableActions || isDonationReading(vital) || undefined
+                  }
+                  aria-disabled={
+                    disableActions || isDonationReading(vital) || undefined
+                  }
+                  onClick={e => {
+                    e.stopPropagation();
+                    if (!disableActions && !isDonationReading(vital)) {
+                      handleDelete(vital.id);
+                    }
+                  }}
+                  title="Delete vitals"
+                >
+                  <IconTrash size={14} />
+                </ActionIcon>,
+                isDonationReading(vital)
+                  ? t(
+                      'vitals:fromBloodDonation.delete',
+                      'Removed when its blood donation is deleted or its values are cleared'
+                    )
+                  : undefined
+              )}
             </Group>
           )}
         </Table.Td>
@@ -1240,24 +1287,37 @@ const VitalsList = ({
                         {showActions && (
                           <Table.Td>
                             <Group gap="xs" wrap="nowrap">
-                              <ActionIcon
-                                variant="subtle"
-                                color="blue"
-                                size="xs"
-                                onClick={() => onEdit(vital)}
-                                title={t('buttons.edit', 'Edit')}
-                              >
-                                <IconEdit size={12} />
-                              </ActionIcon>
-                              <ActionIcon
-                                variant="subtle"
-                                color="red"
-                                size="xs"
-                                onClick={() => handleDelete(vital.id, true)}
-                                title={t('buttons.delete', 'Delete')}
-                              >
-                                <IconTrash size={12} />
-                              </ActionIcon>
+                              {withActionsTooltip(
+                                <ActionIcon
+                                  variant="subtle"
+                                  color="blue"
+                                  size="xs"
+                                  data-disabled={disableActions || undefined}
+                                  aria-disabled={disableActions || undefined}
+                                  onClick={() => {
+                                    if (!disableActions) onEdit(vital);
+                                  }}
+                                  title={t('buttons.edit', 'Edit')}
+                                >
+                                  <IconEdit size={12} />
+                                </ActionIcon>
+                              )}
+                              {withActionsTooltip(
+                                <ActionIcon
+                                  variant="subtle"
+                                  color="red"
+                                  size="xs"
+                                  data-disabled={disableActions || undefined}
+                                  aria-disabled={disableActions || undefined}
+                                  onClick={() => {
+                                    if (!disableActions)
+                                      handleDelete(vital.id, true);
+                                  }}
+                                  title={t('buttons.delete', 'Delete')}
+                                >
+                                  <IconTrash size={12} />
+                                </ActionIcon>
+                              )}
                             </Group>
                           </Table.Td>
                         )}
@@ -1355,32 +1415,39 @@ const VitalsList = ({
                     are not a single editable record; editing happens per
                     reading in the expanded day view. A single-reading day is a
                     real record, so it keeps the inline edit. */}
-                {item.count === 1 && (
+                {item.count === 1 &&
+                  withActionsTooltip(
+                    <ActionIcon
+                      variant="filled"
+                      color="blue"
+                      size="sm"
+                      data-disabled={disableActions || undefined}
+                      aria-disabled={disableActions || undefined}
+                      onClick={e => {
+                        e.stopPropagation();
+                        if (!disableActions) onEdit(item.readings[0]);
+                      }}
+                      title="Edit vitals"
+                    >
+                      <IconEdit size={14} />
+                    </ActionIcon>
+                  )}
+                {withActionsTooltip(
                   <ActionIcon
                     variant="filled"
-                    color="blue"
+                    color="red"
                     size="sm"
+                    data-disabled={disableActions || undefined}
+                    aria-disabled={disableActions || undefined}
                     onClick={e => {
                       e.stopPropagation();
-                      onEdit(item.readings[0]);
+                      if (!disableActions) handleDeleteDay(item);
                     }}
-                    title="Edit vitals"
+                    title={t('vitals:summary.deleteDay', 'Delete Day')}
                   >
-                    <IconEdit size={14} />
+                    <IconTrash size={14} />
                   </ActionIcon>
                 )}
-                <ActionIcon
-                  variant="filled"
-                  color="red"
-                  size="sm"
-                  onClick={e => {
-                    e.stopPropagation();
-                    handleDeleteDay(item);
-                  }}
-                  title={t('vitals:summary.deleteDay', 'Delete Day')}
-                >
-                  <IconTrash size={14} />
-                </ActionIcon>
               </Group>
             </Table.Td>
           )}
@@ -1556,6 +1623,21 @@ const VitalsList = ({
       </Modal>
     </>
   );
+};
+
+VitalsList.propTypes = {
+  patientId: PropTypes.number,
+  onEdit: PropTypes.func,
+  onDelete: PropTypes.func,
+  onView: PropTypes.func,
+  onRefresh: PropTypes.func,
+  vitalsData: PropTypes.arrayOf(PropTypes.object),
+  loading: PropTypes.bool,
+  error: PropTypes.oneOfType([PropTypes.string, PropTypes.object]),
+  showActions: PropTypes.bool,
+  disableActions: PropTypes.bool,
+  disableActionsTooltip: PropTypes.string,
+  limit: PropTypes.number,
 };
 
 export default VitalsList;

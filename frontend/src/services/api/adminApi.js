@@ -347,8 +347,7 @@ class AdminApiService extends BaseApiService {
   // User Management endpoints
   async getUserLoginHistory(userId, page = 1, perPage = 20) {
     return this.get(`/user-management/users/${userId}/login-history`, {
-      page,
-      per_page: perPage,
+      params: { page, per_page: perPage },
     });
   }
 
@@ -356,8 +355,11 @@ class AdminApiService extends BaseApiService {
     return this.get('/user-management/security-summary');
   }
 
-  async resetUserTwoFactor(userId) {
-    return this.delete(`/user-management/users/${userId}/two-factor`);
+  // The server also revokes the user's MCP tokens unless told not to
+  async resetUserTwoFactor(userId, revokeMcpTokens = true) {
+    // delete() takes no params, so the query goes in the address
+    const query = revokeMcpTokens ? '' : '?revoke_mcp_tokens=false';
+    return this.delete(`/user-management/users/${userId}/two-factor${query}`);
   }
 
   async clearSignInLockout(userId) {
@@ -377,7 +379,7 @@ class AdminApiService extends BaseApiService {
   }
 
   async getUsers(params = {}) {
-    return this.get('/models/user/', params);
+    return this.get('/models/user/', { params });
   }
 
   // Test Library Maintenance endpoints

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import {
   Card,
@@ -35,6 +36,8 @@ const BaseMedicalCard = ({
   onDelete,
   entityType,
   children,
+  // Extra buttons shown right after View
+  actions,
   onError,
   disableCardClick = false,
   disableActions = false,
@@ -205,6 +208,7 @@ const BaseMedicalCard = ({
             <Button variant="filled" size="xs" onClick={safeOnView}>
               {t('buttons.view')}
             </Button>
+            {actions}
             <Tooltip
               label={disableActionsTooltip}
               disabled={!disableActions || !disableActionsTooltip}
@@ -256,6 +260,10 @@ const BaseMedicalCard = ({
       </Card>
     );
   }
+};
+
+BaseMedicalCard.propTypes = {
+  actions: PropTypes.node,
 };
 
 export default BaseMedicalCard;

@@ -32,7 +32,7 @@ RUN find . -name "*.test.js" -o -name "*.test.jsx" -o -name "*.spec.js" -o -name
 # Build the React app with optimizations and ignore ESLint warnings
 RUN --mount=type=cache,target=/frontend/.cache \
     cp .eslintrc.production.js .eslintrc.js 2>/dev/null || true && \
-    CI=false ESLINT_NO_DEV_ERRORS=true DISABLE_ESLINT_PLUGIN=true npm run build && \
+    CI=false ESLINT_NO_DEV_ERRORS=true DISABLE_ESLINT_PLUGIN=true NODE_OPTIONS=--max-old-space-size=4096 npm run build && \
     # Remove source maps and unnecessary files for production
     find build -name "*.map" -delete && \
     # Remove development dependencies after build to reduce layer size

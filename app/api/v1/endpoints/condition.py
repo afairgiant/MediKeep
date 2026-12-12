@@ -5,6 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.api.v1.endpoints.encounter_links import register_record_encounter_routes
+from app.api.v1.endpoints.imaging_study_links import (
+    register_record_imaging_study_routes,
+)
 from app.api.v1.endpoints.record_lab_result_links import (
     register_record_lab_result_routes,
 )
@@ -750,7 +753,7 @@ def get_active_conditions(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """Get all active conditions for a patient."""
@@ -777,7 +780,7 @@ def get_patient_conditions(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     current_user_id: int = Depends(deps.get_current_user_id),
     skip: int = 0,
     limit: int = Query(default=10000, le=10000),
@@ -908,3 +911,4 @@ def get_medication_conditions(
 
 register_record_encounter_routes(router, "conditions")
 register_record_lab_result_routes(router, "conditions")
+register_record_imaging_study_routes(router, "conditions")

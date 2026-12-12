@@ -170,6 +170,13 @@
         "placeholder": "Välj format"
       },
       "includeFiles": "Inkludera filbilagor (skapar ZIP-fil)",
+      "includeImagingFiles": {
+        "description": "{{count}} bildundersökningar, totalt {{size}}",
+        "description_one": "{{count}} bildundersökning, totalt {{size}}",
+        "description_other": "{{count}} bildundersökningar, totalt {{size}}",
+        "label": "Inkludera bildfiler (DICOM, skapar ZIP-fil)",
+        "overLimit": "Alla bildundersökningar är {{size}}, över exportgränsen på {{limit}}. Ett datumintervall med färre undersökningar kan rymmas; om en enskild undersökning ensam är över gränsen, utelämna bildfilerna."
+      },
       "includePatientInfo": {
         "description": "Avmarkera för att exkludera personliga patientuppgifter av integritetsskäl",
         "label": "Inkludera patientinformation (namn, demografi, etc.)"
@@ -182,6 +189,7 @@
       "bulkInvalidSettings": "Kontrollera dina massexportinställningar. Se till att du har valt minst en datatyp och ett giltigt format.",
       "bulkNoDataFound": "Ingen data hittades för de valda exportkriterierna. Försök välja andra datatyper eller justera datumintervallet.",
       "exportFailed": "Export misslyckades: {{message}}",
+      "imagingTooLarge": "Bildfilerna överskrider den maximala exportstorleken. Ett datumintervall med färre undersökningar kan rymmas; om en enskild undersökning ensam är över gränsen, utelämna bildfilerna.",
       "invalidSettings": "Kontrollera dina exportinställningar. Se till att du har valt en giltig datatyp och format.",
       "loadFailed": "Misslyckades att ladda exportdata: {{message}}",
       "noActivePatient": "Ingen patientprofil är för närvarande vald. Välj en patient från instrumentpanelen för att använda exportfunktionen.",

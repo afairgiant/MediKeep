@@ -11,7 +11,7 @@ import uuid
 from concurrent.futures import Executor, ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, List, Optional, Sequence
 
 from sqlalchemy.orm import Session
 
@@ -33,6 +33,9 @@ logger = get_logger(__name__, "app")
 # Finished jobs stay pollable this long, so a client that reconnects can still read the result
 JOB_RETENTION_SECONDS = 60 * 60
 GENERIC_FAILURE_MESSAGE = "The import failed. No images from this upload were saved."
+# A step on the imported studies, by id, such as linking them to a record; runs after
+# the import has committed
+StudyLinker = Callable[[Session, List[int]], None]
 RESTORE_RUNNING_MESSAGE = (
     "A backup restore is running. Try the import again when it finishes."
 )
@@ -81,14 +84,21 @@ class ImportJobRegistry:
         upload_path: Path,
         original_name: str,
         work_dir: Path,
+        links: Sequence[StudyLinker] = (),
     ) -> ImportJob:
-        """Queue an import. Once this returns, the job owns work_dir and removes it."""
+        """Queue an import. Once this returns, the job owns work_dir and removes it.
+
+        links run in order once studies were imported; a failed one is logged, rolled
+        back and leaves the import completed and the next one to run.
+        """
         job = ImportJob(id=uuid.uuid4().hex, user_id=user_id, patient_id=patient_id)
         with self._lock:
             self._prune()
             self._jobs[job.id] = job
         try:
-            self.executor.submit(self._run, job, upload_path, original_name, work_dir)
+            self.executor.submit(
+                self._run, job, upload_path, original_name, work_dir, links
+            )
         except RuntimeError:  # the executor is shutting down
             with self._lock:
                 self._jobs.pop(job.id, None)
@@ -116,18 +126,28 @@ class ImportJobRegistry:
             del self._jobs[job_id]
 
     def _run(
-        self, job: ImportJob, upload_path: Path, original_name: str, work_dir: Path
+        self,
+        job: ImportJob,
+        upload_path: Path,
+        original_name: str,
+        work_dir: Path,
+        links: Sequence[StudyLinker] = (),
     ) -> None:
         try:
             with IMAGING_WRITE_LOCK:
                 job.status = ImportJobStatus.RUNNING
-                self._import(job, upload_path, original_name, work_dir)
+                self._import(job, upload_path, original_name, work_dir, links)
         finally:
             shutil.rmtree(work_dir, ignore_errors=True)
             job.finished_at = time.monotonic()
 
     def _import(
-        self, job: ImportJob, upload_path: Path, original_name: str, work_dir: Path
+        self,
+        job: ImportJob,
+        upload_path: Path,
+        original_name: str,
+        work_dir: Path,
+        links: Sequence[StudyLinker],
     ) -> None:
         def progress(done: int, total: int) -> None:
             job.processed_files, job.total_files = done, total
@@ -163,6 +183,9 @@ class ImportJobRegistry:
                     work_dir=work_dir,
                     on_progress=progress,
                 )
+                if job.summary.studies:
+                    for link in links:
+                        self._link(db, job, link)
                 job.status = ImportJobStatus.COMPLETED
                 logger.info(
                     "Imaging import completed",
@@ -194,6 +217,25 @@ class ImportJobRegistry:
             )
         finally:
             db.close()
+
+    @staticmethod
+    def _link(db: Session, job: ImportJob, link: StudyLinker) -> None:
+        try:
+            link(db, [study.study_id for study in job.summary.studies])
+        except Exception as exc:
+            db.rollback()
+            logger.warning(
+                "A step after an imaging import failed",
+                extra={
+                    LogFields.CATEGORY: "app",
+                    LogFields.EVENT: "imaging_import_link_failed",
+                    LogFields.USER_ID: job.user_id,
+                    LogFields.PATIENT_ID: job.patient_id,
+                    LogFields.ERROR: type(exc).__name__,
+                    "job_id": job.id,
+                    "step": getattr(link, "__name__", None),
+                },
+            )
 
 
 import_jobs = ImportJobRegistry()

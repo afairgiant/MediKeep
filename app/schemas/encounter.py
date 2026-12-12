@@ -25,6 +25,8 @@ from app.core.utils.visit_reminders import (
 )
 from app.schemas.merged_rules import MergedRule
 from app.schemas.validators import (
+    validate_link_ids,
+    validate_link_note,
     validate_positive_id,
     validate_required_text,
     validate_text_field,
@@ -141,12 +143,29 @@ class EncounterBase(TaggedEntityMixin):
         return validate_text_field(v, max_length=50, field_name="Priority")
 
 
-class EncounterCreate(EncounterBase):
+class RetiredConditionIdMixin(BaseModel):
+    """Refuses a condition_id: a visit's conditions are its condition links.
+
+    A missing or null one is let through, as a page opened before the field was
+    retired still sends it empty.
+    """
+
+    @model_validator(mode="before")
+    @classmethod
+    def refuse_condition_id(cls, data):
+        if isinstance(data, dict) and data.get("condition_id") is not None:
+            raise ValueError(
+                "condition_id is not a visit field. Link conditions to the visit "
+                "with its conditions links (/encounters/{id}/conditions)."
+            )
+        return data
+
+
+class EncounterCreate(RetiredConditionIdMixin, EncounterBase):
     """Schema for creating a new encounter"""
 
     patient_id: int
     practitioner_id: Optional[int] = None
-    condition_id: Optional[int] = None
 
     @field_validator("patient_id")
     @classmethod
@@ -160,26 +179,19 @@ class EncounterCreate(EncounterBase):
         """Validate practitioner ID"""
         return validate_positive_id(v, field_name="Practitioner ID")
 
-    @field_validator("condition_id")
-    @classmethod
-    def validate_condition_id(cls, v):
-        """Validate condition ID"""
-        return validate_positive_id(v, field_name="Condition ID")
-
     @model_validator(mode="after")
     def validate_reminders_fit_visit_time(self):
         check_offsets_fit_visit_time(self.visit_time, self.reminder_offsets)
         return self
 
 
-class EncounterUpdate(TaggedEntityUpdateMixin):
+class EncounterUpdate(RetiredConditionIdMixin, TaggedEntityUpdateMixin):
     """Schema for updating an existing encounter"""
 
     reason: Optional[str] = None
     date: Optional[DateType] = None
     notes: Optional[str] = None
     practitioner_id: Optional[int] = None
-    condition_id: Optional[int] = None
 
     # Enhanced encounter fields (all optional for updates)
     visit_type: Optional[str] = None
@@ -291,7 +303,6 @@ class EncounterResponse(TaggedEntityResponseMixin, read_model(EncounterBase)):
     id: int
     patient_id: int
     practitioner_id: Optional[int] = None
-    condition_id: Optional[int] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -523,21 +534,6 @@ class LabResultEncounterBulkCreate(BaseModel):
 # =============================================================================
 
 
-def _validate_link_note(v: Optional[str]) -> Optional[str]:
-    if v and len(v.strip()) > 500:
-        raise ValueError("Relevance note must be less than 500 characters")
-    return v.strip() if v else None
-
-
-def _validate_link_ids(v: List[int], label: str) -> List[int]:
-    if not v:
-        raise ValueError(f"At least one {label} ID is required")
-    for id_val in v:
-        if id_val <= 0:
-            raise ValueError(f"All {label} IDs must be positive integers")
-    return list(dict.fromkeys(v))
-
-
 class EncounterLinkCreate(BaseModel):
     """Link one record to an encounter (visit side)."""
 
@@ -552,7 +548,7 @@ class EncounterLinkCreate(BaseModel):
     @field_validator("relevance_note")
     @classmethod
     def validate_relevance_note(cls, v):
-        return _validate_link_note(v)
+        return validate_link_note(v)
 
 
 class EncounterLinkBulkCreate(BaseModel):
@@ -564,12 +560,12 @@ class EncounterLinkBulkCreate(BaseModel):
     @field_validator("entity_ids")
     @classmethod
     def validate_entity_ids(cls, v):
-        return _validate_link_ids(v, "record")
+        return validate_link_ids(v, "record")
 
     @field_validator("relevance_note")
     @classmethod
     def validate_relevance_note(cls, v):
-        return _validate_link_note(v)
+        return validate_link_note(v)
 
 
 class RecordEncounterLinkCreate(BaseModel):
@@ -586,7 +582,7 @@ class RecordEncounterLinkCreate(BaseModel):
     @field_validator("relevance_note")
     @classmethod
     def validate_relevance_note(cls, v):
-        return _validate_link_note(v)
+        return validate_link_note(v)
 
 
 class RecordEncounterLinkBulkCreate(BaseModel):
@@ -598,12 +594,12 @@ class RecordEncounterLinkBulkCreate(BaseModel):
     @field_validator("encounter_ids")
     @classmethod
     def validate_encounter_ids(cls, v):
-        return _validate_link_ids(v, "encounter")
+        return validate_link_ids(v, "encounter")
 
     @field_validator("relevance_note")
     @classmethod
     def validate_relevance_note(cls, v):
-        return _validate_link_note(v)
+        return validate_link_note(v)
 
 
 class EncounterLinkUpdate(BaseModel):
@@ -614,7 +610,7 @@ class EncounterLinkUpdate(BaseModel):
     @field_validator("relevance_note")
     @classmethod
     def validate_relevance_note(cls, v):
-        return _validate_link_note(v)
+        return validate_link_note(v)
 
 
 class EncounterLinkResponse(BaseModel):

@@ -1,7 +1,7 @@
 # Encounter (Visit) Links
 
 A visit (encounter) can be linked to procedures, treatments, injuries, symptoms,
-conditions, medications and lab results. Links are many-to-many and bi-directional:
+conditions, medications, lab results and imaging studies. Links are many-to-many and bi-directional:
 they can be created, listed, edited (relevance note) and deleted from either the visit
 or the linked record. Both sides read and write the same junction row.
 
@@ -13,7 +13,8 @@ or the linked record. Both sides read and write the same junction row.
 | Symptom | `encounter_symptoms` | new |
 | Injury | `encounter_injuries` | new |
 | Medication | `encounter_medications` | new |
-| Condition | `encounter_conditions` | new |
+| Condition | `encounter_conditions` | new; migration `a47d1e9c3b60` moved the visit's old `condition_id` column here |
+| Imaging study | `encounter_imaging_studies` | migration `16d3c7fd61b7`, which moved the study's old `encounter_id` column here |
 | Treatment | `treatment_encounters` | existing; `visit_label` / `visit_sequence` stay managed from the treatment side |
 | Lab result | `encounter_lab_results` | existing; carries a `purpose` field |
 
@@ -21,13 +22,26 @@ New tables hold `encounter_id`, `<record>_id`, `relevance_note`, timestamps, a u
 constraint on the pair and `ON DELETE CASCADE` on both foreign keys. Models share
 `EncounterLinkMixin` in `app/models/associations.py`. Migration: `7c1e4a9b2d35`.
 
-`encounters.condition_id` (the visit's single primary condition) is a separate, older
-field and is unrelated to `encounter_conditions`.
+A visit has no `condition_id` of its own: its conditions are its `encounter_conditions` links
+(#1398). Migration `a47d1e9c3b60` linked each visit's old `condition_id` (unless the visit already
+linked that condition, and only when the condition belongs to the visit's patient) and dropped the
+column; its downgrade puts back the oldest link of each visit and keeps the links. The visit
+create and update routes refuse a `condition_id` that is not null, with a pointer to the links,
+and ignore a null one, so a page opened before the change keeps saving visits. Visit exports list
+the linked conditions as `associated_conditions`, and the custom report's visit section shows
+their names under "Related Condition". Its Conditions section shows the other end of the link:
+a condition's card lists the visits linked to it (reason, date and note, newest first) under
+"Medical Visits". The data export of conditions carries the same list as `associated_visits`
+(`visit_id`, `reason`, `date`, `relevance_note`, newest first), like `associated_medications`;
+in the CSV it is JSON text and in the PDF a bulleted list under "Associated visits". The visit form, card and view dialog no longer have a
+condition field of their own; the visit's conditions are shown and changed in its Conditions
+links tab. Tests: `tests/api/test_visit_condition_links_migration.py`,
+`tests/api/test_visit_condition_links_readers.py`.
 
 ## API
 
 Visit side (`{type}` is `procedures`, `symptoms`, `injuries`, `medications`,
-`conditions` or `treatments`):
+`conditions`, `imaging-studies` or `treatments`):
 
 - `GET    /api/v1/encounters/{id}/{type}`
 - `POST   /api/v1/encounters/{id}/{type}` body `{entity_id, relevance_note?}`
@@ -35,7 +49,8 @@ Visit side (`{type}` is `procedures`, `symptoms`, `injuries`, `medications`,
 - `PUT    /api/v1/encounters/{id}/{type}/{relationship_id}` body `{relevance_note?}`
 - `DELETE /api/v1/encounters/{id}/{type}/{relationship_id}`
 
-Record side (`procedures`, `symptoms`, `injuries`, `medications`, `conditions`):
+Record side (`procedures`, `symptoms`, `injuries`, `medications`, `conditions`,
+`imaging-studies`):
 
 - `GET    /api/v1/{type}/{id}/encounters`
 - `POST   /api/v1/{type}/{id}/encounters` body `{encounter_id, relevance_note?}`
@@ -81,7 +96,7 @@ Treatment dialog: the card that links a record type lives in a tab named after i
 ### Visit side
 
 - Add, Edit and View have one tab per linked type: Procedures, Treatments, Injuries, Symptoms,
-  Conditions, Medications and Lab Results (`VisitLinkTabButtons` / `VisitLinkTabPanels` in
+  Conditions, Medications, Lab Results and Imaging Studies (`VisitLinkTabButtons` / `VisitLinkTabPanels` in
   `components/medical/visits/VisitLinkTabs.tsx`).
   - View: read-only.
   - Edit: links are created, edited and removed immediately through the API.
@@ -101,8 +116,8 @@ Treatment dialog: the card that links a record type lives in a tab named after i
 
 ### Record side
 
-Procedures, injuries, symptoms, conditions and medications have a "Visits" tab (Add, Edit,
-View). The same link can be created, viewed, edited and removed from either side.
+Procedures, injuries, symptoms, conditions, medications and imaging studies have a "Visits"
+tab (imaging studies only in Edit and View: they are added by import, not a form). The same link can be created, viewed, edited and removed from either side.
 
 - `components/shared/RecordVisitsTab.tsx`: the tab; takes `recordType` (the URL segment).
   `RecordVisitsCard.tsx` is the card itself.
@@ -124,6 +139,8 @@ View). The same link can be created, viewed, edited and removed from either side
   link `purpose`. The other four tabs hold the existing sections unchanged. In Advanced Add the
   pending visits stay in the form's `pendingEncounters` (API field names) and are saved by the
   page.
+- **Imaging studies** are added only by import, so Imaging Studies tabs never offer
+  "+ Add". See "Imaging study links" below for the study's procedure and condition links.
 - **Treatments** keep their own Visits tab (it edits `visit_label` and `visit_sequence`). The tab
   appears in Simple mode as well as Treatment Plan mode; in Simple mode its content mounts only
   while the tab is open.
@@ -201,3 +218,31 @@ or the load failed) shows the name alone.
   the load failed), `useTreatmentLinkCounts` (treatments; the relationship panels report their lists
   to the same store).
 - **Not covered:** the Condition dialog's older Medications / Lab Results tabs.
+
+## Imaging study links
+
+Besides its visits, an imaging study links to procedures and conditions. These links work
+like visit links, with the study as the owner: `imaging_study_procedures` and
+`imaging_study_conditions` (`ImagingStudyLinkMixin` in `app/models/associations.py`, migration
+`16d3c7fd61b7`).
+
+- Routes: `app/api/v1/endpoints/imaging_study_links.py`, the same factory shape as
+  `encounter_links.py` (`IMAGING_STUDY_LINK_CONFIGS`): study side
+  `/imaging-studies/{id}/{procedures|conditions}`, record side
+  `/{procedures|conditions}/{id}/imaging-studies`, each with list, create, bulk, update and
+  delete. Responses carry `entity_*` for the record and `imaging_study_name` /
+  `imaging_study_date` for the study.
+- CRUD: `CRUDImagingStudyLink` in `app/crud/imaging_study.py`; schemas `ImagingStudyLink*` and
+  `RecordImagingStudyLink*` in `app/schemas/imaging_study.py`.
+- Tests: `tests/api/test_imaging_study_links.py` and
+  `tests/api/test_imaging_study_links_migration.py`; visit links to studies run with the other
+  types in `tests/api/test_encounter_links.py`.
+- Frontend: procedures and conditions have an `imagingStudies` link kind in
+  `constants/recordLinkKinds.ts`; the study's own dialog uses `recordPath="imaging-studies"` with
+  the `visits`, `procedures` and `conditions` kinds. Sources are in
+  `constants/imagingStudyLinks.ts`; `utils/recordImagingStudyLinks.ts` saves the studies picked in
+  a procedure's or condition's Add form.
+- Moving a study to another patient removes all of its links.
+- Every route that creates a link to a study, visit links included (`EncounterLinkConfig.lock`),
+  locks the study's row first, as a move does, so a link is never checked against a patient
+  the study is being moved away from.

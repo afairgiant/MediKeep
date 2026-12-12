@@ -225,6 +225,18 @@
       "description": "Quando si accede al tuo account da un nuovo dispositivo",
       "name": "Accesso da nuovo dispositivo"
     },
+    "mcp_access_reset": {
+      "description": "Quando il server revoca tutti i token MCP: MCP è stato disattivato sul server o è stato ripristinato un backup",
+      "name": "Tutti i token MCP revocati"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Quando un amministratore disattiva il tuo accesso MCP o revoca i tuoi token MCP",
+      "name": "Accesso IA revocato (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "Quando viene creato un token MCP per il tuo account",
+      "name": "Token MCP creato"
+    },
     "medication_reminder_due": {
       "description": "Quando è il momento di assumere un farmaco pianificato",
       "name": "Promemoria farmaco"
@@ -457,6 +469,39 @@
       "formErrors": "Correggi gli errori nel modulo",
       "savedSuccess": "Parametri vitali {{action}} con successo!",
       "saveFailed": "Impossibile {{action}} i parametri vitali"
+    },
+    "mcp": {
+      "turnedOn": "Accesso degli agenti IA attivato.",
+      "turnedOff": "Accesso degli agenti IA disattivato.",
+      "accessSaved": "Accesso degli agenti salvato.",
+      "tokenRevoked": "Token revocato.",
+      "saveFailed": "Impossibile salvare le impostazioni MCP. Riprova.",
+      "revokeFailed": "Impossibile revocare il token. Riprova."
+    },
+    "adminUsers": {
+      "loadFailed": "Impossibile caricare gli utenti. Riprova.",
+      "roleChanged": "Ruolo di {{username}} modificato.",
+      "roleChangeFailed": "Impossibile modificare il ruolo. Riprova.",
+      "passwordReset": "Password di {{username}} reimpostata.",
+      "passwordResetFailed": "Impossibile reimpostare la password. Riprova.",
+      "forceChangeFailed": "La password è stata reimpostata, ma non è stato possibile richiederne il cambio al prossimo accesso.",
+      "activated": "{{username}} è stato attivato.",
+      "deactivated": "{{username}} è stato disattivato.",
+      "statusFailed": "Impossibile aggiornare lo stato dell'account. Riprova.",
+      "deleted": "{{username}} è stato eliminato.",
+      "deleteFailed": "Impossibile eliminare l'utente. Riprova."
+    },
+    "adminMcp": {
+      "failed": "Operazione non riuscita. Riprova.",
+      "userAllowed": "{{username}} ora può attivare l'accesso IA.",
+      "userDisallowed": "{{username}} non può più usare l'accesso IA.",
+      "tokenRevoked": "Token revocato.",
+      "userTokensRevoked": "Tutti i token di {{username}} sono stati revocati.",
+      "bulk": {
+        "allow": "Consentito. Utenti: {{users}}.",
+        "disallow": "Negato. Utenti: {{users}}. Token revocati: {{tokens}}.",
+        "revoke": "Token revocati: {{tokens}}."
+      }
     }
   },
   "validation": {

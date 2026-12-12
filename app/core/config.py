@@ -128,6 +128,9 @@ def _derive_salt(purpose: str) -> str:
 
 
 MAX_TWO_FACTOR_REMEMBER_DAYS = 365
+# The longest MCP token lifetime an admin can allow (25 years), and the starting limit
+MAX_MCP_TOKEN_DAYS = 9125
+DEFAULT_MCP_TOKEN_MAX_DAYS = 365
 
 # Raw values of auth flags that _strict_bool() could not parse, keyed by variable
 # name. Populated at class definition time and reported by
@@ -334,6 +337,9 @@ class Settings:  # App Info
     IMAGING_MAX_UPLOAD_SIZE: int = int(
         os.getenv("IMAGING_MAX_UPLOAD_SIZE", str(2 * 1024 * 1024 * 1024))
     )  # bytes
+    IMAGING_EXPORT_MAX_SIZE: int = int(
+        os.getenv("IMAGING_EXPORT_MAX_SIZE", str(2 * 1024 * 1024 * 1024))
+    )  # bytes
 
     # Backup Configuration
     # Note: Backups not supported in Windows EXE mode (SQLite-only, no PostgreSQL backups)
@@ -468,7 +474,29 @@ class Settings:  # App Info
     TWO_FACTOR_REMEMBER_DAYS: int = int(os.getenv("TWO_FACTOR_REMEMBER_DAYS", "30"))
     TRUSTED_DEVICE_COOKIE_NAME: str = "medapp_trusted_device"
 
-    # Snapshot of what the two calls above could not parse. An attribute rather
+    # MCP (Model Context Protocol) server - see docs/developer-guide/mcp-design.md.
+    # FEATURE_MCP_ENABLED is the limited-rollout preview flag: off, the feature does
+    # not exist (every MCP route answers 404) and startup turns the instance switch
+    # off. Parsed strictly like the auth flags: a misread value must not open it.
+    FEATURE_MCP_ENABLED: bool = _strict_bool("FEATURE_MCP_ENABLED")
+    # Allows MCP over plain HTTP from non-loopback clients. Off by default: bearer
+    # tokens and medical records must not cross a network unencrypted.
+    MCP_ALLOW_INSECURE_HTTP: bool = _strict_bool("MCP_ALLOW_INSECURE_HTTP")
+    # Host header values accepted on /mcp (DNS-rebinding protection), compared
+    # without the port. Behind a reverse proxy, add the public hostname.
+    MCP_ALLOWED_HOSTS: list = [
+        h.strip().lower()
+        for h in os.getenv("MCP_ALLOWED_HOSTS", "localhost,127.0.0.1,::1").split(",")
+        if h.strip()
+    ]
+    # Instance switch, set by an admin on Admin > Tools > MCP. Persisted in
+    # system_settings and loaded at startup; deliberately never read from the env.
+    MCP_INSTANCE_ENABLED: bool = False
+    # Longest MCP token lifetime, set by an admin on Admin > Tools > MCP. Persisted
+    # in system_settings and loaded at startup; deliberately never read from the env.
+    MCP_TOKEN_MAX_DAYS: int = DEFAULT_MCP_TOKEN_MAX_DAYS
+
+    # Snapshot of what the strictly parsed flags above could not parse. An attribute rather
     # than a module global so it is patchable like every other setting, and read
     # after them so the class body has finished populating it.
     AUTH_FLAG_PARSE_ERRORS: dict = dict(_AUTH_FLAG_PARSE_ERRORS)
@@ -533,6 +561,8 @@ class Settings:  # App Info
     PAPRA_SALT: str = _derive_salt("papra")
 
     MFA_SALT: str = _derive_salt("mfa")
+    # Keys the opaque record ids MCP shows agents (app/mcp/ids.py)
+    MCP_IDS_SALT: str = _derive_salt("mcp_ids")
 
     # Logging Configuration
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")

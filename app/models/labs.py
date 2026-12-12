@@ -53,9 +53,12 @@ class LabResult(Base):
     ref_range_max = Column(Float, nullable=True)
     ref_range_text = Column(String, nullable=True)
 
-    # Audit fields
-    created_at = Column(DateTime, nullable=True)
-    updated_at = Column(DateTime, nullable=True)
+    # Audit fields. Nullable because rows saved before these had defaults
+    # (#1376) were left empty rather than backfilled.
+    created_at = Column(DateTime, default=get_utc_now, nullable=True)
+    updated_at = Column(
+        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=True
+    )
 
     # Panel flag — true for lab results created as containers for test components
     is_panel = Column(Boolean, nullable=False, default=False)

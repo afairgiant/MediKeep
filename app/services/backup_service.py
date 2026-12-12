@@ -18,7 +18,11 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.database.postgres_tools import pg_dump_binary
+from app.core.database.postgres_tools import (
+    PostgresClientError,
+    missing_client_error,
+    pg_dump_binary,
+)
 from app.core.events import get_event_bus
 from app.core.logging.config import get_logger
 from app.core.utils.security import SecurityValidator
@@ -31,6 +35,10 @@ logger = get_logger(__name__, "app")
 
 # A restore's in-progress extraction, removed when it ends; a backup walking it can fail.
 RESTORE_STAGING_PREFIX = ".restore-staging-"
+DATABASE_DUMP_SUFFIX = ".dump"
+DATABASE_DUMP_MEMBER = f"database{DATABASE_DUMP_SUFFIX}"
+# Backup history outlives a restore, so dumps leave it out and restores skip it.
+BACKUP_HISTORY_RELATIONS = ("backup_records", "backup_records_id_seq")
 
 
 def backup_excluded_paths(upload_dir: Path) -> List[Path]:
@@ -115,7 +123,7 @@ class BackupService:
         try:
             # Generate backup filename with timestamp
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            backup_filename = f"database_backup_{timestamp}.sql"
+            backup_filename = f"database_backup_{timestamp}{DATABASE_DUMP_SUFFIX}"
             backup_path = self.backup_dir / backup_filename
 
             # Ensure backup directory exists
@@ -145,6 +153,7 @@ class BackupService:
                 size_bytes=file_size,
                 description=description
                 or f"Database backup created on {datetime.now()}",
+                compression_used=True,
                 checksum=checksum,
             )
 
@@ -192,6 +201,9 @@ class BackupService:
             )
             await get_event_bus().publish(event)
 
+            # Its message names the client to upgrade, so callers get it unwrapped.
+            if isinstance(e, PostgresClientError):
+                raise
             raise Exception(error_msg)
 
     async def _create_native_database_dump(
@@ -202,6 +214,7 @@ class BackupService:
 
         cmd = [
             pg_dump_binary(self.db),
+            "--format=custom",
             "--file",
             str(backup_path),
             "--host",
@@ -216,8 +229,7 @@ class BackupService:
             "--no-password",
             "--no-owner",
             "--no-privileges",
-            "--exclude-table=backup_records",
-            "--exclude-table=backup_records_id_seq",
+            *(f"--exclude-table={name}" for name in BACKUP_HISTORY_RELATIONS),
         ]
 
         env = os.environ.copy()
@@ -251,6 +263,8 @@ class BackupService:
         except subprocess.TimeoutExpired:
             logger.error("pg_dump timed out after 30 minutes")
             raise Exception("Database dump timed out")
+        except FileNotFoundError as e:
+            raise missing_client_error("pg_dump") from e
 
     async def _record_failed_backup(
         self,
@@ -627,6 +641,7 @@ class BackupService:
                     # Scan backup directory for all backup files
                     backup_patterns = [
                         "*.sql",
+                        "*.dump",
                         "*.zip",
                         "*backup*",
                         "database_*",
@@ -777,6 +792,7 @@ class BackupService:
                 # Scan backup directory for all backup files
                 backup_patterns = [
                     "*.sql",
+                    "*.dump",
                     "*.zip",
                     "*backup*",
                     "database_*",
@@ -842,7 +858,7 @@ class BackupService:
                 temp_path = Path(temp_dir)
 
                 # Create database backup
-                db_backup_path = temp_path / "database.sql"
+                db_backup_path = temp_path / DATABASE_DUMP_MEMBER
                 await self._create_database_dump(db_backup_path)
 
                 # Create manifest file
@@ -851,8 +867,11 @@ class BackupService:
                     "created_at": datetime.now().isoformat(),
                     "description": description
                     or f"Full system backup created on {datetime.now()}",
-                    "components": {"database": "database.sql", "files": "uploads/"},
-                    "version": "1.0",
+                    "components": {
+                        "database": DATABASE_DUMP_MEMBER,
+                        "files": "uploads/",
+                    },
+                    "version": "1.1",
                 }
 
                 manifest_path = temp_path / "backup_manifest.json"
@@ -862,7 +881,12 @@ class BackupService:
                 # Create ZIP archive with all components
                 with zipfile.ZipFile(backup_path, "w", zipfile.ZIP_DEFLATED) as zipf:
                     # Add database dump
-                    zipf.write(db_backup_path, "database.sql")
+                    # Custom-format dumps are already compressed.
+                    zipf.write(
+                        db_backup_path,
+                        DATABASE_DUMP_MEMBER,
+                        compress_type=zipfile.ZIP_STORED,
+                    )
 
                     # Add manifest
                     zipf.write(manifest_path, "backup_manifest.json")
@@ -958,6 +982,9 @@ class BackupService:
             )
             await get_event_bus().publish(event)
 
+            # Its message names the client to upgrade, so callers get it unwrapped.
+            if isinstance(e, PostgresClientError):
+                raise
             raise Exception(error_msg)
 
     async def _create_database_dump(self, output_path: Path) -> None:
@@ -971,6 +998,8 @@ class BackupService:
 
             logger.info(f"Database dump created successfully: {output_path}")
 
+        except PostgresClientError:
+            raise
         except Exception as e:
             error_msg = f"Database dump failed: {str(e)}"
             logger.error(error_msg)

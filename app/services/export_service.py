@@ -26,6 +26,7 @@ from app.models.models import (
     Condition,
     EmergencyContact,
     Encounter,
+    EncounterCondition,
     FamilyMember,
     Immunization,
     Injury,
@@ -40,12 +41,25 @@ from app.models.models import (
     Treatment,
     Vitals,
 )
+from app.models.associations import (
+    EncounterImagingStudy,
+    ImagingStudyCondition,
+    ImagingStudyProcedure,
+)
+from app.models.imaging import ImagingStudy
 from app.services.blood_donation_units import (
     HEMOGLOBIN_UNIT_LABELS,
     convert_hemoglobin_from_g_dl,
     resolve_hemoglobin_unit,
 )
+from app.core.config import settings
 from app.services.export_attachments import ATTACHMENT_SOURCES, collect_attachments
+from app.services.export_imaging_files import (
+    ImagingExportTooLarge,
+    collect_imaging_files,
+    exports_imaging,
+    imaging_files_size,
+)
 from app.services.patient_management import get_active_patient_for_user
 from app.services.report_translations import get_translator
 from app.utils.notes_markdown import (
@@ -54,6 +68,19 @@ from app.utils.notes_markdown import (
 )
 
 logger = get_logger(__name__, "app")
+
+
+def format_file_size(size_bytes: Optional[int]) -> str:
+    """Size in B, KB, MB, GB or TB with one decimal, or "Unknown size" when not positive."""
+    if size_bytes is None or size_bytes <= 0:
+        return "Unknown size"
+
+    for unit in ["B", "KB", "MB", "GB"]:
+        if size_bytes < 1024.0:
+            return f"{size_bytes:.1f} {unit}"
+        size_bytes /= 1024.0
+    return f"{size_bytes:.1f} TB"
+
 
 # Unit labels for imperial and metric systems
 UNIT_LABELS = {
@@ -319,6 +346,10 @@ class ExportService:
                 export_data["blood_donations"] = self._export_blood_donations(
                     patient, start_date, end_date, unit_system, hemoglobin_unit
                 )
+            elif scope == "imaging_studies":
+                export_data["imaging_studies"] = self._export_imaging_studies(
+                    patient, start_date, end_date
+                )
             else:
                 raise ValueError(f"Unsupported export scope: {scope}")
 
@@ -416,6 +447,9 @@ class ExportService:
             "blood_donations": self._export_blood_donations(
                 patient, start_date, end_date, unit_system, hemoglobin_unit
             ),
+            "imaging_studies": self._export_imaging_studies(
+                patient, start_date, end_date
+            ),
         }
 
     @staticmethod
@@ -439,6 +473,8 @@ class ExportService:
             return model.prescribed_date
         if hasattr(model, "donation_date"):  # BloodDonation model
             return model.donation_date
+        if hasattr(model, "study_date"):  # ImagingStudy model
+            return model.study_date
         if hasattr(model, "created_at"):
             return model.created_at
         return None
@@ -595,17 +631,6 @@ class ExportService:
 
         return results_data
 
-    def _format_file_size(self, size_bytes: Optional[int]) -> str:
-        """Format file size in human readable format."""
-        if size_bytes is None or size_bytes <= 0:
-            return "Unknown size"
-
-        for unit in ["B", "KB", "MB", "GB"]:
-            if size_bytes < 1024.0:
-                return f"{size_bytes:.1f} {unit}"
-            size_bytes /= 1024.0
-        return f"{size_bytes:.1f} TB"
-
     def get_attachments(
         self,
         user_id: int,
@@ -629,6 +654,34 @@ class ExportService:
             end_date,
             self._date_filter_column,
         )
+
+    def get_imaging_files(
+        self,
+        user_id: int,
+        scopes: List[str],
+        start_date: Optional[date],
+        end_date: Optional[date],
+    ) -> List[Dict[str, Any]]:
+        """DICOM files of the imaging studies ``scopes`` export for the active patient.
+
+        Raises ImagingExportTooLarge when their stored size is over
+        IMAGING_EXPORT_MAX_SIZE.
+        """
+        if not exports_imaging(scopes):
+            return []
+        patient = get_active_patient_for_user(self.db, user_id)
+        if not patient:
+            return []
+        studies = self._apply_date_filter(
+            self._imaging_studies(patient.id), ImagingStudy, start_date, end_date
+        )
+        _, total_bytes = imaging_files_size(studies)
+        if total_bytes > settings.IMAGING_EXPORT_MAX_SIZE:
+            raise ImagingExportTooLarge(total_bytes, settings.IMAGING_EXPORT_MAX_SIZE)
+        return collect_imaging_files(studies)
+
+    def _imaging_studies(self, patient_id: int):
+        return self.db.query(ImagingStudy).filter(ImagingStudy.patient_id == patient_id)
 
     def _add_attachment_listings(
         self, export_data: Dict[str, Any], attachments: List[Dict[str, Any]]
@@ -698,6 +751,11 @@ class ExportService:
                     ConditionMedication.medication
                 )
             )
+            .options(
+                selectinload(Condition.encounter_relationships).joinedload(
+                    EncounterCondition.encounter
+                )
+            )
             .filter(Condition.patient_id == patient.id)
         )
         query = self._apply_date_filter(query, Condition, start_date, end_date)
@@ -715,6 +773,25 @@ class ExportService:
                 }
                 for rel in condition.medication_relationships
                 if rel.medication is not None
+            ]
+            linked_visits = sorted(
+                (
+                    rel
+                    for rel in condition.encounter_relationships
+                    if rel.encounter is not None
+                    and rel.encounter.patient_id == condition.patient_id
+                ),
+                key=lambda rel: (rel.encounter.date, rel.encounter_id),
+                reverse=True,
+            )
+            associated_visits = [
+                {
+                    "visit_id": rel.encounter_id,
+                    "reason": rel.encounter.reason,
+                    "date": rel.encounter.date.isoformat(),
+                    "relevance_note": rel.relevance_note,
+                }
+                for rel in linked_visits
             ]
             result.append(
                 {
@@ -742,6 +819,7 @@ class ExportService:
                     "notes": condition.notes,
                     "tags": condition.tags,
                     "associated_medications": associated_medications,
+                    "associated_visits": associated_visits,
                 }
             )
         return result
@@ -870,7 +948,11 @@ class ExportService:
         query = (
             self.db.query(Encounter)
             .options(joinedload(Encounter.practitioner))
-            .options(joinedload(Encounter.condition))
+            .options(
+                selectinload(Encounter.condition_relationships).joinedload(
+                    EncounterCondition.condition
+                )
+            )
             .filter(Encounter.patient_id == patient.id)
         )
         query = self._apply_date_filter(query, Encounter, start_date, end_date)
@@ -899,9 +981,19 @@ class ExportService:
                 "practitioner": (
                     encounter.practitioner.name if encounter.practitioner else None
                 ),
-                "condition": (
-                    encounter.condition.condition_name if encounter.condition else None
-                ),
+                "associated_conditions": [
+                    {
+                        "condition_id": rel.condition_id,
+                        "condition_name": (
+                            rel.condition.condition_name or rel.condition.diagnosis
+                        ),
+                        "relevance_note": rel.relevance_note,
+                    }
+                    for rel in sorted(
+                        encounter.condition_relationships, key=lambda rel: rel.id
+                    )
+                    if rel.condition is not None
+                ],
                 "notes": encounter.notes,
                 "tags": encounter.tags,
                 "upcoming": is_future_date(encounter.date, today),
@@ -1446,6 +1538,70 @@ class ExportService:
             for donation in donations
         ]
 
+    def _export_imaging_studies(
+        self, patient: Patient, start_date: Optional[date], end_date: Optional[date]
+    ) -> List[Dict[str, Any]]:
+        """Export imaging study records (not their files), newest first, undated last."""
+        query = (
+            self.db.query(ImagingStudy)
+            .options(
+                joinedload(ImagingStudy.practitioner),
+                selectinload(ImagingStudy.encounter_relationships).joinedload(
+                    EncounterImagingStudy.encounter
+                ),
+                selectinload(ImagingStudy.procedure_relationships).joinedload(
+                    ImagingStudyProcedure.procedure
+                ),
+                selectinload(ImagingStudy.condition_relationships).joinedload(
+                    ImagingStudyCondition.condition
+                ),
+            )
+            .filter(ImagingStudy.patient_id == patient.id)
+        )
+        query = self._apply_date_filter(query, ImagingStudy, start_date, end_date)
+        studies = query.order_by(
+            ImagingStudy.study_date.desc().nulls_last(), ImagingStudy.id.desc()
+        ).all()
+
+        return [
+            {
+                "id": study.id,
+                "name": study.display_name,
+                "description": study.study_description,
+                "study_date": (
+                    study.study_date.isoformat() if study.study_date else None
+                ),
+                "modalities": study.modalities or [],
+                "body_part": study.body_part,
+                "institution": study.institution_name,
+                "referring_physician": study.referring_physician,
+                "accession_number": study.accession_number,
+                "practitioner": study.practitioner_name,
+                "series": study.series_count,
+                "images": study.instance_count,
+                "report": study.report_text,
+                "linked_visits": sorted(
+                    f"{rel.encounter.reason} ({rel.encounter.date.isoformat()})"
+                    for rel in study.encounter_relationships
+                    if rel.encounter is not None
+                ),
+                "linked_procedures": sorted(
+                    rel.procedure.procedure_name
+                    for rel in study.procedure_relationships
+                    if rel.procedure is not None
+                ),
+                "linked_conditions": sorted(
+                    rel.condition.display_name
+                    for rel in study.condition_relationships
+                    if rel.condition is not None
+                ),
+                "notes": study.notes,
+                "tags": study.tags,
+                "study_instance_uid": study.study_instance_uid,
+            }
+            for study in studies
+        ]
+
     async def get_export_summary(self, user_id: int) -> Dict[str, Any]:
         """Get summary of available data for export using active patient."""
         patient = get_active_patient_for_user(self.db, user_id)
@@ -1460,8 +1616,16 @@ class ExportService:
         if not patient:
             raise ValueError("Patient record not found")
 
+        imaging_count, imaging_bytes = imaging_files_size(
+            self._imaging_studies(patient.id)
+        )
         return {
             "patient_id": patient.id,
+            "imaging_files": {
+                "studies": imaging_count,
+                "total_bytes": imaging_bytes,
+                "max_bytes": settings.IMAGING_EXPORT_MAX_SIZE,
+            },
             "counts": {
                 "medications": self.db.query(Medication)
                 .filter(Medication.patient_id == patient.id)
@@ -1510,6 +1674,9 @@ class ExportService:
                 "medical_equipment": self._count_medical_equipment(patient.id),
                 "blood_donations": self.db.query(BloodDonation)
                 .filter(BloodDonation.patient_id == patient.id)
+                .count(),
+                "imaging_studies": self.db.query(ImagingStudy)
+                .filter(ImagingStudy.patient_id == patient.id)
                 .count(),
             },
         }
@@ -1731,6 +1898,10 @@ class ExportService:
             if not value:
                 return ""
             return ", ".join(str(t) for t in value)
+
+        # Semicolons, since a name can itself contain a comma
+        if isinstance(value, list) and all(isinstance(v, str) for v in value):
+            return "; ".join(value)
 
         # Format other lists/dicts as JSON
         if isinstance(value, (list, dict)):
@@ -2084,6 +2255,7 @@ class ExportService:
             "last_service_date",
             "next_service_date",
             "donation_date",
+            "study_date",
         }
 
         def format_value(field_name, value, record):
@@ -2101,7 +2273,7 @@ class ExportService:
                     return t.text("no_files_attached")
                 return "\n".join(
                     f"{f['zip_path']}\n"
-                    f"{f['file_type']}, {self._format_file_size(f['file_size'])}"
+                    f"{f['file_type']}, {format_file_size(f['file_size'])}"
                     for f in value
                 )
 
@@ -2175,6 +2347,21 @@ class ExportService:
                         parts.append(f"• {text}")
                 return "\n".join(parts)
 
+            # Format associated visits (for conditions)
+            if field_name == "associated_visits" and isinstance(value, list):
+                if not value:
+                    return t.text("none_listed")
+                parts = []
+                for visit in value:
+                    if isinstance(visit, dict):
+                        text = visit.get("reason") or ""
+                        if visit.get("date"):
+                            text += f", {t.format_date(visit['date'])}"
+                        if visit.get("relevance_note"):
+                            text += f" ({visit['relevance_note']})"
+                        parts.append(f"• {text}")
+                return "\n".join(parts)
+
             # Format nested conditions (for family history)
             if field_name == "conditions" and isinstance(value, list):
                 if not value:
@@ -2215,6 +2402,10 @@ class ExportService:
                         for key, detail in value.items()
                         if detail not in (None, "")
                     ) or None
+
+            # Semicolons, since a name can itself contain a comma
+            if isinstance(value, list) and all(isinstance(v, str) for v in value):
+                return "; ".join(value) or None
 
             if field_name == "relationship" and section_name in _RELATIONSHIP_SECTIONS:
                 return t.relationship(str_value)
@@ -2299,6 +2490,7 @@ class ExportService:
                     "code_description",
                     "diagnosed_by",
                     "associated_medications",
+                    "associated_visits",
                     "notes",
                     "tags",
                 ]
@@ -2452,7 +2644,7 @@ class ExportService:
                     "location",
                     "priority",
                     "practitioner",
-                    "condition",
+                    "associated_conditions",
                     "notes",
                     "tags",
                 ]
@@ -2470,6 +2662,26 @@ class ExportService:
                     "supplier",
                     "usage_instructions",
                     "prescribed_by",
+                    "notes",
+                    "tags",
+                ]
+            elif section_name == "imaging_studies":
+                field_order = [
+                    "name",
+                    "description",
+                    "study_date",
+                    "modalities",
+                    "body_part",
+                    "institution",
+                    "referring_physician",
+                    "accession_number",
+                    "practitioner",
+                    "series",
+                    "images",
+                    "linked_visits",
+                    "linked_procedures",
+                    "linked_conditions",
+                    "report",
                     "notes",
                     "tags",
                 ]

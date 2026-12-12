@@ -14,6 +14,7 @@
     "family_history": "ประวัติครอบครัว",
     "healthcare_practitioners": "บุคลากรทางการแพทย์",
     "immunizations": "การได้รับวัคซีน",
+    "imaging_studies": "การตรวจด้วยภาพ",
     "injuries": "การบาดเจ็บ",
     "insurance": "ประกันสุขภาพ",
     "lab_results": "ผลการตรวจทางห้องปฏิบัติการ",
@@ -162,9 +163,9 @@
     "countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem_one": "มีค่าที่วัดได้ {{count}} รายการในช่วงวันที่นี้แล้ว กรุณาเลือกช่องด้านบนเพื่อข้ามรายการเหล่านี้",
     "countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem_other": "มีค่าที่วัดได้ {{count}} รายการในช่วงวันที่นี้แล้ว กรุณาเลือกช่องด้านบนเพื่อข้ามรายการเหล่านี้",
     "country": "ประเทศ",
-    "countSqlStatements": "คำสั่ง SQL {{count}} รายการ",
-    "countSqlStatements_one": "คำสั่ง SQL {{count}} รายการ",
-    "countSqlStatements_other": "คำสั่ง SQL {{count}} รายการ",
+    "countDatabaseObjects": "ออบเจกต์ฐานข้อมูล {{count}} รายการ",
+    "countDatabaseObjects_one": "ออบเจกต์ฐานข้อมูล {{count}} รายการ",
+    "countDatabaseObjects_other": "ออบเจกต์ฐานข้อมูล {{count}} รายการ",
     "countTest": "{{count}} การตรวจ",
     "countTest_one": "{{count}} การตรวจ",
     "countTest_other": "{{count}} การตรวจ",
@@ -373,5 +374,10 @@
     "unnamedField": "ช่องข้อมูล",
     "popupTitle": "ไม่สามารถบันทึกได้",
     "ok": "ตกลง"
+  },
+  "agent": {
+    "viaMcp": "ผ่าน MCP: {{token}}",
+    "viaMcpClient": "ผ่าน MCP: {{token}} ({{client}})",
+    "viaMcpUnknown": "ผ่าน MCP"
   }
 }

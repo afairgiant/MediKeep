@@ -19,6 +19,7 @@
     "family_history": "家族病史",
     "healthcare_practitioners": "医疗从业人员",
     "immunizations": "疫苗接种",
+    "imaging_studies": "影像检查",
     "injuries": "外伤史",
     "insurance": "医疗保险",
     "lab_results": "检验结果",
@@ -167,9 +168,9 @@
     "countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem_one": "此日期范围内已存在 {{count}} 项读数。勾选上方复选框可跳过它。",
     "countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem_other": "此日期范围内已存在 {{count}} 项读数。勾选上方复选框可跳过它们。",
     "country": "国家",
-    "countSqlStatements": "{{count}} 条 SQL 语句",
-    "countSqlStatements_one": "{{count}} 条 SQL 语句",
-    "countSqlStatements_other": "{{count}} 条 SQL 语句",
+    "countDatabaseObjects": "{{count}} 个数据库对象",
+    "countDatabaseObjects_one": "{{count}} 个数据库对象",
+    "countDatabaseObjects_other": "{{count}} 个数据库对象",
     "countTest": "{{count}} 项检测",
     "countTest_one": "{{count}} 项检测",
     "countTest_other": "{{count}} 项检测",
@@ -373,5 +374,10 @@
     "unnamedField": "某个字段",
     "popupTitle": "无法保存",
     "ok": "确定"
+  },
+  "agent": {
+    "viaMcp": "通过 MCP：{{token}}",
+    "viaMcpClient": "通过 MCP：{{token}}（{{client}}）",
+    "viaMcpUnknown": "通过 MCP"
   }
 }

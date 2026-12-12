@@ -63,6 +63,8 @@
       "uploaded": "Geüpload",
       "viewed": "Bekeken"
     },
+    "actorFilter": "Wie handelde",
+    "actorMcp": "Alleen AI-agents (MCP)",
     "dateRange": "Datumbereik",
     "entityTypeFilter": "Entiteitstype",
     "errorLoading": "Fout bij laden auditlogboek",
@@ -75,10 +77,16 @@
       "wrong_password": "Verkeerd wachtwoord"
     },
     "filterByAction": "Filteren op actie",
+    "filterByActor": "Filteren op wie handelde",
     "filterByDateRange": "Filteren op datumbereik",
     "filterByEntityType": "Filteren op entiteitstype",
     "filterByUser": "Filteren op gebruiker",
     "loading": "Auditlogboek laden...",
+    "lockoutEnded": {
+      "admin": "Aanmeldblokkade opgeheven door een beheerder: {{username}}",
+      "expired": "Aanmeldblokkade automatisch verlopen: {{username}}",
+      "restart": "Aanmeldblokkade beëindigd door een herstart van de server: {{username}}"
+    },
     "noLogs": "Geen activiteitenlogboeken gevonden",
     "pageInfo": "pagina {{page}} van {{totalPages}}",
     "searchAriaLabel": "Zoeken in activiteitenlogboek",
@@ -147,11 +155,11 @@
       "fullBackup": "Volledige systeemback-up",
       "fullBackupDesc": "Volledige back-up (database + bestanden)",
       "invalidFileType": "Ongeldig bestandstype",
-      "invalidFileTypeDesc": "Selecteer een .sql of .zip back-upbestand.",
+      "invalidFileTypeDesc": "Selecteer een .dump, .sql of .zip back-upbestand.",
       "moreOptions": "Meer opties",
       "title": "Back-upbewerkingen",
       "uploadBackup": "Back-up uploaden",
-      "uploadBackupDesc": "Een extern back-upbestand uploaden (.sql of .zip)"
+      "uploadBackupDesc": "Een extern back-upbestand uploaden (.dump, .sql of .zip)"
     },
     "preview": {
       "affectedData": "Beïnvloede gegevens",
@@ -456,6 +464,94 @@
     "subtitle": "Realtime systeemstatus en prestatiegegevens",
     "title": "Systeemstatusmonitor"
   },
+  "mcp": {
+    "instance": {
+      "description": "Wanneer uitgeschakeld, wordt elk MCP-verzoek geweigerd. Tokens en gebruikersinstellingen blijven bewaard en werken weer zodra het opnieuw wordt ingeschakeld.",
+      "label": "AI-toegang (MCP) toestaan op deze installatie",
+      "turnedOff": "MCP uitgeschakeld voor deze installatie",
+      "turnedOn": "MCP ingeschakeld voor deze installatie"
+    },
+    "loadFailed": "De instellingen voor AI-toegang (MCP) konden niet worden geladen",
+    "preview": "Voorbeeldversie",
+    "subtitle": "Toegang tot medische dossiers voor AI-agents, via het Model Context Protocol",
+    "title": "AI-toegang (MCP)",
+    "tokenLifetime": {
+      "label": "Langste geldigheid van tokens (dagen)",
+      "description": "Van 1 tot {{limit}} dagen. Dit geldt ook voor bestaande tokens, dus bij verlagen kunnen sommige meteen verlopen. Een verlopen token kan niet worden hersteld.",
+      "save": "Geldigheid opslaan",
+      "saved": "Langste geldigheid van tokens opgeslagen."
+    },
+    "users": {
+      "title": "Gebruikers",
+      "search": "Zoeken op naam, gebruikersnaam of e-mail",
+      "statusFilter": {
+        "label": "Filteren op status",
+        "all": "Elke status",
+        "allowed": "Toegestaan",
+        "not_allowed": "Niet toegestaan",
+        "with_tokens": "Met actieve tokens"
+      },
+      "badge": {
+        "notAllowed": "Niet toegestaan",
+        "off": "Toegestaan, uit",
+        "on_one": "Aan, {{count}} token",
+        "on_other": "Aan, {{count}} tokens",
+        "offWithTokens_one": "Toegestaan, uit, {{count}} token",
+        "offWithTokens_other": "Toegestaan, uit, {{count}} tokens"
+      },
+      "selectPage": "Alles op deze pagina selecteren",
+      "selectUser": "{{username}} selecteren",
+      "allUsersMenu": "Alle gebruikers",
+      "actions": {
+        "allow": "Toestaan",
+        "disallow": "Niet toestaan",
+        "revoke": "Tokens intrekken"
+      },
+      "allActions": {
+        "allow": "Alle gebruikers toestaan",
+        "disallow": "Niemand toestaan",
+        "revoke": "Alle tokens intrekken"
+      },
+      "confirm": {
+        "allowAll": "Elke gebruiker die nu bestaat kan dan AI-toegang aanzetten, ook gebruikers die uw zoekopdracht of filter niet toont. Later toegevoegde gebruikers zijn eerst niet toegestaan.",
+        "disallowAll": "Dit geldt voor alle gebruikers, ook die uw zoekopdracht of filter niet toont. Hun tokens worden ingetrokken en AI-toegang wordt uitgeschakeld. Gebruikers krijgen een melding als ze die gebeurtenis hebben aangezet.",
+        "revokeAll": "Alle tokens van alle gebruikers worden ingetrokken, ook van gebruikers die uw zoekopdracht of filter niet toont. Hun agents verliezen direct de toegang. Gebruikers krijgen een melding als ze die gebeurtenis hebben aangezet.",
+        "disallow_one": "{{count}} gebruiker niet toestaan? De tokens worden ingetrokken en AI-toegang wordt uitgeschakeld. Er volgt een melding als die gebeurtenis aanstaat.",
+        "disallow_other": "{{count}} gebruikers niet toestaan? Hun tokens worden ingetrokken en AI-toegang wordt uitgeschakeld. Ze krijgen een melding als die gebeurtenis aanstaat.",
+        "revoke_one": "Alle tokens van {{count}} gebruiker intrekken? De agents verliezen direct de toegang. Er volgt een melding als die gebeurtenis aanstaat.",
+        "revoke_other": "Alle tokens van {{count}} gebruikers intrekken? Hun agents verliezen direct de toegang. Ze krijgen een melding als die gebeurtenis aanstaat."
+      },
+      "empty": "Geen overeenkomende gebruikers.",
+      "loadFailed": "De gebruikers konden niet worden geladen.",
+      "selected_one": "{{count}} geselecteerd",
+      "selected_other": "{{count}} geselecteerd"
+    },
+    "userSection": {
+      "allowedLabel": "Mag MCP gebruiken",
+      "changedBy": "Laatst gewijzigd door {{admin}} op {{date}}",
+      "changedOn": "Laatst gewijzigd op {{date}}",
+      "disallowTitle": "AI-toegang niet toestaan?",
+      "disallowBody": "De tokens van {{username}} worden ingetrokken en AI-toegang wordt uitgeschakeld. De toegangsinstellingen blijven bewaard. Er volgt een melding als die gebeurtenis aanstaat.",
+      "userSwitch": "Door de gebruiker aangezet",
+      "on": "Ja",
+      "off": "Nee",
+      "tokens": "Actieve tokens",
+      "noTokens": "Geen",
+      "revoke": "Intrekken",
+      "revokeNamed": "{{name}} intrekken",
+      "created": "Aangemaakt",
+      "expires": "Verloopt",
+      "lastUsed": "Laatst gebruikt",
+      "neverUsed": "Nooit",
+      "client": "Client",
+      "clientUnknown": "Niet opgegeven",
+      "revokeTitle": "Token intrekken?",
+      "revokeBody": "De agent die „{{name}}” gebruikt, verliest direct de toegang. {{username}} krijgt een melding als die gebeurtenis aanstaat.",
+      "revokeAllBody": "Alle agents die tokens van {{username}} gebruiken, verliezen direct de toegang. Er volgt een melding als die gebeurtenis aanstaat.",
+      "loadFailed": "De AI-toegang van deze gebruiker kon niet worden geladen.",
+      "auditLink": "Activiteit van agents bekijken in het auditlogboek"
+    }
+  },
   "medicalSpecialty": {
     "description": "Beschrijving",
     "name": "Naam"
@@ -663,6 +759,7 @@
     "items": {
       "analytics": "Analyse",
       "maintenance": "Onderhoud",
+      "mcp": "AI-toegang (MCP)",
       "trash": "Prullenbak"
     },
     "sections": {
@@ -704,7 +801,8 @@
     "fileDeleted": "Bestand verwijderd",
     "fileDeletedMessage": "{{filename}} permanent verwijderd",
     "fileRestored": "Bestand hersteld",
-    "fileRestoredMessage": "{{filename}} hersteld naar oorspronkelijke locatie",
+    "fileRestoredReattached": "{{filename}} is hersteld en weer aan het bijbehorende record gekoppeld",
+    "fileRestoredFileOnly": "{{filename}} is hersteld maar is aan geen enkel record gekoppeld",
     "fileType": "Bestandstype",
     "filterByDeletedDate": "Filteren op verwijderdatum",
     "filterByFileType": "Filteren op bestandstype",
@@ -726,11 +824,13 @@
     "purgeExpiredFiles": "Verlopen bestanden opschonen",
     "purgeFailed": "Opschoning mislukt",
     "purgeWarning": "Dit zal alle verlopen bestanden permanent uit de prullenbak verwijderen. Deze actie kan niet ongedaan worden gemaakt.",
-    "restoreConfirm": "Weet u zeker dat u <strong>{{filename}}</strong> wilt herstellen",
+    "restoreConfirmReattach": "{{filename}} herstellen en weer koppelen aan het record waaruit het is verwijderd?",
+    "restoreConfirmFileOnly": "{{filename}} herstellen? Het wordt aan geen enkel record gekoppeld.",
     "restoreFailed": "Herstellen mislukt",
     "restoreFile": "Bestand herstellen",
-    "restoreTo": "naar",
+    "restoreDestination": "Herstellen naar: {{path}}",
     "restoreToOriginal": "Herstellen naar oorspronkelijke locatie",
+    "recordDeleted": "Het record van dit bestand is verwijderd, dus het kan niet worden hersteld",
     "searchAriaLabel": "Zoeken in prullenbak",
     "searchPlaceholder": "Zoeken op bestandsnaam of pad...",
     "showingFiltered": "{{shown}} van {{total}} {{files}} weergegeven",
@@ -748,7 +848,6 @@
     "trashPurged": "Prullenbak opgeschoond"
   },
   "users": {
-    "actionsFor": "Acties voor {{username}}",
     "activate": "Activeren",
     "authFilter": {
       "all": "Alle authenticatiemethoden",
@@ -759,25 +858,34 @@
     "changeRole": "Rol wijzigen",
     "clear": "Wissen",
     "clearLockout": "Aanmeldblokkade opheffen",
+    "dangerZone": "Gevarenzone",
     "deactivate": "Deactiveren",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Kan de laatste beheerder niet verwijderen.",
       "cannotDeleteSelf": "U kunt uw eigen account niet verwijderen.",
       "title": "Gebruiker verwijderen",
       "typeUsername": "Typ \"{{username}}\" om te bevestigen",
       "warning": "Deze actie kan niet ongedaan worden gemaakt. Alle gegevens van deze gebruiker worden permanent verwijderd."
     },
     "deleteUser": "Gebruiker verwijderen",
-    "justNow": "Zojuist",
+    "detailsDialog": {
+      "loadFailed": "Deze gebruiker kon niet worden geladen. Mogelijk is het account verwijderd.",
+      "title": "Gebruiker"
+    },
+    "lockout": {
+      "label": "Aanmeldblokkade",
+      "none": "Niet geblokkeerd"
+    },
     "loginHistory": "Inloggeschiedenis",
     "loginHistoryModal": {
       "dateTime": "Datum & tijd",
       "device": "Apparaat",
       "ipAddress": "IP-adres",
+      "loadFailed": "De inloggeschiedenis kon niet worden geladen.",
       "noHistory": "Geen inloggeschiedenis gevonden",
-      "notAvailable": "N.v.t.",
-      "title": "Inloggeschiedenis: {{username}}"
+      "notAvailable": "N.v.t."
     },
+    "manage": "Beheren",
+    "manageUser": "{{username}} beheren",
     "never": "Nooit",
     "noUsersFound": "Geen gebruikers gevonden",
     "noUsersInSystem": "Geen gebruikers in het systeem.",
@@ -793,7 +901,6 @@
       "passwordsDoNotMatch": "Wachtwoorden komen niet overeen",
       "resetFailed": "Wachtwoord herstellen mislukt. Probeer het opnieuw.",
       "resetSuccess": "Wachtwoord succesvol hersteld voor {{username}}!",
-      "resettingFor": "Wachtwoord herstellen voor <strong>{{username}}</strong>",
       "ssoWarning": "Deze gebruiker authenticeert via SSO ({{provider}}). Het instellen van een lokaal wachtwoord maakt hybride authenticatie mogelijk.",
       "title": "Wachtwoord herstellen voor {{username}}",
       "userInfo": "Gebruiker: {{username}} (ID: {{userId}})"
@@ -802,43 +909,49 @@
     "resetTwoFactorModal": {
       "body": "Tweestapsverificatie uitzetten voor {{username}}? De authenticator-app en back-upcodes werken dan niet meer, en de gebruiker wordt overal afgemeld.",
       "hint": "Het wachtwoord verandert niet. De gebruiker kan zich ermee aanmelden en tweestapsverificatie opnieuw aanzetten in Instellingen.",
-      "title": "Tweestapsverificatie herstellen"
+      "title": "Tweestapsverificatie herstellen",
+      "revokeMcp": "Ook de tokens voor AI-toegang (MCP) intrekken"
     },
     "roleFilter": {
       "all": "Alle rollen"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Kan de laatste beheerdersrol niet verwijderen.",
-      "changingRole": "Rol wijzigen voor <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "U kunt uw eigen beheerdersrol niet verwijderen.",
       "grantAdmin": "Dit verleent volledige beheerdersrechten.",
       "revokeAdmin": "Dit trekt beheerdersrechten in.",
       "title": "Gebruikersrol wijzigen"
     },
     "searchPlaceholder": "Gebruikers zoeken...",
+    "securityLoadFailed": "De status van tweestapsverificatie en blokkade kon niet worden geladen.",
+    "signInMethod": "Aanmeldmethode",
     "statusFilter": {
       "all": "Alle statussen"
     },
     "tableHeaders": {
       "auth": "Authenticatie",
-      "lastLogin": "Laatste inlog",
-      "twoFactor": "Tweestaps"
+      "lastLogin": "Laatste inlog"
+    },
+    "tabs": {
+      "general": "Algemeen",
+      "security": "Beveiliging"
     },
     "toggleActiveModal": {
       "activateConfirm": "\"{{username}}\" activeren? Deze gebruiker kan dan weer inloggen.",
       "activateTitle": "Gebruiker activeren",
-      "cannotDeactivateLastAdmin": "Kan de laatste beheerder niet deactiveren.",
       "cannotDeactivateSelf": "U kunt uw eigen account niet deactiveren.",
       "deactivateConfirm": "\"{{username}}\" deactiveren? Deze gebruiker kan niet meer inloggen totdat het account opnieuw wordt geactiveerd.",
       "deactivateTitle": "Gebruiker deactiveren"
     },
     "twoFactor": {
       "codesLeft": "Resterende back-upcodes: {{count}}",
+      "label": "Tweestapsverificatie",
       "locked": "Geblokkeerd",
       "off": "Uit",
       "on": "Aan"
     },
     "userCount": "{{count}} gebruikers",
     "userCount_one": "{{count}} gebruiker",
-    "userCount_other": "{{count}} gebruikers"
+    "userCount_other": "{{count}} gebruikers",
+    "mcpTokensRevoked": "De tokens voor AI-toegang (MCP) worden ingetrokken."
   }
 }

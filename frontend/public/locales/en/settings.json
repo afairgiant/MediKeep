@@ -189,11 +189,13 @@
         "title": "Password Change Required"
       },
       "newPassword": "New Password",
-      "passwordHelp": "At least 6 characters, must include a letter and a number."
+      "passwordHelp": "At least 6 characters, must include a letter and a number.",
+      "revokeMcpTokens": "Also revoke MCP tokens (AI agents lose access)"
     },
     "sessions": {
       "button": "Sign out other devices",
       "confirmBody": "Every other browser and device signed in to your account will be signed out, and remembered browsers will ask for a code again. You stay signed in here.",
+      "confirmBodyMcp": "Your MCP tokens are revoked too, so AI agents using them lose access.",
       "confirmTitle": "Sign out other devices?",
       "description": "Sign out of MediKeep everywhere except this browser.",
       "title": "Other devices"
@@ -278,6 +280,9 @@
     "releaseNotes": {
       "noChanges": "No changes listed for this release",
       "whatsNewSubtitle": "Here's what changed since your last update"
+    },
+    "tabs": {
+      "mcp": "AI access (MCP)"
     }
   },
   "sponsor": {
@@ -312,6 +317,151 @@
       "unknownApp": "Unknown App",
       "unknownVersion": "Unknown Version",
       "updateAvailable": "(update available: {{version}})"
+    }
+  },
+  "mcp": {
+    "preview": "Preview",
+    "insecure": "This page is not using HTTPS. Tokens and records would travel unencrypted.",
+    "saveFailed": "Could not save your change. Please try again.",
+    "categories": {
+      "patient": "Patient details",
+      "imaging_studies": "Imaging studies",
+      "documents": "Documents",
+      "directory": "Doctors and pharmacies"
+    },
+    "groups": {
+      "patient": "Patient",
+      "records": "Medical records",
+      "other": "Insurance, documents and directory"
+    },
+    "levels": {
+      "none": "None",
+      "read": "Read",
+      "write": "Read & write",
+      "delete": "Full"
+    },
+    "status": {
+      "title": "AI agent access (MCP)",
+      "switchLabel": "Let AI agents use my records",
+      "switchDescription": "Turning this off blocks every token at once.",
+      "instanceOff": "AI access (MCP) is turned off on this server. An administrator can turn it on.",
+      "notAllowed": "An administrator has not allowed AI access (MCP) for your account."
+    },
+    "notice": {
+      "admin_disallowed": "An administrator turned off AI access (MCP) for your account on {{date}}. Your MCP tokens were revoked.",
+      "admin_revoked": "An administrator revoked one or more of your MCP tokens on {{date}}.",
+      "feature_disabled": "AI access (MCP) was turned off on this server on {{date}}, so your MCP tokens were revoked.",
+      "restore": "This server was restored from a backup on {{date}}, so your MCP tokens were revoked."
+    },
+    "matrix": {
+      "title": "What agents can access",
+      "description": "Set the highest access of any of your MCP tokens",
+      "setAll": "Set all:",
+      "readOnly": "Read only",
+      "notAvailable": "Not available yet",
+      "save": "Save access",
+      "discard": "Discard changes",
+      "warnTitle": "Some tokens will stop working",
+      "warnBody": "These tokens reach more than one patient and need access to patient details to tell them apart:",
+      "saveAnyway": "Save anyway"
+    },
+    "reauth": {
+      "title": "Confirm it's you",
+      "accessDescription": "Giving agents more access needs confirmation.",
+      "recentSignIn": "Your account signs in without a password, so this needs a sign-in from the last 10 minutes.",
+      "signInAgain": "Sign in again"
+    },
+    "tokens": {
+      "title": "Access tokens",
+      "description": "A token lets an AI agent connect as you. Give each AI agent its own token.",
+      "empty": "You have no active tokens.",
+      "create": "Create token",
+      "needsInstance": "Tokens can be created once MCP is turned on for this server.",
+      "needsAllowed": "MCP tokens can be created once an administrator allows AI access (MCP) for you.",
+      "needsEnabled": "Turn on AI agent access above to create tokens.",
+      "needsAccess": "Choose what agents can access before creating a token.",
+      "accessSame": "Same as your access",
+      "accessNothing": "Nothing: your access settings block it",
+      "unknownPatient": "Unknown patient",
+      "expires": "Expires {{date}}",
+      "neverUsed": "Never used",
+      "lastUsed": "Last used {{date}}",
+      "lastUsedBy": "Last used {{date}} by {{client}}",
+      "revoke": "Revoke",
+      "revokeNamed": "Revoke {{name}}",
+      "revokeTitle": "Revoke token?",
+      "revokeBody": "Apps using \"{{name}}\" lose access immediately.",
+      "expired": "Expired {{date}}",
+      "details": "Details",
+      "detailsNamed": "Details of {{name}}",
+      "accessRestricted": "Restricted: {{count}} of {{total}} types",
+      "patientCount": "{{count}} patient(s)",
+      "patientCount_one": "{{count}} patient",
+      "patientCount_other": "{{count}} patients"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "Overview",
+        "access": "Access"
+      },
+      "fields": {
+        "token": "Token",
+        "created": "Created",
+        "expires": "Expires",
+        "lastUsed": "Last used",
+        "client": "Client",
+        "patients": "Patients"
+      },
+      "clientNote": "Reported by the app itself, so it is not verified.",
+      "intro": {
+        "restricted": "This token was limited when it was created. It reaches only the record types below.",
+        "nothing": "Your current access settings block everything this token was given, so it cannot read anything."
+      },
+      "noAccess": "No access",
+      "blocked": "Blocked by your access settings",
+      "blockedNote": "Given to this token, but your access settings are lower now. Raising them again restores it, up to what the token was given."
+    },
+    "wizard": {
+      "title": "Create access token",
+      "steps": {
+        "name": "Name",
+        "patients": "Patients",
+        "access": "Access",
+        "confirm": "Confirm",
+        "token": "Token"
+      },
+      "name": "Token name",
+      "nameHelp": "For your reference, e.g. \"Assistant on my laptop\"",
+      "days": "Expires after (days)",
+      "daysHelp": "At most {{max}} days",
+      "patients": "Patients",
+      "patientsHelp": "Only patients you own",
+      "noPatients": "You have no patients of your own to give access to.",
+      "patientRequired": "Required for more than one patient",
+      "accessIntro": "By default a token gets the current access settings. Select \"Restrict this token\" to change this.",
+      "restrict": "Restrict this token",
+      "summary": "Token \"{{name}}\". Patients: {{names}}. Days valid: {{days}}.",
+      "next": "Next",
+      "back": "Back",
+      "create": "Create token",
+      "noAccess": "Choose what agents can access first, under \"What agents can access\".",
+      "created": "The access token has been created.",
+      "secretOnce": "Copy this token now. It will not be shown again.",
+      "done": "Done"
+    },
+    "errors": {
+      "mcp_instance_off": "AI access (MCP) is turned off on this server.",
+      "mcp_not_allowed": "An administrator has not allowed AI access (MCP) for your account.",
+      "mcp_off": "Turn on AI agent access before creating a token.",
+      "invalid_scopes": "That access level is not available.",
+      "no_access": "A token needs access to at least one kind of record.",
+      "scopes_exceed_access": "A token cannot have more access than your settings allow.",
+      "patient_not_found": "One or more patients could not be found.",
+      "patient_read_required": "To pick more than one patient, give agents read access to patient details first.",
+      "token_limit": "You have too many active tokens. Revoke one you no longer use.",
+      "invalid_expiry": "Choose a shorter lifetime for the token.",
+      "invalid_token_name": "Enter a name without special control characters.",
+      "no_patients": "Choose at least one patient."
     }
   }
 }

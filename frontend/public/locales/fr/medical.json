@@ -1652,11 +1652,6 @@
           "label": "Motif de la visite",
           "placeholder": "ex : Visite de contrôle annuelle, suivi, revue de symptômes"
         },
-        "relatedCondition": {
-          "description": "Connectez cette visite à une condition spécifique si applicable",
-          "label": "Condition concernée (optionnel)",
-          "placeholder": "Sélectionnez une condition concernée par cette visite"
-        },
         "treatmentPlan": {
           "description": "Recommandations de traitement et interventions prescrites",
           "placeholder": "Traitement recommandé ou prochaines étapes..."
@@ -1697,9 +1692,6 @@
         "routineVisit": "Visite de routine",
         "specialistReferral": "Envoi auprès d'un spécialiste"
       }
-    },
-    "relatedCondition": {
-      "label": "Condition concernée (optionnel)"
     },
     "reminders": {
       "allDayNote": "Pas d'heure de début : c'est une visite sur toute la journée, les rappels sont envoyés à {{time}}. Ajoutez une heure de début dans l'onglet Infos de la visite pour utiliser des rappels en heures ou en minutes.",
@@ -1793,10 +1785,12 @@
       "notesPlaceholder": "Notes supplémentaires sur ce don",
       "save": "Enregistrer le don",
       "update": "Mettre à jour le don",
-      "saving": "Enregistrement du don..."
+      "saving": "Enregistrement du don...",
+      "vitalsNote": "La tension artérielle et la température sont aussi enregistrées dans Signes vitaux."
     },
     "viewModal": {
-      "title": "Détails du don de sang"
+      "title": "Détails du don de sang",
+      "viewInVitals": "Voir dans Signes vitaux"
     },
     "eligibility": {
       "title": "Prochain don",

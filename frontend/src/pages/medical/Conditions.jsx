@@ -31,6 +31,7 @@ import logger from '../../services/logger';
 import { useFormSubmissionWithUploads } from '../../hooks/useFormSubmissionWithUploads';
 import { linkPendingVisitsOrWarn } from '../../utils/recordVisitLinks';
 import { linkPendingLabResultsOrWarn } from '../../utils/recordLabResultLinks';
+import { linkPendingImagingStudiesOrWarn } from '../../utils/recordImagingStudyLinks';
 import { linkPendingConditionMedicationsOrWarn } from '../../utils/conditionMedicationLinks';
 import {
   ConditionCard,
@@ -132,6 +133,7 @@ const Conditions = () => {
     pending_medication_links: [], // Linked once the condition is created
     pending_lab_result_links: [],
     pending_visit_links: [],
+    pending_imaging_study_links: [],
   });
 
   // Document management state
@@ -172,6 +174,7 @@ const Conditions = () => {
         pending_medication_links: [],
         pending_lab_result_links: [],
         pending_visit_links: [],
+        pending_imaging_study_links: [],
       });
       setDocumentManagerMethods(null);
 
@@ -200,6 +203,7 @@ const Conditions = () => {
       pending_medication_links: [],
       pending_lab_result_links: [],
       pending_visit_links: [],
+      pending_imaging_study_links: [],
     });
     setShowModal(true);
   };
@@ -244,6 +248,7 @@ const Conditions = () => {
       pending_medication_links: [], // Not used during edit, but keeps formData shape consistent
       pending_lab_result_links: [],
       pending_visit_links: [],
+      pending_imaging_study_links: [],
     });
     setShowModal(true);
   };
@@ -312,6 +317,11 @@ const Conditions = () => {
           linkPendingConditionMedicationsOrWarn(
             resultId,
             formData.pending_medication_links
+          ),
+          linkPendingImagingStudiesOrWarn(
+            'conditions',
+            resultId,
+            formData.pending_imaging_study_links
           ),
         ]);
       }

@@ -12,11 +12,13 @@ from app.core.config import settings
 from app.crud.activity_log import activity_log as activity_log_crud
 from app.crud.patient import patient as patient_crud
 from app.models.activity_log import EntityType
-from app.models.clinical import Encounter
+from app.models.associations import ImagingStudyProcedure
 from app.models.imaging import ImagingInstance, ImagingSeries, ImagingStudy
 from app.models.procedures import Procedure
 from app.models.sharing import PatientShare
 from app.services.imaging_storage import study_directory
+from tests.utils.dicom import dicom_bytes
+from tests.utils.imaging import DICOM_BYTES, add_stored_series
 from tests.utils.user import (
     create_random_user,
     create_test_user_with_patient,
@@ -25,7 +27,6 @@ from tests.utils.user import (
 )
 
 URL = "/api/v1/imaging-studies/"
-DICOM_BYTES = b"\x00" * 128 + b"DICM" + b"\x01\x02\x03"
 
 
 def _make_study(
@@ -42,40 +43,10 @@ def _make_study(
         study_date=study_date,
         modalities=["CT"],
         study_description="CT CHEST",
-        series_count=len(series_specs),
-        instance_count=sum(count for _, count in series_specs),
-        total_size=0,
     )
     db.add(study)
     db.flush()
-    directory = study_directory(patient_id, study_uid)
-    for series_number, image_count in series_specs:
-        series_uid = f"{study_uid}.{series_number}"
-        series = ImagingSeries(
-            study_id=study.id,
-            series_instance_uid=series_uid,
-            modality="CT",
-            series_number=series_number,
-            instance_count=image_count,
-        )
-        db.add(series)
-        db.flush()
-        (directory / series_uid).mkdir(parents=True, exist_ok=True)
-        for number in range(image_count, 0, -1):
-            sop_uid = f"{series_uid}.{number}"
-            path = directory / series_uid / f"{sop_uid}.dcm"
-            path.write_bytes(DICOM_BYTES)
-            db.add(
-                ImagingInstance(
-                    series_id=series.id,
-                    sop_instance_uid=sop_uid,
-                    instance_number=number,
-                    file_path=str(path),
-                    file_size=len(DICOM_BYTES),
-                    rows=512,
-                    cols=512,
-                )
-            )
+    add_stored_series(db, study, series_specs)
     db.commit()
     db.refresh(study)
     return study
@@ -149,6 +120,16 @@ class TestReadImagingStudies:
         )
 
         assert [s["study_instance_uid"] for s in response.json()] == ["2.1"]
+
+    def test_list_returns_every_study_by_default(
+        self, client, db_session, patient_id, authenticated_headers
+    ):
+        for n in range(25):
+            _make_study(db_session, patient_id, f"3.{n}", None, ((1, 1),))
+
+        response = client.get(URL, headers=authenticated_headers)
+
+        assert len(response.json()) == 25
 
     def test_list_other_patient_is_forbidden(
         self, client, db_session, authenticated_headers
@@ -287,6 +268,79 @@ class TestSeriesAndFiles:
         assert response.status_code == 404
 
 
+class TestInstanceTags:
+    @pytest.fixture
+    def instance(self, study):
+        instance = study.series[0].instances[0]
+        Path(instance.file_path).write_bytes(dicom_bytes(modality="MR"))
+        return instance
+
+    def test_returns_header_tags(self, client, study, instance, authenticated_headers):
+        response = client.get(
+            f"{URL}{study.id}/instances/{instance.id}/tags",
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "private, no-store"
+        body = response.json()
+        assert body["truncated"] is False
+        modality = next(t for t in body["tags"] if t["keyword"] == "Modality")
+        assert modality["value"] == "MR"
+        assert not any(t["keyword"] == "PixelData" for t in body["tags"])
+
+    def test_unreadable_file_returns_400(self, client, study, authenticated_headers):
+        instance = study.series[0].instances[0]
+        Path(instance.file_path).write_bytes(b"not dicom")
+
+        response = client.get(
+            f"{URL}{study.id}/instances/{instance.id}/tags",
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 400
+
+    def test_requires_access(self, client, db_session, study, instance):
+        _, _, other_headers = _user_with_patient(db_session)
+
+        response = client.get(
+            f"{URL}{study.id}/instances/{instance.id}/tags", headers=other_headers
+        )
+
+        assert response.status_code == 404
+
+    def test_instance_of_another_study_returns_404(
+        self, client, db_session, patient_id, study, authenticated_headers
+    ):
+        other = _make_study(db_session, patient_id, "9.9", series_specs=((1, 1),))
+
+        response = client.get(
+            f"{URL}{study.id}/instances/{other.series[0].instances[0].id}/tags",
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 404
+
+    def test_tag_reads_are_logged_apart_from_file_reads(
+        self, client, study, instance, authenticated_headers, monkeypatch
+    ):
+        logged = []
+        monkeypatch.setattr(
+            imaging_endpoints,
+            "log_data_access",
+            lambda *args, **kwargs: logged.append(args[4]),
+        )
+
+        for _ in range(2):
+            for kind in ("file", "tags"):
+                client.get(
+                    f"{URL}{study.id}/instances/{instance.id}/{kind}",
+                    headers=authenticated_headers,
+                )
+
+        assert logged == ["ImagingInstanceFile", "ImagingInstanceTags"]
+
+
 class TestUpdateImagingStudy:
     def test_update_editable_fields_only(self, client, study, authenticated_headers):
         response = client.put(
@@ -321,50 +375,60 @@ class TestUpdateImagingStudy:
         )
         assert any(log.action == "updated" for log in logs)
 
-    def test_link_own_procedure_and_encounter(
+    def test_link_fields_are_no_longer_set_on_the_study(
         self, client, db_session, patient_id, study, authenticated_headers
     ):
         procedure = Procedure(
             procedure_name="CT scan", date=date(2026, 5, 1), patient_id=patient_id
         )
-        encounter = Encounter(
-            reason="Cough", date=date(2026, 4, 30), patient_id=patient_id
-        )
-        db_session.add_all([procedure, encounter])
+        db_session.add(procedure)
         db_session.commit()
 
         response = client.put(
             f"{URL}{study.id}",
-            json={"procedure_id": procedure.id, "encounter_id": encounter.id},
+            json={"procedure_id": procedure.id, "notes": "n"},
             headers=authenticated_headers,
         )
 
         assert response.status_code == 200, response.text
-        assert response.json()["procedure_id"] == procedure.id
-        assert response.json()["encounter_id"] == encounter.id
+        assert "procedure_id" not in response.json()
+        assert db_session.query(ImagingStudyProcedure).count() == 0
 
-    @pytest.mark.parametrize("field", ["procedure_id", "encounter_id"])
-    def test_link_to_other_patients_record_is_rejected(
-        self, client, db_session, study, authenticated_headers, field
+    def test_title_is_set_trimmed_and_cleared(
+        self, client, study, authenticated_headers
     ):
-        _, other_patient, _ = _user_with_patient(db_session)
-        record = (
-            Procedure(
-                procedure_name="X", date=date(2026, 1, 1), patient_id=other_patient.id
-            )
-            if field == "procedure_id"
-            else Encounter(
-                reason="X", date=date(2026, 1, 1), patient_id=other_patient.id
-            )
+        named = client.put(
+            f"{URL}{study.id}",
+            json={"title": "  Chest CT before surgery  "},
+            headers=authenticated_headers,
         )
-        db_session.add(record)
-        db_session.commit()
+        cleared = client.put(
+            f"{URL}{study.id}", json={"title": "   "}, headers=authenticated_headers
+        )
 
+        assert named.status_code == 200, named.text
+        assert named.json()["title"] == "Chest CT before surgery"
+        assert named.json()["study_description"] == "CT CHEST"
+        assert cleared.json()["title"] is None
+
+    def test_title_within_the_limit_once_trimmed_is_accepted(
+        self, client, study, authenticated_headers
+    ):
         response = client.put(
-            f"{URL}{study.id}", json={field: record.id}, headers=authenticated_headers
+            f"{URL}{study.id}",
+            json={"title": "  " + "x" * 255 + "  "},
+            headers=authenticated_headers,
         )
+        assert response.status_code == 200, response.text
+        assert response.json()["title"] == "x" * 255
 
-        assert response.status_code == 400
+    def test_title_too_long_is_rejected(self, client, study, authenticated_headers):
+        response = client.put(
+            f"{URL}{study.id}",
+            json={"title": "x" * 256},
+            headers=authenticated_headers,
+        )
+        assert response.status_code == 422
 
     def test_notes_too_long_is_rejected(self, client, study, authenticated_headers):
         response = client.put(

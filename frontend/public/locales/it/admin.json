@@ -63,6 +63,8 @@
       "uploaded": "Caricato",
       "viewed": "Visualizzato"
     },
+    "actorFilter": "Chi ha agito",
+    "actorMcp": "Solo agenti IA (MCP)",
     "dateRange": "Intervallo di date",
     "entityTypeFilter": "Tipo di entità",
     "errorLoading": "Errore durante il caricamento del registro attività",
@@ -75,10 +77,16 @@
       "wrong_password": "Password errata"
     },
     "filterByAction": "Filtra per azione",
+    "filterByActor": "Filtra per chi ha agito",
     "filterByDateRange": "Filtra per intervallo di date",
     "filterByEntityType": "Filtra per tipo di entità",
     "filterByUser": "Filtra per utente",
     "loading": "Caricamento registro attività...",
+    "lockoutEnded": {
+      "admin": "Blocco di accesso rimosso da un amministratore: {{username}}",
+      "expired": "Blocco di accesso terminato automaticamente: {{username}}",
+      "restart": "Blocco di accesso terminato da un riavvio del server: {{username}}"
+    },
     "noLogs": "Nessun registro attività trovato",
     "pageInfo": "pagina {{page}} di {{totalPages}}",
     "searchAriaLabel": "Cerca nel registro attività",
@@ -147,11 +155,11 @@
       "fullBackup": "Backup completo del sistema",
       "fullBackupDesc": "Backup completo (database + file)",
       "invalidFileType": "Tipo di file non valido",
-      "invalidFileTypeDesc": "Selezionare un file di backup .sql o .zip.",
+      "invalidFileTypeDesc": "Selezionare un file di backup .dump, .sql o .zip.",
       "moreOptions": "Altre opzioni",
       "title": "Operazioni di backup",
       "uploadBackup": "Carica backup",
-      "uploadBackupDesc": "Carica un file di backup esterno (.sql o .zip)"
+      "uploadBackupDesc": "Carica un file di backup esterno (.dump, .sql o .zip)"
     },
     "preview": {
       "affectedData": "Dati interessati",
@@ -456,6 +464,94 @@
     "subtitle": "Stato del sistema in tempo reale e metriche di prestazione",
     "title": "Monitor stato del sistema"
   },
+  "mcp": {
+    "instance": {
+      "description": "Se disattivato, ogni richiesta MCP viene rifiutata. I token e le impostazioni degli utenti vengono conservati e tornano a funzionare quando viene riattivato.",
+      "label": "Consenti l'accesso IA (MCP) su questa istanza",
+      "turnedOff": "MCP disattivato per questa istanza",
+      "turnedOn": "MCP attivato per questa istanza"
+    },
+    "loadFailed": "Impossibile caricare le impostazioni dell'accesso IA (MCP)",
+    "preview": "Anteprima",
+    "subtitle": "Accesso alle cartelle cliniche per gli agenti IA, tramite il Model Context Protocol",
+    "title": "Accesso IA (MCP)",
+    "tokenLifetime": {
+      "label": "Durata massima dei token (giorni)",
+      "description": "Da 1 a {{limit}} giorni. Vale anche per i token esistenti, quindi abbassandolo alcuni possono scadere subito. Un token scaduto non può essere ripristinato.",
+      "save": "Salva durata",
+      "saved": "Durata massima dei token salvata."
+    },
+    "users": {
+      "title": "Utenti",
+      "search": "Cerca per nome, nome utente o email",
+      "statusFilter": {
+        "label": "Filtra per stato",
+        "all": "Qualsiasi stato",
+        "allowed": "Consentito",
+        "not_allowed": "Non consentito",
+        "with_tokens": "Con token attivi"
+      },
+      "badge": {
+        "notAllowed": "Non consentito",
+        "off": "Consentito, disattivato",
+        "on_one": "Attivo, {{count}} token",
+        "on_other": "Attivo, {{count}} token",
+        "offWithTokens_one": "Consentito, disattivato, {{count}} token",
+        "offWithTokens_other": "Consentito, disattivato, {{count}} token"
+      },
+      "selectPage": "Seleziona tutti in questa pagina",
+      "selectUser": "Seleziona {{username}}",
+      "allUsersMenu": "Tutti gli utenti",
+      "actions": {
+        "allow": "Consenti",
+        "disallow": "Nega",
+        "revoke": "Revoca i token"
+      },
+      "allActions": {
+        "allow": "Consenti a tutti",
+        "disallow": "Nega a tutti",
+        "revoke": "Revoca tutti i token"
+      },
+      "confirm": {
+        "allowAll": "Tutti gli utenti esistenti ora potranno attivare l'accesso IA, compresi quelli che la ricerca o il filtro non mostrano. Gli utenti aggiunti in seguito partono come non consentiti.",
+        "disallowAll": "Vale per tutti gli utenti, compresi quelli che la ricerca o il filtro non mostrano. I loro token vengono revocati e l'accesso IA viene disattivato. Ricevono una notifica se hanno attivato quell'evento.",
+        "revokeAll": "Vengono revocati tutti i token di tutti gli utenti, compresi quelli che la ricerca o il filtro non mostrano. I loro agenti perdono subito l'accesso. Ricevono una notifica se hanno attivato quell'evento.",
+        "disallow_one": "Negare l'accesso a {{count}} utente? I suoi token vengono revocati e l'accesso IA disattivato. Riceverà una notifica se ha attivato quell'evento.",
+        "disallow_other": "Negare l'accesso a {{count}} utenti? I loro token vengono revocati e l'accesso IA disattivato. Riceveranno una notifica se hanno attivato quell'evento.",
+        "revoke_one": "Revocare tutti i token di {{count}} utente? I suoi agenti perdono subito l'accesso. Riceverà una notifica se ha attivato quell'evento.",
+        "revoke_other": "Revocare tutti i token di {{count}} utenti? I loro agenti perdono subito l'accesso. Riceveranno una notifica se hanno attivato quell'evento."
+      },
+      "empty": "Nessun utente corrisponde.",
+      "loadFailed": "Impossibile caricare gli utenti.",
+      "selected_one": "{{count}} selezionato",
+      "selected_other": "{{count}} selezionati"
+    },
+    "userSection": {
+      "allowedLabel": "Può usare MCP",
+      "changedBy": "Ultima modifica di {{admin}} il {{date}}",
+      "changedOn": "Ultima modifica il {{date}}",
+      "disallowTitle": "Negare l'accesso IA?",
+      "disallowBody": "I token di {{username}} vengono revocati e l'accesso IA viene disattivato. Le impostazioni di accesso restano. Riceverà una notifica se ha attivato quell'evento.",
+      "userSwitch": "Attivato dall'utente",
+      "on": "Sì",
+      "off": "No",
+      "tokens": "Token attivi",
+      "noTokens": "Nessuno",
+      "revoke": "Revoca",
+      "revokeNamed": "Revoca {{name}}",
+      "created": "Creato",
+      "expires": "Scade",
+      "lastUsed": "Ultimo utilizzo",
+      "neverUsed": "Mai",
+      "client": "Client",
+      "clientUnknown": "Non comunicato",
+      "revokeTitle": "Revocare il token?",
+      "revokeBody": "L'agente che usa «{{name}}» perde subito l'accesso. {{username}} riceve una notifica se ha attivato quell'evento.",
+      "revokeAllBody": "Tutti gli agenti che usano i token di {{username}} perdono subito l'accesso. Riceverà una notifica se ha attivato quell'evento.",
+      "loadFailed": "Impossibile caricare l'accesso IA di questo utente.",
+      "auditLink": "Visualizza l'attività degli agenti nel registro attività"
+    }
+  },
   "medicalSpecialty": {
     "description": "Descrizione",
     "name": "Nome"
@@ -663,6 +759,7 @@
     "items": {
       "analytics": "Analisi",
       "maintenance": "Manutenzione",
+      "mcp": "Accesso IA (MCP)",
       "trash": "Cestino"
     },
     "sections": {
@@ -704,7 +801,8 @@
     "fileDeleted": "File eliminato",
     "fileDeletedMessage": "{{filename}} eliminato definitivamente",
     "fileRestored": "File ripristinato",
-    "fileRestoredMessage": "{{filename}} ripristinato nella posizione originale",
+    "fileRestoredReattached": "{{filename}} è stato ripristinato e ricollegato al suo record",
+    "fileRestoredFileOnly": "{{filename}} è stato ripristinato ma non è collegato a nessun record",
     "fileType": "Tipo di file",
     "filterByDeletedDate": "Filtra per data di eliminazione",
     "filterByFileType": "Filtra per tipo di file",
@@ -726,11 +824,13 @@
     "purgeExpiredFiles": "Elimina file scaduti",
     "purgeFailed": "Svuotamento fallito",
     "purgeWarning": "Questo eliminerà permanentemente tutti i file scaduti dal cestino. Questa azione non può essere annullata.",
-    "restoreConfirm": "Sei sicuro di voler ripristinare <strong>{{filename}}</strong>",
+    "restoreConfirmReattach": "Ripristinare {{filename}} e ricollegarlo al record da cui è stato eliminato?",
+    "restoreConfirmFileOnly": "Ripristinare {{filename}}? Non verrà collegato a nessun record.",
     "restoreFailed": "Ripristino fallito",
     "restoreFile": "Ripristina file",
-    "restoreTo": "in",
+    "restoreDestination": "Ripristino in: {{path}}",
     "restoreToOriginal": "Ripristina nella posizione originale",
+    "recordDeleted": "Il record di questo file è stato eliminato, quindi non può essere ripristinato",
     "searchAriaLabel": "Cerca file nel cestino",
     "searchPlaceholder": "Cerca per nome file o percorso...",
     "showingFiltered": "Visualizzazione di {{shown}} su {{total}} {{files}}",
@@ -748,7 +848,6 @@
     "trashPurged": "Cestino svuotato"
   },
   "users": {
-    "actionsFor": "Azioni per {{username}}",
     "activate": "Attiva",
     "authFilter": {
       "all": "Tutti i metodi di autenticazione",
@@ -759,25 +858,34 @@
     "changeRole": "Modifica ruolo",
     "clear": "Cancella",
     "clearLockout": "Rimuovi blocco di accesso",
+    "dangerZone": "Zona pericolosa",
     "deactivate": "Disattiva",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Impossibile eliminare l'ultimo amministratore.",
       "cannotDeleteSelf": "Non puoi eliminare il tuo account.",
       "title": "Elimina utente",
       "typeUsername": "Digita \"{{username}}\" per confermare",
       "warning": "Questa azione non può essere annullata. Tutti i dati associati a questo utente verranno eliminati definitivamente."
     },
     "deleteUser": "Elimina utente",
-    "justNow": "Adesso",
+    "detailsDialog": {
+      "loadFailed": "Impossibile caricare questo utente. Potrebbe essere stato eliminato.",
+      "title": "Utente"
+    },
+    "lockout": {
+      "label": "Blocco di accesso",
+      "none": "Nessun blocco"
+    },
     "loginHistory": "Cronologia accessi",
     "loginHistoryModal": {
       "dateTime": "Data e ora",
       "device": "Dispositivo",
       "ipAddress": "Indirizzo IP",
+      "loadFailed": "Impossibile caricare la cronologia accessi.",
       "noHistory": "Nessuna cronologia accessi trovata",
-      "notAvailable": "N/D",
-      "title": "Cronologia accessi: {{username}}"
+      "notAvailable": "N/D"
     },
+    "manage": "Gestisci",
+    "manageUser": "Gestisci {{username}}",
     "never": "Mai",
     "noUsersFound": "Nessun utente trovato",
     "noUsersInSystem": "Nessun utente nel sistema.",
@@ -793,7 +901,6 @@
       "passwordsDoNotMatch": "Le password non corrispondono",
       "resetFailed": "Impossibile reimpostare la password. Riprova.",
       "resetSuccess": "Password reimpostata con successo per {{username}}!",
-      "resettingFor": "Reimposta la password per <strong>{{username}}</strong>",
       "ssoWarning": "Questo utente si autentica tramite SSO ({{provider}}). L'impostazione di una password locale consentirà l'autenticazione ibrida.",
       "title": "Reimposta password per {{username}}",
       "userInfo": "Utente: {{username}} (ID: {{userId}})"
@@ -802,43 +909,49 @@
     "resetTwoFactorModal": {
       "body": "Disattivare la verifica in due passaggi per {{username}}? L'app di autenticazione e i codici di backup smetteranno di funzionare e verrà disconnesso ovunque.",
       "hint": "La password non cambia. Potrà accedere con essa e riattivare la verifica in due passaggi nelle Impostazioni.",
-      "title": "Reimposta la verifica in due passaggi"
+      "title": "Reimposta la verifica in due passaggi",
+      "revokeMcp": "Revoca anche i suoi token di accesso IA (MCP)"
     },
     "roleFilter": {
       "all": "Tutti i ruoli"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Impossibile rimuovere l'ultimo ruolo di amministratore.",
-      "changingRole": "Modifica del ruolo per <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "Non puoi rimuovere il tuo ruolo di amministratore.",
       "grantAdmin": "Questo concederà tutti i privilegi di amministratore.",
       "revokeAdmin": "Questo revocherà i privilegi di amministratore.",
       "title": "Modifica ruolo utente"
     },
     "searchPlaceholder": "Cerca utenti...",
+    "securityLoadFailed": "Impossibile caricare lo stato della verifica in due passaggi e del blocco.",
+    "signInMethod": "Metodo di accesso",
     "statusFilter": {
       "all": "Tutti gli stati"
     },
     "tableHeaders": {
       "auth": "Autenticazione",
-      "lastLogin": "Ultimo accesso",
-      "twoFactor": "Due passaggi"
+      "lastLogin": "Ultimo accesso"
+    },
+    "tabs": {
+      "general": "Generale",
+      "security": "Sicurezza"
     },
     "toggleActiveModal": {
       "activateConfirm": "Attivare \"{{username}}\"? Potrà accedere nuovamente.",
       "activateTitle": "Attiva utente",
-      "cannotDeactivateLastAdmin": "Impossibile disattivare l'ultimo amministratore.",
       "cannotDeactivateSelf": "Non puoi disattivare il tuo account.",
       "deactivateConfirm": "Disattivare \"{{username}}\"? Non potrà accedere fino alla riattivazione.",
       "deactivateTitle": "Disattiva utente"
     },
     "twoFactor": {
       "codesLeft": "Codici di backup rimasti: {{count}}",
+      "label": "Autenticazione a due fattori",
       "locked": "Bloccato",
       "off": "Disattiva",
       "on": "Attiva"
     },
     "userCount": "{{count}} utenti",
     "userCount_one": "{{count}} utente",
-    "userCount_other": "{{count}} utenti"
+    "userCount_other": "{{count}} utenti",
+    "mcpTokensRevoked": "I suoi token di accesso IA (MCP) verranno revocati."
   }
 }

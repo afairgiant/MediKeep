@@ -1,8 +1,9 @@
 import re
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.exc import DatabaseError, IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -98,6 +99,43 @@ def verify_patient_ownership(
         current_user=current_user,
         permission=permission,
     )
+
+
+def verify_same_patient_references(
+    db: Session, model: Any, data: dict, patient_id: int
+) -> None:
+    """
+    Refuse a record or link that names a record of another patient.
+
+    Which fields name a record is read from the model's foreign keys, so a reference
+    added later is held to the same rule. A record that does not exist and one of
+    another patient get the same answer, so the answer does not say which ids exist.
+
+    Args:
+        db: Database session
+        model: SQLAlchemy model being written
+        data: Values being written, by column name
+        patient_id: Patient the written record belongs to
+
+    Raises:
+        NotFoundException: If a named record is not one of this patient's
+    """
+    for column in model.__table__.columns:
+        record_id = data.get(column.name)
+        if record_id is None:
+            continue
+        for foreign_key in column.foreign_keys:
+            target = foreign_key.column.table
+            if "patient_id" not in target.columns:
+                continue
+            owner_id = db.execute(
+                select(target.c.patient_id).where(foreign_key.column == record_id)
+            ).scalar_one_or_none()
+            if owner_id is None or owner_id != patient_id:
+                label = column.name.removesuffix("_id").replace("_", " ")
+                raise NotFoundException(
+                    message=f"{label.capitalize()} not found", request=None
+                )
 
 
 def handle_entity_operation_logging(
@@ -201,6 +239,11 @@ def handle_create_with_logging(
                     permission=permission,
                 )
 
+        if getattr(obj_in, "patient_id", None) is not None:
+            verify_same_patient_references(
+                db, crud_obj.model, obj_in.model_dump(), obj_in.patient_id
+            )
+
         entity_obj = crud_obj.create(db=db, obj_in=obj_in)
         entity_id = getattr(entity_obj, "id", None)
         patient_id = getattr(entity_obj, "patient_id", None)
@@ -265,7 +308,6 @@ def handle_update_with_logging(
     current_user_patient_id: int = None,
     current_user: Any = None,
     permission: str = "edit",
-    before_update: Optional[Callable[[Any], None]] = None,
 ) -> Any:
     """
     Handle entity update with standardized logging and ownership verification.
@@ -282,8 +324,6 @@ def handle_update_with_logging(
         current_user_patient_id: Current user's patient ID (for ownership verification)
         current_user: Current user object (for multi-patient access verification)
         permission: Required permission level (default: 'edit')
-        before_update: Called with the stored entity after the access check and
-            before saving; raise to reject the update
 
     Returns:
         Updated entity object
@@ -311,10 +351,12 @@ def handle_update_with_logging(
                 permission=permission,
             )
 
-        if before_update is not None:
-            before_update(entity_obj)
-
         patient_id = getattr(entity_obj, "patient_id", None)
+
+        if patient_id is not None:
+            verify_same_patient_references(
+                db, crud_obj.model, obj_in.model_dump(exclude_unset=True), patient_id
+            )
 
         updated_entity = crud_obj.update(db=db, db_obj=entity_obj, obj_in=obj_in)
 

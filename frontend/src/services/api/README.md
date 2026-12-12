@@ -120,6 +120,27 @@ The comprehensive API service that provides all medical record management functi
 - `updateProcedure(procedureId, procedureData, signal)` - Update procedure
 - `deleteProcedure(procedureId, signal)` - Delete procedure
 
+#### Imaging Studies
+
+Studies are created only by importing DICOM files, so there is no create method.
+
+- `getImagingStudies(signal)` - Get the active patient's imaging studies
+- `getPatientImagingStudies(patientId, signal)` - Get a patient's imaging studies
+- `getImagingStudy(studyId, signal)` - Get one imaging study
+- `getImagingStudySeries(studyId, signal)` - Get a study's series with their instances
+- `getImagingInstanceTags(studyId, instanceId, signal)` - Get one image's DICOM header tags as a tree, for the viewer's tag panel
+- `getImagingInstanceFileUrl(studyId, instanceId)` - URL of one image's raw DICOM bytes, for the viewer's image loader (authenticated by the session cookie)
+- `importImagingFile(file, patientId, { onProgress, signal })` - Upload a `.dcm` or `.zip` as the raw request body (XHR, so `onProgress(loadedBytes, totalBytes)` reports upload progress); retries once on the fallback URL when the first can't be reached; resolves to the queued import job
+- `importImagingAttachment(fileId, signal, runId)` - Import a stored `.dcm` or `.zip` attachment into its record's patient (linked to the record when it is a procedure, visit or condition); resolves to the queued import job. With the `runId` of a run that covers the file, it does not count against the import limit again
+- `getImagingAttachmentCandidates(patientId, signal)` - The patient's attachments that look like DICOM files or imaging archives, each with its record and whether a study was already imported from it
+- `startImagingAttachmentRun(fileIds, signal)` - Open a run over up to 50 attachments, counted once against the import limit; resolves to `{ run_id }`
+- `getImagingImportJob(jobId, signal)` - Get an import job's progress, then its summary or error
+- `moveImagingStudy(studyId, targetPatientId, signal)` - Move a study to another patient the user can edit
+- `updateImagingStudy(studyId, studyData, signal)` - Update the name, notes, report text, practitioner and tags
+- `getImagingStudyLinks(studyId, linkType, signal)`, `createImagingStudyLinksBulk(studyId, linkType, data, signal)`, `updateImagingStudyLink(studyId, linkType, relationshipId, data, signal)`, `deleteImagingStudyLink(studyId, linkType, relationshipId, signal)` - A study's procedure or condition links (`linkType` is `procedures` or `conditions`); its visit links use the record-side encounter link helpers with `imaging-studies`
+- `getRecordImagingStudyLinks(recordPath, recordId, signal)`, `createRecordImagingStudyLinksBulk(recordPath, recordId, data, signal)`, `updateRecordImagingStudyLink(recordPath, recordId, relationshipId, data, signal)`, `deleteRecordImagingStudyLink(recordPath, recordId, relationshipId, signal)` - The same links from a procedure or condition (`recordPath` is `procedures` or `conditions`)
+- `deleteImagingStudy(studyId, signal)` - Delete a study; its files move to trash
+
 #### Encounters
 
 - `getEncounters(signal)` - Get all encounters

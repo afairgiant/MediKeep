@@ -75,6 +75,13 @@
     },
     "exampleValue": "ad es., {{value}}"
   },
+  "fromBloodDonation": {
+    "label": "Donazione di sangue",
+    "open": "Apri la donazione di sangue da cui proviene questa registrazione",
+    "edit": "Modifica la donazione di sangue per cambiare questa registrazione",
+    "delete": "Viene rimossa quando la donazione di sangue è eliminata o i suoi valori sono cancellati",
+    "notice": "Questa registrazione proviene da una donazione di sangue. Per modificarla, modifica la donazione."
+  },
   "glucoseContext": {
     "after_meal": "Dopo il pasto",
     "before_meal": "Prima del pasto",

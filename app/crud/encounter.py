@@ -11,11 +11,13 @@ from app.models.models import (
     Condition,
     Encounter,
     EncounterCondition,
+    EncounterImagingStudy,
     EncounterInjury,
     EncounterLabResult,
     EncounterMedication,
     EncounterProcedure,
     EncounterSymptom,
+    ImagingStudy,
     Injury,
     LabResult,
     Medication,
@@ -223,6 +225,34 @@ class CRUDEncounterLink(CRUDBase[Base, EncounterLinkUpdate, EncounterLinkUpdate]
             .first()
         )
 
+    def _new_link(
+        self, encounter_id: int, entity_id: int, relevance_note: Optional[str]
+    ) -> Base:
+        return self.model(
+            encounter_id=encounter_id,
+            relevance_note=relevance_note,
+            **{self.entity_fk: entity_id},
+        )
+
+    def _create_pairs(
+        self, db: Session, pairs: List[tuple], relevance_note: Optional[str]
+    ) -> List[Base]:
+        """Create (encounter_id, entity_id) links in one commit, skipping pairs already linked."""
+        created = []
+        for owner_id, entity_id in pairs:
+            if self.get_by_encounter_and_entity(
+                db, encounter_id=owner_id, entity_id=entity_id
+            ):
+                continue
+            obj = self._new_link(owner_id, entity_id, relevance_note)
+            db.add(obj)
+            created.append(obj)
+        if created:
+            db.commit()
+            for obj in created:
+                db.refresh(obj)
+        return created
+
     def create_link(
         self,
         db: Session,
@@ -231,11 +261,7 @@ class CRUDEncounterLink(CRUDBase[Base, EncounterLinkUpdate, EncounterLinkUpdate]
         entity_id: int,
         relevance_note: Optional[str] = None,
     ) -> Base:
-        obj = self.model(
-            encounter_id=encounter_id,
-            relevance_note=relevance_note,
-            **{self.entity_fk: entity_id},
-        )
+        obj = self._new_link(encounter_id, entity_id, relevance_note)
         db.add(obj)
         db.commit()
         db.refresh(obj)
@@ -250,24 +276,24 @@ class CRUDEncounterLink(CRUDBase[Base, EncounterLinkUpdate, EncounterLinkUpdate]
         relevance_note: Optional[str] = None,
     ) -> List[Base]:
         """Create links, skipping pairs that are already linked."""
-        created = []
-        for entity_id in entity_ids:
-            if self.get_by_encounter_and_entity(
-                db, encounter_id=encounter_id, entity_id=entity_id
-            ):
-                continue
-            obj = self.model(
-                encounter_id=encounter_id,
-                relevance_note=relevance_note,
-                **{self.entity_fk: entity_id},
-            )
-            db.add(obj)
-            created.append(obj)
-        if created:
-            db.commit()
-            for obj in created:
-                db.refresh(obj)
-        return created
+        return self._create_pairs(
+            db, [(encounter_id, entity_id) for entity_id in entity_ids], relevance_note
+        )
+
+    def create_bulk_for_entity(
+        self,
+        db: Session,
+        *,
+        entity_id: int,
+        encounter_ids: List[int],
+        relevance_note: Optional[str] = None,
+    ) -> List[Base]:
+        """Link one record to several encounters in one commit, skipping pairs already linked."""
+        return self._create_pairs(
+            db,
+            [(owner_id, entity_id) for owner_id in encounter_ids],
+            relevance_note,
+        )
 
 
 # Create the encounter CRUD instances
@@ -280,4 +306,7 @@ encounter_medication = CRUDEncounterLink(
     EncounterMedication, Medication, "medication_id"
 )
 encounter_condition = CRUDEncounterLink(EncounterCondition, Condition, "condition_id")
+encounter_imaging_study = CRUDEncounterLink(
+    EncounterImagingStudy, ImagingStudy, "imaging_study_id"
+)
 encounter_treatment = CRUDEncounterLink(TreatmentEncounter, Treatment, "treatment_id")

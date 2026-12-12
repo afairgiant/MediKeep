@@ -32,7 +32,7 @@ const __dirname = path.dirname(__filename);
 const DEFAULT_SRC_DIR = path.join(__dirname, '..', 'src');
 const LOCALES_DIR = path.join(__dirname, '..', 'public', 'locales');
 const ALL_LOCALES = ['en', 'de', 'el', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'ru', 'sv', 'th', 'zh'];
-const ALL_NAMESPACES = ['admin', 'auth', 'common', 'documents', 'errors', 'invitations', 'labresults', 'medical', 'navigation', 'notifications', 'reportPdf', 'reports', 'settings', 'shared', 'vitals'];
+const ALL_NAMESPACES = ['admin', 'auth', 'common', 'documents', 'errors', 'imaging', 'invitations', 'labresults', 'medical', 'navigation', 'notifications', 'reportPdf', 'reports', 'settings', 'shared', 'vitals'];
 const DEFAULT_NS = 'common';
 const PLURAL_SUFFIXES = ['zero', 'one', 'two', 'few', 'many', 'other'];
 

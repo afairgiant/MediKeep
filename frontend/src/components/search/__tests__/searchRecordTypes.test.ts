@@ -48,6 +48,7 @@ const BACKEND_GROUP_TO_ITEM_TYPE: Record<string, string> = {
   symptoms: 'symptom',
   medical_equipment: 'medical_equipment',
   blood_donations: 'blood_donation',
+  imaging_studies: 'imaging_study',
   vitals: 'vital',
 };
 
@@ -452,6 +453,25 @@ describe('blood donation search results', () => {
       _source: 'tag',
     });
   });
+});
+
+describe('imaging study search results', () => {
+  it.each([
+    ['Before surgery', 'Before surgery'],
+    [null, 'CT CHEST'],
+  ])(
+    "titles a study named %s as %s, the files' description standing in",
+    (title, expected) => {
+      const row = textRow('imaging_studies', {
+        id: 6,
+        title,
+        study_description: 'CT CHEST',
+        modalities: ['CT'],
+      });
+
+      expect(row.title).toBe(expected);
+    }
+  );
 });
 
 describe('sortRecordTypesByLabel', () => {

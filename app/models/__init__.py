@@ -2,11 +2,14 @@ from .activity_log import ActivityLog
 from .associations import (
     ConditionMedication,
     EncounterCondition,
+    EncounterImagingStudy,
     EncounterInjury,
     EncounterLabResult,
     EncounterMedication,
     EncounterProcedure,
     EncounterSymptom,
+    ImagingStudyCondition,
+    ImagingStudyProcedure,
     InjuryCondition,
     InjuryMedication,
     InjuryProcedure,
@@ -52,6 +55,11 @@ from .import_provenance import ImportProvenance
 from .injuries import (
     Injury,
     InjuryType,
+)
+from .mcp import (
+    McpToken,
+    McpTokenPatient,
+    McpUserAccess,
 )
 from .mfa import (
     TrustedDevice,
@@ -112,6 +120,9 @@ __all__ = [
     "UserTotp",
     "UserBackupCode",
     "TrustedDevice",
+    "McpUserAccess",
+    "McpToken",
+    "McpTokenPatient",
     "SystemSetting",
     "Patient",
     "PatientPhoto",
@@ -177,4 +188,7 @@ __all__ = [
     "EncounterInjury",
     "EncounterMedication",
     "EncounterCondition",
+    "EncounterImagingStudy",
+    "ImagingStudyProcedure",
+    "ImagingStudyCondition",
 ]

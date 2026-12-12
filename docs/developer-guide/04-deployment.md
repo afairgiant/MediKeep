@@ -485,6 +485,7 @@ SSL_KEYFILE=/app/certs/medikeep.key
 | `UPLOAD_DIR`              | path    | `./uploads`  | Upload directory path                               |
 | `MAX_FILE_SIZE`           | integer | `10485760`   | Max file size in bytes (10MB)                       |
 | `IMAGING_MAX_UPLOAD_SIZE` | integer | `2147483648` | Max DICOM import upload (a `.dcm` or a CD-export ZIP) in bytes (2GB) |
+| `IMAGING_EXPORT_MAX_SIZE` | integer | `2147483648` | Max total size in bytes (2GB) of the DICOM files in one patient data export; larger exports are refused with 413. Export ZIPs are built under `UPLOAD_DIR/.imaging-staging`, so the uploads volume needs free space for the largest export (times concurrent exports) |
 
 **Example:**
 
@@ -836,6 +837,25 @@ Client IP resolution: forwarded headers honored from private ranges (default), 6
 PAPERLESS_REQUEST_TIMEOUT=60
 PAPERLESS_UPLOAD_TIMEOUT=600
 PAPERLESS_MAX_UPLOAD_SIZE=104857600  # 100MB
+```
+
+### MCP (AI Agent Access) - Preview
+
+MCP lets AI agents reach medical records through the Model Context Protocol at `/mcp`. It is a preview feature, off unless `FEATURE_MCP_ENABLED` is set. See [mcp-design.md](mcp-design.md).
+
+| Variable                  | Type    | Default                   | Description |
+| ------------------------- | ------- | ------------------------- | ----------- |
+| `FEATURE_MCP_ENABLED`     | boolean | `false`                   | Preview flag. Off: every MCP route answers 404, the MCP admin page is hidden, and each startup revokes every MCP token and turns the MCP instance switch off. Users' MCP settings are kept: after turning the flag back on, an admin turns the instance switch on again and users create new tokens. On: an admin can turn MCP on at **Admin → Tools → AI access (MCP)**. An unreadable value stops the app from starting. |
+| `MCP_ALLOWED_HOSTS`       | list    | `localhost,127.0.0.1,::1` | Comma-separated host names accepted on `/mcp` (protection against DNS rebinding); the port is ignored. Add the name clients use to reach MediKeep, e.g. `medikeep.example.com` or `192.168.1.10`. |
+| `MCP_ALLOW_INSECURE_HTTP` | boolean | `false`                   | Allow MCP over plain HTTP from clients other than the machine MediKeep runs on. Leave off unless the network is trusted: tokens and records would cross it unencrypted. |
+
+MCP requires HTTPS except for clients on the same machine. Behind a reverse proxy, the proxy must send `X-Forwarded-Proto` and be listed in `TRUSTED_PROXY_IPS` (the default trusts private ranges). Under Docker, a client on the Docker host itself still arrives from the bridge network, not loopback, so it needs HTTPS or `MCP_ALLOW_INSECURE_HTTP=true`.
+
+**Example:**
+
+```env
+FEATURE_MCP_ENABLED=true
+MCP_ALLOWED_HOSTS=medikeep.example.com,localhost
 ```
 
 ### Logging Configuration
@@ -1677,7 +1697,7 @@ docker exec medikeep-app restore restore 123 123_1430
 
 **Important**: The restore process automatically creates a safety backup before restoring, and stops if that backup cannot be opened. A files or full restore replaces the contents of the uploads directory, except the trash directory (`TRASH_DIR`), which backups do not include:
 
-- The restored files are written to a staging folder inside the uploads directory first, so the uploads volume needs free space for them during the restore. A full restore also needs free space in `/app/backups`, on top of the backups already there, for its safety backup ZIP and for the uncompressed `database.sql` it extracts while restoring the database. A corrupt or unreadable backup fails at this step, before the database or any existing file is changed.
+- The restored files are written to a staging folder inside the uploads directory first, so the uploads volume needs free space for them during the restore. A full restore also needs free space in `/app/backups`, on top of the backups already there, for its safety backup ZIP and for the database dump (`database.dump`, or `database.sql` in older backups) it extracts while restoring the database. A corrupt or unreadable backup fails at this step, before the database or any existing file is changed.
 - Existing files are only removed once every restored file is written. If moving them into place fails, the error names the `.restore-previous-*` folder inside the uploads directory that still holds them.
 - Later restores leave any earlier `.restore-*` folders in place. Backups include `.restore-previous-*` folders but never `.restore-staging-*` folders. Delete them yourself once you have recovered what you need.
 - Restoring a backup skips any `.restore-*` folders inside it. If you restore onto a replacement host and need files from a `.restore-previous-*` folder, extract them from the backup ZIP yourself (under `uploads/.restore-previous-*/`). Files in a `.restore-staging-*` folder are in no backup: copy any you need straight from the old uploads volume. Check either copy before deleting the folder or retiring the old volume.

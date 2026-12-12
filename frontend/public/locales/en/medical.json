@@ -126,10 +126,12 @@
       "notesPlaceholder": "Additional notes about this donation",
       "save": "Save Donation",
       "update": "Update Donation",
-      "saving": "Saving donation..."
+      "saving": "Saving donation...",
+      "vitalsNote": "Blood pressure and temperature are also recorded in Vital Signs."
     },
     "viewModal": {
-      "title": "Blood Donation Details"
+      "title": "Blood Donation Details",
+      "viewInVitals": "View in Vital Signs"
     },
     "eligibility": {
       "title": "Next Donation",
@@ -1712,11 +1714,6 @@
           "label": "Reason for Visit",
           "placeholder": "e.g., Annual Checkup, Follow-up, Symptoms Review"
         },
-        "relatedCondition": {
-          "description": "Link this visit to a specific condition if applicable",
-          "label": "Related Condition (Optional)",
-          "placeholder": "Select a condition this visit is related to"
-        },
         "treatmentPlan": {
           "description": "Treatment recommendations and prescribed interventions",
           "placeholder": "Recommended treatment or next steps..."
@@ -1757,9 +1754,6 @@
         "routineVisit": "Routine Visit",
         "specialistReferral": "Specialist Referral"
       }
-    },
-    "relatedCondition": {
-      "label": "Related Condition (Optional)"
     },
     "reminders": {
       "allDayNote": "No start time, so this is an all-day visit: reminders go out at {{time}}. Add a start time on the Visit Info tab to use reminders in hours or minutes.",

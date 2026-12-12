@@ -2,6 +2,8 @@ export const SETTINGS_TABS = [
   'general',
   'documents',
   'notifications',
+  // Only shown while the MCP preview feature is on
+  'mcp',
   'about',
 ] as const;
 

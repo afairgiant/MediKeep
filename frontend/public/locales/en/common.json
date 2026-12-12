@@ -103,7 +103,8 @@
   },
   "device": {
     "name": "{{browser}} on {{os}}",
-    "unknown": "Unknown browser"
+    "unknown": "Unknown browser",
+    "mcpClient": "MCP client"
   },
   "emergencyContacts": {
     "actions": {
@@ -954,7 +955,8 @@
       "injuries": "Injuries",
       "symptoms": "Symptoms",
       "conditions": "Conditions",
-      "equipment": "Medical Equipment"
+      "equipment": "Medical Equipment",
+      "imagingStudies": "Imaging Studies"
     },
     "records": {
       "visit": "this Visit",
@@ -964,12 +966,14 @@
       "condition": "this Condition",
       "treatment": "this Treatment",
       "injury": "this Injury",
-      "symptom": "this Symptom"
+      "symptom": "this Symptom",
+      "imagingStudy": "this Imaging Study"
     }
   },
   "recordRelationships": {
     "linkFailed": "The record was created, but some visit links could not be saved. You can add them by editing the record.",
-    "labResultLinkFailed": "The record was created, but some lab result links could not be saved. You can add them by editing the record."
+    "labResultLinkFailed": "The record was created, but some lab result links could not be saved. You can add them by editing the record.",
+    "imagingStudyLinkFailed": "The record was created, but some imaging study links could not be saved. You can add them by editing the record."
   },
   "search": {
     "activeFilterCount": "{{count}} active filters",

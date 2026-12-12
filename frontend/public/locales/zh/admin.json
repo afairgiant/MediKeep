@@ -63,6 +63,8 @@
       "uploaded": "已上传",
       "viewed": "已查看"
     },
+    "actorFilter": "操作者",
+    "actorMcp": "仅 AI 代理 (MCP)",
     "dateRange": "日期范围",
     "entityTypeFilter": "实体类型",
     "errorLoading": "加载审计日志时出错",
@@ -75,10 +77,16 @@
       "wrong_password": "密码错误"
     },
     "filterByAction": "按操作筛选",
+    "filterByActor": "按操作者筛选",
     "filterByDateRange": "按日期范围筛选",
     "filterByEntityType": "按实体类型筛选",
     "filterByUser": "按用户筛选",
     "loading": "正在加载审计日志...",
+    "lockoutEnded": {
+      "admin": "管理员解除了登录锁定：{{username}}",
+      "expired": "登录锁定已自动解除：{{username}}",
+      "restart": "服务器重启，登录锁定已解除：{{username}}"
+    },
     "noLogs": "未找到活动日志",
     "pageInfo": "第{{page}}页，共{{totalPages}}页",
     "searchAriaLabel": "搜索活动日志",
@@ -147,11 +155,11 @@
       "fullBackup": "完整系统备份",
       "fullBackupDesc": "完整备份（数据库+文件）",
       "invalidFileType": "无效文件类型",
-      "invalidFileTypeDesc": "请选择.sql或.zip备份文件。",
+      "invalidFileTypeDesc": "请选择.dump、.sql或.zip备份文件。",
       "moreOptions": "更多选项",
       "title": "备份操作",
       "uploadBackup": "上传备份",
-      "uploadBackupDesc": "上传外部备份文件（.sql或.zip）"
+      "uploadBackupDesc": "上传外部备份文件（.dump、.sql或.zip）"
     },
     "preview": {
       "affectedData": "受影响的数据",
@@ -456,6 +464,94 @@
     "subtitle": "实时系统状态和性能指标",
     "title": "系统健康监控"
   },
+  "mcp": {
+    "instance": {
+      "description": "关闭后，所有 MCP 请求都会被拒绝。令牌和用户设置会保留，重新开启后即可再次使用。",
+      "label": "允许在此实例上使用 AI 访问 (MCP)",
+      "turnedOff": "已为此实例关闭 MCP",
+      "turnedOn": "已为此实例开启 MCP"
+    },
+    "loadFailed": "无法加载 AI 访问 (MCP) 设置",
+    "preview": "预览",
+    "subtitle": "通过模型上下文协议 (MCP) 为 AI 代理提供医疗记录访问",
+    "title": "AI 访问 (MCP)",
+    "tokenLifetime": {
+      "label": "令牌最长有效期（天）",
+      "description": "1 到 {{limit}} 天。此设置也适用于现有令牌，因此调低上限可能会使部分令牌立即过期。已过期的令牌无法恢复。",
+      "save": "保存有效期",
+      "saved": "令牌最长有效期已保存。"
+    },
+    "users": {
+      "title": "用户",
+      "search": "按姓名、用户名或邮箱搜索",
+      "statusFilter": {
+        "label": "按状态筛选",
+        "all": "任何状态",
+        "allowed": "已允许",
+        "not_allowed": "未允许",
+        "with_tokens": "有有效令牌"
+      },
+      "badge": {
+        "notAllowed": "未允许",
+        "off": "已允许，未开启",
+        "on_one": "已开启，{{count}} 个令牌",
+        "on_other": "已开启，{{count}} 个令牌",
+        "offWithTokens_one": "已允许，未开启，{{count}} 个令牌",
+        "offWithTokens_other": "已允许，未开启，{{count}} 个令牌"
+      },
+      "selectPage": "选择本页全部",
+      "selectUser": "选择 {{username}}",
+      "allUsersMenu": "所有用户",
+      "actions": {
+        "allow": "允许",
+        "disallow": "禁止",
+        "revoke": "撤销令牌"
+      },
+      "allActions": {
+        "allow": "允许所有用户",
+        "disallow": "禁止所有用户",
+        "revoke": "撤销所有令牌"
+      },
+      "confirm": {
+        "allowAll": "现有的所有用户都将可以开启 AI 访问，包括搜索或筛选未显示的用户。之后添加的用户默认未允许。",
+        "disallowAll": "此操作适用于所有用户，包括搜索或筛选未显示的用户。他们的令牌将被撤销，AI 访问将关闭。已开启该事件通知的用户会收到通知。",
+        "revokeAll": "将撤销所有用户的所有令牌，包括搜索或筛选未显示的用户。他们的代理会立即失去访问权限。已开启该事件通知的用户会收到通知。",
+        "disallow_one": "禁止 {{count}} 个用户？其令牌将被撤销，AI 访问将关闭。已开启该事件通知的用户会收到通知。",
+        "disallow_other": "禁止 {{count}} 个用户？其令牌将被撤销，AI 访问将关闭。已开启该事件通知的用户会收到通知。",
+        "revoke_one": "撤销 {{count}} 个用户的所有令牌？其代理会立即失去访问权限。已开启该事件通知的用户会收到通知。",
+        "revoke_other": "撤销 {{count}} 个用户的所有令牌？其代理会立即失去访问权限。已开启该事件通知的用户会收到通知。"
+      },
+      "empty": "没有匹配的用户。",
+      "loadFailed": "无法加载用户。",
+      "selected_one": "已选择 {{count}} 个",
+      "selected_other": "已选择 {{count}} 个"
+    },
+    "userSection": {
+      "allowedLabel": "允许使用 MCP",
+      "changedBy": "最后由 {{admin}} 于 {{date}} 更改",
+      "changedOn": "最后更改于 {{date}}",
+      "disallowTitle": "禁止 AI 访问？",
+      "disallowBody": "{{username}} 的令牌将被撤销，AI 访问将关闭。访问设置会保留。如已开启该事件通知，将收到通知。",
+      "userSwitch": "用户是否已开启",
+      "on": "是",
+      "off": "否",
+      "tokens": "有效令牌",
+      "noTokens": "无",
+      "revoke": "撤销",
+      "revokeNamed": "撤销 {{name}}",
+      "created": "创建时间",
+      "expires": "到期时间",
+      "lastUsed": "上次使用",
+      "neverUsed": "从未",
+      "client": "客户端",
+      "clientUnknown": "未报告",
+      "revokeTitle": "撤销令牌？",
+      "revokeBody": "使用“{{name}}”的代理会立即失去访问权限。如已开启该事件通知，{{username}} 将收到通知。",
+      "revokeAllBody": "使用 {{username}} 令牌的所有代理会立即失去访问权限。如已开启该事件通知，将收到通知。",
+      "loadFailed": "无法加载该用户的 AI 访问信息。",
+      "auditLink": "在审计日志中查看代理活动"
+    }
+  },
   "medicalSpecialty": {
     "description": "说明",
     "name": "名称"
@@ -663,6 +759,7 @@
     "items": {
       "analytics": "数据分析",
       "maintenance": "维护",
+      "mcp": "AI 访问 (MCP)",
       "trash": "垃圾箱"
     },
     "sections": {
@@ -704,7 +801,8 @@
     "fileDeleted": "文件已删除",
     "fileDeletedMessage": "{{filename}}已永久删除",
     "fileRestored": "文件已恢复",
-    "fileRestoredMessage": "{{filename}}已恢复到原位置",
+    "fileRestoredReattached": "{{filename}}已恢复并重新附加到其记录",
+    "fileRestoredFileOnly": "{{filename}}已恢复，但未附加到任何记录",
     "fileType": "文件类型",
     "filterByDeletedDate": "按删除日期范围筛选",
     "filterByFileType": "按文件类型筛选",
@@ -726,11 +824,13 @@
     "purgeExpiredFiles": "清理过期文件",
     "purgeFailed": "清理失败",
     "purgeWarning": "这将从垃圾箱中永久删除所有过期文件。此操作无法撤销。",
-    "restoreConfirm": "您确定要恢复<strong>{{filename}}</strong>",
+    "restoreConfirmReattach": "恢复{{filename}}并重新附加到其被删除前所属的记录？",
+    "restoreConfirmFileOnly": "恢复{{filename}}？它不会附加到任何记录。",
     "restoreFailed": "恢复失败",
     "restoreFile": "恢复文件",
-    "restoreTo": "到",
+    "restoreDestination": "恢复到：{{path}}",
     "restoreToOriginal": "恢复到原位置",
+    "recordDeleted": "此文件所属的记录已被删除，因此无法恢复",
     "searchAriaLabel": "搜索垃圾箱文件",
     "searchPlaceholder": "按文件名或路径搜索...",
     "showingFiltered": "显示{{shown}}/{{total}}个{{files}}",
@@ -748,7 +848,6 @@
     "trashPurged": "垃圾箱已清理"
   },
   "users": {
-    "actionsFor": "{{username}}的操作",
     "activate": "激活",
     "authFilter": {
       "all": "所有验证方式",
@@ -759,25 +858,34 @@
     "changeRole": "更改角色",
     "clear": "清除",
     "clearLockout": "解除登录锁定",
+    "dangerZone": "危险操作",
     "deactivate": "停用",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "无法删除最后一个管理员。",
       "cannotDeleteSelf": "您无法删除自己的账户。",
       "title": "删除用户",
       "typeUsername": "输入\"{{username}}\"确认",
       "warning": "此操作无法撤销。与此用户关联的所有数据将被永久删除。"
     },
     "deleteUser": "删除用户",
-    "justNow": "刚刚",
+    "detailsDialog": {
+      "loadFailed": "无法加载该用户。该用户可能已被删除。",
+      "title": "用户"
+    },
+    "lockout": {
+      "label": "登录锁定",
+      "none": "未锁定"
+    },
     "loginHistory": "登录历史",
     "loginHistoryModal": {
       "dateTime": "日期时间",
       "device": "设备",
       "ipAddress": "IP地址",
+      "loadFailed": "无法加载登录历史。",
       "noHistory": "未找到登录历史",
-      "notAvailable": "不可用",
-      "title": "登录历史：{{username}}"
+      "notAvailable": "不可用"
     },
+    "manage": "管理",
+    "manageUser": "管理 {{username}}",
     "never": "从未",
     "noUsersFound": "未找到用户",
     "noUsersInSystem": "系统中无用户。",
@@ -793,7 +901,6 @@
       "passwordsDoNotMatch": "密码不匹配",
       "resetFailed": "重置密码失败。请重试。",
       "resetSuccess": "{{username}}的密码重置成功！",
-      "resettingFor": "重置<strong>{{username}}</strong>的密码",
       "ssoWarning": "此用户通过SSO（{{provider}}）验证。设置本地密码将允许混合身份验证。",
       "title": "重置{{username}}的密码",
       "userInfo": "用户：{{username}}（ID：{{userId}}）"
@@ -802,43 +909,49 @@
     "resetTwoFactorModal": {
       "body": "要为 {{username}} 关闭两步验证吗？其身份验证器和备用码将失效，并会在所有设备上退出登录。",
       "hint": "密码不会更改。该用户可以用密码登录，并在设置中重新开启两步验证。",
-      "title": "重置两步验证"
+      "title": "重置两步验证",
+      "revokeMcp": "同时撤销其 AI 访问 (MCP) 令牌"
     },
     "roleFilter": {
       "all": "所有角色"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "无法移除最后一个管理员角色。",
-      "changingRole": "更改<strong>{{username}}</strong>的角色",
+      "cannotRemoveOwnRole": "您无法移除自己的管理员角色。",
       "grantAdmin": "这将授予完整的管理员权限。",
       "revokeAdmin": "这将撤销管理员权限。",
       "title": "更改用户角色"
     },
     "searchPlaceholder": "搜索用户...",
+    "securityLoadFailed": "无法加载两步验证和锁定状态。",
+    "signInMethod": "登录方式",
     "statusFilter": {
       "all": "所有状态"
     },
     "tableHeaders": {
       "auth": "验证",
-      "lastLogin": "最后登录",
-      "twoFactor": "两步验证"
+      "lastLogin": "最后登录"
+    },
+    "tabs": {
+      "general": "常规",
+      "security": "安全"
     },
     "toggleActiveModal": {
       "activateConfirm": "激活\"{{username}}\"？他们将能够重新登录。",
       "activateTitle": "激活用户",
-      "cannotDeactivateLastAdmin": "无法停用最后一个管理员。",
       "cannotDeactivateSelf": "您无法停用自己的账户。",
       "deactivateConfirm": "停用\"{{username}}\"？他们将无法登录，直到重新激活。",
       "deactivateTitle": "停用用户"
     },
     "twoFactor": {
       "codesLeft": "剩余备用码：{{count}}",
+      "label": "双重身份验证",
       "locked": "已锁定",
       "off": "关闭",
       "on": "开启"
     },
     "userCount": "{{count}}个用户",
     "userCount_one": "{{count}}个用户",
-    "userCount_other": "{{count}}个用户"
+    "userCount_other": "{{count}}个用户",
+    "mcpTokensRevoked": "该用户的 AI 访问 (MCP) 令牌将被撤销。"
   }
 }

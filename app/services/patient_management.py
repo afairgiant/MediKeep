@@ -12,6 +12,11 @@ from app.core.logging.config import get_logger, log_security_event
 from app.core.logging.constants import LogFields
 from app.core.utils.activity_tracker import activity_tracking_disabled_var
 from app.crud.activity_log import activity_log
+from app.mcp.revocation import (
+    RevokeReason,
+    revoke_tokens_left_without,
+    take_patient_off_tokens,
+)
 from app.models.models import Patient, PatientShare, User
 from app.models.practice import Practitioner
 from app.services.attachment_cleanup import (
@@ -276,6 +281,10 @@ class PatientManagementService:
             activity_log.detach_patient_activity(self.db, patient_ids=[patient_id])
             # Found now, while the records still link the files to this patient
             patient_files = find_patient_attachments(self.db, [patient_id])
+            # The deletion takes the patient off every MCP token; one left with none is revoked
+            revoke_tokens_left_without(
+                self.db, patient_id, RevokeReason.PATIENT_DELETED
+            )
             self.db.delete(patient)
             self.db.commit()
             logger.info(f"Deleted patient {patient_id}")
@@ -561,6 +570,11 @@ class PatientManagementService:
                     original_owner.active_patient_id = (
                         other_patient.id if other_patient else None
                     )
+
+            # Off the original owner's MCP tokens: a token reaches only its owner's patients
+            take_patient_off_tokens(
+                self.db, patient_id, RevokeReason.PATIENT_TRANSFERRED
+            )
 
             # Create PatientShare giving original owner edit access
             # Handle the unique constraint: check for existing share first

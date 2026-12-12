@@ -33,6 +33,7 @@ import {
 } from '@tabler/icons-react';
 import { PageHeader } from '../components';
 import { exportService } from '../services/exportService';
+import { formatFileSize } from '../utils/helpers';
 
 // The backend's export scope value doesn't always match the shared:categories
 // locale key for that data type; list the exceptions here.
@@ -66,6 +67,7 @@ const ExportPage = () => {
     startDate: '',
     endDate: '',
     includeFiles: false,
+    includeImagingFiles: false,
     includePatientInfo: true,
   });
 
@@ -140,6 +142,7 @@ const ExportPage = () => {
         format: exportConfig.format,
         scope: exportConfig.scope,
         include_files: exportConfig.includeFiles.toString(),
+        include_imaging_files: exportConfig.includeImagingFiles.toString(),
         include_patient_info: exportConfig.includePatientInfo.toString(),
         unit_system: unitSystem,
       };
@@ -166,6 +169,8 @@ const ExportPage = () => {
         error.message?.includes('No active patient')
       ) {
         setError(t('export.errors.noActivePatient'));
+      } else if (error.status === 413) {
+        setError(t('export.errors.imagingTooLarge'));
       } else if (error.status === 422) {
         setError(t('export.errors.invalidSettings'));
       } else if (error.status === 404) {
@@ -206,6 +211,7 @@ const ExportPage = () => {
         start_date: exportConfig.startDate || undefined,
         end_date: exportConfig.endDate || undefined,
         include_patient_info: exportConfig.includePatientInfo,
+        include_imaging_files: exportConfig.includeImagingFiles,
         unit_system: unitSystem,
       };
 
@@ -222,6 +228,8 @@ const ExportPage = () => {
         error.message?.includes('No active patient')
       ) {
         setError(t('export.errors.noActivePatient'));
+      } else if (error.status === 413) {
+        setError(t('export.errors.imagingTooLarge'));
       } else if (error.status === 422) {
         setError(t('export.errors.bulkInvalidSettings'));
       } else if (error.status === 404) {
@@ -271,6 +279,11 @@ const ExportPage = () => {
   const handleClearScopeSelections = () => {
     setSelectedScopes([]);
   };
+
+  const imagingFiles = summary?.imaging_files;
+  const exportsImaging = bulkMode
+    ? selectedScopes.includes('imaging_studies')
+    : ['all', 'imaging_studies'].includes(exportConfig.scope);
 
   const getRecordCount = scopeValue => {
     if (!summary || !summary.counts) return 0;
@@ -525,6 +538,33 @@ const ExportPage = () => {
                   setExportConfig(prev => ({
                     ...prev,
                     includeFiles: e.target.checked,
+                  }))
+                }
+              />
+            )}
+
+            {exportsImaging && imagingFiles?.studies > 0 && (
+              <Checkbox
+                label={t('export.configuration.includeImagingFiles.label')}
+                description={
+                  imagingFiles.total_bytes > imagingFiles.max_bytes
+                    ? t('export.configuration.includeImagingFiles.overLimit', {
+                        size: formatFileSize(imagingFiles.total_bytes),
+                        limit: formatFileSize(imagingFiles.max_bytes),
+                      })
+                    : t(
+                        'export.configuration.includeImagingFiles.description',
+                        {
+                          count: imagingFiles.studies,
+                          size: formatFileSize(imagingFiles.total_bytes),
+                        }
+                      )
+                }
+                checked={exportConfig.includeImagingFiles}
+                onChange={e =>
+                  setExportConfig(prev => ({
+                    ...prev,
+                    includeImagingFiles: e.target.checked,
                   }))
                 }
               />

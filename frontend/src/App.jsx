@@ -1,4 +1,4 @@
-import React, { useEffect, Suspense } from 'react';
+import React, { useEffect, Suspense, lazy } from 'react';
 import {
   BrowserRouter as Router,
   Routes,
@@ -56,7 +56,7 @@ import ProtectedRoute, {
 // Pages
 import Login from './pages/auth/Login';
 import UserCreation from './pages/auth/UserCreation';
-import SSOCallback from './components/auth/SSOCallback';
+import SSOCallbackRoute from './components/auth/SSOCallbackRoute';
 import ForceChangePassword from './pages/auth/ForceChangePassword';
 import Dashboard from './pages/Dashboard';
 import ExportPage from './pages/ExportPage';
@@ -74,6 +74,7 @@ import Vitals from './pages/medical/Vitals';
 import Symptoms from './pages/medical/Symptoms';
 import Injuries from './pages/medical/Injuries';
 import BloodDonations from './pages/medical/BloodDonations';
+import ImagingStudies from './pages/medical/ImagingStudies';
 import MedicalEquipment from './pages/medical/MedicalEquipment';
 import Practitioners from './pages/medical/Practitioners';
 import Pharmacies from './pages/medical/Pharmacies';
@@ -90,6 +91,7 @@ import AdminUserCreate from './pages/admin/AdminUserCreate';
 import SystemHealth from './pages/admin/SystemHealth';
 import BackupManagement from './pages/admin/BackupManagement';
 import AdminSettingsPage from './pages/admin/settings/AdminSettingsPage';
+import McpAdmin from './pages/admin/McpAdmin';
 import AuditLog from './pages/admin/AuditLog';
 import TrashManagement from './pages/admin/TrashManagement';
 import DataModels from './pages/admin/DataModels';
@@ -120,6 +122,9 @@ import { useReleaseNotes } from './hooks/useReleaseNotes';
 import WhatsNewModal from './components/settings/WhatsNewModal';
 import './App.css';
 
+// Cornerstone and its decoders are several MB; only the viewer route loads them
+const ImagingViewer = lazy(() => import('./pages/medical/ImagingViewer'));
+
 // Entity to component mapping for dynamic route generation
 const ENTITY_COMPONENT_MAP = {
   [ENTITY_TYPES.MEDICATION]: Medication,
@@ -134,6 +139,7 @@ const ENTITY_COMPONENT_MAP = {
   [ENTITY_TYPES.VITALS]: Vitals,
   [ENTITY_TYPES.INJURY]: Injuries,
   [ENTITY_TYPES.BLOOD_DONATION]: BloodDonations,
+  [ENTITY_TYPES.IMAGING_STUDY]: ImagingStudies,
   [ENTITY_TYPES.PRACTITIONER]: Practitioners,
   [ENTITY_TYPES.PHARMACY]: Pharmacies,
   [ENTITY_TYPES.EMERGENCY_CONTACT]: EmergencyContacts,
@@ -154,6 +160,7 @@ const ENTITY_ROUTE_MAP = {
   [ENTITY_TYPES.VITALS]: '/vitals',
   [ENTITY_TYPES.INJURY]: '/injuries',
   [ENTITY_TYPES.BLOOD_DONATION]: '/blood-donations',
+  [ENTITY_TYPES.IMAGING_STUDY]: '/imaging-studies',
   [ENTITY_TYPES.PRACTITIONER]: '/practitioners',
   [ENTITY_TYPES.PHARMACY]: '/pharmacies',
   [ENTITY_TYPES.EMERGENCY_CONTACT]: '/emergency-contacts',
@@ -438,11 +445,7 @@ function App() {
                           />
                           <Route
                             path="/auth/sso/callback"
-                            element={
-                              <PublicRoute>
-                                <SSOCallback />
-                              </PublicRoute>
-                            }
+                            element={<SSOCallbackRoute />}
                           />
                           {/* Forced password change — requires authentication but not full access */}
                           <Route
@@ -481,6 +484,14 @@ function App() {
                           />
                           {/* Generated entity routes */}
                           {generateEntityRoutes()}
+                          <Route
+                            path="/imaging-studies/:studyId/viewer"
+                            element={
+                              <ProtectedRoute>
+                                <ImagingViewer />
+                              </ProtectedRoute>
+                            }
+                          />
                           {/* Symptom Diary Route */}
                           <Route
                             path="/symptoms"
@@ -669,6 +680,14 @@ function App() {
                             element={
                               <AdminRoute>
                                 <ToolsMaintenance />
+                              </AdminRoute>
+                            }
+                          />
+                          <Route
+                            path="/admin/mcp"
+                            element={
+                              <AdminRoute>
+                                <McpAdmin />
                               </AdminRoute>
                             }
                           />

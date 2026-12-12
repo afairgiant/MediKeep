@@ -382,6 +382,8 @@ class CRUDActivityLog(CRUDBase[ActivityLog, Dict[str, Any], Dict[str, Any]]):
         metadata: Optional[Dict[str, Any]] = None,
         ip_address: Optional[str] = None,
         user_agent: Optional[str] = None,
+        actor_type: Optional[str] = None,
+        mcp_token_id: Optional[int] = None,
         commit: bool = True,
     ) -> ActivityLog:
         """
@@ -398,6 +400,8 @@ class CRUDActivityLog(CRUDBase[ActivityLog, Dict[str, Any], Dict[str, Any]]):
             metadata: Optional additional metadata
             ip_address: Optional IP address
             user_agent: Optional user agent string
+            actor_type: None for a person, ActorType.MCP for an agent
+            mcp_token_id: The agent's token, with actor_type ActorType.MCP
             commit: False adds the entry to the caller's transaction (flushed, not committed)
 
         Returns:
@@ -425,6 +429,8 @@ class CRUDActivityLog(CRUDBase[ActivityLog, Dict[str, Any], Dict[str, Any]]):
             "event_metadata": metadata,
             "ip_address": ip_address,
             "user_agent": user_agent,
+            "actor_type": actor_type,
+            "mcp_token_id": mcp_token_id,
         }
 
         db_obj = self.model(**activity_data)

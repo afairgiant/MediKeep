@@ -19,6 +19,7 @@
     "family_history": "Familienanamnese",
     "healthcare_practitioners": "Medizinische Fachkräfte",
     "immunizations": "Impfungen",
+    "imaging_studies": "Bildgebung",
     "injuries": "Verletzungen",
     "insurance": "Versicherung",
     "lab_results": "Laborergebnisse",
@@ -167,9 +168,9 @@
     "countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem_one": "{{count}} Messwert existiert bereits in diesem Zeitraum. Aktivieren Sie das Kontrollkästchen oben, um diesen zu überspringen.",
     "countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem_other": "{{count}} Messwerte existieren bereits in diesem Zeitraum. Aktivieren Sie das Kontrollkästchen oben, um diese zu überspringen.",
     "country": "Land",
-    "countSqlStatements": "{{count}} SQL-Anweisungen",
-    "countSqlStatements_one": "{{count}} SQL-Anweisung",
-    "countSqlStatements_other": "{{count}} SQL-Anweisungen",
+    "countDatabaseObjects": "{{count}} Datenbankobjekte",
+    "countDatabaseObjects_one": "{{count}} Datenbankobjekt",
+    "countDatabaseObjects_other": "{{count}} Datenbankobjekte",
     "countTest": "{{count}} Test",
     "countTest_one": "{{count}} Test",
     "countTest_other": "{{count}} Tests",
@@ -373,5 +374,10 @@
     "unnamedField": "Ein Feld",
     "popupTitle": "Speichern nicht möglich",
     "ok": "OK"
+  },
+  "agent": {
+    "viaMcp": "über MCP: {{token}}",
+    "viaMcpClient": "über MCP: {{token}} ({{client}})",
+    "viaMcpUnknown": "über MCP"
   }
 }

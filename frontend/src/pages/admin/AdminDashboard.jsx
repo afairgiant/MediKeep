@@ -38,6 +38,8 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import AdminLayout from '../../components/admin/AdminLayout';
+import { lockoutEndText } from '../../components/admin/lockoutEndText';
+import AgentLabel from '../../components/shared/AgentLabel';
 import { useAdminData } from '../../hooks/useAdminData';
 import { adminApiService } from '../../services/api/adminApi';
 import { useDateFormat } from '../../hooks/useDateFormat';
@@ -712,6 +714,7 @@ HealthMetric.propTypes = {
 };
 
 const ActivityItem = ({ activity, iconData }) => {
+  const { t } = useTranslation('admin');
   const { IconComponent, color } = iconData;
   const { formatDateTime } = useDateFormat();
 
@@ -724,7 +727,7 @@ const ActivityItem = ({ activity, iconData }) => {
           </ThemeIcon>
           <div>
             <Text size="sm" fw={500} lineClamp={1}>
-              {activity.description}
+              {lockoutEndText(t, activity) ?? activity.description}
             </Text>
             <Group gap="xs">
               <Text size="xs" c="dimmed">
@@ -737,6 +740,7 @@ const ActivityItem = ({ activity, iconData }) => {
                 {activity.action || 'created'}
               </Badge>
             </Group>
+            <AgentLabel entry={activity} />
           </div>
         </Group>
       </Group>
@@ -750,6 +754,9 @@ ActivityItem.propTypes = {
     action: PropTypes.string,
     description: PropTypes.string.isRequired,
     timestamp: PropTypes.string.isRequired,
+    actor_type: PropTypes.string,
+    agent_token_name: PropTypes.string,
+    agent_client: PropTypes.string,
   }).isRequired,
   iconData: PropTypes.shape({
     IconComponent: PropTypes.elementType.isRequired,

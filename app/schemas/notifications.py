@@ -78,6 +78,9 @@ class EventType(str, Enum):
     BACKUP_CODE_USED = "backup_code_used"
     SESSIONS_REVOKED = "sessions_revoked"
     TWO_FACTOR_FAILURES = "two_factor_failures"
+    MCP_TOKEN_CREATED = "mcp_token_created"
+    MCP_ACCESS_REVOKED_BY_ADMIN = "mcp_access_revoked_by_admin"
+    MCP_ACCESS_RESET = "mcp_access_reset"
 
     # Medical events
     MEDICATION_REMINDER_DUE = "medication_reminder_due"

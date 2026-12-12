@@ -30,6 +30,7 @@ import ProcedureFormWrapper from '../../components/medical/procedures/ProcedureF
 import { useFormSubmissionWithUploads } from '../../hooks/useFormSubmissionWithUploads';
 import { linkPendingVisitsOrWarn } from '../../utils/recordVisitLinks';
 import { linkPendingLabResultsOrWarn } from '../../utils/recordLabResultLinks';
+import { linkPendingImagingStudiesOrWarn } from '../../utils/recordImagingStudyLinks';
 import { usePatientPermissions } from '../../hooks/usePatientPermissions';
 import {
   INITIAL_PROCEDURE_FORM_DATA,
@@ -42,6 +43,7 @@ const INITIAL_FORM_DATA = {
   ...INITIAL_PROCEDURE_FORM_DATA,
   pending_visit_links: [],
   pending_lab_result_links: [],
+  pending_imaging_study_links: [],
 };
 
 const Procedures = () => {
@@ -287,6 +289,11 @@ const Procedures = () => {
             'procedures',
             resultId,
             formData.pending_lab_result_links
+          ),
+          linkPendingImagingStudiesOrWarn(
+            'procedures',
+            resultId,
+            formData.pending_imaging_study_links
           ),
         ]);
       }

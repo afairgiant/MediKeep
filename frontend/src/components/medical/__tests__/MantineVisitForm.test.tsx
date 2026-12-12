@@ -83,7 +83,6 @@ const defaultProps = {
     practitioner_id: '',
     visit_type: '',
     priority: '',
-    condition_id: '',
     chief_complaint: '',
     duration_minutes: '',
     location: '',
@@ -100,7 +99,6 @@ const defaultProps = {
     { id: 1, name: 'Dr. Smith', specialty: 'General Practice' },
     { id: 2, name: 'Dr. Jones', specialty: 'Internal Medicine' },
   ],
-  conditionsOptions: [],
   editingVisit: null,
   isLoading: false,
   patientId: 1,
@@ -178,6 +176,7 @@ describe('MantineVisitForm — linked record tabs', () => {
     'shared:categories.conditions',
     'shared:categories.medications',
     'shared:categories.lab_results',
+    'shared:categories.imaging_studies',
   ];
 
   const linkMenuButton = () =>

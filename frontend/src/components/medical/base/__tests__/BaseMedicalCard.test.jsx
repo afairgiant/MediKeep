@@ -20,6 +20,22 @@ const renderCard = notes =>
     </MantineProvider>
   );
 
+describe('BaseMedicalCard actions', () => {
+  it('puts extra actions right after View', () => {
+    render(
+      <MantineProvider>
+        <BaseMedicalCard title="Record" actions={<button>Open</button>} />
+      </MantineProvider>
+    );
+
+    const names = screen
+      .getAllByRole('button')
+      .map(button => button.textContent);
+    expect(names[0]).toMatch(/view/i);
+    expect(names[1]).toBe('Open');
+  });
+});
+
 describe('BaseMedicalCard notes', () => {
   it('shows a short note formatted with no toggle', async () => {
     renderCard('## Plan');

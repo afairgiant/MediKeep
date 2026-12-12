@@ -63,6 +63,8 @@
       "uploaded": "Téléversé",
       "viewed": "Consulté"
     },
+    "actorFilter": "Auteur de l'action",
+    "actorMcp": "Agents IA uniquement (MCP)",
     "dateRange": "Plage temporelle",
     "entityTypeFilter": "Type d'entité",
     "errorLoading": "Erreur lors du chargement du journal d'audit",
@@ -75,10 +77,16 @@
       "wrong_password": "Mot de passe incorrect"
     },
     "filterByAction": "Filtrer par action",
+    "filterByActor": "Filtrer par auteur de l'action",
     "filterByDateRange": "Filtrer par plage temporelle",
     "filterByEntityType": "Filtrer par type d'entité",
     "filterByUser": "Filtrer par utilisateur",
     "loading": "Chargement du journal d'audit...",
+    "lockoutEnded": {
+      "admin": "Blocage de connexion levé par un administrateur : {{username}}",
+      "expired": "Blocage de connexion terminé automatiquement : {{username}}",
+      "restart": "Blocage de connexion terminé par un redémarrage du serveur : {{username}}"
+    },
     "noLogs": "Aucun journal d'activité trouvé",
     "pageInfo": "page {{page}} sur {{totalPages}}",
     "searchAriaLabel": "Rechercher dans le journal d'activité",
@@ -147,11 +155,11 @@
       "fullBackup": "Sauvegarde du système entier",
       "fullBackupDesc": "Sauvegarde complète (base de données + fichiers)",
       "invalidFileType": "Type de fichier invalide",
-      "invalidFileTypeDesc": "Veuillez sélectionner un fichier de sauvegarde au format .sql ou .zip.",
+      "invalidFileTypeDesc": "Veuillez sélectionner un fichier de sauvegarde au format .dump, .sql ou .zip.",
       "moreOptions": "Plus d'options",
       "title": "Opérations de sauvegarde",
       "uploadBackup": "Téléverser une sauvegarde",
-      "uploadBackupDesc": "Téléverser un fichier de sauvegarde externe (.sql ou .zip)"
+      "uploadBackupDesc": "Téléverser un fichier de sauvegarde externe (.dump, .sql ou .zip)"
     },
     "preview": {
       "affectedData": "Données affectées",
@@ -456,6 +464,94 @@
     "subtitle": "Statut en temps réel du système et indicateurs de performance",
     "title": "Supervision de la santé du système"
   },
+  "mcp": {
+    "instance": {
+      "description": "Lorsqu'il est désactivé, toute requête MCP est refusée. Les jetons et les paramètres des utilisateurs sont conservés et fonctionnent à nouveau lorsqu'il est réactivé.",
+      "label": "Autoriser l'accès IA (MCP) sur cette instance",
+      "turnedOff": "MCP désactivé pour cette instance",
+      "turnedOn": "MCP activé pour cette instance"
+    },
+    "loadFailed": "Impossible de charger les paramètres de l'accès IA (MCP)",
+    "preview": "Aperçu",
+    "subtitle": "Accès aux dossiers médicaux pour les agents d'IA, via le Model Context Protocol",
+    "title": "Accès IA (MCP)",
+    "tokenLifetime": {
+      "label": "Durée maximale des jetons (jours)",
+      "description": "De 1 à {{limit}} jours. S'applique aussi aux jetons existants : l'abaisser peut en faire expirer certains immédiatement. Un jeton expiré ne peut pas être rétabli.",
+      "save": "Enregistrer la durée",
+      "saved": "Durée maximale des jetons enregistrée."
+    },
+    "users": {
+      "title": "Utilisateurs",
+      "search": "Rechercher par nom, identifiant ou e-mail",
+      "statusFilter": {
+        "label": "Filtrer par statut",
+        "all": "Tous les statuts",
+        "allowed": "Autorisé",
+        "not_allowed": "Non autorisé",
+        "with_tokens": "Avec des jetons actifs"
+      },
+      "badge": {
+        "notAllowed": "Non autorisé",
+        "off": "Autorisé, désactivé",
+        "on_one": "Activé, {{count}} jeton",
+        "on_other": "Activé, {{count}} jetons",
+        "offWithTokens_one": "Autorisé, désactivé, {{count}} jeton",
+        "offWithTokens_other": "Autorisé, désactivé, {{count}} jetons"
+      },
+      "selectPage": "Tout sélectionner sur cette page",
+      "selectUser": "Sélectionner {{username}}",
+      "allUsersMenu": "Tous les utilisateurs",
+      "actions": {
+        "allow": "Autoriser",
+        "disallow": "Interdire",
+        "revoke": "Révoquer les jetons"
+      },
+      "allActions": {
+        "allow": "Autoriser tous les utilisateurs",
+        "disallow": "Interdire tous les utilisateurs",
+        "revoke": "Révoquer tous les jetons"
+      },
+      "confirm": {
+        "allowAll": "Tous les utilisateurs existant actuellement pourront activer l'accès IA, y compris ceux que la recherche ou le filtre n'affiche pas. Les utilisateurs ajoutés ensuite ne sont pas autorisés au départ.",
+        "disallowAll": "Cela concerne tous les utilisateurs, y compris ceux que la recherche ou le filtre n'affiche pas. Leurs jetons sont révoqués et l'accès IA est désactivé. Ils reçoivent une notification si cet événement est activé.",
+        "revokeAll": "Tous les jetons de tous les utilisateurs sont révoqués, y compris ceux que la recherche ou le filtre n'affiche pas. Leurs agents perdent immédiatement l'accès. Ils reçoivent une notification si cet événement est activé.",
+        "disallow_one": "Interdire {{count}} utilisateur ? Ses jetons sont révoqués et son accès IA est désactivé. Une notification lui est envoyée si cet événement est activé.",
+        "disallow_other": "Interdire {{count}} utilisateurs ? Leurs jetons sont révoqués et leur accès IA est désactivé. Ils reçoivent une notification si cet événement est activé.",
+        "revoke_one": "Révoquer tous les jetons de {{count}} utilisateur ? Ses agents perdent immédiatement l'accès. Une notification lui est envoyée si cet événement est activé.",
+        "revoke_other": "Révoquer tous les jetons de {{count}} utilisateurs ? Leurs agents perdent immédiatement l'accès. Ils reçoivent une notification si cet événement est activé."
+      },
+      "empty": "Aucun utilisateur correspondant.",
+      "loadFailed": "Impossible de charger les utilisateurs.",
+      "selected_one": "{{count}} sélectionné",
+      "selected_other": "{{count}} sélectionnés"
+    },
+    "userSection": {
+      "allowedLabel": "Autorisé à utiliser MCP",
+      "changedBy": "Dernière modification par {{admin}} le {{date}}",
+      "changedOn": "Dernière modification le {{date}}",
+      "disallowTitle": "Interdire l'accès IA ?",
+      "disallowBody": "Les jetons de {{username}} sont révoqués et l'accès IA est désactivé. Ses réglages d'accès sont conservés. Une notification lui est envoyée si cet événement est activé.",
+      "userSwitch": "Activé par l'utilisateur",
+      "on": "Oui",
+      "off": "Non",
+      "tokens": "Jetons actifs",
+      "noTokens": "Aucun",
+      "revoke": "Révoquer",
+      "revokeNamed": "Révoquer {{name}}",
+      "created": "Créé",
+      "expires": "Expire",
+      "lastUsed": "Dernière utilisation",
+      "neverUsed": "Jamais",
+      "client": "Client",
+      "clientUnknown": "Non communiqué",
+      "revokeTitle": "Révoquer le jeton ?",
+      "revokeBody": "L'agent qui utilise « {{name}} » perd immédiatement l'accès. {{username}} reçoit une notification si cet événement est activé.",
+      "revokeAllBody": "Tous les agents utilisant les jetons de {{username}} perdent immédiatement l'accès. Une notification lui est envoyée si cet événement est activé.",
+      "loadFailed": "Impossible de charger l'accès IA de cet utilisateur.",
+      "auditLink": "Voir l'activité des agents dans le journal d'audit"
+    }
+  },
   "medicalSpecialty": {
     "description": "Description",
     "name": "Nom"
@@ -663,6 +759,7 @@
     "items": {
       "analytics": "Analyse de données",
       "maintenance": "Maintenance",
+      "mcp": "Accès IA (MCP)",
       "trash": "Corbeille"
     },
     "sections": {
@@ -704,7 +801,8 @@
     "fileDeleted": "Fichier supprimé",
     "fileDeletedMessage": "{{filename}} supprimé définitivement",
     "fileRestored": "Fichier restauré",
-    "fileRestoredMessage": "{{filename}} restauré à son emplacement d'origine",
+    "fileRestoredReattached": "{{filename}} a été restauré et rattaché à son dossier",
+    "fileRestoredFileOnly": "{{filename}} a été restauré mais n'est rattaché à aucun dossier",
     "fileType": "Type de fichier",
     "filterByDeletedDate": "Filtrer par plage temporelle de suppression",
     "filterByFileType": "Filtrer par type de fichier",
@@ -726,11 +824,13 @@
     "purgeExpiredFiles": "Purger les fichiers expirés",
     "purgeFailed": "Echec de la purge",
     "purgeWarning": "Ceci supprimera définitivement tous les fichiers expirés de la corbeille. Cette action est définitive.",
-    "restoreConfirm": "Voulez-vous vraiment restaurer <strong>{{filename}}</strong> ?",
+    "restoreConfirmReattach": "Restaurer {{filename}} et le rattacher au dossier dont il a été supprimé ?",
+    "restoreConfirmFileOnly": "Restaurer {{filename}} ? Il ne sera rattaché à aucun dossier.",
     "restoreFailed": "Echec de la restauration",
     "restoreFile": "Restaurer le fichier",
-    "restoreTo": "vers",
+    "restoreDestination": "Restauré dans : {{path}}",
     "restoreToOriginal": "Restaurer à l'emplacement d'origine",
+    "recordDeleted": "Le dossier de ce fichier a été supprimé, il ne peut donc pas être restauré",
     "searchAriaLabel": "Rechercher dans les fichiers de la corbeille",
     "searchPlaceholder": "Rechercher par nom de fichier ou par arborescence...",
     "showingFiltered": "Affichage de {{shown}} sur {{total}} {{files}}",
@@ -748,7 +848,6 @@
     "trashPurged": "Corbeille purgée"
   },
   "users": {
-    "actionsFor": "Actions pour {{username}}",
     "activate": "Activer",
     "authFilter": {
       "all": "Toutes les méthodes d'authentification",
@@ -759,25 +858,34 @@
     "changeRole": "Changer le rôle",
     "clear": "Effacer",
     "clearLockout": "Lever le blocage de connexion",
+    "dangerZone": "Zone de danger",
     "deactivate": "Désactiver",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Impossible de supprimer le dernier administrateur.",
       "cannotDeleteSelf": "Vous ne pouvez pas supprimer votre propre compte.",
       "title": "Supprimer l'utilisateur",
       "typeUsername": "Saisissez \"{{username}}\" pour confirmer",
       "warning": "Cette action est définitive. Toutes les données associées à cet utilisateur seront définitivement supprimées."
     },
     "deleteUser": "Supprimer l'utilisateur",
-    "justNow": "A l'instant",
+    "detailsDialog": {
+      "loadFailed": "Impossible de charger cet utilisateur. Il a peut-être été supprimé.",
+      "title": "Utilisateur"
+    },
+    "lockout": {
+      "label": "Blocage de connexion",
+      "none": "Aucun blocage"
+    },
     "loginHistory": "Historique de connexion",
     "loginHistoryModal": {
       "dateTime": "Date & Heure",
       "device": "Appareil",
       "ipAddress": "Adresse IP",
+      "loadFailed": "Impossible de charger l'historique de connexion.",
       "noHistory": "Aucun historique de connexion trouvé",
-      "notAvailable": "N/A",
-      "title": "Historique de connexion : {{username}}"
+      "notAvailable": "N/A"
     },
+    "manage": "Gérer",
+    "manageUser": "Gérer {{username}}",
     "never": "Jamais",
     "noUsersFound": "Aucun utilisateur trouvé",
     "noUsersInSystem": "Aucun utilisateur dans ce système.",
@@ -793,7 +901,6 @@
       "passwordsDoNotMatch": "Les mots de passe ne correspondent pas",
       "resetFailed": "Echec de réinitialisation du mot de passe. Veuillez réessayer.",
       "resetSuccess": "Mot de passe réinitialisé avec succès pour {{username}} !",
-      "resettingFor": "Réinitialiser le mot de passe pour <strong>{{username}}</strong>",
       "ssoWarning": "Cet utilisateur s'authentifie via SSO ({{provider}}). Définir un mot de passe local permettra l'authentification hybride.",
       "title": "Réinitialiser le mot de passe pour {{username}}",
       "userInfo": "Utilisateur : {{username}} (ID : {{userId}})"
@@ -802,43 +909,49 @@
     "resetTwoFactorModal": {
       "body": "Désactiver la double authentification pour {{username}} ? Son application d'authentification et ses codes de secours ne fonctionneront plus, et l'utilisateur sera déconnecté partout.",
       "hint": "Son mot de passe ne change pas. L'utilisateur peut se connecter avec et réactiver la double authentification dans les Paramètres.",
-      "title": "Réinitialiser la double authentification"
+      "title": "Réinitialiser la double authentification",
+      "revokeMcp": "Révoquer aussi ses jetons d'accès IA (MCP)"
     },
     "roleFilter": {
       "all": "Tous les rôles"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Impossible de supprimer le dernier rôle administrateur.",
-      "changingRole": "Changement du rôle pour <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "Vous ne pouvez pas retirer votre propre rôle d'administrateur.",
       "grantAdmin": "Ceci accordera les pleins privilèges administrateur.",
       "revokeAdmin": "Ceci révoquera les privilèges administrateur.",
       "title": "Changer le rôle de l'utilisateur"
     },
     "searchPlaceholder": "Rechercher dans les utilisateurs...",
+    "securityLoadFailed": "Impossible de charger l'état de la double authentification et du blocage.",
+    "signInMethod": "Méthode de connexion",
     "statusFilter": {
       "all": "Tous les statuts"
     },
     "tableHeaders": {
       "auth": "Authentification",
-      "lastLogin": "Dernière connexion",
-      "twoFactor": "Double authentification"
+      "lastLogin": "Dernière connexion"
+    },
+    "tabs": {
+      "general": "Général",
+      "security": "Sécurité"
     },
     "toggleActiveModal": {
       "activateConfirm": "Activer \"{{username}}\" ? Cet utilisateur pourra à nouveau se connecter.",
       "activateTitle": "Activer l'utilisateur",
-      "cannotDeactivateLastAdmin": "Impossible de désactiver le dernier administrateur.",
       "cannotDeactivateSelf": "Vous ne pouvez pas désactiver votre propre compte.",
       "deactivateConfirm": "Désactiver \"{{username}}\" ? Cet utilisateur ne pourra plus se connecter jusqu'à ce qu'il soit réactivé.",
       "deactivateTitle": "Désactiver l'utilisateur"
     },
     "twoFactor": {
       "codesLeft": "Codes de secours restants : {{count}}",
+      "label": "Authentification à deux facteurs",
       "locked": "Bloqué",
       "off": "Désactivée",
       "on": "Activée"
     },
     "userCount": "{{count}} utilisateurs",
     "userCount_one": "{{count}} utilisateur",
-    "userCount_other": "{{count}} utilisateurs"
+    "userCount_other": "{{count}} utilisateurs",
+    "mcpTokensRevoked": "Ses jetons d'accès IA (MCP) seront révoqués."
   }
 }

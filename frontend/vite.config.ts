@@ -100,6 +100,11 @@ export default defineConfig({
 
     // Proxy configuration for API requests
     proxy: {
+      // MCP clients connect to the same address as the app
+      '/mcp': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+      },
       '/api': {
         target: 'http://localhost:8000',
         changeOrigin: true,
@@ -120,7 +125,8 @@ export default defineConfig({
   // Build configuration
   build: {
     outDir: 'build',
-    sourcemap: true,
+    // The Docker build turns maps off: they nearly double peak memory and are deleted anyway
+    sourcemap: process.env.GENERATE_SOURCEMAP !== 'false',
 
     // Chunk size warnings
     chunkSizeWarningLimit: 1000,
@@ -154,6 +160,11 @@ export default defineConfig({
     },
   },
 
+  // The DICOM image loader starts its decode worker as an ES module
+  worker: {
+    format: 'es',
+  },
+
   // Optimize dependencies (pre-bundle for faster dev server)
   optimizeDeps: {
     include: [
@@ -164,7 +175,20 @@ export default defineConfig({
       '@mantine/hooks',
       'i18next',
       'react-i18next',
+      // Pre-bundled together so dev has one Cornerstone metadata registry;
+      // two make every image fail with "no pixel data" (cornerstonejs issue #2983)
+      'dicom-parser',
+      '@cornerstonejs/core',
+      '@cornerstonejs/metadata',
+      '@cornerstonejs/tools',
+      '@cornerstonejs/codec-charls/decodewasmjs',
+      '@cornerstonejs/codec-libjpeg-turbo-8bit/decodewasmjs',
+      '@cornerstonejs/codec-libjxl/decodewasmjs',
+      '@cornerstonejs/codec-openjpeg/decodewasmjs',
+      '@cornerstonejs/codec-openjph/wasmjs',
     ],
+    // Pre-bundling breaks its worker and WASM URLs
+    exclude: ['@cornerstonejs/dicom-image-loader'],
   },
 
   // Resolve configuration

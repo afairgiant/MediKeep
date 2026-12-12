@@ -103,7 +103,8 @@
   },
   "device": {
     "name": "{{browser}} op {{os}}",
-    "unknown": "Onbekende browser"
+    "unknown": "Onbekende browser",
+    "mcpClient": "MCP-client"
   },
   "emergencyContacts": {
     "actions": {
@@ -954,7 +955,8 @@
       "injuries": "verwondingen",
       "symptoms": "symptomen",
       "conditions": "aandoeningen",
-      "equipment": "medische hulpmiddelen"
+      "equipment": "medische hulpmiddelen",
+      "imagingStudies": "beeldvormende onderzoeken"
     },
     "records": {
       "visit": "dit consult",
@@ -964,12 +966,14 @@
       "condition": "deze aandoening",
       "treatment": "deze behandeling",
       "injury": "deze verwonding",
-      "symptom": "dit symptoom"
+      "symptom": "dit symptoom",
+      "imagingStudy": "dit beeldvormend onderzoek"
     }
   },
   "recordRelationships": {
     "linkFailed": "Het record is aangemaakt, maar sommige koppelingen met consulten konden niet worden opgeslagen. U kunt ze toevoegen door het record te bewerken.",
-    "labResultLinkFailed": "Het record is aangemaakt, maar sommige koppelingen met laboratoriumresultaten konden niet worden opgeslagen. U kunt ze toevoegen door het record te bewerken."
+    "labResultLinkFailed": "Het record is aangemaakt, maar sommige koppelingen met laboratoriumresultaten konden niet worden opgeslagen. U kunt ze toevoegen door het record te bewerken.",
+    "imagingStudyLinkFailed": "Het record is aangemaakt, maar sommige koppelingen met beeldvormende onderzoeken konden niet worden opgeslagen. U kunt ze toevoegen door het record te bewerken."
   },
   "search": {
     "activeFilterCount": "{{count}} actieve filters",

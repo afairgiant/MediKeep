@@ -464,3 +464,20 @@ def validate_lab_result_link_purpose(value: Optional[str]) -> Optional[str]:
             f"Purpose must be one of: {', '.join(LAB_RESULT_LINK_PURPOSES)}"
         )
     return purpose
+
+
+def validate_link_note(value: Optional[str]) -> Optional[str]:
+    """Trimmed relevance note of a record link, or None when empty."""
+    if value and len(value.strip()) > 500:
+        raise ValueError("Relevance note must be less than 500 characters")
+    return value.strip() if value else None
+
+
+def validate_link_ids(value: List[int], label: str) -> List[int]:
+    """Positive record IDs for a bulk link, de-duplicated in order."""
+    if not value:
+        raise ValueError(f"At least one {label} ID is required")
+    for id_val in value:
+        if id_val <= 0:
+            raise ValueError(f"All {label} IDs must be positive integers")
+    return list(dict.fromkeys(value))

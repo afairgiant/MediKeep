@@ -123,6 +123,7 @@ vi.mock('../../../services/api', () => ({
     deleteProcedure: vi.fn(() => Promise.resolve({})),
     createRecordEncounterLinksBulk: vi.fn(() => Promise.resolve([])),
     createRecordLabResultLink: vi.fn(() => Promise.resolve({})),
+    createRecordImagingStudyLinksBulk: vi.fn(() => Promise.resolve([])),
   },
 }));
 vi.mock('../../../services/logger', () => ({
@@ -386,6 +387,16 @@ vi.mock('../../../components/medical/procedures/ProcedureFormWrapper', () => ({
           }
         >
           add-pending-lab-result
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            handleChange('pending_imaging_study_links', [
+              { entityId: 4, relevanceNote: 'pre-op', purpose: null },
+            ])
+          }
+        >
+          add-pending-imaging-study
         </button>
         <form data-testid="procedure-form" onSubmit={onSubmit}>
           <label>
@@ -880,6 +891,38 @@ describe('Procedures Page Integration Tests', () => {
       expect(
         apiService.createRecordLabResultLink.mock.invocationCallOrder[0]
       ).toBeLessThan(mockCompleteFormSubmission.mock.invocationCallOrder[0]);
+    });
+
+    it('links the imaging studies chosen in the Add form once the procedure is created', async () => {
+      apiService.createRecordImagingStudyLinksBulk.mockClear();
+      render(<Procedures />);
+      await userEvent.click(screen.getByText('procedures.addProcedure'));
+      const form = screen.getByTestId('form-modal');
+
+      fireEvent.change(
+        within(form).getByLabelText(/procedures\.form\.procedureName/i),
+        { target: { name: 'procedure_name', value: 'Blood Test' } }
+      );
+      fireEvent.change(
+        within(form).getByLabelText(/procedures\.form\.procedureDate/i),
+        { target: { name: 'procedure_date', value: '2024-02-15' } }
+      );
+      await userEvent.click(
+        within(form).getByText('add-pending-imaging-study')
+      );
+      await userEvent.click(within(form).getByText('buttons.submit'));
+
+      await vi.waitFor(() =>
+        expect(
+          apiService.createRecordImagingStudyLinksBulk
+        ).toHaveBeenCalledWith('procedures', 99, {
+          imaging_study_ids: [4],
+          relevance_note: 'pre-op',
+        })
+      );
+      expect(mockCreateItem.mock.calls[0][0]).not.toHaveProperty(
+        'pending_imaging_study_links'
+      );
     });
 
     it('does not link visits when editing an existing procedure', async () => {

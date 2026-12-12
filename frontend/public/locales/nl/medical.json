@@ -126,10 +126,12 @@
       "notesPlaceholder": "Extra notities over deze donatie",
       "save": "Donatie opslaan",
       "update": "Donatie bijwerken",
-      "saving": "Donatie wordt opgeslagen..."
+      "saving": "Donatie wordt opgeslagen...",
+      "vitalsNote": "Bloeddruk en temperatuur worden ook vastgelegd bij Vitale functies."
     },
     "viewModal": {
-      "title": "Details van de bloeddonatie"
+      "title": "Details van de bloeddonatie",
+      "viewInVitals": "Bekijk bij Vitale functies"
     },
     "eligibility": {
       "title": "Volgende donatie",
@@ -1712,11 +1714,6 @@
           "label": "Reden voor bezoek",
           "placeholder": "bv. Jaarlijkse controle, Vervolgafspraak, Symptoombespreking"
         },
-        "relatedCondition": {
-          "description": "Koppel dit bezoek aan een specifieke aandoening indien van toepassing",
-          "label": "Gerelateerde aandoening (optioneel)",
-          "placeholder": "Selecteer een aandoening die gerelateerd is aan dit bezoek"
-        },
         "treatmentPlan": {
           "description": "Behandelaanbevelingen en voorgeschreven interventies",
           "placeholder": "Aanbevolen behandeling of vervolgstappen..."
@@ -1757,9 +1754,6 @@
         "routineVisit": "Routinebezoek",
         "specialistReferral": "Verwijzing naar specialist"
       }
-    },
-    "relatedCondition": {
-      "label": "Gerelateerde aandoening (optioneel)"
     },
     "reminders": {
       "allDayNote": "Geen begintijd, dus dit is een bezoek van een hele dag: herinneringen worden om {{time}} verstuurd. Voeg een begintijd toe op het tabblad Bezoekinfo om herinneringen in uren of minuten te gebruiken.",

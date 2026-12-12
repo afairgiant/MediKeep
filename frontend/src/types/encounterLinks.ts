@@ -9,7 +9,8 @@ export type EncounterLinkTypeKey =
   | 'symptoms'
   | 'conditions'
   | 'medications'
-  | 'labResults';
+  | 'labResults'
+  | 'imagingStudies';
 
 /** Keys of shared:categories that name a linkable record type. */
 export type CategoryKey =
@@ -19,7 +20,8 @@ export type CategoryKey =
   | 'symptoms'
   | 'conditions'
   | 'medications'
-  | 'lab_results';
+  | 'lab_results'
+  | 'imaging_studies';
 
 /** One link, normalized from any per-type API response. */
 export interface LinkRow {
@@ -116,7 +118,8 @@ export type RecordLinkKey =
   | 'injuries'
   | 'symptoms'
   | 'conditions'
-  | 'medications';
+  | 'medications'
+  | 'imaging-studies';
 
 /** Records with a Visits card: the generic ones plus lab results (own routes, with purpose). */
 export type RecordTabType = RecordLinkKey | 'labResults';

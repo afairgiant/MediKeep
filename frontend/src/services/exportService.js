@@ -56,18 +56,10 @@ export const exportService = {
         responseType: 'blob',
       });
 
-      // Get filename from Content-Disposition header or generate one
-      const contentDisposition = response.headers['content-disposition'];
-      let filename = this._generateDefaultFilename(params);
-
-      if (contentDisposition) {
-        const filenameMatch = contentDisposition.match(
-          /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/
-        );
-        if (filenameMatch) {
-          filename = filenameMatch[1].replace(/"/g, '');
-        }
-      }
+      const filename = this._filenameFrom(
+        response,
+        this._generateDefaultFilename(params)
+      );
 
       // Validate response
       if (!response.data || response.data.size === 0) {
@@ -99,18 +91,10 @@ export const exportService = {
         responseType: 'blob',
       });
 
-      // Get filename from Content-Disposition header or use default
-      const contentDisposition = response.headers['content-disposition'];
-      let filename = `medical_records_bulk_${this._timestamp()}.zip`;
-
-      if (contentDisposition) {
-        const filenameMatch = contentDisposition.match(
-          /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/
-        );
-        if (filenameMatch) {
-          filename = filenameMatch[1].replace(/"/g, '');
-        }
-      }
+      const filename = this._filenameFrom(
+        response,
+        `medical_records_bulk_${this._timestamp()}.zip`
+      );
 
       // Validate response
       if (!response.data || response.data.size === 0) {
@@ -174,6 +158,18 @@ export const exportService = {
   },
 
   /**
+   * The server's filename from Content-Disposition, else `fallback`.
+   * Only the server knows whether files were added, and so whether it sent a ZIP.
+   */
+  _filenameFrom(response, fallback) {
+    const contentDisposition = response.headers?.get('content-disposition');
+    const match = contentDisposition?.match(
+      /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/
+    );
+    return match ? match[1].replace(/"/g, '') : fallback;
+  },
+
+  /**
    * Generate default filename for export
    */
   _generateDefaultFilename(params) {
@@ -183,8 +179,9 @@ export const exportService = {
     const format = params.format || 'json';
 
     // Check if this should be a ZIP file
-    const isZipFile =
-      params.include_files === true || params.include_files === 'true';
+    const isZipFile = [params.include_files, params.include_imaging_files].some(
+      value => value === true || value === 'true'
+    );
 
     if (isZipFile) {
       return `medical_records_${scope}_with_files_${timestamp}.zip`;

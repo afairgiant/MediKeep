@@ -19,6 +19,7 @@
     "family_history": "Historial familiar",
     "healthcare_practitioners": "Profesionales de salud",
     "immunizations": "Vacunaciones",
+    "imaging_studies": "Estudios de imagen",
     "injuries": "Lesiones",
     "insurance": "Seguro",
     "lab_results": "Resultados de laboratorio",
@@ -167,9 +168,9 @@
     "countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem_one": "{{count}} lectura ya existe en este rango de fechas. Marque la casilla de arriba para omitirla.",
     "countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem_other": "{{count}} lecturas ya existen en este rango de fechas. Marque la casilla de arriba para omitirlas.",
     "country": "País",
-    "countSqlStatements": "{{count}} sentencias SQL",
-    "countSqlStatements_one": "{{count}} sentencia SQL",
-    "countSqlStatements_other": "{{count}} sentencias SQL",
+    "countDatabaseObjects": "{{count}} objetos de base de datos",
+    "countDatabaseObjects_one": "{{count}} objeto de base de datos",
+    "countDatabaseObjects_other": "{{count}} objetos de base de datos",
     "countTest": "{{count}} prueba",
     "countTest_one": "{{count}} prueba",
     "countTest_other": "{{count}} pruebas",
@@ -373,5 +374,10 @@
     "unnamedField": "Un campo",
     "popupTitle": "No se puede guardar",
     "ok": "Aceptar"
+  },
+  "agent": {
+    "viaMcp": "mediante MCP: {{token}}",
+    "viaMcpClient": "mediante MCP: {{token}} ({{client}})",
+    "viaMcpUnknown": "mediante MCP"
   }
 }

@@ -4,6 +4,10 @@ import React from 'react';
 import { IconSearch } from '@tabler/icons-react';
 
 import { getDonationTypeLabel } from '../../constants/bloodDonationConstants';
+import {
+  getModalityLabels,
+  getStudyTitle,
+} from '../../constants/imagingConstants';
 import { notesToPlainText } from '../../utils/notesMarkdown';
 import {
   RECORD_TYPE_BY_ITEM_TYPE,
@@ -64,6 +68,10 @@ export function getTypeIcon(
 
 export function getTypeColor(typeKey: string): string {
   return RECORD_TYPE_BY_ITEM_TYPE[typeKey]?.color || 'gray';
+}
+
+function modalityCodes(item: Record<string, unknown>): string[] {
+  return Array.isArray(item.modalities) ? item.modalities.map(String) : [];
 }
 
 function formatVitalSigns(item: Record<string, unknown>): string {
@@ -131,6 +139,15 @@ export function getItemTitle(
         getDonationTypeLabel(item.donation_type as string, t) ||
         t('search.fallbacks.donation')
       );
+    case 'imaging_study':
+      return getStudyTitle(
+        {
+          title: (item.title as string) || null,
+          study_description: (item.study_description as string) || null,
+          modalities: modalityCodes(item),
+        },
+        t
+      );
     case 'vital':
       return formatVitalSigns(item) || t('shared:categories.vitals');
     default:
@@ -172,6 +189,10 @@ export function getItemSubtitle(
       return [item.equipment_type, item.status].filter(Boolean).join(' - ');
     case 'blood_donation':
       return (item.location as string) || '';
+    case 'imaging_study':
+      return [getModalityLabels(modalityCodes(item), t), item.body_part]
+        .filter(Boolean)
+        .join(' - ');
     default:
       return (item.status as string) || '';
   }
@@ -245,6 +266,11 @@ export function getItemDateWithLabel(
       return {
         label: t('search.dateLabels.donated'),
         value: item.donation_date as string | undefined,
+      };
+    case 'imaging_study':
+      return {
+        label: t('search.dateLabels.performed'),
+        value: item.study_date as string | undefined,
       };
     case 'vital':
       return {

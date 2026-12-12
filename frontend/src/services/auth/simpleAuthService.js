@@ -588,7 +588,10 @@ class SimpleAuthService {
     }
   }
 
-  // Initiate SSO login
+  /**
+   * Initiate SSO login
+   * @param {string|null} [returnUrl] - where to go after signing in
+   */
   async initiateSSOLogin(returnUrl = null) {
     try {
       logger.info('Initiating SSO login', {

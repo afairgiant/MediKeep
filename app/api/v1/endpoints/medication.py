@@ -273,7 +273,7 @@ def read_patient_medications(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     skip: int = 0,
     limit: int = Query(default=10000, le=10000),
     active_only: bool = Query(False),
@@ -331,6 +331,7 @@ async def send_test_reminder(
             "medication",
             db=db,
             current_user=current_user,
+            permission="edit",
         )
 
         owner_user_id = ensure_reminder_can_send(

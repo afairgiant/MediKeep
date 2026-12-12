@@ -64,7 +64,11 @@ class TestRunDataRetention:
 
         result = run_data_retention(db_session)
 
-        assert result == {"activity_logs": 0, "notification_history": 0}
+        assert result == {
+            "activity_logs": 0,
+            "notification_history": 0,
+            "mcp_tokens": 0,
+        }
         assert db_session.query(ActivityLog).count() == 1
         assert db_session.query(NotificationHistory).count() == 1
 
@@ -79,7 +83,11 @@ class TestRunDataRetention:
 
         result = run_data_retention(db_session)
 
-        assert result == {"activity_logs": 2, "notification_history": 2}
+        assert result == {
+            "activity_logs": 2,
+            "notification_history": 2,
+            "mcp_tokens": 0,
+        }
         assert db_session.query(NotificationHistory).count() == 2
 
     def test_sign_in_events_follow_the_same_setting(self, db_session):
@@ -98,7 +106,11 @@ class TestRunDataRetention:
 
         result = run_data_retention(db_session)
 
-        assert result == {"activity_logs": 0, "notification_history": 1}
+        assert result == {
+            "activity_logs": 0,
+            "notification_history": 1,
+            "mcp_tokens": 0,
+        }
 
     def test_records_that_activity_was_removed(self, db_session):
         settings.ACTIVITY_LOG_RETENTION_DAYS = 30

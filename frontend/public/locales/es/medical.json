@@ -126,10 +126,12 @@
       "notesPlaceholder": "Notas adicionales sobre esta donación",
       "save": "Guardar donación",
       "update": "Actualizar donación",
-      "saving": "Guardando donación..."
+      "saving": "Guardando donación...",
+      "vitalsNote": "La presión arterial y la temperatura también se registran en Signos vitales."
     },
     "viewModal": {
-      "title": "Detalles de la donación de sangre"
+      "title": "Detalles de la donación de sangre",
+      "viewInVitals": "Ver en Signos vitales"
     },
     "eligibility": {
       "title": "Próxima donación",
@@ -1712,11 +1714,6 @@
           "label": "Motivo de la Consulta",
           "placeholder": "p. ej., Chequeo Anual, Seguimiento, Revisión de Síntomas"
         },
-        "relatedCondition": {
-          "description": "Vincule esta consulta a una condición específica si corresponde",
-          "label": "Condición Relacionada (Opcional)",
-          "placeholder": "Seleccione una condición con la que esta consulta esté relacionada"
-        },
         "treatmentPlan": {
           "description": "Recomendaciones de tratamiento e intervenciones prescritas",
           "placeholder": "Tratamiento recomendado o próximos pasos..."
@@ -1757,9 +1754,6 @@
         "routineVisit": "Consulta de Rutina",
         "specialistReferral": "Derivación a Especialista"
       }
-    },
-    "relatedCondition": {
-      "label": "Condición Relacionada (Opcional)"
     },
     "reminders": {
       "allDayNote": "Sin hora de inicio, así que es una consulta de todo el día: los recordatorios se envían a las {{time}}. Añada una hora de inicio en la pestaña Información de la consulta para usar recordatorios en horas o minutos.",

@@ -350,6 +350,17 @@ class TestFullRestore:
         service._restore_database.assert_awaited_once()
 
     @pytest.mark.asyncio
+    async def test_zip_holding_only_a_database_leaves_files_alone(
+        self, service, uploads, tmp_path
+    ):
+        backup = _zip(tmp_path / "db_only.zip", {"database.sql": "-- dump"})
+
+        await service._restore_full_backup(backup)
+
+        _assert_untouched(uploads)
+        service._restore_database.assert_awaited_once()
+
+    @pytest.mark.asyncio
     async def test_manifest_listing_files_with_no_files_empties_uploads(
         self, service, uploads, tmp_path
     ):
@@ -394,9 +405,36 @@ class TestFullRestore:
     ):
         await service._restore_full_backup(_backup(tmp_path, "full", {}))
 
-        (dump,) = service._restore_database.await_args.args
+        dump, _ = service._restore_database.await_args.args
         assert dump.parent.parent == service.backup_dir
         assert not list(service.backup_dir.iterdir())
+
+
+class TestFullRestoreCancellation:
+    @pytest.mark.asyncio
+    async def test_cancel_during_database_restore_still_swaps_uploads(
+        self, service, uploads, tmp_path
+    ):
+        started, release = asyncio.Event(), asyncio.Event()
+
+        async def slow_database_restore(_dump, _restore_list):
+            started.set()
+            await release.wait()
+            return {"restored_size": 0}
+
+        service._restore_database = slow_database_restore
+        backup = _backup(tmp_path, "full", {"restored.pdf": "new"})
+
+        task = asyncio.create_task(service._restore_full_backup(backup))
+        await started.wait()
+        task.cancel()
+        await asyncio.sleep(0)
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        assert _contents(uploads)["restored.pdf"] == b"new"
+        assert not _working_dirs(uploads)
 
 
 class TestFullRestorePreview:
@@ -427,6 +465,24 @@ class TestFullRestorePreview:
 
         assert preview["affected_data"]["backup_components"] == ["Database"]
         assert not any("removes the current uploads" in w for w in preview["warnings"])
+
+    @pytest.mark.asyncio
+    async def test_uploads_the_restore_skips_are_not_previewed_as_files(
+        self, service, uploads, tmp_path
+    ):
+        backup = _zip(
+            tmp_path / "full.zip",
+            {
+                "database.dump": "PGDMP",
+                "uploads/.restore-staging-20260101_000000_000000/a.pdf": "x",
+            },
+        )
+
+        preview = await service._preview_full_restore(backup)
+
+        assert preview["affected_data"]["backup_components"] == ["Database"]
+        assert preview["affected_data"]["backup_files_count"] == 0
+        assert "This will restore BOTH database and files" not in preview["warnings"]
 
 
 class TestFilesRestore:
@@ -579,7 +635,7 @@ class TestExecuteRestore:
     def run_execute(self, service, tmp_path):
         backup = _backup(tmp_path, "full", {"restored.pdf": "new"})
         service.db.query.return_value.filter.return_value.first.return_value = (
-            SimpleNamespace(backup_type="full", file_path=str(backup))
+            SimpleNamespace(backup_type="full", status="created", file_path=str(backup))
         )
         token = f"restore_{self.BACKUP_ID}_{datetime.now().strftime('%Y%m%d')}"
 
@@ -747,7 +803,7 @@ class TestExecuteRestore:
     ):
         safety = _zip(tmp_path / "safety.zip", {"uploads/a.pdf": "x"})
 
-        with pytest.raises(Exception, match="no database.sql"):
+        with pytest.raises(Exception, match="no database dump"):
             await run_execute(safety)
 
         _assert_untouched(uploads)

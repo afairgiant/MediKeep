@@ -103,7 +103,8 @@
   },
   "device": {
     "name": "{{browser}} em {{os}}",
-    "unknown": "Navegador desconhecido"
+    "unknown": "Navegador desconhecido",
+    "mcpClient": "Cliente MCP"
   },
   "emergencyContacts": {
     "actions": {
@@ -954,7 +955,8 @@
       "injuries": "lesões",
       "symptoms": "sintomas",
       "conditions": "condições",
-      "equipment": "equipamentos médicos"
+      "equipment": "equipamentos médicos",
+      "imagingStudies": "exames de imagem"
     },
     "records": {
       "visit": "esta consulta",
@@ -964,12 +966,14 @@
       "condition": "esta condição",
       "treatment": "este tratamento",
       "injury": "esta lesão",
-      "symptom": "este sintoma"
+      "symptom": "este sintoma",
+      "imagingStudy": "este exame de imagem"
     }
   },
   "recordRelationships": {
     "linkFailed": "O registo foi criado, mas alguns vínculos com consultas não puderam ser guardados. Pode adicioná-los editando o registo.",
-    "labResultLinkFailed": "O registo foi criado, mas alguns vínculos com resultados de laboratório não puderam ser guardados. Pode adicioná-los editando o registo."
+    "labResultLinkFailed": "O registo foi criado, mas alguns vínculos com resultados de laboratório não puderam ser guardados. Pode adicioná-los editando o registo.",
+    "imagingStudyLinkFailed": "O registo foi criado, mas alguns vínculos com exames de imagem não puderam ser guardados. Pode adicioná-los editando o registo."
   },
   "search": {
     "activeFilterCount": "{{count}} filtro ativo",

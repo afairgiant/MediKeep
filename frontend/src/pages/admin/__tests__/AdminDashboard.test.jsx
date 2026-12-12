@@ -1,4 +1,4 @@
-import { vi, describe, test, expect, beforeEach } from 'vitest';
+import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { MantineProvider } from '@mantine/core';
@@ -292,6 +292,37 @@ describe('AdminDashboard', () => {
       renderComponent();
       const card = screen.getByText('Total Users').closest('[role="button"]');
       expect(card).toHaveAttribute('tabindex', '0');
+    });
+  });
+
+  describe('entries an agent made', () => {
+    const agentEntry = {
+      model_name: 'Patient',
+      action: 'viewed',
+      description: 'Listed the patients a token can reach',
+      timestamp: '2026-02-25T09:00:00Z',
+      actor_type: 'mcp',
+      agent_token_name: 'Laptop',
+      agent_client: 'Claude Desktop',
+    };
+
+    afterEach(() => {
+      mockActivities.length = 2;
+    });
+
+    test('say which token and client acted', () => {
+      mockActivities.push(agentEntry);
+      renderComponent();
+
+      expect(
+        screen.getByText('via MCP: Laptop (Claude Desktop)')
+      ).toBeInTheDocument();
+    });
+
+    test('are the only ones that do', () => {
+      renderComponent();
+
+      expect(screen.queryByText(/via MCP/)).not.toBeInTheDocument();
     });
   });
 

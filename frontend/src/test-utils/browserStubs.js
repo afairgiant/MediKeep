@@ -93,3 +93,48 @@ export const withThrowingSessionStorage = fn => {
     }
   }
 };
+
+/**
+ * Give jsdom a working Fullscreen API that the test controls.
+ *
+ * `requestFullscreen` enters on the element it is called on and `exitFullscreen`
+ * leaves, each firing `fullscreenchange` as a browser would.
+ *
+ * @returns the two spies, `change(element)` to enter or leave as the browser
+ *   would (e.g. Esc), and `restore()` to remove the stubs.
+ */
+export const stubFullscreen = () => {
+  let fullscreenElement = null;
+  const change = element => {
+    fullscreenElement = element;
+    document.dispatchEvent(new Event('fullscreenchange'));
+  };
+  const requestFullscreen = vi.fn(function () {
+    change(this);
+    return Promise.resolve();
+  });
+  const exitFullscreen = vi.fn(() => {
+    change(null);
+    return Promise.resolve();
+  });
+  Object.defineProperty(document, 'fullscreenEnabled', {
+    configurable: true,
+    get: () => true,
+  });
+  Object.defineProperty(document, 'fullscreenElement', {
+    configurable: true,
+    get: () => fullscreenElement,
+  });
+  Object.defineProperty(document, 'exitFullscreen', {
+    configurable: true,
+    value: exitFullscreen,
+  });
+  HTMLElement.prototype.requestFullscreen = requestFullscreen;
+  const restore = () => {
+    delete document.fullscreenEnabled;
+    delete document.fullscreenElement;
+    delete document.exitFullscreen;
+    delete HTMLElement.prototype.requestFullscreen;
+  };
+  return { requestFullscreen, exitFullscreen, change, restore };
+};

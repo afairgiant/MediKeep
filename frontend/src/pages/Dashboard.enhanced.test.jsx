@@ -188,6 +188,47 @@ describe('Enhanced Dashboard with Clickable Activity', () => {
     });
   });
 
+  describe('entries an agent made', () => {
+    const agentEntry = {
+      id: 9,
+      model_name: 'patient',
+      action: 'viewed',
+      description: 'Viewed patient',
+      timestamp: '2024-01-16T08:00:00Z',
+      actor_type: 'mcp',
+    };
+
+    test("name the user's own token and client", async () => {
+      apiService.getRecentActivity.mockResolvedValue([
+        { ...agentEntry, agent_token_name: 'Laptop', agent_client: 'Cursor' },
+      ]);
+      renderWithProviders(<Dashboard />);
+
+      await waitFor(() => {
+        expect(
+          screen.getByText('via MCP: Laptop (Cursor)')
+        ).toBeInTheDocument();
+      });
+    });
+
+    test("say only that an agent acted when it was someone else's", async () => {
+      apiService.getRecentActivity.mockResolvedValue([agentEntry]);
+      renderWithProviders(<Dashboard />);
+
+      await waitFor(() => {
+        expect(screen.getByText('via MCP')).toBeInTheDocument();
+      });
+    });
+
+    test("add nothing to a person's entries", async () => {
+      renderWithProviders(<Dashboard />);
+
+      await screen.findByText('Added new medication: Aspirin 81mg');
+
+      expect(screen.queryByText(/via MCP/)).not.toBeInTheDocument();
+    });
+  });
+
   describe('Activity Item Enhancements', () => {
     test('renders activity items with enhanced UI', async () => {
       renderWithProviders(<Dashboard />);

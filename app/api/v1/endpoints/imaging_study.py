@@ -4,17 +4,23 @@ import shutil
 import threading
 import time
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import aiofiles
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.api.activity_logging import log_update
+from app.api.v1.endpoints.entity_file import get_entity_by_type_and_id
+from app.api.v1.endpoints.encounter_links import register_record_encounter_routes
+from app.api.v1.endpoints.imaging_study_links import (
+    register_imaging_study_link_routes,
+)
 from app.api.v1.endpoints.utils import (
     handle_delete_with_logging,
     handle_not_found,
@@ -29,40 +35,52 @@ from app.core.http.error_handling import (
     handle_database_errors,
 )
 from app.core.logging.config import get_logger
+from app.core.logging.constants import LogFields
 from app.core.logging.helpers import log_data_access, log_endpoint_access
 from app.core.utils.rate_limit import SlidingWindowRateLimiter
 from app.core.utils.stored_files import resolve_stored_file
-from app.crud.encounter import encounter
-from app.crud.imaging_study import imaging_study
-from app.crud.procedure import procedure
+from app.crud.encounter import encounter_imaging_study
+from app.crud.imaging_study import (
+    imaging_study,
+    imaging_study_condition,
+    imaging_study_procedure,
+)
 from app.models.activity_log import EntityType
 from app.models.imaging import ImagingStudy
-from app.models.models import User
+from app.models.models import EntityFile, User
 from app.schemas.imaging_study import (
+    ImagingAttachmentCandidate,
+    ImagingAttachmentRunCreate,
+    ImagingAttachmentRunResponse,
     ImagingImportJobResponse,
     ImagingImportSummary,
+    ImagingInstanceTagsResponse,
     ImagingSeriesResponse,
     ImagingStudyMove,
     ImagingStudyResponse,
     ImagingStudyUpdate,
 )
 from app.services.attachment_cleanup import cleanup_attachments, find_record_attachments
-from app.services.imaging_import_jobs import ImportJob, import_jobs
+from app.services.generic_entity_file_service import GenericEntityFileService
+from app.services.imaging_attachment_scan import find_attachment_candidates
+from app.services.imaging_import_jobs import ImportJob, StudyLinker, import_jobs
+from app.services.imaging_import_runs import import_runs
 from app.services.imaging_import_service import (
     IMAGING_WRITE_LOCK,
+    IMPORT_FILE_EXTENSIONS,
     ImagingImportError,
     StudyConflictError,
     move_study,
     validate_upload,
 )
 from app.services.imaging_storage import create_import_staging_dir
+from app.services.imaging_tags import read_dicom_tags
 
 router = APIRouter()
 
 logger = get_logger(__name__, "app")
 
 DICOM_MEDIA_TYPE = "application/dicom"
-IMPORT_FILE_EXTENSIONS = {".zip", ".dcm", ".dicom"}
 # Network chunks are small; batching them keeps thread hops per upload low
 _UPLOAD_WRITE_SIZE = 4 * 1024 * 1024
 _import_limiter = SlidingWindowRateLimiter(max_requests=10, window_seconds=3600)
@@ -70,17 +88,17 @@ _import_limiter = SlidingWindowRateLimiter(max_requests=10, window_seconds=3600)
 # The viewer fetches every image of a study, so image reads are logged once per window
 FILE_ACCESS_LOG_WINDOW_SECONDS = 15 * 60
 _FILE_ACCESS_LOG_MAX_ENTRIES = 10_000
-_file_access_logged_at: Dict[Tuple[int, int], float] = {}
+_file_access_logged_at: Dict[Tuple[int, int, str], float] = {}
 _file_access_log_lock = threading.Lock()
 
 
-def _should_log_file_access(user_id: int, study_id: int) -> bool:
-    """True for the first image read of a study by a user within the window.
+def _should_log_file_access(user_id: int, study_id: int, model: str) -> bool:
+    """True for the first read of a study's images, as model, by a user within the window.
 
     Per process: with several workers each logs its own first read.
     """
     now = time.monotonic()
-    key = (user_id, study_id)
+    key = (user_id, study_id, model)
     # Sync endpoints run on threadpool threads; pruning must not race inserts
     with _file_access_log_lock:
         last = _file_access_logged_at.get(key)
@@ -115,35 +133,6 @@ def _get_accessible_study(
         permission=permission,
     )
     return study
-
-
-def _lock_study_row(db: Session, study_id: int) -> None:
-    """Lock the study's row until the transaction ends and reload it if loaded.
-
-    A move and an edit of one study then run one after the other.
-    """
-    db.query(ImagingStudy).filter(
-        ImagingStudy.id == study_id
-    ).with_for_update().populate_existing().first()
-
-
-def _verify_links_belong_to_patient(
-    db: Session, patient_id: int, update: ImagingStudyUpdate, request: Request
-) -> None:
-    """Procedure and encounter links must point at the study's own patient."""
-    for crud_obj, field, label in (
-        (procedure, "procedure_id", "procedure"),
-        (encounter, "encounter_id", "encounter"),
-    ):
-        linked_id = getattr(update, field)
-        if linked_id is None:
-            continue
-        linked = crud_obj.get(db, id=linked_id)
-        if linked is None or linked.patient_id != patient_id:
-            raise BusinessLogicException(
-                message=f"Cannot link a {label} that doesn't belong to the same patient",
-                request=request,
-            )
 
 
 def _job_response(job: ImportJob) -> ImagingImportJobResponse:
@@ -234,15 +223,35 @@ async def import_imaging_files(
 
     Returns the queued job; poll GET /import/{job_id} for progress and the summary.
     """
-    if not _import_limiter.is_allowed(current_user.id):
-        raise _import_limiter.too_many_requests(
-            current_user.id, "Too many imaging imports.", "imaging_import_rate_limited"
-        )
-    # Only queued imports count toward the limit, so a rejected upload can be retried
-    try:
+    with _import_permit(current_user.id):
         return await _queue_import(request, filename, patient_id, db, current_user)
+
+
+@contextmanager
+def _import_permit(
+    user_id: int, run_id: Optional[str] = None, file_id: Optional[int] = None
+) -> Iterator[None]:
+    """Counts one import against the user's run when it covers file_id, else their limit.
+
+    Raises the 429 once the limit is reached. The count is given back if the body
+    raises, so only queued imports count and a rejected one can be retried.
+    """
+    if (
+        run_id is not None
+        and file_id is not None
+        and import_runs.claim(run_id, user_id, file_id)
+    ):
+        give_back = partial(import_runs.release, run_id, user_id, file_id)
+    elif _import_limiter.is_allowed(user_id):
+        give_back = partial(_import_limiter.release, user_id)
+    else:
+        raise _import_limiter.too_many_requests(
+            user_id, "Too many imaging imports.", "imaging_import_rate_limited"
+        )
+    try:
+        yield
     except BaseException:
-        _import_limiter.release(current_user.id)
+        give_back()
         raise
 
 
@@ -306,6 +315,226 @@ async def _queue_import(
     return _job_response(job)
 
 
+def _attachment_links(file_record: EntityFile, patient_id: int) -> List[StudyLinker]:
+    """Marks imported studies as coming from the attachment, then links them to its record.
+
+    Studies already marked from another attachment keep their mark. Each step fails on
+    its own: the mark once the attachment is gone, the link once the record no longer
+    belongs to patient_id.
+    """
+    link_record = _record_linker(
+        file_record.entity_type, file_record.entity_id, patient_id
+    )
+    links = [_source_marker(file_record.id)]
+    return links if link_record is None else [*links, link_record]
+
+
+def _source_marker(file_id: int) -> StudyLinker:
+    def mark_source(db: Session, study_ids: List[int]) -> None:
+        db.query(ImagingStudy).filter(
+            ImagingStudy.id.in_(study_ids), ImagingStudy.source_file_id.is_(None)
+        ).update({ImagingStudy.source_file_id: file_id}, synchronize_session=False)
+        db.commit()
+
+    return mark_source
+
+
+def _record_linker(
+    entity_type: str, record_id: int, patient_id: int
+) -> Optional[StudyLinker]:
+    """Links imported studies to a record; None for record types without links."""
+    if entity_type not in ("procedure", "condition", "visit", "encounter"):
+        return None
+
+    def link_record(db: Session, study_ids: List[int]) -> None:
+        record = get_entity_by_type_and_id(db, entity_type, record_id)
+        if getattr(record, "patient_id", None) != patient_id:
+            raise LookupError("The record no longer belongs to the import's patient")
+        if entity_type == "procedure":
+            imaging_study_procedure.create_bulk_for_entity(
+                db, entity_id=record_id, imaging_study_ids=study_ids
+            )
+        elif entity_type == "condition":
+            imaging_study_condition.create_bulk_for_entity(
+                db, entity_id=record_id, imaging_study_ids=study_ids
+            )
+        else:
+            encounter_imaging_study.create_bulk(
+                db, encounter_id=record_id, entity_ids=study_ids
+            )
+
+    return link_record
+
+
+@router.post(
+    "/from-attachment/{file_id}",
+    response_model=ImagingImportJobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def import_imaging_attachment(
+    *,
+    file_id: int,
+    request: Request,
+    run_id: Optional[str] = Query(None, min_length=1, max_length=64),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """Start importing a stored .dcm or ZIP attachment into its record's patient.
+
+    The attachment is copied and left in place; on procedures, visits and conditions the
+    new studies are linked to the record. Poll GET /import/{job_id} as for uploads.
+    An attachment of the user's run (POST /attachment-runs) does not count against the
+    import limit again; otherwise, an unknown or used run_id is ignored.
+    """
+    with _import_permit(current_user.id, run_id, file_id):
+        return await _queue_attachment_import(request, file_id, db, current_user)
+
+
+@router.post(
+    "/attachment-runs",
+    response_model=ImagingAttachmentRunResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def start_imaging_attachment_run(
+    *,
+    run_in: ImagingAttachmentRunCreate,
+    request: Request,
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """Open a run that imports these attachments, counted once against the import limit.
+
+    Pass its run_id to POST /from-attachment/{file_id} for each; each file can be
+    imported once under the run, which expires after a few hours.
+    """
+    with _import_permit(current_user.id):
+        run_id = import_runs.start(current_user.id, run_in.file_ids)
+    log_endpoint_access(
+        logger,
+        request,
+        current_user.id,
+        "imaging_attachment_run_started",
+        message="Imaging import run over attachments started",
+        files=len(run_in.file_ids),
+    )
+    return ImagingAttachmentRunResponse(run_id=run_id)
+
+
+@router.get("/attachment-candidates", response_model=List[ImagingAttachmentCandidate])
+def read_imaging_attachment_candidates(
+    *,
+    request: Request,
+    patient_id: Optional[int] = Query(None, gt=0),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """The patient's attachments that look like DICOM files or imaging archives.
+
+    Needs edit access, as importing them does; defaults to the user's active patient.
+    """
+    target_patient_id = _resolve_import_patient(db, current_user, patient_id)
+    with handle_database_errors(request=request):
+        candidates = find_attachment_candidates(db, target_patient_id)
+    log_data_access(
+        logger,
+        request,
+        current_user.id,
+        "read",
+        "ImagingAttachmentCandidate",
+        patient_id=target_patient_id,
+        count=len(candidates),
+    )
+    return candidates
+
+
+def _editable_attachment(
+    db: Session, current_user: User, file_id: int, request: Request
+) -> Tuple[EntityFile, int]:
+    """The attachment and its record's patient, which the user must be able to edit."""
+    file_record = db.get(EntityFile, file_id)
+    handle_not_found(file_record, "File", request)
+    record = get_entity_by_type_and_id(
+        db, file_record.entity_type, file_record.entity_id
+    )
+    patient_id = getattr(record, "patient_id", None)
+    handle_not_found(patient_id, file_record.entity_type, request)
+    deps.verify_patient_access(patient_id, db, current_user, required_permission="edit")
+    if Path(file_record.file_name).suffix.lower() not in IMPORT_FILE_EXTENSIONS:
+        raise BusinessLogicException(
+            message="Only .dcm files and .zip archives can become imaging studies",
+            request=request,
+        )
+    return file_record, patient_id
+
+
+async def _stage_attachment(
+    db: Session, file_id: int, user_id: int, target: Path, request: Request
+) -> int:
+    """Copy the attachment's bytes to target; raises 413 past the imaging limit."""
+    max_bytes = settings.IMAGING_MAX_UPLOAD_SIZE
+    content, _, _ = await GenericEntityFileService().get_file_download_info(
+        db, file_id, user_id
+    )
+    if isinstance(content, bytes):
+        size = len(content)
+        if size > max_bytes:
+            raise _upload_too_large()
+        await run_in_threadpool(target.write_bytes, content)
+    else:
+        size = await run_in_threadpool(lambda: Path(content).stat().st_size)
+        if size > max_bytes:
+            raise _upload_too_large()
+        await run_in_threadpool(shutil.copyfile, content, target)
+    if size == 0:
+        raise BusinessLogicException(message="The attachment is empty", request=request)
+    return size
+
+
+async def _queue_attachment_import(
+    request: Request, file_id: int, db: Session, current_user: User
+) -> ImagingImportJobResponse:
+    file_record, patient_id = await run_in_threadpool(
+        _editable_attachment, db, current_user, file_id, request
+    )
+    file_name = file_record.file_name
+    links = _attachment_links(file_record, patient_id)
+    user_id = current_user.id
+
+    work_dir = await run_in_threadpool(create_import_staging_dir)
+    try:
+        upload_path = work_dir / "upload"
+        size = await _stage_attachment(db, file_id, user_id, upload_path, request)
+        # Ending the transaction frees the pooled connection while the file is checked
+        await run_in_threadpool(db.commit)
+        try:
+            await run_in_threadpool(validate_upload, upload_path)
+        except ImagingImportError as exc:
+            raise BusinessLogicException(message=str(exc), request=request) from exc
+        job = import_jobs.submit(
+            user_id=user_id,
+            patient_id=patient_id,
+            upload_path=upload_path,
+            original_name=file_name,
+            work_dir=work_dir,
+            links=links,
+        )
+    except BaseException:
+        await run_in_threadpool(shutil.rmtree, work_dir, ignore_errors=True)
+        raise
+
+    log_endpoint_access(
+        logger,
+        request,
+        user_id,
+        "imaging_attachment_import_queued",
+        patient_id=patient_id,
+        message="Imaging import from an attachment queued",
+        job_id=job.id,
+        file_id=file_id,
+        size_bytes=size,
+    )
+    return _job_response(job)
+
+
 def _resolve_import_patient(
     db: Session, current_user: User, patient_id: Optional[int]
 ) -> int:
@@ -336,7 +565,7 @@ def read_imaging_studies(
     request: Request,
     db: Session = Depends(deps.get_db),
     skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=20, ge=1, le=100),
+    limit: int = Query(default=10000, ge=1, le=10000),
     tags: Optional[List[str]] = Query(None, description="Filter by tags"),
     tag_match_all: bool = Query(
         False, description="Match all tags (AND) vs any tag (OR)"
@@ -420,6 +649,42 @@ def read_imaging_study_series(
         return series
 
 
+def _read_instance_path(
+    db: Session,
+    request: Request,
+    current_user: User,
+    study_id: int,
+    instance_id: int,
+    model: str,
+) -> Path:
+    """The stored file of an image the user can view, access-logged once per window as model."""
+    row = imaging_study.get_instance_with_patient(
+        db, study_id=study_id, instance_id=instance_id
+    )
+    handle_not_found(row, "ImagingInstance", request)
+    instance, patient_id = row
+    deps.verify_patient_record_access(
+        record_patient_id=patient_id,
+        current_user_patient_id=None,
+        record_type="imaging study",
+        db=db,
+        current_user=current_user,
+    )
+    path = resolve_stored_file(instance)
+    handle_not_found(path, "ImagingInstance", request)
+    if _should_log_file_access(current_user.id, study_id, model):
+        log_data_access(
+            logger,
+            request,
+            current_user.id,
+            "read",
+            model,
+            record_id=study_id,
+            patient_id=patient_id,
+        )
+    return path
+
+
 @router.get("/{study_id}/instances/{instance_id}/file")
 def read_imaging_instance_file(
     *,
@@ -431,30 +696,9 @@ def read_imaging_instance_file(
 ) -> Any:
     """Raw DICOM bytes of one image."""
     with handle_database_errors(request=request):
-        row = imaging_study.get_instance_with_patient(
-            db, study_id=study_id, instance_id=instance_id
+        path = _read_instance_path(
+            db, request, current_user, study_id, instance_id, "ImagingInstanceFile"
         )
-        handle_not_found(row, "ImagingInstance", request)
-        instance, patient_id = row
-        deps.verify_patient_record_access(
-            record_patient_id=patient_id,
-            current_user_patient_id=None,
-            record_type="imaging study",
-            db=db,
-            current_user=current_user,
-        )
-        path = resolve_stored_file(instance)
-        handle_not_found(path, "ImagingInstance", request)
-        if _should_log_file_access(current_user.id, study_id):
-            log_data_access(
-                logger,
-                request,
-                current_user.id,
-                "read",
-                "ImagingInstanceFile",
-                record_id=study_id,
-                patient_id=patient_id,
-            )
 
     return FileResponse(
         path=path,
@@ -464,6 +708,44 @@ def read_imaging_instance_file(
             "Cache-Control": "private, no-store",
         },
     )
+
+
+@router.get(
+    "/{study_id}/instances/{instance_id}/tags",
+    response_model=ImagingInstanceTagsResponse,
+)
+def read_imaging_instance_tags(
+    *,
+    study_id: int,
+    instance_id: int,
+    request: Request,
+    response: Response,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """Header tags of one image, for the viewer's tag panel."""
+    with handle_database_errors(request=request):
+        path = _read_instance_path(
+            db, request, current_user, study_id, instance_id, "ImagingInstanceTags"
+        )
+    try:
+        tags = read_dicom_tags(path)
+    except Exception as exc:  # pydicom raises many types for a damaged file
+        logger.warning(
+            "Could not read the tags of a stored DICOM file",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "imaging_tags_read_failed",
+                LogFields.USER_ID: current_user.id,
+                LogFields.RECORD_ID: study_id,
+                LogFields.ERROR: type(exc).__name__,
+            },
+        )
+        raise BusinessLogicException(
+            message="This image's tags couldn't be read.", request=request
+        ) from exc
+    response.headers["Cache-Control"] = "private, no-store"
+    return tags
 
 
 @router.put("/{study_id}", response_model=ImagingStudyResponse)
@@ -478,9 +760,9 @@ def update_imaging_study(
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
     """Update the user-editable fields of an imaging study."""
-    # Without the lock a move could clear the links after they were checked
+    # Held until the update commits, so a move can't change the owner after the access check
     with handle_database_errors(request=request):
-        _lock_study_row(db, study_id)
+        imaging_study.lock_for_update(db, study_id)
     return handle_update_with_logging(
         db=db,
         crud_obj=imaging_study,
@@ -492,9 +774,6 @@ def update_imaging_study(
         request=request,
         current_user=current_user,
         current_user_patient_id=current_user_patient_id,
-        before_update=lambda study: _verify_links_belong_to_patient(
-            db, study.patient_id, study_in, request
-        ),
     )
 
 
@@ -542,7 +821,7 @@ def move_imaging_study(
     with handle_database_errors(request=request), _imaging_write_lock_or_409(
         request
     ), _no_restore_or_409(db, request):
-        _lock_study_row(db, study_id)
+        imaging_study.lock_for_update(db, study_id)
         study = _get_accessible_study(
             db,
             study_id,
@@ -576,3 +855,7 @@ def move_imaging_study(
             record_id=study_id,
         )
         return study
+
+
+register_imaging_study_link_routes(router)
+register_record_encounter_routes(router, "imaging-studies")

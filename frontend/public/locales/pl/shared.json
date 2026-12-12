@@ -19,6 +19,7 @@
     "family_history": "Historia rodzinna",
     "healthcare_practitioners": "Pracownicy ochrony zdrowia",
     "immunizations": "Szczepienia",
+    "imaging_studies": "Badania obrazowe",
     "injuries": "Urazy",
     "insurance": "Ubezpieczenie",
     "lab_results": "Wyniki laboratoryjne",
@@ -167,9 +168,10 @@
     "countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem_one": "{{count}} odczyt już istnieje w tym zakresie dat. Zaznacz powyższe pole, aby go pominąć.",
     "countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem_other": "{{count}} odczytów już istnieje w tym zakresie dat. Zaznacz powyższe pole, aby je pominąć.",
     "country": "Kraj",
-    "countSqlStatements": "{{count}} instrukcji SQL",
-    "countSqlStatements_one": "{{count}} instrukcja SQL",
-    "countSqlStatements_other": "{{count}} instrukcji SQL",
+    "countDatabaseObjects": "{{count}} obiektów bazy danych",
+    "countDatabaseObjects_one": "{{count}} obiekt bazy danych",
+    "countDatabaseObjects_few": "{{count}} obiekty bazy danych",
+    "countDatabaseObjects_other": "{{count}} obiektów bazy danych",
     "countTest": "{{count}} badań",
     "countTest_one": "{{count}} badanie",
     "countTest_other": "{{count}} badań",
@@ -373,5 +375,10 @@
     "unnamedField": "Pole",
     "popupTitle": "Nie można zapisać",
     "ok": "OK"
+  },
+  "agent": {
+    "viaMcp": "przez MCP: {{token}}",
+    "viaMcpClient": "przez MCP: {{token}} ({{client}})",
+    "viaMcpUnknown": "przez MCP"
   }
 }

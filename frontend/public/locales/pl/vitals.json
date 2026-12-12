@@ -75,6 +75,13 @@
     },
     "exampleValue": "np. {{value}}"
   },
+  "fromBloodDonation": {
+    "label": "Donacja krwi",
+    "open": "Otwórz donację krwi, z której pochodzi ten pomiar",
+    "edit": "Edytuj donację krwi, aby zmienić ten pomiar",
+    "delete": "Zostaje usunięty, gdy donacja krwi zostanie usunięta lub jej wartości wyczyszczone",
+    "notice": "Ten pomiar pochodzi z donacji krwi. Aby go zmienić, edytuj donację."
+  },
   "glucoseContext": {
     "after_meal": "Po posiłku",
     "before_meal": "Przed posiłkiem",

@@ -182,6 +182,7 @@ const ConditionFormWrapper = ({
                   pendingLinks={{
                     visits: formData.pending_visit_links,
                     labResults: formData.pending_lab_result_links,
+                    imagingStudies: formData.pending_imaging_study_links,
                     medications: formData.pending_medication_links,
                   }}
                   activeTab={activeTab}
@@ -357,7 +358,10 @@ const ConditionFormWrapper = ({
                       }
                       onChange={value =>
                         onInputChange({
-                          target: { name: 'practitioner_id', value: value || '' },
+                          target: {
+                            name: 'practitioner_id',
+                            value: value || '',
+                          },
                         })
                       }
                       practitioners={practitioners}
@@ -457,7 +461,10 @@ const ConditionFormWrapper = ({
                       kind="medications"
                       recordPath="conditions"
                       recordId={editingCondition?.id}
-                      description={linkPanelDescription('medications', 'condition')}
+                      description={linkPanelDescription(
+                        'medications',
+                        'condition'
+                      )}
                       patientId={patientId}
                       pendingLinks={formData.pending_medication_links}
                       onPendingChange={next =>
@@ -484,7 +491,10 @@ const ConditionFormWrapper = ({
                       kind="labResults"
                       recordPath="conditions"
                       recordId={editingCondition?.id}
-                      description={linkPanelDescription('labResults', 'condition')}
+                      description={linkPanelDescription(
+                        'labResults',
+                        'condition'
+                      )}
                       patientId={patientId}
                       pendingLinks={formData.pending_lab_result_links}
                       onPendingChange={next =>
@@ -516,6 +526,36 @@ const ConditionFormWrapper = ({
                       onPendingChange={next =>
                         onInputChange({
                           target: { name: 'pending_visit_links', value: next },
+                        })
+                      }
+                      navigate={navigate}
+                    />
+                  )}
+                </Box>
+              </Tabs.Panel>
+            )}
+
+            {/* Imaging Studies Tab (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <Tabs.Panel value="imagingStudies">
+                <Box mt="md">
+                  {activeTab === 'imagingStudies' && (
+                    <RecordLinkCard
+                      kind="imagingStudies"
+                      recordPath="conditions"
+                      recordId={editingCondition?.id}
+                      description={linkPanelDescription(
+                        'imagingStudies',
+                        'condition'
+                      )}
+                      patientId={patientId}
+                      pendingLinks={formData.pending_imaging_study_links}
+                      onPendingChange={next =>
+                        onInputChange({
+                          target: {
+                            name: 'pending_imaging_study_links',
+                            value: next,
+                          },
                         })
                       }
                       navigate={navigate}

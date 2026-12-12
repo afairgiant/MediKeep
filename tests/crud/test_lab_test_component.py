@@ -7,7 +7,11 @@ from datetime import date
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Session
 
-from app.crud.lab_test_component import lab_test_component as lab_test_component_crud
+from app.crud.lab_test_component import (
+    _unit_matches,
+    apply_unit_filter,
+    lab_test_component as lab_test_component_crud,
+)
 from app.crud.lab_result import lab_result as lab_result_crud
 from app.crud.patient import patient as patient_crud
 from app.models.models import LabTestComponent
@@ -19,6 +23,7 @@ from app.schemas.lab_test_component import (
 )
 from app.schemas.lab_result import LabResultCreate
 from app.schemas.patient import PatientCreate
+from app.services.canonical_test_matching import canonical_test_matching
 
 
 class TestLabTestComponentCRUD:
@@ -1112,7 +1117,10 @@ class TestGetAllForPatient:
                 unit="x",
             ),
         )
-        assert legacy_lr.created_at is None
+        # Rows saved before #1376 have no dates; new rows always get them
+        legacy_lr.created_at = None
+        legacy_lr.updated_at = None
+        db_session.commit()
         assert legacy_lr.completed_date is None
 
         results = lab_test_component_crud.get_all_for_patient(
@@ -1244,3 +1252,417 @@ class TestRecordedDateSortExprNullsLast:
         expr = _recorded_date_sort_expr(LabResult.completed_date, LabResult.created_at)
         compiled = str(expr.compile(dialect=postgresql.dialect()))
         assert "NULLS LAST" in compiled.upper()
+
+
+class TestLegacyResultsGroupWithComponents:
+    """A component-less ("legacy") LabResult is grouped and trended under the same
+    name as the components of the same test, even when it was recorded under
+    another name for it (#1425): a legacy "A1C" belongs with "Hemoglobin A1c".
+    """
+
+    @pytest.fixture
+    def patient(self, db_session: Session, test_user):
+        return patient_crud.create_for_user(
+            db_session,
+            user_id=test_user.id,
+            patient_data=PatientCreate(
+                first_name="Legacy",
+                last_name="Group",
+                birth_date=date(1985, 5, 5),
+                gender="F",
+                address="Group St",
+            ),
+        )
+
+    @staticmethod
+    def _legacy(db, patient, name, value, completed, unit="%"):
+        return lab_result_crud.create(
+            db,
+            obj_in=LabResultCreate(
+                patient_id=patient.id,
+                test_name=name,
+                status="completed",
+                completed_date=completed,
+                value=value,
+                unit=unit,
+            ),
+        )
+
+    @staticmethod
+    def _component(db, patient, name, value, completed, canonical=None, unit="%"):
+        order = lab_result_crud.create(
+            db,
+            obj_in=LabResultCreate(
+                patient_id=patient.id,
+                test_name="Panel",
+                status="completed",
+                completed_date=completed,
+            ),
+        )
+        return lab_test_component_crud.create(
+            db,
+            obj_in=LabTestComponentCreate(
+                lab_result_id=order.id,
+                test_name=name,
+                canonical_test_name=canonical,
+                value=value,
+                unit=unit,
+            ),
+        )
+
+    @staticmethod
+    def _trend(db, patient, name, **kwargs):
+        return lab_test_component_crud.get_by_patient_and_test_name(
+            db, patient_id=patient.id, test_name=name, **kwargs
+        )
+
+    def test_legacy_variant_name_joins_the_canonical_trend(
+        self, db_session: Session, patient
+    ):
+        self._component(
+            db_session,
+            patient,
+            "Hemoglobin A1c",
+            5.5,
+            date(2024, 6, 1),
+            canonical="Hemoglobin A1c",
+        )
+        self._legacy(db_session, patient, "A1C", 6.1, date(2024, 1, 1))
+        self._legacy(db_session, patient, "HbA1c", 6.4, date(2023, 1, 1))
+
+        rows = self._trend(db_session, patient, "Hemoglobin A1c", unit="%")
+
+        assert [r.value for r in rows] == [5.5, 6.1, 6.4]
+        assert [getattr(r, "is_legacy", False) for r in rows] == [False, True, True]
+
+    def test_legacy_result_is_still_found_by_its_own_recorded_name(
+        self, db_session: Session, patient
+    ):
+        """Looking a trend up by the name the result was recorded under worked before
+        names were matched to the library, and must keep working."""
+        self._legacy(db_session, patient, "A1C", 6.1, date(2024, 1, 1))
+
+        rows = self._trend(db_session, patient, "A1C")
+
+        assert [r.value for r in rows] == [6.1]
+
+    def test_all_for_patient_groups_legacy_under_the_name_its_trend_uses(
+        self, db_session: Session, patient
+    ):
+        """The name a legacy row is listed under (canonical or own name) is the
+        name whose trend includes it - the cards and the trend cannot disagree."""
+        self._component(
+            db_session,
+            patient,
+            "Hemoglobin A1c",
+            5.5,
+            date(2024, 6, 1),
+            canonical="Hemoglobin A1c",
+        )
+        self._legacy(db_session, patient, "A1C", 6.1, date(2024, 1, 1))
+        self._legacy(db_session, patient, "Zorblax Index", 3.0, date(2024, 2, 1))
+
+        listed = lab_test_component_crud.get_all_for_patient(
+            db_session, patient_id=patient.id
+        )
+
+        legacy = [r for r in listed if getattr(r, "is_legacy", False)]
+        assert {r.test_name: r.canonical_test_name for r in legacy} == {
+            "A1C": "Hemoglobin A1c",
+            "Zorblax Index": None,
+        }
+        for row in legacy:
+            trend_name = row.canonical_test_name or row.test_name
+            assert row.id in [
+                r.id for r in self._trend(db_session, patient, trend_name)
+            ]
+
+    def test_legacy_only_variant_name_is_grouped_by_library_match(
+        self, db_session: Session, patient
+    ):
+        self._legacy(db_session, patient, "A1C", 6.1, date(2024, 1, 1))
+        self._legacy(db_session, patient, "HbA1c", 6.4, date(2023, 1, 1))
+
+        rows = self._trend(db_session, patient, "Hemoglobin A1c", unit="%")
+
+        assert [r.value for r in rows] == [6.1, 6.4]
+        assert {r.canonical_test_name for r in rows} == {"Hemoglobin A1c"}
+
+    def test_legacy_name_without_library_match_still_matches_its_own_name(
+        self, db_session: Session, patient
+    ):
+        self._legacy(db_session, patient, "Zorblax Index", 3.0, date(2024, 2, 1))
+
+        rows = self._trend(db_session, patient, "zorblax index,")
+
+        assert [r.value for r in rows] == [3.0]
+        assert rows[0].canonical_test_name is None
+
+    def test_legacy_follows_same_named_component_without_canonical_name(
+        self, db_session: Session, patient
+    ):
+        """A name typed without picking a library test has no canonical name even
+        though the library knows it. A legacy result with that exact name keeps
+        trending with those components instead of being moved to the library name."""
+        self._component(db_session, patient, "A1C", 5.5, date(2024, 6, 1))
+        self._legacy(db_session, patient, "A1C", 6.1, date(2024, 1, 1))
+
+        by_own_name = self._trend(db_session, patient, "A1C", unit="%")
+        by_library_name = self._trend(db_session, patient, "Hemoglobin A1c", unit="%")
+
+        assert [r.value for r in by_own_name] == [5.5, 6.1]
+        assert by_library_name == []
+
+    @pytest.mark.parametrize("blank_canonical", ["", "   "])
+    def test_legacy_follows_same_named_component_with_blank_canonical_name(
+        self, db_session: Session, patient, blank_canonical
+    ):
+        """A blank canonical name (processed with no match, or unlinked) also means
+        "group by test_name"."""
+        component = self._component(db_session, patient, "A1C", 5.5, date(2024, 6, 1))
+        component.canonical_test_name = blank_canonical
+        db_session.commit()
+        self._legacy(db_session, patient, "A1C", 6.1, date(2024, 1, 1))
+
+        rows = self._trend(db_session, patient, "A1C", unit="%")
+
+        assert [r.value for r in rows] == [5.5, 6.1]
+
+    def test_other_patients_components_do_not_decide_the_grouping(
+        self, db_session: Session, patient
+    ):
+        other = patient_crud.create_for_user(
+            db_session,
+            user_id=create_random_user(db_session)["user"].id,
+            patient_data=PatientCreate(
+                first_name="Other",
+                last_name="Patient",
+                birth_date=date(1990, 1, 1),
+                gender="M",
+                address="Other St",
+            ),
+        )
+        self._component(db_session, other, "A1C", 5.0, date(2024, 6, 1))
+        self._legacy(db_session, patient, "A1C", 6.1, date(2024, 1, 1))
+
+        rows = self._trend(db_session, patient, "Hemoglobin A1c", unit="%")
+
+        assert [r.value for r in rows] == [6.1]
+
+    def test_unit_and_date_filters_still_apply_to_variant_legacy_results(
+        self, db_session: Session, patient
+    ):
+        self._legacy(db_session, patient, "A1C", 6.1, date(2024, 1, 1))
+        self._legacy(db_session, patient, "A1C", 6.4, date(2023, 1, 1))
+        self._legacy(
+            db_session, patient, "A1C", 42.0, date(2024, 1, 1), unit="mmol/mol"
+        )
+
+        in_percent = self._trend(db_session, patient, "Hemoglobin A1c", unit="%")
+        in_2024 = self._trend(
+            db_session,
+            patient,
+            "Hemoglobin A1c",
+            date_from=date(2024, 1, 1),
+            date_to=date(2024, 12, 31),
+        )
+
+        assert sorted(r.value for r in in_percent) == [6.1, 6.4]
+        assert sorted(r.value for r in in_2024) == [6.1, 42.0]
+
+    def test_limit_applies_after_matching_not_before(
+        self, db_session: Session, patient
+    ):
+        """Newer legacy results of other tests must not use up the limit before the
+        older matching one is found."""
+        self._legacy(db_session, patient, "A1C", 6.1, date(2020, 1, 1))
+        for month in (1, 2, 3):
+            self._legacy(
+                db_session, patient, "Zorblax Index", float(month), date(2024, month, 1)
+            )
+
+        rows = self._trend(db_session, patient, "Hemoglobin A1c", limit=2)
+
+        assert [r.value for r in rows] == [6.1]
+
+    def test_legacy_category_comes_from_the_library_entry(
+        self, db_session: Session, patient
+    ):
+        """Without it, a series whose newest reading is a legacy one would be filed
+        under "other" in the catalog."""
+        self._legacy(db_session, patient, "A1C", 6.1, date(2024, 6, 1))
+        self._legacy(db_session, patient, "Zorblax Index", 3.0, date(2024, 6, 1))
+
+        listed = lab_test_component_crud.get_all_for_patient(
+            db_session, patient_id=patient.id
+        )
+
+        by_name = {r.test_name: r for r in listed}
+        library_category = canonical_test_matching.get_test_info("Hemoglobin A1c")[
+            "category"
+        ]
+        assert library_category
+        assert by_name["A1C"].category == library_category
+        assert by_name["Zorblax Index"].category is None
+
+
+class TestLegacyResultWithoutUnit:
+    """A legacy result recorded without a unit is also in the trend of the unit its
+    test is measured in, when that is unambiguous (#1425): its unit is unknown, not
+    different. Otherwise it stays in the unit-less series only."""
+
+    @pytest.fixture
+    def patient(self, db_session: Session, test_user):
+        return patient_crud.create_for_user(
+            db_session,
+            user_id=test_user.id,
+            patient_data=PatientCreate(
+                first_name="No",
+                last_name="Unit",
+                birth_date=date(1985, 5, 5),
+                gender="F",
+                address="Unit Street",
+            ),
+        )
+
+    @staticmethod
+    def _component(db, patient, value, completed, unit):
+        order = lab_result_crud.create(
+            db,
+            obj_in=LabResultCreate(
+                patient_id=patient.id,
+                test_name="Lipid Panel",
+                status="completed",
+                completed_date=completed,
+            ),
+        )
+        lab_test_component_crud.create(
+            db,
+            obj_in=LabTestComponentCreate(
+                lab_result_id=order.id,
+                test_name="HDL Cholesterol",
+                canonical_test_name="HDL Cholesterol",
+                value=value,
+                unit=unit,
+            ),
+        )
+
+    @staticmethod
+    def _legacy(db, patient, value, completed, unit=None):
+        return lab_result_crud.create(
+            db,
+            obj_in=LabResultCreate(
+                patient_id=patient.id,
+                test_name="HDL Cholesterol",
+                status="completed",
+                completed_date=completed,
+                value=value,
+                unit=unit,
+            ),
+        )
+
+    @staticmethod
+    def _values(db, patient, **kwargs):
+        rows = lab_test_component_crud.get_by_patient_and_test_name(
+            db, patient_id=patient.id, test_name="HDL Cholesterol", **kwargs
+        )
+        return sorted(r.value for r in rows)
+
+    def test_joins_the_one_unit_the_test_is_measured_in(
+        self, db_session: Session, patient
+    ):
+        self._component(db_session, patient, 55.0, date(2024, 6, 1), "mg/dL")
+        self._legacy(db_session, patient, 48.0, date(2023, 1, 1))
+
+        assert self._values(db_session, patient, unit="mg/dL") == [48.0, 55.0]
+        assert self._values(db_session, patient, unit=" MG/DL ") == [48.0, 55.0]
+        # still part of its own, unit-less series, and of the merged-units one
+        assert self._values(db_session, patient, unit="") == [48.0]
+        assert self._values(db_session, patient) == [48.0, 55.0]
+
+    def test_does_not_join_a_different_unit(self, db_session: Session, patient):
+        self._component(db_session, patient, 55.0, date(2024, 6, 1), "mg/dL")
+        self._legacy(db_session, patient, 1.3, date(2023, 1, 1), "mmol/L")
+
+        assert self._values(db_session, patient, unit="mg/dL") == [55.0]
+        assert self._values(db_session, patient, unit="mmol/L") == [1.3]
+
+    def test_ambiguous_when_the_test_has_two_units(self, db_session: Session, patient):
+        self._component(db_session, patient, 55.0, date(2024, 6, 1), "mg/dL")
+        self._component(db_session, patient, 1.4, date(2024, 7, 1), "mmol/L")
+        self._legacy(db_session, patient, 48.0, date(2023, 1, 1))
+
+        assert self._values(db_session, patient, unit="mg/dL") == [55.0]
+        assert self._values(db_session, patient, unit="mmol/L") == [1.4]
+        assert self._values(db_session, patient, unit="") == [48.0]
+
+    def test_other_legacy_results_units_count_toward_ambiguity(
+        self, db_session: Session, patient
+    ):
+        self._component(db_session, patient, 55.0, date(2024, 6, 1), "mg/dL")
+        self._legacy(db_session, patient, 1.3, date(2023, 6, 1), "mmol/L")
+        self._legacy(db_session, patient, 48.0, date(2023, 1, 1))
+
+        assert self._values(db_session, patient, unit="mg/dL") == [55.0]
+
+    def test_unit_comes_from_legacy_results_when_there_are_no_components(
+        self, db_session: Session, patient
+    ):
+        self._legacy(db_session, patient, 48.0, date(2023, 1, 1))
+        self._legacy(db_session, patient, 50.0, date(2023, 6, 1), "mg/dL")
+
+        assert self._values(db_session, patient, unit="mg/dL") == [48.0, 50.0]
+
+    def test_unit_is_found_even_when_the_date_range_leaves_its_readings_out(
+        self, db_session: Session, patient
+    ):
+        self._component(db_session, patient, 55.0, date(2024, 6, 1), "mg/dL")
+        self._legacy(db_session, patient, 48.0, date(2023, 1, 1))
+
+        assert self._values(
+            db_session, patient, unit="mg/dL", date_to=date(2023, 12, 31)
+        ) == [48.0]
+
+    def test_listing_keeps_the_unit_as_recorded(self, db_session: Session, patient):
+        """The unit is only used to place the result in a trend; the result itself
+        is still shown without one."""
+        self._component(db_session, patient, 55.0, date(2024, 6, 1), "mg/dL")
+        legacy = self._legacy(db_session, patient, 48.0, date(2023, 1, 1))
+
+        listed = lab_test_component_crud.get_all_for_patient(
+            db_session, patient_id=patient.id
+        )
+
+        row = next(r for r in listed if r.lab_result_id == legacy.id)
+        assert row.unit is None
+
+    @pytest.mark.parametrize("recorded", [None, "", "  ", "mg/dL", " MG/DL ", "mmol/L"])
+    @pytest.mark.parametrize("wanted", [None, "", "  ", "mg/dl", " mg/dL ", "mmol/L"])
+    def test_in_memory_unit_match_agrees_with_the_sql_filter(
+        self, db_session: Session, patient, recorded, wanted
+    ):
+        """_unit_matches is used on legacy results already loaded; it must give the
+        same answer as apply_unit_filter does on a query."""
+        from app.models.labs import LabResult
+
+        lab_result = lab_result_crud.create(
+            db_session,
+            obj_in=LabResultCreate(
+                patient_id=patient.id, test_name="Unit Probe", status="completed"
+            ),
+        )
+        db_session.query(LabResult).filter(LabResult.id == lab_result.id).update(
+            {LabResult.unit: recorded}
+        )
+        db_session.commit()
+
+        matched_in_sql = (
+            apply_unit_filter(
+                db_session.query(LabResult).filter(LabResult.id == lab_result.id),
+                LabResult.unit,
+                wanted,
+            ).first()
+            is not None
+        )
+
+        assert _unit_matches(recorded, wanted) is matched_in_sql

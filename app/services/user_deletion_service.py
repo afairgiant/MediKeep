@@ -15,6 +15,8 @@ from app.models.activity_log import ActivityLog
 from app.models.models import (
     FamilyHistoryShare,
     Invitation,
+    McpToken,
+    McpUserAccess,
     Patient,
     PatientShare,
     TrustedDevice,
@@ -110,6 +112,17 @@ class UserDeletionService:
         deletion_stats["deleted_records"]["totp"] = (
             db.query(UserTotp)
             .filter(UserTotp.user_id == user_id)
+            .delete(synchronize_session=False)
+        )
+        # Their patients go with the tokens, through the token_id foreign key
+        deletion_stats["deleted_records"]["mcp_tokens"] = (
+            db.query(McpToken)
+            .filter(McpToken.user_id == user_id)
+            .delete(synchronize_session=False)
+        )
+        deletion_stats["deleted_records"]["mcp_access"] = (
+            db.query(McpUserAccess)
+            .filter(McpUserAccess.user_id == user_id)
             .delete(synchronize_session=False)
         )
 

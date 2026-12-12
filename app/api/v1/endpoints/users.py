@@ -22,6 +22,7 @@ from app.schemas.user_preferences import (
 )
 from app.services.attachment_cleanup import PendingAttachments, cleanup_attachments
 from app.services.auth_session import end_other_sessions, record_account_change
+from app.mcp.revocation import RevokeReason, revoke_all_for_user
 from app.services.paperless_auth_methods import resolve_auth_method
 from app.services.user_deletion_service import UserDeletionService
 
@@ -63,8 +64,13 @@ def revoke_other_sessions(
     db: Session = Depends(deps.get_db),
     current_user: UserModel = Depends(deps.get_current_user),
 ):
-    """Sign out every other session of the caller; this one continues."""
+    """Sign out every other session of the caller, and revoke every MCP token they hold.
+
+    This session continues.
+    """
     response = JSONResponse(content={"message": "Other sessions signed out"})
+    # Committed with the session change by end_other_sessions
+    revoke_all_for_user(db, current_user.id, RevokeReason.SESSIONS_REVOKED)
     end_other_sessions(db, current_user, request, response)
     record_account_change(
         db,

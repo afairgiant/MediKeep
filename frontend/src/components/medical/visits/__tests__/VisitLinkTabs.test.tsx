@@ -24,6 +24,7 @@ const api = vi.hoisted(() => ({
   getPatientConditions: vi.fn(),
   getPatientMedications: vi.fn(),
   getPatientLabResults: vi.fn(),
+  getPatientImagingStudies: vi.fn(),
   getSymptoms: vi.fn(),
 }));
 
@@ -206,7 +207,7 @@ describe('VisitLinkTabButtons', () => {
   it('editing a saved visit shows a tab for every linked record type, and no Link menu', async () => {
     renderTab('procedures', { visitId: VISIT_ID, patientId: PATIENT_ID });
     await screen.findByRole('tab', {
-      name: 'shared:categories.lab_results (0)',
+      name: 'shared:categories.imaging_studies (0)',
     });
     expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
       'shared:categories.procedures (0)',
@@ -216,6 +217,7 @@ describe('VisitLinkTabButtons', () => {
       'shared:categories.conditions (0)',
       'shared:categories.medications (0)',
       'shared:categories.lab_results (0)',
+      'shared:categories.imaging_studies (0)',
     ]);
     expect(screen.queryByRole('tab', { name: /elationships/ })).toBeNull();
     // Opening the panel's own Link button is separate; there is no tab-bar menu
@@ -290,6 +292,7 @@ describe('VisitLinkTabButtons', () => {
       'shared:categories.conditions',
       'shared:categories.medications',
       'shared:categories.lab_results',
+      'shared:categories.imaging_studies',
     ]);
   });
 
@@ -353,7 +356,7 @@ describe('VisitLinkTabButtons', () => {
     const names = (
       await screen.findAllByRole('menuitem', { hidden: true })
     ).map(item => item.textContent);
-    expect(names).toHaveLength(6);
+    expect(names).toHaveLength(7);
     expect(names).not.toContain('shared:categories.injuries');
   });
 
@@ -419,7 +422,7 @@ describe('VisitLinkTabButtons', () => {
     ).toBeInTheDocument();
     // One request per type, all up front; the open tab loads its own list as well
     const types = api.getEncounterLinks.mock.calls.map(c => c[1]);
-    expect(new Set(types).size).toBe(7);
+    expect(new Set(types).size).toBe(8);
   });
 
   it("keeps a tab's number current when links are added or removed in it", async () => {
@@ -503,7 +506,7 @@ describe('VisitLinkTabPanels - loading', () => {
     await waitFor(() =>
       expect(
         new Set(api.getEncounterLinks.mock.calls.map(c => c[1])).size
-      ).toBe(7)
+      ).toBe(8)
     );
     // ...but the records you could link are only fetched for the tab that is open
     expect(api.getPatientLabResults).not.toHaveBeenCalled();

@@ -1,7 +1,7 @@
 from datetime import date, datetime, time
 from typing import List, Optional
 
-from sqlalchemy import and_, desc, func
+from sqlalchemy import Integer, and_, cast, desc, func
 from sqlalchemy.orm import Session, joinedload
 
 from app.crud.base import CRUDBase
@@ -198,15 +198,11 @@ class CRUDSymptomParent(CRUDBase[Symptom, SymptomCreate, SymptomUpdate]):
         symptom_stats = (
             db.query(
                 func.count(self.model.id).label("total"),
-                func.sum(
-                    func.cast(self.model.status == "active", func.Integer())
-                ).label("active"),
-                func.sum(
-                    func.cast(self.model.status == "resolved", func.Integer())
-                ).label("resolved"),
-                func.sum(func.cast(self.model.is_chronic, func.Integer())).label(
-                    "chronic"
+                func.sum(cast(self.model.status == "active", Integer)).label("active"),
+                func.sum(cast(self.model.status == "resolved", Integer)).label(
+                    "resolved"
                 ),
+                func.sum(cast(self.model.is_chronic, Integer)).label("chronic"),
             )
             .filter(self.model.patient_id == patient_id)
             .first()

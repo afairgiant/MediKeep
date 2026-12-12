@@ -21,6 +21,7 @@ import DocumentManagerErrorBoundary from './DocumentManagerErrorBoundary';
 import ErrorPopup from './ErrorPopup';
 import LinkPaperlessDocumentModal from './LinkPaperlessDocumentModal';
 import LinkPapraDocumentModal from './LinkPapraDocumentModal';
+import ConvertToImagingModal from '../medical/imaging/ConvertToImagingModal';
 import { linkPaperlessDocument } from '../../services/api/paperlessApi';
 import { linkPapraDocument } from '../../services/api/papraApi.jsx';
 import logger from '../../services/logger';
@@ -80,6 +81,13 @@ const DocumentManagerContent = ({
     setError('');
   }, [setError]);
 
+  const [convertFile, setConvertFile] = useState(null);
+  const { noteFilesChanged, loadFiles } = coreHandlers;
+  const handleImagingFilesChanged = useCallback(() => {
+    noteFilesChanged?.();
+    loadFiles?.({ background: true });
+  }, [noteFilesChanged, loadFiles]);
+
   // logger.debug('document_manager_with_progress_render', 'DocumentManagerWithProgress rendering', {
   //   mode,
   //   entityType,
@@ -124,6 +132,7 @@ const DocumentManagerContent = ({
           onCheckSyncStatus={coreHandlers.handleCheckSyncStatus}
           onDownloadFile={coreHandlers.handleDownloadFile}
           onViewFile={coreHandlers.handleViewFile}
+          onConvertToImaging={setConvertFile}
           onMarkFileForDeletion={coreHandlers.handleMarkFileForDeletion}
           onUnmarkFileForDeletion={coreHandlers.handleUnmarkFileForDeletion}
           onAddPendingFile={coreHandlers.handleAddPendingFile}
@@ -179,6 +188,13 @@ const DocumentManagerContent = ({
           </Group>
         </Stack>
       </Modal>
+
+      <ConvertToImagingModal
+        file={convertFile}
+        entityType={entityType}
+        onClose={() => setConvertFile(null)}
+        onFilesChanged={handleImagingFilesChanged}
+      />
 
       {/* Link Paperless Document Modal */}
       <LinkPaperlessDocumentModal

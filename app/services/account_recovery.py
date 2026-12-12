@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.models.mfa import UserBackupCode, UserTotp
 from app.models.models import User
 from app.services.login_throttle import login_throttle
-from app.services import two_factor_service
+from app.services import lockout_watch, two_factor_service
 
 
 def security_summary(db: Session) -> dict[int, dict]:
@@ -54,3 +54,4 @@ def clear_sign_in_lockouts(user: User) -> None:
     """
     login_throttle.clear_username(user.username)
     two_factor_service.clear_user_limits(user.id)
+    lockout_watch.forget_cleared(user.id)

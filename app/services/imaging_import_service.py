@@ -46,6 +46,12 @@ DICOM_MAGIC = b"DICM"
 MAX_COMPRESSION_RATIO = 100.0
 MAX_REPORTED_SKIPS = 100
 
+DICOM_FILE_EXTENSIONS = {".dcm", ".dicom"}
+ARCHIVE_EXTENSION = ".zip"
+IMPORT_FILE_EXTENSIONS = DICOM_FILE_EXTENSIONS | {ARCHIVE_EXTENSION}
+# Files whose headers a scan reads per archive; CD exports name their images without extensions
+ARCHIVE_PROBE_LIMIT = 20
+
 _IGNORED_FILE_NAMES = {"DICOMDIR", "AUTORUN.INF"}
 _COPY_CHUNK_SIZE = 1024 * 1024
 _ZIP_ENCRYPTED_FLAG = 0x1
@@ -86,6 +92,10 @@ class SkipReason:
     UNSUPPORTED = "unsupported"
 
 
+# Entries that hold no images; any other skip may be an image the upload carried
+_HARMLESS_SKIP_REASONS = {SkipReason.IGNORED, SkipReason.NOT_DICOM}
+
+
 class ImagingImportError(Exception):
     """An upload that cannot be imported at all; the message is safe to show the user."""
 
@@ -120,9 +130,12 @@ class ImportSummary:
     duplicates_skipped: int = 0
     skipped: List[SkippedFile] = field(default_factory=list)
     skipped_count: int = 0
+    failed_count: int = 0
 
     def skip(self, name: str, reason: str) -> None:
         self.skipped_count += 1
+        if reason not in _HARMLESS_SKIP_REASONS:
+            self.failed_count += 1
         if len(self.skipped) < MAX_REPORTED_SKIPS:
             self.skipped.append(SkippedFile(name=name, reason=reason))
 
@@ -161,12 +174,51 @@ class _StudyState:
     series: Dict[str, ImagingSeries]
 
 
-def has_dicom_marker(path: Path) -> bool:
+def has_dicom_marker(source: Union[Path, IO[bytes]]) -> bool:
+    """True when the file, or a stream from its start, begins like a DICOM file."""
     try:
-        with open(path, "rb") as f:
-            f.seek(DICOM_PREAMBLE_LENGTH)
-            return f.read(len(DICOM_MAGIC)) == DICOM_MAGIC
-    except OSError:
+        with _binary(source) as f:
+            head = f.read(DICOM_PREAMBLE_LENGTH + len(DICOM_MAGIC))
+    except _ZIP_READ_ERRORS + (OSError,):
+        return False
+    return head[DICOM_PREAMBLE_LENGTH:] == DICOM_MAGIC
+
+
+def archive_may_hold_dicom(path: Path) -> bool:
+    """True when the ZIP names a DICOM file or index, one of its first files starts like one,
+    or it holds more readable files than are probed.
+    """
+    unprobed = False
+    try:
+        with zipfile.ZipFile(path) as zf:
+            probed = 0
+            for member in zf.infolist():
+                if member.is_dir():
+                    continue
+                entry = Path(member.filename)
+                if (
+                    entry.suffix.lower() in DICOM_FILE_EXTENSIONS
+                    or entry.name.upper() == "DICOMDIR"
+                ):
+                    return True
+                if member.flag_bits & _ZIP_ENCRYPTED_FLAG:
+                    continue
+                if probed >= ARCHIVE_PROBE_LIMIT:
+                    unprobed = True
+                    continue
+                probed += 1
+                if _member_has_dicom_marker(zf, member):
+                    return True
+    except _ZIP_READ_ERRORS + (OSError,):
+        return False
+    return unprobed
+
+
+def _member_has_dicom_marker(zf: zipfile.ZipFile, member: zipfile.ZipInfo) -> bool:
+    try:
+        with zf.open(member) as source:
+            return has_dicom_marker(source)
+    except _ZIP_READ_ERRORS + (OSError,):
         return False
 
 
@@ -334,7 +386,11 @@ class _StudyImporter:
         try:
             header = _read_header(source)
         except InvalidDicomError:
-            self.summary.skip(name, SkipReason.NOT_DICOM)
+            # Images saved without the Part 10 header are refused, but they are images
+            bare = _looks_like_bare_dicom(source)
+            self.summary.skip(
+                name, SkipReason.UNSUPPORTED if bare else SkipReason.NOT_DICOM
+            )
             return None
         except _UnsupportedEncodingError:
             self.summary.skip(name, SkipReason.UNSUPPORTED)
@@ -584,6 +640,29 @@ def _read_header(source: Union[Path, IO[bytes]]) -> _Header:
     )
 
 
+def _looks_like_bare_dicom(source: Union[Path, IO[bytes]]) -> bool:
+    """True when a file without the DICM prefix still parses to a DICOM object's SOP UID,
+    or names a refused transfer syntax in its File Meta.
+    """
+    try:
+        with _binary(source) as fp:
+            fp.seek(0)
+            meta = _read_file_meta_info(fp)
+            if meta.get("TransferSyntaxUID") in _UNSUPPORTED_TRANSFER_SYNTAXES:
+                return True
+            fp.seek(0)
+            ds = pydicom.dcmread(
+                fp,
+                force=True,
+                stop_before_pixels=True,
+                specific_tags=["SOPInstanceUID"],
+                defer_size=1024,
+            )
+        return is_valid_uid(_uid(ds.get("SOPInstanceUID")))
+    except Exception:  # forced reads of arbitrary bytes fail in many ways
+        return False
+
+
 def _uid(value: Any) -> Optional[str]:
     if value is None:
         return None
@@ -649,9 +728,9 @@ def patient_mismatch(header: _Header, patient: Patient) -> bool:
 def move_study(db: Session, study: ImagingStudy, target_patient_id: int) -> None:
     """Move a study and its files to another patient and commit.
 
-    Caller holds IMAGING_WRITE_LOCK and has checked access. Procedure and encounter
-    links are cleared: they belong to the old patient. Orphaned files already at the
-    target location are trashed.
+    Caller holds IMAGING_WRITE_LOCK and the study's row lock, and has checked access.
+    All of the study's visit, procedure and condition links and its source attachment are
+    removed: they belong to the old patient. Orphaned files already at the target location are trashed.
 
     Raises:
         StudyConflictError: the target patient already has this study.
@@ -695,8 +774,10 @@ def move_study(db: Session, study: ImagingStudy, target_patient_id: int) -> None
                     )
                 )
         study.patient_id = target_patient_id
-        study.procedure_id = None
-        study.encounter_id = None
+        study.source_file_id = None
+        study.encounter_relationships.clear()
+        study.procedure_relationships.clear()
+        study.condition_relationships.clear()
         db.commit()
     except BaseException:
         db.rollback()

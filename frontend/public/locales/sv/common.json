@@ -103,7 +103,8 @@
   },
   "device": {
     "name": "{{browser}} på {{os}}",
-    "unknown": "Okänd webbläsare"
+    "unknown": "Okänd webbläsare",
+    "mcpClient": "MCP-klient"
   },
   "emergencyContacts": {
     "actions": {
@@ -954,7 +955,8 @@
       "injuries": "skador",
       "symptoms": "symtom",
       "conditions": "tillstånd",
-      "equipment": "medicinsk utrustning"
+      "equipment": "medicinsk utrustning",
+      "imagingStudies": "bildundersökningar"
     },
     "records": {
       "visit": "detta besök",
@@ -964,12 +966,14 @@
       "condition": "detta tillstånd",
       "treatment": "denna behandling",
       "injury": "denna skada",
-      "symptom": "detta symtom"
+      "symptom": "detta symtom",
+      "imagingStudy": "denna bildundersökning"
     }
   },
   "recordRelationships": {
     "linkFailed": "Posten skapades, men vissa besökslänkar kunde inte sparas. Du kan lägga till dem genom att redigera posten.",
-    "labResultLinkFailed": "Posten skapades, men vissa länkar till laboratorieresultat kunde inte sparas. Du kan lägga till dem genom att redigera posten."
+    "labResultLinkFailed": "Posten skapades, men vissa länkar till laboratorieresultat kunde inte sparas. Du kan lägga till dem genom att redigera posten.",
+    "imagingStudyLinkFailed": "Posten skapades, men vissa länkar till bildundersökningar kunde inte sparas. Du kan lägga till dem genom att redigera posten."
   },
   "search": {
     "activeFilterCount": "{{count}} aktiva filter",

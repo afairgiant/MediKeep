@@ -46,7 +46,8 @@
       "storedElsewhere": "此文档存储在其他成员的 {{service}} 中，您的 {{service}} 连接无法访问。该成员可以从自己的账户打开它。",
       "title": "文档不可用",
       "unavailable": "此文档未能成功保存，无法打开。您可以在该记录的编辑表单中将其移除后重新上传。"
-    }
+    },
+    "convertToImaging": "创建影像检查"
   },
   "fileUpload": {
     "accepted": "支持格式：{{types}} • 最大大小：{{size}}MB",

@@ -103,7 +103,8 @@
   },
   "device": {
     "name": "{{browser}} w systemie {{os}}",
-    "unknown": "Nieznana przeglądarka"
+    "unknown": "Nieznana przeglądarka",
+    "mcpClient": "Klient MCP"
   },
   "emergencyContacts": {
     "actions": {
@@ -954,7 +955,8 @@
       "injuries": "urazy",
       "symptoms": "objawy",
       "conditions": "schorzenia",
-      "equipment": "urządzenia medyczne"
+      "equipment": "urządzenia medyczne",
+      "imagingStudies": "badania obrazowe"
     },
     "records": {
       "visit": "tą wizytą",
@@ -964,12 +966,14 @@
       "condition": "tym schorzeniem",
       "treatment": "tym zabiegiem",
       "injury": "tym urazem",
-      "symptom": "tym objawem"
+      "symptom": "tym objawem",
+      "imagingStudy": "tym badaniem obrazowym"
     }
   },
   "recordRelationships": {
     "linkFailed": "Rekord został utworzony, ale nie udało się zapisać niektórych powiązań z wizytami. Możesz je dodać, edytując rekord.",
-    "labResultLinkFailed": "Rekord został utworzony, ale nie udało się zapisać niektórych powiązań z wynikami laboratoryjnymi. Możesz je dodać, edytując rekord."
+    "labResultLinkFailed": "Rekord został utworzony, ale nie udało się zapisać niektórych powiązań z wynikami laboratoryjnymi. Możesz je dodać, edytując rekord.",
+    "imagingStudyLinkFailed": "Rekord został utworzony, ale nie udało się zapisać niektórych powiązań z badaniami obrazowymi. Możesz je dodać, edytując rekord."
   },
   "search": {
     "activeFilterCount": "{{count}} aktywnych filtrów",

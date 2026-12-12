@@ -103,7 +103,8 @@
   },
   "device": {
     "name": "{{browser}} unter {{os}}",
-    "unknown": "Unbekannter Browser"
+    "unknown": "Unbekannter Browser",
+    "mcpClient": "MCP-Client"
   },
   "emergencyContacts": {
     "actions": {
@@ -954,7 +955,8 @@
       "injuries": "Verletzungen",
       "symptoms": "Symptome",
       "conditions": "Erkrankungen",
-      "equipment": "Medizinische Geräte"
+      "equipment": "Medizinische Geräte",
+      "imagingStudies": "Bildgebungsuntersuchungen"
     },
     "records": {
       "visit": "diesem Besuch",
@@ -964,12 +966,14 @@
       "condition": "dieser Erkrankung",
       "treatment": "dieser Behandlung",
       "injury": "dieser Verletzung",
-      "symptom": "diesem Symptom"
+      "symptom": "diesem Symptom",
+      "imagingStudy": "dieser Bildgebungsuntersuchung"
     }
   },
   "recordRelationships": {
     "linkFailed": "Der Eintrag wurde erstellt, aber einige Terminverknüpfungen konnten nicht gespeichert werden. Sie können sie durch Bearbeiten des Eintrags hinzufügen.",
-    "labResultLinkFailed": "Der Eintrag wurde erstellt, aber einige Verknüpfungen mit Laborergebnissen konnten nicht gespeichert werden. Sie können sie durch Bearbeiten des Eintrags hinzufügen."
+    "labResultLinkFailed": "Der Eintrag wurde erstellt, aber einige Verknüpfungen mit Laborergebnissen konnten nicht gespeichert werden. Sie können sie durch Bearbeiten des Eintrags hinzufügen.",
+    "imagingStudyLinkFailed": "Der Eintrag wurde erstellt, aber einige Verknüpfungen mit Bildgebungsuntersuchungen konnten nicht gespeichert werden. Sie können sie durch Bearbeiten des Eintrags hinzufügen."
   },
   "search": {
     "activeFilterCount": "{{count}} aktive Filter",

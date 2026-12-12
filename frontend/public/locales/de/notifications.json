@@ -225,6 +225,18 @@
       "description": "Wenn von einem neuen Gerät auf Ihr Konto zugegriffen wird",
       "name": "Anmeldung von neuem Gerät"
     },
+    "mcp_access_reset": {
+      "description": "Wenn der Server alle MCP-Token widerruft: MCP wurde auf dem Server deaktiviert oder eine Sicherung wiederhergestellt",
+      "name": "Alle MCP-Token widerrufen"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Wenn ein Administrator Ihren MCP-Zugriff deaktiviert oder Ihre MCP-Token widerruft",
+      "name": "KI-Zugriff entzogen (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "Wenn ein MCP-Token für Ihr Konto erstellt wird",
+      "name": "MCP-Token erstellt"
+    },
     "medication_reminder_due": {
       "description": "Wenn es Zeit ist, ein geplantes Medikament einzunehmen",
       "name": "Medikamentenerinnerung"
@@ -457,6 +469,39 @@
       "formErrors": "Bitte korrigieren Sie die Formularfehler",
       "savedSuccess": "Vitalwerte erfolgreich {{action}}!",
       "saveFailed": "Vitalwerte konnten nicht {{action}} werden"
+    },
+    "mcp": {
+      "turnedOn": "Zugriff für KI-Agenten aktiviert.",
+      "turnedOff": "Zugriff für KI-Agenten deaktiviert.",
+      "accessSaved": "Agentenzugriff gespeichert.",
+      "tokenRevoked": "Token widerrufen.",
+      "saveFailed": "Die MCP-Einstellungen konnten nicht gespeichert werden. Bitte erneut versuchen.",
+      "revokeFailed": "Das Token konnte nicht widerrufen werden. Bitte erneut versuchen."
+    },
+    "adminUsers": {
+      "loadFailed": "Benutzer konnten nicht geladen werden. Bitte erneut versuchen.",
+      "roleChanged": "Rolle von {{username}} geändert.",
+      "roleChangeFailed": "Die Rolle konnte nicht geändert werden. Bitte erneut versuchen.",
+      "passwordReset": "Passwort von {{username}} zurückgesetzt.",
+      "passwordResetFailed": "Das Passwort konnte nicht zurückgesetzt werden. Bitte erneut versuchen.",
+      "forceChangeFailed": "Das Passwort wurde zurückgesetzt, aber eine Änderung bei der nächsten Anmeldung konnte nicht verlangt werden.",
+      "activated": "{{username}} wurde aktiviert.",
+      "deactivated": "{{username}} wurde deaktiviert.",
+      "statusFailed": "Der Kontostatus konnte nicht geändert werden. Bitte erneut versuchen.",
+      "deleted": "{{username}} wurde gelöscht.",
+      "deleteFailed": "Der Benutzer konnte nicht gelöscht werden. Bitte erneut versuchen."
+    },
+    "adminMcp": {
+      "failed": "Das hat nicht geklappt. Bitte erneut versuchen.",
+      "userAllowed": "{{username}} kann jetzt den KI-Zugriff einschalten.",
+      "userDisallowed": "{{username}} kann den KI-Zugriff nicht mehr nutzen.",
+      "tokenRevoked": "Token widerrufen.",
+      "userTokensRevoked": "Alle Token von {{username}} wurden widerrufen.",
+      "bulk": {
+        "allow": "Erlaubt. Benutzer: {{users}}.",
+        "disallow": "Verboten. Benutzer: {{users}}. Widerrufene Token: {{tokens}}.",
+        "revoke": "Widerrufene Token: {{tokens}}."
+      }
     }
   },
   "validation": {

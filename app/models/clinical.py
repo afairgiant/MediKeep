@@ -125,7 +125,6 @@ class Encounter(Base):
     id = Column(Integer, primary_key=True)
     patient_id = Column(Integer, ForeignKey("patients.id"))
     practitioner_id = Column(Integer, ForeignKey("practitioners.id"))
-    condition_id = Column(Integer, ForeignKey("conditions.id"), nullable=True)
 
     # Basic encounter information
     reason = Column(String, nullable=False)  # Reason for the encounter
@@ -178,7 +177,6 @@ class Encounter(Base):
     # Table Relationships
     patient = orm_relationship("Patient", back_populates="encounters")
     practitioner = orm_relationship("Practitioner", back_populates="encounters")
-    condition = orm_relationship("Condition")
 
     # Many-to-Many relationship with treatments through junction table
     treatment_relationships = orm_relationship(
@@ -193,6 +191,11 @@ class Encounter(Base):
     # Many-to-Many relationship with procedures through junction table
     procedure_relationships = orm_relationship(
         "EncounterProcedure", back_populates="encounter", cascade="all, delete-orphan"
+    )
+    imaging_study_relationships = orm_relationship(
+        "EncounterImagingStudy",
+        back_populates="encounter",
+        cascade="all, delete-orphan",
     )
 
     # Many-to-Many relationship with symptoms through junction table
@@ -265,6 +268,11 @@ class Condition(Base):
     encounter_relationships = orm_relationship(
         "EncounterCondition", back_populates="condition", cascade="all, delete-orphan"
     )
+    imaging_study_relationships = orm_relationship(
+        "ImagingStudyCondition",
+        back_populates="condition",
+        cascade="all, delete-orphan",
+    )
 
     patient = orm_relationship("Patient", back_populates="conditions")
     practitioner = orm_relationship("Practitioner", back_populates="conditions")
@@ -292,6 +300,17 @@ class Condition(Base):
     injury_relationships = orm_relationship(
         "InjuryCondition", back_populates="condition", cascade="all, delete-orphan"
     )
+
+    @property
+    def display_name(self):
+        """Name to show, else diagnosis, code description, ICD-10 code or id."""
+        return (
+            self.condition_name
+            or self.diagnosis
+            or self.code_description
+            or self.icd10_code
+            or f"Condition #{self.id}"
+        )
 
     # Indexes for performance
     __table_args__ = (
@@ -481,6 +500,12 @@ class Vitals(Base):
         String, nullable=True, index=True
     )  # e.g., "dexcom_clarity"; NULL for manual entries
 
+    # Set only on the reading kept in step with a blood donation; NULL for readings
+    # entered by hand. The reading is deleted with its donation.
+    blood_donation_id = Column(
+        Integer, ForeignKey("blood_donations.id", ondelete="CASCADE"), nullable=True
+    )
+
     # Audit fields
     created_at = Column(DateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
@@ -491,8 +516,11 @@ class Vitals(Base):
     patient = orm_relationship("Patient", back_populates="vitals")
     practitioner = orm_relationship("Practitioner", back_populates="vitals")
 
-    # Indexes for performance
-    __table_args__ = (Index("idx_vitals_patient_id", "patient_id"),)
+    # Indexes for performance; a donation has at most one linked reading
+    __table_args__ = (
+        Index("idx_vitals_patient_id", "patient_id"),
+        Index("idx_vitals_blood_donation_id", "blood_donation_id", unique=True),
+    )
 
 
 class Symptom(Base):
@@ -676,6 +704,17 @@ class BloodDonation(Base):
     )
 
     patient = orm_relationship("Patient", back_populates="blood_donations")
+
+    # The Vitals reading holding this donation's blood pressure and temperature.
+    # Not delete-orphan: readings without a donation are the normal case.
+    vitals_reading = orm_relationship(
+        "Vitals", uselist=False, cascade="all", passive_deletes=True
+    )
+
+    @property
+    def vitals_reading_id(self):
+        """Id of the linked Vitals reading, None when the donation has none."""
+        return self.vitals_reading.id if self.vitals_reading else None
 
     __table_args__ = (
         Index("idx_blood_donations_patient_date", "patient_id", "donation_date"),

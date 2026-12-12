@@ -27,6 +27,7 @@ const ENTITY_TO_API_PATH = {
   [ENTITY_TYPES.MEDICAL_EQUIPMENT]: 'medical-equipment',
   [ENTITY_TYPES.PRACTICE]: 'practices',
   [ENTITY_TYPES.BLOOD_DONATION]: 'blood-donations',
+  [ENTITY_TYPES.IMAGING_STUDY]: 'imaging-studies',
 };
 
 // Streamlined API service with proper logging integration
@@ -59,58 +60,72 @@ class ApiService {
     this.fallbackURL = isDevelopment()
       ? baseURL // In development, use same URL for fallback
       : '/api/v1'; // In production, use relative path
+    this.reachableBaseURL = baseURL;
   }
 
   getAuthHeaders() {
     return { 'Content-Type': 'application/json' };
   }
+  /**
+   * The Error for a failed response, with status, errorCode and data set.
+   * Logs it and sends an expired session to the login page.
+   */
+  buildHttpError(status, statusText, errorData, method, url, background) {
+    let errorMessage;
+    let fullErrorData;
+
+    try {
+      fullErrorData = JSON.parse(errorData);
+
+      // Log validation errors for debugging
+      if (status === 422) {
+        logger.error('Validation Error Details:', fullErrorData);
+      }
+
+      // Log authentication errors with more detail
+      if (status === 401 || status === 403) {
+        logger.error('Authentication Error:', {
+          status,
+          url: url,
+          error: fullErrorData,
+        });
+      }
+
+      // Use the error utility to extract a user-friendly message
+      errorMessage = extractErrorMessage(fullErrorData, status);
+    } catch {
+      errorMessage =
+        errorData || `HTTP error! status: ${status} - ${statusText}`;
+    }
+
+    // Outside the JSON parse, deliberately: an expired session is just as
+    // expired when the body is not JSON, and this used to be the one client
+    // that did nothing at all with a 401 beyond logging it. It carries most of
+    // the app's traffic, so an expired session surfaced as a generic error
+    // toast on whatever screen the user happened to be on, indistinguishable
+    // from a server fault. Same rule as every other client now.
+    if (status === 401) {
+      handleUnauthorized(url, { background });
+    }
+
+    logger.apiError('API Error', method, url, status, errorMessage);
+    const err = new Error(errorMessage);
+    err.status = status;
+    err.errorCode = fullErrorData?.error_code || null;
+    err.data = fullErrorData?.data ?? null;
+    return err;
+  }
+
   async handleResponse(response, method, url, background = false) {
     if (!response.ok) {
-      const errorData = await response.text();
-      let errorMessage;
-      let fullErrorData;
-
-      try {
-        fullErrorData = JSON.parse(errorData);
-
-        // Log validation errors for debugging
-        if (response.status === 422) {
-          logger.error('Validation Error Details:', fullErrorData);
-        }
-
-        // Log authentication errors with more detail
-        if (response.status === 401 || response.status === 403) {
-          logger.error('Authentication Error:', {
-            status: response.status,
-            url: url,
-            error: fullErrorData,
-          });
-        }
-
-        // Use the error utility to extract a user-friendly message
-        errorMessage = extractErrorMessage(fullErrorData, response.status);
-      } catch {
-        errorMessage =
-          errorData ||
-          `HTTP error! status: ${response.status} - ${response.statusText}`;
-      }
-
-      // Outside the JSON parse, deliberately: an expired session is just as
-      // expired when the body is not JSON, and this used to be the one client
-      // that did nothing at all with a 401 beyond logging it. It carries most of
-      // the app's traffic, so an expired session surfaced as a generic error
-      // toast on whatever screen the user happened to be on, indistinguishable
-      // from a server fault. Same rule as every other client now.
-      if (response.status === 401) {
-        handleUnauthorized(url, { background });
-      }
-
-      logger.apiError('API Error', method, url, response.status, errorMessage);
-      const err = new Error(errorMessage);
-      err.status = response.status;
-      err.errorCode = fullErrorData?.error_code || null;
-      err.data = fullErrorData?.data ?? null;
-      throw err;
+      throw this.buildHttpError(
+        response.status,
+        response.statusText,
+        await response.text(),
+        method,
+        url,
+        background
+      );
     }
 
     // logger.debug('API request successful', {
@@ -144,6 +159,7 @@ class ApiService {
       responseType,
       params,
       background = false,
+      singleAttempt = false,
     } = options;
 
     // Handle query parameters
@@ -186,8 +202,11 @@ class ApiService {
       config.body = JSON.stringify(data);
     }
 
-    // Try multiple URLs for Docker compatibility
-    const urls = [this.baseURL + url, this.fallbackURL + url];
+    // Try multiple URLs for Docker compatibility; a request that must not repeat gets one try
+    const bases = singleAttempt
+      ? [this.reachableBaseURL]
+      : [this.baseURL, this.fallbackURL];
+    const urls = bases.map(base => base + url);
     let lastError = null;
 
     for (let i = 0; i < urls.length; i++) {
@@ -202,6 +221,7 @@ class ApiService {
         );
 
         const response = await fetch(fullUrl, config);
+        this.reachableBaseURL = bases[i];
 
         // Handle blob responses specially
         if (responseType === 'blob' && response.ok) {
@@ -1484,7 +1504,7 @@ class ApiService {
   }
 
   // Generic link methods (record side). recordPath is the record's URL segment:
-  // procedures, symptoms, injuries, medications, conditions
+  // procedures, symptoms, injuries, medications, conditions, imaging-studies
   getRecordEncounterLinks(recordPath, recordId, signal) {
     return this.get(`/${recordPath}/${recordId}/encounters`, { signal });
   }
@@ -1493,7 +1513,13 @@ class ApiService {
       signal,
     });
   }
-  updateRecordEncounterLink(recordPath, recordId, relationshipId, data, signal) {
+  updateRecordEncounterLink(
+    recordPath,
+    recordId,
+    relationshipId,
+    data,
+    signal
+  ) {
     return this.put(
       `/${recordPath}/${recordId}/encounters/${relationshipId}`,
       data,
@@ -1532,6 +1558,58 @@ class ApiService {
   deleteRecordLabResultLink(recordPath, recordId, relationshipId, signal) {
     return this.delete(
       `/${recordPath}/${recordId}/lab-results/${relationshipId}`,
+      { signal }
+    );
+  }
+
+  // Imaging study links (record side). recordPath is procedures or conditions
+  getRecordImagingStudyLinks(recordPath, recordId, signal) {
+    return this.get(`/${recordPath}/${recordId}/imaging-studies`, { signal });
+  }
+  createRecordImagingStudyLinksBulk(recordPath, recordId, data, signal) {
+    return this.post(`/${recordPath}/${recordId}/imaging-studies/bulk`, data, {
+      signal,
+    });
+  }
+  updateRecordImagingStudyLink(
+    recordPath,
+    recordId,
+    relationshipId,
+    data,
+    signal
+  ) {
+    return this.put(
+      `/${recordPath}/${recordId}/imaging-studies/${relationshipId}`,
+      data,
+      { signal }
+    );
+  }
+  deleteRecordImagingStudyLink(recordPath, recordId, relationshipId, signal) {
+    return this.delete(
+      `/${recordPath}/${recordId}/imaging-studies/${relationshipId}`,
+      { signal }
+    );
+  }
+
+  // Imaging study links (study side). linkType is procedures or conditions
+  getImagingStudyLinks(studyId, linkType, signal) {
+    return this.get(`/imaging-studies/${studyId}/${linkType}`, { signal });
+  }
+  createImagingStudyLinksBulk(studyId, linkType, data, signal) {
+    return this.post(`/imaging-studies/${studyId}/${linkType}/bulk`, data, {
+      signal,
+    });
+  }
+  updateImagingStudyLink(studyId, linkType, relationshipId, data, signal) {
+    return this.put(
+      `/imaging-studies/${studyId}/${linkType}/${relationshipId}`,
+      data,
+      { signal }
+    );
+  }
+  deleteImagingStudyLink(studyId, linkType, relationshipId, signal) {
+    return this.delete(
+      `/imaging-studies/${studyId}/${linkType}/${relationshipId}`,
       { signal }
     );
   }
@@ -1679,11 +1757,9 @@ class ApiService {
   }
 
   sendMedicationTestReminder(medicationId, signal) {
-    return this.post(
-      `/medications/${medicationId}/reminders/test`,
-      null,
-      { signal }
-    );
+    return this.post(`/medications/${medicationId}/reminders/test`, null, {
+      signal,
+    });
   }
 
   sendVisitTestReminder(encounterId, signal) {
@@ -2350,6 +2426,198 @@ class ApiService {
         ? { patient_id: patientId }
         : {};
     return this.get('/blood-donations/eligibility', { params, signal });
+  }
+
+  // Imaging study methods; studies are created only by import
+  getImagingStudies(signal) {
+    return this.getEntities(ENTITY_TYPES.IMAGING_STUDY, signal);
+  }
+
+  getPatientImagingStudies(patientId, signal) {
+    return this.getPatientEntities(
+      ENTITY_TYPES.IMAGING_STUDY,
+      patientId,
+      signal
+    );
+  }
+
+  getImagingStudy(studyId, signal) {
+    return this.get(`/imaging-studies/${studyId}`, { signal });
+  }
+
+  getImagingStudySeries(studyId, signal) {
+    return this.get(`/imaging-studies/${studyId}/series`, { signal });
+  }
+
+  getImagingInstanceTags(studyId, instanceId, signal) {
+    return this.get(
+      `/imaging-studies/${studyId}/instances/${instanceId}/tags`,
+      { signal }
+    );
+  }
+
+  /**
+   * URL of one image's DICOM bytes, on whichever API base last answered a request.
+   * The request must carry the session cookie.
+   */
+  getImagingInstanceFileUrl(studyId, instanceId) {
+    return `${this.reachableBaseURL}/imaging-studies/${studyId}/instances/${instanceId}/file`;
+  }
+
+  /**
+   * Upload a .dcm or .zip as the raw request body and queue its import.
+   * onProgress receives (loadedBytes, totalBytes); resolves to the import job.
+   * Rejects with an AbortError when signal aborts, and with status 0 when no
+   * server could be reached.
+   */
+  async importImagingFile(file, patientId, { onProgress, signal } = {}) {
+    const params = new URLSearchParams({ filename: file.name });
+    if (patientId) params.append('patient_id', String(patientId));
+    const path = `/imaging-studies/import?${params}`;
+    const bases = [...new Set([this.baseURL, this.fallbackURL])];
+
+    for (let i = 0; i < bases.length; i++) {
+      try {
+        return await this.sendImagingUpload(
+          `${bases[i]}${path}`,
+          file,
+          onProgress,
+          signal
+        );
+      } catch (error) {
+        // Only an upload that never reached a server is retried on the fallback URL
+        const unreachable = error.status === 0 && !error.bytesSent;
+        logger.warn('imaging_upload_network_error', {
+          message: 'Imaging upload could not reach the server',
+          attempt: i + 1,
+          bytesSent: error.bytesSent ?? null,
+          component: 'ApiService',
+        });
+        if (!unreachable || i === bases.length - 1) throw error;
+      }
+    }
+    throw new Error('No API URL to upload to');
+  }
+
+  // XHR rather than fetch: fetch reports no upload progress
+  sendImagingUpload(url, file, onProgress, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(new DOMException('Upload aborted', 'AbortError'));
+        return;
+      }
+      const xhr = new XMLHttpRequest();
+      let bytesSent = 0;
+      const onAbort = () => xhr.abort();
+      const settle = (fn, value) => {
+        signal?.removeEventListener('abort', onAbort);
+        fn(value);
+      };
+
+      xhr.open('POST', url);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.setRequestHeader('Accept', 'application/json');
+      xhr.upload.onprogress = event => {
+        bytesSent = event.loaded;
+        if (onProgress && event.lengthComputable) {
+          onProgress(event.loaded, event.total);
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status < 200 || xhr.status >= 300) {
+          settle(
+            reject,
+            this.buildHttpError(
+              xhr.status,
+              xhr.statusText,
+              xhr.responseText,
+              'POST',
+              url,
+              false
+            )
+          );
+          return;
+        }
+        let body = null;
+        try {
+          body = JSON.parse(xhr.responseText);
+        } catch {
+          // Not JSON, e.g. a proxy's HTML page; rejected below
+        }
+        if (
+          typeof body?.job_id !== 'string' ||
+          typeof body?.status !== 'string'
+        ) {
+          const error = new Error('The import response had no job');
+          error.status = xhr.status;
+          error.malformed = true;
+          logger.apiError('API Error', 'POST', url, xhr.status, error.message);
+          settle(reject, error);
+          return;
+        }
+        settle(resolve, body);
+      };
+      xhr.onerror = () => {
+        const error = new Error('Network error during upload');
+        error.status = 0;
+        error.bytesSent = bytesSent;
+        settle(reject, error);
+      };
+      xhr.onabort = () =>
+        settle(reject, new DOMException('Upload aborted', 'AbortError'));
+      signal?.addEventListener('abort', onAbort, { once: true });
+      xhr.send(file);
+    });
+  }
+
+  // One try: a request lost after the server queued it would otherwise import twice
+  importImagingAttachment(fileId, signal, runId) {
+    return this.post(`/imaging-studies/from-attachment/${fileId}`, null, {
+      params: runId ? { run_id: runId } : undefined,
+      signal,
+      singleAttempt: true,
+    });
+  }
+
+  getImagingAttachmentCandidates(patientId, signal) {
+    return this.get('/imaging-studies/attachment-candidates', {
+      params: patientId ? { patient_id: patientId } : undefined,
+      signal,
+    });
+  }
+
+  startImagingAttachmentRun(fileIds, signal) {
+    return this.post(
+      '/imaging-studies/attachment-runs',
+      { file_ids: fileIds },
+      { signal, singleAttempt: true }
+    );
+  }
+
+  getImagingImportJob(jobId, signal) {
+    return this.get(`/imaging-studies/import/${jobId}`, { signal });
+  }
+
+  moveImagingStudy(studyId, targetPatientId, signal) {
+    return this.post(
+      `/imaging-studies/${studyId}/move`,
+      { target_patient_id: targetPatientId },
+      { signal }
+    );
+  }
+
+  updateImagingStudy(studyId, studyData, signal) {
+    return this.updateEntity(
+      ENTITY_TYPES.IMAGING_STUDY,
+      studyId,
+      studyData,
+      signal
+    );
+  }
+
+  deleteImagingStudy(studyId, signal) {
+    return this.deleteEntity(ENTITY_TYPES.IMAGING_STUDY, studyId, signal);
   }
 
   // Procedure methods

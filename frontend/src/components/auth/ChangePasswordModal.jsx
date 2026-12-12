@@ -2,9 +2,11 @@ import logger from '../../services/logger';
 
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Checkbox } from '@mantine/core';
 import { Modal } from '../ui';
 import { Button, Alert } from '../ui';
 import { apiService } from '../../services/api';
+import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import './ChangePasswordModal.css';
 
 const ChangePasswordModal = ({ isOpen, onClose }) => {
@@ -17,6 +19,8 @@ const ChangePasswordModal = ({ isOpen, onClose }) => {
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const { flags } = useFeatureFlags();
+  const [revokeMcpTokens, setRevokeMcpTokens] = useState(true);
 
   const handlePasswordInputChange = e => {
     const { name, value } = e.target;
@@ -34,6 +38,7 @@ const ChangePasswordModal = ({ isOpen, onClose }) => {
     });
     setError('');
     setSuccessMessage('');
+    setRevokeMcpTokens(true);
   };
 
   const handleClose = () => {
@@ -84,6 +89,7 @@ const ChangePasswordModal = ({ isOpen, onClose }) => {
       await apiService.changePassword({
         currentPassword: passwordData.currentPassword,
         newPassword: passwordData.newPassword,
+        ...(flags.mcp ? { revokeMcpTokens } : {}),
       });
 
       setSuccessMessage(t('changePassword.success'));
@@ -165,6 +171,17 @@ const ChangePasswordModal = ({ isOpen, onClose }) => {
               disabled={isChangingPassword}
             />
           </div>
+
+          {flags.mcp && (
+            <div className="form-group">
+              <Checkbox
+                label={t('settings:security.password.revokeMcpTokens')}
+                checked={revokeMcpTokens}
+                onChange={e => setRevokeMcpTokens(e.currentTarget.checked)}
+                disabled={isChangingPassword}
+              />
+            </div>
+          )}
 
           <div className="form-actions">
             <Button

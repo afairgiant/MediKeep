@@ -1,5 +1,6 @@
 {
   "categories": {
+    "imaging_studies": "Beeldvormend onderzoek",
     "blood_donations": "Bloeddonaties",
     "medications": "Medicatie",
     "conditions": "Aandoeningen",
@@ -20,6 +21,19 @@
     "medical_equipment": "Medische apparatuur"
   },
   "fields": {
+    "modalities": "Modaliteiten",
+    "studyDate": "Onderzoeksdatum",
+    "studyInstanceUid": "Onderzoeks-UID",
+    "linkedVisits": "Gekoppelde consulten",
+    "linkedProcedures": "Gekoppelde ingrepen",
+    "linkedConditions": "Gekoppelde aandoeningen",
+    "modality": "Modaliteit",
+    "institution": "Instelling",
+    "referringPhysician": "Verwijzend arts",
+    "accessionNumber": "Accessienummer",
+    "series": "Series",
+    "images": "Beelden",
+    "report": "Verslag",
     "donationDate": "Donatiedatum",
     "donationType": "Donatietype",
     "hemoglobin": "Hemoglobine",
@@ -173,6 +187,7 @@
     "anesthesiaType": "Type anesthesie",
     "associatedConditions": "Gekoppelde aandoeningen",
     "associatedMedications": "Gekoppelde medicijnen",
+    "associatedVisits": "Gekoppelde consulten",
     "attachedFiles": "Bijgevoegde bestanden",
     "birthYear": "Geboortejaar",
     "bodyPart": "Lichaamsdeel",

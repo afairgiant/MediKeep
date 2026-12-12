@@ -1,5 +1,6 @@
 import {
   IconBandage,
+  IconBodyScan,
   IconFlask,
   IconHeartbeat,
   IconPill,
@@ -8,6 +9,7 @@ import {
   IconThermometer,
 } from '@tabler/icons-react';
 
+import i18n from '../i18n/config';
 import { apiService } from '../services/api';
 import { symptomApi } from '../services/api/symptomApi';
 import type {
@@ -18,6 +20,7 @@ import type {
   LinkSource,
 } from '../types/encounterLinks';
 import { asList, asString, type Raw } from '../utils/rawValues';
+import { getStudyTitle, type StudyTitleSource } from './imagingConstants';
 
 const withParts = (name: unknown, ...parts: unknown[]): string => {
   const extras = parts.filter(Boolean).join(', ');
@@ -77,6 +80,12 @@ const medicationLabel = (r: Raw) =>
 
 const labResultLabel = (r: Raw) =>
   withParts(r.test_name, r.ordered_date, r.status);
+
+const imagingStudyLabel = (r: Raw) =>
+  withParts(
+    getStudyTitle(r as unknown as StudyTitleSource, i18n.t),
+    r.study_date
+  );
 
 export const ENCOUNTER_LINK_TYPES: EncounterLinkTypeConfig[] = [
   {
@@ -208,6 +217,24 @@ export const ENCOUNTER_LINK_TYPES: EncounterLinkTypeConfig[] = [
       relevance_note: note,
       purpose,
     }),
+  },
+  // No createType: studies are only added by importing their files
+  {
+    key: 'imagingStudies',
+    apiPath: 'imaging-studies',
+    categoryKey: 'imaging_studies',
+    entityType: 'imaging_study',
+    icon: IconBodyScan,
+    color: 'cyan',
+    supportsPurpose: false,
+    candidateLabel: imagingStudyLabel,
+    fetchCandidates: async (patientId, signal) =>
+      candidates(
+        asList(await apiService.getPatientImagingStudies(patientId, signal)),
+        imagingStudyLabel
+      ),
+    toRow: genericRow,
+    bulkBody: genericBody,
   },
 ];
 

@@ -28,10 +28,12 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconArrowLeft,
+  IconPlugConnected,
 } from '@tabler/icons-react';
+import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import './AdminSidebar.css';
 
-const getNavSections = t => [
+const getNavSections = (t, flags) => [
   {
     label: t('shared:labels.dashboard', 'Dashboard'),
     items: [
@@ -96,6 +98,15 @@ const getNavSections = t => [
         icon: IconTool,
         path: '/admin/tools',
       },
+      ...(flags.mcp
+        ? [
+            {
+              label: t('sidebar.items.mcp', 'AI access (MCP)'),
+              icon: IconPlugConnected,
+              path: '/admin/mcp',
+            },
+          ]
+        : []),
       {
         label: t('shared:labels.settings', 'Settings'),
         icon: IconSettings,
@@ -124,7 +135,8 @@ const isActive = (currentPath, item) => {
 
 const AdminSidebar = ({ isOpen, onToggle, currentPath }) => {
   const { t } = useTranslation(['admin', 'shared']);
-  const sections = useMemo(() => getNavSections(t), [t]);
+  const { flags } = useFeatureFlags();
+  const sections = useMemo(() => getNavSections(t, flags), [t, flags]);
 
   const closeSidebar = () => {
     if (isOpen) onToggle?.();
