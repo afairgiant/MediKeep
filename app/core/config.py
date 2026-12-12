@@ -264,7 +264,7 @@ def _parse_trusted_proxies(raw: str) -> tuple[list, list[str]]:
 
 class Settings:  # App Info
     APP_NAME: str = "MediKeep"
-    VERSION: str = "0.75.0"
+    VERSION: str = "0.76.1"
 
     DEBUG: bool = os.getenv("DEBUG", "False").lower() == "true"
 
