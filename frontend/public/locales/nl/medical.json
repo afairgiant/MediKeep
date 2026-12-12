@@ -126,10 +126,12 @@
       "notesPlaceholder": "Extra notities over deze donatie",
       "save": "Donatie opslaan",
       "update": "Donatie bijwerken",
-      "saving": "Donatie wordt opgeslagen..."
+      "saving": "Donatie wordt opgeslagen...",
+      "vitalsNote": "Bloeddruk en temperatuur worden ook vastgelegd bij Vitale functies."
     },
     "viewModal": {
-      "title": "Details van de bloeddonatie"
+      "title": "Details van de bloeddonatie",
+      "viewInVitals": "Bekijk bij Vitale functies"
     },
     "eligibility": {
       "title": "Volgende donatie",

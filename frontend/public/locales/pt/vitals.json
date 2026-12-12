@@ -75,6 +75,13 @@
     },
     "exampleValue": "por exemplo, {{value}}"
   },
+  "fromBloodDonation": {
+    "label": "Doação de sangue",
+    "open": "Abrir a doação de sangue de onde vem este registo",
+    "edit": "Edite a doação de sangue para alterar este registo",
+    "delete": "É removido quando a doação de sangue é eliminada ou os seus valores são apagados",
+    "notice": "Este registo vem de uma doação de sangue. Para o alterar, edite a doação."
+  },
   "glucoseContext": {
     "after_meal": "Pós-prandial",
     "before_meal": "Pré-prandial",

@@ -138,6 +138,8 @@ class BloodDonationResponse(TaggedEntityResponseMixin, read_model(BloodDonationB
     """Schema for blood donation responses."""
 
     id: int
+    # The Vitals reading holding this donation's blood pressure and temperature
+    vitals_reading_id: Optional[int] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
 

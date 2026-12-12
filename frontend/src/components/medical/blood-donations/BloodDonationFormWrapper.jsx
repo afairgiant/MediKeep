@@ -12,6 +12,7 @@ import {
   NumberInput,
   Tabs,
   Box,
+  Text,
 } from '@mantine/core';
 import { IconDroplet, IconHeartbeat, IconNotes } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -196,6 +197,12 @@ const BloodDonationFormWrapper = ({
 
             <Tabs.Panel value="screening">
               <Box mt="md">
+                <Text size="sm" c="dimmed" mb="sm">
+                  {t(
+                    'bloodDonations.form.vitalsNote',
+                    'Blood pressure and temperature are also recorded in Vital Signs.'
+                  )}
+                </Text>
                 <Grid>
                   <Grid.Col span={{ base: 12, sm: 6 }}>
                     <NumberInput
