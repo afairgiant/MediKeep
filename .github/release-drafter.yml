@@ -54,6 +54,29 @@ categories:
 
 change-template: '- $TITLE (#$NUMBER) by @$AUTHOR'
 
+# $CONTRIBUTORS also counts commit co-authors, so bots and tools show up without this
+exclude-contributors:
+  - 'dependabot[bot]'
+  - 'dependabot'
+  - 'github-actions[bot]'
+  - 'Copilot'
+  - 'claude'
+  - 'Claude'
+  - 'Claude Opus 5.5'
+  - 'Claude Opus 5'
+  - 'Claude Opus 4.8 (1M context)'
+
+new-contributor-template: '- $AUTHOR_MENTION made their first contribution in $CHANGE_REFERENCE'
+no-new-contributor-template: '- None this release'
+
 template: |
   ## 🌟 Changes in this release:
   $CHANGES
+
+  ## Contributors
+
+  Thanks to everyone who contributed to this release: $CONTRIBUTORS
+
+  ## New Contributors
+
+  $NEW_CONTRIBUTORS
