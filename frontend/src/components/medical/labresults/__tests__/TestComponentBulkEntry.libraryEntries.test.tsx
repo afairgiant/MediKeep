@@ -43,7 +43,7 @@ describe('HBsAg and parietal cell library matching', () => {
   });
 });
 
-describe('2-hour insulin, PT%, urine clarity and hsCRP library matching', () => {
+describe('2-hour insulin, PT%, urine clarity, hsCRP and anion gap library matching', () => {
   it.each([
     ['Insulin 2h', 'Insulin, 2-Hour Post-Glucose'],
     ['2-Hour OGTT Insulin', 'Insulin, 2-Hour Post-Glucose'],
@@ -59,6 +59,10 @@ describe('2-hour insulin, PT%, urine clarity and hsCRP library matching', () => 
     ['hs-CRP', 'High-Sensitivity C-Reactive Protein'],
     ['High Sensitivity CRP', 'High-Sensitivity C-Reactive Protein'],
     ['Cardiac CRP', 'High-Sensitivity C-Reactive Protein'],
+    ['Anion Gap', 'Anion Gap'],
+    ['AG', 'Anion Gap'],
+    ['AnGAP', 'Anion Gap'],
+    ['Serum Anion Gap', 'Anion Gap'],
   ])('links "%s" to %s', (name, canonical) => {
     expect(firstMatch(name)?.test_name).toBe(canonical);
   });
@@ -71,6 +75,7 @@ describe('2-hour insulin, PT%, urine clarity and hsCRP library matching', () => 
     expect(firstMatch('Urine Color')?.test_name).toBe('Urine Color');
     expect(firstMatch('CRP')?.test_name).toBe('C-Reactive Protein');
     expect(firstMatch('C-Reactive Protein')?.test_name).toBe('C-Reactive Protein');
+    expect(firstMatch('A/G')?.test_name).toBe('Albumin/Globulin Ratio');
   });
 
   it('keeps a numeric 2-hour insulin, PT% and hsCRP result, since those entries are quantitative', () => {
@@ -87,6 +92,11 @@ describe('2-hour insulin, PT%, urine clarity and hsCRP library matching', () => 
     const hscrp = 'hsCRP: 1.8 mg/L'.match(REGEX_PATTERNS.FULL_PATTERN);
     expect(hscrp![2]).toBe('1.8');
     expect(hscrp![3]).toBe('mg/L');
+    expect(firstMatch('Anion Gap')?.result_type).toBe('quantitative');
+    expect(firstMatch('Anion Gap')?.default_unit).toBe('mmol/L');
+    const anionGap = 'Anion Gap: 10 mmol/L'.match(REGEX_PATTERNS.FULL_PATTERN);
+    expect(anionGap![2]).toBe('10');
+    expect(anionGap![3]).toBe('mmol/L');
   });
 
   it('treats urine clarity as a textual descriptive result, not pos/neg', () => {

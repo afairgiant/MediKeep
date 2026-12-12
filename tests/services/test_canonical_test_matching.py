@@ -555,8 +555,8 @@ class TestCytologyMolecularAndFlowEntries:
         assert canonical_test_matching.find_canonical_match("PCR") is None
 
 
-class TestOgttInsulinProthrombinActivityUrineClarityAndHsCrp:
-    """Lock in the 2-hour insulin, PT%, urine clarity and hsCRP library entries."""
+class TestOgttInsulinProthrombinActivityUrineClarityHsCrpAndAnionGap:
+    """Lock in the 2-hour insulin, PT%, urine clarity, hsCRP and anion gap entries."""
 
     @pytest.mark.parametrize(
         "lab_name, canonical",
@@ -590,6 +590,10 @@ class TestOgttInsulinProthrombinActivityUrineClarityAndHsCrp:
             ("CRP-HS", "High-Sensitivity C-Reactive Protein"),
             ("Cardiac CRP", "High-Sensitivity C-Reactive Protein"),
             ("us-CRP", "High-Sensitivity C-Reactive Protein"),
+            ("Anion Gap", "Anion Gap"),
+            ("AG", "Anion Gap"),
+            ("AnGAP", "Anion Gap"),
+            ("Serum Anion Gap", "Anion Gap"),
         ],
     )
     def test_lab_names_resolve_to_their_entry(self, lab_name, canonical):
@@ -640,8 +644,11 @@ class TestOgttInsulinProthrombinActivityUrineClarityAndHsCrp:
             == "14979-9"
         )
         assert (
-            canonical_test_matching.get_test_info            ("Prothrombin Time")["test_code"]
+            canonical_test_matching.get_test_info("Prothrombin Time")["test_code"]
             == "5902-2"
+        )
+        assert (
+            canonical_test_matching.get_test_info("Anion Gap")["test_code"] == "10466-1"
         )
         assert (
             canonical_test_matching.get_test_info("C-Reactive Protein")["test_code"]
@@ -672,6 +679,14 @@ class TestOgttInsulinProthrombinActivityUrineClarityAndHsCrp:
             canonical_test_matching.find_canonical_match("hsCRP")
             == "High-Sensitivity C-Reactive Protein"
         )
+
+    def test_albumin_globulin_ratio_stays_separate_from_anion_gap(self):
+        """A/G is a protein ratio; AG is the calculated anion gap."""
+        assert (
+            canonical_test_matching.find_canonical_match("A/G")
+            == "Albumin/Globulin Ratio"
+        )
+        assert canonical_test_matching.find_canonical_match("AG") == "Anion Gap"
 
     @pytest.mark.parametrize(
         "lab_name",
@@ -704,6 +719,7 @@ class TestOgttInsulinProthrombinActivityUrineClarityAndHsCrp:
                 "quantitative",
                 "cardiology",
             ),
+            ("Anion Gap", "mmol/L", "quantitative", "chemistry"),
         ],
     )
     def test_entries_keep_the_expected_unit_and_result_type(
