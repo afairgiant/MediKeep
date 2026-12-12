@@ -165,6 +165,8 @@ export const TEXTUAL_PATTERN = new RegExp(
     // Titers: the numeric patterns would read "1:160" as the number 1.
     String.raw`[<>]?\s*1:\d+|` +
     String.raw`none seen|none|trace|few|rare|occasional|moderate|many|small|large|present|absent|` +
+    // Urine clarity is a description, not pos/neg: Clear, Slightly cloudy, Cloudy.
+    String.raw`slightly cloudy|slightly turbid|slightly hazy|cloudy|turbid|hazy|clear|milky|` +
     String.raw`[1-4]\+|` +
     String.raw`[<>]=?\s*\d+(?:\.\d+)?(?:\s+(?:${UNIT_PATTERN}))?|` +
     String.raw`\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?` +

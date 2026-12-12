@@ -398,6 +398,8 @@ describe('TEXTUAL_PATTERN: semi-quantitative results', () => {
     ['GFR Calculation: >60', 'GFR Calculation', '>60'],
     ['Epithelial Cells (non renal): 0-10', 'Epithelial Cells (non renal)', '0-10'],
     ['Glucose, UA: 3+', 'Glucose, UA', '3+'],
+    ['Urine Clarity: Clear', 'Urine Clarity', 'Clear'],
+    ['Urine Clarity: Slightly Cloudy', 'Urine Clarity', 'Slightly Cloudy'],
   ];
 
   it.each(cases)('parses "%s"', (line, expectedName, expectedValue) => {
