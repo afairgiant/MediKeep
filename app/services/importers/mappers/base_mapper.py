@@ -31,6 +31,9 @@ class MappedRecord:
     warnings: List[str] = field(default_factory=list)  # Values changed to fit
     # Source codes with no column (an RxNorm code, say), for relating records in one file
     source_codes: Dict[str, str] = field(default_factory=dict)
+    # Set by mappers with `distinct_by_id`: the resource carries a business identifier
+    # of its own
+    has_identifier: bool = False
 
 
 @dataclass(frozen=True)
@@ -57,6 +60,15 @@ class BaseResourceMapper(ABC):
 
     # Fields the user owns once a row exists; never overwritten on re-import
     preserve_on_update: Tuple[str, ...] = ("notes", "tags")
+    # Columns a re-import leaves as stored when the file has no value for them (None);
+    # kept_columns can narrow them per row. Edit detection also ignores a stored value
+    # in any of them when the last file written to the row gave no storable value for
+    # it; otherwise a change to it counts as an edit. Any of them can be masked on its
+    # own, so the file need not give or omit them together.
+    preserve_when_missing: Tuple[str, ...] = ()
+    # Two records from the same source whose ids differ are different records, even
+    # when their content hash is equal (see the service for the exceptions)
+    distinct_by_id: bool = False
 
     @abstractmethod
     def map(self, resource: dict, bundle: dict) -> Union[MappedRecord, Skipped, None]:
@@ -74,6 +86,14 @@ class BaseResourceMapper(ABC):
         """hash_parts for mapped column values, read from an unsaved row like a stored one."""
         row = self.MODEL(**data) if self.MODEL is not None else SimpleNamespace(**data)
         return self.hash_parts_for_row(row)
+
+    def kept_columns(self, data: dict, row: Any) -> Tuple[str, ...]:
+        """Columns an update leaves as stored: the file has no value for them and the row has one."""
+        return tuple(
+            name
+            for name in self.preserve_when_missing
+            if data.get(name) is None and getattr(row, name, None) is not None
+        )
 
     def covered(
         self, mapped: List[Tuple[MappedRecord, "BaseResourceMapper"]]

@@ -9,10 +9,12 @@ import re
 import time
 import zipfile
 from datetime import date
+from datetime import time as clock_time
 from itertools import permutations
 from pathlib import Path
 from typing import Optional
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,14 +23,22 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.logging.constants import LogFields
+from app.core.utils import datetime_utils
+from app.core.utils.visit_reminders import (
+    check_offsets_fit_visit_time,
+    reminder_fire_times,
+)
 from app.crud.patient import patient as patient_crud
 from app.models.activity_log import ActivityLog
 from app.models.models import (
     Allergy,
     Condition,
+    Encounter,
     ImportProvenance,
     Medication,
     PatientShare,
+    Practice,
+    Practitioner,
 )
 from app.schemas.patient import PatientCreate
 from app.services.importers import ccda_available, ccda_importer, upload
@@ -48,9 +58,17 @@ from tests.utils.user import create_random_user, create_user_token_headers
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "health_record_import"
 FIXTURE = FIXTURES / "fhir_bundle_minimal.json"
 MAPPER_FIXTURE = FIXTURES / "fhir_bundle_mapper.json"
+ENCOUNTER_FIXTURE = FIXTURES / "fhir_bundle_encounters.json"
 MYCHART_CCD = FIXTURES / "mychart_like_ccd.xml"
 EPIC_CCD = FIXTURES / "mychart_epic_synthetic.xml"
 FORMATS_URL = "/api/v1/health-records/import/formats"
+CHICAGO = ZoneInfo("America/Chicago")
+
+
+@pytest.fixture(autouse=True)
+def facility_zone(monkeypatch):
+    """Pin the facility zone; get_facility_timezone returns this cached value."""
+    monkeypatch.setattr(datetime_utils, "FACILITY_TIMEZONE", CHICAGO)
 
 
 def _preview_url(patient_id: int) -> str:
@@ -112,7 +130,7 @@ OWN_CONTENT = "Robin-only"
 
 
 def _with_own_content(xml: bytes) -> bytes:
-    """The C-CDA fixture with a problem, the drug allergy and a medication under other names.
+    """The C-CDA fixture with a problem, the drug allergy, a medication and both visit types under other names.
 
     A copy of the fixture under other ids maps to rows with the fixture's own
     content, which an import of both stores once. These names make the rows
@@ -122,6 +140,9 @@ def _with_own_content(xml: bytes) -> bytes:
         (b"Acute bronchitis", b"Robin-only problem"),
         (b"Penicillin G", b"Robin-only allergen"),
         (b"atorvastatin", b"Robin-only drug"),
+        # Both visit types, so neither can hide as a duplicate of the fixture's own visit
+        (b"Office or other outpatient visit", b"Robin-only visit"),
+        (b"Hospital admission", b"Robin-only admission"),
     )
     for old, new in names:
         assert old in xml
@@ -198,13 +219,23 @@ def _medications(db: Session, patient_id: int):
     return db.query(Medication).filter(Medication.patient_id == patient_id).all()
 
 
+def _encounters(db: Session, patient_id: int):
+    return db.query(Encounter).filter(Encounter.patient_id == patient_id).all()
+
+
 def _stored_names(db: Session, patient_id: int):
-    """(record type, name) of each condition, allergy and medication row, sorted."""
+    """(record type, name) of each condition, allergy, medication and visit row, sorted.
+
+    The name of a visit is its visit type, which _with_own_content changes; its
+    reason is not changed, and an empty type is read as "" so that sorting and
+    the OWN_CONTENT test do not meet None.
+    """
     return sorted(
         [
             *(("condition", c.diagnosis) for c in _conditions(db, patient_id)),
             *(("allergy", a.allergen) for a in _allergies(db, patient_id)),
             *(("medication", m.medication_name) for m in _medications(db, patient_id)),
+            *(("encounter", e.visit_type or "") for e in _encounters(db, patient_id)),
         ]
     )
 
@@ -213,7 +244,7 @@ def _assert_only_stored(db: Session, patient_id: int, alone: dict):
     """Check that the stored rows are those of the preview `alone` and none has a name from _with_own_content."""
     names = _stored_names(db, patient_id)
     assert not [name for _, name in names if OWN_CONTENT in name]
-    for record_type in ("condition", "allergy", "medication"):
+    for record_type in ("condition", "allergy", "medication", "encounter"):
         stored = [name for kind, name in names if kind == record_type]
         assert len(stored) == alone["counts"][record_type]["new"] > 0
 
@@ -223,6 +254,18 @@ def _provenance(db: Session, patient_id: int):
         db.query(ImportProvenance)
         .filter(ImportProvenance.patient_id == patient_id)
         .all()
+    )
+
+
+def _provenance_hash(db: Session, row) -> str:
+    """The content_hash stored for an imported visit."""
+    return (
+        db.query(ImportProvenance.content_hash)
+        .filter(
+            ImportProvenance.record_type == "encounter",
+            ImportProvenance.record_id == row.id,
+        )
+        .scalar()
     )
 
 
@@ -1392,6 +1435,45 @@ class TestExecute:
         ).json()
         assert preview["counts"]["condition"] == expected
 
+    def test_conditions_with_different_ids_and_equal_content_are_one_row(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that only visits keep different ids apart: conditions with equal content are one row."""
+        patient_id = user_with_patient["patient"].id
+        bundle = json.loads(FIXTURE.read_text())
+        copy = json.loads(json.dumps(bundle["entry"][1]))
+        copy["resource"]["id"] = "cond-1-copy"
+        bundle["entry"] = [
+            bundle["entry"][0],
+            bundle["entry"][1],
+            copy,
+            bundle["entry"][2],
+        ]
+        data = json.dumps(bundle).encode()
+        preview = client.post(
+            _preview_url(patient_id), files=_upload(data), headers=authenticated_headers
+        ).json()
+        assert preview["counts"]["condition"] == {
+            "new": 2,
+            "duplicate": 1,
+            "changed": 0,
+            "edited": 0,
+        }
+        response = client.post(
+            _execute_url(patient_id), files=_upload(data), headers=authenticated_headers
+        )
+        counts = response.json()["counts"]["condition"]
+        assert counts["created"] == 2
+        assert counts["skipped_duplicate"] == 1
+        assert len(_conditions(db_session, patient_id)) == 2
+        assert "cond-1-copy" not in {
+            p.external_id for p in _provenance(db_session, patient_id)
+        }
+
     def test_external_id_is_unique_per_patient_type_and_source(
         self, db_session: Session, user_with_patient
     ):
@@ -1832,6 +1914,2179 @@ class TestMapperFixture:
         assert "Condition/cond-htn: diagnosis truncated to 500 characters" in (
             response.json()["warnings"]
         )
+
+
+def _visit(
+    visit_id: str,
+    start: str,
+    *,
+    end: Optional[str] = None,
+    status: str = "finished",
+    type_display: Optional[str] = "Office visit",
+    reasons: tuple = ("Cough",),
+) -> dict:
+    """An Encounter entry for Patient/pat-1 whose type and reasons each have a display."""
+    period = {"start": start}
+    if end:
+        period["end"] = end
+    resource = {
+        "resourceType": "Encounter",
+        "id": visit_id,
+        "status": status,
+        "subject": {"reference": "Patient/pat-1"},
+        "period": period,
+    }
+    if type_display is not None:
+        resource["type"] = [{"coding": [{"code": "t", "display": type_display}]}]
+    if reasons:
+        resource["reasonCode"] = [
+            {"coding": [{"code": "r", "display": reason}]} for reason in reasons
+        ]
+    return {"resource": resource}
+
+
+def _visits_bundle(*entries: dict) -> bytes:
+    """The encounter fixture's Patient followed by the given entries."""
+    patient = json.loads(ENCOUNTER_FIXTURE.read_text())["entry"][0]
+    return _people_bundle(patient, *entries)
+
+
+class TestEncounterFixture:
+    """Test the encounter mapper end to end on the encounter fixture."""
+
+    WARNINGS = [
+        "Encounters: visits without a full, valid date, planned visits dated before "
+        "today, and visits that are cancelled, entered in error or of unknown status "
+        "were left out",
+        "Encounter/e6: no visit reason or type in the file, 'Visit' is used",
+    ]
+
+    def _execute(self, client, patient_id, headers, data=None):
+        response = client.post(
+            _execute_url(patient_id),
+            files=_upload(data or ENCOUNTER_FIXTURE.read_bytes()),
+            headers=headers,
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def test_preview_counts(
+        self, client: TestClient, user_with_patient, authenticated_headers
+    ):
+        """Test the counts and the exact warning list for the six visits."""
+        patient_id = user_with_patient["patient"].id
+        response = client.post(
+            _preview_url(patient_id),
+            files=_upload(ENCOUNTER_FIXTURE.read_bytes()),
+            headers=authenticated_headers,
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["total_resources"] == 6
+        assert body["counts"] == {
+            "encounter": {"new": 5, "duplicate": 0, "changed": 0, "edited": 0}
+        }
+        assert body["unsupported"] == {}
+        assert body["warnings"] == self.WARNINGS
+
+    def test_execute_writes_expected_rows(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test the five rows written, and a provenance row for each."""
+        patient_id = user_with_patient["patient"].id
+        body = self._execute(client, patient_id, authenticated_headers)
+        assert body["counts"]["encounter"]["created"] == 5
+        assert body["warnings"] == self.WARNINGS
+
+        provenance = {p.external_id: p for p in _provenance(db_session, patient_id)}
+        assert set(provenance) == {"e1", "e2", "e3", "e5", "e6"}
+        assert {p.record_type for p in provenance.values()} == {"encounter"}
+        rows = {e.id: e for e in _encounters(db_session, patient_id)}
+        assert len(rows) == 5
+
+        def stored(external_id):
+            row = rows[provenance[external_id].record_id]
+            return (
+                row.date,
+                row.visit_time,
+                row.reason,
+                row.visit_type,
+                row.duration_minutes,
+                row.notes,
+            )
+
+        assert stored("e1") == (
+            date(2024, 3, 1),
+            clock_time(9, 0),
+            "Cough",
+            "Office visit",
+            30,
+            None,
+        )
+        assert stored("e2") == (
+            date(2024, 3, 2),
+            clock_time(3, 0),
+            "Office visit",
+            "Office visit",
+            None,
+            None,
+        )
+        assert stored("e3") == (
+            date(2024, 3, 3),
+            None,
+            "Office visit",
+            "Office visit",
+            None,
+            None,
+        )
+        assert stored("e5") == (
+            date(2024, 3, 5),
+            None,
+            "Synthetic text only reason",
+            "Synthetic text only type",
+            None,
+            None,
+        )
+        assert stored("e6") == (date(2024, 3, 6), None, "Visit", None, None, None)
+        for row in rows.values():
+            assert (row.practitioner_id, row.location, row.priority) == (
+                None,
+                None,
+                None,
+            )
+
+    def test_same_day_visits_with_different_times_are_two_rows(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that two visits on one day at different times are not one row."""
+        patient_id = user_with_patient["patient"].id
+        data = _visits_bundle(
+            _visit("m", "2024-03-01T09:00:00-06:00"),
+            _visit("a", "2024-03-01T14:00:00-06:00"),
+        )
+        preview = client.post(
+            _preview_url(patient_id),
+            files=_upload(data),
+            headers=authenticated_headers,
+        ).json()
+        assert preview["counts"]["encounter"]["new"] == 2
+        body = self._execute(client, patient_id, authenticated_headers, data)
+        assert body["counts"]["encounter"]["created"] == 2
+        assert sorted(e.visit_time for e in _encounters(db_session, patient_id)) == [
+            clock_time(9, 0),
+            clock_time(14, 0),
+        ]
+
+    def test_start_times_are_stored_in_the_facility_zone(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that each start is stored as the facility's date and time, and re-imports as a duplicate."""
+        patient_id = user_with_patient["patient"].id
+        data = _visits_bundle(
+            _visit("late", "2024-03-02T01:30:00Z"),
+            _visit("ist", "2024-03-01T14:45:00+05:30"),
+            _visit("local", "2024-03-01T09:00:00"),
+        )
+        body = self._execute(client, patient_id, authenticated_headers, data)
+        assert body["counts"]["encounter"]["created"] == 3
+        provenance = {
+            p.external_id: p.record_id for p in _provenance(db_session, patient_id)
+        }
+        rows = {e.id: e for e in _encounters(db_session, patient_id)}
+        stored = {
+            name: (rows[record_id].date, rows[record_id].visit_time)
+            for name, record_id in provenance.items()
+        }
+        assert stored == {
+            "late": (date(2024, 3, 1), clock_time(19, 30)),
+            "ist": (date(2024, 3, 1), clock_time(3, 15)),
+            "local": (date(2024, 3, 1), None),
+        }
+        again = self._execute(client, patient_id, authenticated_headers, data)
+        assert again["counts"]["encounter"]["skipped_duplicate"] == 3
+        assert again["counts"]["encounter"]["created"] == 0
+
+    @pytest.mark.parametrize("second_reason", ["Fever", "Rash"])
+    def test_visits_equal_in_the_hashed_columns_are_one_row(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+        second_reason,
+    ):
+        """Test that a copy without an id that differs only in notes is one row, with the first one's notes."""
+        patient_id = user_with_patient["patient"].id
+        # The notes list the reasons after the main one: equal in the first case
+        # of the parameter and different in the second
+        first = _visit("v1", "2024-03-01", reasons=("Cough", "Fever"))
+        second = _visit("unused", "2024-03-01", reasons=("Cough", second_reason))
+        del second["resource"]["id"]
+        body = self._execute(
+            client, patient_id, authenticated_headers, _visits_bundle(first, second)
+        )
+        assert body["counts"]["encounter"]["created"] == 1
+        assert body["counts"]["encounter"]["skipped_duplicate"] == 1
+        rows = _encounters(db_session, patient_id)
+        assert [row.notes for row in rows] == ["Reasons: Fever"]
+        assert [p.external_id for p in _provenance(db_session, patient_id)] == ["v1"]
+
+    # Visits with different ids
+
+    @staticmethod
+    def _idless(start):
+        """A visit entry without an id."""
+        entry = _visit("unused", start)
+        del entry["resource"]["id"]
+        return entry
+
+    def _service(
+        self, db_session, user_with_patient, source, *entries, real_ids=True
+    ):
+        """Execute the visits through the service as the given source; return the visit counts.
+
+        A C-CDA visit counts as having an id only with an identifier, so with real_ids
+        each entry that has none gets one equal to its id.
+        """
+        for entry in entries:
+            resource = entry["resource"]
+            if real_ids and "identifier" not in resource:
+                resource["identifier"] = [{"system": "urn:x", "value": resource["id"]}]
+        result = HealthRecordImportService(db_session).execute(
+            json.loads(_visits_bundle(*entries)),
+            user_with_patient["patient"],
+            source,
+            source,
+            user_id=user_with_patient["user"].id,
+        )
+        return result.counts["encounter"]
+
+    def _both(self, client, patient_id, headers, entries, preview, execute):
+        """Preview, then execute, the visits and check both counts."""
+        data = _visits_bundle(*entries)
+        got = self._post(client, _preview_url(patient_id), headers, data)
+        assert got["counts"]["encounter"] == preview
+        body = self._execute(client, patient_id, headers, data)
+        assert body["counts"]["encounter"] == execute
+
+    @staticmethod
+    def _visit_provenance(db_session, patient_id):
+        """The provenance rows of the visits, read fresh."""
+        db_session.expire_all()
+        return [
+            p
+            for p in _provenance(db_session, patient_id)
+            if p.record_type == "encounter"
+        ]
+
+    def _ids(self, db_session, patient_id):
+        """The set of source ids stored for the visits (None for a visit without one)."""
+        return {
+            p.external_id for p in self._visit_provenance(db_session, patient_id)
+        }
+
+    def _id_map(self, db_session, patient_id):
+        """Source id -> record id for the visits."""
+        return {
+            p.external_id: p.record_id
+            for p in self._visit_provenance(db_session, patient_id)
+        }
+
+    def _delete_visit(self, db_session, patient_id, source, external_id):
+        """Delete the visit row of one provenance row; the provenance stays, as after a user delete."""
+        found = [
+            p
+            for p in self._visit_provenance(db_session, patient_id)
+            if p.source == source and p.external_id == external_id
+        ]
+        assert len(found) == 1
+        row = db_session.get(Encounter, found[0].record_id)
+        db_session.delete(row)
+        db_session.commit()
+
+    def test_same_day_date_only_visits_with_different_ids_are_two_rows(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that two date-only visits on one day under different ids stay two visits."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        entries = [_visit("v1", "2024-03-01"), _visit("v2", "2024-03-01")]
+        self._both(
+            client,
+            patient_id,
+            headers,
+            entries,
+            self._pv(new=2),
+            self._ex(created=2),
+        )
+        ids = self._id_map(db_session, patient_id)
+        assert set(ids) == {"v1", "v2"}
+        assert ids["v1"] != ids["v2"]
+        assert sorted(
+            (e.date, e.visit_time) for e in _encounters(db_session, patient_id)
+        ) == [(date(2024, 3, 1), None)] * 2
+        self._both(
+            client,
+            patient_id,
+            headers,
+            entries,
+            self._pv(duplicate=2),
+            self._ex(skipped_duplicate=2),
+        )
+        assert len(_encounters(db_session, patient_id)) == 2
+
+    def test_a_later_file_with_only_the_second_visit_adds_it(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a later file with a new id and the same content adds a visit."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        first = [_visit("v1", "2024-03-01")]
+        self._execute(client, patient_id, headers, _visits_bundle(*first))
+        first_row = self._id_map(db_session, patient_id)["v1"]
+        self._both(
+            client,
+            patient_id,
+            headers,
+            [_visit("v2", "2024-03-01")],
+            self._pv(new=1),
+            self._ex(created=1),
+        )
+        ids = self._id_map(db_session, patient_id)
+        assert set(ids) == {"v1", "v2"}
+        assert ids["v1"] == first_row
+        assert ids["v2"] != first_row
+        assert len(_encounters(db_session, patient_id)) == 2
+        self._both(
+            client,
+            patient_id,
+            headers,
+            first,
+            self._pv(duplicate=1),
+            self._ex(skipped_duplicate=1),
+        )
+        assert self._id_map(db_session, patient_id) == ids
+
+    def test_a_visit_before_an_id_matched_equal_visit_is_not_dropped(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a new id listed before an id-matched visit with equal content is a new visit."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(_visit("v2", "2024-03-01")),
+        )
+        v2_row = self._id_map(db_session, patient_id)["v2"]
+        self._both(
+            client,
+            patient_id,
+            headers,
+            [_visit("v1", "2024-03-01"), _visit("v2", "2024-03-01")],
+            self._pv(new=1, duplicate=1),
+            self._ex(created=1, skipped_duplicate=1),
+        )
+        ids = self._id_map(db_session, patient_id)
+        assert set(ids) == {"v1", "v2"}
+        assert ids["v2"] == v2_row
+        assert len(_encounters(db_session, patient_id)) == 2
+
+    def test_an_id_matched_visit_after_an_equal_visit_is_still_updated(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a visit matched by id after a visit with its new content is not dropped."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(
+                _visit("v1", "2024-03-01"),
+                _visit("v2", "2024-03-01", reasons=("Fever",)),
+            ),
+        )
+        self._both(
+            client,
+            patient_id,
+            headers,
+            [_visit("v1", "2024-03-01"), _visit("v2", "2024-03-01")],
+            self._pv(duplicate=1, changed=1),
+            self._ex(updated=1, skipped_duplicate=1),
+        )
+        v2_row = self._id_map(db_session, patient_id)["v2"]
+        assert db_session.get(Encounter, v2_row).reason == "Cough"
+        assert len(_encounters(db_session, patient_id)) == 2
+
+    def test_a_visit_under_a_renamed_id_is_a_second_visit(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a visit under a renamed id is added and leaves the stored visit as it is."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row, hash_before = self._visit_with_user_added_time(
+            client, db_session, patient_id, headers
+        )
+        self._both(
+            client,
+            patient_id,
+            headers,
+            [_visit("appt3-renamed", "2999-03-01", status="planned")],
+            self._pv(new=1),
+            self._ex(created=1),
+        )
+        self._assert_kept(client, headers, db_session, row, date(2999, 3, 1), [60])
+        assert _provenance_hash(db_session, row) == hash_before
+        assert self._provenance_external_id(db_session, row) == "appt3"
+        rows = _encounters(db_session, patient_id)
+        assert len(rows) == 2
+        assert [r.visit_time for r in rows if r.id != row.id] == [None]
+
+    def test_two_new_ids_do_not_both_claim_one_stored_id_less_visit(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that one stored visit without an id takes one new id, and the other id is a new visit."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(self._idless("2024-03-01")),
+        )
+        assert self._ids(db_session, patient_id) == {None}
+        entries = [_visit("v1", "2024-03-01"), _visit("v2", "2024-03-01")]
+        self._both(
+            client,
+            patient_id,
+            headers,
+            entries,
+            self._pv(new=1, duplicate=1),
+            self._ex(created=1, skipped_duplicate=1),
+        )
+        assert self._ids(db_session, patient_id) == {"v1", "v2"}
+        assert len(_encounters(db_session, patient_id)) == 2
+        self._both(
+            client,
+            patient_id,
+            headers,
+            entries,
+            self._pv(duplicate=2),
+            self._ex(skipped_duplicate=2),
+        )
+        assert self._ids(db_session, patient_id) == {"v1", "v2"}
+
+    def test_two_new_visits_matching_one_deleted_visit_are_both_created(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that two new visits matching one deleted visit are both created, and its provenance is deleted once."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        counts = self._service(
+            db_session, user_with_patient, "ccda", _visit("c1", "2024-03-01")
+        )
+        assert counts.created == 1
+        self._execute(
+            client, patient_id, headers, _visits_bundle(_visit("x", "2024-04-01"))
+        )
+        x_row = next(
+            e for e in _encounters(db_session, patient_id) if e.date == date(2024, 4, 1)
+        )
+        x_hash = _provenance_hash(db_session, x_row)
+        self._delete_visit(db_session, patient_id, "ccda", "c1")
+        deletes = []
+
+        def record(conn, cursor, statement, parameters, context, executemany):
+            if statement.lstrip().upper().startswith("DELETE FROM IMPORT_PROVENANCE"):
+                deletes.append(statement)
+
+        engine = db_session.get_bind()
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            self._both(
+                client,
+                patient_id,
+                headers,
+                [_visit("f1", "2024-03-01"), _visit("f2", "2024-03-01")],
+                self._pv(new=2),
+                self._ex(created=2),
+            )
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+        assert len(deletes) == 1
+        assert len(_encounters(db_session, patient_id)) == 3
+        assert {
+            (p.source, p.external_id)
+            for p in self._visit_provenance(db_session, patient_id)
+        } == {("fhir", "f1"), ("fhir", "f2"), ("fhir", "x")}
+        db_session.refresh(x_row)
+        assert x_row.date == date(2024, 4, 1)
+        assert x_row.visit_time is None
+        assert x_row.reason == "Cough"
+        assert x_row.visit_type == "Office visit"
+        assert _provenance_hash(db_session, x_row) == x_hash
+
+    @pytest.mark.parametrize(
+        "order",
+        ["idless-then-v1", "v1-then-idless", "v1-twice"],
+    )
+    def test_in_file_copies_of_a_visit(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+        order,
+    ):
+        """Test that an id-less copy before a copy with an id can add a second visit, which later imports keep."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        idless = self._idless("2024-03-01")
+        v1 = _visit("v1", "2024-03-01")
+        entries = {
+            "idless-then-v1": [idless, v1],
+            "v1-then-idless": [v1, idless],
+            "v1-twice": [v1, _visit("v1", "2024-03-01")],
+        }[order]
+        if order == "idless-then-v1":
+            self._both(
+                client,
+                patient_id,
+                headers,
+                entries,
+                self._pv(new=2),
+                self._ex(created=2),
+            )
+            assert self._ids(db_session, patient_id) == {None, "v1"}
+            assert len(_encounters(db_session, patient_id)) == 2
+        else:
+            self._both(
+                client,
+                patient_id,
+                headers,
+                entries,
+                self._pv(new=1, duplicate=1),
+                self._ex(created=1, skipped_duplicate=1),
+            )
+            assert self._ids(db_session, patient_id) == {"v1"}
+            assert len(_encounters(db_session, patient_id)) == 1
+        rows = len(_encounters(db_session, patient_id))
+        ids = self._ids(db_session, patient_id)
+        self._both(
+            client,
+            patient_id,
+            headers,
+            entries,
+            self._pv(duplicate=2),
+            self._ex(skipped_duplicate=2),
+        )
+        assert len(_encounters(db_session, patient_id)) == rows
+        assert self._ids(db_session, patient_id) == ids
+
+    def test_a_visit_kept_apart_from_its_own_source_is_new_even_with_another_sources_visit_stored(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a visit kept apart from a same-source visit can be new even with another source's visit stored."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        self._execute(
+            client, patient_id, headers, _visits_bundle(_visit("v1", "2024-03-01"))
+        )
+        counts = self._service(
+            db_session,
+            user_with_patient,
+            "ccda",
+            _visit("c1", "2024-03-01", reasons=("Fever",)),
+        )
+        assert counts.created == 1
+        counts = self._service(
+            db_session, user_with_patient, "ccda", _visit("c1", "2024-03-01")
+        )
+        assert counts.updated == 1
+        self._both(
+            client,
+            patient_id,
+            headers,
+            [_visit("v3", "2024-03-01")],
+            self._pv(new=1),
+            self._ex(created=1),
+        )
+        assert len(_encounters(db_session, patient_id)) == 3
+        assert {
+            (p.source, p.external_id)
+            for p in self._visit_provenance(db_session, patient_id)
+        } == {("fhir", "v1"), ("ccda", "c1"), ("fhir", "v3")}
+
+    @pytest.mark.parametrize("edited", [False, True], ids=["unedited", "edited"])
+    def test_two_visits_matching_one_visit_from_another_source(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+        edited,
+    ):
+        """Test that two visits both match one stored visit from another source, and an edited one is counted for each."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        counts = self._service(
+            db_session, user_with_patient, "ccda", _visit("c1", "2024-03-01")
+        )
+        assert counts.created == 1
+        row = _encounters(db_session, patient_id)[0]
+        if edited:
+            self._hand_edit(client, headers, row, reason="Edited by hand")
+        entries = [_visit("f1", "2024-03-01"), _visit("f2", "2024-03-01")]
+        if edited:
+            self._both(
+                client,
+                patient_id,
+                headers,
+                entries,
+                self._pv(changed=2, edited=2),
+                self._ex(skipped_edited=2),
+            )
+            db_session.expire_all()
+            db_session.refresh(row)
+            assert row.reason == "Edited by hand"
+        else:
+            self._both(
+                client,
+                patient_id,
+                headers,
+                entries,
+                self._pv(duplicate=2),
+                self._ex(skipped_duplicate=2),
+            )
+        assert len(_encounters(db_session, patient_id)) == 1
+        assert {
+            (p.source, p.external_id)
+            for p in self._visit_provenance(db_session, patient_id)
+        } == {("ccda", "c1")}
+
+    def test_a_visit_skipped_as_edited_leaves_the_stored_visit_without_an_id(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a visit skipped as edited does not give the stored visit its id, so a later visit with another id matches it too."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        self._execute(
+            client, patient_id, headers, _visits_bundle(self._idless("2024-03-01"))
+        )
+        row = _encounters(db_session, patient_id)[0]
+        self._hand_edit(client, headers, row, reason="Edited by hand")
+        body = self._execute(
+            client, patient_id, headers, _visits_bundle(_visit("v1", "2024-03-01"))
+        )
+        assert body["counts"]["encounter"] == self._ex(skipped_edited=1)
+        assert self._provenance_external_id(db_session, row) is None
+        self._both(
+            client,
+            patient_id,
+            headers,
+            [_visit("v2", "2024-03-01")],
+            self._pv(changed=1, edited=1),
+            self._ex(skipped_edited=1),
+        )
+        assert len(_encounters(db_session, patient_id)) == 1
+        assert self._ids(db_session, patient_id) == {None}
+        db_session.expire_all()
+        db_session.refresh(row)
+        assert row.reason == "Edited by hand"
+
+    def test_an_id_less_visit_takes_a_deleted_visit_ahead_of_a_live_one(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that an id-less visit matches the first stored visit with its content, here a deleted one, before a live one."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(_visit("v9", "2024-03-01", reasons=("Fever",))),
+        )
+        body = self._execute(
+            client, patient_id, headers, _visits_bundle(self._idless("2024-03-01"))
+        )
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        body = self._execute(
+            client, patient_id, headers, _visits_bundle(_visit("v9", "2024-03-01"))
+        )
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        live_id = self._id_map(db_session, patient_id)[None]
+        self._delete_visit(db_session, patient_id, "fhir", "v9")
+        self._both(
+            client,
+            patient_id,
+            headers,
+            [self._idless("2024-03-01")],
+            self._pv(new=1),
+            self._ex(created=1),
+        )
+        rows = _encounters(db_session, patient_id)
+        assert len(rows) == 2
+        assert live_id in {r.id for r in rows}
+        provenance = self._visit_provenance(db_session, patient_id)
+        assert len(provenance) == 2
+        assert all(p.external_id is None for p in provenance)
+
+    def test_ccda_visits_are_separated_only_by_real_identifiers(
+        self,
+        db_session: Session,
+        user_with_patient,
+    ):
+        """Test that a C-CDA visit counts as having an id only with an identifier of its own."""
+        a = _visit("a", "2024-03-01")
+        b = _visit("b", "2024-03-01")
+        a["resource"]["identifier"] = [{"system": "urn:x", "value": "A"}]
+        b["resource"]["identifier"] = [{"system": "urn:x", "value": "B"}]
+        counts = self._service(db_session, user_with_patient, "ccda", a, b)
+        assert counts.created == 2
+        counts = self._service(
+            db_session,
+            user_with_patient,
+            "ccda",
+            _visit("c", "2024-03-02"),
+            _visit("d", "2024-03-02"),
+            real_ids=False,
+        )
+        assert counts.created == 1
+        assert counts.skipped_duplicate == 1
+
+    def test_ccda_visits_sharing_one_identifier_are_added_again_when_moved(
+        self,
+        db_session: Session,
+        user_with_patient,
+    ):
+        """Test that visits sharing one C-CDA id can be added again when a later export moves one to a new place."""
+        patient_id = user_with_patient["patient"].id
+        same = [{"system": "urn:x", "value": "SAME"}]
+
+        def entry(visit_id, **kwargs):
+            visit = _visit(visit_id, "2024-03-01", **kwargs)
+            visit["resource"]["identifier"] = same
+            return visit
+
+        first = entry("enc-own")
+        counts = self._service(
+            db_session,
+            user_with_patient,
+            "ccda",
+            first,
+            entry("enc-at-2", reasons=("Fever",)),
+        )
+        assert counts.created == 2
+        counts = self._service(
+            db_session,
+            user_with_patient,
+            "ccda",
+            first,
+            entry("enc-at-3", reasons=("Fever",)),
+        )
+        assert (counts.created, counts.skipped_duplicate) == (1, 1)
+        assert len(_encounters(db_session, patient_id)) == 3
+        assert self._ids(db_session, patient_id) == {
+            "enc-own",
+            "enc-at-2",
+            "enc-at-3",
+        }
+        counts = self._service(
+            db_session,
+            user_with_patient,
+            "ccda",
+            first,
+            entry("enc-at-4", reasons=("Fever",)),
+        )
+        assert (counts.created, counts.skipped_duplicate) == (1, 1)
+        assert len(_encounters(db_session, patient_id)) == 4
+        assert self._ids(db_session, patient_id) == {
+            "enc-own",
+            "enc-at-2",
+            "enc-at-3",
+            "enc-at-4",
+        }
+
+    def test_warnings_and_logs_carry_no_visit_text(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+        caplog,
+    ):
+        """Test that warnings and log records name the visits by id and never quote their text."""
+        patient_id = user_with_patient["patient"].id
+        marker = "ZQXMARK"
+        textual = {"text": f"{marker} text"}
+        bare = {"coding": [{"code": marker}]}
+        no_reason = _visit("plain", "2024-03-05", type_display=None, reasons=())
+        no_reason["resource"]["type"] = [bare]
+        no_reason["resource"]["reasonCode"] = [bare]
+        text_only = _visit("textonly", "2024-03-06", type_display=None, reasons=())
+        text_only["resource"]["type"] = [textual]
+        text_only["resource"]["reasonCode"] = [textual]
+        data = _visits_bundle(
+            _visit(
+                "long",
+                "2024-03-01",
+                type_display=f"{marker} " + "t" * 150,
+                reasons=(f"{marker} reason",),
+            ),
+            no_reason,
+            _visit(
+                "gone",
+                "2024-03-02",
+                status="cancelled",
+                type_display=f"{marker} type",
+                reasons=(f"{marker} reason",),
+            ),
+            _visit(
+                "later",
+                "2999-01-01",
+                type_display=f"{marker} type",
+                reasons=(f"{marker} reason",),
+            ),
+            _visit(
+                "past-plan",
+                "2024-03-04",
+                status="planned",
+                type_display=f"{marker} type",
+                reasons=(f"{marker} reason",),
+            ),
+            text_only,
+            # 01:30 UTC on the 9th is the evening of the 8th in the facility zone
+            _visit("tz", "2024-03-09T01:30:00Z", type_display=f"{marker} type"),
+        )
+        # The app's loggers sit under medical_records.app, held at the configured
+        # level (WARNING in tests), so lowering the root alone would hide their DEBUG
+        with caplog.at_level("DEBUG"), caplog.at_level(
+            "DEBUG", logger="medical_records.app"
+        ):
+            preview = client.post(
+                _preview_url(patient_id),
+                files=_upload(data),
+                headers=authenticated_headers,
+            ).json()
+            executed = self._execute(client, patient_id, authenticated_headers, data)
+        for warnings in (preview["warnings"], executed["warnings"]):
+            assert warnings == [
+                self.WARNINGS[0],
+                "Encounter/long: visit type truncated to 100 characters",
+                "Encounter/plain: no visit reason or type in the file, "
+                "'Visit' is used",
+            ]
+            assert not [
+                w
+                for w in warnings
+                if marker in w
+                or any(
+                    day in w
+                    for day in ("2999", "2024-03-04", "2024-03-08", "2024-03-09")
+                )
+            ]
+        assert executed["counts"]["encounter"]["created"] == 5
+        # The marker text is stored, and still never reaches a warning or a log record
+        row = {e.date: e for e in _encounters(db_session, patient_id)}[date(2024, 3, 6)]
+        assert row.reason == f"{marker} text"
+        assert row.visit_type == f"{marker} text"
+
+        # Timing, thread and location attributes are numbers or paths that can
+        # hold "2999" by chance; everything else, extras included, is searched
+        skipped = {
+            "created",
+            "msecs",
+            "relativeCreated",
+            "thread",
+            "process",
+            "lineno",
+            "pathname",
+            "asctime",
+        }
+
+        def record_text(record) -> str:
+            """The message and every other attribute written out, but the skipped ones."""
+            values = [str(v) for k, v in vars(record).items() if k not in skipped]
+            return " ".join([record.getMessage(), *values])
+
+        assert not [
+            record
+            for record in caplog.records
+            if marker in record_text(record)
+            or "2999" in record_text(record)
+            or "2024-03-04" in record_text(record)
+            or "2024-03-08" in record_text(record)
+            or "2024-03-09" in record_text(record)
+        ]
+        assert marker not in caplog.text
+
+    def test_future_planned_visit_is_imported_and_past_one_left_out(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a planned visit in the future arrives as an upcoming visit and a past one does not."""
+        patient_id = user_with_patient["patient"].id
+        data = _visits_bundle(
+            _visit("future", "2999-01-01", status="planned"),
+            _visit("past", "2024-03-04", status="planned"),
+        )
+        preview = client.post(
+            _preview_url(patient_id),
+            files=_upload(data),
+            headers=authenticated_headers,
+        ).json()
+        assert preview["counts"]["encounter"]["new"] == 1
+        body = self._execute(client, patient_id, authenticated_headers, data)
+        assert body["counts"]["encounter"]["created"] == 1
+        for warnings in (preview["warnings"], body["warnings"]):
+            assert warnings.count(self.WARNINGS[0]) == 1
+        rows = _encounters(db_session, patient_id)
+        assert [row.date for row in rows] == [date(2999, 1, 1)]
+        assert rows[0].reminder_enabled is False
+
+    def test_reschedule_with_same_id_updates_in_place(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a planned visit moved to a new date under the same id is updated, not added."""
+        patient_id = user_with_patient["patient"].id
+        first = self._execute(
+            client,
+            patient_id,
+            authenticated_headers,
+            _visits_bundle(_visit("appt", "2999-01-01", status="planned")),
+        )
+        assert first["counts"]["encounter"]["created"] == 1
+        second = self._execute(
+            client,
+            patient_id,
+            authenticated_headers,
+            _visits_bundle(_visit("appt", "2999-02-01", status="planned")),
+        )
+        assert second["counts"]["encounter"]["updated"] == 1
+        assert [e.date for e in _encounters(db_session, patient_id)] == [
+            date(2999, 2, 1)
+        ]
+
+    def _post(self, client, url, headers, data, form=None):
+        """Post a bundle with optional form fields; return the parsed body."""
+        response = client.post(
+            url, data=form or {}, files=_upload(data), headers=headers
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    @staticmethod
+    def _pv(new=0, duplicate=0, changed=0, edited=0):
+        """The preview counts dict for visits."""
+        return {
+            "new": new,
+            "duplicate": duplicate,
+            "changed": changed,
+            "edited": edited,
+        }
+
+    @staticmethod
+    def _ex(created=0, updated=0, skipped_duplicate=0, skipped_edited=0):
+        """The execute counts dict for visits."""
+        return {
+            "created": created,
+            "updated": updated,
+            "skipped_duplicate": skipped_duplicate,
+            "skipped_edited": skipped_edited,
+        }
+
+    def _stored(self, db_session, row):
+        """The visit's stored (date, visit_time), read fresh."""
+        db_session.expire_all()
+        db_session.refresh(row)
+        return row.date, row.visit_time
+
+    def _hand_edit(self, client, headers, row, **fields):
+        """Change a visit in MediKeep through the API."""
+        response = client.put(
+            f"/api/v1/encounters/{row.id}", json=fields, headers=headers
+        )
+        assert response.status_code == 200, response.text
+
+    def _visit_whose_time_was_kept(self, client, db_session, patient_id, headers):
+        """Import a visit at 2999-01-01 09:00, then a date-only file for the same day that keeps the time."""
+        row = self._timed_visit_with_offsets(
+            client,
+            db_session,
+            patient_id,
+            headers,
+            "appt6",
+            "2999-01-01T09:00:00-06:00",
+            [60],
+        )
+        body = self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(_visit("appt6", "2999-01-01", status="planned")),
+        )
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        assert self._stored(db_session, row) == (date(2999, 1, 1), clock_time(9, 0))
+        return row
+
+    def _timed_visit_with_offsets(
+        self, client, db_session, patient_id, headers, visit_id, start, offsets
+    ):
+        """Import one planned visit at start, then give it reminder offsets; return the row."""
+        self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(_visit(visit_id, start, status="planned")),
+        )
+        row = next(
+            e
+            for e in _encounters(db_session, patient_id)
+            if e.date == date.fromisoformat(start[:10])
+        )
+        response = client.put(
+            f"/api/v1/encounters/{row.id}",
+            json={"reminder_enabled": True, "reminder_offsets": offsets},
+            headers=headers,
+        )
+        assert response.status_code == 200, response.text
+        return row
+
+    def _assert_kept(self, client, headers, db_session, row, day, offsets):
+        """The visit is on day at its kept 09:00 with its offsets, and the merged rules accept it."""
+        db_session.expire_all()
+        db_session.refresh(row)
+        assert row.date == day
+        assert row.visit_time == clock_time(9, 0)
+        assert row.reminder_offsets == offsets
+        check_offsets_fit_visit_time(row.visit_time, row.reminder_offsets)
+        response = client.put(
+            f"/api/v1/encounters/{row.id}",
+            json={"reminder_offsets": [120]},
+            headers=headers,
+        )
+        assert response.status_code == 200, response.text
+
+    @pytest.mark.parametrize(
+        "start, offsets, skip_edited",
+        [
+            ("2999-01-01", [60], "true"),
+            ("2999-01-01T15:00:00", [60], "true"),
+            ("2999-01-01T25:00:00-06:00", [60], "true"),
+            ("2999-01-01", [60], "false"),
+            ("2999-01-01", [1440], "true"),
+            ("2999-01-01", None, "true"),
+        ],
+        ids=[
+            "date-only",
+            "no-offset",
+            "unparseable-time",
+            "skip-edited-off",
+            "day-offset",
+            "no-offsets",
+        ],
+    )
+    def test_reimport_without_a_start_time_keeps_the_stored_time(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+        start,
+        offsets,
+        skip_edited,
+    ):
+        """Test that a file with no storable start time keeps the stored time on the same date.
+
+        Reminder settings are left as they are.
+        """
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._timed_visit_with_offsets(
+            client,
+            db_session,
+            patient_id,
+            headers,
+            "appt2",
+            "2999-01-01T09:00:00-06:00",
+            offsets,
+        )
+        assert row.visit_time == clock_time(9, 0)
+        hash_before = _provenance_hash(db_session, row)
+        data = _visits_bundle(_visit("appt2", start, status="planned"))
+        form = {"skip_edited": skip_edited}
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == {
+            "new": 0,
+            "duplicate": 1,
+            "changed": 0,
+            "edited": 0,
+        }
+        body = self._post(client, _execute_url(patient_id), headers, data, form=form)
+        assert body["counts"]["encounter"] == {
+            "created": 0,
+            "updated": 0,
+            "skipped_duplicate": 1,
+            "skipped_edited": 0,
+        }
+        assert _provenance_hash(db_session, row) != hash_before
+        assert not any("appt2" in w for w in preview["warnings"] + body["warnings"])
+        self._assert_kept(client, headers, db_session, row, date(2999, 1, 1), offsets)
+        # The next import of the same file finds nothing changed or edited
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == {
+            "new": 0,
+            "duplicate": 1,
+            "changed": 0,
+            "edited": 0,
+        }
+        body = self._post(client, _execute_url(patient_id), headers, data, form=form)
+        assert body["counts"]["encounter"]["skipped_duplicate"] == 1
+        assert body["counts"]["encounter"]["updated"] == 0
+
+    def test_reimport_dropping_only_the_time_keeps_the_stored_time(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that dropping only the time from a visit's start keeps the stored time on the same day."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._timed_visit_with_offsets(
+            client,
+            db_session,
+            patient_id,
+            headers,
+            "appt2",
+            "2999-01-01T09:00:00-06:00",
+            [60],
+        )
+        assert row.visit_time == clock_time(9, 0)
+        hash_before = _provenance_hash(db_session, row)
+        data = _visits_bundle(_visit("appt2", "2999-01-01", status="planned"))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == {
+            "new": 0,
+            "duplicate": 1,
+            "changed": 0,
+            "edited": 0,
+        }
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == {
+            "created": 0,
+            "updated": 0,
+            "skipped_duplicate": 1,
+            "skipped_edited": 0,
+        }
+        assert _provenance_hash(db_session, row) != hash_before
+        self._assert_kept(client, headers, db_session, row, date(2999, 1, 1), [60])
+        # The next import of the same file finds nothing changed or edited
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == {
+            "new": 0,
+            "duplicate": 1,
+            "changed": 0,
+            "edited": 0,
+        }
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"]["skipped_duplicate"] == 1
+        assert body["counts"]["encounter"]["updated"] == 0
+
+    def test_a_date_only_file_after_a_shifted_conversion_clears_the_time(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that after a shifted conversion a date-only file clears the time; a timed file restores date and time.
+
+        01:30 UTC on the 2nd is stored as the 1st at 19:30. A later file with the date-only
+        2nd moves the visit to the 2nd and clears the time. When a later file gives the time
+        again, the visit goes back to the 1st at 19:30, and the next import finds nothing
+        changed.
+        """
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(_visit("appt", "2999-01-02T01:30:00Z", status="planned")),
+        )
+        row = _encounters(db_session, patient_id)[0]
+        assert (row.date, row.visit_time) == (date(2999, 1, 1), clock_time(19, 30))
+        data = _visits_bundle(_visit("appt", "2999-01-02", status="planned"))
+
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"]["updated"] == 1
+        db_session.expire_all()
+        db_session.refresh(row)
+        assert (row.date, row.visit_time) == (date(2999, 1, 2), None)
+
+        # The file gives the time again: the visit goes back to the converted date and time
+        data = _visits_bundle(_visit("appt", "2999-01-02T01:30:00Z", status="planned"))
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        db_session.expire_all()
+        db_session.refresh(row)
+        assert (row.date, row.visit_time) == (date(2999, 1, 1), clock_time(19, 30))
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    def test_a_date_only_file_for_another_day_clears_the_converted_time(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a date-only file for another day than the converted date clears the stored time."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        body = self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(_visit("v", "2026-03-01T01:30:00Z")),
+        )
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        row = _encounters(db_session, patient_id)[0]
+        assert self._stored(db_session, row) == (date(2026, 2, 28), clock_time(19, 30))
+        data = _visits_bundle(_visit("v", "2026-03-01"))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert self._stored(db_session, row) == (date(2026, 3, 1), None)
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    @pytest.mark.parametrize(
+        "start, offsets, skip_edited, fires",
+        [
+            ("2999-01-02", [60], "true", []),
+            ("2999-01-02T15:00:00", [60], "true", []),
+            ("2999-01-02T25:00:00-06:00", [60], "true", []),
+            ("2999-01-02", [60], "false", []),
+            ("2999-01-02", [1440], "true", [1440]),
+            ("2999-01-02", None, "true", []),
+        ],
+        ids=[
+            "date-only",
+            "no-offset",
+            "unparseable-time",
+            "skip-edited-off",
+            "day-offset",
+            "no-offsets",
+        ],
+    )
+    def test_reimport_moving_the_date_without_a_start_time_clears_the_time(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+        start,
+        offsets,
+        skip_edited,
+        fires,
+    ):
+        """Test that a file with no storable start time for another date clears the time, not the reminders."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._timed_visit_with_offsets(
+            client,
+            db_session,
+            patient_id,
+            headers,
+            "appt2",
+            "2999-01-01T09:00:00-06:00",
+            offsets,
+        )
+        assert row.visit_time == clock_time(9, 0)
+        data = _visits_bundle(_visit("appt2", start, status="planned"))
+        form = {"skip_edited": skip_edited}
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data, form=form)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        for warning in preview["warnings"] + body["warnings"]:
+            assert "appt2" not in warning
+            assert "remind" not in warning.lower()
+        db_session.expire_all()
+        db_session.refresh(row)
+        assert row.date == date(2999, 1, 2)
+        assert row.visit_time is None
+        assert row.reminder_enabled is True
+        assert row.reminder_offsets == offsets
+        fire_offsets = [
+            o
+            for o, _ in reminder_fire_times(
+                row.date, row.visit_time, row.reminder_offsets
+            )
+        ]
+        assert fire_offsets == fires
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+        body = self._post(client, _execute_url(patient_id), headers, data, form=form)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        response = client.put(
+            f"/api/v1/encounters/{row.id}",
+            json={"reason": "Checked by hand"},
+            headers=headers,
+        )
+        assert response.status_code == 200, response.text
+
+    def test_a_moved_date_clears_a_time_added_by_hand(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a date-only file for another day clears a start time that was added in MediKeep."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row, _ = self._visit_with_user_added_time(
+            client, db_session, patient_id, headers
+        )
+        data = _visits_bundle(_visit("appt3", "2999-03-02", status="planned"))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert self._stored(db_session, row) == (date(2999, 3, 2), None)
+        assert row.reminder_offsets == [60]
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    def test_a_same_day_date_only_file_keeps_a_converted_time(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a date-only file for the converted date keeps the converted time."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        body = self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(_visit("v", "2026-03-01T01:30:00Z")),
+        )
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        row = _encounters(db_session, patient_id)[0]
+        assert self._stored(db_session, row) == (date(2026, 2, 28), clock_time(19, 30))
+        data = _visits_bundle(_visit("v", "2026-02-28", reasons=("Fever",)))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert self._stored(db_session, row) == (date(2026, 2, 28), clock_time(19, 30))
+        assert row.reason == "Fever"
+
+    def _visit_with_user_added_time(
+        self, client, db_session, patient_id, headers, hand_time="09:00"
+    ):
+        """Import a date-only visit, then give it hand_time and [60] in MediKeep; return the row and hash."""
+        self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(_visit("appt3", "2999-03-01", status="planned")),
+        )
+        row = _encounters(db_session, patient_id)[0]
+        assert row.visit_time is None
+        response = client.put(
+            f"/api/v1/encounters/{row.id}",
+            json={"visit_time": hand_time, "reminder_offsets": [60]},
+            headers=headers,
+        )
+        assert response.status_code == 200, response.text
+        return row, _provenance_hash(db_session, row)
+
+    def _provenance_external_id(self, db_session, row):
+        """The source id stored for an imported visit."""
+        return (
+            db_session.query(ImportProvenance.external_id)
+            .filter(
+                ImportProvenance.record_type == "encounter",
+                ImportProvenance.record_id == row.id,
+            )
+            .scalar()
+        )
+
+    @pytest.mark.parametrize("skip_edited", ["true", "false"])
+    def test_user_added_time_on_a_date_only_visit_is_kept(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+        skip_edited,
+    ):
+        """Test that a time added in MediKeep is no edit and survives an unchanged date-only file."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row, hash_before = self._visit_with_user_added_time(
+            client, db_session, patient_id, headers
+        )
+        data = _visits_bundle(_visit("appt3", "2999-03-01", status="planned"))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == {
+            "new": 0,
+            "duplicate": 1,
+            "changed": 0,
+            "edited": 0,
+        }
+        body = self._post(
+            client,
+            _execute_url(patient_id),
+            headers,
+            data,
+            form={"skip_edited": skip_edited},
+        )
+        counts = body["counts"]["encounter"]
+        assert counts["skipped_duplicate"] == 1
+        assert counts["updated"] == 0
+        assert counts["created"] == 0
+        self._assert_kept(client, headers, db_session, row, date(2999, 3, 1), [60])
+        assert _provenance_hash(db_session, row) == hash_before
+        assert len(_encounters(db_session, patient_id)) == 1
+
+    @pytest.mark.parametrize("reimport_id", [None], ids=["no-id"])
+    def test_content_matched_visit_keeps_a_user_added_time(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+        reimport_id,
+    ):
+        """Test that a visit without an id, matched by content, keeps a time added in MediKeep."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row, hash_before = self._visit_with_user_added_time(
+            client, db_session, patient_id, headers
+        )
+        entry = _visit(reimport_id or "unused", "2999-03-01", status="planned")
+        if reimport_id is None:
+            del entry["resource"]["id"]
+        data = _visits_bundle(entry)
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == {
+            "new": 0,
+            "duplicate": 1,
+            "changed": 0,
+            "edited": 0,
+        }
+        body = self._execute(client, patient_id, headers, data)
+        counts = body["counts"]["encounter"]
+        assert counts["skipped_duplicate"] == 1
+        assert counts["created"] == 0
+        assert counts["updated"] == 0
+        self._assert_kept(client, headers, db_session, row, date(2999, 3, 1), [60])
+        assert _provenance_hash(db_session, row) == hash_before
+        # A file with no id leaves the stored id
+        assert self._provenance_external_id(db_session, row) == (reimport_id or "appt3")
+        assert len(_encounters(db_session, patient_id)) == 1
+
+    def test_file_change_updates_a_visit_with_a_user_added_time(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a real file change still applies to a visit whose time was added in MediKeep."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row, _hash = self._visit_with_user_added_time(
+            client, db_session, patient_id, headers
+        )
+        data = _visits_bundle(
+            _visit("appt3", "2999-03-01", status="planned", reasons=("Fever",))
+        )
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == {
+            "new": 0,
+            "duplicate": 0,
+            "changed": 1,
+            "edited": 0,
+        }
+        body = self._execute(client, patient_id, headers, data)
+        assert body["counts"]["encounter"]["updated"] == 1
+        db_session.expire_all()
+        db_session.refresh(row)
+        assert row.reason == "Fever"
+        self._assert_kept(client, headers, db_session, row, date(2999, 3, 1), [60])
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == {
+            "new": 0,
+            "duplicate": 1,
+            "changed": 0,
+            "edited": 0,
+        }
+
+    def test_an_edit_elsewhere_still_counts_when_the_time_is_kept(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that ignoring a kept start time does not hide an edit to another column."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(
+                _visit("appt4", "2999-01-04T09:00:00-06:00", status="planned")
+            ),
+        )
+        row = _encounters(db_session, patient_id)[0]
+        assert row.visit_time == clock_time(9, 0)
+        response = client.put(
+            f"/api/v1/encounters/{row.id}",
+            json={"reason": "Edited by hand"},
+            headers=headers,
+        )
+        assert response.status_code == 200, response.text
+        data = _visits_bundle(_visit("appt4", "2999-01-04", status="planned"))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == {
+            "new": 0,
+            "duplicate": 0,
+            "changed": 1,
+            "edited": 1,
+        }
+        body = self._execute(client, patient_id, headers, data)
+        assert body["counts"]["encounter"]["skipped_edited"] == 1
+        assert body["counts"]["encounter"]["updated"] == 0
+        db_session.expire_all()
+        db_session.refresh(row)
+        assert row.reason == "Edited by hand"
+        assert row.visit_time == clock_time(9, 0)
+
+        body = self._post(
+            client,
+            _execute_url(patient_id),
+            headers,
+            data,
+            form={"skip_edited": "false"},
+        )
+        assert body["counts"]["encounter"]["updated"] == 1
+        db_session.expire_all()
+        db_session.refresh(row)
+        assert row.reason == "Cough"
+        assert row.visit_time == clock_time(9, 0)
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == {
+            "new": 0,
+            "duplicate": 1,
+            "changed": 0,
+            "edited": 0,
+        }
+
+    def test_a_start_time_in_the_file_replaces_the_stored_one(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a start time the file does give is written over the stored one."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._timed_visit_with_offsets(
+            client,
+            db_session,
+            patient_id,
+            headers,
+            "appt5",
+            "2999-01-01T09:00:00-06:00",
+            [60],
+        )
+        data = _visits_bundle(
+            _visit("appt5", "2999-01-01T10:00:00-06:00", status="planned")
+        )
+        body = self._execute(client, patient_id, headers, data)
+        assert body["counts"]["encounter"]["updated"] == 1
+        db_session.expire_all()
+        db_session.refresh(row)
+        assert row.visit_time == clock_time(10, 0)
+
+    def test_a_file_giving_a_time_after_a_kept_time_applies_it(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a file moving the visit, with a time, applies after an import kept the time."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._visit_whose_time_was_kept(client, db_session, patient_id, headers)
+        data = _visits_bundle(
+            _visit("appt6", "2999-01-08T10:00:00-06:00", status="planned")
+        )
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert self._stored(db_session, row) == (date(2999, 1, 8), clock_time(10, 0))
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    def test_a_kept_time_settles_when_the_file_gives_it_again(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a file giving back the kept time is a duplicate, and its time then counts as the file's."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._visit_whose_time_was_kept(client, db_session, patient_id, headers)
+        data = _visits_bundle(
+            _visit("appt6", "2999-01-01T09:00:00-06:00", status="planned")
+        )
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(duplicate=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        assert self._stored(db_session, row) == (date(2999, 1, 1), clock_time(9, 0))
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+        self._hand_edit(client, headers, row, visit_time="11:00")
+        edited = self._post(client, _preview_url(patient_id), headers, data)
+        assert edited["counts"]["encounter"] == self._pv(changed=1, edited=1)
+
+    def test_alternating_files_with_and_without_the_time_are_duplicates(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that files giving the time and files without it, alternating, are duplicates and keep the time."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        timed = _visits_bundle(_visit("a", "2024-05-01T09:00:00-05:00"))
+        dated = _visits_bundle(_visit("a", "2024-05-01"))
+        kept = (date(2024, 5, 1), clock_time(9, 0))
+
+        body = self._execute(client, patient_id, headers, timed)
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        row = _encounters(db_session, patient_id)[0]
+        assert self._stored(db_session, row) == kept
+        h_timed = _provenance_hash(db_session, row)
+
+        preview = self._post(client, _preview_url(patient_id), headers, dated)
+        assert preview["counts"]["encounter"] == self._pv(duplicate=1)
+        assert _provenance_hash(db_session, row) == h_timed
+        body = self._execute(client, patient_id, headers, dated)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        h_dated = _provenance_hash(db_session, row)
+        assert h_dated != h_timed
+        assert self._stored(db_session, row) == kept
+
+        preview = self._post(client, _preview_url(patient_id), headers, timed)
+        assert preview["counts"]["encounter"] == self._pv(duplicate=1)
+        assert _provenance_hash(db_session, row) == h_dated
+        body = self._execute(client, patient_id, headers, timed)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        assert _provenance_hash(db_session, row) == h_timed
+        assert self._stored(db_session, row) == kept
+
+        body = self._execute(client, patient_id, headers, dated)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        assert self._stored(db_session, row) == kept
+
+    def test_a_file_time_replaces_a_time_added_by_hand(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a time in the file replaces a time added in MediKeep to a date-only visit.
+
+        The visit matches by id and the last file gave no time, so the hand time is no edit.
+        An uploaded file can thus replace a hand-entered time without an edited flag; accepted.
+        """
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row, _hash = self._visit_with_user_added_time(
+            client, db_session, patient_id, headers, hand_time="14:00"
+        )
+        assert row.visit_time == clock_time(14, 0)
+        data = _visits_bundle(
+            _visit("appt3", "2999-03-01T09:00:00-06:00", status="planned")
+        )
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert self._stored(db_session, row) == (date(2999, 3, 1), clock_time(9, 0))
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    def test_a_changed_file_time_still_counts_as_an_edit(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a hand change to a time the last file gave is an edit, and a new file time is skipped."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._timed_visit_with_offsets(
+            client,
+            db_session,
+            patient_id,
+            headers,
+            "appt7",
+            "2999-01-01T09:00:00-06:00",
+            [60],
+        )
+        self._hand_edit(client, headers, row, visit_time="11:00")
+        data = _visits_bundle(
+            _visit("appt7", "2999-01-01T10:00:00-06:00", status="planned")
+        )
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1, edited=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(skipped_edited=1)
+        assert self._stored(db_session, row) == (date(2999, 1, 1), clock_time(11, 0))
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(changed=1, edited=1)
+
+    def test_an_edit_elsewhere_still_counts_after_a_kept_time(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a hand-edited reason still counts as an edit once a kept time is stored."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._visit_whose_time_was_kept(client, db_session, patient_id, headers)
+        self._hand_edit(client, headers, row, reason="Edited by hand")
+        data = _visits_bundle(
+            _visit("appt6", "2999-01-01T09:00:00-06:00", status="planned")
+        )
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1, edited=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(skipped_edited=1)
+        db_session.expire_all()
+        db_session.refresh(row)
+        assert row.reason == "Edited by hand"
+        assert (row.date, row.visit_time) == (date(2999, 1, 1), clock_time(9, 0))
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(changed=1, edited=1)
+
+    def test_a_hand_changed_time_after_a_kept_time_is_replaced(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test the accepted false 'unedited': a hand change after a dropped time is replaced.
+
+        The last file written gave no time, so provenance cannot tell a hand change from
+        the kept time. An uploaded file can replace the hand time without an edited flag.
+        """
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._timed_visit_with_offsets(
+            client,
+            db_session,
+            patient_id,
+            headers,
+            "appt8",
+            "2999-01-01T09:00:00-06:00",
+            [60],
+        )
+        dropped = _visits_bundle(_visit("appt8", "2999-01-01", status="planned"))
+        body = self._post(client, _execute_url(patient_id), headers, dropped)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        self._hand_edit(client, headers, row, visit_time="11:00")
+        assert self._stored(db_session, row) == (date(2999, 1, 1), clock_time(11, 0))
+        data = _visits_bundle(
+            _visit("appt8", "2999-01-01T09:00:00-06:00", status="planned")
+        )
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert self._stored(db_session, row) == (date(2999, 1, 1), clock_time(9, 0))
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    def test_a_hand_changed_time_counts_as_an_edit_when_the_file_drops_it(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a hand change to a time the last file gave is an edit when the file now drops it."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._timed_visit_with_offsets(
+            client,
+            db_session,
+            patient_id,
+            headers,
+            "appt9",
+            "2999-01-01T09:00:00-06:00",
+            [60],
+        )
+        self._hand_edit(client, headers, row, visit_time="11:00")
+        data = _visits_bundle(_visit("appt9", "2999-01-01", status="planned"))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1, edited=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(skipped_edited=1)
+        assert self._stored(db_session, row) == (date(2999, 1, 1), clock_time(11, 0))
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(changed=1, edited=1)
+
+    def _visit_with_a_duration(self, client, db_session, patient_id, headers):
+        """Import a finished visit on 2024-05-01 from 09:00 to 09:30 and return its row."""
+        body = self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(
+                _visit(
+                    "d",
+                    "2024-05-01T09:00:00-05:00",
+                    end="2024-05-01T09:30:00-05:00",
+                )
+            ),
+        )
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        row = _encounters(db_session, patient_id)[0]
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 1),
+            clock_time(9, 0),
+            30,
+        )
+        return row
+
+    def _stored_with_duration(self, db_session, row):
+        """The visit's stored (date, visit_time, duration_minutes), read fresh."""
+        db_session.expire_all()
+        db_session.refresh(row)
+        return row.date, row.visit_time, row.duration_minutes
+
+    def test_a_file_without_a_duration_keeps_the_stored_one(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a file giving no duration keeps the stored duration and still applies its other changes."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._visit_with_a_duration(client, db_session, patient_id, headers)
+        data = _visits_bundle(_visit("d", "2024-05-01", reasons=("Fever",)))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 1),
+            clock_time(9, 0),
+            30,
+        )
+        assert row.reason == "Fever"
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    def test_a_file_dropping_only_the_end_keeps_the_duration_and_settles(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a file giving the start but no end is a duplicate and keeps the stored duration."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._visit_with_a_duration(client, db_session, patient_id, headers)
+        data = _visits_bundle(_visit("d", "2024-05-01T09:00:00-05:00"))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(duplicate=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 1),
+            clock_time(9, 0),
+            30,
+        )
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    def test_a_moved_date_keeps_the_stored_duration(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a date-only file moving the visit clears the time and keeps the stored duration."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._visit_with_a_duration(client, db_session, patient_id, headers)
+        data = _visits_bundle(_visit("d", "2024-05-02"))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 2),
+            None,
+            30,
+        )
+        again = self._post(client, _preview_url(patient_id), headers, data)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    def test_a_hand_added_duration_is_no_edit_and_a_file_duration_replaces_it(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a duration added in MediKeep after a file without one is no edit and can be replaced."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        dated = _visits_bundle(_visit("h", "2024-05-01"))
+        body = self._execute(client, patient_id, headers, dated)
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        row = _encounters(db_session, patient_id)[0]
+        self._hand_edit(client, headers, row, duration_minutes=45)
+
+        preview = self._post(client, _preview_url(patient_id), headers, dated)
+        assert preview["counts"]["encounter"] == self._pv(duplicate=1)
+        body = self._execute(client, patient_id, headers, dated)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 1),
+            None,
+            45,
+        )
+
+        timed = _visits_bundle(
+            _visit(
+                "h", "2024-05-01T09:00:00-05:00", end="2024-05-01T09:30:00-05:00"
+            )
+        )
+        preview = self._post(client, _preview_url(patient_id), headers, timed)
+        assert preview["counts"]["encounter"] == self._pv(changed=1)
+        body = self._execute(client, patient_id, headers, timed)
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 1),
+            clock_time(9, 0),
+            30,
+        )
+        again = self._post(client, _preview_url(patient_id), headers, timed)
+        assert again["counts"]["encounter"] == self._pv(duplicate=1)
+
+    def test_a_kept_duration_settles_when_the_file_gives_it_again(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a file giving back the kept duration is a duplicate that refreshes the hash and keeps it."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._visit_with_a_duration(client, db_session, patient_id, headers)
+        h_full = _provenance_hash(db_session, row)
+        full = _visits_bundle(
+            _visit("d", "2024-05-01T09:00:00-05:00", end="2024-05-01T09:30:00-05:00")
+        )
+        start_only = _visits_bundle(_visit("d", "2024-05-01T09:00:00-05:00"))
+
+        body = self._execute(client, patient_id, headers, start_only)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        h_start_only = _provenance_hash(db_session, row)
+        assert h_start_only != h_full
+
+        preview = self._post(client, _preview_url(patient_id), headers, full)
+        assert preview["counts"]["encounter"] == self._pv(duplicate=1)
+        assert _provenance_hash(db_session, row) == h_start_only
+        body = self._execute(client, patient_id, headers, full)
+        assert body["counts"]["encounter"] == self._ex(skipped_duplicate=1)
+        assert _provenance_hash(db_session, row) == h_full
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 1),
+            clock_time(9, 0),
+            30,
+        )
+
+        self._hand_edit(client, headers, row, duration_minutes=45)
+        edited = self._post(client, _preview_url(patient_id), headers, full)
+        assert edited["counts"]["encounter"] == self._pv(changed=1, edited=1)
+
+    def test_a_hand_changed_duration_counts_as_an_edit_when_the_file_drops_it(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a hand change to a duration the last file gave is an edit when the file now drops it."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        row = self._visit_with_a_duration(client, db_session, patient_id, headers)
+        self._hand_edit(client, headers, row, duration_minutes=45)
+        data = _visits_bundle(_visit("d", "2024-05-01T09:00:00-05:00"))
+
+        preview = self._post(client, _preview_url(patient_id), headers, data)
+        assert preview["counts"]["encounter"] == self._pv(changed=1, edited=1)
+        body = self._post(client, _execute_url(patient_id), headers, data)
+        assert body["counts"]["encounter"] == self._ex(skipped_edited=1)
+        assert self._stored_with_duration(db_session, row) == (
+            date(2024, 5, 1),
+            clock_time(9, 0),
+            45,
+        )
+
+    def test_reimport_is_duplicate(
+        self, client: TestClient, user_with_patient, authenticated_headers
+    ):
+        """Test that importing the fixture twice creates nothing the second time."""
+        patient_id = user_with_patient["patient"].id
+        first = self._execute(client, patient_id, authenticated_headers)
+        assert first["counts"]["encounter"]["created"] == 5
+        second = self._execute(client, patient_id, authenticated_headers)
+        assert second["counts"]["encounter"]["created"] == 0
+        assert second["counts"]["encounter"]["skipped_duplicate"] == 5
+
+    def test_local_edit_is_skipped(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a visit whose reason was edited in MediKeep is left alone."""
+        patient_id = user_with_patient["patient"].id
+        self._execute(client, patient_id, authenticated_headers)
+        cough = next(
+            e for e in _encounters(db_session, patient_id) if e.reason == "Cough"
+        )
+        cough.reason = "Edited by hand"
+        db_session.commit()
+
+        body = self._execute(client, patient_id, authenticated_headers)
+        assert body["counts"]["encounter"]["skipped_edited"] == 1
+        assert body["counts"]["encounter"]["created"] == 0
+        db_session.refresh(cough)
+        assert cough.reason == "Edited by hand"
 
 
 def _lisinopril_concept() -> dict:
@@ -2838,11 +5093,11 @@ needs_library = pytest.mark.skipif(
 class TestCcdaFixture:
     """Test preview and execute on the MyChart-style C-CDA, as XML and as a zip."""
 
-    # Resources the converter produces besides the Patient; the three mapped
+    # Resources the converter produces besides the Patient; the four mapped
     # types give 2 conditions, 1 allergy (the "no known food allergy" entry
-    # maps to nothing) and 2 medications
+    # maps to nothing), 2 medications and 2 visits
     TOTAL_RESOURCES = 25
-    EXPECTED_NEW = {"condition": 2, "allergy": 1, "medication": 2}
+    EXPECTED_NEW = {"condition": 2, "allergy": 1, "medication": 2, "encounter": 2}
 
     def test_preview_xml(
         self, client: TestClient, user_with_patient, authenticated_headers
@@ -2911,7 +5166,7 @@ class TestCcdaFixture:
         }
         assert len(_medications(db_session, patient_id)) == 2
         provenance = _provenance(db_session, patient_id)
-        assert len(provenance) == 5
+        assert len(provenance) == 7
         assert {p.source for p in provenance} == {"ccda"}
         assert len(_import_logs(db_session, patient_id)) == 1
 
@@ -2926,10 +5181,205 @@ class TestCcdaFixture:
             "condition": 0,
             "allergy": 0,
             "medication": 0,
+            "encounter": 0,
         }
         assert {
             k: v["skipped_duplicate"] for k, v in counts.items()
         } == self.EXPECTED_NEW
+
+    def _encounter_rows(self, db_session: Session, patient_id: int) -> dict:
+        """The stored visits by date; the FHIR ids are derived UUIDs, so the date finds them."""
+        rows = {e.date: e for e in _encounters(db_session, patient_id)}
+        assert len(rows) == len(_encounters(db_session, patient_id))
+        return rows
+
+    def test_ccda_fixture_imports_its_encounters(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test the two visits of the fixture: ENC-5001 and ENC-5002, found by date."""
+        patient_id = user_with_patient["patient"].id
+        response = client.post(
+            _execute_url(patient_id),
+            files=_upload(MYCHART_CCD.read_bytes(), "DOC0001.XML"),
+            headers=authenticated_headers,
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["counts"]["encounter"]["created"] == 2
+        assert not any("Encounter" in w for w in body["warnings"])
+
+        rows = self._encounter_rows(db_session, patient_id)
+        assert set(rows) == {date(2024, 3, 1), date(2023, 11, 5)}
+        office = rows[date(2024, 3, 1)]
+        assert (
+            office.visit_time,
+            office.reason,
+            office.visit_type,
+            office.duration_minutes,
+            office.notes,
+        ) == (
+            clock_time(9, 0),
+            "Essential hypertension",
+            "Office or other outpatient visit",
+            30,
+            None,
+        )
+        admission = rows[date(2023, 11, 5)]
+        # The stay is over 600 minutes, so no duration
+        assert (
+            admission.visit_time,
+            admission.reason,
+            admission.visit_type,
+            admission.duration_minutes,
+            admission.notes,
+        ) == (
+            clock_time(9, 45),
+            "Hospital admission",
+            "Hospital admission",
+            None,
+            "Discharge: Discharged to home",
+        )
+        for row in rows.values():
+            assert (row.location, row.priority, row.practitioner_id) == (
+                None,
+                None,
+                None,
+            )
+
+    def test_clinician_and_place_text_is_not_written_when_codes_have_names(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that, when the visit's codes have names, the clinician and practice in its text are in no column."""
+        patient_id = user_with_patient["patient"].id
+        response = client.post(
+            _execute_url(patient_id),
+            files=_upload(MYCHART_CCD.read_bytes(), "DOC0001.XML"),
+            headers=authenticated_headers,
+        )
+        assert response.status_code == 200, response.text
+        office = self._encounter_rows(db_session, patient_id)[date(2024, 3, 1)]
+        assert office.reason == "Essential hypertension"
+        assert office.visit_type == "Office or other outpatient visit"
+        for row in _encounters(db_session, patient_id):
+            written = " ".join(
+                str(getattr(row, column.name)) for column in Encounter.__table__.columns
+            )
+            assert "Clinician" not in written
+            assert "Example Family Medicine" not in written
+        assert not any(
+            "Clinician" in w or "Example Family" in w
+            for w in response.json()["warnings"]
+        )
+
+    def test_text_names_a_visit_whose_code_has_no_name(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a type, reason and discharge with text and no name are named by the text."""
+        patient_id = user_with_patient["patient"].id
+        xml = MYCHART_CCD.read_bytes()
+        start, end = xml.index(b'extension="ENC-5001"'), xml.index(
+            b'extension="ENC-5002"'
+        )
+        first = xml[start:end]
+        # (a) the visit's code, with the translation that would supply a display
+        code_start = first.index(b'<code code="99213"')
+        code_end = first.index(b"</code>", code_start) + len(b"</code>")
+        first = (
+            first[:code_start]
+            + b'<code nullFlavor="OTH"><originalText>'
+            + b"Telehealth Visit</originalText></code>"
+            + first[code_end:]
+        )
+        # (b) the reason observation's value
+        reason = (
+            b'<value xsi:type="CD" code="59621000" codeSystem="2.16.840.1.113883.6.96" '
+            b'displayName="Essential hypertension"/>'
+        )
+        assert reason in first
+        first = first.replace(
+            reason,
+            b'<value xsi:type="CD" nullFlavor="OTH"><originalText>Follow-up</originalText></value>',
+        )
+        # (c) a discharge disposition that is text only
+        assert b"</effectiveTime>" in first
+        first = first.replace(
+            b"</effectiveTime>",
+            b"</effectiveTime>"
+            b'<sdtc:dischargeDispositionCode nullFlavor="OTH"><originalText>Home</originalText>'
+            b"</sdtc:dischargeDispositionCode>",
+            1,
+        )
+        xml = xml[:start] + first + xml[end:]
+
+        response = client.post(
+            _execute_url(patient_id),
+            files=_upload(xml, "DOC0001.XML"),
+            headers=authenticated_headers,
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["counts"]["encounter"]["created"] == 2
+        assert not [w for w in body["warnings"] if "no visit reason or type" in w]
+        row = self._encounter_rows(db_session, patient_id)[date(2024, 3, 1)]
+        assert row.reason == "Follow-up"
+        assert row.visit_type == "Telehealth Visit"
+        assert row.notes == "Discharge: Home"
+
+    def test_narrative_text_is_stored_when_the_code_has_no_name(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test the accepted risk: a code with no name takes the narrative text its originalText points at."""
+        patient_id = user_with_patient["patient"].id
+        xml = MYCHART_CCD.read_bytes()
+        item = re.search(rb'<item ID="enc1">(.*?)</item>', xml).group(1).decode()
+        start, end = xml.index(b'extension="ENC-5001"'), xml.index(
+            b'extension="ENC-5002"'
+        )
+        first = xml[start:end]
+        code_start = first.index(b'<code code="99213"')
+        code_end = first.index(b"</code>", code_start) + len(b"</code>")
+        first = (
+            first[:code_start]
+            + b'<code code="99213" codeSystem="2.16.840.1.113883.6.12">'
+            b'<originalText><reference value="#enc1"/></originalText></code>'
+            + first[code_end:]
+        )
+        xml = xml[:start] + first + xml[end:]
+        people = (db_session.query(Practitioner).count(), db_session.query(Practice).count())
+
+        response = client.post(
+            _execute_url(patient_id),
+            files=_upload(xml, "DOC0001.XML"),
+            headers=authenticated_headers,
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["counts"]["encounter"]["created"] == 2
+        row = self._encounter_rows(db_session, patient_id)[date(2024, 3, 1)]
+        assert row.visit_type == item
+        assert row.reason == "Essential hypertension"
+        assert (row.practitioner_id, row.location) == (None, None)
+        assert (
+            db_session.query(Practitioner).count(),
+            db_session.query(Practice).count(),
+        ) == people
+        assert not [w for w in body["warnings"] if item in w]
 
     def test_zip_with_two_patients_warns_for_each(
         self, client: TestClient, user_with_patient, authenticated_headers
@@ -3350,6 +5800,87 @@ class TestCcdaFixture:
         assert response.status_code == 200, response.text
         assert response.json()["format_key"] == "ccda"
         assert len(reads) == 1
+
+    @staticmethod
+    def _without_office_visit_id(xml: bytes) -> bytes:
+        """The fixture without the id of its first visit entry."""
+        tag = b'<id root="1.2.840.114350.1.13.999.2.7.3.698084.8" extension="ENC-5001"/>'
+        assert xml.count(tag) == 1
+        return xml.replace(tag, b"")
+
+    @staticmethod
+    def _as_another_export(xml: bytes) -> bytes:
+        """The document under another document id, as a later export has."""
+        old = b'extension="CCD-2024-000042"'
+        assert xml.count(old) == 1
+        return xml.replace(old, b'extension="CCD-2024-000043"')
+
+    def test_a_visit_without_its_own_id_is_one_visit_across_exports(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a visit entry with no id of its own stays one visit when the export changes its made-up id."""
+        patient_id = user_with_patient["patient"].id
+        doc1 = self._without_office_visit_id(MYCHART_CCD.read_bytes())
+        doc2 = self._as_another_export(doc1)
+
+        def post(url, data):
+            response = client.post(
+                url,
+                files=_upload(data, "DOC0001.XML"),
+                headers=authenticated_headers,
+            )
+            assert response.status_code == 200, response.text
+            return response.json()
+
+        assert post(_execute_url(patient_id), doc1)["counts"]["encounter"][
+            "created"
+        ] == 2
+        assert post(_preview_url(patient_id), doc2)["counts"]["encounter"] == {
+            "new": 0,
+            "duplicate": 2,
+            "changed": 0,
+            "edited": 0,
+        }
+        counts = post(_execute_url(patient_id), doc2)["counts"]["encounter"]
+        assert (counts["created"], counts["skipped_duplicate"]) == (0, 2)
+        rows = {e.date: e for e in _encounters(db_session, patient_id)}
+        assert len(rows) == 2
+        stored = {
+            p.record_id: p.external_id
+            for p in _provenance(db_session, patient_id)
+            if p.record_type == "encounter"
+        }
+        assert stored[rows[date(2024, 3, 1)].id] is None
+        assert stored[rows[date(2023, 11, 5)].id] is not None
+
+    def test_a_visit_without_its_own_id_is_one_visit_in_a_zip_of_two_exports(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that two exports of one document in a zip give one visit for the entry with no id of its own."""
+        patient_id = user_with_patient["patient"].id
+        doc1 = self._without_office_visit_id(MYCHART_CCD.read_bytes())
+        doc2 = self._as_another_export(doc1)
+        response = client.post(
+            _execute_url(patient_id),
+            files=_upload(_zip_of(doc1, doc2), "MyChart.zip"),
+            headers=authenticated_headers,
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["counts"]["encounter"] == {
+            "created": 2,
+            "updated": 0,
+            "skipped_duplicate": 1,
+            "skipped_edited": 0,
+        }
+        assert len(_encounters(db_session, patient_id)) == 2
 
 
 @needs_library
