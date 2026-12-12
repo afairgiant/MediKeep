@@ -43,7 +43,7 @@ describe('HBsAg and parietal cell library matching', () => {
   });
 });
 
-describe('2-hour insulin, PT%, urine clarity, hsCRP and anion gap library matching', () => {
+describe('2-hour insulin, PT%, urine clarity, hsCRP, anion gap and H. pylori library matching', () => {
   it.each([
     ['Insulin 2h', 'Insulin, 2-Hour Post-Glucose'],
     ['2-Hour OGTT Insulin', 'Insulin, 2-Hour Post-Glucose'],
@@ -63,6 +63,10 @@ describe('2-hour insulin, PT%, urine clarity, hsCRP and anion gap library matchi
     ['AG', 'Anion Gap'],
     ['AnGAP', 'Anion Gap'],
     ['Serum Anion Gap', 'Anion Gap'],
+    ['H. pylori', 'Helicobacter pylori'],
+    ['H pylori', 'Helicobacter pylori'],
+    ['H. pylori Antibody', 'Helicobacter pylori'],
+    ['H. pylori IgG', 'Helicobacter pylori'],
   ])('links "%s" to %s', (name, canonical) => {
     expect(firstMatch(name)?.test_name).toBe(canonical);
   });
@@ -97,6 +101,14 @@ describe('2-hour insulin, PT%, urine clarity, hsCRP and anion gap library matchi
     const anionGap = 'Anion Gap: 10 mmol/L'.match(REGEX_PATTERNS.FULL_PATTERN);
     expect(anionGap![2]).toBe('10');
     expect(anionGap![3]).toBe('mmol/L');
+    expect(firstMatch('H. pylori')?.result_type).toBe('quantitative');
+    const hpylori = 'H. pylori IgG: 1.4 Index'.match(REGEX_PATTERNS.FULL_PATTERN);
+    expect(hpylori![2]).toBe('1.4');
+    expect(hpylori![3]).toBe('Index');
+  });
+
+  it('still reads an H. pylori screen result as qualitative from the line itself', () => {
+    expect('H. pylori: Negative'.match(QUALITATIVE_PATTERN)![2]).toBe('Negative');
   });
 
   it('treats urine clarity as a textual descriptive result, not pos/neg', () => {
@@ -117,12 +129,14 @@ describe('2-hour insulin, PT%, urine clarity, hsCRP and anion gap library matchi
     expect(match![2].trim()).toBe(value);
   });
 
-  it.each(['Factor II Activity', 'Quick Test'])(
-    'does not link the generic name "%s"',
-    name => {
-      expect(firstMatch(name)).toBeUndefined();
-    }
-  );
+  it.each([
+    'Factor II Activity',
+    'Quick Test',
+    'H. pylori Antigen',
+    'Helicobacter pylori Stool Antigen',
+  ])('does not link the generic name "%s"', name => {
+    expect(firstMatch(name)).toBeUndefined();
+  });
 });
 
 describe('TEXTUAL_PATTERN: titers', () => {

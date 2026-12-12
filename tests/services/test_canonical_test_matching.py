@@ -555,8 +555,8 @@ class TestCytologyMolecularAndFlowEntries:
         assert canonical_test_matching.find_canonical_match("PCR") is None
 
 
-class TestOgttInsulinProthrombinActivityUrineClarityHsCrpAndAnionGap:
-    """Lock in the 2-hour insulin, PT%, urine clarity, hsCRP and anion gap entries."""
+class TestOgttInsulinProthrombinActivityUrineClarityHsCrpAnionGapAndHPylori:
+    """Lock in the 2-hour insulin, PT%, urine clarity, hsCRP, anion gap and H. pylori entries."""
 
     @pytest.mark.parametrize(
         "lab_name, canonical",
@@ -594,6 +594,13 @@ class TestOgttInsulinProthrombinActivityUrineClarityHsCrpAndAnionGap:
             ("AG", "Anion Gap"),
             ("AnGAP", "Anion Gap"),
             ("Serum Anion Gap", "Anion Gap"),
+            ("H. pylori", "Helicobacter pylori"),
+            ("H pylori", "Helicobacter pylori"),
+            ("Helicobacter pylori", "Helicobacter pylori"),
+            ("H. pylori Antibody", "Helicobacter pylori"),
+            ("Helicobacter pylori Antibody", "Helicobacter pylori"),
+            ("H. pylori IgG", "Helicobacter pylori"),
+            ("Helicobacter pylori IgG Antibody", "Helicobacter pylori"),
         ],
     )
     def test_lab_names_resolve_to_their_entry(self, lab_name, canonical):
@@ -660,6 +667,10 @@ class TestOgttInsulinProthrombinActivityUrineClarityHsCrpAndAnionGap:
             )["test_code"]
             == "30522-7"
         )
+        assert (
+            canonical_test_matching.get_test_info("Helicobacter pylori")["test_code"]
+            == "5176-3"
+        )
 
     def test_urine_color_stays_separate_from_clarity(self):
         assert canonical_test_matching.find_canonical_match("Urine Color") == "Urine Color"
@@ -701,6 +712,10 @@ class TestOgttInsulinProthrombinActivityUrineClarityHsCrpAndAnionGap:
             "Factor II",
             # Generic Quick/order names are too broad for this percent entry.
             "Quick Test",
+            # Stool antigen is a different assay from serum IgG (LOINC 17780-8).
+            "H. pylori Antigen",
+            "Helicobacter pylori Stool Antigen",
+            "H. pylori Stool Antigen",
         ],
     )
     def test_ambiguous_names_do_not_resolve(self, lab_name):
@@ -720,6 +735,7 @@ class TestOgttInsulinProthrombinActivityUrineClarityHsCrpAndAnionGap:
                 "cardiology",
             ),
             ("Anion Gap", "mmol/L", "quantitative", "chemistry"),
+            ("Helicobacter pylori", "", "quantitative", "immunology"),
         ],
     )
     def test_entries_keep_the_expected_unit_and_result_type(
