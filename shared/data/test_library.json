@@ -1,6 +1,6 @@
 {
   "version": "1.8.4",
-  "lastUpdated": "2026-12-12",
+  "lastUpdated": "2026-12-13",
   "tests": [
     {
       "test_name": "Alanine Aminotransferase",
@@ -2903,6 +2903,22 @@
       "is_common": false,
       "result_type": "quantitative",
       "display_order": 191
+    },
+    {
+      "test_name": "Anion Gap",
+      "abbreviation": "AG",
+      "test_code": "10466-1",
+      "default_unit": "mmol/L",
+      "category": "chemistry",
+      "common_names": [
+        "Anion Gap",
+        "AG",
+        "AnGAP",
+        "Serum Anion Gap"
+      ],
+      "is_common": true,
+      "result_type": "quantitative",
+      "display_order": 192
     }
   ]
 }
