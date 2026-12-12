@@ -43,7 +43,7 @@ describe('HBsAg and parietal cell library matching', () => {
   });
 });
 
-describe('2-hour insulin, PT% and urine clarity library matching', () => {
+describe('2-hour insulin, PT%, urine clarity and hsCRP library matching', () => {
   it.each([
     ['Insulin 2h', 'Insulin, 2-Hour Post-Glucose'],
     ['2-Hour OGTT Insulin', 'Insulin, 2-Hour Post-Glucose'],
@@ -55,27 +55,38 @@ describe('2-hour insulin, PT% and urine clarity library matching', () => {
     ['Quick-Wert', 'Prothrombin Activity'],
     ['Urine Clarity', 'Urine Clarity'],
     ['Clarity of Urine', 'Urine Clarity'],
+    ['hsCRP', 'High-Sensitivity C-Reactive Protein'],
+    ['hs-CRP', 'High-Sensitivity C-Reactive Protein'],
+    ['High Sensitivity CRP', 'High-Sensitivity C-Reactive Protein'],
+    ['Cardiac CRP', 'High-Sensitivity C-Reactive Protein'],
   ])('links "%s" to %s', (name, canonical) => {
     expect(firstMatch(name)?.test_name).toBe(canonical);
   });
 
-  it('keeps fasting insulin, PT seconds, total protein and urine color on their own entries', () => {
+  it('keeps fasting insulin, PT seconds, total protein, urine color and standard CRP on their own entries', () => {
     expect(firstMatch('Insulin')?.test_name).toBe('Insulin');
     expect(firstMatch('Fasting Insulin')?.test_name).toBe('Insulin');
     expect(firstMatch('PT')?.test_name).toBe('Prothrombin Time');
     expect(firstMatch('TP')?.test_name).toBe('Total Protein');
     expect(firstMatch('Urine Color')?.test_name).toBe('Urine Color');
+    expect(firstMatch('CRP')?.test_name).toBe('C-Reactive Protein');
+    expect(firstMatch('C-Reactive Protein')?.test_name).toBe('C-Reactive Protein');
   });
 
-  it('keeps a numeric 2-hour insulin and PT% result, since those entries are quantitative', () => {
+  it('keeps a numeric 2-hour insulin, PT% and hsCRP result, since those entries are quantitative', () => {
     expect(firstMatch('Insulin 2h')?.result_type).toBe('quantitative');
     expect(firstMatch('PT%')?.result_type).toBe('quantitative');
+    expect(firstMatch('hsCRP')?.result_type).toBe('quantitative');
+    expect(firstMatch('hsCRP')?.default_unit).toBe('mg/L');
     const insulin = 'Insulin 2h: 42 uU/mL'.match(REGEX_PATTERNS.FULL_PATTERN);
     expect(insulin![2]).toBe('42');
     expect(insulin![3]).toBe('uU/mL');
     const pt = 'PT%: 92 %'.match(REGEX_PATTERNS.FULL_PATTERN);
     expect(pt![2]).toBe('92');
     expect(pt![3]).toBe('%');
+    const hscrp = 'hsCRP: 1.8 mg/L'.match(REGEX_PATTERNS.FULL_PATTERN);
+    expect(hscrp![2]).toBe('1.8');
+    expect(hscrp![3]).toBe('mg/L');
   });
 
   it('treats urine clarity as a textual descriptive result, not pos/neg', () => {
