@@ -4,7 +4,7 @@ import pytest
 
 from app.core.database.postgres_tools import PostgresClientError
 from app.services.restore_service import (
-    UPLOADED_SQL_REFUSED_MESSAGE,
+    SQL_CONNECT_REFUSED_MESSAGE,
     RestoreRefusedError,
     RestoreService,
 )
@@ -26,7 +26,7 @@ def restore_raises(monkeypatch):
 @pytest.mark.parametrize(
     "error",
     [
-        RestoreRefusedError(UPLOADED_SQL_REFUSED_MESSAGE),
+        RestoreRefusedError(SQL_CONNECT_REFUSED_MESSAGE),
         PostgresClientError("This backup was written by a newer pg_dump"),
     ],
 )

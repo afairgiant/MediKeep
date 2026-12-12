@@ -129,3 +129,42 @@ class TestPsqlConnectionPreflight:
         assert mock_run.call_args.kwargs["env"]["PGPASSWORD"] == conn_params["password"]
         service._drop_all_tables.assert_awaited_once()
         service._restore_with_native_psql.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_check_runs_restricted_and_stops_on_error(
+        self, service, backup_file, completed_process
+    ):
+        with patch("subprocess.run", return_value=completed_process()) as mock_run:
+            await service._restore_database(backup_file)
+
+        cmd = mock_run.call_args.args[0]
+        assert "ON_ERROR_STOP=on" in cmd
+        assert any(arg.startswith("\\restrict ") for arg in cmd)
+        # The too-old check matches psql's English message
+        assert mock_run.call_args.kwargs["env"]["LC_ALL"] == "C"
+
+    @pytest.mark.asyncio
+    async def test_psql_without_restrict_is_refused_before_dropping_tables(
+        self, service, backup_file
+    ):
+        error = subprocess.CalledProcessError(
+            1, ["psql"], stderr="invalid command \\restrict"
+        )
+
+        with patch("subprocess.run", side_effect=error):
+            with pytest.raises(PostgresClientError, match="too old"):
+                await service._restore_database(backup_file)
+
+        service._drop_all_tables.assert_not_awaited()
+        service._restore_with_native_psql.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_psql_runs_the_restricted_copy(
+        self, service, backup_file, completed_process
+    ):
+        with patch("subprocess.run", return_value=completed_process()):
+            await service._restore_database(backup_file)
+
+        (restricted, _), _ = service._restore_with_native_psql.await_args
+        assert restricted != backup_file
+        assert restricted.name == "restricted.sql"
