@@ -43,6 +43,67 @@ describe('HBsAg and parietal cell library matching', () => {
   });
 });
 
+describe('2-hour insulin, PT% and urine clarity library matching', () => {
+  it.each([
+    ['Insulin 2h', 'Insulin, 2-Hour Post-Glucose'],
+    ['2-Hour OGTT Insulin', 'Insulin, 2-Hour Post-Glucose'],
+    ['Insulin, 2 Hours Post 75g Glucose', 'Insulin, 2-Hour Post-Glucose'],
+    ['Postprandial Insulin', 'Insulin, 2-Hour Postprandial'],
+    ['Insulin, 2 Hours Post Meal', 'Insulin, 2-Hour Postprandial'],
+    ['PT%', 'Prothrombin Activity'],
+    ['Quick %', 'Prothrombin Activity'],
+    ['Quick-Wert', 'Prothrombin Activity'],
+    ['Urine Clarity', 'Urine Clarity'],
+    ['Clarity of Urine', 'Urine Clarity'],
+  ])('links "%s" to %s', (name, canonical) => {
+    expect(firstMatch(name)?.test_name).toBe(canonical);
+  });
+
+  it('keeps fasting insulin, PT seconds, total protein and urine color on their own entries', () => {
+    expect(firstMatch('Insulin')?.test_name).toBe('Insulin');
+    expect(firstMatch('Fasting Insulin')?.test_name).toBe('Insulin');
+    expect(firstMatch('PT')?.test_name).toBe('Prothrombin Time');
+    expect(firstMatch('TP')?.test_name).toBe('Total Protein');
+    expect(firstMatch('Urine Color')?.test_name).toBe('Urine Color');
+  });
+
+  it('keeps a numeric 2-hour insulin and PT% result, since those entries are quantitative', () => {
+    expect(firstMatch('Insulin 2h')?.result_type).toBe('quantitative');
+    expect(firstMatch('PT%')?.result_type).toBe('quantitative');
+    const insulin = 'Insulin 2h: 42 uU/mL'.match(REGEX_PATTERNS.FULL_PATTERN);
+    expect(insulin![2]).toBe('42');
+    expect(insulin![3]).toBe('uU/mL');
+    const pt = 'PT%: 92 %'.match(REGEX_PATTERNS.FULL_PATTERN);
+    expect(pt![2]).toBe('92');
+    expect(pt![3]).toBe('%');
+  });
+
+  it('treats urine clarity as a textual descriptive result, not pos/neg', () => {
+    expect(firstMatch('Urine Clarity')?.result_type).toBe('textual');
+    expect(firstMatch('Urine Clarity')?.default_unit).toBe('');
+  });
+
+  it.each([
+    ['Urine Clarity: Clear', 'Urine Clarity', 'Clear'],
+    ['Clarity of Urine: Slightly Cloudy', 'Clarity of Urine', 'Slightly Cloudy'],
+    ['Urine Clarity: Cloudy', 'Urine Clarity', 'Cloudy'],
+    ['Urine Turbidity: Hazy', 'Urine Turbidity', 'Hazy'],
+    ['Urine Clarity: Turbid', 'Urine Clarity', 'Turbid'],
+  ])('keeps "%s" as written instead of forcing pos/neg', (line, name, value) => {
+    const match = line.match(TEXTUAL_PATTERN);
+    expect(match).not.toBeNull();
+    expect(match![1].trim()).toBe(name);
+    expect(match![2].trim()).toBe(value);
+  });
+
+  it.each(['Factor II Activity', 'Quick Test'])(
+    'does not link the generic name "%s"',
+    name => {
+      expect(firstMatch(name)).toBeUndefined();
+    }
+  );
+});
+
 describe('TEXTUAL_PATTERN: titers', () => {
   it.each([
     ['Parietal Cell Antibody: 1:40', 'Parietal Cell Antibody', '1:40'],

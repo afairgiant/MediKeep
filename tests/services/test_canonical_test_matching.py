@@ -553,3 +553,129 @@ class TestCytologyMolecularAndFlowEntries:
     def test_pcr_stays_with_infectious_disease_tests(self):
         """PCR is used far beyond pathology, so it is not an alias of the molecular entry."""
         assert canonical_test_matching.find_canonical_match("PCR") is None
+
+
+class TestOgttInsulinProthrombinActivityAndUrineClarity:
+    """Lock in the 2-hour insulin, PT% and urine clarity library entries."""
+
+    @pytest.mark.parametrize(
+        "lab_name, canonical",
+        [
+            ("INS-2H-GLU", "Insulin, 2-Hour Post-Glucose"),
+            ("Insulin 2 Hours", "Insulin, 2-Hour Post-Glucose"),
+            ("Insulin 2h", "Insulin, 2-Hour Post-Glucose"),
+            ("2-Hour OGTT Insulin", "Insulin, 2-Hour Post-Glucose"),
+            ("Insulin, 2 Hours Post 75g Glucose", "Insulin, 2-Hour Post-Glucose"),
+            ("Insulin (2h) Post-OGTT", "Insulin, 2-Hour Post-Glucose"),
+            ("INS-2H-PP", "Insulin, 2-Hour Postprandial"),
+            ("Postprandial Insulin", "Insulin, 2-Hour Postprandial"),
+            ("2-Hour Postprandial Insulin", "Insulin, 2-Hour Postprandial"),
+            ("Insulin, 2 Hours Post Meal", "Insulin, 2-Hour Postprandial"),
+            ("PP Insulin", "Insulin, 2-Hour Postprandial"),
+            ("PT%", "Prothrombin Activity"),
+            ("PT %", "Prothrombin Activity"),
+            ("Prothrombin Time %", "Prothrombin Activity"),
+            ("Quick %", "Prothrombin Activity"),
+            ("Quick-Wert", "Prothrombin Activity"),
+            ("Taux de Prothrombine", "Prothrombin Activity"),
+            ("TP %", "Prothrombin Activity"),
+            ("Clarity Ur", "Urine Clarity"),
+            ("Clarity of Urine", "Urine Clarity"),
+            ("Urine Appearance", "Urine Clarity"),
+            ("Urine Turbidity", "Urine Clarity"),
+        ],
+    )
+    def test_lab_names_resolve_to_their_entry(self, lab_name, canonical):
+        assert canonical_test_matching.find_canonical_match(lab_name) == canonical
+
+    def test_fasting_insulin_stays_separate_from_timed_insulin(self):
+        """A fasting or random insulin must not land on a 2-hour challenge trend."""
+        assert canonical_test_matching.find_canonical_match("Insulin") == "Insulin"
+        assert (
+            canonical_test_matching.find_canonical_match("Fasting Insulin") == "Insulin"
+        )
+        assert canonical_test_matching.find_canonical_match("Serum Insulin") == "Insulin"
+
+    def test_ogtt_insulin_stays_separate_from_postprandial_insulin(self):
+        """75 g glucose challenge and a meal challenge are different tests."""
+        assert (
+            canonical_test_matching.find_canonical_match("2-Hour OGTT Insulin")
+            == "Insulin, 2-Hour Post-Glucose"
+        )
+        assert (
+            canonical_test_matching.find_canonical_match("2-Hour Postprandial Insulin")
+            == "Insulin, 2-Hour Postprandial"
+        )
+
+    def test_prothrombin_time_and_total_protein_stay_separate(self):
+        """PT is seconds and TP is total protein; PT% is the activity result."""
+        assert canonical_test_matching.find_canonical_match("PT") == "Prothrombin Time"
+        assert (
+            canonical_test_matching.find_canonical_match("Prothrombin Time")
+            == "Prothrombin Time"
+        )
+        assert canonical_test_matching.find_canonical_match("TP") == "Total Protein"
+        assert canonical_test_matching.find_canonical_match("INR") == "INR"
+        assert canonical_test_matching.find_canonical_match("PTT") == (
+            "Partial Thromboplastin Time"
+        )
+
+    def test_loinc_codes_match_the_assays(self):
+        """5894-1 is PT actual/normal (%). PTT had been given that code by mistake."""
+        assert (
+            canonical_test_matching.get_test_info("Prothrombin Activity")["test_code"]
+            == "5894-1"
+        )
+        assert (
+            canonical_test_matching.get_test_info("Partial Thromboplastin Time")[
+                "test_code"
+            ]
+            == "14979-9"
+        )
+        assert (
+            canonical_test_matching.get_test_info("Prothrombin Time")["test_code"]
+            == "5902-2"
+        )
+
+    def test_urine_color_stays_separate_from_clarity(self):
+        assert canonical_test_matching.find_canonical_match("Urine Color") == "Urine Color"
+        assert (
+            canonical_test_matching.find_canonical_match("Urine Clarity")
+            == "Urine Clarity"
+        )
+
+    @pytest.mark.parametrize(
+        "lab_name",
+        [
+            # Bare descriptors would steal unrelated names.
+            "Appearance",
+            "Aspect",
+            "Transparency",
+            "Turbidity",
+            # Factor II activity is a different assay from routine PT%.
+            "Factor II Activity",
+            "Factor II",
+            # Generic Quick/order names are too broad for this percent entry.
+            "Quick Test",
+        ],
+    )
+    def test_ambiguous_names_do_not_resolve(self, lab_name):
+        assert canonical_test_matching.find_canonical_match(lab_name) is None
+
+    @pytest.mark.parametrize(
+        "name, unit, result_type, category",
+        [
+            ("Insulin, 2-Hour Post-Glucose", "uU/mL", "quantitative", "endocrinology"),
+            ("Insulin, 2-Hour Postprandial", "uU/mL", "quantitative", "endocrinology"),
+            ("Prothrombin Activity", "%", "quantitative", "hematology"),
+            ("Urine Clarity", "", "textual", "chemistry"),
+        ],
+    )
+    def test_entries_keep_the_expected_unit_and_result_type(
+        self, name, unit, result_type, category
+    ):
+        info = canonical_test_matching.get_test_info(name)
+        assert info is not None
+        assert info["default_unit"] == unit
+        assert info["result_type"] == result_type
+        assert info["category"] == category
