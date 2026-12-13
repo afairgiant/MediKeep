@@ -44,9 +44,9 @@ class EntityFileBase(BaseModel):
             raise ValueError("File name is required")
         if len(v) > 255:
             raise ValueError("File name must be less than 255 characters")
-        # Check for invalid characters
-        invalid_chars = ["<", ">", ":", '"', "/", "\\", "|", "?", "*"]
-        if any(char in v for char in invalid_chars):
+        # Path separators and NULs are the characters that can escape a stored name.
+        # Colons are allowed: clinic files commonly include dates such as 09:09:2026.
+        if "/" in v or "\\" in v or "\x00" in v:
             raise ValueError("File name contains invalid characters")
         return v.strip()
 

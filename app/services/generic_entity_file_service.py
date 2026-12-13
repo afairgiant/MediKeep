@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException, UploadFile
+from pydantic import ValidationError
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, object_session
 
@@ -672,6 +673,27 @@ class GenericEntityFileService:
                     status_code=413,
                     detail=f"File size ({file_size} bytes) exceeds maximum allowed size ({max_size} bytes)",
                 )
+
+            # Reject bad names and types before Paperless or Papra stores the file.
+            try:
+                EntityFileCreate(
+                    entity_type=entity_type,
+                    entity_id=entity_id,
+                    file_name=file.filename,
+                    file_path="pending://",
+                    file_type=file.content_type,
+                    file_size=file_size,
+                    description=description,
+                    category=category,
+                    storage_backend=storage_backend,
+                    uploaded_by_user_id=current_user_id,
+                )
+            except ValidationError as exc:
+                first = exc.errors()[0] if exc.errors() else {}
+                message = str(first.get("msg") or "Invalid file metadata")
+                if message.startswith("Value error, "):
+                    message = message[len("Value error, ") :]
+                raise HTTPException(status_code=400, detail=message) from exc
 
             # Route to appropriate storage backend
             logger.info(f"Routing upload to {storage_backend} backend")
