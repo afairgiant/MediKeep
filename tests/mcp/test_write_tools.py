@@ -9,11 +9,13 @@ import pytest
 
 from app.core.utils import datetime_utils
 from app.core.utils.rate_limit import SlidingWindowRateLimiter
+from app.crud.blood_donation import blood_donation as blood_donation_crud
 from app.mcp import audit as mcp_audit
 from app.mcp import server as mcp_server
 from app.mcp.ids import decode_id, encode_id
 from app.models.activity_log import ActionType, ActivityLog, ActorType, AgentMetadata
 from app.models.clinical import Encounter, Vitals
+from app.schemas.blood_donation import BloodDonationCreate
 from tests.mcp.conftest import (
     MCP_HEADERS,
     call_tool,
@@ -858,3 +860,100 @@ class TestVisitUpdate:
 
         assert _visit(db_session, visit_writer[0], record["id"]).practitioner_id is None
         assert refused == ["reason cannot be cleared.", "date cannot be cleared."]
+
+
+# ---------------------------------------------------------------------------
+# A reading kept by a blood donation
+# ---------------------------------------------------------------------------
+
+
+def _donation_reading(world, db):
+    """The reading a web-made blood donation keeps."""
+    blood_donation_crud.create(
+        db,
+        obj_in=BloodDonationCreate(
+            patient_id=world.patient.id,
+            donation_date=date(2025, 3, 5),
+            donation_type="whole_blood",
+            systolic_bp=120,
+            diastolic_bp=80,
+        ),
+    )
+    return db.query(Vitals).filter(Vitals.blood_donation_id.isnot(None)).one()
+
+
+@pytest.mark.parametrize("sees_donations", [True, False])
+@pytest.mark.parametrize(
+    "verb, outcome", [("update", "changed"), ("delete", "deleted")]
+)
+def test_a_donations_reading_is_refused_with_a_reason(
+    world, db_session, verb, outcome, sees_donations
+):
+    scopes = {**READ_EVERYTHING, "vitals": "delete"}
+    if not sees_donations:
+        del scopes["blood_donations"]
+    world.set_matrix(scopes)
+    token, secret = world.token_with(None, name="Vitals")
+    reading = _donation_reading(world, db_session)
+    opaque = encode_id(token.id, "vitals", reading.id)
+    seen = tool_data(
+        world.client, secret, "get_record", {"category": "vitals", "id": opaque}
+    )["record"]["updated_at"]
+    arguments = {"id": opaque, "updated_at": seen}
+    if verb == "update":
+        arguments["changes"] = {"heart_rate": 60}
+
+    message = tool_error(world.client, secret, f"{verb}_vitals", arguments).lower()
+
+    assert f"nothing was {outcome}" in message
+    assert "something went wrong" not in message
+    # A token that cannot read donations is not told that there is one
+    assert ("blood donation" in message) is sees_donations
+    assert ("donat" in message) is sees_donations
+    db_session.expire_all()
+    assert db_session.get(Vitals, reading.id).heart_rate is None
+
+
+def test_a_donations_reading_goes_with_it_without_vitals_access(world, db_session):
+    world.set_matrix({"patient": "read", "blood_donations": "delete"})
+    _, secret = world.token_with(None, name="Donations")
+
+    def readings():
+        db_session.expire_all()
+        linked = db_session.query(Vitals).filter(Vitals.blood_donation_id.isnot(None))
+        return [(row.systolic_bp, row.diastolic_bp) for row in linked]
+
+    record = tool_data(
+        world.client,
+        secret,
+        "create_blood_donations",
+        {
+            "record": {
+                "donation_date": "2025-03-05",
+                "donation_type": "whole_blood",
+                "systolic_bp": 120,
+                "diastolic_bp": 80,
+            }
+        },
+    )["record"]
+    assert readings() == [(120, 80)]
+
+    record = tool_data(
+        world.client,
+        secret,
+        "update_blood_donations",
+        {
+            "id": record["id"],
+            "updated_at": record["updated_at"],
+            "changes": {"systolic_bp": 130},
+        },
+    )["record"]
+    assert readings() == [(130, 80)]
+
+    tool_data(
+        world.client,
+        secret,
+        "delete_blood_donations",
+        {"id": record["id"], "updated_at": record["updated_at"]},
+    )
+    assert readings() == []

@@ -145,6 +145,8 @@ def delete_record(
     seen = _updated_at(arguments["updated_at"], spec.reading)
 
     row = _row_as_read(db, principal, spec, opaque, seen, "deleted")
+    if spec.check_existing is not None:
+        spec.check_existing(principal, row, "deleted")
     # Everything the entry and the cleanup need is taken while the record can still be
     # read: once it is deleted, reading it can fail
     activity = _activity(db, spec, row, ActionType.DELETED)
@@ -193,8 +195,10 @@ def _inner_rows(spec: Writable) -> list[str]:
     ]
 
 
-# What a delete does to other people, where it does
-EFFECTS_ON_OTHERS = {
+# What else a delete does that the model's relationships here do not say
+OTHER_EFFECTS = {
+    "blood_donations": "The vitals reading of its blood pressure and temperature "
+    "is deleted with it.",
     "family_history": "Sharing it with other users ends with it.",
 }
 
@@ -208,8 +212,8 @@ def _description(spec: Writable) -> str:
     inner = _inner_rows(spec)
     if inner:
         links += f" Its {', '.join(inner)} go with it."
-    if spec.kind in EFFECTS_ON_OTHERS:
-        links += f" {EFFECTS_ON_OTHERS[spec.kind]}"
+    if spec.kind in OTHER_EFFECTS:
+        links += f" {OTHER_EFFECTS[spec.kind]}"
     named_by = _named_by(spec)
     if named_by:
         links += (

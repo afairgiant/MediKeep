@@ -6,7 +6,7 @@ checking and the writing.
 """
 
 from dataclasses import dataclass, replace
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Callable, ClassVar, Mapping, Optional
 
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -30,6 +30,7 @@ from app.core.constants import (
     LAB_TEST_COMPONENT_RESULT_TYPES,
     LAB_TEST_COMPONENT_STATUSES,
 )
+from app.core.http.error_handling import ConflictException
 from app.crud.lab_result import lab_result as lab_result_crud
 from app.crud.lab_test_component import lab_test_component as component_crud
 from app.crud.medical_equipment import medical_equipment as equipment_crud
@@ -39,6 +40,7 @@ from app.crud.procedure import procedure as procedure_crud
 from app.crud.symptom import symptom_occurrence as occurrence_crud
 from app.crud.symptom import symptom_parent as symptom_crud
 from app.crud.treatment import treatment as treatment_crud
+from app.crud.vitals import ensure_not_donation_reading
 from app.crud.vitals import vitals as vitals_crud
 from app.mcp.fields import Field
 from app.mcp.ids import PREFIXES
@@ -54,7 +56,7 @@ from app.mcp.registry import (
     Ref,
 )
 from app.mcp.result import ToolError
-from app.mcp.scopes import WRITABLE_CATEGORIES
+from app.mcp.scopes import WRITABLE_CATEGORIES, AccessLevel, level_of
 from app.models.activity_log import EntityType
 from app.models.clinical import SymptomOccurrence
 from app.models.enums import (
@@ -124,6 +126,7 @@ from app.schemas.insurance import (
     HOLDER_RELATIONSHIPS,
     InsuranceCreate,
     InsuranceUpdate,
+    check_coverage_details,
 )
 from app.schemas.lab_result import LabResultCreate, LabResultUpdate
 from app.schemas.lab_test_component import (
@@ -234,6 +237,9 @@ class Writable:  # pylint: disable=too-many-instance-attributes
     # Refuses a new record the web form would not save, given the fields sent;
     # raises ToolError
     check_create: Optional[Callable[[dict[str, Any]], None]] = None
+    # Refuses an update or delete of a stored record that the CRUD layer would refuse
+    # in words meant for a web user. The word says what did not happen
+    check_existing: Optional[Callable[[McpPrincipal, Any, str], None]] = None
     # Saves a new record, for a kind whose CRUD takes the patient apart from it
     save_new: Optional[Callable[[Session, int, BaseModel], Any]] = None
     # An inner row: set, and its tools take the parent's id and are granted by the
@@ -660,6 +666,44 @@ def _check_new_insurance(sent: dict[str, Any]) -> None:
         )
 
 
+class _AgentInsuranceUpdate(InsuranceUpdate):
+    """InsuranceUpdate without the coverage check over the stored row.
+
+    An agent sends single coverage keys, which are laid over the stored ones, so that
+    check would refuse a change for a stored value the agent did not send. Each key
+    sent is checked by its Field instead.
+    """
+
+    MERGED_RULES: ClassVar = tuple(
+        rule
+        for rule in InsuranceUpdate.MERGED_RULES
+        if rule.check is not check_coverage_details
+    )
+
+
+def _check_donation_reading(principal: McpPrincipal, row: Any, outcome: str) -> None:
+    """Refuse what the CRUD layer refuses for a reading, saying why to an agent.
+
+    Only a token that can read blood donations is told that there is one.
+    """
+    try:
+        ensure_not_donation_reading(row)
+    except ConflictException as e:
+        donations = REGISTRY["blood_donations"].scope
+        sees_donations = level_of(principal.scopes, donations) >= AccessLevel.READ
+        if row.blood_donation_id is None or not sees_donations:
+            raise ToolError(f"This reading is locked, so nothing was {outcome}.") from e
+        how = (
+            "It is removed when the donation is deleted, or when the donation's blood "
+            "pressure and temperature are cleared."
+            if outcome == "deleted"
+            else "Its blood pressure and temperature are changed on the donation."
+        )
+        raise ToolError(
+            f"This reading comes from a blood donation, so nothing was {outcome}. {how}"
+        ) from e
+
+
 def _save_contact(db: Session, patient_id: int, record: BaseModel) -> Any:
     return emergency_contact_crud.create_for_patient(
         db, patient_id=patient_id, obj_in=record
@@ -760,6 +804,7 @@ WRITABLES: dict[str, Writable] = {
             crud=vitals_crud,
             create_schema=VitalsCreate,
             update_schema=VitalsUpdate,
+            check_existing=_check_donation_reading,
             fields=(
                 Field(
                     "recorded_date",
@@ -2240,12 +2285,16 @@ WRITABLES: dict[str, Writable] = {
             update_title="Update blood donation",
             create_description=(
                 "Record a blood donation for a patient. The day and the type are "
-                f"required. {_DONATION_UNITS} Returns the new record."
+                f"required. {_DONATION_UNITS} Blood pressure and temperature are also "
+                "saved as a vitals reading of that day, so do not record them in vitals "
+                "as well. Returns the new record."
             ),
             update_description=(
                 f"Change fields of a blood donation. {_CHANGES_ONLY} "
                 f"{_DONATION_UNITS} A blood pressure change is checked against "
-                f"the other number as stored. {_AS_READ}"
+                "the other number as stored. The donation's vitals reading follows its "
+                "blood pressure and temperature, and is removed when all of them are "
+                f"cleared, so do not record them in vitals as well. {_AS_READ}"
             ),
         ),
         Writable(
@@ -2328,7 +2377,7 @@ WRITABLES: dict[str, Writable] = {
             kind="insurance",
             crud=insurance_crud,
             create_schema=InsuranceCreate,
-            update_schema=InsuranceUpdate,
+            update_schema=_AgentInsuranceUpdate,
             fields=(
                 Field(
                     "insurance_type",
@@ -2583,6 +2632,9 @@ def _check() -> None:
 
     An update of a record with an old fault checks only the sent fields, so such a
     rule then rests on MERGED_RULES, which the CRUD layer runs.
+
+    Also fail if one of those rules covers a group of keys: an agent sends single
+    keys, so the rule would refuse a change for a stored value it did not send.
     """
     if {spec.scope for spec in WRITABLES.values()} != WRITABLE_CATEGORIES:
         raise RuntimeError("Writable kinds and WRITABLE_CATEGORIES differ")
@@ -2595,6 +2647,10 @@ def _check() -> None:
             spec.update_schema, "MERGED_RULES", None
         ):
             raise RuntimeError(f"{spec.kind}: updates would skip a cross-field rule")
+        groups = {f.name for f in spec.fields if f.kind == "object"}
+        rules = getattr(spec.update_schema, "MERGED_RULES", ())
+        if any(groups.intersection(rule.fields) for rule in rules):
+            raise RuntimeError(f"{spec.kind}: a merged rule covers a group of keys")
         columns = spec.model.__table__.columns
         names = [f.name for f in spec.fields] + [link.column for link in spec.links]
         names += [lookup.column for lookup in spec.lookups]

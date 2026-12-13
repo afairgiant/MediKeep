@@ -478,6 +478,59 @@ class TestInsuranceDetails:
         assert "SECRET-77" not in logged and "GRP-88" not in logged
 
 
+class TestStoredBadCoverage:
+    """A value saved before its check existed is not the agent's to answer for."""
+
+    @pytest.mark.parametrize(
+        "kind, stored, sent",
+        [
+            pytest.param(
+                "medical",
+                {"copay_primary_care": "abc"},
+                {"copay_specialist": 30},
+                id="another-copay",
+            ),
+            pytest.param(
+                "dental",
+                {"preventive_coverage": 150},
+                {"basic_coverage": 80},
+                id="another-share",
+            ),
+            pytest.param(
+                "medical",
+                {"copay_primary_care": "abc", "copay_specialist": "xyz"},
+                {"copay_primary_care": 10},
+                id="one-of-two-put-right",
+            ),
+            pytest.param(
+                "medical",
+                {"copay_primary_care": "abc", "copay_specialist": "xyz"},
+                {"copay_primary_care": None},
+                id="one-of-two-cleared",
+            ),
+        ],
+    )
+    def test_it_does_not_block_a_change(
+        self, world, writer, db_session, kind, stored, sent
+    ):
+        record = _stored(
+            world,
+            writer,
+            db_session,
+            "insurance",
+            insurance_type=kind,
+            coverage_details=stored,
+        )
+
+        _fine(_change(world, writer, "insurance", record, {"coverage_details": sent}))
+
+        row = _row(db_session, writer[0], "insurance", record["id"])
+        merged = {**stored, **sent}
+        assert row.coverage_details == {
+            key: value for key, value in merged.items() if value is not None
+        }
+
+
 class TestPrescriptionNumbers:
     @pytest.mark.parametrize(
         "details",

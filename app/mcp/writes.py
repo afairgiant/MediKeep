@@ -447,6 +447,25 @@ def _standing(schema: type[BaseModel], stored: dict[str, Any]) -> set[tuple]:
     return set()
 
 
+def _untouched(stored: dict[str, Any], values: Mapping[str, Any]) -> dict[str, Any]:
+    """The stored record, its groups cut to the keys this change leaves as they are.
+
+    A group's check names only its first bad key, so once that one is put right the
+    next is named, and it is stored too. These checks judge the keys present and
+    require none.
+    """
+    record = dict(stored)
+    for name, value in values.items():
+        if isinstance(value, dict):
+            kept = stored.get(name) or {}
+            record[name] = {
+                key: item
+                for key, item in value.items()
+                if key in kept and kept[key] == item
+            }
+    return record
+
+
 def _changes(spec: Writable, row: Any, values: dict[str, Any]) -> BaseModel:
     """values as the kind's update schema, once the record they would leave is checked.
 
@@ -463,7 +482,9 @@ def _changes(spec: Writable, row: Any, values: dict[str, Any]) -> BaseModel:
     try:
         checked = spec.create_schema.model_validate({**stored, **values})
     except ValidationError as e:
-        standing = _standing(spec.create_schema, stored)
+        standing = _standing(spec.create_schema, stored) | _standing(
+            spec.create_schema, _untouched(stored, values)
+        )
         complaints = [
             item
             for item in e.errors()
@@ -814,6 +835,8 @@ def update_record(
             raise ToolError(f"{name} cannot be cleared.")
 
     row = _row_as_read(db, principal, spec, opaque, seen)
+    if spec.check_existing is not None:
+        spec.check_existing(principal, row, "changed")
     if spec.check_update is not None:
         spec.check_update(db, row, sent)
     patient_id = spec.patient_of(row)
