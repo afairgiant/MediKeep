@@ -54,6 +54,7 @@
     "noMatch": "ไม่พบรูปแบบมาตรฐาน",
     "noParsedComponents": "ไม่มีรายการที่แปลงแล้ว",
     "noParsedDescription": "ไปที่แท็บป้อนข้อความและวางผลแลปเพื่อเริ่มต้น",
+    "noRangeDetected": "ไม่พบ",
     "ocrExtraction": "การแยกข้อมูลด้วย OCR",
     "parseMode": "โหมดการแปลงข้อมูล",
     "parseResults": "ผลการแปลงข้อมูล",

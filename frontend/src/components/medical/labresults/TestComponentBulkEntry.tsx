@@ -59,7 +59,11 @@ import {
   getQualitativeColor,
 } from '../../../constants/labCategories';
 import logger from '../../../services/logger';
-import { MAX_REF_RANGE_TEXT_LENGTH } from '../../../utils/labTestComponentUtils';
+import {
+  MAX_REF_RANGE_TEXT_LENGTH,
+  MAX_TEXTUAL_VALUE_LENGTH,
+  parseRefRangeText,
+} from '../../../utils/labTestComponentUtils';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import { parseDateInput, formatDateInputChange } from '../../../utils/dateUtils';
 import SameAsOrderedLink from './SameAsOrderedLink';
@@ -225,6 +229,36 @@ interface ParsedTestComponent {
   issues: string[];
 }
 
+/** Whether a parsed row has a name and a result; other rows are not saved. */
+function canSaveRow(component: ParsedTestComponent): boolean {
+  if (!component.test_name.trim()) return false;
+  if (component.result_type === 'qualitative') {
+    return !!component.qualitative_value;
+  }
+  if (component.result_type === 'textual') {
+    return !!component.textual_value?.trim();
+  }
+  // The number input gives '' when cleared and text such as "0." while typing
+  const value = component.value as number | string | null;
+  return value !== null && value !== '' && Number.isFinite(Number(value));
+}
+
+/** Bounds for an edited reference range; nulls when they can't be read safely. */
+function boundsFromRangeText(text: string) {
+  // In "1,500" or "5,5" the comma could be a thousands or a decimal mark
+  const { min, max } = parseRefRangeText(/\d,\d/.test(text) ? '' : text);
+  // The server rejects the whole batch if a minimum is not below its maximum
+  if (min !== null && max !== null && max <= min) {
+    return { min: null, max: null };
+  }
+  return { min, max };
+}
+
+/** A cleared number input gives '', which the server rejects as a bound. */
+function toBound(bound: number | null | undefined) {
+  return (bound as number | string | null | undefined) === '' ? null : bound;
+}
+
 interface TestComponentBulkEntryProps {
   labResultId: number;
   onComponentsAdded?: (_components: LabTestComponent[]) => void;
@@ -251,6 +285,9 @@ const TableRow = React.memo<{
   const [localRefRangeText, setLocalRefRangeText] = React.useState(
     component.ref_range_text || ''
   );
+  const [localTextualValue, setLocalTextualValue] = React.useState(
+    component.textual_value || ''
+  );
 
   // Update local state when component changes from parent
   React.useEffect(() => {
@@ -264,6 +301,10 @@ const TableRow = React.memo<{
   React.useEffect(() => {
     setLocalRefRangeText(component.ref_range_text || '');
   }, [component.ref_range_text]);
+
+  React.useEffect(() => {
+    setLocalTextualValue(component.textual_value || '');
+  }, [component.textual_value]);
 
   // Commit handlers - only update parent state on blur
   const handleTestNameChange = React.useCallback(
@@ -300,11 +341,35 @@ const TableRow = React.memo<{
   );
 
   const handleRefRangeTextBlur = React.useCallback(() => {
-    const newValue = localRefRangeText || null;
-    if (newValue !== component.ref_range_text) {
-      onEdit(index, 'ref_range_text', newValue);
-    }
+    if (localRefRangeText === (component.ref_range_text || '')) return;
+    // The edited text replaces the range, so the bounds have to follow it
+    const { min, max } = boundsFromRangeText(localRefRangeText);
+    onEdit(index, 'ref_range_text', localRefRangeText || null);
+    onEdit(index, 'ref_range_min', min);
+    onEdit(index, 'ref_range_max', max);
   }, [localRefRangeText, component.ref_range_text, index, onEdit]);
+
+  const handleTextualValueChange = React.useCallback(
+    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+      setLocalTextualValue(e.target.value);
+    },
+    []
+  );
+
+  const handleTextualValueBlur = React.useCallback(() => {
+    if (localTextualValue !== component.textual_value) {
+      onEdit(index, 'textual_value', localTextualValue);
+    }
+  }, [localTextualValue, component.textual_value, index, onEdit]);
+
+  // Units and ranges only apply to numeric results
+  const isNumericRow =
+    component.result_type !== 'qualitative' &&
+    component.result_type !== 'textual';
+  // Saved results show the range text over the numbers, so edit the text if any
+  const showRangeNumbers =
+    !component.ref_range_text &&
+    (component.ref_range_min != null || component.ref_range_max != null);
 
   return (
     <Table.Tr>
@@ -343,9 +408,22 @@ const TableRow = React.memo<{
           >
             {getQualitativeDisplayName(component.qualitative_value || '')}
           </Badge>
+        ) : component.result_type === 'textual' ? (
+          <Textarea
+            aria-label={t('labresults:textualResult.label')}
+            value={localTextualValue}
+            onChange={handleTextualValueChange}
+            onBlur={handleTextualValueBlur}
+            maxLength={MAX_TEXTUAL_VALUE_LENGTH}
+            autosize
+            minRows={1}
+            maxRows={4}
+            size="xs"
+            styles={{ input: { width: 120 } }}
+          />
         ) : (
           <NumberInput
-            value={component.value || ''}
+            value={component.value ?? ''}
             onChange={value => onEdit(index, 'value', value)}
             size="xs"
             styles={{ input: { width: 80 } }}
@@ -353,7 +431,7 @@ const TableRow = React.memo<{
         )}
       </Table.Td>
       <Table.Td style={{ width: '80px' }}>
-        {component.result_type === 'qualitative' ? (
+        {!isNumericRow ? (
           <Text size="xs" c="dimmed">
             -
           </Text>
@@ -368,47 +446,39 @@ const TableRow = React.memo<{
         )}
       </Table.Td>
       <Table.Td style={{ width: '140px' }}>
-        <Stack gap={2}>
-          {component.ref_range_min !== null &&
-          component.ref_range_max !== null ? (
-            <Group gap={2}>
-              <NumberInput
-                value={component.ref_range_min}
-                onChange={value => onEdit(index, 'ref_range_min', value)}
-                size="xs"
-                styles={{ input: { width: 50 } }}
-                hideControls
-              />
-              <Text size="xs">-</Text>
-              <NumberInput
-                value={component.ref_range_max}
-                onChange={value => onEdit(index, 'ref_range_max', value)}
-                size="xs"
-                styles={{ input: { width: 50 } }}
-                hideControls
-              />
-            </Group>
-          ) : component.ref_range_text ? (
-            <TextInput
-              value={localRefRangeText}
-              onChange={handleRefRangeTextChange}
-              onBlur={handleRefRangeTextBlur}
-              maxLength={MAX_REF_RANGE_TEXT_LENGTH}
+        {!isNumericRow ? (
+          <Text size="xs" c="dimmed">
+            -
+          </Text>
+        ) : showRangeNumbers ? (
+          <Group gap={2}>
+            <NumberInput
+              value={component.ref_range_min ?? ''}
+              onChange={value => onEdit(index, 'ref_range_min', value)}
               size="xs"
-              styles={{ input: { width: 100 } }}
+              styles={{ input: { width: 50 } }}
+              hideControls
             />
-          ) : (
-            <TextInput
-              placeholder="Not detected"
-              value={localRefRangeText}
-              onChange={handleRefRangeTextChange}
-              onBlur={handleRefRangeTextBlur}
-              maxLength={MAX_REF_RANGE_TEXT_LENGTH}
+            <Text size="xs">-</Text>
+            <NumberInput
+              value={component.ref_range_max ?? ''}
+              onChange={value => onEdit(index, 'ref_range_max', value)}
               size="xs"
-              styles={{ input: { width: 100 } }}
+              styles={{ input: { width: 50 } }}
+              hideControls
             />
-          )}
-        </Stack>
+          </Group>
+        ) : (
+          <TextInput
+            placeholder={t('labresults:bulkEntry.noRangeDetected')}
+            value={localRefRangeText}
+            onChange={handleRefRangeTextChange}
+            onBlur={handleRefRangeTextBlur}
+            maxLength={MAX_REF_RANGE_TEXT_LENGTH}
+            size="xs"
+            styles={{ input: { width: 100 } }}
+          />
+        )}
       </Table.Td>
       <Table.Td style={{ width: '120px' }}>
         <Select
@@ -1049,14 +1119,7 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
       }
 
       const componentsToCreate: LabTestComponentCreate[] = parsedComponents
-        .filter(
-          comp =>
-            (comp.result_type === 'qualitative'
-              ? !!comp.qualitative_value
-              : comp.result_type === 'textual'
-                ? !!comp.textual_value
-                : comp.value !== null) && comp.test_name.trim()
-        )
+        .filter(canSaveRow)
         .map((comp, index) => {
           const rt = comp.result_type || 'quantitative';
           const isQual = rt === 'qualitative';
@@ -1069,8 +1132,10 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
             test_code: null,
             value: (isQual || isText) ? null : (comp.value as number),
             unit: (isQual || isText) ? null : (comp.unit || '').trim() || 'ratio',
-            ref_range_min: isQual || isText ? null : comp.ref_range_min,
-            ref_range_max: isQual || isText ? null : comp.ref_range_max,
+            ref_range_min:
+              isQual || isText ? null : toBound(comp.ref_range_min),
+            ref_range_max:
+              isQual || isText ? null : toBound(comp.ref_range_max),
             ref_range_text: isQual || isText ? null : (comp.ref_range_text || null),
             status: (comp.status as ComponentStatus | null) || null,
             category: (comp.category as ComponentCategory | null) || null,
@@ -1248,16 +1313,10 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
     });
   }, [extractedText, parseText, enrichWithStandardizedTests, t]);
 
-  const validComponents = useMemo(() => {
-    return parsedComponents.filter(
-      comp =>
-        (comp.result_type === 'qualitative'
-          ? !!comp.qualitative_value
-          : comp.result_type === 'textual'
-            ? !!comp.textual_value
-            : comp.value !== null) && comp.test_name.trim()
-    );
-  }, [parsedComponents]);
+  const validComponents = useMemo(
+    () => parsedComponents.filter(canSaveRow),
+    [parsedComponents]
+  );
 
   const averageConfidence = useMemo(() => {
     if (parsedComponents.length === 0) return 0;

@@ -61,6 +61,7 @@
     "noMatch": "Brak standardowego dopasowania",
     "noParsedComponents": "Brak sparsowanych składników",
     "noParsedDescription": "Przejdź do zakładki Wprowadzanie Tekstu i wklej wyniki laboratoryjne aby rozpocząć",
+    "noRangeDetected": "Nie wykryto",
     "ocrExtraction": "Ekstrakcja OCR",
     "parseMode": "Tryb Parsowania",
     "parseResults": "Wyniki Parsowania",
