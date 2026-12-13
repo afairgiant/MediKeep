@@ -12,10 +12,13 @@ from app.services.papra_client import (
     PapraClient,
     PapraDuplicateDocumentError,
     PapraUploadError,
+    build_papra_upload_payload,
+    utf8_file_content_disposition,
 )
 
 CONTENT = b"%PDF-1.4 duplicate"
 DIGEST = hashlib.sha256(CONTENT).hexdigest()
+GEORGIAN_NAME = "ავერსი - ეზოფაგოგასტროდუოდენოსკოპია - 09:09:2026.pdf"
 ALREADY_EXISTS = (
     '{"error":{"message":"Document already exists.","code":"document.already_exists"}}'
 )
@@ -170,6 +173,38 @@ async def test_duplicate_lookup_without_read_permission_says_so():
         await _client(session).upload_document(CONTENT, "scan.pdf")
 
     assert raised.value.integration_message == PAPRA_DUPLICATE_READ_PERMISSION_MESSAGE
+
+
+def test_utf8_filename_uses_rfc5987_filename_star():
+    disposition = utf8_file_content_disposition(GEORGIAN_NAME)
+
+    assert 'filename="' in disposition
+    assert "filename*=UTF-8''" in disposition
+    assert "%E1%83%90" in disposition
+    assert GEORGIAN_NAME not in disposition.split("filename*=", 1)[0]
+
+
+@pytest.mark.asyncio
+async def test_upload_payload_keeps_the_unicode_filename():
+    payload = build_papra_upload_payload(
+        CONTENT, GEORGIAN_NAME, "application/pdf", title=GEORGIAN_NAME
+    )
+
+    class _Writer:
+        def __init__(self):
+            self.buf = bytearray()
+
+        async def write(self, data):
+            self.buf.extend(data)
+
+    writer = _Writer()
+    await payload.write(writer)
+    body = bytes(writer.buf).decode("utf-8")
+
+    assert "filename*=UTF-8''" in body
+    assert "%E1%83%90%E1%83%95%E1%83%94%E1%83%A0%E1%83%A1%E1%83%98" in body
+    # aiohttp's default quoting must not be what Papra stores as the document name.
+    assert 'filename="%E1%83%90' not in body
 
 
 @pytest.mark.asyncio

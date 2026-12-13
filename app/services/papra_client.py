@@ -8,6 +8,7 @@ Unlike Paperless, Papra uploads are synchronous - no task polling needed.
 import hashlib
 import json
 from typing import Optional, Tuple
+from urllib.parse import quote
 
 import aiohttp
 
@@ -112,6 +113,51 @@ def _is_document_already_exists(status: int, error_text: str) -> bool:
     return code in (None, PAPRA_DOCUMENT_ALREADY_EXISTS_CODE)
 
 
+def utf8_file_content_disposition(filename: str) -> str:
+    """Content-Disposition that keeps Unicode names through Papra's multipart parser.
+
+    aiohttp percent-encodes non-ASCII ``filename`` values. Papra then stores that
+    encoded string. RFC 5987 ``filename*`` is ASCII-only and busboy prefers it.
+    """
+    fallback = []
+    for char in filename:
+        if char in {'"', "\\"} or not (32 <= ord(char) < 127):
+            fallback.append("_")
+        else:
+            fallback.append(char)
+    ascii_name = "".join(fallback).strip() or "upload"
+    return (
+        f'form-data; name="file"; filename="{ascii_name}"; '
+        f"filename*=UTF-8''{quote(filename, safe='')}"
+    )
+
+
+def build_papra_upload_payload(
+    file_data: bytes,
+    filename: str,
+    content_type: Optional[str] = None,
+    title: Optional[str] = None,
+):
+    """Multipart body for a Papra document upload, with a UTF-8 filename."""
+    form_data = aiohttp.FormData()
+    form_data.add_field(
+        "file",
+        file_data,
+        filename=filename,
+        content_type=content_type or "application/octet-stream",
+    )
+    if title:
+        form_data.add_field("title", title)
+    payload = form_data()
+    for part, _, _ in payload:
+        disposition = part.headers.get("Content-Disposition", "")
+        if 'name="file"' in disposition:
+            part.headers["Content-Disposition"] = utf8_file_content_disposition(
+                filename
+            )
+    return payload
+
+
 class PapraClient:
     """
     Papra client for document operations.
@@ -181,16 +227,12 @@ class PapraClient:
         await self._ensure_session()
 
         try:
-            form_data = aiohttp.FormData()
-            form_data.add_field(
-                "file",
+            payload = build_papra_upload_payload(
                 file_data,
-                filename=filename,
-                content_type=content_type or "application/octet-stream",
+                filename,
+                content_type=content_type,
+                title=title,
             )
-
-            if title:
-                form_data.add_field("title", title)
 
             logger.debug(f"Uploading document to Papra: {filename}")
 
@@ -205,7 +247,7 @@ class PapraClient:
             error_text = ""
             result = None
             async with self._session.post(
-                url, data=form_data, timeout=upload_timeout
+                url, data=payload, timeout=upload_timeout
             ) as response:
                 _raise_if_token_rejected(response.status)
                 status = response.status
