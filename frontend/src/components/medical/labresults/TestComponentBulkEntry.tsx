@@ -254,6 +254,26 @@ function toNumber(input: unknown): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
+// "70-100" or "<5", with nothing before or after it
+const COMPLETE_RANGE =
+  /^(?:-?\d+(?:\.\d+)?\s*-|<=?|>=?|≤|≥)\s*-?\d+(?:\.\d+)?$/;
+
+/**
+ * The range in `text` without the row's unit, or null unless the whole text is a
+ * range whose minimum is below its maximum.
+ */
+function readableRange(text: string, unit: string): string | null {
+  let range = text.trim();
+  if (unit && range.toLowerCase().endsWith(unit.toLowerCase())) {
+    range = range.slice(0, -unit.length).trim();
+  }
+  // parseRefRangeText only reads the start, so "<1e3" would come back as "<1"
+  if (!COMPLETE_RANGE.test(range)) return null;
+  const { min, max } = parseRefRangeText(range);
+  // The server rejects the whole batch if a minimum is not below its maximum
+  return min !== null && max !== null && max <= min ? null : range;
+}
+
 /** Apply a preview edit; a derived status follows the value and range. */
 function applyRowEdit(
   row: ParsedTestComponent,
@@ -267,37 +287,21 @@ function applyRowEdit(
     !row.status_fixed &&
     (field === 'value' ||
       field === 'ref_range_min' ||
-      field === 'ref_range_max')
+      field === 'ref_range_max' ||
+      field === 'ref_range_text')
   ) {
-    // No range text here: it would be read again, less strictly than the bounds
-    edited.status = calculateStatus(
-      toNumber(edited.value),
-      toNumber(edited.ref_range_min),
-      toNumber(edited.ref_range_max)
-    );
+    // Text keeps "<" and ">" strict; bounds typed as numbers are inclusive
+    const value = toNumber(edited.value);
+    const range = readableRange(edited.ref_range_text || '', edited.unit);
+    edited.status = range
+      ? calculateStatus(value, null, null, range)
+      : calculateStatus(
+          value,
+          toNumber(edited.ref_range_min),
+          toNumber(edited.ref_range_max)
+        );
   }
   return edited;
-}
-
-// "70-100" or "<5", with nothing before or after it
-const COMPLETE_RANGE =
-  /^(?:-?\d+(?:\.\d+)?\s*-|<=?|>=?|≤|≥)\s*-?\d+(?:\.\d+)?$/;
-
-/** Bounds for an edited reference range; nulls when they can't be read safely. */
-function boundsFromRangeText(text: string, unit: string) {
-  let range = text.trim();
-  if (unit && range.toLowerCase().endsWith(unit.toLowerCase())) {
-    range = range.slice(0, -unit.length).trim();
-  }
-  // parseRefRangeText only reads the start, so "<1e3" would come back as "<1"
-  const { min, max } = parseRefRangeText(
-    COMPLETE_RANGE.test(range) ? range : ''
-  );
-  // The server rejects the whole batch if a minimum is not below its maximum
-  if (min !== null && max !== null && max <= min) {
-    return { min: null, max: null };
-  }
-  return { min, max };
 }
 
 interface TestComponentBulkEntryProps {
@@ -384,7 +388,9 @@ const TableRow = React.memo<{
   const handleRefRangeTextBlur = React.useCallback(() => {
     if (localRefRangeText === (component.ref_range_text || '')) return;
     // The edited text replaces the range, so the bounds have to follow it
-    const { min, max } = boundsFromRangeText(localRefRangeText, component.unit);
+    const { min, max } = parseRefRangeText(
+      readableRange(localRefRangeText, component.unit)
+    );
     onEdit(index, 'ref_range_text', localRefRangeText || null);
     onEdit(index, 'ref_range_min', min);
     onEdit(index, 'ref_range_max', max);
@@ -875,7 +881,12 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
                 );
                 if (statusMatch) {
                   parsed.status = statusMatch[1].toLowerCase();
-                  parsed.status_fixed = true;
+                  // Only a last word is a status column; elsewhere it can be
+                  // part of a test name or a "Normal range:" label
+                  parsed.status_fixed =
+                    /\b(normal|high|low|critical|abnormal|borderline)$/i.test(
+                      trimmedLine
+                    );
                   confidence += 0.05;
                 }
               }

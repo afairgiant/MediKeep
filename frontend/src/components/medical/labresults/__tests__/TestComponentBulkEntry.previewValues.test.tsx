@@ -189,6 +189,46 @@ describe('TestComponentBulkEntry values in the preview', () => {
     ]);
   });
 
+  test('keeps "<" strict and "<=" inclusive in an updated status', async () => {
+    await openPreviewWith('LDL: 120 mg/dL (<100)\nTrig: 130 mg/dL (<150)');
+
+    editField('<100', '<120');
+    editField('<150', '<130');
+    editField('<130', '<=130');
+    submit();
+
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    expect(mockCreate.mock.calls[0][1]).toEqual([
+      expect.objectContaining({ test_name: 'LDL', status: 'high' }),
+      expect.objectContaining({ test_name: 'Trig', status: 'normal' }),
+    ]);
+  });
+
+  test('keeps a status column but not a word from a range label', async () => {
+    await openPreviewWith(
+      [
+        'Ketones: Trace',
+        'Glucose: 95 mg/dL (Normal range: 70-100)',
+        'Hemoglobin 5 g/dL 12-17 Critical',
+      ].join('\n')
+    );
+
+    editField('95', '120');
+    editField('5', '6');
+    submit();
+
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    expect(mockCreate.mock.calls[0][1]).toEqual([
+      expect.objectContaining({ test_name: 'Ketones' }),
+      expect.objectContaining({ test_name: 'Glucose', status: 'high' }),
+      expect.objectContaining({
+        test_name: 'Hemoglobin',
+        value: 6,
+        status: 'critical',
+      }),
+    ]);
+  });
+
   test('keeps a status read from the report or picked in the preview', async () => {
     await openPreviewWith(
       'LDL: 90 mg/dL (<100) [Critical]\nGlucose: 95 mg/dL (70-100)'
