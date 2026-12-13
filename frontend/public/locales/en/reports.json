@@ -170,6 +170,13 @@
         "placeholder": "Select format"
       },
       "includeFiles": "Include file attachments (creates ZIP file)",
+      "includeImagingFiles": {
+        "description": "{{count}} imaging studies, {{size}} in total",
+        "description_one": "{{count}} imaging study, {{size}} in total",
+        "description_other": "{{count}} imaging studies, {{size}} in total",
+        "label": "Include imaging files (DICOM, creates ZIP file)",
+        "overLimit": "All imaging studies come to {{size}}, over the {{limit}} export limit. A date range that covers fewer studies may fit; if a single study is over the limit on its own, leave the imaging files out."
+      },
       "includePatientInfo": {
         "description": "Uncheck to exclude personal patient details for privacy",
         "label": "Include patient information (name, demographics, etc.)"
@@ -182,6 +189,7 @@
       "bulkInvalidSettings": "Please check your bulk export settings. Make sure you have selected at least one data type and a valid format.",
       "bulkNoDataFound": "No data found for the selected export criteria. Try selecting different data types or adjusting the date range.",
       "exportFailed": "Export failed: {{message}}",
+      "imagingTooLarge": "The imaging files are over the export size limit. A date range that covers fewer studies may fit; if a single study is over the limit on its own, leave the imaging files out.",
       "invalidSettings": "Please check your export settings. Make sure you have selected a valid data type and format.",
       "loadFailed": "Failed to load export data: {{message}}",
       "noActivePatient": "No patient profile is currently selected. Please select a patient from the dashboard to use the export feature.",

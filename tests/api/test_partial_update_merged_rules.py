@@ -48,6 +48,7 @@ INSURANCE = {
     "member_id": "M-100",
     "effective_date": "2024-06-01",
 }
+DENTAL_INSURANCE = {**INSURANCE, "insurance_type": "dental"}
 SYMPTOM = {"symptom_name": "Headache", "first_occurrence_date": "2024-06-01"}
 
 
@@ -145,6 +146,27 @@ CASES = {
         {"expiration_date": "2024-01-01"},
         "Expiration date must be after effective date",
     ),
+    "insurance-copay-not-a-number": Case(
+        "/api/v1/insurances/",
+        Insurance,
+        INSURANCE,
+        {"coverage_details": {"copay_primary_care": "abc"}},
+        "Invalid copay_primary_care: must be a valid number",
+    ),
+    "insurance-dental-percentage-over-100": Case(
+        "/api/v1/insurances/",
+        Insurance,
+        DENTAL_INSURANCE,
+        {"coverage_details": {"major_coverage": 150}},
+        "Invalid major_coverage: must be between 0 and 100",
+    ),
+    "insurance-type-change-over-stored-coverage": Case(
+        "/api/v1/insurances/",
+        Insurance,
+        {**INSURANCE, "coverage_details": {"preventive_coverage": 150}},
+        {"insurance_type": "dental"},
+        "Invalid preventive_coverage: must be between 0 and 100",
+    ),
     "symptom-resolved-before-first-occurrence": Case(
         "/api/v1/symptoms/",
         Symptom,
@@ -209,6 +231,17 @@ def test_unrelated_update_saves(client, authenticated_headers, patient_id, case)
         ("/api/v1/procedures/", SCHEDULED_PROCEDURE, {"status": "cancelled"}),
         ("/api/v1/treatments/", PLANNED_TREATMENT, {"status": "cancelled"}),
         ("/api/v1/insurances/", INSURANCE, {"expiration_date": "2025-06-01"}),
+        (
+            "/api/v1/insurances/",
+            INSURANCE,
+            {
+                "coverage_details": {
+                    "copay_primary_care": 25,
+                    "copay_emergency_room": "150.50",
+                    "copay_urgent_care": "",
+                }
+            },
+        ),
     ],
     ids=[
         "valid-one-side",
@@ -218,6 +251,7 @@ def test_unrelated_update_saves(client, authenticated_headers, patient_id, case)
         "cancel-future-procedure",
         "cancel-future-treatment",
         "valid-expiration",
+        "valid-coverage-details",
     ],
 )
 def test_update_that_keeps_rules_saves(
@@ -254,8 +288,15 @@ def test_update_that_keeps_rules_saves(
             {"end_date": date(2024, 1, 1)},
             {"start_date": "2024-06-01", "end_date": "2024-01-01", "status": "active"},
         ),
+        (
+            "/api/v1/insurances/",
+            Insurance,
+            INSURANCE,
+            {"coverage_details": {"copay_primary_care": "abc"}},
+            {"coverage_details": {"copay_primary_care": "abc"}},
+        ),
     ],
-    ids=["lab-result", "equipment", "treatment"],
+    ids=["lab-result", "equipment", "treatment", "insurance"],
 )
 def test_stored_row_breaking_a_rule_takes_edits_that_leave_it_unchanged(
     client,

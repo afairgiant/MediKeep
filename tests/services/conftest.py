@@ -4,6 +4,8 @@ import subprocess
 
 import pytest
 
+from app.core.config import settings
+
 CONN_PARAMS = {
     "hostname": "db.example.internal",
     "port": "5432",
@@ -29,3 +31,14 @@ def completed_process():
         )
 
     return _make
+
+
+@pytest.fixture
+def storage(tmp_path, monkeypatch):
+    """Empty upload and trash directories, with settings pointed at them."""
+    uploads = tmp_path / "uploads"
+    trash = uploads / "trash"
+    trash.mkdir(parents=True)
+    monkeypatch.setattr(settings, "UPLOAD_DIR", uploads)
+    monkeypatch.setattr(settings, "TRASH_DIR", trash)
+    return uploads

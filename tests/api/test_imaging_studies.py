@@ -18,6 +18,7 @@ from app.models.procedures import Procedure
 from app.models.sharing import PatientShare
 from app.services.imaging_storage import study_directory
 from tests.utils.dicom import dicom_bytes
+from tests.utils.imaging import DICOM_BYTES, add_stored_series
 from tests.utils.user import (
     create_random_user,
     create_test_user_with_patient,
@@ -26,7 +27,6 @@ from tests.utils.user import (
 )
 
 URL = "/api/v1/imaging-studies/"
-DICOM_BYTES = b"\x00" * 128 + b"DICM" + b"\x01\x02\x03"
 
 
 def _make_study(
@@ -43,40 +43,10 @@ def _make_study(
         study_date=study_date,
         modalities=["CT"],
         study_description="CT CHEST",
-        series_count=len(series_specs),
-        instance_count=sum(count for _, count in series_specs),
-        total_size=0,
     )
     db.add(study)
     db.flush()
-    directory = study_directory(patient_id, study_uid)
-    for series_number, image_count in series_specs:
-        series_uid = f"{study_uid}.{series_number}"
-        series = ImagingSeries(
-            study_id=study.id,
-            series_instance_uid=series_uid,
-            modality="CT",
-            series_number=series_number,
-            instance_count=image_count,
-        )
-        db.add(series)
-        db.flush()
-        (directory / series_uid).mkdir(parents=True, exist_ok=True)
-        for number in range(image_count, 0, -1):
-            sop_uid = f"{series_uid}.{number}"
-            path = directory / series_uid / f"{sop_uid}.dcm"
-            path.write_bytes(DICOM_BYTES)
-            db.add(
-                ImagingInstance(
-                    series_id=series.id,
-                    sop_instance_uid=sop_uid,
-                    instance_number=number,
-                    file_path=str(path),
-                    file_size=len(DICOM_BYTES),
-                    rows=512,
-                    cols=512,
-                )
-            )
+    add_stored_series(db, study, series_specs)
     db.commit()
     db.refresh(study)
     return study

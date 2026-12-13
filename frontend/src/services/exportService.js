@@ -179,8 +179,9 @@ export const exportService = {
     const format = params.format || 'json';
 
     // Check if this should be a ZIP file
-    const isZipFile =
-      params.include_files === true || params.include_files === 'true';
+    const isZipFile = [params.include_files, params.include_imaging_files].some(
+      value => value === true || value === 'true'
+    );
 
     if (isZipFile) {
       return `medical_records_${scope}_with_files_${timestamp}.zip`;

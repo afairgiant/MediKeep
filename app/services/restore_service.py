@@ -15,7 +15,8 @@ import subprocess
 import tempfile
 import zipfile
 import zlib
-from contextlib import contextmanager
+from collections import deque
+from contextlib import ExitStack, contextmanager
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import (
@@ -24,6 +25,7 @@ from typing import (
     Callable,
     Dict,
     FrozenSet,
+    IO,
     Iterator,
     List,
     Optional,
@@ -71,6 +73,8 @@ _LEGACY_DB_MEMBER = "database.sql"
 _DB_MEMBERS = (DATABASE_DUMP_MEMBER, _LEGACY_DB_MEMBER)
 _DUMP_MAGIC = b"PGDMP"
 RESTORE_WORK_DIR_PREFIX = ".restore-"
+# Temporary copies of a dump, made in backup_dir while a database restore runs
+_DUMP_WORK_DIR_PREFIX = "restore-work-"
 _STAGING_PREFIX = RESTORE_STAGING_PREFIX
 _PREVIOUS_PREFIX = f"{RESTORE_WORK_DIR_PREFIX}previous-"
 _DRIVE_PREFIX = re.compile(r"[A-Za-z]:")
@@ -83,10 +87,32 @@ _T = TypeVar("_T")
 
 RESTORE_BUSY_MESSAGE = "Another restore or an imaging import is in progress"
 UPLOADED_FILE_PREFIX = "uploaded_"
-UPLOADED_SQL_REFUSED_MESSAGE = (
-    "This backup is an uploaded plain SQL file. It cannot be restored here because "
-    "psql would run any commands in it. Restore it on the host with psql, or upload "
-    "a .dump backup instead."
+SQL_CONNECT_REFUSED_MESSAGE = (
+    "This SQL backup switches to another database (pg_dumpall or pg_dump --create "
+    "output), which a restore here cannot do. Restore it on the host with psql, or "
+    "use a .dump backup instead."
+)
+PSQL_TOO_OLD_MESSAGE = (
+    "The bundled psql is too old to restore SQL backups safely. Update the PostgreSQL "
+    "client tools, or use a .dump backup instead."
+)
+# pg_dump 17.6+ opens a plain dump with the first and closes it with the second
+_RESTRICT_LINE = re.compile(rb"^\\restrict ([A-Za-z0-9]+)\r?\n?$")
+_UNRESTRICT_LINE = re.compile(rb"^\\unrestrict ([A-Za-z0-9]+)\r?\n?$")
+# Only to skip COPY data; \restrict, not this scan, is what blocks psql commands
+_COPY_FROM_STDIN = re.compile(rb"(?i)^\s*copy\s.*\sfrom\s+stdin\b")
+_CONNECT_LINE = re.compile(rb"^\s*\\(?:connect|c)\s")
+_SQL_SPECIAL = re.compile(rb"""['"$;]|--|/\*""")
+_DOLLAR_TAG = re.compile(rb"\$(?:[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)?\$")
+_IDENT_CHAR = re.compile(rb"[A-Za-z0-9_$\x80-\xff]")
+_BLOCK_COMMENT_MARK = re.compile(rb"/\*|\*/")
+_QUOTE_OR_BACKSLASH = re.compile(rb"['\\]")
+_STANDARD_STRINGS_SET = re.compile(
+    rb"(?i)^\s*set\s+(?:session\s+|local\s+)?standard_conforming_strings"
+    rb"\s*(?:=|to\b)\s*'?(on|off|true|false|default)\b"
+)
+_STANDARD_STRINGS_RESET = re.compile(
+    rb"(?i)^\s*reset\s+(?:standard_conforming_strings|all)\b"
 )
 MISTYPED_FILES_BACKUP_MESSAGE = (
     "This backup was uploaded as a files backup but holds a database. Upload it "
@@ -222,6 +248,204 @@ def _holds_plain_sql(path: Path, backup_type: str) -> bool:
         return False
 
 
+@contextmanager
+def _open_plain_sql(path: Path, backup_type: str) -> Iterator[IO[bytes]]:
+    """The SQL of a backup that _holds_plain_sql accepts, as a binary stream."""
+    if backup_type == "database":
+        with open(path, "rb") as sql:
+            yield sql
+        return
+    with zipfile.ZipFile(path, "r") as zipf, zipf.open(_LEGACY_DB_MEMBER) as sql:
+        yield sql
+
+
+def _is_blank_or_comment(line: bytes) -> bool:
+    stripped = line.strip()
+    return not stripped or stripped.startswith(b"--")
+
+
+class _SqlLexState:
+    """Whether each fed line of a psql script starts outside SQL quotes and comments."""
+
+    def __init__(self) -> None:
+        self._closer: Optional[bytes] = None
+        self._backslash_escapes = False
+        self._comment_depth = 0
+        self._standard_strings = True
+        self.in_statement = False
+
+    @property
+    def neutral(self) -> bool:
+        return self._closer is None and not self._comment_depth
+
+    def feed(self, line: bytes) -> None:
+        if self.neutral and not self.in_statement:
+            setting = _STANDARD_STRINGS_SET.match(line)
+            if setting:
+                self._standard_strings = setting.group(1).lower() not in (
+                    b"off",
+                    b"false",
+                )
+            elif _STANDARD_STRINGS_RESET.match(line):
+                self._standard_strings = True
+        pos = 0
+        while pos < len(line):
+            if self._comment_depth:
+                pos = self._skip_block_comment(line, pos)
+            elif self._closer is not None:
+                pos = self._skip_quoted(line, pos)
+            else:
+                pos = self._skip_code(line, pos)
+
+    def _skip_code(self, line: bytes, pos: int) -> int:
+        match = _SQL_SPECIAL.search(line, pos)
+        code_end = match.start() if match else len(line)
+        if line[pos:code_end].strip():
+            self.in_statement = True
+        if match is None:
+            return len(line)
+        token, start = match.group(), match.start()
+        if token == b"--":
+            return len(line)
+        if token == b"/*":
+            self._comment_depth = 1
+            return match.end()
+        if token == b";":
+            self.in_statement = False
+            return match.end()
+        self.in_statement = True
+        # A $ or quote that continues an identifier, like a$b$, opens nothing
+        follows_ident = start > 0 and _IDENT_CHAR.match(line, start - 1) is not None
+        if token == b"$":
+            tag = None if follows_ident else _DOLLAR_TAG.match(line, start)
+            if tag is None:
+                return match.end()
+            self._closer = tag.group()
+            return tag.end()
+        if token == b"'":
+            if follows_ident and line[start - 1 : start] in (b"E", b"e"):
+                self._backslash_escapes = (
+                    start < 2 or _IDENT_CHAR.match(line, start - 2) is None
+                )
+            else:
+                self._backslash_escapes = not self._standard_strings
+        self._closer = token
+        return match.end()
+
+    def _skip_quoted(self, line: bytes, pos: int) -> int:
+        closer = self._closer
+        while True:
+            if self._backslash_escapes:
+                stop = _QUOTE_OR_BACKSLASH.search(line, pos)
+                if stop is None:
+                    return len(line)
+                if stop.group() == b"\\":
+                    pos = stop.end() + 1
+                    continue
+                found = stop.start()
+            else:
+                found = line.find(closer, pos)
+                if found < 0:
+                    return len(line)
+            pos = found + len(closer)
+            # A doubled quote stands for itself; dollar quotes have no escape
+            if len(closer) == 1 and line[pos : pos + 1] == closer:
+                pos += 1
+                continue
+            self._closer = None
+            self._backslash_escapes = False
+            return pos
+
+    def _skip_block_comment(self, line: bytes, pos: int) -> int:
+        while self._comment_depth:
+            mark = _BLOCK_COMMENT_MARK.search(line, pos)
+            if mark is None:
+                return len(line)
+            self._comment_depth += 1 if mark.group() == b"/*" else -1
+            pos = mark.end()
+        return pos
+
+
+def _restricted_sql_lines(sql: IO[bytes]) -> Iterator[bytes]:
+    """The SQL's lines without pg_dump's own restrict pair.
+
+    Only the pair's positions are dropped: a \\restrict before any SQL, and the
+    \\unrestrict with its key after all SQL. Matching lines elsewhere are kept.
+
+    Raises:
+        RestoreRefusedError: a line outside COPY data and SQL quotes is a \\connect,
+            which a restricted psql would reject only after tables are dropped.
+    """
+    lex = _SqlLexState()
+    in_copy = False
+    in_header = True
+    dump_key = None
+    # A closing \unrestrict and the lines after it, held until no SQL follows
+    held: List[bytes] = []
+    for line in sql:
+        if held:
+            if _is_blank_or_comment(line):
+                held.append(line)
+                continue
+            yield from held
+            held = []
+        if in_copy:
+            in_copy = line.rstrip(b"\r\n") != b"\\."
+            yield line
+            continue
+        if in_header:
+            opening = _RESTRICT_LINE.match(line)
+            if opening:
+                dump_key = opening.group(1)
+                in_header = False
+                continue
+            in_header = _is_blank_or_comment(line)
+        if lex.neutral:
+            closing = _UNRESTRICT_LINE.match(line)
+            if dump_key is not None and closing and closing.group(1) == dump_key:
+                held = [line]
+                continue
+            if _CONNECT_LINE.match(line):
+                raise RestoreRefusedError(SQL_CONNECT_REFUSED_MESSAGE)
+            # psql takes the rest of a backslash line as the command's arguments
+            if line.lstrip().startswith(b"\\"):
+                yield line
+                continue
+            in_copy = not lex.in_statement and _COPY_FROM_STDIN.match(line) is not None
+        lex.feed(line)
+        yield line
+    yield from held[1:]
+
+
+def _plain_sql_refusal(path: Path, backup_type: str) -> Optional[str]:
+    """Why this backup's SQL must not reach psql, or None, also for other backups."""
+    if not _holds_plain_sql(path, backup_type):
+        return None
+    try:
+        with _open_plain_sql(path, backup_type) as sql:
+            deque(_restricted_sql_lines(sql), maxlen=0)
+    except RestoreRefusedError as refusal:
+        return str(refusal)
+    # zipfile raises RuntimeError for an encrypted member, NotImplementedError for a method
+    except (
+        zipfile.BadZipFile,
+        zlib.error,
+        EOFError,
+        OSError,
+        RuntimeError,
+        NotImplementedError,
+    ):
+        pass
+    return None
+
+
+def _write_restricted_sql(source: Path, destination: Path, key: str) -> None:
+    """Copy source's SQL to destination behind a psql restrict that only key lifts."""
+    with open(source, "rb") as sql, open(destination, "wb", buffering=1 << 20) as out:
+        out.write(b"\\restrict " + key.encode() + b"\n")
+        out.writelines(_restricted_sql_lines(sql))
+
+
 def _zip_holds_database(path: Path) -> bool:
     try:
         with zipfile.ZipFile(path, "r") as zipf:
@@ -231,13 +455,17 @@ def _zip_holds_database(path: Path) -> bool:
 
 
 def _restore_refusal(record: Any, path: Path) -> Optional[str]:
-    """Why this backup must not be restored, as a message safe to show, or None."""
+    """Why this backup must not be restored, as a message safe to show, or None.
+
+    Reads all of a plain SQL backup, so run it off the event loop.
+    """
+    backup_type = str(record.backup_type)
+    sql_refusal = _plain_sql_refusal(path, backup_type)
+    if sql_refusal is not None:
+        return sql_refusal
     # Verify can relabel an upload's status; the server-assigned file name never changes.
     if not (record.status == "uploaded" or path.name.startswith(UPLOADED_FILE_PREFIX)):
         return None
-    backup_type = str(record.backup_type)
-    if _holds_plain_sql(path, backup_type):
-        return UPLOADED_SQL_REFUSED_MESSAGE
     # Uploads typed before full backups were recognised would replace every upload.
     if backup_type == "files" and _zip_holds_database(path):
         return MISTYPED_FILES_BACKUP_MESSAGE
@@ -567,7 +795,9 @@ class RestoreService:
             else:
                 raise ValueError(f"Unsupported backup type: {backup_type}")
 
-            refusal = _restore_refusal(backup_record, backup_path)
+            refusal = await _run_to_completion(
+                _restore_refusal, backup_record, backup_path
+            )
             # A database preview already reports a dump with nothing to restore.
             if refusal is None and backup_type == "full":
                 refusal = await self._empty_archive_refusal(backup_path, backup_type)
@@ -818,6 +1048,7 @@ class RestoreService:
     ) -> Dict[str, Any]:
         safety_backup_id = None
         self._data_changed = False
+        await _run_to_completion(self._remove_stale_dump_work_dirs)
         try:
             self._debug_print(
                 f"🔐 RESTORE DEBUG: Starting restore execution for backup ID: {backup_id}"
@@ -865,7 +1096,9 @@ class RestoreService:
                 f"RESTORE DEBUG: Backup file exists, size: {backup_path.stat().st_size} bytes"
             )
 
-            refusal = _restore_refusal(backup_record, backup_path)
+            refusal = await _run_to_completion(
+                _restore_refusal, backup_record, backup_path
+            )
             if refusal is not None:
                 raise RestoreRefusedError(refusal)
             restore_list = await _run_to_completion(
@@ -1011,11 +1244,13 @@ class RestoreService:
         """Replace the database with a dump in one transaction.
 
         A custom-format archive restores through pg_restore, without its backup history
-        entries; anything else is legacy SQL run by psql.
+        entries; anything else is legacy SQL run by psql with backslash commands blocked.
 
         Raises:
-            RestoreRefusedError: the archive holds nothing to restore; nothing changed.
+            RestoreRefusedError: the archive holds nothing to restore, or the SQL
+                switches database; nothing changed.
         """
+        work_dirs = ExitStack()
         try:
             self._debug_print(
                 f"RESTORE DEBUG: Starting native database restore for backup: {backup_path}"
@@ -1034,9 +1269,18 @@ class RestoreService:
 
             # Dropping tables is irreversible, so prove the login and the archive first
             binary = None
+            restricted_sql: Optional[Path] = None
             if not _is_custom_dump(backup_path):
                 restore_list = None
                 await self._check_psql_connection(conn_params)
+                work_dir = work_dirs.enter_context(self._dump_work_dir())
+                restricted_sql = work_dir / "restricted.sql"
+                await _run_to_completion(
+                    _write_restricted_sql,
+                    backup_path,
+                    restricted_sql,
+                    secrets.token_hex(16),
+                )
             else:
                 binary = pg_restore_binary(self.db)
                 await _run_to_completion(_verify_dump_archive, backup_path)
@@ -1062,7 +1306,7 @@ class RestoreService:
                     backup_path, conn_params, restore_list, binary
                 )
             else:
-                await self._restore_with_native_psql(backup_path, conn_params)
+                await self._restore_with_native_psql(restricted_sql, conn_params)
 
             self._debug_print("RESTORE DEBUG: Database restore completed successfully!")
             logger.info("Database restore completed successfully")
@@ -1081,6 +1325,8 @@ class RestoreService:
             self._debug_print(f"RESTORE DEBUG: {error_msg}")
             logger.error(error_msg)
             raise Exception(error_msg)
+        finally:
+            work_dirs.close()
 
     async def _drop_all_tables(self):
         """Drop all user tables to allow restore to recreate them with proper SQL escaping."""
@@ -1195,21 +1441,28 @@ class RestoreService:
         return env
 
     async def _check_psql_connection(self, conn_params: Dict[str, str]) -> None:
-        """Run a trivial query through psql with the restore's credentials.
+        """Run a trivial query through psql, restricted as a restore runs, with its credentials.
 
         Raises:
+            PostgresClientError: psql is too old to restrict backslash commands.
             Exception: psql could not connect or authenticate; nothing was changed.
         """
         cmd = self._psql_connection_args(conn_params) + [
             "--quiet",
+            "--set",
+            "ON_ERROR_STOP=on",
+            "--command",
+            f"\\restrict {secrets.token_hex(16)}",
             "--command",
             "SELECT 1",
         ]
 
+        # Untranslated messages, so the missing-\restrict error below can be recognised
+        env = {**self._psql_env(conn_params), "LC_ALL": "C", "LC_MESSAGES": "C"}
         try:
             subprocess.run(
                 cmd,
-                env=self._psql_env(conn_params),
+                env=env,
                 check=True,
                 stderr=subprocess.PIPE,
                 stdout=subprocess.PIPE,
@@ -1217,6 +1470,16 @@ class RestoreService:
                 timeout=30,
             )
         except subprocess.CalledProcessError as e:
+            # Clients before 17.6, 16.10, 15.14, 14.19 and 13.22 lack \restrict
+            if "invalid command \\restrict" in (e.stderr or ""):
+                logger.error(
+                    "psql cannot restrict backslash commands; SQL restore refused",
+                    extra={
+                        LogFields.CATEGORY: "app",
+                        LogFields.EVENT: "restore_psql_restrict_unsupported",
+                    },
+                )
+                raise PostgresClientError(PSQL_TOO_OLD_MESSAGE) from e
             error_details = f"psql could not connect (exit code {e.returncode})"
             output = redact_client_output(e.stderr)
             if output:
@@ -1420,18 +1683,30 @@ class RestoreService:
             await _run_to_completion(self._swap_in_staged_uploads, staging)
         return db_result
 
+    @contextmanager
+    def _dump_work_dir(self) -> Iterator[Path]:
+        """A temporary folder for a copy of a dump, removed on exit.
+
+        Hold the restore lock: _execute_restore_locked removes any it finds left over.
+        """
+        self.backup_dir.mkdir(parents=True, exist_ok=True)
+        # Under backup_dir, the only place _restore_database accepts; nested so orphan cleanup skips it
+        with tempfile.TemporaryDirectory(
+            dir=self.backup_dir, prefix=_DUMP_WORK_DIR_PREFIX
+        ) as work_dir:
+            yield Path(work_dir)
+
+    def _remove_stale_dump_work_dirs(self) -> None:
+        """Remove dump copies a killed restore left behind; call under the restore lock."""
+        for work_dir in self.backup_dir.glob(f"{_DUMP_WORK_DIR_PREFIX}*"):
+            shutil.rmtree(work_dir, ignore_errors=True)
+
     async def _restore_database_member(
         self, zipf: zipfile.ZipFile, member: str, restore_list: Optional[str]
     ) -> Dict[str, Any]:
         """Restore the database from the archive's dump member, removing the temporary copy."""
-        self.backup_dir.mkdir(parents=True, exist_ok=True)
-        # Under backup_dir, the only place _restore_database accepts; nested so orphan cleanup skips it.
-        with tempfile.TemporaryDirectory(
-            dir=self.backup_dir, prefix="restore-work-"
-        ) as work_dir:
-            dump = await _run_to_completion(
-                _extract_member, zipf, member, Path(work_dir)
-            )
+        with self._dump_work_dir() as work_dir:
+            dump = await _run_to_completion(_extract_member, zipf, member, work_dir)
             logger.info("Restoring database from full backup...")
             return await self._restore_database(dump, restore_list)
 

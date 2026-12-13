@@ -126,10 +126,12 @@
       "notesPlaceholder": "关于此次献血的补充说明",
       "save": "保存献血记录",
       "update": "更新献血记录",
-      "saving": "正在保存献血记录..."
+      "saving": "正在保存献血记录...",
+      "vitalsNote": "血压和体温也会记录在生命体征中。"
     },
     "viewModal": {
-      "title": "献血详情"
+      "title": "献血详情",
+      "viewInVitals": "在生命体征中查看"
     },
     "eligibility": {
       "title": "下次献血",

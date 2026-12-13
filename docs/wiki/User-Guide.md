@@ -68,6 +68,11 @@ Record vital signs over time:
 - Blood Glucose
 - Oxygen Saturation
 
+The blood pressure and temperature of a blood donation also appear here, marked as coming from the
+donation. To change or remove such a reading, edit the donation. A reading you entered yourself is never
+changed by a donation. If you already entered the same blood pressure or temperature for the donation's
+day, the donation does not add it again, so that reading is not marked as coming from the donation.
+
 ### Lab Results
 
 Store and track lab test results:

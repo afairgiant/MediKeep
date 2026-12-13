@@ -170,6 +170,13 @@
         "placeholder": "Selecteer formaat"
       },
       "includeFiles": "Bestandsbijlagen opnemen (maakt een ZIP-bestand aan)",
+      "includeImagingFiles": {
+        "description": "{{count}} beeldvormingsonderzoeken, in totaal {{size}}",
+        "description_one": "{{count}} beeldvormingsonderzoek, in totaal {{size}}",
+        "description_other": "{{count}} beeldvormingsonderzoeken, in totaal {{size}}",
+        "label": "Beeldbestanden opnemen (DICOM, maakt ZIP-bestand)",
+        "overLimit": "Alle beeldvormingsonderzoeken samen zijn {{size}}, boven de exportlimiet van {{limit}}. Een datumbereik met minder onderzoeken past misschien; is één onderzoek op zichzelf al groter dan de limiet, laat de beeldbestanden dan weg."
+      },
       "includePatientInfo": {
         "description": "Schakel dit uit om persoonlijke patiëntgegevens voor privacy uit te sluiten",
         "label": "Patiëntinformatie opnemen (naam, demografische gegevens, enz.)"
@@ -182,6 +189,7 @@
       "bulkInvalidSettings": "Controleer uw bulkexportinstellingen. Zorg ervoor dat u ten minste één gegevenstype en een geldig formaat heeft geselecteerd.",
       "bulkNoDataFound": "Geen gegevens gevonden voor de geselecteerde exportcriteria. Probeer andere gegevenstypen te selecteren of het datumbereik aan te passen.",
       "exportFailed": "Export mislukt: {{message}}",
+      "imagingTooLarge": "De beeldbestanden overschrijden de maximale exportgrootte. Een datumbereik met minder onderzoeken past misschien; is één onderzoek op zichzelf al groter dan de limiet, laat de beeldbestanden dan weg.",
       "invalidSettings": "Controleer uw exportinstellingen. Zorg ervoor dat u een geldig gegevenstype en formaat heeft geselecteerd.",
       "loadFailed": "Exportgegevens laden mislukt: {{message}}",
       "noActivePatient": "Er is momenteel geen patiëntprofiel geselecteerd. Selecteer een patiënt vanuit het dashboard om de exportfunctie te gebruiken.",

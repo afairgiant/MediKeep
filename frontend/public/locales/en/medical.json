@@ -126,10 +126,12 @@
       "notesPlaceholder": "Additional notes about this donation",
       "save": "Save Donation",
       "update": "Update Donation",
-      "saving": "Saving donation..."
+      "saving": "Saving donation...",
+      "vitalsNote": "Blood pressure and temperature are also recorded in Vital Signs."
     },
     "viewModal": {
-      "title": "Blood Donation Details"
+      "title": "Blood Donation Details",
+      "viewInVitals": "View in Vital Signs"
     },
     "eligibility": {
       "title": "Next Donation",

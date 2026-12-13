@@ -75,6 +75,13 @@
     },
     "exampleValue": "e.g., {{value}}"
   },
+  "fromBloodDonation": {
+    "label": "Blood donation",
+    "open": "Open the blood donation this reading comes from",
+    "edit": "Edit the blood donation to change this reading",
+    "delete": "Removed when its blood donation is deleted or its values are cleared",
+    "notice": "This reading comes from a blood donation. To change it, edit the donation."
+  },
   "glucoseContext": {
     "after_meal": "After Meal",
     "before_meal": "Before Meal",

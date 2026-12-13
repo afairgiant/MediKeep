@@ -1785,10 +1785,12 @@
       "notesPlaceholder": "Notes supplémentaires sur ce don",
       "save": "Enregistrer le don",
       "update": "Mettre à jour le don",
-      "saving": "Enregistrement du don..."
+      "saving": "Enregistrement du don...",
+      "vitalsNote": "La tension artérielle et la température sont aussi enregistrées dans Signes vitaux."
     },
     "viewModal": {
-      "title": "Détails du don de sang"
+      "title": "Détails du don de sang",
+      "viewInVitals": "Voir dans Signes vitaux"
     },
     "eligibility": {
       "title": "Prochain don",

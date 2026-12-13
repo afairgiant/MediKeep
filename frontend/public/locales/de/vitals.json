@@ -75,6 +75,13 @@
     },
     "exampleValue": "z.B. {{value}}"
   },
+  "fromBloodDonation": {
+    "label": "Blutspende",
+    "open": "Die Blutspende öffnen, aus der dieser Eintrag stammt",
+    "edit": "Die Blutspende bearbeiten, um diesen Eintrag zu ändern",
+    "delete": "Wird entfernt, wenn die Blutspende gelöscht oder ihre Werte gelöscht werden",
+    "notice": "Dieser Eintrag stammt aus einer Blutspende. Um ihn zu ändern, bearbeiten Sie die Blutspende."
+  },
   "glucoseContext": {
     "after_meal": "Nach dem Essen",
     "before_meal": "Vor dem Essen",

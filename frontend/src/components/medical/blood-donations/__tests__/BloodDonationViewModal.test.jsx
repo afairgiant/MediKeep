@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MantineProvider } from '@mantine/core';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import '@testing-library/jest-dom';
 import BloodDonationViewModal from '../BloodDonationViewModal';
 
@@ -37,6 +38,11 @@ const renderModal = props =>
       />
     </MantineProvider>
   );
+
+const CurrentLocation = () => {
+  const { pathname, search } = useLocation();
+  return <div data-testid="location">{`${pathname}${search}`}</div>;
+};
 
 describe('BloodDonationViewModal', () => {
   test('returns nothing without a donation', () => {
@@ -121,5 +127,44 @@ describe('BloodDonationViewModal', () => {
       },
     });
     expect(screen.getByText('Not specified')).toBeInTheDocument();
+  });
+  describe('linked Vital Signs reading', () => {
+    const renderLinked = props =>
+      render(
+        <MemoryRouter initialEntries={['/blood-donations?view=3']}>
+          <MantineProvider>
+            <BloodDonationViewModal
+              isOpen
+              onClose={vi.fn()}
+              donation={{ ...donation, vitals_reading_id: 12 }}
+              onEdit={vi.fn()}
+              {...props}
+            />
+          </MantineProvider>
+          <CurrentLocation />
+        </MemoryRouter>
+      );
+
+    test('opens the reading in Vital Signs', async () => {
+      const onClose = vi.fn();
+      renderLinked({ onClose });
+
+      await userEvent.click(
+        screen.getByRole('button', { name: /View in Vital Signs/ })
+      );
+
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/vitals?view=12'
+      );
+      // Closing would send the page back to the donations it just left
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    test('has no link for a donation without a reading', () => {
+      renderModal();
+      expect(
+        screen.queryByRole('button', { name: /View in Vital Signs/ })
+      ).not.toBeInTheDocument();
+    });
   });
 });

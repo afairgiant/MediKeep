@@ -490,6 +490,14 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
             self.logger.error("Error retrieving %s records: %s", self.model_name, e)
             raise
 
+    def _before_commit(self, db: Session, db_obj: ModelType) -> None:
+        """Hook run by ``create`` and ``update`` just before they commit.
+
+        Subclasses override it to write records that must be saved together with
+        ``db_obj`` or not at all. ``db_obj`` is in the session but may not be
+        flushed yet (``create`` has no id until it is).
+        """
+
     def create(self, db: Session, *, obj_in: CreateSchemaType) -> ModelType:
         """Create a new record with simplified error handling."""
         # Normalize input to dictionary, keeping Python types for SQLAlchemy
@@ -511,6 +519,7 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
         db.add(db_obj)
 
         try:
+            self._before_commit(db, db_obj)
             db.commit()
             db.refresh(db_obj)
             self.logger.info(
@@ -536,6 +545,7 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
                     db_obj = self.model(**obj_in_data)
                     db.add(db_obj)
                     try:
+                        self._before_commit(db, db_obj)
                         db.commit()
                     except IntegrityError as retry_error:
                         db.rollback()
@@ -664,6 +674,7 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
                         updated_fields.append(field)
 
             db.add(db_obj)
+            self._before_commit(db, db_obj)
             db.commit()
             db.refresh(db_obj)
 

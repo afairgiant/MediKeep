@@ -126,10 +126,12 @@
       "notesPlaceholder": "Notas adicionales sobre esta donación",
       "save": "Guardar donación",
       "update": "Actualizar donación",
-      "saving": "Guardando donación..."
+      "saving": "Guardando donación...",
+      "vitalsNote": "La presión arterial y la temperatura también se registran en Signos vitales."
     },
     "viewModal": {
-      "title": "Detalles de la donación de sangre"
+      "title": "Detalles de la donación de sangre",
+      "viewInVitals": "Ver en Signos vitales"
     },
     "eligibility": {
       "title": "Próxima donación",

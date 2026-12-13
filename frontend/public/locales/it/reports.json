@@ -170,6 +170,13 @@
         "placeholder": "Seleziona il formato"
       },
       "includeFiles": "Includi allegati (crea file ZIP)",
+      "includeImagingFiles": {
+        "description": "{{count}} studi di imaging, {{size}} in totale",
+        "description_one": "{{count}} studio di imaging, {{size}} in totale",
+        "description_other": "{{count}} studi di imaging, {{size}} in totale",
+        "label": "Includi i file di imaging (DICOM, crea un file ZIP)",
+        "overLimit": "Tutti gli studi di imaging occupano {{size}}, oltre il limite di esportazione di {{limit}}. Un intervallo di date con meno studi potrebbe rientrare; se un singolo studio supera da solo il limite, escludi i file di imaging."
+      },
       "includePatientInfo": {
         "description": "Deseleziona per escludere i dati personali del paziente per motivi di privacy",
         "label": "Includi informazioni del paziente (nome, dati demografici, ecc.)"
@@ -182,6 +189,7 @@
       "bulkInvalidSettings": "Verifica le impostazioni di esportazione massiva. Assicurati di aver selezionato almeno un tipo di dati e un formato valido.",
       "bulkNoDataFound": "Nessun dato trovato per i criteri di esportazione selezionati. Prova a selezionare tipi di dati diversi o a modificare l'intervallo di date.",
       "exportFailed": "Esportazione non riuscita: {{message}}",
+      "imagingTooLarge": "I file di imaging superano la dimensione massima di esportazione. Un intervallo di date con meno studi potrebbe rientrare; se un singolo studio supera da solo il limite, escludi i file di imaging.",
       "invalidSettings": "Verifica le impostazioni di esportazione. Assicurati di aver selezionato un tipo di dati e un formato validi.",
       "loadFailed": "Caricamento dei dati di esportazione non riuscito: {{message}}",
       "noActivePatient": "Nessun profilo paziente attualmente selezionato. Seleziona un paziente dal cruscotto per utilizzare la funzione di esportazione.",

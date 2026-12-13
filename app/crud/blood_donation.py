@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.http.error_handling import ValidationException
 from app.crud.base import CRUDBase
@@ -14,13 +14,18 @@ from app.schemas.blood_donation import (
     BloodDonationUpdate,
     validate_bp_order,
 )
+from app.services.blood_donation_vitals import sync_donation_reading
 
 
 class CRUDBloodDonation(
     CRUDBase[BloodDonation, BloodDonationCreate, BloodDonationUpdate],
     TagFilterMixin,
 ):
-    """Blood donation CRUD operations, always ordered newest first."""
+    """Blood donation CRUD operations, always ordered newest first.
+
+    Saving a donation also saves its blood pressure and temperature as a linked
+    Vitals reading (see ``app.services.blood_donation_vitals``).
+    """
 
     def _newest_first(self):
         return (
@@ -40,7 +45,12 @@ class CRUDBloodDonation(
         tag_match_all: bool = False,
     ) -> List[BloodDonation]:
         """Retrieve donations for a patient, newest first, optionally tag-filtered."""
-        query = db.query(self.model).filter(self.model.patient_id == patient_id)
+        # The response names each donation's reading: load them in one query
+        query = (
+            db.query(self.model)
+            .options(selectinload(self.model.vitals_reading))
+            .filter(self.model.patient_id == patient_id)
+        )
         if donation_type:
             query = query.filter(self.model.donation_type == donation_type.lower())
         query = self._apply_tag_filter(query, tags=tags, tag_match_all=tag_match_all)
@@ -56,6 +66,10 @@ class CRUDBloodDonation(
             .all()
         )
         return [(row.donation_date, row.donation_type) for row in rows]
+
+    def _before_commit(self, db: Session, db_obj: BloodDonation) -> None:
+        """Keep the donation's linked Vitals reading in step, in the same commit."""
+        sync_donation_reading(db, db_obj)
 
     def update(
         self,

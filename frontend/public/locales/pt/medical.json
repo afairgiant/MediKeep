@@ -126,10 +126,12 @@
       "notesPlaceholder": "Notas adicionais sobre esta doação",
       "save": "Guardar doação",
       "update": "Atualizar doação",
-      "saving": "A guardar a doação..."
+      "saving": "A guardar a doação...",
+      "vitalsNote": "A pressão arterial e a temperatura também são registadas em Sinais Vitais."
     },
     "viewModal": {
-      "title": "Detalhes da doação de sangue"
+      "title": "Detalhes da doação de sangue",
+      "viewInVitals": "Ver em Sinais Vitais"
     },
     "eligibility": {
       "title": "Próxima doação",

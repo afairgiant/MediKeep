@@ -169,6 +169,13 @@
         "placeholder": "选择格式"
       },
       "includeFiles": "包含附件（创建 ZIP 文件）",
+      "includeImagingFiles": {
+        "description": "{{count}} 项影像检查，共 {{size}}",
+        "description_one": "{{count}} 项影像检查，共 {{size}}",
+        "description_other": "{{count}} 项影像检查，共 {{size}}",
+        "label": "包含影像文件（DICOM，生成 ZIP 文件）",
+        "overLimit": "全部影像检查共 {{size}}，超过 {{limit}} 的导出上限。缩小日期范围以减少检查数量可能可以导出；如果单个检查本身就超过上限，请不包含影像文件。"
+      },
       "includePatientInfo": {
         "description": "取消勾选以出于隐私考虑排除患者个人详细信息",
         "label": "包含患者信息（姓名、人口统计等）"
@@ -181,6 +188,7 @@
       "bulkInvalidSettings": "请检查您的批量导出设置。确保您至少选择了一种数据类型和有效的格式。",
       "bulkNoDataFound": "未找到符合所选导出条件的数据。请尝试选择不同的数据类型或调整日期范围。",
       "exportFailed": "导出失败：{{message}}",
+      "imagingTooLarge": "影像文件超过导出大小上限。缩小日期范围以减少检查数量可能可以导出；如果单个检查本身就超过上限，请不包含影像文件。",
       "invalidSettings": "请检查您的导出设置。确保您选择了有效的数据类型和格式。",
       "loadFailed": "加载导出数据失败：{{message}}",
       "noActivePatient": "当前未选择患者档案。请从仪表板选择患者以使用导出功能。",

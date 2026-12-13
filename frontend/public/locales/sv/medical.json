@@ -126,10 +126,12 @@
       "notesPlaceholder": "Ytterligare anteckningar om denna givning",
       "save": "Spara givning",
       "update": "Uppdatera givning",
-      "saving": "Sparar givning..."
+      "saving": "Sparar givning...",
+      "vitalsNote": "Blodtryck och temperatur registreras också under Vitalparametrar."
     },
     "viewModal": {
-      "title": "Information om blodgivningen"
+      "title": "Information om blodgivningen",
+      "viewInVitals": "Visa under Vitalparametrar"
     },
     "eligibility": {
       "title": "Nästa givning",

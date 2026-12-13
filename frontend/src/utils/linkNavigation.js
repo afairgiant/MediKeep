@@ -18,6 +18,7 @@ export const ENTITY_ROUTES = {
   lab_result: '/lab-results',
   imaging_study: '/imaging-studies',
   immunization: '/immunizations',
+  blood_donation: '/blood-donations',
   vitals: '/vitals',
   patient: '/patients',
 };

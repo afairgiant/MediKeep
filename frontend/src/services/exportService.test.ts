@@ -64,6 +64,20 @@ describe('exportService download filenames', () => {
     expect(result.filename).toMatch(/^medical_records_allergies_\d+_\d+\.csv$/);
   });
 
+  it('falls back to a ZIP name when imaging files are included', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue(blobResponse());
+
+    const result = await exportService.downloadExport({
+      scope: 'imaging_studies',
+      format: 'json',
+      include_imaging_files: 'true',
+    });
+
+    expect(result.filename).toMatch(
+      /^medical_records_imaging_studies_with_files_\d+_\d+\.zip$/
+    );
+  });
+
   it("saves a bulk export under the server's filename", async () => {
     vi.mocked(apiClient.post).mockResolvedValue(
       blobResponse('attachment; filename="medical_records_bulk_1.zip"')

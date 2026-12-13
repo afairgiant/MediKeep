@@ -52,7 +52,14 @@ from app.services.blood_donation_units import (
     convert_hemoglobin_from_g_dl,
     resolve_hemoglobin_unit,
 )
+from app.core.config import settings
 from app.services.export_attachments import ATTACHMENT_SOURCES, collect_attachments
+from app.services.export_imaging_files import (
+    ImagingExportTooLarge,
+    collect_imaging_files,
+    exports_imaging,
+    imaging_files_size,
+)
 from app.services.patient_management import get_active_patient_for_user
 from app.services.report_translations import get_translator
 from app.utils.notes_markdown import (
@@ -61,6 +68,19 @@ from app.utils.notes_markdown import (
 )
 
 logger = get_logger(__name__, "app")
+
+
+def format_file_size(size_bytes: Optional[int]) -> str:
+    """Size in B, KB, MB, GB or TB with one decimal, or "Unknown size" when not positive."""
+    if size_bytes is None or size_bytes <= 0:
+        return "Unknown size"
+
+    for unit in ["B", "KB", "MB", "GB"]:
+        if size_bytes < 1024.0:
+            return f"{size_bytes:.1f} {unit}"
+        size_bytes /= 1024.0
+    return f"{size_bytes:.1f} TB"
+
 
 # Unit labels for imperial and metric systems
 UNIT_LABELS = {
@@ -611,17 +631,6 @@ class ExportService:
 
         return results_data
 
-    def _format_file_size(self, size_bytes: Optional[int]) -> str:
-        """Format file size in human readable format."""
-        if size_bytes is None or size_bytes <= 0:
-            return "Unknown size"
-
-        for unit in ["B", "KB", "MB", "GB"]:
-            if size_bytes < 1024.0:
-                return f"{size_bytes:.1f} {unit}"
-            size_bytes /= 1024.0
-        return f"{size_bytes:.1f} TB"
-
     def get_attachments(
         self,
         user_id: int,
@@ -645,6 +654,34 @@ class ExportService:
             end_date,
             self._date_filter_column,
         )
+
+    def get_imaging_files(
+        self,
+        user_id: int,
+        scopes: List[str],
+        start_date: Optional[date],
+        end_date: Optional[date],
+    ) -> List[Dict[str, Any]]:
+        """DICOM files of the imaging studies ``scopes`` export for the active patient.
+
+        Raises ImagingExportTooLarge when their stored size is over
+        IMAGING_EXPORT_MAX_SIZE.
+        """
+        if not exports_imaging(scopes):
+            return []
+        patient = get_active_patient_for_user(self.db, user_id)
+        if not patient:
+            return []
+        studies = self._apply_date_filter(
+            self._imaging_studies(patient.id), ImagingStudy, start_date, end_date
+        )
+        _, total_bytes = imaging_files_size(studies)
+        if total_bytes > settings.IMAGING_EXPORT_MAX_SIZE:
+            raise ImagingExportTooLarge(total_bytes, settings.IMAGING_EXPORT_MAX_SIZE)
+        return collect_imaging_files(studies)
+
+    def _imaging_studies(self, patient_id: int):
+        return self.db.query(ImagingStudy).filter(ImagingStudy.patient_id == patient_id)
 
     def _add_attachment_listings(
         self, export_data: Dict[str, Any], attachments: List[Dict[str, Any]]
@@ -1579,8 +1616,16 @@ class ExportService:
         if not patient:
             raise ValueError("Patient record not found")
 
+        imaging_count, imaging_bytes = imaging_files_size(
+            self._imaging_studies(patient.id)
+        )
         return {
             "patient_id": patient.id,
+            "imaging_files": {
+                "studies": imaging_count,
+                "total_bytes": imaging_bytes,
+                "max_bytes": settings.IMAGING_EXPORT_MAX_SIZE,
+            },
             "counts": {
                 "medications": self.db.query(Medication)
                 .filter(Medication.patient_id == patient.id)
@@ -2228,7 +2273,7 @@ class ExportService:
                     return t.text("no_files_attached")
                 return "\n".join(
                     f"{f['zip_path']}\n"
-                    f"{f['file_type']}, {self._format_file_size(f['file_size'])}"
+                    f"{f['file_type']}, {format_file_size(f['file_size'])}"
                     for f in value
                 )
 

@@ -6,12 +6,13 @@ from sqlalchemy import and_, func, nullslast, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.crud.base import CRUDBase
-from app.models.models import LabTestComponent
+from app.models.models import LabResult, LabTestComponent
 from app.schemas.lab_test_component import (
     LabTestComponentBulkCreate,
     LabTestComponentCreate,
     LabTestComponentUpdate,
 )
+from app.services.canonical_test_matching import canonical_test_matching
 
 
 @dataclass
@@ -43,10 +44,116 @@ class LegacyLabComponent:
     qualitative_value: Optional[str] = None
     textual_value: Optional[str] = None
     is_legacy: bool = True
+    # Unit of the series this result also belongs to when it has no unit of its own
+    # (see _synthesize_legacy_components); None when it has one or none can be told.
+    trend_unit: Optional[str] = None
 
 
-def _synthesize_legacy_component(lab_result) -> LegacyLabComponent:
+def _normalized_test_name(name: Optional[str]) -> str:
+    """Case-folded test name with surrounding whitespace and trailing ",;:" removed.
+
+    The key trends group a name under; mirrors the lower(rtrim(test_name, ",;: "))
+    comparison used for components in SQL.
+    """
+    return (name or "").strip().rstrip(",;: ").lower()
+
+
+@dataclass
+class _ComponentNameUsage:
+    """How a patient's real components name and measure each test."""
+
+    # normalized component test_name -> canonical name its components are grouped
+    # under, or None when they group under their own name
+    canonicals: Dict[str, Optional[str]]
+    # normalized grouping name -> {normalized unit: unit as recorded}, blanks left out
+    units: Dict[str, Dict[str, str]]
+
+
+def _unit_key(unit: Optional[str]) -> str:
+    """Unit as apply_unit_filter compares it: trimmed and case-folded."""
+    return (unit or "").strip().lower()
+
+
+def _component_name_usage(db: Session, patient_id: int) -> _ComponentNameUsage:
+    """Read how a patient's components name and measure each test.
+
+    A blank canonical_test_name (NULL, "", whitespace) means "group by test_name",
+    the same rule get_by_patient_and_test_name applies to components. When the same
+    name carries several canonical names, the most used one wins.
+    """
+    rows = (
+        db.query(
+            LabTestComponent.test_name,
+            LabTestComponent.canonical_test_name,
+            LabTestComponent.unit,
+            func.count(LabTestComponent.id),
+        )
+        .join(LabTestComponent.lab_result)
+        .filter(LabResult.patient_id == patient_id)
+        .group_by(
+            LabTestComponent.test_name,
+            LabTestComponent.canonical_test_name,
+            LabTestComponent.unit,
+        )
+        .all()
+    )
+    canonical_usage: Dict[str, Dict[str, int]] = {}
+    units: Dict[str, Dict[str, str]] = {}
+    for test_name, canonical, unit, count in rows:
+        canonical_counts = canonical_usage.setdefault(
+            _normalized_test_name(test_name), {}
+        )
+        canonical = (canonical or "").strip()
+        if canonical:
+            canonical_counts[canonical] = canonical_counts.get(canonical, 0) + count
+        if _unit_key(unit):
+            group_units = units.setdefault(
+                _normalized_test_name(canonical or test_name), {}
+            )
+            group_units.setdefault(_unit_key(unit), unit.strip())
+
+    canonicals = {
+        name: (
+            min(canonical_counts, key=lambda c: (-canonical_counts[c], c))
+            if canonical_counts
+            else None
+        )
+        for name, canonical_counts in canonical_usage.items()
+    }
+    return _ComponentNameUsage(canonicals=canonicals, units=units)
+
+
+def _legacy_canonical_name(
+    lab_result, component_canonicals: Dict[str, Optional[str]]
+) -> Optional[str]:
+    """The canonical name a component-less LabResult is grouped under, or None to
+    group it under its own test_name.
+
+    A LabResult has no canonical_test_name column, so it is derived. Components of
+    the same patient with the same test_name decide it - whatever they use,
+    canonical or none - so a legacy result never splits off from the series its
+    same-named components belong to (a name typed without picking a library test
+    has no canonical name even when the library knows it). Otherwise the library
+    match applies, which is what a component entered with this name would get.
+    """
+    name = _normalized_test_name(lab_result.test_name)
+    if name in component_canonicals:
+        return component_canonicals[name]
+    return canonical_test_matching.find_canonical_match(lab_result.test_name)
+
+
+def _synthesize_legacy_component(
+    lab_result,
+    canonical_test_name: Optional[str] = None,
+    trend_unit: Optional[str] = None,
+) -> LegacyLabComponent:
     """Build a pseudo-component from a component-less LabResult's flat result fields.
+
+    canonical_test_name (see _legacy_canonical_name) is what lets the result group
+    and trend together with real components of the same test recorded under another
+    name (e.g. a legacy "A1C" with "Hemoglobin A1c" components, #1425). The category
+    comes from the library entry it names, as it does for a linked component, so a
+    series whose newest reading is a legacy one is not moved to "other".
 
     LabResult.created_at is nullable, and it is None for rows saved before it got a
     default (#1376). That is passed through as-is rather than backfilled with the
@@ -60,6 +167,11 @@ def _synthesize_legacy_component(lab_result) -> LegacyLabComponent:
     only handled the numeric case, which produced no rows for records that only
     ever recorded normal/abnormal, not a value).
     """
+    library_entry = (
+        canonical_test_matching.get_test_info(canonical_test_name)
+        if canonical_test_name
+        else None
+    )
     return LegacyLabComponent(
         id=-lab_result.id,
         lab_result_id=lab_result.id,
@@ -75,8 +187,47 @@ def _synthesize_legacy_component(lab_result) -> LegacyLabComponent:
         notes=lab_result.notes,
         created_at=lab_result.created_at,
         updated_at=lab_result.updated_at,
+        category=library_entry.get("category") if library_entry else None,
+        canonical_test_name=canonical_test_name,
+        trend_unit=trend_unit,
         result_type="quantitative" if lab_result.value is not None else "status_only",
     )
+
+
+def _synthesize_legacy_components(
+    db: Session, patient_id: int, lab_results: List[Any]
+) -> List[LegacyLabComponent]:
+    """_synthesize_legacy_component for each of a patient's component-less results,
+    with the canonical name each one is grouped under.
+
+    A result recorded without a unit is also given a trend_unit when every other
+    reading of its test - the patient's components and the other legacy results
+    grouped under the same name - uses one and the same unit: the unit is unknown,
+    not different, so it belongs with that unit's series as well as the unit-less
+    one (#1425). With two or more units in use it is ambiguous and gets none.
+    """
+    if not lab_results:
+        return []
+    usage = _component_name_usage(db, patient_id)
+    canonicals = [_legacy_canonical_name(lr, usage.canonicals) for lr in lab_results]
+
+    group_units = {name: dict(units) for name, units in usage.units.items()}
+    for lr, canonical in zip(lab_results, canonicals):
+        if _unit_key(lr.unit):
+            group_name = _normalized_test_name(canonical or lr.test_name)
+            group_units.setdefault(group_name, {}).setdefault(
+                _unit_key(lr.unit), lr.unit.strip()
+            )
+
+    synthesized = []
+    for lr, canonical in zip(lab_results, canonicals):
+        trend_unit = None
+        if not _unit_key(lr.unit):
+            known = group_units.get(_normalized_test_name(canonical or lr.test_name))
+            if known and len(known) == 1:
+                trend_unit = next(iter(known.values()))
+        synthesized.append(_synthesize_legacy_component(lr, canonical, trend_unit))
+    return synthesized
 
 
 def _recorded_date_sort_expr(completed_date_col, created_at_col):
@@ -94,14 +245,27 @@ def _recorded_date_sort_expr(completed_date_col, created_at_col):
     )
 
 
-def _component_sort_date(component) -> date:
-    """Mirrors the SQL coalesce(completed_date, date(created_at)) ordering."""
+def _recorded_date(component) -> Optional[date]:
+    """Mirrors the SQL coalesce(completed_date, date(created_at)); None if neither."""
     completed_date = getattr(component.lab_result, "completed_date", None)
     if completed_date:
         return completed_date
     if component.created_at:
         return component.created_at.date()
-    return date.min
+    return None
+
+
+def _component_sort_date(component) -> date:
+    """Mirrors the SQL coalesce(completed_date, date(created_at)) ordering."""
+    return _recorded_date(component) or date.min
+
+
+def _unit_matches(unit: Optional[str], wanted: Optional[str]) -> bool:
+    """apply_unit_filter's rule, for a value already in memory: None = any unit,
+    non-empty = case-insensitive trimmed match, empty = no unit recorded."""
+    if wanted is None:
+        return True
+    return _unit_key(unit) == _unit_key(wanted)
 
 
 def _has_legacy_result(value_col, labs_result_col):
@@ -303,6 +467,78 @@ class CRUDLabTestComponent(
             .all()
         )
 
+    def get_legacy_components(
+        self,
+        db: Session,
+        *,
+        patient_id: int,
+        test_name: Optional[str] = None,
+        date_from: Optional[Any] = None,
+        date_to: Optional[Any] = None,
+        unit: Optional[str] = None,
+    ) -> List[LegacyLabComponent]:
+        """Pseudo-components for a patient's legacy (component-less) LabResults.
+
+        With test_name, only those in that test's trend: the result is in the trend
+        of the name it is grouped under (canonical_test_name, else its own name) and,
+        as it always was, in the trend named by its own recorded name (#1014, #1425).
+        Without it, all of them. unit, date_from and date_to scope the results like
+        the component query in get_by_patient_and_test_name; a result without a unit
+        is also in the trend of its trend_unit.
+
+        A LabResult has no canonical_test_name of its own, and its trend_unit depends
+        on the patient's other readings, so both are derived per row over all of the
+        patient's legacy results and the filters are applied afterwards, here and not
+        in SQL - the same derivation /all uses, so a result is in the trend of the
+        card it is shown under.
+        """
+        results = (
+            db.query(LabResult)
+            .filter(
+                and_(
+                    LabResult.patient_id == patient_id,
+                    _has_legacy_result(LabResult.value, LabResult.labs_result),
+                    ~LabResult.test_components.any(),
+                )
+            )
+            .all()
+        )
+        components = _synthesize_legacy_components(db, patient_id, results)
+
+        if unit is not None:
+            components = [
+                c
+                for c in components
+                if _unit_matches(c.unit, unit)
+                or (c.trend_unit and _unit_matches(c.trend_unit, unit))
+            ]
+        if date_from or date_to:
+            in_range = []
+            for c in components:
+                recorded = _recorded_date(c)
+                if recorded is None:
+                    continue
+                if date_from and recorded < date_from:
+                    continue
+                if date_to and recorded > date_to:
+                    continue
+                in_range.append(c)
+            components = in_range
+
+        if test_name is None:
+            return components
+
+        wanted_name = _normalized_test_name(test_name)
+        return [
+            c
+            for c in components
+            if wanted_name
+            in (
+                _normalized_test_name(c.canonical_test_name or c.test_name),
+                _normalized_test_name(c.test_name),
+            )
+        ]
+
     def get_by_patient_and_test_name(
         self,
         db: Session,
@@ -333,8 +569,6 @@ class CRUDLabTestComponent(
 
         Date filtering prefers lab_result.completed_date, falls back to created_at.
         """
-        from app.models.models import LabResult
-
         query = (
             db.query(self.model)
             .join(self.model.lab_result)
@@ -345,8 +579,12 @@ class CRUDLabTestComponent(
                         and_(
                             self.model.canonical_test_name.isnot(None),
                             func.trim(self.model.canonical_test_name) != "",
-                            func.lower(func.trim(self.model.canonical_test_name))
-                            == func.lower(func.trim(test_name)),
+                            func.lower(
+                                func.rtrim(
+                                    func.trim(self.model.canonical_test_name), ",;: "
+                                )
+                            )
+                            == func.lower(test_name.strip().rstrip(",;: ")),
                         ),
                         and_(
                             or_(
@@ -379,36 +617,16 @@ class CRUDLabTestComponent(
             query = query.order_by(recorded_date_sort_expr).limit(limit)
         components = query.options(joinedload(self.model.lab_result)).all()
 
-        # Legacy (component-less) LabResults: matched by exact test_name only,
-        # since they have no canonical_test_name to match against (#1014).
-        legacy_query = db.query(LabResult).filter(
-            and_(
-                LabResult.patient_id == patient_id,
-                _has_legacy_result(LabResult.value, LabResult.labs_result),
-                ~LabResult.test_components.any(),
-                func.lower(func.rtrim(LabResult.test_name, ",;: "))
-                == func.lower(test_name.rstrip(",;: ")),
-            )
+        legacy_components = self.get_legacy_components(
+            db,
+            patient_id=patient_id,
+            test_name=test_name,
+            date_from=date_from,
+            date_to=date_to,
+            unit=unit,
         )
-        legacy_query = apply_unit_filter(legacy_query, LabResult.unit, unit)
-        if date_from or date_to:
-            recorded_date_expr = func.coalesce(
-                LabResult.completed_date, func.date(LabResult.created_at)
-            )
-            if date_from:
-                legacy_query = legacy_query.filter(recorded_date_expr >= date_from)
-            if date_to:
-                legacy_query = legacy_query.filter(recorded_date_expr <= date_to)
 
-        legacy_sort_expr = _recorded_date_sort_expr(
-            LabResult.completed_date, LabResult.created_at
-        )
-        if limit:
-            legacy_query = legacy_query.order_by(legacy_sort_expr).limit(limit)
-
-        merged = list(components) + [
-            _synthesize_legacy_component(lr) for lr in legacy_query.all()
-        ]
+        merged = list(components) + legacy_components
         merged.sort(key=_component_sort_date, reverse=True)
 
         if limit:
@@ -426,8 +644,6 @@ class CRUDLabTestComponent(
         flat value/unit/ref_range fields, or just a normal/abnormal interpretation
         with no value — so they appear in the same list (#1014, #1025).
         """
-        from app.models.labs import LabResult
-
         sort_expr = _recorded_date_sort_expr(
             LabResult.completed_date, self.model.created_at
         )
@@ -456,9 +672,9 @@ class CRUDLabTestComponent(
             .all()
         )
 
-        merged = list(components) + [
-            _synthesize_legacy_component(lr) for lr in legacy_results
-        ]
+        merged = list(components) + _synthesize_legacy_components(
+            db, patient_id, legacy_results
+        )
         merged.sort(key=_component_sort_date, reverse=True)
 
         return merged[:limit]

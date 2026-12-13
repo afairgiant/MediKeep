@@ -46,6 +46,14 @@ interface TrashItem {
   deleted_at?: string;
   reason?: string;
   size_bytes?: number;
+  // Set when the file was deleted from a record; restoring attaches it again
+  entity_type?: string | null;
+  // The record is gone, so the file has nothing to attach to and cannot be restored
+  record_deleted?: boolean;
+}
+
+interface RestoreResult {
+  reattached?: number;
 }
 
 interface CleanupResult {
@@ -204,14 +212,22 @@ function TrashManagement(): React.ReactElement {
     if (!restoreTarget) return;
     setRestoring(restoreTarget.trash_path);
     try {
-      await adminApiService.restoreFromTrash(restoreTarget.trash_path);
+      const result: RestoreResult = await adminApiService.restoreFromTrash(
+        restoreTarget.trash_path
+      );
       notifications.show({
         title: t('trash.fileRestored', 'File restored'),
-        message: t(
-          'trash.fileRestoredMessage',
-          '{{filename}} restored to original location',
-          { filename: restoreTarget.filename }
-        ),
+        message: result?.reattached
+          ? t(
+              'trash.fileRestoredReattached',
+              '{{filename}} was restored and attached to its record again',
+              { filename: restoreTarget.filename }
+            )
+          : t(
+              'trash.fileRestoredFileOnly',
+              '{{filename}} was restored but is not attached to any record',
+              { filename: restoreTarget.filename }
+            ),
         color: 'green',
       });
       setRestoreTarget(null);
@@ -601,16 +617,28 @@ function TrashManagement(): React.ReactElement {
                         <Table.Td>
                           <Group gap="xs" wrap="nowrap">
                             <Tooltip
-                              label={t(
-                                'trash.restoreToOriginal',
-                                'Restore to original location'
-                              )}
+                              label={
+                                item.record_deleted
+                                  ? t(
+                                      'trash.recordDeleted',
+                                      "This file's record was deleted, so it cannot be restored"
+                                    )
+                                  : t(
+                                      'trash.restoreToOriginal',
+                                      'Restore to original location'
+                                    )
+                              }
                             >
+                              {/* data-disabled keeps the tooltip working where disabled would not */}
                               <ActionIcon
                                 variant="light"
                                 color="green"
                                 size="sm"
-                                onClick={() => setRestoreTarget(item)}
+                                data-disabled={item.record_deleted || undefined}
+                                aria-disabled={item.record_deleted || undefined}
+                                onClick={() =>
+                                  !item.record_deleted && setRestoreTarget(item)
+                                }
                                 loading={restoring === item.trash_path}
                                 aria-label={`${t('common:buttons.restore', 'Restore')} ${item.filename}`}
                               >
@@ -681,22 +709,26 @@ function TrashManagement(): React.ReactElement {
         loading={restoring !== null}
       >
         <Text size="sm">
-          {t(
-            'trash.restoreConfirm',
-            'Are you sure you want to restore <strong>{{filename}}</strong>',
-            { filename: restoreTarget?.filename }
-          )}
-          {restoreTarget?.original_path && (
-            <>
-              {' '}
-              {t('trash.restoreTo', 'to')}{' '}
-              <Text component="span" c="dimmed" size="xs">
-                {restoreTarget.original_path}
-              </Text>
-            </>
-          )}
-          ?
+          {restoreTarget?.entity_type
+            ? t(
+                'trash.restoreConfirmReattach',
+                'Restore {{filename}} and attach it again to the record it was deleted from?',
+                { filename: restoreTarget.filename }
+              )
+            : t(
+                'trash.restoreConfirmFileOnly',
+                'Restore {{filename}}? It will not be attached to any record.',
+                { filename: restoreTarget?.filename }
+              )}
         </Text>
+        {restoreTarget?.original_path &&
+          restoreTarget.original_path !== 'Unknown' && (
+            <Text size="xs" c="dimmed" mt="xs">
+              {t('trash.restoreDestination', 'Restores to: {{path}}', {
+                path: restoreTarget.original_path,
+              })}
+            </Text>
+          )}
       </ConfirmationModal>
 
       {/* Permanent Delete Confirmation Modal */}

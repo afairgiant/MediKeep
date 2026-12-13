@@ -984,6 +984,7 @@ class GenericEntityFileService:
                     trash_result = self.file_management_service.move_to_trash(
                         str(file_path),
                         reason=f"Deleted via API for {file_record.entity_type} {file_record.entity_id}",
+                        entity_files=[file_record],
                     )
                     logger.info(f"File moved to trash: {trash_result}")
                 for legacy_copy in legacy_copies:
@@ -3198,8 +3199,15 @@ class GenericEntityFileService:
                     elif file_path in trashed_paths:
                         pass  # Shared with a row trashed earlier in this list
                     elif file_path:
+                        # Saved so a restore can tell the record is gone and refuse
                         self.file_management_service.move_to_trash(
-                            str(file_path), reason=reason
+                            str(file_path),
+                            reason=reason,
+                            entity_files=[
+                                row
+                                for row in entity_files
+                                if local_paths.get(row.id) == file_path
+                            ],
                         )
                         trashed_paths.add(file_path)
                         logger.info(f"Moved local file to trash: file {file_record.id}")

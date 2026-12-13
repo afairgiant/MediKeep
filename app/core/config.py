@@ -264,7 +264,7 @@ def _parse_trusted_proxies(raw: str) -> tuple[list, list[str]]:
 
 class Settings:  # App Info
     APP_NAME: str = "MediKeep"
-    VERSION: str = "0.75.0"
+    VERSION: str = "0.76.1"
 
     DEBUG: bool = os.getenv("DEBUG", "False").lower() == "true"
 
@@ -336,6 +336,9 @@ class Settings:  # App Info
     MAX_FILE_SIZE: int = int(os.getenv("MAX_FILE_SIZE", str(10 * 1024 * 1024)))  # 10MB
     IMAGING_MAX_UPLOAD_SIZE: int = int(
         os.getenv("IMAGING_MAX_UPLOAD_SIZE", str(2 * 1024 * 1024 * 1024))
+    )  # bytes
+    IMAGING_EXPORT_MAX_SIZE: int = int(
+        os.getenv("IMAGING_EXPORT_MAX_SIZE", str(2 * 1024 * 1024 * 1024))
     )  # bytes
 
     # Backup Configuration

@@ -33,6 +33,7 @@
  * ```
  */
 
+export { default as BloodDonationSource } from './BloodDonationSource';
 export { default as VitalTrendChart } from './VitalTrendChart';
 export { default as VitalTrendTable } from './VitalTrendTable';
 export { default as VitalTrendsPanel } from './VitalTrendsPanel';

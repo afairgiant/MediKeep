@@ -1938,6 +1938,7 @@ Base path: `/api/v1/vitals`
 - **Request Body**: Same as create (all fields optional; `patient_id` cannot be changed)
 - **Validation**: The same field rules as create, applied to the fields sent
 - **Success Response** (200): Updated vitals object
+- **Error Response** (409): The reading comes from a blood donation (its `blood_donation_id` is set). Change it by updating the donation
 - **Error Response** (422): A field outside its range
 
 #### Delete Vitals
@@ -1946,6 +1947,19 @@ Base path: `/api/v1/vitals`
 
 - **Authentication**: Yes
 - **Success Response** (200): `{"message": "Vitals deleted successfully"}`
+- **Error Response** (409): The reading comes from a blood donation. It is deleted with the donation, or when the donation's blood pressure and temperature are cleared
+
+**Readings from blood donations**: saving a blood donation (`POST /blood-donations/`, `PUT /blood-donations/{donation_id}`) with a
+systolic, diastolic or temperature value keeps a Vitals reading in step with it, dated to the donation
+at 12:00 UTC. Responses carry its `blood_donation_id`, which is `null` for readings entered by hand and
+is never accepted on create or update. A measurement that a reading entered by hand already records for
+the same patient on the same UTC day, with the same value, is left out of the donation's reading. Blood
+pressure is one measurement: systolic and diastolic must both match, and an empty value matches only an
+empty one, so a hand-entered 130/80 does not leave out a donation's 130 with no diastolic. A donation
+value outside the Vitals limits counts as empty before the comparison, while stored readings are compared
+as they are. This is checked when a measurement is first added to the reading: one the reading already holds keeps
+following the donation, even if a reading entered by hand now has the same value.
+Blood donation responses carry the reading's id as `vitals_reading_id`, `null` when the donation has none.
 
 #### Get Vitals Statistics
 
@@ -4506,12 +4520,32 @@ Base path: `/api/v1/insurances`
   - `tags` (array of strings, max 15): User-defined tags, same
     normalization/validation as other medical entities (lowercased,
     spaces replaced with `-`, deduplicated, 50 chars max each).
+  - `coverage_details` (object): Type-specific details, such as the keys the
+    web form sends. Some keys are checked against `insurance_type`; an empty
+    value (`null`, `""` or `0`) is not checked. Where a number is required, a
+    boolean (even `false`), `NaN`, an infinity or a number too large to
+    convert is refused:
+    - `medical`: `copay_primary_care`, `copay_specialist`,
+      `copay_emergency_room` and `copay_urgent_care` must be numbers (a
+      number or a numeric string).
+    - `dental`: `preventive_coverage`, `basic_coverage` and `major_coverage`
+      must be percentages from 0 to 100.
+    - `prescription`: `bin_number` must be 10 characters or less.
+
+    Other keys and other insurance types are stored as sent. A failed check
+    is a `422`.
+
+- **Note**: `PUT /insurances/{id}` applies the same `coverage_details` checks
+  as create, using the merged values. They run only when the update changes
+  `coverage_details` or `insurance_type`, so sending only a new
+  `insurance_type` checks the stored `coverage_details` against it, and a
+  stored row that already breaks a check can still take other edits.
 - **One primary insurance of each type**: a create or update that sends `is_primary: true` (or
   changes the type of a marked record) clears `is_primary` on the patient's other insurance of that
   record's type. Insurance of other types is not affected.
 - **Updates** apply the create's field rules: blank or `null` for `insurance_type`, `company_name`,
   `member_name`, `member_id`, `effective_date`, `status` or `is_primary`, and an unknown
-  `relationship_to_holder`, return `422`. `coverage_details` is still checked on create only.
+  `relationship_to_holder`, return `422`.
 
 ### 7.2 Emergency Contacts
 
@@ -6016,11 +6050,28 @@ Exports the current user's active patient; there is no `patient_id` parameter.
   - `format` (string, optional): `json` (default), `csv` or `pdf`
   - `start_date`, `end_date` (date, optional): Date range filter
   - `include_files` (boolean, optional): Add the records' attached files; the download is a ZIP when there are any (default: false)
+  - `include_imaging_files` (boolean, optional): Add the DICOM files of the exported imaging studies; ignored unless `scope` is `all` or `imaging_studies`. The download is a ZIP when there are any (default: false)
   - `include_patient_info` (boolean, optional): Default: true
   - `unit_system` (string, optional): `imperial` (default) or `metric`
 - **Success Response**: File download
+- **Error Responses**:
+  - `413`: `include_imaging_files` is set and the studies in the date range total more than `IMAGING_EXPORT_MAX_SIZE` bytes
 - **Encounters**: each exported visit carries `upcoming` (boolean, true when dated after today in the server timezone). CSV shows it as a Yes/No column; the PDF shows it only on upcoming visits. `time` is the visit start as `HH:MM`, or empty for an all-day visit.
-- **Imaging studies** (`imaging_studies` scope): one entry per study with `name` (the user's title, else the DICOM description, else the modalities), `description`, `study_date`, `modalities`, `body_part`, `institution`, `referring_physician`, `accession_number`, `practitioner`, `series`, `images`, `report`, `notes`, `tags`, `study_instance_uid`, and the names of linked records in `linked_visits` (reason and date), `linked_procedures` and `linked_conditions`. The DICOM files are not included. The date range filters on `study_date`; studies come out newest first, with undated studies last. CSV and PDF join `tags` with `, ` and the other lists with `; `.
+- **Imaging studies** (`imaging_studies` scope): one entry per study with `name` (the user's title, else the DICOM description, else the modalities), `description`, `study_date`, `modalities`, `body_part`, `institution`, `referring_physician`, `accession_number`, `practitioner`, `series`, `images`, `report`, `notes`, `tags`, `study_instance_uid`, and the names of linked records in `linked_visits` (reason and date), `linked_procedures` and `linked_conditions`. With `include_imaging_files`, each study's files are stored uncompressed under `imaging/{study date}_{name}/{series number}_{modality}_{series description}/{image number}.dcm`, listed in `attachments/INDEX.csv` with the attachments; files missing on disk are listed in `FILES_NOT_INCLUDED.txt`. The date range filters on `study_date`; studies come out newest first, with undated studies last. CSV and PDF join `tags` with `, ` and the other lists with `; `.
+
+#### Export Summary
+
+`GET /export/summary`
+
+Record counts per scope for the active patient in `data.counts`, and `data.imaging_files` with `studies` (imaging studies that have files) and their `total_bytes` (no date range) and `max_bytes` (`IMAGING_EXPORT_MAX_SIZE`).
+
+#### Bulk Export
+
+`POST /export/bulk`
+
+- **Request Body**: `scopes` (list), `format`, `start_date`, `end_date`, `include_patient_info`, `unit_system`, and `include_imaging_files` (default false; used when `scopes` contains `imaging_studies`)
+- **Success Response**: ZIP with one file per scope plus the records' attachments
+- **Error Responses**: `413` as for `GET /export/data`
 
 ---
 
@@ -7212,7 +7263,7 @@ Base path: `/api/v1/admin/restore`
   - **Database backup:** a `.sql` or `.dump` file.
   - **Full backup:** a `.zip` with `database.dump` or `database.sql` at its top level. Without `uploads/` entries or a manifest files component, restoring it replaces only the database and leaves the uploads directory alone.
   - **Files backup:** any other `.zip`.
-- **Note**: An uploaded database or full backup whose database content is plain SQL is accepted but cannot be restored (see Execute Restore). A file named `.sql` or `database.sql` that holds a custom-format archive restores normally.
+- **Note**: An uploaded database or full backup whose database content is plain SQL restores through psql with its backslash commands blocked (see Execute Restore). A file named `.sql` or `database.sql` that holds a custom-format archive restores through `pg_restore`.
 - **Note**: A file named `.dump` is always treated as a custom-format archive and is never run by psql. If it actually holds plain SQL, `pg_restore` rejects it with a `500` before any table is dropped (after the safety backup is taken)
 - **Success Response** (200):
 
@@ -7232,7 +7283,7 @@ Base path: `/api/v1/admin/restore`
 `POST /admin/restore/preview/{backup_id}`
 
 - **Purpose**: Preview what will be affected by restore
-- **Note**: When execute would refuse a backup (uploaded plain SQL, an uploaded files backup holding a database, or an archive with nothing to restore), the refusal is the first entry in `warnings`. Object counts leave out backup history, which a restore skips. A full backup that restores no files says it restores the database only. For a database backup (not a full backup), an archive newer than the bundled `pg_restore` is reported the same way
+- **Note**: When execute would refuse a backup (plain SQL that switches database with `\connect`, an uploaded files backup holding a database, or an archive with nothing to restore), the refusal is the first entry in `warnings`. Object counts leave out backup history, which a restore skips. A full backup that restores no files says it restores the database only. For a database backup (not a full backup), an archive newer than the bundled `pg_restore` is reported the same way
 - **Success Response** (200):
 
 ```json
@@ -7295,7 +7346,7 @@ Base path: `/api/v1/admin/restore`
 ```
 
 - **Error Responses**:
-  - `400`: A refused restore, or a PostgreSQL client version mismatch; `detail` says which. An uploaded database or full backup whose database content is plain SQL is refused before the safety backup is taken, because psql would run any commands in it. That covers a bare `.sql`, and `database.sql` inside a full backup. A file named `.sql` that holds a custom-format archive restores through `pg_restore`. A file named `.dump` always goes to `pg_restore`, even if it holds plain SQL; then `pg_restore` rejects it before any table is dropped, and the response is a `500`. An uploaded files backup holding `database.dump` or `database.sql` at its top level, typed before such ZIPs counted as full backups, is refused the same way; uploading it again types it as a full backup. A custom-format archive, bare or inside a full backup, with nothing left to restore once backup history is skipped is refused before the safety backup is taken. A backup this instance created in `.sql` form still restores. The version mismatch is a backup written by a newer `pg_dump` than the bundled `pg_restore`, or a server newer than every bundled `pg_dump` when the safety backup is taken. A custom-format restore connects with the lowest bundled `pg_restore` at or above the server's major version, which is not an exact match when that major is not bundled (a PostgreSQL 16 server with only client 17 bundled uses 17), or with the bare `pg_restore` on `PATH` when no client is bundled. It first runs that client with nothing selected, so a backup too new for it, or a session setting the server rejects (a newer `pg_restore` against an older server), is refused before any table is dropped. A missing `pg_dump`, `pg_restore` or `psql` is reported by name. It returns 400 only while nothing has changed; once tables are dropped, any failure returns 500. A backup that is unreadable for any other reason returns 500
+  - `400`: A refused restore, or a PostgreSQL client version mismatch; `detail` says which. Plain SQL, uploaded or created here (a bare `.sql`, or `database.sql` inside a full backup), runs through psql in `\restrict` mode, which blocks psql's backslash commands such as `\!`. The `\restrict`/`\unrestrict` lines that `pg_dump` 17.6 and later write into the file are dropped first. SQL that switches database with `\connect` at the start of a line outside `COPY` data (`pg_dumpall` or `pg_dump --create` output) is refused before the safety backup is taken; any other backslash command fails the restore once tables are dropped (500), and nothing in it runs. A bundled psql too old for `\restrict` (before 17.6, 16.10, 15.14, 14.19 or 13.22) is refused before any table is dropped. A file named `.sql` that holds a custom-format archive restores through `pg_restore`. A file named `.dump` always goes to `pg_restore`, even if it holds plain SQL; then `pg_restore` rejects it before any table is dropped, and the response is a `500`. An uploaded files backup holding `database.dump` or `database.sql` at its top level, typed before such ZIPs counted as full backups, is refused the same way; uploading it again types it as a full backup. A custom-format archive, bare or inside a full backup, with nothing left to restore once backup history is skipped is refused before the safety backup is taken. The version mismatch is a backup written by a newer `pg_dump` than the bundled `pg_restore`, or a server newer than every bundled `pg_dump` when the safety backup is taken. A custom-format restore connects with the lowest bundled `pg_restore` at or above the server's major version, which is not an exact match when that major is not bundled (a PostgreSQL 16 server with only client 17 bundled uses 17), or with the bare `pg_restore` on `PATH` when no client is bundled. It first runs that client with nothing selected, so a backup too new for it, or a session setting the server rejects (a newer `pg_restore` against an older server), is refused before any table is dropped. A missing `pg_dump`, `pg_restore` or `psql` is reported by name. It returns 400 only while nothing has changed; once tables are dropped, any failure returns 500. A backup that is unreadable for any other reason returns 500
   - `409`: Another restore or an imaging import is in progress
   - `500`: Any other failure, with a generic `detail`
 - **Note**: The restore always keeps this instance's backup history. A custom-format archive that includes the `backup_records` table, such as a manual `pg_dump` of the whole database, restores everything else and skips that table and its indexes
@@ -7371,7 +7422,10 @@ Base path: `/api/v1/admin/trash`
 
 - **Purpose**: List all files currently in trash
 - **Success Response** (200): Array of trash file objects. A folder trashed as one entry
-  (an imaging study) is listed once, with the total size of its files
+  (an imaging study) is listed once, with the total size of its files. `entity_type` names
+  the kind of record a file was deleted from (for example `lab-result`), or is `null` when
+  restoring it will not reattach it to a record. `record_deleted` is `true` when that record
+  no longer exists, so the file cannot be restored
 
 #### Cleanup Old Trash
 
@@ -7391,18 +7445,39 @@ Base path: `/api/v1/admin/trash`
 
 `POST /admin/trash/restore`
 
-- **Purpose**: Restore a file, or a folder trashed as one entry, from trash
-- **Query Parameters**:
+- **Purpose**: Restore a file, or a folder trashed as one entry, from trash. An attachment
+  deleted on its own (`DELETE /entity-files/files/{file_id}`) or along with its record keeps
+  its `entity_files` row in the trash metadata; restoring it recreates the row, pointing at
+  the restored path, so the file shows on its record again. When that record no longer
+  exists the restore is refused, rather than bringing back a file nothing links to. A row
+  that still exists (its delete failed) is not duplicated. Other entries (imaging study
+  folders, legacy lab result files, rows deleted in the admin data editor, and anything
+  trashed before this was added) come back as files only
+- **Request Body** (JSON):
   - `trash_path` (string, required): Path to file in trash; any other folder is refused
-  - `restore_path` (string, optional): Target restore path
+  - `restore_path` (string, optional): Target restore path inside the upload directory and
+    outside trash; defaults to the original location, or the upload directory when that is
+    no longer valid
 - **Success Response** (200):
 
 ```json
 {
   "status": "success",
-  "message": "File restored to original location"
+  "trash_path": "/app/uploads/trash/2026-01-01/note.txt",
+  "restored_path": "/app/uploads/files/note.txt",
+  "reattached": 1
 }
 ```
+
+- `reattached` is the number of `entity_files` rows the restored file is attached to,
+  recreated or still present; `0` for a file-only restore
+- **Error Responses**: `400` for a path outside trash, a day folder or a `restore_path`
+  outside the upload directory or inside trash; `404` when nothing is at `trash_path`;
+  `409` when the record the file was attached to has been deleted, in which case it stays
+  in trash; `500` when the entry cannot be moved out of trash, in which case it stays in
+  trash, or when its row cannot be saved. In that case the restore tries to move the file
+  back into trash; if that also fails, the file stays at its restored location, which the
+  server error log records so an administrator can recover it
 
 #### Permanently Delete from Trash
 

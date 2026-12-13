@@ -10,6 +10,7 @@ import {
 } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import ViewModalFooter from '../../shared/ViewModalFooter';
+import VitalsReadingLink from './VitalsReadingLink';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import {
   getDonationTypeLabel,
@@ -153,7 +154,11 @@ const BloodDonationViewModal = ({
           onEdit={handleEdit}
           disableEdit={disableEdit}
           disableEditTooltip={disableEditTooltip}
-        />
+        >
+          {donation.vitals_reading_id && (
+            <VitalsReadingLink readingId={donation.vitals_reading_id} />
+          )}
+        </ViewModalFooter>
       </Stack>
     </Modal>
   );
@@ -164,6 +169,7 @@ BloodDonationViewModal.propTypes = {
   onClose: PropTypes.func.isRequired,
   donation: PropTypes.shape({
     id: PropTypes.number,
+    vitals_reading_id: PropTypes.number,
     donation_date: PropTypes.string,
     donation_type: PropTypes.string,
     location: PropTypes.string,

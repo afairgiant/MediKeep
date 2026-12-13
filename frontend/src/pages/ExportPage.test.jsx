@@ -368,3 +368,126 @@ describe('ExportPage scope labels', () => {
     );
   });
 });
+
+describe('ExportPage imaging files option', () => {
+  const IMAGING_SCOPES = [
+    ...SCOPES,
+    {
+      value: 'imaging_studies',
+      label: 'Imaging Studies',
+      description: 'Imaging study details and reports',
+    },
+  ];
+  const IMAGING_LABEL = 'export.configuration.includeImagingFiles.label';
+
+  function mockSummary(imagingFiles) {
+    exportService.getSummary.mockResolvedValue({
+      data: { counts: { imaging_studies: 1 }, imaging_files: imagingFiles },
+    });
+  }
+
+  async function chooseScope(label) {
+    const scopeSelect = await screen.findByPlaceholderText(
+      'export.configuration.dataToExport.placeholder'
+    );
+    await userEvent.click(scopeSelect);
+    await userEvent.click(
+      await screen.findByText(text => text.startsWith(`${label} (`))
+    );
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSummary({ studies: 1, total_bytes: 3 * 1024 * 1024, max_bytes: 1024 ** 3 });
+    exportService.getSupportedFormats.mockResolvedValue({
+      formats: [{ value: 'json', label: 'JSON', description: 'JSON export' }],
+      scopes: IMAGING_SCOPES,
+    });
+    exportService.downloadExport.mockResolvedValue({ success: true });
+    exportService.downloadBulkExport.mockResolvedValue({ success: true });
+  });
+
+  it('offers the option with its size for the imaging scope and sends it', async () => {
+    renderExportPage();
+    await chooseScope('Imaging Studies');
+
+    await userEvent.click(await screen.findByLabelText(IMAGING_LABEL));
+    expect(mockT).toHaveBeenCalledWith(
+      'export.configuration.includeImagingFiles.description',
+      { count: 1, size: '3 MB' }
+    );
+
+    await userEvent.click(screen.getByText('export.buttons.exportAs'));
+
+    await waitFor(() =>
+      expect(exportService.downloadExport).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scope: 'imaging_studies',
+          include_imaging_files: 'true',
+        })
+      )
+    );
+  });
+
+  it('hides the option for scopes without imaging studies', async () => {
+    renderExportPage();
+    await chooseScope('Allergies');
+
+    expect(screen.queryByLabelText(IMAGING_LABEL)).not.toBeInTheDocument();
+  });
+
+  it('hides the option when the patient has no imaging files', async () => {
+    mockSummary({ studies: 0, total_bytes: 0, max_bytes: 1024 ** 3 });
+    renderExportPage();
+    await chooseScope('Imaging Studies');
+
+    expect(screen.queryByLabelText(IMAGING_LABEL)).not.toBeInTheDocument();
+  });
+
+  it('says when the files are over the export limit', async () => {
+    mockSummary({ studies: 1, total_bytes: 2 * 1024 ** 3, max_bytes: 1024 ** 3 });
+    renderExportPage();
+    await chooseScope('Imaging Studies');
+
+    await screen.findByLabelText(IMAGING_LABEL);
+    expect(mockT).toHaveBeenCalledWith(
+      'export.configuration.includeImagingFiles.overLimit',
+      { size: '2 GB', limit: '1 GB' }
+    );
+  });
+
+  it('explains a refused oversized export', async () => {
+    exportService.downloadExport.mockRejectedValue(
+      Object.assign(new Error('HTTP 413'), { status: 413 })
+    );
+    renderExportPage();
+    await chooseScope('Imaging Studies');
+
+    await userEvent.click(await screen.findByLabelText(IMAGING_LABEL));
+    await userEvent.click(screen.getByText('export.buttons.exportAs'));
+
+    expect(
+      await screen.findByText('export.errors.imagingTooLarge')
+    ).toBeInTheDocument();
+  });
+
+  it('sends the option with a bulk export that includes imaging studies', async () => {
+    renderExportPage();
+    await userEvent.click(
+      await screen.findByText('export.exportMode.bulkExport')
+    );
+    await userEvent.click(await screen.findByLabelText(/Imaging Studies \(/));
+
+    await userEvent.click(await screen.findByLabelText(IMAGING_LABEL));
+    await userEvent.click(screen.getByText('export.buttons.bulkExport_one'));
+
+    await waitFor(() =>
+      expect(exportService.downloadBulkExport).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scopes: ['imaging_studies'],
+          include_imaging_files: true,
+        })
+      )
+    );
+  });
+});

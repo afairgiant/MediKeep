@@ -92,12 +92,12 @@ def _warn_if_temp_dir_unwritable():
 
 
 def _remove_stale_imaging_staging():
-    """Delete imaging import work directories left by a restart. Never raises."""
+    """Delete imaging import and export work directories left by a restart. Never raises."""
     try:
         removed = remove_stale_import_staging()
     except OSError as e:
         logger.warning(
-            "Could not remove leftover imaging import directories",
+            "Could not remove leftover imaging import or export directories",
             extra={
                 LogFields.CATEGORY: "app",
                 LogFields.EVENT: "imaging_staging_cleanup_failed",
@@ -107,7 +107,7 @@ def _remove_stale_imaging_staging():
         return
     if removed:
         logger.info(
-            "Removed leftover imaging import directories",
+            "Removed leftover imaging import or export directories",
             extra={
                 LogFields.CATEGORY: "app",
                 LogFields.EVENT: "imaging_staging_cleaned",

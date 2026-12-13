@@ -158,7 +158,9 @@ class TestTrashService:
             FileManagementService().move_to_trash("uploads/files")
         assert (storage / "uploads" / "files").is_dir()
 
-    def test_restore_ignores_original_path_outside_storage(self, storage, outside_file):
+    def test_restore_ignores_original_path_outside_storage(
+        self, db_session, storage, outside_file
+    ):
         trashed = storage / "uploads" / "trash" / "2026-01-01" / "note.txt"
         trashed.parent.mkdir()
         trashed.write_bytes(b"restored")
@@ -166,19 +168,23 @@ class TestTrashService:
             json.dumps({"original_path": str(outside_file)})
         )
 
-        result = FileManagementService().restore_from_trash(str(trashed))
+        result = FileManagementService().restore_from_trash(db_session, str(trashed))
 
         assert Path(result["restored_path"]).parent == settings.UPLOAD_DIR
         assert outside_file.read_bytes() == SECRET
 
     @pytest.mark.parametrize("restore_to", ["outside/x.txt", "uploads2/x.txt"])
-    def test_restore_refuses_restore_path_outside_storage(self, storage, restore_to):
+    def test_restore_refuses_restore_path_outside_storage(
+        self, db_session, storage, restore_to
+    ):
         trashed = storage / "uploads" / "trash" / "2026-01-01" / "note.txt"
         trashed.parent.mkdir()
         trashed.write_bytes(b"restored")
 
-        with pytest.raises(Exception, match="Invalid restore path"):
-            FileManagementService().restore_from_trash(str(trashed), restore_to)
+        with pytest.raises(ValueError, match="Invalid restore path"):
+            FileManagementService().restore_from_trash(
+                db_session, str(trashed), restore_to
+            )
         assert trashed.exists()
 
 

@@ -500,6 +500,12 @@ class Vitals(Base):
         String, nullable=True, index=True
     )  # e.g., "dexcom_clarity"; NULL for manual entries
 
+    # Set only on the reading kept in step with a blood donation; NULL for readings
+    # entered by hand. The reading is deleted with its donation.
+    blood_donation_id = Column(
+        Integer, ForeignKey("blood_donations.id", ondelete="CASCADE"), nullable=True
+    )
+
     # Audit fields
     created_at = Column(DateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
@@ -510,8 +516,11 @@ class Vitals(Base):
     patient = orm_relationship("Patient", back_populates="vitals")
     practitioner = orm_relationship("Practitioner", back_populates="vitals")
 
-    # Indexes for performance
-    __table_args__ = (Index("idx_vitals_patient_id", "patient_id"),)
+    # Indexes for performance; a donation has at most one linked reading
+    __table_args__ = (
+        Index("idx_vitals_patient_id", "patient_id"),
+        Index("idx_vitals_blood_donation_id", "blood_donation_id", unique=True),
+    )
 
 
 class Symptom(Base):
@@ -695,6 +704,17 @@ class BloodDonation(Base):
     )
 
     patient = orm_relationship("Patient", back_populates="blood_donations")
+
+    # The Vitals reading holding this donation's blood pressure and temperature.
+    # Not delete-orphan: readings without a donation are the normal case.
+    vitals_reading = orm_relationship(
+        "Vitals", uselist=False, cascade="all", passive_deletes=True
+    )
+
+    @property
+    def vitals_reading_id(self):
+        """Id of the linked Vitals reading, None when the donation has none."""
+        return self.vitals_reading.id if self.vitals_reading else None
 
     __table_args__ = (
         Index("idx_blood_donations_patient_date", "patient_id", "donation_date"),

@@ -170,6 +170,13 @@
         "placeholder": "Format auswählen"
       },
       "includeFiles": "Dateianhänge einbeziehen (erstellt ZIP-Datei)",
+      "includeImagingFiles": {
+        "description": "{{count}} Bildgebungsstudien, insgesamt {{size}}",
+        "description_one": "{{count}} Bildgebungsstudie, insgesamt {{size}}",
+        "description_other": "{{count}} Bildgebungsstudien, insgesamt {{size}}",
+        "label": "Bilddateien einschließen (DICOM, erstellt ZIP-Datei)",
+        "overLimit": "Alle Bildgebungsstudien umfassen {{size}} und überschreiten das Exportlimit von {{limit}}. Ein Datumsbereich mit weniger Studien passt eventuell; ist eine einzelne Studie allein über dem Limit, lassen Sie die Bilddateien weg."
+      },
       "includePatientInfo": {
         "description": "Deaktivieren, um persönliche Patientendaten aus Datenschutzgründen auszuschließen",
         "label": "Patienteninformationen einbeziehen (Name, Demografie usw.)"
@@ -182,6 +189,7 @@
       "bulkInvalidSettings": "Bitte überprüfen Sie Ihre Massenexport-Einstellungen. Stellen Sie sicher, dass Sie mindestens einen Datentyp und ein gültiges Format ausgewählt haben.",
       "bulkNoDataFound": "Keine Daten für die ausgewählten Exportkriterien gefunden. Versuchen Sie, andere Datentypen auszuwählen oder den Datumsbereich anzupassen.",
       "exportFailed": "Export fehlgeschlagen: {{message}}",
+      "imagingTooLarge": "Die Bilddateien überschreiten die maximale Exportgröße. Ein Datumsbereich mit weniger Studien passt eventuell; ist eine einzelne Studie allein über dem Limit, lassen Sie die Bilddateien weg.",
       "invalidSettings": "Bitte überprüfen Sie Ihre Export-Einstellungen. Stellen Sie sicher, dass Sie einen gültigen Datentyp und ein gültiges Format ausgewählt haben.",
       "loadFailed": "Exportdaten konnten nicht geladen werden: {{message}}",
       "noActivePatient": "Es ist kein Patientenprofil ausgewählt. Bitte wählen Sie einen Patienten vom Dashboard aus, um die Exportfunktion zu nutzen.",

@@ -75,6 +75,13 @@
     },
     "exampleValue": "bijv. {{value}}"
   },
+  "fromBloodDonation": {
+    "label": "Bloeddonatie",
+    "open": "Open de bloeddonatie waar deze meting vandaan komt",
+    "edit": "Bewerk de bloeddonatie om deze meting te wijzigen",
+    "delete": "Wordt verwijderd als de bloeddonatie wordt verwijderd of de waarden worden gewist",
+    "notice": "Deze meting komt van een bloeddonatie. Bewerk de donatie om de meting te wijzigen."
+  },
   "glucoseContext": {
     "after_meal": "Na de maaltijd",
     "before_meal": "Voor de maaltijd",
