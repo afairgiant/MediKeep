@@ -973,7 +973,8 @@
   "recordRelationships": {
     "linkFailed": "Il record è stato creato, ma non è stato possibile salvare alcuni collegamenti alle visite. Puoi aggiungerli modificando il record.",
     "labResultLinkFailed": "Il record è stato creato, ma non è stato possibile salvare alcuni collegamenti ai risultati di laboratorio. Puoi aggiungerli modificando il record.",
-    "imagingStudyLinkFailed": "Il record è stato creato, ma non è stato possibile salvare alcuni collegamenti agli esami di diagnostica per immagini. Puoi aggiungerli modificando il record."
+    "imagingStudyLinkFailed": "Il record è stato creato, ma non è stato possibile salvare alcuni collegamenti agli esami di diagnostica per immagini. Puoi aggiungerli modificando il record.",
+    "recordLinkFailed": "Il record è stato creato, ma non è stato possibile salvare alcuni collegamenti. Puoi aggiungerli modificando il record."
   },
   "search": {
     "activeFilterCount": "{{count}} filtri attivi",

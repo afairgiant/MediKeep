@@ -20,11 +20,14 @@ from app.models.models import (
 )
 from app.schemas.injury import (
     InjuryConditionCreate,
+    InjuryConditionUpdate,
     InjuryCreate,
     InjuryMedicationCreate,
     InjuryMedicationUpdate,
     InjuryProcedureCreate,
+    InjuryProcedureUpdate,
     InjuryTreatmentCreate,
+    InjuryTreatmentUpdate,
     InjuryUpdate,
 )
 
@@ -223,7 +226,7 @@ class CRUDInjuryMedication(
 
 
 class CRUDInjuryCondition(
-    CRUDBase[InjuryCondition, InjuryConditionCreate, InjuryConditionCreate]
+    CRUDBase[InjuryCondition, InjuryConditionCreate, InjuryConditionUpdate]
 ):
     """CRUD operations for InjuryCondition junction table"""
 
@@ -272,7 +275,7 @@ class CRUDInjuryCondition(
 
 
 class CRUDInjuryTreatment(
-    CRUDBase[InjuryTreatment, InjuryTreatmentCreate, InjuryTreatmentCreate]
+    CRUDBase[InjuryTreatment, InjuryTreatmentCreate, InjuryTreatmentUpdate]
 ):
     """CRUD operations for InjuryTreatment junction table"""
 
@@ -321,7 +324,7 @@ class CRUDInjuryTreatment(
 
 
 class CRUDInjuryProcedure(
-    CRUDBase[InjuryProcedure, InjuryProcedureCreate, InjuryProcedureCreate]
+    CRUDBase[InjuryProcedure, InjuryProcedureCreate, InjuryProcedureUpdate]
 ):
     """CRUD operations for InjuryProcedure junction table"""
 

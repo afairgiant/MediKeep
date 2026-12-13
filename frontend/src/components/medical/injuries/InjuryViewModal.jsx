@@ -24,6 +24,8 @@ import { useDateFormat } from '../../../hooks/useDateFormat';
 import { navigateToEntity } from '../../../utils/linkNavigation';
 import RecordVisitsTab from '../../shared/RecordVisitsTab';
 import { rememberEditTab } from '../../../utils/editTabHandoff';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { OWNER_LINK_KINDS } from '../../../constants/injurySymptomLinks';
 import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
 import ViewModalFooter from '../../shared/ViewModalFooter';
 import NotesView from '../../shared/NotesView';
@@ -184,7 +186,7 @@ const InjuryViewModal = ({
               {t('shared:tabs.overview', 'Overview')}
             </Tabs.Tab>
             <Tabs.Tab value="treatment" leftSection={<IconBandage size={16} />}>
-              {t('shared:labels.treatment', 'Treatment')}
+              {t('shared:tabs.careAndRecovery', 'Care and Recovery')}
             </Tabs.Tab>
             <RecordLinkTabButtons
               recordPath="injuries"
@@ -334,6 +336,17 @@ const InjuryViewModal = ({
               />
             </Box>
           </Tabs.Panel>
+
+          {/* Linked record tabs */}
+          <RecordLinkPanels
+            kinds={OWNER_LINK_KINDS.injuries}
+            recordPath="injuries"
+            record="injury"
+            recordId={injury.id}
+            activeTab={activeTab}
+            isViewMode
+            navigate={navigate}
+          />
 
           {/* Visits Tab */}
           <Tabs.Panel value="visits">

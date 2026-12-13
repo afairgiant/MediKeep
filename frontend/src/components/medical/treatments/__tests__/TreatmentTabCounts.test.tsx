@@ -198,6 +198,8 @@ describe('Treatment tabs show how many items are linked', () => {
       'shared:tabs.visits',
       'shared:categories.lab_results',
       'shared:categories.medical_equipment',
+      'shared:categories.injuries',
+      'shared:categories.symptoms',
     ]);
   });
 });

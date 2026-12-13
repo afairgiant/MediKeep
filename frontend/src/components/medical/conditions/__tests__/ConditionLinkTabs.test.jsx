@@ -104,6 +104,8 @@ vi.mock('../../../shared/RecordLinkCard', () => ({
 const MEDS = 'shared:categories.medications';
 const LABS = 'shared:tabs.labResults';
 const IMAGING = 'shared:categories.imaging_studies';
+const INJURIES = 'shared:categories.injuries';
+const SYMPTOMS = 'shared:categories.symptoms';
 const tab = (name, count) =>
   new RegExp(
     `^${name}${count === undefined ? '( \\(\\d+\\))?' : ` \\(${count}\\)`}$`
@@ -145,7 +147,7 @@ beforeEach(() => {
 });
 
 describe('Condition Add form - link tabs (#1128)', () => {
-  it('shows no link tabs until a link is added, with a Link menu for all four', async () => {
+  it('shows no link tabs until a link is added, with a Link menu for all of them', async () => {
     render(<ConditionFormWrapper {...formProps()} />);
     for (const name of [MEDS_TAB, LABS_TAB, VISITS_TAB]) {
       expect(screen.queryByRole('tab', { name })).toBeNull();
@@ -154,7 +156,7 @@ describe('Condition Add form - link tabs (#1128)', () => {
     await openMenu(user);
     expect(
       (await screen.findAllByRole('menuitem')).map(item => item.textContent)
-    ).toEqual([MEDS, LABS, 'Visits', IMAGING]);
+    ).toEqual([MEDS, LABS, 'Visits', IMAGING, INJURIES, SYMPTOMS]);
   });
 
   it('picking Medications from the Link menu shows its tab and opens the card', async () => {
@@ -189,7 +191,7 @@ describe('Condition Add form - link tabs (#1128)', () => {
       (await screen.findAllByRole('menuitem', { hidden: true })).map(
         item => item.textContent
       )
-    ).toEqual([MEDS, LABS, 'Visits', IMAGING]);
+    ).toEqual([MEDS, LABS, 'Visits', IMAGING, INJURIES, SYMPTOMS]);
   });
 
   it.each([

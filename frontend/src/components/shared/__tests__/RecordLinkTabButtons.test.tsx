@@ -15,8 +15,15 @@ const api = vi.hoisted(() => ({
   getMedicationConditions: vi.fn(),
   getRecordImagingStudyLinks: vi.fn(),
   getImagingStudyLinks: vi.fn(),
+  getInjuryLinks: vi.fn(),
+  getRecordLinks: vi.fn(),
+  getLinks: vi.fn(),
 }));
 vi.mock('../../../services/api', () => ({ apiService: api }));
+// A symptom's own links come from its own client
+vi.mock('../../../services/api/symptomApi', () => ({
+  symptomApi: { getLinks: api.getLinks },
+}));
 
 const pending = (n: number): PendingLink[] =>
   Array.from({ length: n }, (_, index) => ({
@@ -92,6 +99,38 @@ describe('RecordLinkTabButtons - saved record', () => {
     expect(screen.queryByRole('tab', { name: /labResults/ })).toBeNull();
   });
 
+  it("asks a symptom's own routes, never the medication and condition ones", async () => {
+    renderTabs('symptoms', { recordId: 5 });
+    await screen.findByRole('tab', {
+      name: 'shared:categories.conditions (0)',
+    });
+    expect(api.getLinks.mock.calls.map(call => call.slice(0, 2))).toEqual([
+      [5, 'conditions'],
+      [5, 'medications'],
+      [5, 'treatments'],
+    ]);
+    expect(api.getMedicationConditions).not.toHaveBeenCalled();
+    expect(api.getConditionMedicationLinks).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['conditions', ['injuries', 'symptoms']],
+    ['medications', ['injuries', 'symptoms']],
+    ['procedures', ['injuries']],
+    ['treatments', ['injuries', 'symptoms']],
+  ] as const)(
+    "asks a %s record's own lists of its injuries and symptoms",
+    async (path, owners) => {
+      renderTabs(path, { recordId: 5 });
+      await screen.findByRole('tab', {
+        name: 'shared:categories.injuries (0)',
+      });
+      expect(
+        api.getRecordLinks.mock.calls.map(call => call.slice(0, 3))
+      ).toEqual(owners.map(owner => [path, 5, owner]));
+    }
+  );
+
   it('lists the kinds of a condition, medication and procedure in tab order', async () => {
     const order = async (path: RecordLinkPath) => {
       const { unmount } = renderTabs(path, { recordId: 5 });
@@ -105,16 +144,21 @@ describe('RecordLinkTabButtons - saved record', () => {
       'shared:tabs.labResults',
       'Visits',
       'shared:categories.imaging_studies',
+      'shared:categories.injuries',
+      'shared:categories.symptoms',
     ]);
     expect(await order('medications')).toEqual([
       'shared:categories.conditions',
       'shared:tabs.labResults',
       'Visits',
+      'shared:categories.injuries',
+      'shared:categories.symptoms',
     ]);
     expect(await order('procedures')).toEqual([
       'Visits',
       'shared:tabs.labResults',
       'shared:categories.imaging_studies',
+      'shared:categories.injuries',
     ]);
     expect(await order('imaging-studies')).toEqual([
       'Visits',

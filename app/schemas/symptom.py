@@ -24,7 +24,6 @@ from app.schemas.validators import (
 from app.schemas.merged_rules import MergedRule, ordered_check
 from app.schemas.read_model import read_model
 
-
 check_resolved_after_first_occurrence = ordered_check(
     "Resolved date cannot be before first occurrence date"
 )
@@ -433,6 +432,12 @@ class SymptomConditionResponse(read_model(SymptomConditionBase)):
     model_config = ConfigDict(from_attributes=True)
 
 
+class SymptomConditionWithDetails(SymptomConditionResponse):
+    """A symptom-condition relationship with the condition's details"""
+
+    condition: Optional[dict] = None
+
+
 class SymptomMedicationBase(BaseModel):
     """Base schema for symptom-medication relationship"""
 
@@ -467,7 +472,10 @@ class SymptomMedicationUpdate(BaseModel):
     @field_validator("relationship_type")
     @classmethod
     def validate_relationship_type(cls, v):
-        return _validate_enum_field(v, VALID_RELATIONSHIP_TYPES, "Relationship type")
+        # A link always has a type: leaving it out keeps it, null or blank is refused
+        return _validate_required_enum_field(
+            v, VALID_RELATIONSHIP_TYPES, "Relationship type"
+        )
 
     @field_validator("relevance_note")
     @classmethod
@@ -483,6 +491,12 @@ class SymptomMedicationResponse(read_model(SymptomMedicationBase)):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class SymptomMedicationWithDetails(SymptomMedicationResponse):
+    """A symptom-medication relationship with the medication's details"""
+
+    medication: Optional[dict] = None
 
 
 class SymptomTreatmentBase(BaseModel):
@@ -521,3 +535,9 @@ class SymptomTreatmentResponse(read_model(SymptomTreatmentBase)):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class SymptomTreatmentWithDetails(SymptomTreatmentResponse):
+    """A symptom-treatment relationship with the treatment's details"""
+
+    treatment: Optional[dict] = None

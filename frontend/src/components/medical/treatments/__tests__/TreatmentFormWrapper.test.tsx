@@ -245,6 +245,8 @@ describe('TreatmentFormWrapper - Visits tab in both modes', () => {
       'shared:tabs.visits',
       'shared:categories.lab_results',
       'shared:categories.medical_equipment',
+      'shared:categories.injuries',
+      'shared:categories.symptoms',
     ]);
   });
 
@@ -315,7 +317,7 @@ describe('TreatmentFormWrapper - Visits tab in both modes', () => {
     expect(manager).toHaveAttribute('data-treatment-id', '42');
   });
 
-  test('Treatment Plan mode offers all four relationship types in the Link menu and mounts content up front', async () => {
+  test('Treatment Plan mode offers every relationship type in the Link menu and mounts content up front', async () => {
     render(<TreatmentFormWrapper {...advancedProps} />);
     expect(screen.getByTestId('treatment-plan-setup')).toBeInTheDocument();
     expect(tabNames().join('|')).not.toMatch(
@@ -332,6 +334,8 @@ describe('TreatmentFormWrapper - Visits tab in both modes', () => {
       'shared:tabs.visits',
       'shared:categories.lab_results',
       'shared:categories.medical_equipment',
+      'shared:categories.injuries',
+      'shared:categories.symptoms',
     ]);
   });
 
@@ -373,6 +377,71 @@ describe('TreatmentFormWrapper - Visits tab in both modes', () => {
       screen.getByRole('tab', { name: /shared:tabs.basicInfo|Basic Info/ })
     ).toHaveAttribute('aria-selected', 'true');
   });
+
+  test('an injury picked for a new treatment survives a mode switch and is linked on save', async () => {
+    const candidates = vi
+      .spyOn(apiService, 'getPatientInjuries')
+      .mockResolvedValue([{ id: 8, injury_name: 'Sprained ankle' }]);
+    const createLink = vi
+      .spyOn(apiService, 'createInjuryLink')
+      .mockResolvedValue({});
+    const onSubmit = vi.fn().mockResolvedValue({ id: 99 });
+    const Stateful = () => {
+      const [mode, setMode] = useState('simple');
+      return (
+        <TreatmentFormWrapper
+          {...defaultProps}
+          patientId={1}
+          onSubmit={onSubmit}
+          formData={{
+            ...defaultProps.formData,
+            treatment_name: 'Physiotherapy',
+            mode,
+          }}
+          onInputChange={(e: { target: { name: string; value: string } }) => {
+            if (e.target.name === 'mode') setMode(e.target.value);
+          }}
+        />
+      );
+    };
+    render(<Stateful />);
+    const user = await revealTab(/shared:categories.injuries/);
+    // The card's own Link button, not the tab bar's menu
+    const cardLink = () =>
+      screen
+        .getAllByRole('button', { name: 'common:buttons.link' })
+        .find(button => !button.hasAttribute('aria-haspopup')) as HTMLElement;
+    await vi.waitFor(() => expect(cardLink()).toBeEnabled());
+    await user.click(cardLink());
+    const [picker] = await screen.findAllByLabelText(
+      /shared:categories.injuries/,
+      { selector: 'input' }
+    );
+    await user.click(picker);
+    await user.click(await screen.findByText(/Sprained ankle/));
+    await user.click(
+      screen.getByRole('button', {
+        name: 'common:visits.relationships.linkSelected',
+      })
+    );
+
+    const injuriesTab = () =>
+      screen.getByRole('tab', { name: /shared:categories.injuries.*1/ });
+    fireEvent.click(screen.getByText('Treatment Plan'));
+    expect(injuriesTab()).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Simple'));
+    expect(injuriesTab()).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+    await vi.waitFor(() =>
+      expect(createLink).toHaveBeenCalledWith(8, 'treatments', {
+        treatment_id: 99,
+        relevance_note: null,
+      })
+    );
+    candidates.mockRestore();
+    createLink.mockRestore();
+  }, 20000);
 
   test('switching a new treatment to Simple with medications picked asks first, and the medications are not linked', async () => {
     const confirmSpy = vi

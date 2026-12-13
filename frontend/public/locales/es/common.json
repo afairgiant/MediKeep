@@ -973,7 +973,8 @@
   "recordRelationships": {
     "linkFailed": "El registro se creó, pero no se pudieron guardar algunos vínculos con visitas. Puede añadirlos editando el registro.",
     "labResultLinkFailed": "El registro se creó, pero no se pudieron guardar algunos vínculos con resultados de laboratorio. Puede añadirlos editando el registro.",
-    "imagingStudyLinkFailed": "El registro se creó, pero no se pudieron guardar algunos vínculos con estudios de imagen. Puede añadirlos editando el registro."
+    "imagingStudyLinkFailed": "El registro se creó, pero no se pudieron guardar algunos vínculos con estudios de imagen. Puede añadirlos editando el registro.",
+    "recordLinkFailed": "El registro se creó, pero no se pudieron guardar algunos vínculos. Puede añadirlos editando el registro."
   },
   "search": {
     "activeFilterCount": "{{count}} filtros activos",
