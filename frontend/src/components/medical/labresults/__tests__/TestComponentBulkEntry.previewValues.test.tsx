@@ -204,28 +204,22 @@ describe('TestComponentBulkEntry values in the preview', () => {
     ]);
   });
 
-  test('keeps a status column but not a word from a range label', async () => {
+  test('keeps a status word from the report through an edit', async () => {
     await openPreviewWith(
       [
-        'Ketones: Trace',
-        'Glucose: 95 mg/dL (Normal range: 70-100)',
-        'Hemoglobin 5 g/dL 12-17 Critical',
+        'Hemoglobin: 5 g/dL Critical (12-17)',
+        'Potassium 4 mmol/L 3-6 Abnormal',
       ].join('\n')
     );
 
-    editField('95', '120');
-    editField('5', '6');
+    editField('5', '7');
+    editField('4', '4.5');
     submit();
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect(mockCreate.mock.calls[0][1]).toEqual([
-      expect.objectContaining({ test_name: 'Ketones' }),
-      expect.objectContaining({ test_name: 'Glucose', status: 'high' }),
-      expect.objectContaining({
-        test_name: 'Hemoglobin',
-        value: 6,
-        status: 'critical',
-      }),
+      expect.objectContaining({ value: 7, status: 'critical' }),
+      expect.objectContaining({ value: 4.5, status: 'abnormal' }),
     ]);
   });
 

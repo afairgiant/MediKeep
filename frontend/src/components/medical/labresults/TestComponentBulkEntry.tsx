@@ -881,12 +881,8 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
                 );
                 if (statusMatch) {
                   parsed.status = statusMatch[1].toLowerCase();
-                  // Only a last word is a status column; elsewhere it can be
-                  // part of a test name or a "Normal range:" label
-                  parsed.status_fixed =
-                    /\b(normal|high|low|critical|abnormal|borderline)$/i.test(
-                      trimmedLine
-                    );
+                  // Kept even if the word is from a name or a label (#1442)
+                  parsed.status_fixed = true;
                   confidence += 0.05;
                 }
               }
