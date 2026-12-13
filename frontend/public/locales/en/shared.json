@@ -316,6 +316,10 @@
     "zip": "ZIP"
   },
   "linkPurposes": {
+    "relationshipType": "Relationship",
+    "relatedTo": "Related",
+    "sideEffect": "Side effect",
+    "helpedByMedication": "Helped by medication",
     "baseline": "Baseline",
     "followUpFor": "Follow-up For Results",
     "monitoring": "Monitoring",
@@ -333,6 +337,7 @@
     "addFiles": "Add Files",
     "administration": "Administration",
     "basicInfo": "Basic Info",
+    "careAndRecovery": "Care and Recovery",
     "clinicalDetails": "Clinical Details",
     "details": "Details",
     "documents": "Documents",

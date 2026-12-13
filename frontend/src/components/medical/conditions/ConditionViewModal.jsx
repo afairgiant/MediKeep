@@ -24,6 +24,8 @@ import StatusBadge from '../StatusBadge';
 import { ClickableTagBadge } from '../../common/ClickableTagBadge';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
 import RecordLinkCard from '../../shared/RecordLinkCard';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { RECORD_OWNER_KINDS } from '../../../constants/injurySymptomLinks';
 import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
 import RecordVisitsTab from '../../shared/RecordVisitsTab';
 import { rememberEditTab } from '../../../utils/editTabHandoff';
@@ -424,6 +426,17 @@ const ConditionViewModal = ({
               )}
             </Box>
           </Tabs.Panel>
+
+          {/* Injuries and Symptoms Tabs */}
+          <RecordLinkPanels
+            kinds={RECORD_OWNER_KINDS.conditions}
+            recordPath="conditions"
+            record="condition"
+            recordId={condition.id}
+            activeTab={activeTab}
+            isViewMode
+            navigate={navigate}
+          />
 
           {/* Notes Tab */}
           <Tabs.Panel value="notes">

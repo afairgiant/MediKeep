@@ -3301,7 +3301,7 @@ Base path: `/api/v1/symptoms`
 {
   "condition_id": 3,
   "symptom_id": 1,
-  "notes": "Primary symptom of this condition"
+  "relevance_note": "Primary symptom of this condition"
 }
 ```
 
@@ -3309,7 +3309,14 @@ Base path: `/api/v1/symptoms`
 
 `GET /symptoms/{symptom_id}/conditions`
 
-- **Success Response** (200): Array of condition relationships
+- **Success Response** (200): Array of condition relationships, each with a `condition`
+  object (`id`, `diagnosis`, `status`, `severity`)
+
+#### Change a Condition Link
+
+`PUT /symptoms/{symptom_id}/conditions/{condition_id}`
+
+- **Request Body**: `{"relevance_note": "..."}` (up to 500 characters; `null` clears it)
 
 #### Unlink Symptom from Condition
 
@@ -3320,20 +3327,31 @@ Base path: `/api/v1/symptoms`
 `POST /symptoms/{symptom_id}/link-medication`
 
 - **Purpose**: Associate symptom with medication (side effect or treatment)
-- **Request Body**:
+- **Request Body** (`relationship_type` is `related_to` (default), `side_effect` or
+  `helped_by`):
 
 ```json
 {
   "medication_id": 5,
   "symptom_id": 1,
   "relationship_type": "side_effect",
-  "notes": "Occurs 2 hours after taking medication"
+  "relevance_note": "Occurs 2 hours after taking medication"
 }
 ```
 
 #### Get Linked Medications
 
 `GET /symptoms/{symptom_id}/medications`
+
+- **Success Response** (200): Array of medication relationships, each with a `medication`
+  object (`id`, `medication_name`, `dosage`, `status`)
+
+#### Change a Medication Link
+
+`PUT /symptoms/{symptom_id}/medications/{medication_id}`
+
+- **Request Body**: `relationship_type`, `relevance_note`, or both. A field left out is
+  unchanged. A link always has a type, so `null` or a blank `relationship_type` is refused.
 
 #### Unlink Symptom from Medication
 
@@ -3349,13 +3367,22 @@ Base path: `/api/v1/symptoms`
 {
   "treatment_id": 2,
   "symptom_id": 1,
-  "notes": "Treatment helps reduce symptom severity"
+  "relevance_note": "Treatment helps reduce symptom severity"
 }
 ```
 
 #### Get Linked Treatments
 
 `GET /symptoms/{symptom_id}/treatments`
+
+- **Success Response** (200): Array of treatment relationships, each with a `treatment`
+  object (`id`, `treatment_name`, `status`)
+
+#### Change a Treatment Link
+
+`PUT /symptoms/{symptom_id}/treatments/{treatment_id}`
+
+- **Request Body**: `{"relevance_note": "..."}`
 
 #### Unlink Symptom from Treatment
 
@@ -3513,6 +3540,11 @@ Base path: `/api/v1/injury-types`
 
 #### Injury Relationships
 
+Each link is addressed by the linked record's id. Its note is changed with
+`PUT /injuries/{injury_id}/{kind}/{id}` and `{"relevance_note": "..."}` (up to 500
+characters; `null` clears it), where `kind` is `medications`, `conditions`, `treatments`
+or `procedures`. List routes never return another patient's records.
+
 ##### Injury-Medication Links
 
 **Get Linked Medications**
@@ -3619,6 +3651,24 @@ Base path: `/api/v1/injury-types`
 
 **Unlink Procedure from Injury**
 `DELETE /injuries/{injury_id}/procedures/{procedure_id}`
+
+#### Links Listed From the Other Record
+
+An injury or symptom owns its links, so they are created, changed and removed on the
+routes above. The other record can list them:
+
+| Route | Lists |
+|---|---|
+| `GET /conditions/{id}/injuries`, `GET /conditions/{id}/symptoms` | a condition's |
+| `GET /medications/{id}/injuries`, `GET /medications/{id}/symptoms` | a medication's |
+| `GET /procedures/{id}/injuries` | a procedure's |
+| `GET /treatments/{id}/injuries`, `GET /treatments/{id}/symptoms` | a treatment's |
+
+- **Authentication**: Yes; needs view access to the record in the address
+- **Success Response** (200): Array of `{id, injury_id | symptom_id, relevance_note,
+  created_at, updated_at, injury | symptom}`. `injury` holds `id`, `injury_name`,
+  `status`, `date_of_injury`; `symptom` holds `id`, `symptom_name`, `status`,
+  `first_occurrence_date`. A medication's symptom rows also have `relationship_type`.
 
 ---
 

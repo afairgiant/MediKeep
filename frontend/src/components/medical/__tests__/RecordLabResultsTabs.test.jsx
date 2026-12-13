@@ -147,7 +147,13 @@ const FORMS = [
     name: 'Medication',
     path: 'medications',
     record: 'medication',
-    menu: ['shared:categories.conditions', 'shared:tabs.labResults', 'Visits'],
+    menu: [
+      'shared:categories.conditions',
+      'shared:tabs.labResults',
+      'Visits',
+      'shared:categories.injuries',
+      'shared:categories.symptoms',
+    ],
     Form: MantineMedicationForm,
     props: medicationForm,
     saved: { editingMedication: { id: 42 } },
@@ -160,6 +166,7 @@ const FORMS = [
       'Visits',
       'shared:tabs.labResults',
       'shared:categories.imaging_studies',
+      'shared:categories.injuries',
     ],
     Form: ProcedureFormWrapper,
     props: procedureForm,
@@ -176,7 +183,7 @@ beforeEach(() => {
 describe.each(FORMS)(
   '$name Add form - Visits and Lab Results link tabs (#1128)',
   ({ path, record, menu, Form, props, saved }) => {
-    it('shows neither tab until a link is added, with a Link menu for both', async () => {
+    it('shows neither tab until a link is added, with a Link menu for the rest', async () => {
       render(<Form {...props()} />);
       expect(screen.queryByRole('tab', { name: VISITS_TAB })).toBeNull();
       expect(screen.queryByRole('tab', { name: LAB_TAB })).toBeNull();

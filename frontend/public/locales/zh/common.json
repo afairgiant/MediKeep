@@ -972,7 +972,8 @@
   "recordRelationships": {
     "linkFailed": "记录已创建，但部分就诊关联未能保存。您可以通过编辑记录来添加。",
     "labResultLinkFailed": "记录已创建，但部分化验结果关联未能保存。您可以通过编辑记录来添加。",
-    "imagingStudyLinkFailed": "记录已创建，但部分影像检查关联未能保存。您可以通过编辑记录来添加。"
+    "imagingStudyLinkFailed": "记录已创建，但部分影像检查关联未能保存。您可以通过编辑记录来添加。",
+    "recordLinkFailed": "记录已创建，但部分关联未能保存。您可以通过编辑记录来添加。"
   },
   "search": {
     "activeFilterCount": "{{count}}个激活筛选",

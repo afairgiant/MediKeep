@@ -382,6 +382,17 @@ class InjuryConditionCreate(BaseModel):
         return _validate_relevance_note(v)
 
 
+class InjuryConditionUpdate(BaseModel):
+    """Schema for updating an injury condition relationship"""
+
+    relevance_note: Optional[str] = None
+
+    @field_validator("relevance_note")
+    @classmethod
+    def validate_relevance_note(cls, v):
+        return _validate_relevance_note(v)
+
+
 class InjuryConditionResponse(read_model(InjuryConditionBase)):
     """Schema for injury condition relationship response"""
 
@@ -426,6 +437,17 @@ class InjuryTreatmentCreate(BaseModel):
         return _validate_relevance_note(v)
 
 
+class InjuryTreatmentUpdate(BaseModel):
+    """Schema for updating an injury treatment relationship"""
+
+    relevance_note: Optional[str] = None
+
+    @field_validator("relevance_note")
+    @classmethod
+    def validate_relevance_note(cls, v):
+        return _validate_relevance_note(v)
+
+
 class InjuryTreatmentResponse(read_model(InjuryTreatmentBase)):
     """Schema for injury treatment relationship response"""
 
@@ -463,6 +485,17 @@ class InjuryProcedureCreate(BaseModel):
     procedure_id: int
     relevance_note: Optional[str] = None
     injury_id: Optional[int] = None
+
+    @field_validator("relevance_note")
+    @classmethod
+    def validate_relevance_note(cls, v):
+        return _validate_relevance_note(v)
+
+
+class InjuryProcedureUpdate(BaseModel):
+    """Schema for updating an injury procedure relationship"""
+
+    relevance_note: Optional[str] = None
 
     @field_validator("relevance_note")
     @classmethod
