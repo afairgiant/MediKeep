@@ -246,17 +246,20 @@ class TestPrescriberAndPharmacy:
         assert not {"prescriber", "pharmacy"} & set(link["attributes"])
         assert "could not be found" in error
 
-    def test_removing_the_link_keeps_their_names_in_the_activity_log(
+    def test_removing_the_link_keeps_their_names_out_of_the_activity_log(
         self, world, writer, treatment, db_session
     ):
         made = _medication_link(world, writer, treatment, **_references(world, writer))
+        assert {"prescriber", "pharmacy"} <= set(made["attributes"])
 
         result = _remove(world, writer, made)
 
         assert result.get("isError") is not True, result
-        details = str(_agent_entries(db_session)[-1].event_metadata)
-        assert "prescriber=Dr. Ada Lovelace" in details
-        assert "pharmacy=Corner Pharmacy" in details
+        entry = _agent_entries(db_session)[-1]
+        assert "medications: Lisinopril" in entry.event_metadata["between"]
+        everything = f"{entry.description} {entry.event_metadata}"
+        assert "Ada Lovelace" not in everything
+        assert "Corner Pharmacy" not in everything
 
 
 class TestValuesAreChecked:
