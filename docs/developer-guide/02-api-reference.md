@@ -5265,6 +5265,7 @@ Before deleting any other Paperless document, MediKeep reads it through the call
 - **Allowed Extensions**: PDF, images, documents, medical imaging (DICOM, NIfTI), video, audio, archives
 - **Permission**: `edit` on the owning patient
 - **Success Response** (200): Created entity file object
+- **Papra duplicates**: Papra keeps one copy of each file's SHA-256 in an organisation and answers a re-upload with HTTP 409 (`document.already_exists`). MediKeep then finds that existing document by hash and attaches it to the record. If the same Papra document is already on this record, the existing entity file is returned. If the existing document cannot be listed, the response is `integration_duplicate_document`
 
 ### Get File Metadata
 
@@ -6215,7 +6216,7 @@ with a message that says what went wrong and an `error_code` that identifies it:
 | `integration_url_blocked` | The configured URL is not allowed (private, link-local or insecure address) |
 | `integration_connection_failed` | The connection failed for another reason |
 | `integration_http_error` | The integration answered with an unexpected HTTP status (named in the message) |
-| `integration_duplicate_document` | Upload rejected: the document already exists |
+| `integration_duplicate_document` | Upload rejected: the document already exists. For Papra this is returned only when the existing document could not be found to attach |
 | `integration_unsupported_format` | Upload rejected: file type not supported |
 | `integration_file_too_large` | Upload rejected: file too large |
 | `integration_permission_denied` | Upload rejected: no permission |
