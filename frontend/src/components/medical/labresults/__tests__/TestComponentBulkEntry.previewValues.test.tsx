@@ -3,6 +3,7 @@ import render, {
   screen,
   fireEvent,
   waitFor,
+  within,
 } from '../../../../test-utils/render';
 import '@testing-library/jest-dom';
 import TestComponentBulkEntry from '../TestComponentBulkEntry';
@@ -135,31 +136,78 @@ describe('TestComponentBulkEntry values in the preview', () => {
     );
     expect(screen.getByDisplayValue('Not Estab.')).toBeInTheDocument();
 
-    editField('<100', '<130');
+    editField('<100', '<130 mg/dL');
     submit();
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect(mockCreate.mock.calls[0][1]).toEqual([
       expect.objectContaining({ ref_range_text: 'Not Estab.' }),
       expect.objectContaining({
-        ref_range_text: '<130',
+        ref_range_text: '<130 mg/dL',
         ref_range_min: null,
         ref_range_max: 130,
       }),
     ]);
   });
 
-  test('sends no bounds for an edited range that cannot be read safely', async () => {
-    await openPreviewWith('LDL: 90 mg/dL (<100)\nHDL: 45 mg/dL (>40)');
+  test('sends no bounds or status for a range that is not wholly readable', async () => {
+    await openPreviewWith(
+      [
+        'LDL: 90 mg/dL (<100)',
+        'HDL: 45 mg/dL (>40)',
+        'Chol: 150 mg/dL (<200)',
+        'Trig: 120 mg/dL (<150)',
+      ].join('\n')
+    );
 
-    editField('<100', '100-70');
+    editField('<100', '<1e3');
     editField('>40', '>1,500');
+    editField('<200', '< 1 500');
+    editField('<150', '100-70');
+    submit();
+
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    const unread = { ref_range_min: null, ref_range_max: null, status: null };
+    expect(mockCreate.mock.calls[0][1]).toEqual(
+      Array(4).fill(expect.objectContaining(unread))
+    );
+  });
+
+  test('updates a derived status when the range or value is edited', async () => {
+    await openPreviewWith('LDL: 90 mg/dL (<100)\nGlucose: 95 mg/dL (70-100)');
+
+    editField('<100', '<80');
+    expect(screen.getAllByDisplayValue('High')).toHaveLength(1);
+    editField('<80', '<95');
+    editField('95', '120');
     submit();
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect(mockCreate.mock.calls[0][1]).toEqual([
-      expect.objectContaining({ ref_range_min: null, ref_range_max: null }),
-      expect.objectContaining({ ref_range_min: null, ref_range_max: null }),
+      expect.objectContaining({ test_name: 'LDL', status: 'normal' }),
+      expect.objectContaining({ test_name: 'Glucose', status: 'high' }),
+    ]);
+  });
+
+  test('keeps a status read from the report or picked in the preview', async () => {
+    await openPreviewWith(
+      'LDL: 90 mg/dL (<100) [Critical]\nGlucose: 95 mg/dL (70-100)'
+    );
+
+    const status = screen.getByDisplayValue('Normal');
+    fireEvent.click(status);
+    const options = document.getElementById(
+      status.getAttribute('aria-controls')!
+    )!;
+    fireEvent.click(within(options).getByText('Borderline'));
+    editField('<100', '<80');
+    editField('95', '120');
+    submit();
+
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    expect(mockCreate.mock.calls[0][1]).toEqual([
+      expect.objectContaining({ test_name: 'LDL', status: 'critical' }),
+      expect.objectContaining({ test_name: 'Glucose', status: 'borderline' }),
     ]);
   });
 

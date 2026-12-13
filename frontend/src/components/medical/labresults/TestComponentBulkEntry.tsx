@@ -60,6 +60,7 @@ import {
 } from '../../../constants/labCategories';
 import logger from '../../../services/logger';
 import {
+  calculateStatus,
   MAX_REF_RANGE_TEXT_LENGTH,
   MAX_TEXTUAL_VALUE_LENGTH,
   parseRefRangeText,
@@ -219,6 +220,8 @@ interface ParsedTestComponent {
   ref_range_max?: number | null;
   ref_range_text?: string;
   status?: string;
+  // Set when the report gave the status or the user picked it
+  status_fixed?: boolean;
   category?: string;
   loinc_code?: string;
   result_type?: 'quantitative' | 'qualitative' | 'textual';
@@ -238,25 +241,63 @@ function canSaveRow(component: ParsedTestComponent): boolean {
   if (component.result_type === 'textual') {
     return !!component.textual_value?.trim();
   }
-  // The number input gives '' when cleared and text such as "0." while typing
-  const value = component.value as number | string | null;
-  return value !== null && value !== '' && Number.isFinite(Number(value));
+  return toNumber(component.value) !== null;
 }
 
+/**
+ * A number input's value, which can be '' when cleared or text such as "0."
+ * while typing; null when there is no number.
+ */
+function toNumber(input: unknown): number | null {
+  if (input === null || input === undefined || input === '') return null;
+  const number = Number(input);
+  return Number.isFinite(number) ? number : null;
+}
+
+/** Apply a preview edit; a derived status follows the value and range. */
+function applyRowEdit(
+  row: ParsedTestComponent,
+  field: keyof ParsedTestComponent,
+  value: unknown
+): ParsedTestComponent {
+  const edited = { ...row, [field]: value };
+  if (field === 'status') {
+    edited.status_fixed = true;
+  } else if (
+    !row.status_fixed &&
+    (field === 'value' ||
+      field === 'ref_range_min' ||
+      field === 'ref_range_max')
+  ) {
+    // No range text here: it would be read again, less strictly than the bounds
+    edited.status = calculateStatus(
+      toNumber(edited.value),
+      toNumber(edited.ref_range_min),
+      toNumber(edited.ref_range_max)
+    );
+  }
+  return edited;
+}
+
+// "70-100" or "<5", with nothing before or after it
+const COMPLETE_RANGE =
+  /^(?:-?\d+(?:\.\d+)?\s*-|<=?|>=?|≤|≥)\s*-?\d+(?:\.\d+)?$/;
+
 /** Bounds for an edited reference range; nulls when they can't be read safely. */
-function boundsFromRangeText(text: string) {
-  // In "1,500" or "5,5" the comma could be a thousands or a decimal mark
-  const { min, max } = parseRefRangeText(/\d,\d/.test(text) ? '' : text);
+function boundsFromRangeText(text: string, unit: string) {
+  let range = text.trim();
+  if (unit && range.toLowerCase().endsWith(unit.toLowerCase())) {
+    range = range.slice(0, -unit.length).trim();
+  }
+  // parseRefRangeText only reads the start, so "<1e3" would come back as "<1"
+  const { min, max } = parseRefRangeText(
+    COMPLETE_RANGE.test(range) ? range : ''
+  );
   // The server rejects the whole batch if a minimum is not below its maximum
   if (min !== null && max !== null && max <= min) {
     return { min: null, max: null };
   }
   return { min, max };
-}
-
-/** A cleared number input gives '', which the server rejects as a bound. */
-function toBound(bound: number | null | undefined) {
-  return (bound as number | string | null | undefined) === '' ? null : bound;
 }
 
 interface TestComponentBulkEntryProps {
@@ -343,11 +384,17 @@ const TableRow = React.memo<{
   const handleRefRangeTextBlur = React.useCallback(() => {
     if (localRefRangeText === (component.ref_range_text || '')) return;
     // The edited text replaces the range, so the bounds have to follow it
-    const { min, max } = boundsFromRangeText(localRefRangeText);
+    const { min, max } = boundsFromRangeText(localRefRangeText, component.unit);
     onEdit(index, 'ref_range_text', localRefRangeText || null);
     onEdit(index, 'ref_range_min', min);
     onEdit(index, 'ref_range_max', max);
-  }, [localRefRangeText, component.ref_range_text, index, onEdit]);
+  }, [
+    localRefRangeText,
+    component.ref_range_text,
+    component.unit,
+    index,
+    onEdit,
+  ]);
 
   const handleTextualValueChange = React.useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -819,6 +866,7 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
               );
               if (statusMatch) {
                 parsed.status = statusMatch[1].toLowerCase();
+                parsed.status_fixed = true;
                 confidence += 0.1;
               } else {
                 // Fallback to plain text status (less common)
@@ -827,6 +875,7 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
                 );
                 if (statusMatch) {
                   parsed.status = statusMatch[1].toLowerCase();
+                  parsed.status_fixed = true;
                   confidence += 0.05;
                 }
               }
@@ -1042,7 +1091,7 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
         if (prev[index]?.[field] === value) return prev;
 
         const updated = [...prev];
-        updated[index] = { ...updated[index], [field]: value };
+        updated[index] = applyRowEdit(updated[index], field, value);
         return updated;
       });
     },
@@ -1133,9 +1182,9 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
             value: (isQual || isText) ? null : (comp.value as number),
             unit: (isQual || isText) ? null : (comp.unit || '').trim() || 'ratio',
             ref_range_min:
-              isQual || isText ? null : toBound(comp.ref_range_min),
+              isQual || isText ? null : toNumber(comp.ref_range_min),
             ref_range_max:
-              isQual || isText ? null : toBound(comp.ref_range_max),
+              isQual || isText ? null : toNumber(comp.ref_range_max),
             ref_range_text: isQual || isText ? null : (comp.ref_range_text || null),
             status: (comp.status as ComponentStatus | null) || null,
             category: (comp.category as ComponentCategory | null) || null,
