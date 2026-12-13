@@ -973,7 +973,8 @@
   "recordRelationships": {
     "linkFailed": "Der Eintrag wurde erstellt, aber einige Terminverknüpfungen konnten nicht gespeichert werden. Sie können sie durch Bearbeiten des Eintrags hinzufügen.",
     "labResultLinkFailed": "Der Eintrag wurde erstellt, aber einige Verknüpfungen mit Laborergebnissen konnten nicht gespeichert werden. Sie können sie durch Bearbeiten des Eintrags hinzufügen.",
-    "imagingStudyLinkFailed": "Der Eintrag wurde erstellt, aber einige Verknüpfungen mit Bildgebungsuntersuchungen konnten nicht gespeichert werden. Sie können sie durch Bearbeiten des Eintrags hinzufügen."
+    "imagingStudyLinkFailed": "Der Eintrag wurde erstellt, aber einige Verknüpfungen mit Bildgebungsuntersuchungen konnten nicht gespeichert werden. Sie können sie durch Bearbeiten des Eintrags hinzufügen.",
+    "recordLinkFailed": "Der Eintrag wurde erstellt, aber einige Verknüpfungen konnten nicht gespeichert werden. Sie können sie durch Bearbeiten des Eintrags hinzufügen."
   },
   "search": {
     "activeFilterCount": "{{count}} aktive Filter",

@@ -52,6 +52,12 @@ export function makeLegacyResultHandler<T>(
  */
 export const MAX_REF_RANGE_TEXT_LENGTH = 500;
 
+/**
+ * Maximum length for the text of a textual result.
+ * Must match validate_textual_value in app/schemas/lab_test_component.py.
+ */
+export const MAX_TEXTUAL_VALUE_LENGTH = 5000;
+
 let nextRowId = 1;
 
 /** Shape of a component row used in both TestComponentTemplates and InlineTestComponentEntry. */

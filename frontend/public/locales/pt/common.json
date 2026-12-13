@@ -973,7 +973,8 @@
   "recordRelationships": {
     "linkFailed": "O registo foi criado, mas alguns vínculos com consultas não puderam ser guardados. Pode adicioná-los editando o registo.",
     "labResultLinkFailed": "O registo foi criado, mas alguns vínculos com resultados de laboratório não puderam ser guardados. Pode adicioná-los editando o registo.",
-    "imagingStudyLinkFailed": "O registo foi criado, mas alguns vínculos com exames de imagem não puderam ser guardados. Pode adicioná-los editando o registo."
+    "imagingStudyLinkFailed": "O registo foi criado, mas alguns vínculos com exames de imagem não puderam ser guardados. Pode adicioná-los editando o registo.",
+    "recordLinkFailed": "O registo foi criado, mas alguns vínculos não puderam ser guardados. Pode adicioná-los editando o registo."
   },
   "search": {
     "activeFilterCount": "{{count}} filtro ativo",

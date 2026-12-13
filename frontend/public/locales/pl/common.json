@@ -973,7 +973,8 @@
   "recordRelationships": {
     "linkFailed": "Rekord został utworzony, ale nie udało się zapisać niektórych powiązań z wizytami. Możesz je dodać, edytując rekord.",
     "labResultLinkFailed": "Rekord został utworzony, ale nie udało się zapisać niektórych powiązań z wynikami laboratoryjnymi. Możesz je dodać, edytując rekord.",
-    "imagingStudyLinkFailed": "Rekord został utworzony, ale nie udało się zapisać niektórych powiązań z badaniami obrazowymi. Możesz je dodać, edytując rekord."
+    "imagingStudyLinkFailed": "Rekord został utworzony, ale nie udało się zapisać niektórych powiązań z badaniami obrazowymi. Możesz je dodać, edytując rekord.",
+    "recordLinkFailed": "Rekord został utworzony, ale nie udało się zapisać niektórych powiązań. Możesz je dodać, edytując rekord."
   },
   "search": {
     "activeFilterCount": "{{count}} aktywnych filtrów",

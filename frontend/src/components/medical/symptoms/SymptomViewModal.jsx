@@ -36,6 +36,8 @@ import {
 } from '../../../constants/symptomEnums';
 import RecordVisitsTab from '../../shared/RecordVisitsTab';
 import { rememberEditTab } from '../../../utils/editTabHandoff';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { OWNER_LINK_KINDS } from '../../../constants/injurySymptomLinks';
 import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
 import { OCCURRENCE_SEVERITY_LABEL_KEYS } from '../../../utils/medicalFormFields/symptomOccurrence';
 import { usePagination } from '../../../hooks/usePagination';
@@ -528,6 +530,17 @@ const SymptomViewModal = ({
               </Stack>
             </Box>
           </Tabs.Panel>
+
+          {/* Linked record tabs */}
+          <RecordLinkPanels
+            kinds={OWNER_LINK_KINDS.symptoms}
+            recordPath="symptoms"
+            record="symptom"
+            recordId={symptom.id}
+            activeTab={activeTab}
+            isViewMode
+            navigate={navigate}
+          />
 
           {/* Visits Tab */}
           <Tabs.Panel value="visits">

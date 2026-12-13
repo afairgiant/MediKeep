@@ -163,7 +163,7 @@ Track injuries, their treatment, and recovery:
 - **Treatment Received** - Description of treatment
 - **Recovery Notes** - Recovery progress notes
 
-Injuries can also be linked to related medications, conditions, treatments, and procedures.
+Injuries can also be linked to related medications, conditions, treatments, and procedures, each with an optional note. Use the link tabs on the injury, or the **Injuries** tab on the medication, condition, treatment or procedure; it is the same link either way.
 
 ### Symptoms
 
@@ -177,6 +177,8 @@ Track symptoms with a two-level system: define a symptom once, then log individu
 - **Status** (required) - Active, Resolved, or Recurring
 - **Is Chronic** - Whether the symptom is chronic
 - **Typical Triggers** - Common triggers for this symptom
+
+Symptoms can also be linked to related conditions, medications and treatments, each with an optional note, from the symptom or from the **Symptoms** tab on the other record. A medication link also says how the two relate: **Related**, **Side effect**, or **Helped by medication**.
 
 #### Symptom Occurrences
 

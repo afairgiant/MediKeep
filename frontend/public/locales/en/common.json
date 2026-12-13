@@ -973,7 +973,8 @@
   "recordRelationships": {
     "linkFailed": "The record was created, but some visit links could not be saved. You can add them by editing the record.",
     "labResultLinkFailed": "The record was created, but some lab result links could not be saved. You can add them by editing the record.",
-    "imagingStudyLinkFailed": "The record was created, but some imaging study links could not be saved. You can add them by editing the record."
+    "imagingStudyLinkFailed": "The record was created, but some imaging study links could not be saved. You can add them by editing the record.",
+    "recordLinkFailed": "The record was created, but some links could not be saved. You can add them by editing the record."
   },
   "search": {
     "activeFilterCount": "{{count}} active filters",

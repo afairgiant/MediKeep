@@ -55,6 +55,7 @@
     "noMatch": "Keine Standardübereinstimmung",
     "noParsedComponents": "Keine analysierten Komponenten",
     "noParsedDescription": "Gehen Sie zum Tab Texteingabe und fügen Sie Laborergebnisse ein, um zu beginnen",
+    "noRangeDetected": "Nicht erkannt",
     "ocrExtraction": "OCR-Extraktion",
     "parseMode": "Analysemodus",
     "parseResults": "Analyseergebnisse",

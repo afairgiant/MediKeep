@@ -32,6 +32,11 @@ import { useResponsive } from '../../hooks/useResponsive';
 import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
 import { usePagination } from '../../hooks/usePagination';
 import { linkPendingVisitsOrWarn } from '../../utils/recordVisitLinks';
+import {
+  linkPendingRecordLinksOrWarn,
+  pendingByKind,
+} from '../../utils/pendingRecordLinks';
+import { OWNER_LINK_KINDS } from '../../constants/injurySymptomLinks';
 import logger from '../../services/logger';
 import { usePatientPermissions } from '../../hooks/usePatientPermissions';
 import {
@@ -183,6 +188,10 @@ const Injuries = () => {
   const [formData, setFormData] = useState({
     ...INITIAL_INJURY_FORM_DATA,
     pending_visit_links: [],
+    pending_condition_links: [],
+    pending_medication_links: [],
+    pending_procedure_links: [],
+    pending_treatment_links: [],
   });
 
   // Document management state
@@ -231,6 +240,10 @@ const Injuries = () => {
     setFormData({
       ...INITIAL_INJURY_FORM_DATA,
       pending_visit_links: [],
+      pending_condition_links: [],
+      pending_medication_links: [],
+      pending_procedure_links: [],
+      pending_treatment_links: [],
     });
     setEditingInjury(null);
     setShowAddForm(false);
@@ -301,13 +314,20 @@ const Injuries = () => {
         }
       }
 
-      // Link visits chosen in the Add form now that the record exists
+      // Link what was chosen in the Add form now that the record exists
       if (success && resultId && !editingInjury) {
-        await linkPendingVisitsOrWarn(
-          'injuries',
-          resultId,
-          formData.pending_visit_links
-        );
+        await Promise.allSettled([
+          linkPendingVisitsOrWarn(
+            'injuries',
+            resultId,
+            formData.pending_visit_links
+          ),
+          linkPendingRecordLinksOrWarn(
+            'injuries',
+            resultId,
+            pendingByKind(formData, OWNER_LINK_KINDS.injuries)
+          ),
+        ]);
       }
 
       completeFormSubmission(success, resultId);

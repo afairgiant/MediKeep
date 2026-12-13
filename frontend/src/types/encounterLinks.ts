@@ -63,6 +63,8 @@ export interface PurposeConfig {
   /** labelKey is an i18n key, e.g. 'shared:linkPurposes.baseline' */
   options: { value: string; labelKey: string }[];
   getColor: (_purpose: string) => string;
+  /** i18n key of the field's label (default: "Purpose") */
+  fieldLabelKey?: 'shared:linkPurposes.relationshipType';
 }
 
 export interface EncounterLinkTypeConfig {

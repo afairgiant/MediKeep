@@ -29,6 +29,11 @@ import ProcedureViewModal from '../../components/medical/procedures/ProcedureVie
 import ProcedureFormWrapper from '../../components/medical/procedures/ProcedureFormWrapper';
 import { useFormSubmissionWithUploads } from '../../hooks/useFormSubmissionWithUploads';
 import { linkPendingVisitsOrWarn } from '../../utils/recordVisitLinks';
+import {
+  linkPendingRecordLinksOrWarn,
+  pendingByKind,
+} from '../../utils/pendingRecordLinks';
+import { RECORD_OWNER_KINDS } from '../../constants/injurySymptomLinks';
 import { linkPendingLabResultsOrWarn } from '../../utils/recordLabResultLinks';
 import { linkPendingImagingStudiesOrWarn } from '../../utils/recordImagingStudyLinks';
 import { usePatientPermissions } from '../../hooks/usePatientPermissions';
@@ -42,6 +47,7 @@ import { Button, Stack, Container, Paper } from '@mantine/core';
 const INITIAL_FORM_DATA = {
   ...INITIAL_PROCEDURE_FORM_DATA,
   pending_visit_links: [],
+  pending_injury_links: [],
   pending_lab_result_links: [],
   pending_imaging_study_links: [],
 };
@@ -280,6 +286,11 @@ const Procedures = () => {
       // Link what was chosen in the Add form now that the record exists
       if (success && resultId && !editingProcedure) {
         await Promise.allSettled([
+          linkPendingRecordLinksOrWarn(
+            'procedures',
+            resultId,
+            pendingByKind(formData, RECORD_OWNER_KINDS.procedures)
+          ),
           linkPendingVisitsOrWarn(
             'procedures',
             resultId,

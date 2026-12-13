@@ -27,6 +27,8 @@ import { navigateToEntity } from '../../../utils/linkNavigation';
 import logger from '../../../services/logger';
 import RecordVisitsTab from '../../shared/RecordVisitsTab';
 import RecordLinkCard from '../../shared/RecordLinkCard';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { RECORD_OWNER_KINDS } from '../../../constants/injurySymptomLinks';
 import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
 import { rememberEditTab } from '../../../utils/editTabHandoff';
 import ViewModalFooter from '../../shared/ViewModalFooter';
@@ -482,6 +484,17 @@ const ProcedureViewModal = ({
                 )}
               </Box>
             </Tabs.Panel>
+
+            {/* Injuries and Symptoms Tabs */}
+            <RecordLinkPanels
+              kinds={RECORD_OWNER_KINDS.procedures}
+              recordPath="procedures"
+              record="procedure"
+              recordId={procedure.id}
+              activeTab={activeTab}
+              isViewMode
+              navigate={navigate}
+            />
 
             {/* Notes Tab */}
             <Tabs.Panel value="notes">

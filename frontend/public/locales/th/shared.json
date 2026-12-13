@@ -311,6 +311,10 @@
     "zip": "รหัสไปรษณีย์"
   },
   "linkPurposes": {
+    "relationshipType": "ความสัมพันธ์",
+    "relatedTo": "เกี่ยวข้อง",
+    "sideEffect": "ผลข้างเคียง",
+    "helpedByMedication": "ยาช่วยบรรเทา",
     "baseline": "ค่าพื้นฐาน",
     "followUpFor": "ติดตามผลการตรวจ",
     "monitoring": "การติดตาม",
@@ -328,6 +332,7 @@
     "addFiles": "เพิ่มไฟล์",
     "administration": "การบริหารจัดการ",
     "basicInfo": "ข้อมูลพื้นฐาน",
+    "careAndRecovery": "การดูแลและการฟื้นตัว",
     "clinicalDetails": "รายละเอียดทางคลินิก",
     "details": "รายละเอียด",
     "documents": "เอกสาร",

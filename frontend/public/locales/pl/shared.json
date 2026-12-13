@@ -317,6 +317,10 @@
     "zip": "ZIP"
   },
   "linkPurposes": {
+    "relationshipType": "Związek",
+    "relatedTo": "Powiązany",
+    "sideEffect": "Skutek uboczny",
+    "helpedByMedication": "Łagodzony przez lek",
     "baseline": "Wartość wyjściowa",
     "followUpFor": "Kontrola wyników",
     "monitoring": "Monitorowanie",
@@ -334,6 +338,7 @@
     "addFiles": "Dodaj pliki",
     "administration": "Administracja",
     "basicInfo": "Podstawowe informacje",
+    "careAndRecovery": "Opieka i rekonwalescencja",
     "clinicalDetails": "Szczegóły kliniczne",
     "details": "Szczegóły",
     "documents": "Dokumenty",

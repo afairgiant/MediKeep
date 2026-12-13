@@ -4,6 +4,9 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.api.v1.endpoints.injury_symptom_links import (
+    register_record_injury_symptom_routes,
+)
 from app.api.v1.endpoints.encounter_links import register_record_encounter_routes
 from app.api.v1.endpoints.record_lab_result_links import (
     register_record_lab_result_routes,
@@ -446,3 +449,4 @@ def get_medication_treatments(
 
 register_record_encounter_routes(router, "medications")
 register_record_lab_result_routes(router, "medications")
+register_record_injury_symptom_routes(router, "medications")

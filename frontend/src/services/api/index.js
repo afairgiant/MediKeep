@@ -2062,92 +2062,30 @@ class ApiService {
     return this.deleteEntity(ENTITY_TYPES.INJURY, injuryId, signal);
   }
 
-  // Injury-Medication relationship methods
-  getInjuryMedications(injuryId, signal) {
-    return this.get(`/injuries/${injuryId}/medications`, { signal });
+  // An injury's links to conditions, medications, procedures and treatments.
+  // `kind` is the route segment; a link is addressed by the linked record's id.
+  getInjuryLinks(injuryId, kind, signal) {
+    return this.get(`/injuries/${injuryId}/${kind}`, { signal });
   }
 
-  linkInjuryMedication(injuryId, medicationId, relevanceNote = null, signal) {
-    return this.post(
-      `/injuries/${injuryId}/medications`,
-      {
-        medication_id: medicationId,
-        relevance_note: relevanceNote,
-      },
-      { signal }
-    );
+  createInjuryLink(injuryId, kind, data, signal) {
+    return this.post(`/injuries/${injuryId}/${kind}`, data, { signal });
   }
 
-  unlinkInjuryMedication(injuryId, medicationId, signal) {
-    return this.delete(`/injuries/${injuryId}/medications/${medicationId}`, {
+  updateInjuryLink(injuryId, kind, targetId, data, signal) {
+    return this.put(`/injuries/${injuryId}/${kind}/${targetId}`, data, {
       signal,
     });
   }
 
-  // Injury-Condition relationship methods
-  getInjuryConditions(injuryId, signal) {
-    return this.get(`/injuries/${injuryId}/conditions`, { signal });
+  deleteInjuryLink(injuryId, kind, targetId, signal) {
+    return this.delete(`/injuries/${injuryId}/${kind}/${targetId}`, { signal });
   }
 
-  linkInjuryCondition(injuryId, conditionId, relevanceNote = null, signal) {
-    return this.post(
-      `/injuries/${injuryId}/conditions`,
-      {
-        condition_id: conditionId,
-        relevance_note: relevanceNote,
-      },
-      { signal }
-    );
-  }
-
-  unlinkInjuryCondition(injuryId, conditionId, signal) {
-    return this.delete(`/injuries/${injuryId}/conditions/${conditionId}`, {
-      signal,
-    });
-  }
-
-  // Injury-Treatment relationship methods
-  getInjuryTreatments(injuryId, signal) {
-    return this.get(`/injuries/${injuryId}/treatments`, { signal });
-  }
-
-  linkInjuryTreatment(injuryId, treatmentId, relevanceNote = null, signal) {
-    return this.post(
-      `/injuries/${injuryId}/treatments`,
-      {
-        treatment_id: treatmentId,
-        relevance_note: relevanceNote,
-      },
-      { signal }
-    );
-  }
-
-  unlinkInjuryTreatment(injuryId, treatmentId, signal) {
-    return this.delete(`/injuries/${injuryId}/treatments/${treatmentId}`, {
-      signal,
-    });
-  }
-
-  // Injury-Procedure relationship methods
-  getInjuryProcedures(injuryId, signal) {
-    return this.get(`/injuries/${injuryId}/procedures`, { signal });
-  }
-
-  linkInjuryProcedure(injuryId, procedureId, relevanceNote = null, signal) {
-    return this.post(
-      `/injuries/${injuryId}/procedures`,
-      {
-        procedure_id: procedureId,
-        relevance_note: relevanceNote,
-      },
-      { signal }
-    );
-  }
-
-  unlinkInjuryProcedure(injuryId, procedureId, signal) {
-    return this.delete(`/injuries/${injuryId}/procedures/${procedureId}`, {
-      signal,
-    });
+  // The injuries or symptoms linked to a condition, medication, procedure or
+  // treatment. They are changed on the injury's or symptom's routes.
+  getRecordLinks(recordPath, recordId, ownerPath, signal) {
+    return this.get(`/${recordPath}/${recordId}/${ownerPath}`, { signal });
   }
 
   // Symptom methods - DEPRECATED

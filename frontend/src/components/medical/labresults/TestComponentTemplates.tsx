@@ -65,6 +65,7 @@ import {
   hasFilledValue,
   sanitizeComponentForApi,
   ComponentRowData,
+  MAX_TEXTUAL_VALUE_LENGTH,
 } from '../../../utils/labTestComponentUtils';
 import { TestTemplate, PANEL_TEMPLATES } from '../../../constants/panelTemplateMap';
 import ResultTypeSelector from './ResultTypeSelector';
@@ -789,7 +790,7 @@ function TestComponentTemplates({
                                 minRows={1}
                                 autosize
                                 maxRows={3}
-                                maxLength={5000}
+                                maxLength={MAX_TEXTUAL_VALUE_LENGTH}
                               />
                             </Box>
                           ) : (

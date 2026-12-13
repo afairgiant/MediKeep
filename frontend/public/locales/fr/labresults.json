@@ -55,6 +55,7 @@
     "noMatch": "Aucune correspondance standard",
     "noParsedComponents": "Aucun composant analysé",
     "noParsedDescription": "Rendez-vous dans l'onglet de saisie de texte et collez-y des résultats d'analyse pour commencer",
+    "noRangeDetected": "Non détecté",
     "ocrExtraction": "Extraction par OCR",
     "parseMode": "Mode d'analyse",
     "parseResults": "Analyser les résultats",

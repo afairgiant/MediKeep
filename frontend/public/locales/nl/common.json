@@ -973,7 +973,8 @@
   "recordRelationships": {
     "linkFailed": "Het record is aangemaakt, maar sommige koppelingen met consulten konden niet worden opgeslagen. U kunt ze toevoegen door het record te bewerken.",
     "labResultLinkFailed": "Het record is aangemaakt, maar sommige koppelingen met laboratoriumresultaten konden niet worden opgeslagen. U kunt ze toevoegen door het record te bewerken.",
-    "imagingStudyLinkFailed": "Het record is aangemaakt, maar sommige koppelingen met beeldvormende onderzoeken konden niet worden opgeslagen. U kunt ze toevoegen door het record te bewerken."
+    "imagingStudyLinkFailed": "Het record is aangemaakt, maar sommige koppelingen met beeldvormende onderzoeken konden niet worden opgeslagen. U kunt ze toevoegen door het record te bewerken.",
+    "recordLinkFailed": "Het record is aangemaakt, maar sommige koppelingen konden niet worden opgeslagen. U kunt ze toevoegen door het record te bewerken."
   },
   "search": {
     "activeFilterCount": "{{count}} actieve filters",

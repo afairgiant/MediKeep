@@ -55,6 +55,7 @@
     "noMatch": "No standard match",
     "noParsedComponents": "No parsed components",
     "noParsedDescription": "Go to the Text Input tab and paste some lab results to get started",
+    "noRangeDetected": "Not detected",
     "ocrExtraction": "OCR Extraction",
     "parseMode": "Parse Mode",
     "parseResults": "Parse Results",

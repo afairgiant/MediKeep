@@ -55,6 +55,7 @@
     "noMatch": "Ingen standardmatchning",
     "noParsedComponents": "Inga tolkade komponenter",
     "noParsedDescription": "Gå till fliken Textinmatning och klistra in några laboratorieresultat för att komma igång",
+    "noRangeDetected": "Hittades inte",
     "ocrExtraction": "OCR-extrahering",
     "parseMode": "Tolkningsläge",
     "parseResults": "Tolkningsresultat",

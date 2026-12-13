@@ -316,6 +316,10 @@
     "zip": "ZIP"
   },
   "linkPurposes": {
+    "relationshipType": "Relation",
+    "relatedTo": "Relaterad",
+    "sideEffect": "Biverkning",
+    "helpedByMedication": "Lindras av läkemedlet",
     "baseline": "Utgångsvärde",
     "followUpFor": "Uppföljning av resultat",
     "monitoring": "Övervakning",
@@ -333,6 +337,7 @@
     "addFiles": "Lägg till filer",
     "administration": "Administration",
     "basicInfo": "Grundinfo",
+    "careAndRecovery": "Vård och återhämtning",
     "clinicalDetails": "Kliniska detaljer",
     "details": "Detaljer",
     "documents": "Dokument",
