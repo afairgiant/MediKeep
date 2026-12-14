@@ -381,6 +381,7 @@ const InjuryViewModal = ({
           onEdit={() => {
             rememberEditTab('injuries', activeTab);
             onEdit(injury);
+            onClose();
           }}
           disableEdit={disableEdit}
           disableEditTooltip={disableEditTooltip}

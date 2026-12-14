@@ -199,8 +199,9 @@ afterEach(() => {
 });
 
 describe.each(cases)('View to Edit keeps the tab - $name', c => {
-  it('opens the Edit form on the tab that was open in View mode', async () => {
+  it('closes the View and opens the Edit form on the tab that was open', async () => {
     const onEdit = vi.fn();
+    viewBase.onClose.mockClear();
     const { unmount } = render(c.view(onEdit));
 
     await waitFor(() => expect(tabByValue(c.viewTab)).toBeTruthy());
@@ -209,6 +210,8 @@ describe.each(cases)('View to Edit keeps the tab - $name', c => {
     await clickEdit();
     // Some View modals hand over after a short timer
     await waitFor(() => expect(onEdit).toHaveBeenCalled());
+    // Left open under Edit, the View would show the record as it was before
+    expect(viewBase.onClose).toHaveBeenCalled();
     unmount();
 
     render(c.form());
