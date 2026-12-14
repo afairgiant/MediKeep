@@ -389,8 +389,7 @@ def test_the_tools_describe_each_value(world, writer):
     assert values["visit_sequence"]["type"] == ["integer", "null"]
     assert values["usage_frequency"]["maxLength"] == 100
     assert {"prescriber", "pharmacy"} <= set(values)
-    # Read-only links offer nothing to set
-    assert "relationship_type" not in values
+    assert "it cannot be cleared" in values["relationship_type"]["description"]
 
 
 def test_a_symptoms_medication_link_is_shown(world, writer, db_session):

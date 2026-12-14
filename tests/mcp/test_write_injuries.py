@@ -1,5 +1,5 @@
 """What is particular to injuries over MCP: the type picked by name from the shared
-list, and the links agents can read but not change.
+list, and its links.
 
 The checks every writable kind shares are in test_write_records.
 """
@@ -9,11 +9,27 @@ The checks every writable kind shares are in test_write_records.
 
 import pytest
 
-from app.models.models import InjuryCondition, InjuryType
-from tests.mcp.conftest import call_tool
+from app.models.models import (
+    Condition,
+    InjuryCondition,
+    InjuryMedication,
+    InjuryProcedure,
+    InjuryTreatment,
+    InjuryType,
+)
+from tests.mcp.conftest import make_patient
 from tests.mcp.factories import READ_EVERYTHING
 from tests.mcp.test_links import _create as _link_records
-from tests.mcp.test_links import _error, _id, _made, _record
+from tests.mcp.test_links import (
+    _error,
+    _id,
+    _made,
+    _record,
+    _remove,
+    _rows,
+    _update,
+    _updated,
+)
 from tests.mcp.test_write_records import (
     _change,
     _count,
@@ -119,6 +135,7 @@ def injury_linker(world):
             "medications": "write",
             "conditions": "write",
             "procedures": "write",
+            "treatments": "write",
         }
     )
     return world.token_with(None, name="Injury linker")
@@ -131,7 +148,12 @@ def _ends(world, writer, kind):
     }
 
 
-CLOSED = ["conditions", "medications", "procedures"]
+TABLES = {
+    "conditions": InjuryCondition,
+    "medications": InjuryMedication,
+    "procedures": InjuryProcedure,
+    "treatments": InjuryTreatment,
+}
 
 
 class TestInjuryLinks:
@@ -140,65 +162,63 @@ class TestInjuryLinks:
 
         assert len(links) == 1
 
-    @pytest.mark.parametrize("kind", CLOSED)
-    def test_the_others_cannot_be_added(self, world, injury_linker, kind):
-        error = _error(
-            _link_records(world, injury_linker, _ends(world, injury_linker, kind))
-        )
-
-        pair = " and ".join(sorted(["injuries", kind]))
-        assert error == (
-            f"links[1]: Links between {pair} can be read but not changed: the "
-            "MediKeep web app does not show them yet."
-        )
-
-    @pytest.mark.parametrize("tool", ["update_links", "remove_links"])
-    def test_a_stored_one_is_shown_but_not_changed(
-        self, world, injury_linker, db_session, tool
+    @pytest.mark.parametrize("kind", TABLES)
+    def test_the_others_are_added_changed_and_removed(
+        self, world, injury_linker, db_session, kind
     ):
-        injury, condition = (
-            world.records["injuries"],
-            world.records["conditions"],
-        )
-        db_session.add(
-            InjuryCondition(
-                injury_id=injury.id, condition_id=condition.id, relevance_note="Old"
-            )
-        )
-        db_session.commit()
-        shown = _record(world, injury_linker, "injuries", injury)["links"]
-        (link,) = [item for item in shown if item["category"] == "conditions"]
-        item = {
-            **_ends(world, injury_linker, "conditions"),
-            "updated_at": link["updated_at"],
-        }
-        if tool == "update_links":
-            item["changes"] = {"note": "New"}
+        item = {**_ends(world, injury_linker, kind), "note": "  Since the fall  "}
 
-        error = _error(
-            call_tool(world.client, injury_linker[1], tool, {"links": [item]})
-        )
+        (link,) = _made(world, injury_linker, item)
 
-        assert "can be read but not changed" in error
-        db_session.expire_all()
-        assert [row.relevance_note for row in db_session.query(InjuryCondition)] == [
-            "Old"
+        assert link["note"] == "Since the fall"
+        shown = _record(world, injury_linker, "injuries", world.records["injuries"])
+        assert [each["category"] for each in shown["links"]] == [kind]
+
+        changed = _updated(world, injury_linker, link, {"note": "Later"})
+        stale = _error(_update(world, injury_linker, link, {"note": "Too late"}))
+        assert "changed since you read it" in stale
+        assert [row.relevance_note for row in _rows(db_session, TABLES[kind])] == [
+            "Later"
         ]
 
-    def test_the_tools_do_not_offer_them(self, world, injury_linker):
-        listed = _tools(world.client, injury_linker[1])
+        removed = _remove(world, injury_linker, changed)
+        assert removed.get("isError") is not True, removed
+        assert _rows(db_session, TABLES[kind]) == []
 
-        description = listed["create_links"]["description"]
+    def test_a_record_of_another_patient_is_refused(self, world, db_session):
+        second = make_patient(db_session, world.user, "Second")
+        theirs = Condition(patient_id=second.id, diagnosis="Asthma", status="active")
+        db_session.add(theirs)
+        db_session.commit()
+        world.set_matrix(
+            {**READ_EVERYTHING, "injuries": "write", "conditions": "write"}
+        )
+        both = world.token_with(None, patients=[world.patient, second], name="Both")
+        item = {
+            "from": _id(both[0], "injuries", world.records["injuries"]),
+            "to": _id(both[0], "conditions", theirs),
+        }
 
-        assert "injuries with visits;" in description
+        error = _error(_link_records(world, both, item))
 
-    def test_write_on_injuries_and_medications_alone_offers_no_link_tools(self, world):
+        assert "belong to different patients" in error
+        assert _rows(db_session, InjuryCondition) == []
+
+    def test_its_links_have_no_type(self, world, injury_linker, db_session):
+        item = {
+            **_ends(world, injury_linker, "medications"),
+            "attributes": {"relationship_type": "side_effect"},
+        }
+
+        error = _error(_link_records(world, injury_linker, item))
+
+        assert "Unknown attribute" in error
+        assert _rows(db_session, InjuryMedication) == []
+
+    def test_write_on_injuries_and_medications_offers_the_link_tools(self, world):
         world.set_matrix(
             {**READ_EVERYTHING, "injuries": "write", "medications": "write"}
         )
-        secret = world.token_with(None, name="Closed pair")[1]
+        secret = world.token_with(None, name="One pair")[1]
 
-        listed = _tools(world.client, secret)
-
-        assert "create_injuries" in listed
-        assert "create_links" not in listed
+        assert "create_links" in _tools(world.client, secret)

@@ -1,5 +1,5 @@
 """What is particular to symptoms over MCP: episodes, the dates they keep on the
-symptom, short lists, and the links agents can read but not change.
+symptom, short lists, and its links.
 
 The checks every writable kind shares are in test_write_records, and the date rules
 themselves in tests/api/test_symptom_dates.
@@ -14,10 +14,25 @@ import pytest
 
 from app.mcp.ids import decode_id, encode_id
 from app.models.clinical import Symptom, SymptomOccurrence
+from app.models.models import (
+    Condition,
+    SymptomCondition,
+    SymptomMedication,
+    SymptomTreatment,
+)
 from tests.mcp.conftest import call_tool, make_patient, tool_data
 from tests.mcp.factories import READ_EVERYTHING
 from tests.mcp.test_links import _create as _link_records
-from tests.mcp.test_links import _error, _id, _made
+from tests.mcp.test_links import (
+    _error,
+    _id,
+    _made,
+    _record,
+    _remove,
+    _rows,
+    _update,
+    _updated,
+)
 from tests.mcp.test_write_records import (
     CHANGED_SINCE,
     _change,
@@ -311,6 +326,8 @@ def symptom_linker(world):
             "symptoms": "write",
             "visits": "write",
             "conditions": "write",
+            "medications": "write",
+            "treatments": "write",
         }
     )
     return world.token_with(None, name="Symptom linker")
@@ -323,22 +340,133 @@ def _ends(world, writer, kind):
     }
 
 
+TABLES = {
+    "conditions": SymptomCondition,
+    "medications": SymptomMedication,
+    "treatments": SymptomTreatment,
+}
+
+TYPES = "Relationship type must be one of: side_effect, helped_by, related_to"
+
+
 class TestSymptomLinks:
     def test_a_visit_can_be_linked(self, world, symptom_linker):
         links = _made(world, symptom_linker, _ends(world, symptom_linker, "visits"))
 
         assert len(links) == 1
 
-    @pytest.mark.parametrize("kind", ["conditions", "medications", "treatments"])
-    def test_the_others_can_only_be_read(self, world, symptom_linker, kind):
-        error = _error(
-            _link_records(world, symptom_linker, _ends(world, symptom_linker, kind))
+    @pytest.mark.parametrize("kind", TABLES)
+    def test_the_others_are_added_changed_and_removed(
+        self, world, symptom_linker, db_session, kind
+    ):
+        item = {**_ends(world, symptom_linker, kind), "note": "  Comes and goes  "}
+
+        (link,) = _made(world, symptom_linker, item)
+
+        assert link["note"] == "Comes and goes"
+        shown = _record(world, symptom_linker, "symptoms", world.records["symptoms"])
+        assert [each["category"] for each in shown["links"]] == [kind]
+
+        changed = _updated(world, symptom_linker, link, {"note": "Later"})
+        stale = _error(_update(world, symptom_linker, link, {"note": "Too late"}))
+        assert "changed since you read it" in stale
+        assert [row.relevance_note for row in _rows(db_session, TABLES[kind])] == [
+            "Later"
+        ]
+
+        removed = _remove(world, symptom_linker, changed)
+        assert removed.get("isError") is not True, removed
+        assert _rows(db_session, TABLES[kind]) == []
+
+    def test_a_record_of_another_patient_is_refused(self, world, db_session):
+        second = make_patient(db_session, world.user, "Second")
+        theirs = Condition(patient_id=second.id, diagnosis="Asthma", status="active")
+        db_session.add(theirs)
+        db_session.commit()
+        world.set_matrix(
+            {**READ_EVERYTHING, "symptoms": "write", "conditions": "write"}
         )
+        both = world.token_with(None, patients=[world.patient, second], name="Both")
+        item = {
+            "from": _id(both[0], "symptoms", world.records["symptoms"]),
+            "to": _id(both[0], "conditions", theirs),
+        }
 
-        pair = " and ".join(sorted(["symptoms", kind]))
-        assert error.startswith(f"links[1]: Links between {pair} can be read but not")
+        error = _error(_link_records(world, both, item))
 
-    def test_the_tools_do_not_offer_them(self, world, symptom_linker):
+        assert "belong to different patients" in error
+        assert _rows(db_session, SymptomCondition) == []
+
+    def test_the_tools_offer_the_medication_type(self, world, symptom_linker):
         listed = _tools(world.client, symptom_linker[1])
 
-        assert "symptoms with visits;" in listed["create_links"]["description"]
+        assert (
+            "symptoms with medications: relationship_type "
+            "(side_effect, helped_by, related_to)"
+        ) in listed["create_links"]["description"]
+
+
+class TestMedicationRelationshipType:
+    """A symptom's medication link always has a type."""
+
+    @pytest.fixture
+    def linked(self, world, symptom_linker):
+        item = {
+            **_ends(world, symptom_linker, "medications"),
+            "attributes": {"relationship_type": "side_effect"},
+        }
+        return _made(world, symptom_linker, item)[0]
+
+    def test_a_new_link_is_related_to_unless_told(self, world, symptom_linker):
+        (link,) = _made(
+            world, symptom_linker, _ends(world, symptom_linker, "medications")
+        )
+
+        assert link["attributes"] == {"relationship_type": "related_to"}
+
+    def test_it_is_changed_and_a_note_edit_keeps_it(
+        self, world, symptom_linker, linked
+    ):
+        noted = _updated(world, symptom_linker, linked, {"note": "Since May"})
+        assert noted["attributes"] == {"relationship_type": "side_effect"}
+
+        changed = _updated(
+            world,
+            symptom_linker,
+            noted,
+            {"attributes": {"relationship_type": "helped_by"}},
+        )
+        assert changed["attributes"] == {"relationship_type": "helped_by"}
+        assert changed["note"] == "Since May"
+
+    @pytest.mark.parametrize("value", [None, "", "  ", "caused_by"])
+    def test_it_cannot_be_cleared_or_invented(
+        self, world, symptom_linker, linked, db_session, value
+    ):
+        error = _error(
+            _update(
+                world,
+                symptom_linker,
+                linked,
+                {"attributes": {"relationship_type": value}},
+            )
+        )
+
+        assert "relationship_type" in error
+        assert [
+            row.relationship_type for row in _rows(db_session, SymptomMedication)
+        ] == ["side_effect"]
+
+    @pytest.mark.parametrize("value", [None, "caused_by"])
+    def test_a_new_link_refuses_a_bad_one(
+        self, world, symptom_linker, db_session, value
+    ):
+        item = {
+            **_ends(world, symptom_linker, "medications"),
+            "attributes": {"relationship_type": value},
+        }
+
+        error = _error(_link_records(world, symptom_linker, item))
+
+        assert "relationship_type" in error
+        assert _rows(db_session, SymptomMedication) == []

@@ -51,7 +51,11 @@ from app.models.associations import (
     TreatmentMedication,
 )
 from app.schemas.encounter import ENCOUNTER_LAB_RESULT_PURPOSES
-from app.schemas.symptom import VALID_RELATIONSHIP_TYPES
+from app.schemas.symptom import (
+    VALID_RELATIONSHIP_TYPES,
+    SymptomMedicationCreate,
+    SymptomMedicationUpdate,
+)
 from app.schemas.treatment import (
     MAX_VISIT_SEQUENCE,
     VALID_VISIT_LABELS,
@@ -83,9 +87,6 @@ class LinkTable:
     second_column: str
     # The values a link carries besides its note, named after their columns
     attributes: tuple[Field, ...] = ()
-    # Shown to agents but not changed by them: the web app cannot show or remove
-    # these links yet
-    read_only: bool = False
     # Shared records a link points to besides the two it joins, set and shown by id
     refs: tuple[Ref, ...] = ()
     # The web API's schemas for the link, whose rules agents meet too; needed for
@@ -205,7 +206,8 @@ _SYMPTOM_MEDICATION = (
     Field(
         "relationship_type",
         "choice",
-        "How the medication relates to the symptom.",
+        "How the medication relates to the symptom. A new link is related_to "
+        "when this is left out, and it cannot be cleared.",
         choices=tuple(VALID_RELATIONSHIP_TYPES),
     ),
 )
@@ -273,7 +275,6 @@ LINKS: tuple[LinkTable, ...] = (
         "symptom_id",
         "conditions",
         "condition_id",
-        read_only=True,
     ),
     LinkTable(
         SymptomTreatment,
@@ -281,7 +282,6 @@ LINKS: tuple[LinkTable, ...] = (
         "symptom_id",
         "treatments",
         "treatment_id",
-        read_only=True,
     ),
     LinkTable(
         InjuryMedication,
@@ -289,7 +289,6 @@ LINKS: tuple[LinkTable, ...] = (
         "injury_id",
         "medications",
         "medication_id",
-        read_only=True,
     ),
     LinkTable(
         InjuryCondition,
@@ -297,7 +296,6 @@ LINKS: tuple[LinkTable, ...] = (
         "injury_id",
         "conditions",
         "condition_id",
-        read_only=True,
     ),
     LinkTable(
         InjuryTreatment,
@@ -305,7 +303,6 @@ LINKS: tuple[LinkTable, ...] = (
         "injury_id",
         "treatments",
         "treatment_id",
-        read_only=True,
     ),
     LinkTable(
         InjuryProcedure,
@@ -313,7 +310,6 @@ LINKS: tuple[LinkTable, ...] = (
         "injury_id",
         "procedures",
         "procedure_id",
-        read_only=True,
     ),
     LinkTable(
         TreatmentMedication,
@@ -363,7 +359,8 @@ LINKS: tuple[LinkTable, ...] = (
         "medications",
         "medication_id",
         _SYMPTOM_MEDICATION,
-        read_only=True,
+        create_schema=SymptomMedicationCreate,
+        update_schema=SymptomMedicationUpdate,
     ),
     LinkTable(
         ImagingStudyProcedure,
@@ -433,7 +430,7 @@ def _check_values(table: LinkTable) -> None:
     schemas = (table.create_schema, table.update_schema)
     if None in schemas:
         plain = not table.refs and all(a.kind == "choice" for a in table.attributes)
-        if schemas != (None, None) or not (plain or table.read_only):
+        if schemas != (None, None) or not plain:
             raise RuntimeError(f"links {name}: its values need the web API's schemas")
         return
     sent = [a.name for a in table.attributes] + [ref.column for ref in table.refs]
@@ -459,13 +456,12 @@ def tables_of(kind: str) -> list[LinkTable]:
 
 def partners(kind: str) -> list[str]:
     """The kinds agents can link a kind to."""
-    return [table.other_kind(kind) for table in tables_of(kind) if not table.read_only]
+    return [table.other_kind(kind) for table in tables_of(kind)]
 
 
 def can_link(principal: McpPrincipal, table: LinkTable) -> bool:
-    """Whether the token may change links of this table: write on both kinds, for
-    a table agents can change at all."""
-    return not table.read_only and all(
+    """Whether the token may change links of this table: write on both kinds."""
+    return all(
         level_of(principal.scopes, REGISTRY[kind].scope) >= AccessLevel.WRITE
         for kind in table.kinds
     )

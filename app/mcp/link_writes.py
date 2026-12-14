@@ -307,7 +307,6 @@ def _end(principal: McpPrincipal, position: int, side: str, raw: Any) -> _End:
     record_id = decode_id(principal.token_id, kind, opaque)
     if record_id is None:
         raise NotFound(subject, kind, "invalid_id")
-    # A kind whose links are all read-only goes on, to be told that about the pair
     if not tables_of(kind):
         # Depends only on the kind the agent chose, so it says nothing about the record
         raise ToolError(f"links[{position}]: {spec.label} records cannot be linked.")
@@ -376,12 +375,6 @@ def _checked(principal: McpPrincipal, links: list[_Link]) -> None:
                     f"{REGISTRY[first.kind].label} records cannot be linked to "
                     f"{REGISTRY[second.kind].label.lower()} records.{offered}"
                     f"{_field_instead(first.kind, second.kind)}"
-                )
-            if link.table.read_only:
-                raise ToolError(
-                    f"Links between {' and '.join(sorted(link.table.kinds))} can "
-                    "be read but not changed: the MediKeep web app does not show "
-                    "them yet."
                 )
             if not can_link(principal, link.table):
                 needed = ", ".join(
@@ -714,13 +707,9 @@ def _pairs_text() -> str:
     return "; ".join(parts)
 
 
-def _writable_tables() -> list[LinkTable]:
-    return [table for table in LINKS if not table.read_only]
-
-
 def _attributes_text() -> str:
     parts = []
-    for table in _writable_tables():
+    for table in LINKS:
         names = [
             f"{a.name} ({', '.join(a.choices)})" if a.choices else a.name
             for a in table.attributes
@@ -735,7 +724,7 @@ def _attribute_schema(name: str) -> dict[str, Any]:
     """What an attribute means, which links take it, and what it may hold."""
     found = [
         (table, attribute)
-        for table in _writable_tables()
+        for table in LINKS
         for attribute in table.attributes
         if attribute.name == name
     ]
@@ -792,12 +781,12 @@ _NOTE_SCHEMA = {
 
 
 def _attributes_schema(minimum: int) -> dict[str, Any]:
-    names = sorted({a.name for table in _writable_tables() for a in table.attributes})
+    names = sorted({a.name for table in LINKS for a in table.attributes})
     properties = {name: _attribute_schema(name) for name in names}
     properties.update(
         {
             ref.key: _reference_schema(table, ref)
-            for table in _writable_tables()
+            for table in LINKS
             for ref in table.refs
         }
     )

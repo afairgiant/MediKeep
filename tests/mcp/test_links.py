@@ -586,8 +586,8 @@ class TestCreate:
 
         assert error == (
             "links[1]: Medication records cannot be linked to procedure records. "
-            "A medication can be linked to: conditions, lab_results, visits, "
-            "treatments."
+            "A medication can be linked to: conditions, lab_results, injuries, "
+            "symptoms, visits, treatments."
         )
 
     def test_a_kind_with_no_partners_offers_none(self, world, linker, monkeypatch):
