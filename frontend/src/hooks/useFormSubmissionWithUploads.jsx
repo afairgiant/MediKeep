@@ -149,7 +149,7 @@ export const useFormSubmissionWithUploads = ({
                 : SUCCESS_MESSAGES.FORM_SAVED,
             color: 'green',
             icon: <IconCheck size={16} />,
-            autoClose: 5000,
+            autoClose: 3000,
           });
         } else if (prev.submitSuccess && failedCount > 0) {
           notifications.show({
