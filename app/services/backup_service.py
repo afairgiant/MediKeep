@@ -82,10 +82,8 @@ USABLE_BACKUP_STATUSES = frozenset({"created", "verified", "uploaded"})
 
 
 def retention_cutoff(retention_days: int) -> datetime:
-    """Naive UTC cutoff, comparable with BackupRecord.created_at (stored as naive UTC)."""
-    return datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(
-        days=retention_days
-    )
+    """UTC cutoff, aware so it compares with BackupRecord.created_at."""
+    return datetime.now(timezone.utc) - timedelta(days=retention_days)
 
 
 def partition_for_retention(
@@ -657,7 +655,7 @@ class BackupService:
                                         # Check if file is old enough to be considered orphaned
                                         file_mtime = datetime.fromtimestamp(
                                             file_path.stat().st_mtime, timezone.utc
-                                        ).replace(tzinfo=None)
+                                        )
                                         if file_mtime < cutoff_date:
                                             file_path.unlink()
                                             orphaned_deleted += 1
@@ -864,7 +862,7 @@ class BackupService:
                 # Create manifest file
                 manifest = {
                     "backup_type": "full",
-                    "created_at": datetime.now().isoformat(),
+                    "created_at": datetime.now(timezone.utc).isoformat(),
                     "description": description
                     or f"Full system backup created on {datetime.now()}",
                     "components": {

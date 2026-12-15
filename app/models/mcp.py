@@ -4,7 +4,6 @@ from sqlalchemy import (
     JSON,
     Boolean,
     Column,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -13,6 +12,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class McpUserAccess(Base):
@@ -32,18 +32,18 @@ class McpUserAccess(Base):
     allowed_changed_by = Column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    allowed_changed_at = Column(DateTime, nullable=True)
+    allowed_changed_at = Column(UtcDateTime, nullable=True)
     # The user's own switch
     enabled = Column(Boolean, default=False, nullable=False)
     # Access matrix {category: level}; a missing category is "none"
     scopes = Column(JSON, nullable=False, default=dict)
     # Why access was last taken away without the user doing it, shown to the user
     notice = Column(String(32), nullable=True)
-    notice_at = Column(DateTime, nullable=True)
+    notice_at = Column(UtcDateTime, nullable=True)
 
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
 
@@ -62,17 +62,17 @@ class McpToken(Base):
     token_prefix = Column(String(12), nullable=False)
     # Snapshot taken at creation {category: level}; never widened afterwards
     scopes = Column(JSON, nullable=False, default=dict)
-    expires_at = Column(DateTime, nullable=False)
-    revoked_at = Column(DateTime, nullable=True)
+    expires_at = Column(UtcDateTime, nullable=False)
+    revoked_at = Column(UtcDateTime, nullable=True)
     revoked_reason = Column(String(32), nullable=True)
-    last_used_at = Column(DateTime, nullable=True)
+    last_used_at = Column(UtcDateTime, nullable=True)
     last_used_ip = Column(String(45), nullable=True)
     # Reported by the client itself, so shown but never trusted
     last_client_name = Column(String(100), nullable=True)
 
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     patients = relationship(

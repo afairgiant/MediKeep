@@ -5,6 +5,7 @@ This module provides reusable functions and decorators to eliminate duplicate
 activity logging code across all API endpoints.
 """
 
+from datetime import datetime
 from functools import wraps
 from typing import Any, Dict, Optional
 
@@ -14,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.logging.config import get_logger
 from app.core.logging.constants import sanitize_log_input
 from app.core.utils.client_ip import request_audit_fields
+from app.core.utils.datetime_utils import facility_date
 from app.crud.activity_log import activity_log
 from app.models.activity_log import ActionType, EntityType
 
@@ -177,8 +179,8 @@ def get_entity_description(entity_obj: Any, entity_type: str, action: str) -> st
     # Special case for vitals - create a more descriptive name
     if entity_type == "vitals":
         recorded_date = getattr(entity_obj, "recorded_date", None)
-        if recorded_date and hasattr(recorded_date, "strftime"):
-            date_str = recorded_date.strftime("%Y-%m-%d")
+        if isinstance(recorded_date, datetime):
+            date_str = facility_date(recorded_date).isoformat()
         else:
             date_str = (
                 _sanitize_entity_value("recorded_date", recorded_date)

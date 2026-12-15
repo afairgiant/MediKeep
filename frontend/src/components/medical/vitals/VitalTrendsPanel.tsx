@@ -35,6 +35,11 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useTranslation } from 'react-i18next';
 import logger from '../../../services/logger';
+import { timezoneService } from '../../../services/timezoneService';
+import {
+  formatDateInputChange,
+  parseDateInput,
+} from '../../../utils/dateUtils';
 import VitalTrendChart from './VitalTrendChart';
 import VitalTrendTable from './VitalTrendTable';
 import {
@@ -111,8 +116,8 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
   const getDateRangeFromSelection = (
     range: string
   ): { startDate?: string; endDate?: string } => {
-    const today = new Date();
-    const formatDate = (date: Date) => date.toISOString().split('T')[0];
+    const today = parseDateInput(timezoneService.getTodayKey()) as Date;
+    const formatDate = (date: Date) => formatDateInputChange(date);
 
     if (range === 'all') {
       return {};
@@ -529,7 +534,7 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
     try {
       const headers = ['Date', 'Value', 'Unit'];
       const rows = trendData.data_points.map(point => {
-        const date = point.recorded_date.split('T')[0];
+        const date = timezoneService.getDateKey(point.recorded_date);
         const valueStr =
           point.secondary_value !== null && point.secondary_value !== undefined
             ? `${point.value}/${point.secondary_value}`
@@ -563,7 +568,7 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
       link.setAttribute('href', url);
       link.setAttribute(
         'download',
-        `vitals_trend_${trendData.vital_type}_${new Date().toISOString().split('T')[0]}.csv`
+        `vitals_trend_${trendData.vital_type}_${timezoneService.getTodayKey()}.csv`
       );
       link.style.visibility = 'hidden';
 

@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user_id, get_db
 from app.core.http.integration_errors import REMOTE_SERVICE_NAMES
 from app.core.logging.config import get_logger
+from app.core.utils.datetime_utils import get_utc_now
 from app.core.logging.constants import LogFields
 from app.core.logging.helpers import log_endpoint_access, log_endpoint_error
 from app.crud.user_preferences import user_preferences as user_preferences_crud
@@ -582,7 +583,7 @@ async def get_export_summary(
         return {
             "status": "success",
             "data": summary,
-            "generated_at": datetime.now().isoformat(),
+            "generated_at": get_utc_now().isoformat(),
         }
 
     except ValueError as e:

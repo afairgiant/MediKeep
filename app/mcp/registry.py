@@ -12,7 +12,7 @@ belong to "directory", and "documents" has its own rules (see app.mcp.records).
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
-from sqlalchemy import Boolean, Date, DateTime, Float, Integer, Numeric, String, Text
+from sqlalchemy import Boolean, Date, Float, Integer, Numeric, String, Text
 from sqlalchemy.orm import selectinload
 
 from app.mcp.ids import PREFIXES
@@ -37,6 +37,7 @@ from app.models.labs import LabResult, LabTestComponent
 from app.models.patient import EmergencyContact, Insurance
 from app.models.practice import Pharmacy, Practice, Practitioner
 from app.models.procedures import MedicalEquipment, Procedure, Treatment
+from app.models.types import UtcDateTime
 
 
 @dataclass(frozen=True)
@@ -704,7 +705,7 @@ def column_kind(model: type, name: str) -> Optional[str]:
     column_type = model.__table__.columns[name].type
     if isinstance(column_type, Boolean):
         return "bool"
-    if isinstance(column_type, DateTime):
+    if isinstance(column_type, UtcDateTime):
         return "datetime"
     if isinstance(column_type, Date):
         return "date"

@@ -32,6 +32,8 @@ import {
 } from './types';
 import { convertToChartData } from '../../../utils/vitalDataAggregation';
 import { generateYAxisConfig } from '../../../utils/chartAxisUtils';
+import { timezoneService } from '../../../services/timezoneService';
+import { parseDateInput } from '../../../utils/dateUtils';
 
 // Static dot renderers (no component state dependencies, stable references for Recharts)
 const getGlucoseDotColor = (context: string | null | undefined): string =>
@@ -117,7 +119,7 @@ const VitalTrendChart: React.FC<VitalTrendChartProps> = ({
     // Use raw data points
     return trendData.data_points
       .map((point: VitalDataPoint) => {
-        const dateStr = point.recorded_date.split('T')[0];
+        const dateStr = timezoneService.getDateKey(point.recorded_date);
 
         return {
           date: dateStr,
@@ -354,11 +356,13 @@ const VitalTrendChart: React.FC<VitalTrendChartProps> = ({
             tickFormatter={(ts: number) =>
               isAggregated && periodLabelMap.has(ts)
                 ? periodLabelMap.get(ts)!
-                : new Date(ts).toLocaleDateString(undefined, {
+                : parseDateInput(
+                    timezoneService.getDateKey(new Date(ts))
+                  )?.toLocaleDateString(undefined, {
                     month: 'short',
                     day: 'numeric',
                     year: '2-digit',
-                  })
+                  }) ?? ''
             }
           />
 

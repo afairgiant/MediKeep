@@ -55,6 +55,8 @@ import { useDateFormat } from '../hooks/useDateFormat';
 import { usePersistedViewMode } from '../hooks/usePersistedViewMode';
 import { useSearchHistory } from '../hooks/useSearchHistory';
 import logger from '../services/logger';
+import { timezoneService } from '../services/timezoneService';
+import { formatDateInputChange } from '../utils/dateUtils';
 
 const DEFAULT_PAGE_SIZE = 10;
 const PAGE_SIZE_OPTIONS = ['10', '20', '50'];
@@ -510,11 +512,14 @@ const SearchResults = () => {
     // Apply client-side date range filter (tag search results lack server-side date filtering)
     let dateFiltered = merged;
     if (dateRange[0] !== null || dateRange[1] !== null) {
+      // Compared as calendar dates, so both end days are included
+      const from = formatDateInputChange(dateRange[0]);
+      const to = formatDateInputChange(dateRange[1]);
       dateFiltered = merged.filter(r => {
-        if (!r.date) return false;
-        const itemDate = new Date(r.date);
-        if (dateRange[0] && itemDate < dateRange[0]) return false;
-        if (dateRange[1] && itemDate > dateRange[1]) return false;
+        const day = timezoneService.getDateKey(r.date);
+        if (!day) return false;
+        if (from && day < from) return false;
+        if (to && day > to) return false;
         return true;
       });
     }

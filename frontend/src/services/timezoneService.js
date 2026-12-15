@@ -127,6 +127,23 @@ class TimezoneService {
       : getTodayString();
     return today ?? '';
   }
+
+  /**
+   * The date of a stored date-time as YYYY-MM-DD in the server timezone, or the
+   * browser's until that loads. A date-only string is returned unchanged.
+   * @param {string|Date|null|undefined} value
+   * @returns {string}
+   */
+  getDateKey(value) {
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return value;
+    }
+    const date = new Date(value);
+    if (!value || Number.isNaN(date.getTime())) return '';
+    return formatDateForAPI(
+      this.initialized ? shiftDateToTimezone(date, this.timezone) : date
+    );
+  }
 }
 
 export const timezoneService = new TimezoneService();

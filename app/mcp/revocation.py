@@ -31,8 +31,8 @@ class RevokeReason:
 
 
 def utcnow() -> datetime:
-    """Now in UTC, naive like the values the timestamp columns return."""
-    return get_utc_now().replace(tzinfo=None)
+    """Now in UTC, aware like the values the timestamp columns return."""
+    return get_utc_now()
 
 
 def revoke_all_for_users(

@@ -633,8 +633,8 @@ const VitalsList = ({
       if (!vital.import_source) {
         manualRecords.push({ type: 'individual', record: vital });
       } else {
-        const d = new Date(vital.recorded_date);
-        const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        // The server's day, which "delete this day" removes by
+        const dateKey = timezoneService.getDateKey(vital.recorded_date);
         const groupKey = `${dateKey}|${vital.import_source}`;
         if (!importGroups[groupKey]) {
           importGroups[groupKey] = [];
@@ -1085,8 +1085,7 @@ const VitalsList = ({
 
   // Handle deleting all imported readings for a day
   const handleDeleteDay = async item => {
-    const d = new Date(item.date);
-    const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const dateStr = timezoneService.getDateKey(item.date);
     if (
       !window.confirm(
         t(

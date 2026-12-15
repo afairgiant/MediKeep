@@ -34,6 +34,7 @@ import {
   statusSeverityRank,
 } from '../../../constants/labCategories';
 import { useDateFormat } from '../../../hooks/useDateFormat';
+import { timezoneService } from '../../../services/timezoneService';
 
 interface TestComponentTrendTableProps {
   trendData: TrendResponse;
@@ -66,7 +67,8 @@ const TestComponentTrendTable: React.FC<TestComponentTrendTableProps> = ({
 
 
   const formatDate = (point: TrendDataPoint): string => {
-    const dateStr = point.recorded_date || point.created_at?.split('T')[0] || '';
+    const dateStr =
+      point.recorded_date || timezoneService.getDateKey(point.created_at);
     return formatPreferredDate(dateStr);
   };
 

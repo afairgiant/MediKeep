@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.logging.config import get_logger
+from app.core.utils.datetime_utils import get_utc_now
 from app.core.logging.constants import LogFields
 from app.core.utils.stored_files import resolve_storage_path
 from app.models.models import EntityFile, User
@@ -186,7 +187,7 @@ def _write_metadata(trash_path: Path, source: Path, reason: Optional[str], **ext
     """Write the recovery metadata of a trashed entry and return it."""
     metadata = {
         "original_path": str(source),
-        "deleted_at": datetime.now().isoformat(),
+        "deleted_at": get_utc_now().isoformat(),
         "reason": reason or "User deletion",
         "trash_path": str(trash_path),
         **extra,

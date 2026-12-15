@@ -263,6 +263,33 @@ docker compose pull
 docker compose up -d
 ```
 
+### Upgrading from 0.76.1 or earlier: times are now stored in UTC
+
+If your PostgreSQL server's time zone is not UTC, earlier versions stored many date-times as
+local time. The upgrade converts them to UTC when MediKeep starts. The database bundled with
+the Docker setup uses UTC unless you changed it.
+
+Before you upgrade:
+
+- **Make a backup.**
+- **Do not change the database server's time zone first.** The conversion reads it to know what
+  the stored values mean. To check it: `docker compose exec postgres psql -U medapp medical_records -c "SHOW timezone"`.
+- **Set `TZ` to where your Dexcom device's clock is.** CSV files carry no time zone, so readings
+  already imported are converted from `TZ`. With `TZ` unset they are left as they are.
+
+Afterwards:
+
+- If you restore a backup made before the upgrade, restart MediKeep so it is converted, and
+  restore it onto a database server with the same time zone as the one that made it.
+
+What the conversion cannot recover:
+
+- Times entered during the repeated hour when daylight saving time ends can be off by one hour.
+- It assumes the server's time zone has not changed since the values were stored.
+- A Dexcom reading that was edited after import is converted like the other imported readings.
+- SQLite installations are not converted. Dexcom readings imported there earlier keep their
+  device time, so importing the same file again can add them a second time.
+
 ---
 
 ## Troubleshooting

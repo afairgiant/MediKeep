@@ -2,7 +2,6 @@ from sqlalchemy import (
     JSON,
     Boolean,
     Column,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -14,6 +13,7 @@ from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class User(Base):
@@ -37,9 +37,9 @@ class User(Base):
     )  # SSO provider user ID
     sso_provider = Column(String(50), nullable=True)  # 'google', 'github', 'oidc', etc.
     sso_metadata = Column(JSON, nullable=True)  # Additional SSO data
-    last_sso_login = Column(DateTime, nullable=True)  # Last SSO login timestamp
+    last_sso_login = Column(UtcDateTime, nullable=True)  # Last SSO login timestamp
     account_linked_at = Column(
-        DateTime, nullable=True
+        UtcDateTime, nullable=True
     )  # When account was linked to SSO
     sso_linking_preference = Column(
         String(20), nullable=True
@@ -50,15 +50,15 @@ class User(Base):
 
     # Account status
     is_active = Column(Boolean, default=True, nullable=False)
-    last_login_at = Column(DateTime, nullable=True)
+    last_login_at = Column(UtcDateTime, nullable=True)
 
     # Carried in each JWT as "sv"; raising it ends every session issued before
     session_version = Column(Integer, default=0, server_default="0", nullable=False)
 
     # Timestamps
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # V1: Current patient context - which patient they're managing
@@ -181,9 +181,9 @@ class UserPreferences(Base):
     papra_verified_url = Column(String(500), nullable=True)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Relationships
@@ -199,7 +199,7 @@ class UserTag(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     tag = Column(String(100), nullable=False)
     color = Column(String(7), nullable=True)  # Hex color e.g. #228be6, NULL = default
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
 
     # Relationships
     user = orm_relationship("User")
@@ -231,7 +231,7 @@ class SystemSetting(Base):
     value = Column(Text, nullable=True)
 
     # Timestamps
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )

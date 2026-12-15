@@ -6,6 +6,8 @@
  */
 
 import { VitalDataPoint } from '../components/medical/vitals/types';
+import { timezoneService } from '../services/timezoneService';
+import { formatDateInputChange, parseDateInput } from './dateUtils';
 
 export type AggregationPeriod = 'daily' | 'weekly' | 'biweekly' | 'monthly';
 
@@ -52,14 +54,12 @@ export function getAggregationPeriod(
   const newest = Math.max(...dates.map(d => d.getTime()));
   const spanDays = Math.max(1, (newest - oldest) / (1000 * 60 * 60 * 24));
 
-  // Density check: count readings per calendar day (local timezone).
+  // Density check: count readings per calendar day (facility timezone).
   // If ANY day has >10 readings (e.g., CGM data), aggregate to daily.
   // This works regardless of total time span or how many days have CGM data.
-  // Uses local date parts to avoid UTC midnight date-shift issues.
   const countsByDay = new Map<string, number>();
   for (const p of dataPoints) {
-    const d = new Date(p.recorded_date);
-    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const day = timezoneService.getDateKey(p.recorded_date);
     countsByDay.set(day, (countsByDay.get(day) || 0) + 1);
   }
   const maxPerDay = Math.max(...countsByDay.values());
@@ -141,7 +141,7 @@ function getPeriodLabel(date: Date, period: AggregationPeriod): string {
 
   switch (period) {
     case 'daily':
-      return date.toISOString().split('T')[0];
+      return formatDateInputChange(date);
 
     case 'weekly':
       return `Week of ${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
@@ -160,7 +160,7 @@ function getPeriodLabel(date: Date, period: AggregationPeriod): string {
       return `${months[date.getMonth()]} ${date.getFullYear()}`;
 
     default:
-      return date.toISOString().split('T')[0];
+      return formatDateInputChange(date);
   }
 }
 
@@ -180,7 +180,10 @@ export function aggregateDataPoints(
   const groups = new Map<string, VitalDataPoint[]>();
 
   for (const point of dataPoints) {
-    const date = new Date(point.recorded_date);
+    // Local midnight of the reading's facility date, for calendar arithmetic
+    const date = parseDateInput(
+      timezoneService.getDateKey(point.recorded_date)
+    ) as Date;
     const periodStart = getPeriodStart(date, period);
     const key = periodStart.toISOString();
 
@@ -276,8 +279,8 @@ export function convertToChartData(aggregatedPoints: AggregatedDataPoint[]): {
 }[] {
   // Data is already sorted oldest-first from aggregateDataPoints
   return aggregatedPoints.map(point => ({
-    date: point.date.split('T')[0],
-    // point.date is always a full ISO datetime from Date.toISOString() — never date-only, no UTC-midnight date-shift risk
+    // point.date is the instant of a local midnight: take its local date
+    date: formatDateInputChange(new Date(point.date)),
     timestamp: new Date(point.date).getTime(),
     value: point.average,
     min: point.min,

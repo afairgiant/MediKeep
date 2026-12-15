@@ -37,6 +37,7 @@ from app.core.logging.config import get_logger
 from app.core.utils.datetime_utils import (
     ensure_date,
     get_facility_today,
+    get_utc_now,
     is_future_date,
 )
 from app.services.blood_donation_units import (
@@ -611,12 +612,12 @@ class CustomReportPDFGenerator:
             )
 
         # Add generation info at bottom of first page
-        gen_date = report_data.get("generation_date", datetime.now().isoformat())
+        gen_date = report_data.get("generation_date", get_utc_now().isoformat())
         if isinstance(gen_date, str):
             try:
                 gen_date = datetime.fromisoformat(gen_date)
             except ValueError:
-                gen_date = datetime.now()
+                gen_date = get_utc_now()
 
         gen_date_str = self.translator.format_date(gen_date, include_time=True)
         info_text = f"{self.translator.text('generated_on')}: {gen_date_str} | {self.translator.text('confidential_notice')}"
@@ -718,7 +719,7 @@ class CustomReportPDFGenerator:
                     birth_date = datetime.fromisoformat(patient_data["date_of_birth"])
                 else:
                     birth_date = patient_data["date_of_birth"]
-                age = datetime.now().year - birth_date.year
+                age = get_facility_today().year - birth_date.year
                 patient_info.append(["Age:", f"{age}"])
             except (ValueError, TypeError, AttributeError):
                 pass  # Skip age if date of birth is invalid
@@ -937,7 +938,7 @@ class CustomReportPDFGenerator:
 
         col3_data = [
             f"<b>{t.text('last_visit')}:</b> {last_visit_date}",
-            f"<b>{t.text('report_date')}:</b> {t.format_date(datetime.now())}",
+            f"<b>{t.text('report_date')}:</b> {t.format_date(get_utc_now())}",
         ]
 
         # Create three separate paragraphs for each column to avoid HTML rendering issues

@@ -5,7 +5,7 @@ Provides endpoints for the admin dashboard overview with statistics,
 recent activity, and system health information.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -380,7 +380,7 @@ def get_system_health(
                             latest_backup_time = backup_time
 
             if latest_backup_time:
-                last_backup = datetime.fromtimestamp(latest_backup_time)
+                last_backup = datetime.fromtimestamp(latest_backup_time, timezone.utc)
 
         except Exception as e:
             logger.error(f"Error checking backup files: {str(e)}")
