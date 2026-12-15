@@ -14,6 +14,13 @@ class TimezoneService {
     this.dateLocale = 'en-US';
     this.dateFormatCode = 'mdy';
     this.initialized = false;
+    this._listeners = new Set();
+  }
+
+  // For useTimezoneReady: called once the server timezone has loaded
+  subscribe(listener) {
+    this._listeners.add(listener);
+    return () => this._listeners.delete(listener);
   }
 
   setDateLocale(locale, formatCode) {
@@ -38,6 +45,7 @@ class TimezoneService {
       const response = await apiClient.get('/utils/timezone-info');
       this.timezone = response.data.facility_timezone || 'UTC';
       this.initialized = true;
+      this._listeners.forEach(listener => listener());
       logger.debug(
         'timezone_service_initialized',
         'Timezone service initialized',
@@ -126,6 +134,23 @@ class TimezoneService {
       ? formatDateForAPI(shiftDateToTimezone(new Date(), this.timezone))
       : getTodayString();
     return today ?? '';
+  }
+
+  /**
+   * The date of a stored date-time as YYYY-MM-DD in the server timezone, or the
+   * browser's until that loads. A date-only string is returned unchanged.
+   * @param {string|Date|null|undefined} value
+   * @returns {string}
+   */
+  getDateKey(value) {
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return value;
+    }
+    const date = new Date(value);
+    if (!value || Number.isNaN(date.getTime())) return '';
+    return formatDateForAPI(
+      this.initialized ? shiftDateToTimezone(date, this.timezone) : date
+    );
   }
 }
 

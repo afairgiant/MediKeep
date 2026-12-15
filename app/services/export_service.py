@@ -8,7 +8,7 @@ in various formats including JSON, CSV, and PDF.
 import csv
 import io
 import json
-from datetime import date, datetime
+from datetime import date
 from typing import Any, Dict, List, Optional, Union
 
 from reportlab.lib import colors
@@ -19,7 +19,11 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.logging.config import get_logger
-from app.core.utils.datetime_utils import get_facility_today, is_future_date
+from app.core.utils.datetime_utils import (
+    get_facility_today,
+    get_utc_now,
+    is_future_date,
+)
 from app.models.models import (
     Allergy,
     BloodDonation,
@@ -231,7 +235,7 @@ class ExportService:
 
             export_data = {
                 "export_metadata": {
-                    "generated_at": datetime.now().isoformat(),
+                    "generated_at": get_utc_now().isoformat(),
                     "format": format,
                     "scope": scope,
                     "include_files": attachments is not None,

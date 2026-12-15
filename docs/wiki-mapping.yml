@@ -110,6 +110,7 @@ link_mappings:
   "Admin-Guide": "Admin-Guide"
   "FAQ": "FAQ"
   "Installation-Guide": "Installation-Guide"
+  "Installation-Guide.md": "Installation-Guide"
   "Paperless-Integration": "Paperless-Integration"
   "Lab-Result-Parsing": "Lab-Result-Parsing"
   "MCP-Integration": "MCP-Integration"

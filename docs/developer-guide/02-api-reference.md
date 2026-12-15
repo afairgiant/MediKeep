@@ -8017,7 +8017,7 @@ already revoked
 ### B. Data Types
 
 **Date Format**: ISO 8601 (`YYYY-MM-DD`)
-**DateTime Format**: ISO 8601 with timezone (`YYYY-MM-DDTHH:MM:SSZ`)
+**DateTime Format**: ISO 8601 with timezone (`YYYY-MM-DDTHH:MM:SSZ`). Responses always carry a zone and give the time in UTC
 **Phone Format**: E.164 (`+1234567890`)
 **Email Format**: RFC 5322
 

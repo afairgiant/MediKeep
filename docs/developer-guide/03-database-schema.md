@@ -2608,7 +2608,17 @@ username `user_id` is null and the typed name is not stored.
 
 ### Timezone Handling
 
-- All DateTime fields use timezone-aware timestamps
+- Date-time columns use `UtcDateTime` (`app/models/types.py`), never plain `DateTime`. They are
+  `TIMESTAMP WITHOUT TIME ZONE` holding UTC, and are read back as aware UTC values, so API
+  responses carry a zone. An aware value is converted to UTC when written; a naive one is taken
+  to be UTC.
+- PostgreSQL sessions are set to `TimeZone=UTC`, so `now()` defaults and type casts agree with
+  the values the application writes.
+- A calendar date for a stored instant is taken in the facility time zone (`TZ`):
+  `facility_date()` and `facility_day_start_utc()` on the server, `timezoneService.getDateKey()`
+  and `getTodayKey()` in the web app. Date-only columns have no time zone.
+- Times read from device files (Dexcom CSV) have no zone and are read in the facility time zone.
+- Rules for writing code that handles times: [Dates and Times](05-contributing.md#dates-and-times)
 - Helper function: `get_utc_now()` returns current UTC time
 - Replaces deprecated `datetime.utcnow()`
 

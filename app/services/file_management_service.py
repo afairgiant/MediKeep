@@ -7,7 +7,7 @@ import os
 import shutil
 import threading
 from contextlib import suppress
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.logging.config import get_logger
+from app.core.utils.datetime_utils import get_utc_now, to_utc
 from app.core.logging.constants import LogFields
 from app.core.utils.stored_files import resolve_storage_path
 from app.models.models import EntityFile, User
@@ -186,7 +187,7 @@ def _write_metadata(trash_path: Path, source: Path, reason: Optional[str], **ext
     """Write the recovery metadata of a trashed entry and return it."""
     metadata = {
         "original_path": str(source),
-        "deleted_at": datetime.now().isoformat(),
+        "deleted_at": get_utc_now().isoformat(),
         "reason": reason or "User deletion",
         "trash_path": str(trash_path),
         **extra,
@@ -221,6 +222,14 @@ def _is_day_folder_name(name: str) -> bool:
 
 def _tree_size(directory: Path) -> int:
     return sum(p.stat().st_size for p in directory.rglob("*") if p.is_file())
+
+
+def _deleted_at_instant(entry: dict) -> datetime:
+    """When an entry was deleted. Older metadata files hold local time with no offset."""
+    try:
+        return to_utc(datetime.fromisoformat(entry["deleted_at"]))
+    except (TypeError, ValueError):
+        return datetime.min.replace(tzinfo=timezone.utc)
 
 
 def _trash_entry(
@@ -605,7 +614,7 @@ class FileManagementService:
                         )
                     )
 
-            return sorted(trash_contents, key=lambda x: x["deleted_at"], reverse=True)
+            return sorted(trash_contents, key=_deleted_at_instant, reverse=True)
 
         except Exception as e:
             error_msg = f"Failed to list trash contents: {str(e)}"

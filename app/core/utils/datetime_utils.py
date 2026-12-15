@@ -7,7 +7,7 @@ across the Medical Records Management System.
 
 import os
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Optional, Union
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -42,6 +42,39 @@ def get_facility_today() -> date:
     return datetime.now(get_facility_timezone()).date()
 
 
+_UTC_MIN = datetime.min.replace(tzinfo=timezone.utc)
+_UTC_MAX = datetime.max.replace(tzinfo=timezone.utc)
+
+
+def facility_day_start_utc(day: date) -> datetime:
+    """UTC instant of facility-local midnight on ``day``, for bounding queries.
+
+    A day at either end of the calendar gives the end of the time line.
+    """
+    try:
+        start = datetime.combine(day, time.min, tzinfo=get_facility_timezone())
+        return start.astimezone(timezone.utc)
+    except OverflowError:
+        return _UTC_MIN if day.year < 2 else _UTC_MAX
+
+
+def facility_next_day_start_utc(day: date) -> datetime:
+    """UTC instant the facility day after ``day`` starts: the end of a half-open range."""
+    if day == date.max:
+        return _UTC_MAX
+    return facility_day_start_utc(day + timedelta(days=1))
+
+
+def facility_date(value: datetime) -> date:
+    """The facility timezone's calendar date of a stored instant.
+
+    A naive value is taken to be UTC, as stored values are.
+    """
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(get_facility_timezone()).date()
+
+
 def is_future_date(value: Any, today: Optional[date] = None) -> bool:
     """True when ``value`` falls after ``today`` (default: facility today).
 
@@ -61,6 +94,11 @@ def get_utc_now() -> datetime:
     This replaces the deprecated datetime.utcnow() with a timezone-aware alternative.
     """
     return datetime.now(timezone.utc)
+
+
+def utc_isoformat(value: datetime) -> str:
+    """ISO 8601 text of an aware datetime, in UTC with a Z suffix."""
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def to_utc(local_datetime: Union[str, datetime]) -> Optional[datetime]:

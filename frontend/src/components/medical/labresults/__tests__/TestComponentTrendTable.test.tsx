@@ -1,7 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import TestComponentTrendTable from '../TestComponentTrendTable';
 import { TrendResponse } from '../../../../services/api/labTestComponentApi';
+import { timezoneService } from '../../../../services/timezoneService';
 
 vi.mock('@mantine/core', () => ({
   Table: Object.assign(
@@ -164,6 +165,41 @@ describe('TestComponentTrendTable — Lab Result sorting', () => {
     // Default sort is 'date', so lab_result should show the unsorted icon
     const labResultHeader = screen.getByText('Lab Result').closest('div')!;
     expect(labResultHeader.querySelector('[data-testid="icon-unsorted"]')).toBeTruthy();
+  });
+});
+
+describe('TestComponentTrendTable — date sorting', () => {
+  const original = {
+    initialized: timezoneService.initialized,
+    timezone: timezoneService.timezone,
+  };
+
+  afterEach(() => {
+    Object.assign(timezoneService, original);
+  });
+
+  it('orders by the day that is shown, not the raw created_at text', () => {
+    timezoneService.initialized = true;
+    timezoneService.timezone = 'America/Los_Angeles';
+    // 01:00 UTC on December 1 is still November 30 in Los Angeles
+    const created = {
+      ...makePoint(1, 'Created', 90),
+      recorded_date: null,
+      created_at: '2026-12-01T01:00:00Z',
+    };
+    const dated = {
+      ...makePoint(2, 'Dated', 80),
+      recorded_date: '2026-12-01',
+      created_at: '2026-12-01T00:00:00',
+    };
+
+    render(<TestComponentTrendTable trendData={makeTrendData([created, dated])} />);
+
+    const days = screen
+      .getAllByRole('cell')
+      .filter((_, i) => i % 6 === 0)
+      .map(cell => cell.textContent);
+    expect(days).toEqual(['2026-12-01', '2026-11-30']);
   });
 });
 

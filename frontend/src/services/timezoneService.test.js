@@ -33,3 +33,37 @@ describe('timezoneService.getTodayKey', () => {
     expect(timezoneService.getTodayKey()).toBe('2026-11-15');
   });
 });
+
+describe('timezoneService.getDateKey', () => {
+  const original = {
+    initialized: timezoneService.initialized,
+    timezone: timezoneService.timezone,
+  };
+
+  beforeEach(() => {
+    timezoneService.initialized = true;
+  });
+
+  afterEach(() => {
+    Object.assign(timezoneService, original);
+  });
+
+  it("dates a stored instant in the server's timezone", () => {
+    // 02:00 UTC is the evening before in New York
+    timezoneService.timezone = 'America/New_York';
+    expect(timezoneService.getDateKey('2026-12-02T02:00:00Z')).toBe(
+      '2026-12-01'
+    );
+    timezoneService.timezone = 'Asia/Tokyo';
+    expect(timezoneService.getDateKey('2026-12-02T16:00:00+00:00')).toBe(
+      '2026-12-03'
+    );
+  });
+
+  it('leaves a date-only value alone and rejects a missing one', () => {
+    timezoneService.timezone = 'America/New_York';
+    expect(timezoneService.getDateKey('2026-12-02')).toBe('2026-12-02');
+    expect(timezoneService.getDateKey(null)).toBe('');
+    expect(timezoneService.getDateKey('not a date')).toBe('');
+  });
+});
