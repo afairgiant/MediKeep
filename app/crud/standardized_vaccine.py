@@ -54,7 +54,7 @@ def get_vaccine_by_name(
 def resolve_vaccine_by_any_name(
     db: Session, name: str
 ) -> Optional[StandardizedVaccine]:
-    """Resolve a library entry from a full name, alias or short name.
+    """Resolve a library entry from a full name, alias, short name or display string.
 
     Follows ``vaccine_resolver.index_names`` precedence; returns None when the
     name is shared by several entries at its highest matching tier.
@@ -69,6 +69,13 @@ def resolve_vaccine_by_any_name(
                 func.lower(StandardizedVaccine.vaccine_name) == needle,
                 func.lower(StandardizedVaccine.short_name) == needle,
                 json_array_text_contains(StandardizedVaccine.common_names, needle),
+                func.lower(
+                    StandardizedVaccine.vaccine_name
+                    + " ("
+                    + StandardizedVaccine.short_name
+                    + ")"
+                )
+                == needle,
             )
         )
         .all()

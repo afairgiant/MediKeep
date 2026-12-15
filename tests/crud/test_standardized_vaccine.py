@@ -221,6 +221,20 @@ class TestResolveByAnyNameSharedNames:
         v = crud.resolve_vaccine_by_any_name(db_session, "shared")
         assert v is not None and v.who_code == "B"
 
+    def test_legacy_display_string_resolves(self, db_session: Session):
+        _add_library_rows(
+            db_session,
+            [
+                {
+                    "who_code": None,
+                    "vaccine_name": "Tetanus-Pertussis",
+                    "short_name": "Tdap",
+                }
+            ],
+        )
+        v = crud.resolve_vaccine_by_any_name(db_session, " tetanus-pertussis (TDAP) ")
+        assert v is not None and v.short_name == "Tdap"
+
 
 class TestStandardizedVaccineSearch:
     def test_empty_query_returns_common_vaccines_in_order(
