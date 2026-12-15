@@ -600,7 +600,7 @@ function TrashManagement(): React.ReactElement {
                         </Table.Td>
                         <Table.Td style={{ whiteSpace: 'nowrap' }}>
                           <Text size="sm">
-                            {item.deleted_at
+                            {item.deleted_at && item.deleted_at !== 'Unknown'
                               ? formatViewerDateTime(item.deleted_at)
                               : '-'}
                           </Text>

@@ -318,7 +318,10 @@ const SystemHealth = () => {
                   />
                   <Text size="xs" c="green">
                     {t('health.scheduled', 'Scheduled: {{schedule}}', {
-                      schedule: describeSchedule(scheduleSettings),
+                      schedule: describeSchedule(
+                        scheduleSettings,
+                        scheduleSettings.timezone
+                      ),
                     })}
                   </Text>
                 </Group>

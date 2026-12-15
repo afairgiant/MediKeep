@@ -1484,7 +1484,7 @@ const ScheduleSummary = ({ schedule }) => {
             </Group>
             {schedule.enabled && (
               <Text size="sm" c="dimmed">
-                {describeSchedule(schedule)}
+                {describeSchedule(schedule, schedule.timezone)}
               </Text>
             )}
             {nextRun && (

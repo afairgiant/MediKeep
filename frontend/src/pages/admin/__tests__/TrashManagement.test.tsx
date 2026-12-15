@@ -79,6 +79,23 @@ async function openRestore(filename: string) {
   fireEvent.click(await screen.findByLabelText(`Restore ${filename}`));
 }
 
+describe('TrashManagement deletion time', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('shows a dash, not the word Unknown, when the deletion time is not known', async () => {
+    api.listTrashContents.mockResolvedValue([
+      attachment,
+      { ...looseFile, deleted_at: 'Unknown' },
+    ]);
+    renderPage();
+
+    expect(await screen.findByText(attachment.deleted_at)).toBeInTheDocument();
+    expect(screen.queryByText('Unknown')).not.toBeInTheDocument();
+  });
+});
+
 describe('TrashManagement restore', () => {
   beforeEach(() => {
     vi.clearAllMocks();
