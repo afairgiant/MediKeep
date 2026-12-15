@@ -35,6 +35,7 @@ import {
 } from '../../../constants/labCategories';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import { timezoneService } from '../../../services/timezoneService';
+import { useTimezoneReady } from '../../../hooks/useTimezoneReady';
 
 interface TestComponentTrendTableProps {
   trendData: TrendResponse;
@@ -52,6 +53,10 @@ interface TestComponentTrendTableProps {
 type SortField = 'date' | 'value' | 'status' | 'lab_result';
 type SortOrder = 'asc' | 'desc';
 
+// The day a point is shown under: its date, or the day it was created
+const dayOf = (point: TrendDataPoint): string =>
+  point.recorded_date || timezoneService.getDateKey(point.created_at);
+
 const TestComponentTrendTable: React.FC<TestComponentTrendTableProps> = ({
   trendData,
   onEdit,
@@ -66,11 +71,11 @@ const TestComponentTrendTable: React.FC<TestComponentTrendTableProps> = ({
   const { formatDate: formatPreferredDate } = useDateFormat();
 
 
-  const formatDate = (point: TrendDataPoint): string => {
-    const dateStr =
-      point.recorded_date || timezoneService.getDateKey(point.created_at);
-    return formatPreferredDate(dateStr);
-  };
+  // Days of created_at come from the server timezone: show them again once it is known
+  const timezoneReady = useTimezoneReady();
+
+  const formatDate = (point: TrendDataPoint): string =>
+    formatPreferredDate(dayOf(point));
 
   const formatReferenceRange = (point: TrendDataPoint): string => {
     const { ref_range_min, ref_range_max, ref_range_text } = point;
@@ -102,9 +107,10 @@ const TestComponentTrendTable: React.FC<TestComponentTrendTableProps> = ({
 
       switch (sortField) {
         case 'date': {
-          const dateA = a.recorded_date || a.created_at || '';
-          const dateB = b.recorded_date || b.created_at || '';
-          comparison = dateA.localeCompare(dateB);
+          // The day that is shown, then the time it was created within that day
+          comparison =
+            dayOf(a).localeCompare(dayOf(b)) ||
+            (a.created_at || '').localeCompare(b.created_at || '');
           break;
         }
         case 'value':
@@ -147,7 +153,8 @@ const TestComponentTrendTable: React.FC<TestComponentTrendTableProps> = ({
     });
 
     return data;
-  }, [trendData.data_points, sortField, sortOrder]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- timezoneReady is not read here: timezoneService is, and this redoes the result once its zone loads
+  }, [trendData.data_points, sortField, sortOrder, timezoneReady]);
 
   // Legacy points (is_legacy - #1014, #1025) have no LabTestComponent row to
   // edit/delete directly; both actions route to the caller's own lab-result

@@ -56,6 +56,7 @@ import { usePersistedViewMode } from '../hooks/usePersistedViewMode';
 import { useSearchHistory } from '../hooks/useSearchHistory';
 import logger from '../services/logger';
 import { timezoneService } from '../services/timezoneService';
+import { useTimezoneReady } from '../hooks/useTimezoneReady';
 import { formatDateInputChange } from '../utils/dateUtils';
 
 const DEFAULT_PAGE_SIZE = 10;
@@ -66,6 +67,8 @@ const SearchResults = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { patient: currentPatient } = useCurrentPatient();
   const { formatDate } = useDateFormat();
+  // The date filter below uses the server's timezone
+  const timezoneReady = useTimezoneReady();
   const { getTagColor, tagEntries, isLoading: isLoadingTags } = useTagColors();
   const { t, i18n } = useTranslation(['common', 'shared']);
   const initialLoadDone = useRef(false);
@@ -560,6 +563,7 @@ const SearchResults = () => {
     });
 
     return sorted;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- timezoneReady is not read here: timezoneService is, and this redoes the result once its zone loads
   }, [
     textRows,
     tagRows,
@@ -568,6 +572,7 @@ const SearchResults = () => {
     sortBy,
     dateRange,
     i18n.language,
+    timezoneReady,
   ]);
 
   // Client-side page slice

@@ -52,6 +52,7 @@ import {
 import { vitalsService } from '../../../services/medical/vitalsService';
 import { useUserPreferences } from '../../../contexts/UserPreferencesContext';
 import { useDateFormat } from '../../../hooks/useDateFormat';
+import { useTimezoneReady } from '../../../hooks/useTimezoneReady';
 import { convertForDisplay, unitLabels } from '../../../utils/unitConversion';
 import {
   smartAggregateVitalData,
@@ -101,6 +102,8 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
   // Store raw data in imperial units - conversion happens in useMemo
   const [rawTrendData, setRawTrendData] = useState<RawTrendData | null>(null);
   const [loading, setLoading] = useState(false);
+  // Days come from the server timezone: load and group again once it is known
+  const timezoneReady = useTimezoneReady();
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>('chart');
   const [timeRange, setTimeRange] = useState<string>('all');
@@ -364,6 +367,7 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- timezoneReady is not read here: timezoneService is, and this redoes the result once its zone loads
   }, [
     vitalType,
     patientId,
@@ -371,6 +375,7 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
     patientHeight,
     t,
     fetchAllVitalsForType,
+    timezoneReady,
   ]);
 
   useEffect(() => {

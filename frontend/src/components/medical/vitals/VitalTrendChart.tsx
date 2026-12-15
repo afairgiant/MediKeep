@@ -34,6 +34,7 @@ import { convertToChartData } from '../../../utils/vitalDataAggregation';
 import { generateYAxisConfig } from '../../../utils/chartAxisUtils';
 import { timezoneService } from '../../../services/timezoneService';
 import { parseDateInput } from '../../../utils/dateUtils';
+import { useTimezoneReady } from '../../../hooks/useTimezoneReady';
 
 // Static dot renderers (no component state dependencies, stable references for Recharts)
 const getGlucoseDotColor = (context: string | null | undefined): string =>
@@ -90,6 +91,7 @@ const VitalTrendChart: React.FC<VitalTrendChartProps> = ({
   glucoseContextFilter,
 }) => {
   const { t } = useTranslation(['common', 'shared']);
+  const timezoneReady = useTimezoneReady();
 
   // Determine if we're displaying aggregated data
   const isAggregated =
@@ -131,7 +133,8 @@ const VitalTrendChart: React.FC<VitalTrendChartProps> = ({
         };
       })
       .reverse(); // Reverse to show oldest first (left to right)
-  }, [trendData.data_points, aggregatedDataPoints, isAggregated]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- timezoneReady is not read here: timezoneService is, and this redoes the result once its zone loads
+  }, [trendData.data_points, aggregatedDataPoints, isAggregated, timezoneReady]);
 
   // Calculate Y-axis configuration with nice, rounded tick values
   const yAxisConfig = useMemo(() => {

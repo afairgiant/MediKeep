@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.logging.config import get_logger
 from app.core.logging.constants import sanitize_log_input
 from app.core.utils.client_ip import request_audit_fields
-from app.core.utils.datetime_utils import facility_date
+from app.core.utils.datetime_utils import to_local
 from app.crud.activity_log import activity_log
 from app.models.activity_log import ActionType, EntityType
 
@@ -126,6 +126,9 @@ def get_entity_description(entity_obj: Any, entity_type: str, action: str) -> st
         if hasattr(entity_obj, field_name):
             entity_name = getattr(entity_obj, field_name, None)
             if entity_name:  # Only use if it's not None or empty
+                # A stored instant reads as the facility's wall time, as times are shown
+                if isinstance(entity_name, datetime):
+                    entity_name = to_local(entity_name).replace(tzinfo=None)
                 # Sanitize the entity name before logging
                 entity_name = _sanitize_entity_value(field_name, entity_name)
 
@@ -179,8 +182,8 @@ def get_entity_description(entity_obj: Any, entity_type: str, action: str) -> st
     # Special case for vitals - create a more descriptive name
     if entity_type == "vitals":
         recorded_date = getattr(entity_obj, "recorded_date", None)
-        if isinstance(recorded_date, datetime):
-            date_str = facility_date(recorded_date).isoformat()
+        if recorded_date and hasattr(recorded_date, "strftime"):
+            date_str = recorded_date.strftime("%Y-%m-%d")
         else:
             date_str = (
                 _sanitize_entity_value("recorded_date", recorded_date)

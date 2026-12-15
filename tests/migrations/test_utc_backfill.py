@@ -193,9 +193,12 @@ def _stored(url):
 def test_backfill_converts_server_zone_rows_and_reverses(database_url):
     _alembic(database_url, "upgrade", BEFORE)
     engine = sa.create_engine(database_url)
-    with engine.begin() as connection:
-        _old_rows(connection)
-    engine.dispose()
+    try:
+        with engine.begin() as connection:
+            _old_rows(connection)
+    finally:
+        # An open connection would stop the fixture dropping the database
+        engine.dispose()
     old = _stored(database_url)
     assert old["vitals"][1] == datetime(2026, 1, 5, 17, 18)
 

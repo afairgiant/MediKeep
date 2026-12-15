@@ -102,9 +102,11 @@ function getPeriodStart(date: Date, period: AggregationPeriod): Date {
     case 'biweekly': {
       // Start of bi-weekly period (aligned to year start)
       const startOfYear = new Date(d.getFullYear(), 0, 1);
-      const daysSinceYearStart = Math.floor(
-        (d.getTime() - startOfYear.getTime()) / (1000 * 60 * 60 * 24)
-      );
+      // Calendar days: a day is not always 24 hours long where clocks change
+      const dayNumber = (date: Date) =>
+        Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) /
+        (1000 * 60 * 60 * 24);
+      const daysSinceYearStart = dayNumber(d) - dayNumber(startOfYear);
       const biweekNumber = Math.floor(daysSinceYearStart / 14);
       const biweekStart = new Date(startOfYear);
       biweekStart.setDate(biweekStart.getDate() + biweekNumber * 14);

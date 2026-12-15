@@ -76,6 +76,7 @@ import NotesView from '../shared/NotesView';
 import BloodDonationSource from './vitals/BloodDonationSource';
 import { formatBloodPressure } from '../../utils/formatBloodPressure';
 import { timezoneService } from '../../services/timezoneService';
+import { useTimezoneReady } from '../../hooks/useTimezoneReady';
 import {
   GLUCOSE_CONTEXT_MANTINE_COLORS,
   GLUCOSE_DEFAULT_MANTINE_COLOR,
@@ -126,6 +127,10 @@ const VitalsList = ({
   };
   const { unitSystem } = useUserPreferences();
   const { formatDate, formatDateTime } = useDateFormat();
+  // Imported readings are grouped, and deleted, by the server's day
+  const timezoneReady = useTimezoneReady();
+  // Until the timezone is known the row's day may not be the server's
+  const deleteDayDisabled = disableActions || !timezoneReady;
   // Use passed data if available, otherwise load internally
   const [internalVitals, setInternalVitals] = useState([]);
   const [internalLoading, setInternalLoading] = useState(true);
@@ -686,7 +691,8 @@ const VitalsList = ({
     });
 
     return allItems;
-  }, [sortedVitals, sortConfig.direction]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- timezoneReady is not read here: timezoneService is, and this redoes the result once its zone loads
+  }, [sortedVitals, sortConfig.direction, timezoneReady]);
 
   // For server-side pagination: data is already paginated, just sort it
   // For client-side (when vitalsData is provided): slice after sorting
@@ -1085,7 +1091,9 @@ const VitalsList = ({
 
   // Handle deleting all imported readings for a day
   const handleDeleteDay = async item => {
-    const dateStr = timezoneService.getDateKey(item.date);
+    if (!timezoneReady) return;
+    // The day the row is grouped by, which is the day the server deletes
+    const dateStr = item.groupKey.split('|')[0];
     if (
       !window.confirm(
         t(
@@ -1436,11 +1444,11 @@ const VitalsList = ({
                     variant="filled"
                     color="red"
                     size="sm"
-                    data-disabled={disableActions || undefined}
-                    aria-disabled={disableActions || undefined}
+                    data-disabled={deleteDayDisabled || undefined}
+                    aria-disabled={deleteDayDisabled || undefined}
                     onClick={e => {
                       e.stopPropagation();
-                      if (!disableActions) handleDeleteDay(item);
+                      if (!deleteDayDisabled) handleDeleteDay(item);
                     }}
                     title={t('vitals:summary.deleteDay', 'Delete Day')}
                   >

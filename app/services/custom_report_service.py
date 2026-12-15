@@ -7,7 +7,7 @@ with selective record inclusion and template management.
 
 import json
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session, selectinload
@@ -17,6 +17,7 @@ from app.core.logging.constants import LogFields
 from app.core.utils.datetime_utils import (
     facility_date,
     facility_day_start_utc,
+    facility_next_day_start_utc,
     get_utc_now,
 )
 from app.crud.user_preferences import user_preferences as user_preferences_crud
@@ -1367,8 +1368,9 @@ class CustomReportService:
         if date_range.end_date:
             if is_datetime:
                 # Whole end day: strictly before the start of the next day
-                next_day = date_range.end_date + timedelta(days=1)
-                query = query.filter(column < facility_day_start_utc(next_day))
+                query = query.filter(
+                    column < facility_next_day_start_utc(date_range.end_date)
+                )
             else:
                 query = query.filter(column <= date_range.end_date)
         return query

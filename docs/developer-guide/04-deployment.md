@@ -404,9 +404,9 @@ docker compose logs -f medikeep-app
 
 Database migrations run automatically on container startup.
 
-When upgrading from 0.76.1 or earlier on a PostgreSQL server that is not set to UTC, read
+When upgrading from 0.76.1 or earlier, read
 [Upgrading from 0.76.1 or earlier](../wiki/Installation-Guide.md#upgrading-from-0761-or-earlier-times-are-now-stored-in-utc)
-first.
+first. It covers the database's time zone and `TZ`, which the upgrade uses even when the database is UTC.
 
 ## Environment Variables Reference
 

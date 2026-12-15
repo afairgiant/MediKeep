@@ -5,14 +5,18 @@ Thin adapter that wraps existing CRUD functions to fetch vital sign
 and lab test trend data for chart generation in custom reports.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.logging.config import get_logger
-from app.core.utils.datetime_utils import facility_day_start_utc, to_local
+from app.core.utils.datetime_utils import (
+    facility_day_start_utc,
+    facility_next_day_start_utc,
+    to_local,
+)
 from app.crud.lab_test_component import (
     _component_sort_date,
     _normalized_test_name,
@@ -71,8 +75,9 @@ def _within_reading_days(query, date_from: Optional[date], date_to: Optional[dat
     if date_from:
         query = query.filter(Vitals.recorded_date >= facility_day_start_utc(date_from))
     if date_to:
-        next_day = date_to + timedelta(days=1)
-        query = query.filter(Vitals.recorded_date < facility_day_start_utc(next_day))
+        query = query.filter(
+            Vitals.recorded_date < facility_next_day_start_utc(date_to)
+        )
     return query
 
 

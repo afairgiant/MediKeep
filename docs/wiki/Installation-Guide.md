@@ -265,17 +265,22 @@ docker compose up -d
 
 ### Upgrading from 0.76.1 or earlier: times are now stored in UTC
 
-If your PostgreSQL server's time zone is not UTC, earlier versions stored many date-times as
-local time. The upgrade converts them to UTC when MediKeep starts. The database bundled with
-the Docker setup uses UTC unless you changed it.
+Earlier versions stored many date-times as local time in the PostgreSQL server's time zone. The
+upgrade converts them to UTC when MediKeep starts. The database bundled with the Docker setup
+uses UTC unless you changed it, so on that setup nothing needs converting for this reason.
+`TZ` matters on every setup, as described below.
 
 Before you upgrade:
 
 - **Make a backup.**
 - **Do not change the database server's time zone first.** The conversion reads it to know what
   the stored values mean. To check it: `docker compose exec postgres psql -U medapp medical_records -c "SHOW timezone"`.
-- **Set `TZ` to where your Dexcom device's clock is.** CSV files carry no time zone, so readings
-  already imported are converted from `TZ`. With `TZ` unset they are left as they are.
+- **Check `TZ`.** Whatever the database's time zone, two kinds of rows are converted using `TZ`:
+  - Dexcom readings already imported. CSV files carry no time zone, so set `TZ` to where the
+    device's clock is.
+  - Blood donation readings, which were saved at noon UTC and move to noon in `TZ`.
+
+  With `TZ` unset (UTC) neither is changed.
 
 Afterwards:
 
@@ -286,7 +291,10 @@ What the conversion cannot recover:
 
 - Times entered during the repeated hour when daylight saving time ends can be off by one hour.
 - It assumes the server's time zone has not changed since the values were stored.
-- A Dexcom reading that was edited after import is converted like the other imported readings.
+- A Dexcom reading whose time was changed after import is converted like the other imported
+  readings, because nothing records that it was changed.
+- A blood donation reading that an earlier upgrade created and that was edited afterwards can have
+  its creation time shifted by the database's UTC offset. The time of the reading itself is right.
 - SQLite installations are not converted. Dexcom readings imported there earlier keep their
   device time, so importing the same file again can add them a second time.
 

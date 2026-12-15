@@ -14,6 +14,13 @@ class TimezoneService {
     this.dateLocale = 'en-US';
     this.dateFormatCode = 'mdy';
     this.initialized = false;
+    this._listeners = new Set();
+  }
+
+  // For useTimezoneReady: called once the server timezone has loaded
+  subscribe(listener) {
+    this._listeners.add(listener);
+    return () => this._listeners.delete(listener);
   }
 
   setDateLocale(locale, formatCode) {
@@ -38,6 +45,7 @@ class TimezoneService {
       const response = await apiClient.get('/utils/timezone-info');
       this.timezone = response.data.facility_timezone || 'UTC';
       this.initialized = true;
+      this._listeners.forEach(listener => listener());
       logger.debug(
         'timezone_service_initialized',
         'Timezone service initialized',

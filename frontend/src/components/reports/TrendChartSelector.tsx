@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { apiService } from '../../services/api/index.js';
 import logger from '../../services/logger';
 import { timezoneService } from '../../services/timezoneService';
+import { useTimezoneReady } from '../../hooks/useTimezoneReady';
 import {
   decodeLabChartValue,
   encodeLabChartValue,
@@ -88,6 +89,8 @@ const TrendChartSelector: React.FC<TrendChartSelectorProps> = ({
 }) => {
   const { t } = useTranslation(['reports', 'common']);
   const [loading, setLoading] = useState(true);
+  // Today in the server's timezone, so work it out again once that is known
+  useTimezoneReady();
   const today = timezoneService.getTodayKey();
 
   const [availableVitals, setAvailableVitals] = useState<AvailableVitalType[]>(

@@ -116,4 +116,16 @@ describe('aggregateDataPoints', () => {
     expect(result).toHaveLength(1);
     expect(convertToChartData(result)[0].date).toBe('2026-12-01');
   });
+
+  it('starts a biweekly period on the same day whether or not clocks have changed', () => {
+    timezoneService.initialized = true;
+    timezoneService.timezone = 'UTC';
+    // 14-day periods count from January 1, so July 2 starts one (13 x 14 = 182)
+    const result = aggregateDataPoints(
+      [{ id: 1, value: 100, recorded_date: '2026-07-02T16:00:00Z' }],
+      'biweekly'
+    );
+
+    expect(convertToChartData(result)[0].date).toBe('2026-07-02');
+  });
 });

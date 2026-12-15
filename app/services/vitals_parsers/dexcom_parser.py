@@ -160,10 +160,22 @@ class DexcomParser(BaseVitalsParser):
         ]
         for fmt in formats:
             try:
-                return to_utc(datetime.strptime(timestamp_str, fmt))
+                return self._device_time_to_utc(datetime.strptime(timestamp_str, fmt))
             except ValueError:
                 continue
         return None
+
+    @staticmethod
+    def _device_time_to_utc(device_time: datetime) -> datetime:
+        """The later of the two readings when clocks make a wall time ambiguous.
+
+        An hour repeated when clocks go back reads as standard time, and one
+        skipped when they go forward as before the change: how the upgrade reads
+        readings already imported, so importing a file again finds them.
+        """
+        return max(
+            to_utc(device_time.replace(fold=0)), to_utc(device_time.replace(fold=1))
+        )
 
     def _parse_glucose(self, glucose_str: str) -> Optional[float]:
         """Parse a glucose value, handling Low/High text values."""
