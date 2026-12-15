@@ -15,17 +15,44 @@ const pad = n => String(n).padStart(2, '0');
 
 // A datetime-local input holds the viewer's own clock, while the form keeps an
 // instant. The server stores a time with no zone as UTC, so one is read as UTC.
-const toDateTimeInputValue = value => {
+const parseInstant = value => {
   const text = String(value);
-  const date = new Date(
+  return new Date(
     HAS_ZONE.test(text) || DATE_ONLY.test(text) ? text : `${text}Z`
   );
-  if (isNaN(date.getTime())) return '';
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
-const fromDateTimeInputValue = inputValue =>
-  inputValue ? new Date(inputValue).toISOString() : '';
+const toInputText = date =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+
+const toDateTimeInputValue = value => {
+  const date = parseInstant(value);
+  return isNaN(date.getTime()) ? '' : toInputText(date);
+};
+
+// When clocks go back, an hour is lived twice and the input shows the same time
+// for both. An edit keeps the pass the value was already in; a time typed in
+// fresh gets the first, as a browser would read it.
+const fromDateTimeInputValue = (inputValue, previousValue) => {
+  if (!inputValue) return '';
+  const first = new Date(inputValue);
+  if (previousValue && !isNaN(first.getTime())) {
+    const previous = parseInstant(previousValue);
+    if (!isNaN(previous.getTime())) {
+      const other = new Date(
+        first.getTime() +
+          (previous.getTimezoneOffset() - first.getTimezoneOffset()) * 60000
+      );
+      if (
+        other.getTimezoneOffset() === previous.getTimezoneOffset() &&
+        toInputText(other) === inputValue
+      ) {
+        return other.toISOString();
+      }
+    }
+  }
+  return first.toISOString();
+};
 
 /**
  * FieldRenderer Component
@@ -309,7 +336,7 @@ const FieldRenderer = ({
               ? e =>
                   onFieldChange(
                     field.name,
-                    fromDateTimeInputValue(e.target.value)
+                    fromDateTimeInputValue(e.target.value, value)
                   )
               : commonProps.onChange
           }

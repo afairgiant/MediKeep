@@ -97,6 +97,44 @@ describe('FieldRenderer date-time input', () => {
     ).toBeInTheDocument();
   });
 
+  // The hour clocks go back in the zone the test runs in, if it has one
+  const repeatedHour = (() => {
+    const text = (d: Date) =>
+      `${d.getHours()}:${d.getMinutes()}:${d.getDate()}`;
+    for (
+      let t = new Date(2026, 0, 1, 0, 30).getTime();
+      t < new Date(2027, 0, 1).getTime();
+      t += 3600000
+    ) {
+      if (text(new Date(t)) === text(new Date(t + 3600000))) return new Date(t);
+    }
+    return null;
+  })();
+
+  test.skipIf(!repeatedHour)(
+    'keeps the pass of a repeated hour that the value is already in',
+    () => {
+      const first = repeatedHour as Date;
+      const second = new Date(first.getTime() + 3600000);
+      const onFieldChange = vi.fn();
+      render(renderField(second.toISOString(), onFieldChange));
+
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const shown = `${second.getFullYear()}-${pad(second.getMonth() + 1)}-${pad(second.getDate())}T${pad(second.getHours())}:`;
+      fireEvent.change(
+        screen.getByDisplayValue(`${shown}${pad(second.getMinutes())}`),
+        {
+          target: { value: `${shown}${pad(second.getMinutes() + 1)}` },
+        }
+      );
+
+      // One minute on from the second pass, not from the first
+      expect(onFieldChange.mock.calls[0][1]).toBe(
+        new Date(second.getTime() + 60000).toISOString()
+      );
+    }
+  );
+
   test('leaves a date-only column as a date', () => {
     render(
       <FieldRenderer
