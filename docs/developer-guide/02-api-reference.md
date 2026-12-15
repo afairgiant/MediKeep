@@ -1778,7 +1778,7 @@ Base path: `/api/v1/immunizations`
 ```
 
 - **Optional fields**:
-  - `standardized_vaccine_who_code` (string): WHO PCMT code of the standardized vaccine the user picked from the autocomplete. The backend resolves this to `standardized_vaccine_id`. Unknown codes are silently ignored (the record saves with NULL FK).
+  - `standardized_vaccine_who_code` (string): WHO PCMT code of the standardized vaccine the user picked from the autocomplete. The backend resolves this to `standardized_vaccine_id`. Unknown codes are silently ignored (the record saves with NULL FK). Without a code, `vaccine_name` is matched by full name, then alias, then short name; a name shared by several library entries links nothing.
 
 #### Update Immunization
 
@@ -1786,7 +1786,7 @@ Base path: `/api/v1/immunizations`
 
 - **Purpose**: Update an existing immunization record. Accepts the same fields as Create (all optional on update).
 - **Optional fields**:
-  - `standardized_vaccine_who_code` (string or null): WHO PCMT code of the standardized vaccine the user picked from the autocomplete. The backend resolves this to `standardized_vaccine_id`. Unknown codes are silently ignored (the record saves with NULL FK). Pass explicit `null` to clear an existing link.
+  - `standardized_vaccine_who_code` (string or null): WHO PCMT code of the standardized vaccine the user picked from the autocomplete. The backend resolves this to `standardized_vaccine_id`. Unknown codes are silently ignored (the record saves with NULL FK). Pass explicit `null` to clear an existing link. Resending the stored `vaccine_name` without this field keeps the existing link even when that name no longer resolves (for example, a name shared by several library entries).
 
 #### List Immunizations
 
@@ -1847,7 +1847,7 @@ Base path: `/api/v1/immunizations`
 - **Response fields specific to this endpoint**:
   - `components`: array of disease component names this immunization covers (empty for unmatched records)
   - `is_combined`: true if the linked vaccine is a combination vaccine
-  - `is_library_matched`: true if the record was successfully matched to a library entry (either via `standardized_vaccine_id` FK or case-insensitive name match against `StandardizedVaccine.vaccine_name` or `common_names`)
+  - `is_library_matched`: true if the record was matched to a library entry, either via the `standardized_vaccine_id` FK or a case-insensitive name match (full name, then `common_names`, then `short_name`). A name shared by several entries at its highest matching tier (for example "Influenza") is matched only when those entries cover the same diseases; it is grouped by disease but not linked, so `is_combined` is false and no FK is backfilled
   - `diseases_index`: mapping of disease name → list of immunization IDs covering that disease (only populated for matched records)
   - `unmatched_count`: number of records that could not be resolved to a library entry
 - **Status codes**:

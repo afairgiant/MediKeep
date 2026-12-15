@@ -38,6 +38,7 @@ import {
   getAutocompleteEntries,
   getVaccineByName,
   extractVaccineName,
+  isAmbiguousVaccineName,
 } from '../../../constants/vaccineLibrary';
 import { getRememberedEditTab } from '../../../utils/editTabHandoff';
 import NotesField from '../../shared/NotesField';
@@ -330,7 +331,7 @@ const ImmunizationFormWrapper = ({
                       // record will link it to the vaccine library, so the
                       // "Link to library" affordance from the History tab has
                       // an obvious endpoint. Resolution mirrors the backend
-                      // resolver: canonical name, common_names, or short_name.
+                      // resolver, including names shared by several entries.
                       const trimmed = (formData.vaccine_name || '').trim();
                       if (!trimmed) return null;
                       const matchedEntry = getVaccineByName(trimmed);
@@ -341,6 +342,16 @@ const ImmunizationFormWrapper = ({
                               'medical:immunizations.form.linkStatusLinked',
                               '✓ Linked to library: {{name}}',
                               { name: matchedEntry.vaccine_name }
+                            )}
+                          </Text>
+                        );
+                      }
+                      if (isAmbiguousVaccineName(trimmed)) {
+                        return (
+                          <Text size="xs" c="orange" mt={4}>
+                            {t(
+                              'medical:immunizations.form.linkStatusAmbiguous',
+                              '⚠ Matches several library entries. Pick the exact vaccine from the dropdown to link.'
                             )}
                           </Text>
                         );

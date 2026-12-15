@@ -87,9 +87,13 @@ class CRUDImmunization(
         # FK touched only when the user changed the vaccine identity (new
         # name, or explicit who_code in the payload). Touching only other
         # fields (e.g., lot number) leaves the existing FK untouched.
-        touches_vaccine = (
-            "standardized_vaccine_who_code" in update_data
-            or "vaccine_name" in update_data
+        # Resending the stored name re-resolves only an unlinked record.
+        touches_vaccine = "standardized_vaccine_who_code" in update_data or (
+            "vaccine_name" in update_data
+            and (
+                update_data["vaccine_name"] != db_obj.vaccine_name
+                or db_obj.standardized_vaccine_id is None
+            )
         )
         if touches_vaccine:
             who_code = update_data.pop("standardized_vaccine_who_code", None)

@@ -469,7 +469,8 @@
     },
     "form": {
       "linkStatusLinked": "✓ Mit der Bibliothek verknüpft: {{name}}",
-      "linkStatusUnlinked": "⚠ Nicht mit der Bibliothek verknüpft. Wählen Sie einen Impfstoff aus der Liste, um ihn zu verknüpfen."
+      "linkStatusUnlinked": "⚠ Nicht mit der Bibliothek verknüpft. Wählen Sie einen Impfstoff aus der Liste, um ihn zu verknüpfen.",
+      "linkStatusAmbiguous": "⚠ Passt zu mehreren Bibliothekseinträgen. Wählen Sie den genauen Impfstoff aus der Liste, um ihn zu verknüpfen."
     },
     "history": {
       "dateRangePlaceholder": "Nach Zeitraum filtern",

@@ -133,3 +133,28 @@ describe('ImmunizationFormWrapper — Add Practitioner', () => {
     });
   });
 });
+
+describe('ImmunizationFormWrapper — library link hint', () => {
+  const renderWithName = (vaccineName: string) =>
+    render(
+      <ImmunizationFormWrapper
+        {...(defaultProps as any)}
+        formData={{ ...defaultProps.formData, vaccine_name: vaccineName }}
+      />
+    );
+
+  test('a name shared by several library entries asks for an exact pick', () => {
+    renderWithName('Influenza');
+    expect(
+      screen.getByText(/matches several library entries/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/linked to library:/i)).not.toBeInTheDocument();
+  });
+
+  test('a unique full name shows the linked entry', () => {
+    renderWithName('Hepatitis B');
+    expect(
+      screen.getByText(/linked to library: Hepatitis B$/i)
+    ).toBeInTheDocument();
+  });
+});

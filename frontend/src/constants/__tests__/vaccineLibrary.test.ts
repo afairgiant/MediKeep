@@ -15,6 +15,8 @@ import {
   getAutocompleteOptions,
   extractVaccineName,
   getMatchedCommonName,
+  isAmbiguousVaccineName,
+  VACCINE_LIBRARY,
 } from '../vaccineLibrary';
 
 describe('searchVaccines', () => {
@@ -189,5 +191,58 @@ describe('getMatchedCommonName', () => {
 
   test('returns undefined for empty query', () => {
     expect(getMatchedCommonName('Covid-19', '   ')).toBeUndefined();
+  });
+});
+
+// Kept identical to SHARED_LIBRARY_NAMES in tests/services/test_vaccine_resolver.py
+// so the web form agrees with what the backend links on save.
+const SHARED_LIBRARY_NAMES = [
+  'ebola',
+  'flu',
+  'flublok',
+  'fsme-immun',
+  'hep a',
+  'hep b',
+  'hepatitis a',
+  'hpv',
+  'influenza',
+  'japanese encephalitis',
+  'je',
+  'mena',
+  'rota',
+  'shingles',
+  'tbe',
+  'tick-borne encephalitis',
+  'tick-borne encephalitis vaccine',
+];
+
+describe('names shared by several library entries', () => {
+  test.each(['Influenza', 'Hep A', 'HPV', 'Shingles', ' flu '])(
+    '%s links nothing',
+    name => {
+      expect(getVaccineByName(name)).toBeUndefined();
+      expect(isAmbiguousVaccineName(name)).toBe(true);
+    }
+  );
+
+  test("every full name resolves to its own entry, even when another entry's alias", () => {
+    for (const v of VACCINE_LIBRARY) {
+      expect(getVaccineByName(v.vaccine_name)).toBe(v);
+      expect(isAmbiguousVaccineName(v.vaccine_name)).toBe(false);
+    }
+  });
+
+  test('the shared names match the backend list', () => {
+    const names = new Set<string>();
+    for (const v of VACCINE_LIBRARY) {
+      for (const name of [
+        v.vaccine_name,
+        v.short_name,
+        ...(v.common_names ?? []),
+      ]) {
+        if (name && isAmbiguousVaccineName(name)) names.add(name.toLowerCase());
+      }
+    }
+    expect([...names].sort()).toEqual(SHARED_LIBRARY_NAMES);
   });
 });

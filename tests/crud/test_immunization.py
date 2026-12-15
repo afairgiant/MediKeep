@@ -37,10 +37,13 @@ def user_with_patient(db_session: Session):
     return {**user_data, "patient": patient}
 
 
-def _make_library_vaccine(db_session, who_code="TEST-001", name="Test Vaccine"):
+def _make_library_vaccine(
+    db_session, who_code="TEST-001", name="Test Vaccine", common_names=None
+):
     sv = StandardizedVaccine(
         who_code=who_code,
         vaccine_name=name,
+        common_names=common_names,
         is_combined=False,
         is_common=False,
     )
@@ -195,6 +198,87 @@ def test_update_unknown_who_code_falls_back_to_stored_name(
         obj_in=ImmunizationUpdate(standardized_vaccine_who_code="UNKNOWN-CODE"),
     )
     assert updated.standardized_vaccine_id == sv.id
+
+
+def _make_shingles_pair(db_session):
+    return tuple(
+        _make_library_vaccine(
+            db_session, who_code=None, name=name, common_names=["Shingles"]
+        )
+        for name in ("Zoster Recombinant (Shingles)", "Zoster Live (Shingles)")
+    )
+
+
+def _linked_shingles_record(db_session, user_with_patient, linked_to):
+    record = immunization_crud.create(
+        db_session,
+        obj_in=ImmunizationCreate(
+            vaccine_name="Shingles",
+            date_administered=date(2024, 1, 1),
+            patient_id=user_with_patient["patient"].id,
+        ),
+    )
+    assert record.standardized_vaccine_id is None  # shared name links nothing
+    record.standardized_vaccine_id = linked_to.id
+    db_session.commit()
+    return record
+
+
+def test_update_resending_shared_name_keeps_existing_link(
+    db_session, user_with_patient
+):
+    """Issue #1403: the form always resends vaccine_name, so an edit to another
+    field must not clear a link the shared name can no longer resolve."""
+    recombinant, _ = _make_shingles_pair(db_session)
+    record = _linked_shingles_record(db_session, user_with_patient, recombinant)
+
+    updated = immunization_crud.update(
+        db_session,
+        db_obj=record,
+        obj_in=ImmunizationUpdate(vaccine_name="Shingles", lot_number="LOT-9"),
+    )
+
+    assert updated.standardized_vaccine_id == recombinant.id
+    assert updated.lot_number == "LOT-9"
+
+
+def test_update_explicit_null_who_code_clears_link_on_shared_name(
+    db_session, user_with_patient
+):
+    recombinant, _ = _make_shingles_pair(db_session)
+    record = _linked_shingles_record(db_session, user_with_patient, recombinant)
+
+    updated = immunization_crud.update(
+        db_session,
+        db_obj=record,
+        obj_in=ImmunizationUpdate(
+            vaccine_name="Shingles", standardized_vaccine_who_code=None
+        ),
+    )
+
+    assert updated.standardized_vaccine_id is None
+
+
+def test_update_rename_to_shared_name_unlinks(db_session, user_with_patient):
+    recombinant, _ = _make_shingles_pair(db_session)
+    sv = _make_library_vaccine(db_session, who_code="REN-001", name="RenameVax")
+    record = immunization_crud.create(
+        db_session,
+        obj_in=ImmunizationCreate(
+            vaccine_name="RenameVax",
+            date_administered=date(2024, 1, 1),
+            patient_id=user_with_patient["patient"].id,
+            standardized_vaccine_who_code=sv.who_code,
+        ),
+    )
+
+    updated = immunization_crud.update(
+        db_session,
+        db_obj=record,
+        obj_in=ImmunizationUpdate(vaccine_name="Shingles"),
+    )
+
+    assert updated.standardized_vaccine_id is None
 
 
 class TestImmunizationCRUD:
