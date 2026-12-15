@@ -18,6 +18,7 @@ vi.mock('../../../services/logger', () => ({
 vi.mock('../../../hooks/useDateFormat', () => ({
   useDateFormat: () => ({
     formatDateTime: (d: string) => d || '-',
+    formatViewerDateTime: (d: string) => d || '-',
     formatDate: (d: string) => d || '-',
   }),
 }));

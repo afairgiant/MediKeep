@@ -224,12 +224,21 @@ def _tree_size(directory: Path) -> int:
     return sum(p.stat().st_size for p in directory.rglob("*") if p.is_file())
 
 
+_NEVER = datetime.min.replace(tzinfo=timezone.utc)
+
+
 def _deleted_at_instant(entry: dict) -> datetime:
     """When an entry was deleted. Older metadata files hold local time with no offset."""
     try:
         return to_utc(datetime.fromisoformat(entry["deleted_at"]))
-    except (TypeError, ValueError):
-        return datetime.min.replace(tzinfo=timezone.utc)
+    except (KeyError, TypeError, ValueError):
+        return _NEVER
+
+
+def _deleted_at_text(metadata: dict) -> str:
+    """When it was deleted, always with a zone so a browser cannot misread it."""
+    instant = _deleted_at_instant(metadata)
+    return "Unknown" if instant == _NEVER else instant.isoformat()
 
 
 def _trash_entry(
@@ -240,7 +249,7 @@ def _trash_entry(
         "filename": path.name,
         "trash_path": str(path),
         "original_path": metadata.get("original_path", "Unknown"),
-        "deleted_at": metadata.get("deleted_at", "Unknown"),
+        "deleted_at": _deleted_at_text(metadata),
         "reason": metadata.get("reason", "Unknown"),
         "size_bytes": size_bytes,
         "entity_type": saved_rows[0].get("entity_type") if saved_rows else None,

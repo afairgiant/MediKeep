@@ -716,7 +716,7 @@ HealthMetric.propTypes = {
 const ActivityItem = ({ activity, iconData }) => {
   const { t } = useTranslation('admin');
   const { IconComponent, color } = iconData;
-  const { formatDateTime } = useDateFormat();
+  const { formatViewerDateTime } = useDateFormat();
 
   return (
     <Paper p="sm" withBorder>
@@ -731,7 +731,7 @@ const ActivityItem = ({ activity, iconData }) => {
             </Text>
             <Group gap="xs">
               <Text size="xs" c="dimmed">
-                {formatDateTime(activity.timestamp)}
+                {formatViewerDateTime(activity.timestamp)}
               </Text>
               <Badge size="xs" variant="light" color="gray">
                 {activity.model_name}

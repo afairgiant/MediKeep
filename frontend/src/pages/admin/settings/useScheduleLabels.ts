@@ -27,8 +27,8 @@ export const usesTimeOfDay = (preset: string | null | undefined): boolean =>
 /** Translated labels for the auto-backup schedule, shared by the admin pages. */
 export const useScheduleLabels = () => {
   const { t, i18n } = useTranslation(['admin', 'shared']);
-  const { formatDateTime } = useDateFormat() as {
-    formatDateTime: (_value: string) => string;
+  const { formatViewerDateTime } = useDateFormat() as {
+    formatViewerDateTime: (_value: string) => string;
   };
 
   const presetData = useMemo(
@@ -97,9 +97,9 @@ export const useScheduleLabels = () => {
   const nextRunText = useCallback(
     (schedule: ScheduleConfig): string | null =>
       schedule.enabled && schedule.next_run_at
-        ? `${t('backup.schedule.nextScheduledRun', 'Next Scheduled Run')}: ${formatDateTime(schedule.next_run_at)}`
+        ? `${t('backup.schedule.nextScheduledRun', 'Next Scheduled Run')}: ${formatViewerDateTime(schedule.next_run_at)}`
         : null,
-    [t, formatDateTime]
+    [t, formatViewerDateTime]
   );
 
   const lastRunText = useCallback(
@@ -113,9 +113,9 @@ export const useScheduleLabels = () => {
                 schedule.last_run_error ||
                 t('backup.schedule.unknownError', 'Unknown error'),
             });
-      return `${t('backup.schedule.lastBackup', 'Last backup:')} ${formatDateTime(schedule.last_run_at)} — ${outcome}`;
+      return `${t('backup.schedule.lastBackup', 'Last backup:')} ${formatViewerDateTime(schedule.last_run_at)} — ${outcome}`;
     },
-    [t, formatDateTime]
+    [t, formatViewerDateTime]
   );
 
   return {

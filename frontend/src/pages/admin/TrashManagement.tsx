@@ -152,7 +152,9 @@ function ConfirmationModal({
 
 function TrashManagement(): React.ReactElement {
   const { t } = useTranslation(['admin', 'common']);
-  const { formatDateTime } = useDateFormat();
+  const { formatViewerDateTime } = useDateFormat() as {
+    formatViewerDateTime: (_value: string) => string;
+  };
 
   // Data
   const [trashItems, setTrashItems] = useState<TrashItem[]>([]);
@@ -599,7 +601,7 @@ function TrashManagement(): React.ReactElement {
                         <Table.Td style={{ whiteSpace: 'nowrap' }}>
                           <Text size="sm">
                             {item.deleted_at
-                              ? formatDateTime(item.deleted_at)
+                              ? formatViewerDateTime(item.deleted_at)
                               : '-'}
                           </Text>
                         </Table.Td>

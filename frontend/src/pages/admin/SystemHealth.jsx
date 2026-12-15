@@ -51,7 +51,7 @@ const USAGE_STATUS = {
 
 const SystemHealth = () => {
   const { t } = useTranslation(['admin', 'shared']);
-  const { formatDate, formatDateTime } = useDateFormat();
+  const { formatDate, formatViewerDateTime } = useDateFormat();
   const { describeSchedule } = useScheduleLabels();
   const [lastRefresh, setLastRefresh] = useState(null);
 
@@ -220,7 +220,7 @@ const SystemHealth = () => {
               {lastRefresh && (
                 <Text size="sm" c="dimmed">
                   {t('health.lastUpdated', 'Last updated: {{time}}', {
-                    time: formatDateTime(lastRefresh.toISOString()),
+                    time: formatViewerDateTime(lastRefresh.toISOString()),
                   })}
                 </Text>
               )}
@@ -304,7 +304,7 @@ const SystemHealth = () => {
               {scheduleSettings?.last_run_status === 'failed' &&
                 scheduleSettings.last_run_at && (
                   <Text size="xs" c="red" mt={2}>
-                    {formatDateTime(scheduleSettings.last_run_at)}
+                    {formatViewerDateTime(scheduleSettings.last_run_at)}
                     {scheduleSettings.last_run_error
                       ? ` — ${scheduleSettings.last_run_error}`
                       : ''}
@@ -333,7 +333,7 @@ const SystemHealth = () => {
               {scheduleSettings?.next_run_at && scheduleSettings.enabled && (
                 <Text size="xs" c="dimmed" mt={2}>
                   {t('health.next', 'Next: {{time}}', {
-                    time: formatDateTime(scheduleSettings.next_run_at),
+                    time: formatViewerDateTime(scheduleSettings.next_run_at),
                   })}
                 </Text>
               )}

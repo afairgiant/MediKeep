@@ -125,6 +125,11 @@ class TimezoneService {
     return this.timezone;
   }
 
+  /** The zone of the person looking at the page (their browser's), not the server's. */
+  getViewerTimezone() {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  }
+
   /**
    * Today as YYYY-MM-DD in the server timezone, or the browser's until that loads.
    * @returns {string}
