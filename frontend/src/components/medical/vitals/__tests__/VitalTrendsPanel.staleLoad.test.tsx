@@ -7,13 +7,15 @@ import VitalTrendsPanel from '../VitalTrendsPanel';
 import { timezoneService } from '../../../../services/timezoneService';
 import { vitalsService } from '../../../../services/medical/vitalsService';
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
+// One `t` for every render, as the real hook gives: the panel reloads when it changes
+vi.mock('react-i18next', () => {
+  const translation = {
     t: (key: string, fallback?: string) =>
       typeof fallback === 'string' ? fallback : key,
     i18n: { language: 'en' },
-  }),
-}));
+  };
+  return { useTranslation: () => translation };
+});
 
 vi.mock('@mantine/notifications', () => ({
   notifications: { show: vi.fn() },
