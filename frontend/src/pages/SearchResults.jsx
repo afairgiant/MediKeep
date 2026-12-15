@@ -575,13 +575,16 @@ const SearchResults = () => {
     timezoneReady,
   ]);
 
+  const totalPages = Math.ceil(allFilteredResults.length / pageSize);
+  // The date filter can leave fewer pages than the page asked for (for example
+  // once the timezone loads), so show the last page rather than an empty one
+  const activePage = Math.min(currentPage, Math.max(1, totalPages));
+
   // Client-side page slice
   const mergedResults = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
+    const start = (activePage - 1) * pageSize;
     return allFilteredResults.slice(start, start + pageSize);
-  }, [allFilteredResults, currentPage, pageSize]);
-
-  const totalPages = Math.ceil(allFilteredResults.length / pageSize);
+  }, [allFilteredResults, activePage, pageSize]);
 
   // ---------------------------------------------------------------------------
   // Sortable column header helper
@@ -928,7 +931,7 @@ const SearchResults = () => {
               {totalPages > 1 && (
                 <Pagination
                   total={totalPages}
-                  value={currentPage}
+                  value={activePage}
                   onChange={handlePageChange}
                   size="sm"
                 />

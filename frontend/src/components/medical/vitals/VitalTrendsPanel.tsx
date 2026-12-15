@@ -4,7 +4,13 @@
  * Shows chart, statistics, and historical data table
  */
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react';
 import {
   Drawer,
   Stack,
@@ -104,6 +110,8 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
   const [loading, setLoading] = useState(false);
   // Days come from the server timezone: load and group again once it is known
   const timezoneReady = useTimezoneReady();
+  // Counts loads, so one that has been replaced (or closed) changes nothing when it ends
+  const loadGeneration = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>('chart');
   const [timeRange, setTimeRange] = useState<string>('all');
@@ -237,6 +245,9 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
   const loadTrendData = useCallback(async () => {
     if (!vitalType || !patientId) return;
 
+    const generation = ++loadGeneration.current;
+    const isCurrent = () => generation === loadGeneration.current;
+
     // For BMI, we need patient height
     if (vitalType === 'bmi' && !patientHeight) {
       setError(
@@ -264,6 +275,7 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
         vitalType,
         dateRange
       );
+      if (!isCurrent()) return;
 
       // Helper function to calculate BMI from weight (lbs) and height (inches)
       const calculateBMI = (
@@ -347,6 +359,7 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
         component: 'VitalTrendsPanel',
       });
     } catch (err: any) {
+      if (!isCurrent()) return;
       const errorMessage = err?.message || 'Failed to load trend data';
       setError(errorMessage);
 
@@ -365,7 +378,7 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
         autoClose: 5000,
       });
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- timezoneReady is not read here: timezoneService is, and this redoes the result once its zone loads
   }, [
@@ -391,6 +404,8 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
   // Reset state when panel closes
   useEffect(() => {
     if (!opened) {
+      loadGeneration.current += 1;
+      setLoading(false);
       setRawTrendData(null);
       setError(null);
       setActiveTab('chart');
