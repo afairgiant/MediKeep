@@ -9,6 +9,24 @@ import {
 import { MEDICATION_TYPE_OPTIONS } from '../../constants/medicationTypes';
 import SpecialtySelect from './SpecialtySelect';
 
+const HAS_ZONE = /(z|[+-]\d{2}:?\d{2})$/i;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const pad = n => String(n).padStart(2, '0');
+
+// A datetime-local input holds the viewer's own clock, while the form keeps an
+// instant. The server stores a time with no zone as UTC, so one is read as UTC.
+const toDateTimeInputValue = value => {
+  const text = String(value);
+  const date = new Date(
+    HAS_ZONE.test(text) || DATE_ONLY.test(text) ? text : `${text}Z`
+  );
+  if (isNaN(date.getTime())) return '';
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+const fromDateTimeInputValue = inputValue =>
+  inputValue ? new Date(inputValue).toISOString() : '';
+
 /**
  * FieldRenderer Component
  *
@@ -264,15 +282,16 @@ const FieldRenderer = ({
     case 'datetime':
     case 'date': {
       // Safely parse date with error handling
+      const isDateTime = field.type === 'datetime';
       let dateValue = '';
-      if (value) {
+      if (value && isDateTime) {
+        dateValue = toDateTimeInputValue(value);
+      } else if (value) {
         try {
           const parsedDate = new Date(value);
           // Check if date is valid
           if (!isNaN(parsedDate.getTime())) {
-            dateValue = parsedDate
-              .toISOString()
-              .slice(0, field.type === 'datetime' ? 16 : 10);
+            dateValue = parsedDate.toISOString().slice(0, 10);
           }
         } catch (err) {
           // Invalid date - leave as empty string
@@ -283,8 +302,17 @@ const FieldRenderer = ({
       return (
         <input
           {...commonProps}
-          type={field.type === 'datetime' ? 'datetime-local' : 'date'}
+          type={isDateTime ? 'datetime-local' : 'date'}
           value={dateValue}
+          onChange={
+            isDateTime
+              ? e =>
+                  onFieldChange(
+                    field.name,
+                    fromDateTimeInputValue(e.target.value)
+                  )
+              : commonProps.onChange
+          }
         />
       );
     }
