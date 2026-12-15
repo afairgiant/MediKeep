@@ -280,7 +280,8 @@ Before you upgrade:
     device's clock is.
   - Blood donation readings, which were saved at noon UTC and move to noon in `TZ`.
 
-  With `TZ` unset (UTC) neither is changed.
+  The Docker setup sets `TZ` to America/New_York unless you change it, so there both are read
+  as New York time. If `TZ` is not set at all it is UTC, and neither is changed.
 
 Afterwards:
 
@@ -294,7 +295,8 @@ What the conversion cannot recover:
 - A Dexcom reading whose time was changed after import is converted like the other imported
   readings, because nothing records that it was changed.
 - A blood donation reading that an earlier upgrade created and that was edited afterwards can have
-  its creation time shifted by the database's UTC offset. The time of the reading itself is right.
+  its creation time (`created_at`) shifted by the database server's offset from UTC. Nothing is
+  shifted on a UTC server, and the time of the reading itself is right.
 - SQLite installations are not converted. Dexcom readings imported there earlier keep their
   device time, so importing the same file again can add them a second time.
 
