@@ -469,6 +469,7 @@
     },
     "form": {
       "linkStatusLinked": "✓ Vinculado à biblioteca: {{name}}",
+      "linkStatusKept": "✓ Vinculado à biblioteca",
       "linkStatusUnlinked": "⚠ Não vinculado à biblioteca. Selecione uma vacina no menu suspenso para vincular.",
       "linkStatusAmbiguous": "⚠ Corresponde a várias entradas da biblioteca. Selecione a vacina exata no menu suspenso para vincular."
     },

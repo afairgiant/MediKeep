@@ -151,6 +151,34 @@ describe('ImmunizationFormWrapper — library link hint', () => {
     expect(screen.queryByText(/linked to library:/i)).not.toBeInTheDocument();
   });
 
+  const renderEditing = (vaccineName: string) =>
+    render(
+      <ImmunizationFormWrapper
+        {...(defaultProps as any)}
+        editingImmunization={{
+          id: 7,
+          vaccine_name: 'Shingles',
+          standardized_vaccine_id: 42,
+        }}
+        formData={{ ...defaultProps.formData, vaccine_name: vaccineName }}
+      />
+    );
+
+  test('an unchanged shared name on a linked record shows the kept link', () => {
+    renderEditing('Shingles');
+    expect(screen.getByText(/^✓ linked to library$/i)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/matches several library entries/i)
+    ).not.toBeInTheDocument();
+  });
+
+  test('a linked record renamed to a shared name still asks for a pick', () => {
+    renderEditing('Influenza');
+    expect(
+      screen.getByText(/matches several library entries/i)
+    ).toBeInTheDocument();
+  });
+
   test('a unique full name shows the linked entry', () => {
     renderWithName('Hepatitis B');
     expect(

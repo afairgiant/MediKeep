@@ -469,6 +469,7 @@
     },
     "form": {
       "linkStatusLinked": "✓ Gekoppeld aan bibliotheek: {{name}}",
+      "linkStatusKept": "✓ Gekoppeld aan bibliotheek",
       "linkStatusUnlinked": "⚠ Niet gekoppeld aan bibliotheek. Kies een vaccin uit de lijst om te koppelen.",
       "linkStatusAmbiguous": "⚠ Komt overeen met meerdere bibliotheekitems. Kies het exacte vaccin uit de lijst om te koppelen."
     },

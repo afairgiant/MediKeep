@@ -471,6 +471,7 @@
     },
     "form": {
       "linkStatusLinked": "✓ Połączono z biblioteką: {{name}}",
+      "linkStatusKept": "✓ Połączono z biblioteką",
       "linkStatusUnlinked": "⚠ Nie połączono z biblioteką. Wybierz szczepionkę z listy, aby połączyć.",
       "linkStatusAmbiguous": "⚠ Pasuje do kilku pozycji w bibliotece. Wybierz konkretną szczepionkę z listy, aby połączyć."
     },

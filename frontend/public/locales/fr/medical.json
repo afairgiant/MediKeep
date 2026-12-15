@@ -407,6 +407,7 @@
     },
     "form": {
       "linkStatusLinked": "✓ Connecté à la bibliothèque : {{name}}",
+      "linkStatusKept": "✓ Connecté à la bibliothèque",
       "linkStatusUnlinked": "⚠ Non connecté à la bibliothèque. Choisissez un vaccin dans la liste déroulante pour ce faire.",
       "linkStatusAmbiguous": "⚠ Correspond à plusieurs entrées de la bibliothèque. Choisissez le vaccin exact dans la liste déroulante pour le connecter."
     },

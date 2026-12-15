@@ -469,6 +469,7 @@
     },
     "form": {
       "linkStatusLinked": "✓ Länkad till biblioteket: {{name}}",
+      "linkStatusKept": "✓ Länkad till biblioteket",
       "linkStatusUnlinked": "⚠ Inte länkad till biblioteket. Välj ett vaccin i listan för att länka.",
       "linkStatusAmbiguous": "⚠ Matchar flera poster i biblioteket. Välj det exakta vaccinet i listan för att länka."
     },

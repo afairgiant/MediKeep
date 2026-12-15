@@ -469,6 +469,7 @@
     },
     "form": {
       "linkStatusLinked": "✓ Collegato alla libreria: {{name}}",
+      "linkStatusKept": "✓ Collegato alla libreria",
       "linkStatusUnlinked": "⚠ Non collegato alla libreria. Seleziona un vaccino dal menu a tendina per collegarlo.",
       "linkStatusAmbiguous": "⚠ Corrisponde a più voci della libreria. Seleziona il vaccino esatto dal menu a tendina per collegarlo."
     },

@@ -346,6 +346,21 @@ const ImmunizationFormWrapper = ({
                           </Text>
                         );
                       }
+                      // Saving an unchanged name keeps the record's existing link.
+                      const keepsLink =
+                        editingImmunization?.standardized_vaccine_id != null &&
+                        trimmed ===
+                          (editingImmunization.vaccine_name || '').trim();
+                      if (keepsLink) {
+                        return (
+                          <Text size="xs" c="green" mt={4}>
+                            {t(
+                              'medical:immunizations.form.linkStatusKept',
+                              '✓ Linked to library'
+                            )}
+                          </Text>
+                        );
+                      }
                       if (isAmbiguousVaccineName(trimmed)) {
                         return (
                           <Text size="xs" c="orange" mt={4}>

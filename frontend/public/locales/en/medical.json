@@ -469,6 +469,7 @@
     },
     "form": {
       "linkStatusLinked": "✓ Linked to library: {{name}}",
+      "linkStatusKept": "✓ Linked to library",
       "linkStatusUnlinked": "⚠ Not linked to library. Pick a vaccine from the dropdown to link.",
       "linkStatusAmbiguous": "⚠ Matches several library entries. Pick the exact vaccine from the dropdown to link."
     },
