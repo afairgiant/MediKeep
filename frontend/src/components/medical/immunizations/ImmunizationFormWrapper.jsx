@@ -346,11 +346,11 @@ const ImmunizationFormWrapper = ({
                           </Text>
                         );
                       }
-                      // Saving an unchanged name keeps the record's existing link.
+                      // Raw comparison, as on submit: any edit, even whitespace, unlinks.
                       const keepsLink =
                         editingImmunization?.standardized_vaccine_id != null &&
-                        trimmed ===
-                          (editingImmunization.vaccine_name || '').trim();
+                        formData.vaccine_name ===
+                          editingImmunization.vaccine_name;
                       if (keepsLink) {
                         return (
                           <Text size="xs" c="green" mt={4}>

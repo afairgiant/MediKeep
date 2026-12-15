@@ -172,6 +172,16 @@ describe('ImmunizationFormWrapper — library link hint', () => {
     ).not.toBeInTheDocument();
   });
 
+  test('a whitespace edit to a linked shared name asks for a pick', () => {
+    renderEditing('Shingles ');
+    expect(
+      screen.getByText(/matches several library entries/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/^✓ linked to library$/i)
+    ).not.toBeInTheDocument();
+  });
+
   test('a linked record renamed to a shared name still asks for a pick', () => {
     renderEditing('Influenza');
     expect(
