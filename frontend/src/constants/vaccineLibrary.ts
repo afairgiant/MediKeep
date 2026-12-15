@@ -35,40 +35,52 @@ const EMPTY_QUERY_RESULT: VaccineLibraryItem[] = [
 ];
 
 // O(1) lookups; getVaccineByName et al. are called per-option during dropdown
-// renders, so the linear Array.find we used originally added up fast.
-// Precedence: canonical > common_names > short_name > who_code. Mirrors the
-// backend resolver's four-pass build_library_index so the form's link-status
-// hint can't disagree with what the backend will actually link on save.
-const VACCINES_BY_LOWER_NAME = new Map<string, VaccineLibraryItem>();
-const VACCINES_BY_LOWER_COMMON = new Map<string, VaccineLibraryItem>();
-const VACCINES_BY_LOWER_SHORT = new Map<string, VaccineLibraryItem>();
+// renders. Precedence and shared-name handling mirror the backend's
+// index_names, so the form's link-status hint matches what saving will link.
+function namesByTier(v: VaccineLibraryItem): string[][] {
+  const display =
+    v.short_name && v.short_name !== v.vaccine_name
+      ? [`${v.vaccine_name} (${v.short_name})`]
+      : [];
+  return [
+    [v.vaccine_name],
+    v.common_names ?? [],
+    v.short_name ? [v.short_name] : [],
+    display,
+  ].map(tier => tier.filter(Boolean).map(name => name.toLowerCase()));
+}
+
+const VACCINES_BY_ANY_NAME = new Map<string, VaccineLibraryItem>();
+const AMBIGUOUS_LOWER_NAMES = new Set<string>();
 const VACCINES_BY_LOWER_WHO_CODE = new Map<string, VaccineLibraryItem>();
-// Bloated display strings ("<canonical> (<short>)") saved by v0.67.0's form
-// bug — indexed so handleEditImmunization can still auto-link those records.
-const VACCINES_BY_LOWER_DISPLAY = new Map<string, VaccineLibraryItem>();
-for (const v of VACCINE_LIBRARY) {
-  VACCINES_BY_LOWER_NAME.set(v.vaccine_name.toLowerCase(), v);
-  if (v.short_name) {
-    VACCINES_BY_LOWER_SHORT.set(v.short_name.toLowerCase(), v);
-  }
-  if (v.who_code) {
-    VACCINES_BY_LOWER_WHO_CODE.set(v.who_code.toLowerCase(), v);
-  }
-  for (const alt of v.common_names ?? []) {
-    if (alt) {
-      // setdefault — a common_name must never displace another vaccine's
-      // canonical name.
-      const key = alt.toLowerCase();
-      if (!VACCINES_BY_LOWER_COMMON.has(key)) {
-        VACCINES_BY_LOWER_COMMON.set(key, v);
+const LOWER_SHORT_NAMES = new Set<string>();
+{
+  const claimsByTier: Map<string, Set<VaccineLibraryItem>>[] = [];
+  for (const v of VACCINE_LIBRARY) {
+    namesByTier(v).forEach((names, tier) => {
+      const claims = (claimsByTier[tier] ??= new Map());
+      for (const name of names) {
+        claims.set(name, (claims.get(name) ?? new Set()).add(v));
       }
+    });
+    if (v.who_code) {
+      VACCINES_BY_LOWER_WHO_CODE.set(v.who_code.toLowerCase(), v);
+    }
+    if (v.short_name) {
+      LOWER_SHORT_NAMES.add(v.short_name.toLowerCase());
     }
   }
-  if (v.short_name && v.short_name !== v.vaccine_name) {
-    VACCINES_BY_LOWER_DISPLAY.set(
-      `${v.vaccine_name} (${v.short_name})`.toLowerCase(),
-      v
-    );
+  for (const claims of claimsByTier) {
+    for (const [name, candidates] of claims) {
+      if (VACCINES_BY_ANY_NAME.has(name) || AMBIGUOUS_LOWER_NAMES.has(name)) {
+        continue;
+      }
+      if (candidates.size === 1) {
+        VACCINES_BY_ANY_NAME.set(name, [...candidates][0]);
+      } else {
+        AMBIGUOUS_LOWER_NAMES.add(name);
+      }
+    }
   }
 }
 
@@ -143,14 +155,15 @@ export function getVaccineByName(
   // form's link-status hint) don't silently miss a match because of trailing
   // whitespace from copy-paste or accidental keystrokes.
   const needle = vaccineName.trim().toLowerCase();
-  if (!needle) return undefined;
+  if (!needle || AMBIGUOUS_LOWER_NAMES.has(needle)) return undefined;
   return (
-    VACCINES_BY_LOWER_NAME.get(needle) ??
-    VACCINES_BY_LOWER_COMMON.get(needle) ??
-    VACCINES_BY_LOWER_SHORT.get(needle) ??
-    VACCINES_BY_LOWER_WHO_CODE.get(needle) ??
-    VACCINES_BY_LOWER_DISPLAY.get(needle)
+    VACCINES_BY_ANY_NAME.get(needle) ?? VACCINES_BY_LOWER_WHO_CODE.get(needle)
   );
+}
+
+/** True when the name is shared by several library entries, so it links none. */
+export function isAmbiguousVaccineName(vaccineName: string): boolean {
+  return AMBIGUOUS_LOWER_NAMES.has(vaccineName.trim().toLowerCase());
 }
 
 export function getVaccineByWhoCode(
@@ -212,7 +225,7 @@ export function extractVaccineName(selection: string): string {
   const trimmed = selection.trim();
   const lowered = trimmed.toLowerCase();
   let bestSuffix = '';
-  for (const shortName of VACCINES_BY_LOWER_SHORT.keys()) {
+  for (const shortName of LOWER_SHORT_NAMES) {
     const suffix = ` (${shortName})`;
     if (suffix.length > bestSuffix.length && lowered.endsWith(suffix)) {
       bestSuffix = suffix;
