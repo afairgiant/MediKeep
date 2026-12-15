@@ -3,7 +3,6 @@ from typing import Any, Dict, Optional
 from sqlalchemy import (
     JSON,
     Column,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -14,6 +13,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship as orm_relationship
 
 from app.models.base import Base, get_utc_now
+from app.models.types import UtcDateTime
 
 
 class ActivityLog(Base):
@@ -46,7 +46,7 @@ class ActivityLog(Base):
         JSON, nullable=True
     )  # Store additional context like IP, changes made, etc.
     # Timestamps
-    timestamp = Column(DateTime, default=get_utc_now, nullable=False)
+    timestamp = Column(UtcDateTime, default=get_utc_now, nullable=False)
 
     # Client information
     ip_address = Column(String, nullable=True)

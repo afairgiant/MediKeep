@@ -13,6 +13,7 @@ import mcp_types
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.utils.datetime_utils import utc_isoformat
 from app.mcp.ids import encode_id
 from app.mcp.principal import McpPrincipal
 from app.mcp.record_args import DEFAULT_LIMIT, MAX_FILTERS, MAX_LIMIT, OPERATORS
@@ -69,7 +70,7 @@ def get_my_access(
     result: dict[str, Any] = {
         "token": {
             "name": principal.token_name,
-            "expires_at": principal.expires_at.isoformat() + "Z",
+            "expires_at": utc_isoformat(principal.expires_at),
         },
         "access": dump_scopes(principal.scopes),
     }

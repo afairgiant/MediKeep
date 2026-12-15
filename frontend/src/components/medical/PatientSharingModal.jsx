@@ -73,6 +73,12 @@ const safeParseJSON = (jsonString, fieldName = 'custom_permissions') => {
   }
 };
 
+// A datetime-local input takes local wall time, which toISOString() does not give
+const toDateTimeLocalValue = date =>
+  new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+
 const PatientSharingModal = ({ opened, onClose, patient, onShareUpdate }) => {
   const { t } = useTranslation(['invitations', 'shared']);
   const { invalidatePatientList } = useCacheManager();
@@ -646,12 +652,7 @@ const PatientSharingModal = ({ opened, onClose, patient, onShareUpdate }) => {
                     placeholder="Select expiration date and time"
                     value={
                       formData.expires_at
-                        ? new Date(
-                            formData.expires_at -
-                              formData.expires_at.getTimezoneOffset() * 60000
-                          )
-                            .toISOString()
-                            .slice(0, 16)
+                        ? toDateTimeLocalValue(formData.expires_at)
                         : ''
                     }
                     onChange={e =>
@@ -662,7 +663,7 @@ const PatientSharingModal = ({ opened, onClose, patient, onShareUpdate }) => {
                           : null,
                       })
                     }
-                    min={new Date().toISOString().slice(0, 16)}
+                    min={toDateTimeLocalValue(new Date())}
                   />
                 )}
 

@@ -1,4 +1,5 @@
 import { describe, test, expect } from 'vitest';
+import { timezoneService } from '../services/timezoneService';
 import dayjs from 'dayjs';
 import {
   getLocaleForFormat,
@@ -33,6 +34,22 @@ describe('dateFormatUtils', () => {
   });
 
   describe('formatDateWithPreference', () => {
+    test("dates an instant in the server's timezone once it is known", () => {
+      const { initialized, timezone } = timezoneService;
+      timezoneService.initialized = true;
+      timezoneService.timezone = 'America/New_York';
+      try {
+        expect(formatDateWithPreference('2026-12-02T03:00:00Z', 'mdy')).toBe(
+          '12/01/2026'
+        );
+        expect(formatDateWithPreference('2026-12-02', 'mdy')).toBe(
+          '12/02/2026'
+        );
+      } finally {
+        Object.assign(timezoneService, { initialized, timezone });
+      }
+    });
+
     test('returns N/A for null value', () => {
       expect(formatDateWithPreference(null)).toBe('N/A');
     });

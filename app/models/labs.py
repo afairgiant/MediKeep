@@ -3,7 +3,6 @@ from sqlalchemy import (
     Boolean,
     Column,
     Date,
-    DateTime,
     Float,
     ForeignKey,
     Index,
@@ -14,6 +13,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class LabResult(Base):
@@ -55,9 +55,9 @@ class LabResult(Base):
 
     # Audit fields. Nullable because rows saved before these had defaults
     # (#1376) were left empty rather than backfilled.
-    created_at = Column(DateTime, default=get_utc_now, nullable=True)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=True)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=True
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=True
     )
 
     # Panel flag — true for lab results created as containers for test components
@@ -125,7 +125,7 @@ class LabResultFile(Base):
     file_size = Column(Integer, nullable=True)  # Size of the file in bytes
     description = Column(String, nullable=True)  # Optional description of the file
     uploaded_at = Column(
-        DateTime, nullable=False
+        UtcDateTime, nullable=False
     )  # Timestamp of when the file was uploaded
 
     # Table Relationships
@@ -184,9 +184,9 @@ class LabTestComponent(Base):
     notes = Column(Text, nullable=True)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
@@ -230,9 +230,9 @@ class StandardizedTest(Base):
     system = Column(String(100), nullable=True)
     loinc_class = Column(String(100), nullable=True)
     display_order = Column(Integer, nullable=True)
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Indexes for performance

@@ -5,6 +5,10 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import and_, func, nullslast, or_
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.utils.datetime_utils import (
+    facility_day_start_utc,
+    facility_next_day_start_utc,
+)
 from app.crud.base import CRUDBase
 from app.models.models import LabResult, LabTestComponent
 from app.schemas.lab_test_component import (
@@ -601,14 +605,28 @@ class CRUDLabTestComponent(
 
         query = apply_unit_filter(query, self.model.unit, unit)
 
-        if date_from or date_to:
-            recorded_date_expr = func.coalesce(
-                LabResult.completed_date, func.date(self.model.created_at)
+        # A result with no completed date is dated by when it was created
+        no_completed_date = LabResult.completed_date.is_(None)
+        if date_from:
+            query = query.filter(
+                or_(
+                    LabResult.completed_date >= date_from,
+                    and_(
+                        no_completed_date,
+                        self.model.created_at >= facility_day_start_utc(date_from),
+                    ),
+                )
             )
-            if date_from:
-                query = query.filter(recorded_date_expr >= date_from)
-            if date_to:
-                query = query.filter(recorded_date_expr <= date_to)
+        if date_to:
+            query = query.filter(
+                or_(
+                    LabResult.completed_date <= date_to,
+                    and_(
+                        no_completed_date,
+                        self.model.created_at < facility_next_day_start_utc(date_to),
+                    ),
+                )
+            )
 
         recorded_date_sort_expr = _recorded_date_sort_expr(
             LabResult.completed_date, self.model.created_at

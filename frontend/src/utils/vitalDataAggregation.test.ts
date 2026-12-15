@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
+import { timezoneService } from '../services/timezoneService';
 import {
+  aggregateDataPoints,
   convertToChartData,
   AggregatedDataPoint,
 } from './vitalDataAggregation';
@@ -30,7 +32,8 @@ describe('convertToChartData', () => {
   });
 
   it('timestamp matches the date field', () => {
-    const iso = '2024-06-01T12:00:00.000Z';
+    // A period starts at local midnight, as aggregateDataPoints builds it
+    const iso = new Date(2024, 5, 1).toISOString();
     const result = convertToChartData([makePoint(iso)]);
     expect(result[0].timestamp).toBe(new Date(iso).getTime());
     expect(result[0].date).toBe('2024-06-01');
@@ -85,5 +88,44 @@ describe('convertToChartData', () => {
     expect(result[0].secondaryValue).toBeUndefined();
     expect(result[0].secondaryMin).toBeUndefined();
     expect(result[0].secondaryMax).toBeUndefined();
+  });
+});
+
+describe('aggregateDataPoints', () => {
+  const original = {
+    initialized: timezoneService.initialized,
+    timezone: timezoneService.timezone,
+  };
+
+  afterEach(() => {
+    Object.assign(timezoneService, original);
+  });
+
+  it("groups readings by their day in the server's timezone", () => {
+    timezoneService.initialized = true;
+    timezoneService.timezone = 'America/New_York';
+    // Both are December 1 in New York; only the first is in UTC
+    const result = aggregateDataPoints(
+      [
+        { id: 1, value: 100, recorded_date: '2026-12-01T18:00:00Z' },
+        { id: 2, value: 110, recorded_date: '2026-12-02T03:00:00Z' },
+      ],
+      'daily'
+    );
+
+    expect(result).toHaveLength(1);
+    expect(convertToChartData(result)[0].date).toBe('2026-12-01');
+  });
+
+  it('starts a biweekly period on the same day whether or not clocks have changed', () => {
+    timezoneService.initialized = true;
+    timezoneService.timezone = 'UTC';
+    // 14-day periods count from January 1, so July 2 starts one (13 x 14 = 182)
+    const result = aggregateDataPoints(
+      [{ id: 1, value: 100, recorded_date: '2026-07-02T16:00:00Z' }],
+      'biweekly'
+    );
+
+    expect(convertToChartData(result)[0].date).toBe('2026-07-02');
   });
 });
