@@ -1,9 +1,21 @@
-import React, { useState } from 'react';
+import { useMemo, useState } from 'react';
+import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
-import { Card, Stack, Group, Text, Badge, Button, Divider } from '@mantine/core';
+import {
+  Card,
+  Stack,
+  Group,
+  Text,
+  Badge,
+  Button,
+  Divider,
+  Tooltip,
+} from '@mantine/core';
 import StatusBadge from '../StatusBadge';
 import FileCountBadge from '../../shared/FileCountBadge';
-import { ClickableTagBadge } from '../../common/ClickableTagBadge';
+import NotesView from '../../shared/NotesView';
+import { notesToPlainText } from '../../../utils/notesMarkdown';
+import CardTagBadges from '../../shared/CardTagBadges';
 import { useTagColors } from '../../../hooks/useTagColors';
 import logger from '../../../services/logger';
 import { createCardClickHandler } from '../../../utils/helpers';
@@ -24,14 +36,22 @@ const BaseMedicalCard = ({
   onDelete,
   entityType,
   children,
+  // Extra buttons shown right after View
+  actions,
   onError,
   disableCardClick = false,
-  getTagColor: getTagColorProp
+  disableActions = false,
+  disableActionsTooltip,
+  getTagColor: getTagColorProp,
 }) => {
   const { t } = useTranslation(['common', 'shared']);
   const [notesExpanded, setNotesExpanded] = useState(false);
   const { getTagColor: getTagColorHook } = useTagColors();
   const getTagColor = getTagColorProp || getTagColorHook;
+  const notesPreview = useMemo(() => notesToPlainText(notes), [notes]);
+  // Multi-line notes carry lists or paragraphs the collapsed preview flattens.
+  const notesExpandable =
+    notesPreview.length > 120 || notes?.trim().includes('\n');
   const handleError = (error, action) => {
     logger.error('base_medical_card_error', {
       message: `Error in BaseMedicalCard during ${action}`,
@@ -39,7 +59,7 @@ const BaseMedicalCard = ({
       error: error.message,
       component: 'BaseMedicalCard',
     });
-    
+
     if (onError) {
       onError(error);
     }
@@ -76,8 +96,10 @@ const BaseMedicalCard = ({
         shadow="sm"
         radius="md"
         h="100%"
-        className={disableCardClick ? undefined : "clickable-card"}
-        onClick={disableCardClick ? undefined : createCardClickHandler(safeOnView)}
+        className={disableCardClick ? undefined : 'clickable-card'}
+        onClick={
+          disableCardClick ? undefined : createCardClickHandler(safeOnView)
+        }
         style={{
           display: 'flex',
           flexDirection: 'column',
@@ -89,29 +111,29 @@ const BaseMedicalCard = ({
             <Stack gap="xs" style={{ flex: 1 }}>
               {/* Handle title as either string or complex element */}
               {typeof title === 'string' ? (
-                <Text fw={600} size="lg">{title}</Text>
+                <Text fw={600} size="lg">
+                  {title}
+                </Text>
               ) : (
                 <div>{title}</div>
               )}
-              {subtitle && <Text size="sm" c="dimmed">{subtitle}</Text>}
+              {subtitle && (
+                <Text size="sm" c="dimmed">
+                  {subtitle}
+                </Text>
+              )}
               <Group gap="xs">
                 {badges.map((badge, index) => (
-                  <Badge key={index} variant="light" color={badge.color} size="md">
+                  <Badge
+                    key={index}
+                    variant="light"
+                    color={badge.color}
+                    size="md"
+                  >
                     {badge.label}
                   </Badge>
                 ))}
-                {tags.length > 0 && tags.slice(0, 2).map((tag) => (
-                  <ClickableTagBadge
-                    key={tag}
-                    tag={tag}
-                    color={getTagColor(tag)}
-                    size="sm"
-                    compact
-                  />
-                ))}
-                {tags.length > 2 && (
-                  <Text size="xs" c="dimmed">+{tags.length - 2}</Text>
-                )}
+                <CardTagBadges tags={tags} getTagColor={getTagColor} />
                 {entityType && (
                   <FileCountBadge
                     count={fileCount}
@@ -135,9 +157,12 @@ const BaseMedicalCard = ({
                 <Text size="sm" fw={500} c="dimmed" w={120}>
                   {field.label}:
                 </Text>
-                {field.render ? field.render(field.value) : (
+                {field.render ? (
+                  field.render(field.value)
+                ) : (
                   <Text size="sm" style={field.style || {}}>
-                    {field.value || t('shared:labels.notSpecified', 'Not specified')}
+                    {field.value ||
+                      t('shared:labels.notSpecified', 'Not specified')}
                   </Text>
                 )}
               </Group>
@@ -150,13 +175,21 @@ const BaseMedicalCard = ({
           {notes && (
             <Stack gap="xs">
               <Divider />
-              <Text size="sm" fw={500} c="dimmed">{t('shared:tabs.notes', 'Notes')}</Text>
-              <Text size="sm" lineClamp={notesExpanded ? undefined : 2}>{notes}</Text>
-              {notes.length > 120 && (
+              <Text size="sm" fw={500} c="dimmed">
+                {t('shared:tabs.notes', 'Notes')}
+              </Text>
+              {notesExpanded || !notesExpandable ? (
+                <NotesView value={notes} />
+              ) : (
+                <Text size="sm" lineClamp={2}>
+                  {notesPreview}
+                </Text>
+              )}
+              {notesExpandable && (
                 <Button
                   variant="subtle"
                   size="compact-xs"
-                  onClick={() => setNotesExpanded((prev) => !prev)}
+                  onClick={() => setNotesExpanded(prev => !prev)}
                   style={{ alignSelf: 'flex-start' }}
                 >
                   {notesExpanded
@@ -175,29 +208,62 @@ const BaseMedicalCard = ({
             <Button variant="filled" size="xs" onClick={safeOnView}>
               {t('buttons.view')}
             </Button>
-            <Button variant="filled" size="xs" onClick={safeOnEdit}>
-              {t('shared:labels.edit')}
-            </Button>
-            <Button variant="filled" color="red" size="xs" onClick={safeOnDelete}>
-              {t('buttons.delete')}
-            </Button>
+            {actions}
+            <Tooltip
+              label={disableActionsTooltip}
+              disabled={!disableActions || !disableActionsTooltip}
+            >
+              <span>
+                <Button
+                  variant="filled"
+                  size="xs"
+                  onClick={safeOnEdit}
+                  disabled={disableActions}
+                >
+                  {t('shared:labels.edit')}
+                </Button>
+              </span>
+            </Tooltip>
+            <Tooltip
+              label={disableActionsTooltip}
+              disabled={!disableActions || !disableActionsTooltip}
+            >
+              <span>
+                <Button
+                  variant="filled"
+                  color="red"
+                  size="xs"
+                  onClick={safeOnDelete}
+                  disabled={disableActions}
+                >
+                  {t('buttons.delete')}
+                </Button>
+              </span>
+            </Tooltip>
           </Group>
         </Stack>
       </Card>
     );
   } catch (error) {
     handleError(error, 'render');
-    
+
     return (
       <Card withBorder shadow="sm" radius="md" h="100%">
         <Stack align="center" justify="center" h="100%">
           <Text c="red" size="sm" ta="center">
-            {t('messages.displayError', 'Unable to display this item. Please try refreshing the page.')}
+            {t(
+              'messages.displayError',
+              'Unable to display this item. Please try refreshing the page.'
+            )}
           </Text>
         </Stack>
       </Card>
     );
   }
+};
+
+BaseMedicalCard.propTypes = {
+  actions: PropTypes.node,
 };
 
 export default BaseMedicalCard;

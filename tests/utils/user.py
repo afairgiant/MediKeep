@@ -1,14 +1,18 @@
 """
 User utilities for testing.
 """
+
 import random
 import string
+from datetime import date
 from typing import Dict
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.crud.user import user as user_crud
+from app.models.patient import Patient
+from app.models.sharing import PatientShare
 from app.schemas.user import UserCreate
 from app.core.utils.security import create_access_token
 
@@ -36,7 +40,7 @@ def create_random_user(db: Session) -> dict:
         email=email,
         password=password,
         full_name=full_name,
-        role="user"
+        role="user",
     )
 
     user = user_crud.create(db=db, obj_in=user_in)
@@ -47,11 +51,13 @@ def create_random_user(db: Session) -> dict:
         "password": password,
         "username": username,
         "email": email,
-        "full_name": full_name
+        "full_name": full_name,
     }
 
 
-def create_user_authentication_headers(*, client: TestClient, username: str, password: str) -> Dict[str, str]:
+def create_user_authentication_headers(
+    *, client: TestClient, username: str, password: str
+) -> Dict[str, str]:
     """Create authentication headers by logging in with username and password."""
     data = {"username": username, "password": password}
     r = client.post("/api/v1/auth/login", data=data)
@@ -82,7 +88,7 @@ def create_admin_user(db: Session) -> dict:
         email=email,
         password=password,
         full_name=full_name,
-        role="admin"
+        role="admin",
     )
 
     user = user_crud.create(db=db, obj_in=user_in)
@@ -93,7 +99,7 @@ def create_admin_user(db: Session) -> dict:
         "password": password,
         "username": username,
         "email": email,
-        "full_name": full_name
+        "full_name": full_name,
     }
 
 
@@ -119,12 +125,10 @@ def create_test_user_with_patient(db: Session) -> dict:
         last_name="Patient",
         birth_date=date(1990, 1, 1),
         gender="M",
-        address="123 Test Street"
+        address="123 Test Street",
     )
     patient = patient_crud.create_for_user(
-        db=db,
-        user_id=user.id,
-        patient_data=patient_data
+        db=db, user_id=user.id, patient_data=patient_data
     )
 
     # CRITICAL: Set as active patient for multi-patient system
@@ -134,3 +138,36 @@ def create_test_user_with_patient(db: Session) -> dict:
 
     user_data["patient"] = patient
     return user_data
+
+
+def share_patient(db: Session, owner, patient_id: int, permission: str):
+    """A new user the owner shared patient_id with; returns (user, auth headers)."""
+    other = create_random_user(db)["user"]
+    db.add(
+        PatientShare(
+            patient_id=patient_id,
+            shared_by_user_id=owner.id,
+            shared_with_user_id=other.id,
+            permission_level=permission,
+            is_active=True,
+        )
+    )
+    other.active_patient_id = patient_id
+    db.commit()
+    return other, create_user_token_headers(other.username)
+
+
+def create_family_member(db: Session, owner) -> Patient:
+    """Another patient owned by owner, so fully accessible to them."""
+    holder = create_random_user(db)
+    patient = Patient(
+        user_id=holder["user"].id,
+        owner_user_id=owner.id,
+        first_name="Sibling",
+        last_name="User",
+        birth_date=date(2012, 6, 1),
+        gender="F",
+    )
+    db.add(patient)
+    db.commit()
+    return patient

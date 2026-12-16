@@ -1,19 +1,29 @@
 from datetime import date, datetime
-from typing import List, Optional
+from typing import ClassVar, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, ValidationInfo
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from app.models.enums import get_all_condition_statuses, get_all_severity_levels
-from app.schemas.base_tags import TaggedEntityMixin
+from app.schemas.base_tags import (
+    TaggedEntityMixin,
+    TaggedEntityResponseMixin,
+    TaggedEntityUpdateMixin,
+)
+from app.schemas.merged_rules import MergedRule, ordered_check
 from app.schemas.validators import validate_date_not_future, validate_text_field
+from app.schemas.read_model import read_model
 
+
+check_end_after_onset = ordered_check("End date cannot be before onset date")
 
 # Pre-fetch valid values for reuse
 VALID_CONDITION_STATUSES = get_all_condition_statuses()
 VALID_SEVERITY_LEVELS = get_all_severity_levels()
 
 
-def _validate_condition_status(v: Optional[str], required: bool = True) -> Optional[str]:
+def _validate_condition_status(
+    v: Optional[str], required: bool = True
+) -> Optional[str]:
     """Validate condition status value."""
     if v is None:
         if required:
@@ -21,7 +31,9 @@ def _validate_condition_status(v: Optional[str], required: bool = True) -> Optio
         return None
     lower_v = v.lower()
     if lower_v not in VALID_CONDITION_STATUSES:
-        raise ValueError(f"Status must be one of: {', '.join(VALID_CONDITION_STATUSES)}")
+        raise ValueError(
+            f"Status must be one of: {', '.join(VALID_CONDITION_STATUSES)}"
+        )
     return lower_v
 
 
@@ -90,9 +102,7 @@ class ConditionBase(TaggedEntityMixin):
             return None
         if v > date.today():
             raise ValueError("End date cannot be in the future")
-        onset_date = info.data.get("onset_date")
-        if onset_date and v < onset_date:
-            raise ValueError("End date cannot be before onset date")
+        check_end_after_onset(info.data.get("onset_date"), v)
         return v
 
     @field_validator("severity")
@@ -105,7 +115,7 @@ class ConditionCreate(ConditionBase):
     pass
 
 
-class ConditionUpdate(BaseModel):
+class ConditionUpdate(TaggedEntityUpdateMixin):
     condition_name: Optional[str] = Field(None, max_length=500)
     diagnosis: Optional[str] = Field(None, min_length=2, max_length=500)
     notes: Optional[str] = Field(None, max_length=5000)
@@ -118,7 +128,10 @@ class ConditionUpdate(BaseModel):
     code_description: Optional[str] = Field(None, max_length=500)
     practitioner_id: Optional[int] = Field(None, gt=0)
     # Note: medication_id removed - use ConditionMedication junction table instead
-    tags: Optional[List[str]] = None
+
+    MERGED_RULES: ClassVar[tuple[MergedRule, ...]] = (
+        MergedRule(("onset_date", "end_date"), check_end_after_onset),
+    )
 
     @field_validator("status")
     @classmethod
@@ -132,14 +145,9 @@ class ConditionUpdate(BaseModel):
 
     @field_validator("end_date")
     @classmethod
-    def validate_end_date(cls, v, info: ValidationInfo):
-        if v is None:
-            return None
-        if v > date.today():
+    def validate_end_date(cls, v):
+        if v is not None and v > date.today():
             raise ValueError("End date cannot be in the future")
-        onset_date = info.data.get("onset_date")
-        if onset_date and v < onset_date:
-            raise ValueError("End date cannot be before onset date")
         return v
 
     @field_validator("severity")
@@ -148,7 +156,7 @@ class ConditionUpdate(BaseModel):
         return _validate_severity(v)
 
 
-class ConditionResponse(ConditionBase):
+class ConditionResponse(TaggedEntityResponseMixin, read_model(ConditionBase)):
     id: int
 
     model_config = ConfigDict(from_attributes=True)
@@ -205,7 +213,9 @@ class ConditionWithRelations(ConditionResponse):
                     treatments.append(
                         {
                             "id": getattr(treatment, "id", None),
-                            "treatment_name": getattr(treatment, "treatment_name", None),
+                            "treatment_name": getattr(
+                                treatment, "treatment_name", None
+                            ),
                             "status": getattr(treatment, "status", None),
                             "start_date": getattr(treatment, "start_date", None),
                             "end_date": getattr(treatment, "end_date", None),
@@ -285,7 +295,7 @@ class ConditionMedicationUpdate(BaseModel):
         return _validate_relevance_note(v)
 
 
-class ConditionMedicationResponse(ConditionMedicationBase):
+class ConditionMedicationResponse(read_model(ConditionMedicationBase)):
     """Schema for condition medication relationship response"""
 
     id: int
@@ -299,6 +309,15 @@ class ConditionMedicationWithDetails(ConditionMedicationResponse):
     """Schema for condition medication relationship with medication details"""
 
     medication: Optional[dict] = None  # Will contain medication details
+
+    model_config = {"from_attributes": True}
+
+
+class MedicationConditionWithDetails(ConditionMedicationResponse):
+    """Schema for a condition medication relationship seen from the medication,
+    with the condition details"""
+
+    condition: Optional[dict] = None  # Will contain condition details
 
     model_config = {"from_attributes": True}
 

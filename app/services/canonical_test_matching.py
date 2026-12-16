@@ -8,12 +8,12 @@ to canonical standardized test names from the test library.
 This ensures consistency across lab results from different sources.
 """
 
-from typing import List, Dict, Any, Optional
 import re
+from typing import Any, Dict, List, Optional
 
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
-from app.services.test_library_loader import get_tests, get_all_canonical_names
+from app.services.test_library_loader import get_all_canonical_names, get_tests
 
 logger = get_logger(__name__, "app")
 
@@ -35,11 +35,14 @@ class CanonicalTestMatchingService:
         """Initialize the canonical test matching service and build lookup indices."""
         self._test_library: List[Dict[str, Any]] = get_tests()
         self._build_lookup_indices()
-        logger.info("Canonical test matching service initialized", extra={
-            LogFields.CATEGORY: "app",
-            LogFields.EVENT: "canonical_matching_initialized",
-            LogFields.COUNT: len(self._test_library),
-        })
+        logger.info(
+            "Canonical test matching service initialized",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "canonical_matching_initialized",
+                LogFields.COUNT: len(self._test_library),
+            },
+        )
 
     def _build_lookup_indices(self):
         """
@@ -48,27 +51,57 @@ class CanonicalTestMatchingService:
         Three separate dicts are used to preserve matching priority:
         test_name matches take precedence over abbreviation matches,
         which take precedence over common_name matches.
+
+        Logs a warning on any dict-key overwrite to surface data drift at
+        startup. The CI validator (scripts/validate_test_library.py) should
+        catch these before merge; the log is defense in depth.
         """
-        # Maps lowercased key -> (canonical_name, match_type)
         self._by_test_name: Dict[str, str] = {}
         self._by_abbreviation: Dict[str, str] = {}
         self._by_common_name: Dict[str, str] = {}
-        # Maps lowercased canonical name -> full test dict
         self._info_by_name: Dict[str, Dict[str, Any]] = {}
+
+        def _assign(
+            mapping: Dict[str, str], key: str, canonical_name: str, collision_type: str
+        ):
+            previous = mapping.get(key)
+            if previous is not None and previous != canonical_name:
+                logger.warning(
+                    "Test library collision detected at startup",
+                    extra={
+                        LogFields.CATEGORY: "app",
+                        LogFields.EVENT: "test_library_collision",
+                        "collision_type": collision_type,
+                        "key": key,
+                        "previous_canonical": previous,
+                        "new_canonical": canonical_name,
+                    },
+                )
+            mapping[key] = canonical_name
 
         for test in self._test_library:
             canonical_name = test["test_name"]
-            canonical_lower = canonical_name.lower()
+            canonical_lower = canonical_name.strip().lower()
 
-            self._by_test_name[canonical_lower] = canonical_name
+            _assign(self._by_test_name, canonical_lower, canonical_name, "test_name")
             self._info_by_name[canonical_lower] = test
 
             abbreviation = test.get("abbreviation")
             if abbreviation:
-                self._by_abbreviation[abbreviation.lower()] = canonical_name
+                _assign(
+                    self._by_abbreviation,
+                    abbreviation.strip().lower(),
+                    canonical_name,
+                    "abbreviation",
+                )
 
             for common_name in test.get("common_names", []):
-                self._by_common_name[common_name.lower()] = canonical_name
+                _assign(
+                    self._by_common_name,
+                    common_name.strip().lower(),
+                    canonical_name,
+                    "common_name",
+                )
 
     @property
     def test_library(self) -> List[Dict[str, Any]]:
@@ -78,7 +111,7 @@ class CanonicalTestMatchingService:
     def _normalize_input(self, test_name: str) -> str:
         """Normalize test name by stripping whitespace and trailing punctuation."""
         normalized = test_name.strip()
-        return re.sub(r'[,;:]+$', '', normalized)
+        return re.sub(r"[,;:]+$", "", normalized)
 
     def find_canonical_match(self, test_name: str) -> Optional[str]:
         """
@@ -100,44 +133,56 @@ class CanonicalTestMatchingService:
         # Priority 1: test_name match
         canonical_name = self._by_test_name.get(normalized_input)
         if canonical_name:
-            logger.debug("Matched on test_name", extra={
-                LogFields.CATEGORY: "app",
-                LogFields.EVENT: "canonical_match_found",
-                "input": test_name,
-                "canonical_name": canonical_name,
-                "match_type": "test_name",
-            })
+            logger.debug(
+                "Matched on test_name",
+                extra={
+                    LogFields.CATEGORY: "app",
+                    LogFields.EVENT: "canonical_match_found",
+                    "input": test_name,
+                    "canonical_name": canonical_name,
+                    "match_type": "test_name",
+                },
+            )
             return canonical_name
 
         # Priority 2: abbreviation match
         canonical_name = self._by_abbreviation.get(normalized_input)
         if canonical_name:
-            logger.debug("Matched on abbreviation", extra={
-                LogFields.CATEGORY: "app",
-                LogFields.EVENT: "canonical_match_found",
-                "input": test_name,
-                "canonical_name": canonical_name,
-                "match_type": "abbreviation",
-            })
+            logger.debug(
+                "Matched on abbreviation",
+                extra={
+                    LogFields.CATEGORY: "app",
+                    LogFields.EVENT: "canonical_match_found",
+                    "input": test_name,
+                    "canonical_name": canonical_name,
+                    "match_type": "abbreviation",
+                },
+            )
             return canonical_name
 
         # Priority 3: common_name match
         canonical_name = self._by_common_name.get(normalized_input)
         if canonical_name:
-            logger.debug("Matched on common_name", extra={
-                LogFields.CATEGORY: "app",
-                LogFields.EVENT: "canonical_match_found",
-                "input": test_name,
-                "canonical_name": canonical_name,
-                "match_type": "common_name",
-            })
+            logger.debug(
+                "Matched on common_name",
+                extra={
+                    LogFields.CATEGORY: "app",
+                    LogFields.EVENT: "canonical_match_found",
+                    "input": test_name,
+                    "canonical_name": canonical_name,
+                    "match_type": "common_name",
+                },
+            )
             return canonical_name
 
-        logger.debug("No canonical match found", extra={
-            LogFields.CATEGORY: "app",
-            LogFields.EVENT: "canonical_match_not_found",
-            "input": test_name,
-        })
+        logger.debug(
+            "No canonical match found",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "canonical_match_not_found",
+                "input": test_name,
+            },
+        )
         return None
 
     def get_test_info(self, test_name: str) -> Optional[Dict[str, Any]]:

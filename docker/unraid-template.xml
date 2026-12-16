@@ -23,7 +23,7 @@
   <DateInstalled></DateInstalled>
   <DonateText>If you find this application useful, please consider supporting the development.</DonateText>
   <DonateLink>https://github.com/sponsors/afairgiant</DonateLink>
-  <Requires>PostgreSQL database (can use postgresql container)</Requires>
+  <Requires>PostgreSQL 15-18 database (can use postgresql container)</Requires>
   <Config Name="WebUI Port" Target="8000" Default="8000" Mode="tcp"
     Description="Port for accessing the web interface" Type="Port" Display="always" Required="true"
     Mask="false">8000</Config>
@@ -76,7 +76,7 @@
     Description="SSO Allowed Domains (JSON array)" Type="Variable" Display="advanced"
     Required="false" Mask="false">[]</Config>
   <Config Name="SSO Enabled" Target="SSO_ENABLED" Default="false" Mode=""
-    Description="Enable Single Sign-On" Type="Variable" Display="advanced" Required="false"
+    Description="Enable Single Sign-On. Accepted values are true/false, 1/0, yes/no, on/off - anything else stops the container with an error naming this variable." Type="Variable" Display="advanced" Required="false"
     Mask="false">false</Config>
   <Config Name="SSO Client ID" Target="SSO_CLIENT_ID" Default="" Mode=""
     Description="SSO Client ID (if SSO enabled)" Type="Variable" Display="advanced" Required="false"
@@ -84,6 +84,21 @@
   <Config Name="SSO Client Secret" Target="SSO_CLIENT_SECRET" Default="" Mode=""
     Description="SSO Client Secret (if SSO enabled)" Type="Variable" Display="advanced"
     Required="false" Mask="true" />
+  <Config Name="SSO Only Mode" Target="SSO_ONLY_MODE" Default="false" Mode=""
+    Description="Refuse password login and registration (403); sign in with SSO only. Requires SSO Enabled - the container will not start without it. Set back to false to recover if the identity provider is unreachable. Accepted values are true/false, 1/0, yes/no, on/off - anything else stops the container with an error naming this variable, rather than leaving password login open."
+    Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+  <Config Name="SSO Auto Redirect" Target="SSO_AUTO_REDIRECT" Default="false" Mode=""
+    Description="Send unauthenticated visitors straight to the identity provider, with /login?local=1 to reach the login page directly. Requires SSO Enabled - the container will not start without it. Same accepted values as SSO Only Mode."
+    Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+  <Config Name="SSO Rate Limit Attempts" Target="SSO_RATE_LIMIT_ATTEMPTS" Default="30" Mode=""
+    Description="Sign-in attempts allowed per IP address per window. Worth raising with SSO Auto Redirect on, where every unauthenticated page load counts as one attempt."
+    Type="Variable" Display="advanced" Required="false" Mask="false">30</Config>
+  <Config Name="SSO Rate Limit Window Minutes" Target="SSO_RATE_LIMIT_WINDOW_MINUTES" Default="10"
+    Mode="" Description="Length of the rate limit window in minutes." Type="Variable"
+    Display="advanced" Required="false" Mask="false">10</Config>
+  <Config Name="Trusted Proxy IPs" Target="TRUSTED_PROXY_IPS" Default="" Mode=""
+    Description="Peers whose X-Forwarded-For / X-Real-IP headers this container believes, comma-separated addresses or CIDRs. Leave empty for the default, which trusts the private ranges a reverse proxy connects from (Nginx Proxy Manager, SWAG, Traefik, Caddy) and ignores the header from anywhere else. Pin an address to trust only that proxy, or set none to ignore these headers entirely - the right choice if you publish this container's port directly to the internet."
+    Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
   <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User ID" Type="Variable"
     Display="advanced" Required="false" Mask="false">99</Config>
   <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group ID" Type="Variable"

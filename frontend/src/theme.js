@@ -1,11 +1,14 @@
 import { createTheme } from '@mantine/core';
 
+const FONT_FAMILY =
+  'Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif';
+
 /**
  * Mantine v8 CSS Variables Resolver.
  * Must be passed to MantineProvider via cssVariablesResolver prop.
  * Returns { variables, light, dark } per ConvertCSSVariablesInput type.
  */
-export const cssVariablesResolver = (theme) => ({
+export const cssVariablesResolver = theme => ({
   variables: {
     '--input-bd-focus': theme.colors.primary[5],
     '--card-shadow': '0 2px 4px rgba(0, 0, 0, 0.1)',
@@ -19,8 +22,10 @@ export const cssVariablesResolver = (theme) => ({
     '--input-placeholder-color': '#3f4a59',
     '--input-section-color': '#000000',
     '--input-bd': '#6b7280',
-    '--mantine-color-body': '#ffffff',
+    '--mantine-color-body': '#e2e8f0',
     '--mantine-color-default': '#ffffff',
+    '--mantine-color-default-border': '#1e293b',
+    '--mantine-color-default-border-hover': '#0f172a',
   },
   dark: {
     '--mantine-color-text': '#f7fafc',
@@ -31,7 +36,9 @@ export const cssVariablesResolver = (theme) => ({
     '--input-section-color': '#f7fafc',
     '--input-bd': '#4a5568',
     '--mantine-color-body': '#1a202c',
-    '--mantine-color-default': '#2d3748',
+    '--mantine-color-default': '#3d4a61',
+    '--mantine-color-default-border': '#718096',
+    '--mantine-color-default-border-hover': '#a0aec0',
   },
 });
 
@@ -93,6 +100,24 @@ export const theme = createTheme({
       '#7f1d1d',
       '#6b1f1f',
     ],
+    // Purple - not one of Mantine's default color names (which stop at
+    // grape/violet/indigo for this hue range). Added specifically so
+    // labCategories.ts's CATEGORY_COLORS (endocrinology: 'purple') resolves
+    // to a real --mantine-color-purple-* token instead of an undefined CSS
+    // variable, which made that category's row background/text/icon fail to
+    // render with no visible error.
+    purple: [
+      '#faf5ff',
+      '#f3e8ff',
+      '#e9d5ff',
+      '#d8b4fe',
+      '#c084fc',
+      '#a855f7',
+      '#9333ea',
+      '#7e22ce',
+      '#6b21a8',
+      '#581c87',
+    ],
   },
 
   /** Set the primary color */
@@ -102,12 +127,10 @@ export const theme = createTheme({
   defaultRadius: 'md',
 
   /** Font settings */
-  fontFamily:
-    'Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif',
+  fontFamily: FONT_FAMILY,
   fontFamilyMonospace: 'Monaco, Courier, monospace',
   headings: {
-    fontFamily:
-      'Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif',
+    fontFamily: FONT_FAMILY,
     fontWeight: '600',
   },
 
@@ -117,6 +140,16 @@ export const theme = createTheme({
       styles: {
         root: {
           fontWeight: 'var(--button-font-weight)',
+        },
+      },
+    },
+    Paper: {
+      styles: {
+        root: {
+          // Mantine v8 defaults Paper bg to --mantine-color-body, which matches
+          // the page background. Pin it to --mantine-color-default so panels stay
+          // distinct from the body in both light and dark modes.
+          backgroundColor: 'var(--mantine-color-default)',
         },
       },
     },

@@ -1,6 +1,5 @@
 import { vi } from 'vitest';
-import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MantineProvider } from '@mantine/core';
 import '@testing-library/jest-dom';
@@ -9,7 +8,7 @@ import EquipmentViewModal from '../EquipmentViewModal';
 // Mock useDateFormat hook - return dates in consistent format
 vi.mock('../../../../hooks/useDateFormat', () => ({
   useDateFormat: () => ({
-    formatDate: (date) => {
+    formatDate: date => {
       if (!date) return null;
       // Parse as UTC to avoid timezone issues
       const d = new Date(date + 'T00:00:00');
@@ -23,6 +22,11 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key, defaultValue) => defaultValue || key,
   }),
+}));
+
+// The document manager makes its own API calls; its contents are not under test
+vi.mock('../../../shared/DocumentManagerWithProgress', () => ({
+  default: () => <div data-testid="document-manager" />,
 }));
 
 // Wrapper component with Mantine provider
@@ -106,7 +110,9 @@ describe('EquipmentViewModal', () => {
       );
 
       // Equipment name may appear multiple times
-      expect(screen.getAllByText('ResMed AirSense 11').length).toBeGreaterThanOrEqual(1);
+      expect(
+        screen.getAllByText('ResMed AirSense 11').length
+      ).toBeGreaterThanOrEqual(1);
     });
 
     test('renders equipment type badge', () => {
@@ -117,7 +123,9 @@ describe('EquipmentViewModal', () => {
       );
 
       // Equipment type may appear multiple times
-      expect(screen.getAllByText('CPAP Machine').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('CPAP Machine').length).toBeGreaterThanOrEqual(
+        1
+      );
     });
 
     test('renders status badge', () => {
@@ -132,6 +140,42 @@ describe('EquipmentViewModal', () => {
     });
   });
 
+  describe('Tabs', () => {
+    test('has the same tabs as the Edit form, opening on Basic Info', () => {
+      render(
+        <MantineWrapper>
+          <EquipmentViewModal {...defaultProps} />
+        </MantineWrapper>
+      );
+
+      const tabs = screen.getAllByRole('tab');
+      expect(tabs.map(tab => tab.textContent)).toEqual([
+        'Basic Info',
+        'Device Details',
+        'Service & Dates',
+        'Documents',
+        'Notes',
+      ]);
+      expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    });
+
+    test('shows the fields of the selected tab', async () => {
+      const user = userEvent.setup();
+      render(
+        <MantineWrapper>
+          <EquipmentViewModal {...defaultProps} />
+        </MantineWrapper>
+      );
+
+      expect(screen.getByText('SN-12345-CPAP')).not.toBeVisible();
+
+      await user.click(screen.getByRole('tab', { name: 'Device Details' }));
+
+      expect(screen.getByText('SN-12345-CPAP')).toBeVisible();
+      expect(screen.getByText('Basic Information')).not.toBeVisible();
+    });
+  });
+
   describe('Basic Information Section', () => {
     test('displays equipment name field', () => {
       render(
@@ -142,7 +186,9 @@ describe('EquipmentViewModal', () => {
 
       expect(screen.getByText('Equipment Name')).toBeInTheDocument();
       // Equipment name appears multiple times (header and details)
-      expect(screen.getAllByText('ResMed AirSense 11').length).toBeGreaterThanOrEqual(1);
+      expect(
+        screen.getAllByText('ResMed AirSense 11').length
+      ).toBeGreaterThanOrEqual(1);
     });
 
     test('displays equipment type', () => {
@@ -154,7 +200,9 @@ describe('EquipmentViewModal', () => {
 
       expect(screen.getByText('Equipment Type')).toBeInTheDocument();
       // Equipment type may appear multiple times
-      expect(screen.getAllByText('CPAP Machine').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('CPAP Machine').length).toBeGreaterThanOrEqual(
+        1
+      );
     });
 
     test('displays status', () => {
@@ -187,7 +235,10 @@ describe('EquipmentViewModal', () => {
 
       render(
         <MantineWrapper>
-          <EquipmentViewModal {...defaultProps} equipment={noPractitionerEquipment} />
+          <EquipmentViewModal
+            {...defaultProps}
+            equipment={noPractitionerEquipment}
+          />
         </MantineWrapper>
       );
 
@@ -304,7 +355,9 @@ describe('EquipmentViewModal', () => {
       );
 
       expect(screen.getByText('Usage Instructions')).toBeInTheDocument();
-      expect(screen.getByText('Use nightly for 7-8 hours. Clean mask weekly.')).toBeInTheDocument();
+      expect(
+        screen.getByText('Use nightly for 7-8 hours. Clean mask weekly.')
+      ).toBeInTheDocument();
     });
 
     test('hides usage instructions section when not available', () => {
@@ -315,7 +368,10 @@ describe('EquipmentViewModal', () => {
 
       render(
         <MantineWrapper>
-          <EquipmentViewModal {...defaultProps} equipment={noInstructionsEquipment} />
+          <EquipmentViewModal
+            {...defaultProps}
+            equipment={noInstructionsEquipment}
+          />
         </MantineWrapper>
       );
 
@@ -324,18 +380,25 @@ describe('EquipmentViewModal', () => {
   });
 
   describe('Notes Section', () => {
-    test('displays notes when available', () => {
+    test('displays notes when available', async () => {
+      const user = userEvent.setup();
       render(
         <MantineWrapper>
           <EquipmentViewModal {...defaultProps} />
         </MantineWrapper>
       );
 
-      expect(screen.getByText('Notes')).toBeInTheDocument();
-      expect(screen.getByText('Patient uses nasal pillow mask. Pressure setting: 10-15 cmH2O')).toBeInTheDocument();
+      await user.click(screen.getByRole('tab', { name: 'Notes' }));
+
+      expect(screen.getByRole('heading', { name: 'Notes' })).toBeVisible();
+      expect(
+        screen.getByText(
+          'Patient uses nasal pillow mask. Pressure setting: 10-15 cmH2O'
+        )
+      ).toBeInTheDocument();
     });
 
-    test('hides notes section when not available', () => {
+    test('says there are no notes when there are none', () => {
       const noNotesEquipment = {
         ...defaultEquipment,
         notes: null,
@@ -347,9 +410,7 @@ describe('EquipmentViewModal', () => {
         </MantineWrapper>
       );
 
-      // Notes header should not appear (as a section title)
-      const sections = screen.queryAllByText('Notes');
-      // May appear in form context but not as a data display section
+      expect(screen.getByText('No notes available')).toBeInTheDocument();
     });
   });
 
@@ -361,9 +422,10 @@ describe('EquipmentViewModal', () => {
         </MantineWrapper>
       );
 
-      expect(screen.getByText('Tags')).toBeInTheDocument();
-      expect(screen.getByText('sleep apnea')).toBeInTheDocument();
-      expect(screen.getByText('nightly use')).toBeInTheDocument();
+      // On the default Basic Info tab (inactive panels are hidden)
+      expect(screen.getByText('Tags')).toBeVisible();
+      expect(screen.getByText('sleep apnea')).toBeVisible();
+      expect(screen.getByText('nightly use')).toBeVisible();
     });
 
     test('hides tags section when not available', () => {
@@ -438,7 +500,9 @@ describe('EquipmentViewModal', () => {
         </MantineWrapper>
       );
 
-      expect(screen.getAllByText('CPAP Machine').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('CPAP Machine').length).toBeGreaterThanOrEqual(
+        1
+      );
     });
 
     test('displays BiPAP type correctly', () => {
@@ -453,7 +517,9 @@ describe('EquipmentViewModal', () => {
         </MantineWrapper>
       );
 
-      expect(screen.getAllByText('BiPAP Machine').length).toBeGreaterThanOrEqual(1);
+      expect(
+        screen.getAllByText('BiPAP Machine').length
+      ).toBeGreaterThanOrEqual(1);
     });
 
     test('displays nebulizer type correctly', () => {
@@ -464,7 +530,10 @@ describe('EquipmentViewModal', () => {
 
       render(
         <MantineWrapper>
-          <EquipmentViewModal {...defaultProps} equipment={nebulizerEquipment} />
+          <EquipmentViewModal
+            {...defaultProps}
+            equipment={nebulizerEquipment}
+          />
         </MantineWrapper>
       );
 
@@ -483,7 +552,9 @@ describe('EquipmentViewModal', () => {
         </MantineWrapper>
       );
 
-      expect(screen.getAllByText('Glucose Monitor').length).toBeGreaterThanOrEqual(1);
+      expect(
+        screen.getAllByText('Glucose Monitor').length
+      ).toBeGreaterThanOrEqual(1);
     });
 
     test('displays "Not specified" for unknown type', () => {
@@ -494,7 +565,10 @@ describe('EquipmentViewModal', () => {
 
       render(
         <MantineWrapper>
-          <EquipmentViewModal {...defaultProps} equipment={unknownTypeEquipment} />
+          <EquipmentViewModal
+            {...defaultProps}
+            equipment={unknownTypeEquipment}
+          />
         </MantineWrapper>
       );
 
@@ -555,12 +629,17 @@ describe('EquipmentViewModal', () => {
 
       render(
         <MantineWrapper>
-          <EquipmentViewModal {...defaultProps} equipment={needsRepairEquipment} />
+          <EquipmentViewModal
+            {...defaultProps}
+            equipment={needsRepairEquipment}
+          />
         </MantineWrapper>
       );
 
       // StatusBadge has no "needs_repair" config - falls to default, label = raw status string
-      expect(screen.getAllByText('needs_repair').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('needs_repair').length).toBeGreaterThanOrEqual(
+        1
+      );
     });
   });
 
@@ -584,7 +663,10 @@ describe('EquipmentViewModal', () => {
 
       render(
         <MantineWrapper>
-          <EquipmentViewModal {...defaultProps} equipment={equipmentWithIdOnly} />
+          <EquipmentViewModal
+            {...defaultProps}
+            equipment={equipmentWithIdOnly}
+          />
         </MantineWrapper>
       );
 
@@ -600,7 +682,10 @@ describe('EquipmentViewModal', () => {
 
       render(
         <MantineWrapper>
-          <EquipmentViewModal {...defaultProps} equipment={equipmentWithUnknownPractitioner} />
+          <EquipmentViewModal
+            {...defaultProps}
+            equipment={equipmentWithUnknownPractitioner}
+          />
         </MantineWrapper>
       );
 
@@ -619,13 +704,18 @@ describe('EquipmentViewModal', () => {
       expect(() => {
         render(
           <MantineWrapper>
-            <EquipmentViewModal {...defaultProps} equipment={minimalEquipment} />
+            <EquipmentViewModal
+              {...defaultProps}
+              equipment={minimalEquipment}
+            />
           </MantineWrapper>
         );
       }).not.toThrow();
 
       // Equipment name may appear multiple times (title and details)
-      expect(screen.getAllByText('Basic Equipment').length).toBeGreaterThanOrEqual(1);
+      expect(
+        screen.getAllByText('Basic Equipment').length
+      ).toBeGreaterThanOrEqual(1);
     });
 
     test('handles empty practitioners list gracefully', () => {

@@ -24,9 +24,10 @@
 ### Technology Stack
 - **Frontend**: React 18, Mantine UI 8.x, Vite 7.x
 - **Backend**: FastAPI, Python 3.12+
-- **Database**: PostgreSQL 15+, SQLAlchemy 2.0, Alembic migrations
+- **Database**: PostgreSQL 15-18, SQLAlchemy 2.0, Alembic migrations
+- **Medical imaging**: pydicom (reads DICOM headers on import); Cornerstone3D (`@cornerstonejs/core`, `tools`, `dicom-image-loader`, `metadata`) decodes and shows the images in the browser, loaded only on the viewer route (`/imaging-studies/:studyId/viewer`)
 - **Authentication**: JWT access tokens, SSO (Google, GitHub, Microsoft/Azure AD)
-- **Localization**: i18next (10 languages: en, fr, de, es, it, pt, ru, sv, nl, pl)
+- **Localization**: i18next (11 languages: en, fr, de, es, it, pt, ru, sv, nl, pl, el)
 - **Deployment**: Docker (single container, frontend + backend)
 - **Testing**: Vitest (frontend), Pytest (backend)
 
@@ -116,6 +117,17 @@ HTTP Request
 ### Authentication
 - JWT access tokens (configurable expiration, default 8 hours)
 - SSO via Google, GitHub, Microsoft/Azure AD, or generic OIDC
+- Every login path finishes in `app/services/auth_session.py` (`complete_login`), which
+  issues the token and cookie, so password and SSO sessions are identical
+- Tokens carry the user's `session_version`; raising it (`user.end_sessions`) ends every
+  existing session. `get_current_user` also rejects deactivated accounts
+- Failed password checks are throttled per username from each IP and per IP
+  (`app/services/login_throttle.py`)
+- Optional TOTP two-factor (`app/services/two_factor_service.py`): a correct password
+  for an enrolled user returns an opaque in-memory `mfa_ticket` instead of a session,
+  and `/auth/two-factor/verify` finishes through `complete_login`. SSO sign-ins skip it,
+  so `/auth/sso/resolve-github-link` refuses to link GitHub by password to an enrolled
+  account
 - Dependency injection for auth: `current_user: User = Depends(get_current_user)`
 - Patient ownership verified on every data access
 
@@ -127,6 +139,21 @@ Cross-cutting concerns (audit logging, notifications, collaboration) are handled
 - Centralized error response format (`app/core/http/`)
 - Structured logging with `LogFields` constants
 - User-friendly messages returned to frontend
+
+### Markdown Notes
+Notes and descriptive free-text fields are stored as the Markdown the user typed, in plain text columns. `app/utils/notes_markdown.py` renders them for the custom report PDF and the PDF data export; `MARKDOWN_FIELDS_BY_SECTION` lists which fields are Markdown. JSON and CSV exports keep the raw Markdown.
+
+The dialect must match the frontend notes renderer:
+- CommonMark plus strikethrough and task lists; a single newline is a line break
+- Links only for `http`, `https` and `mailto`; any other link shows its text only
+- Images show their alt text
+- Raw HTML, indented code blocks, setext headings and character references stay literal text
+
+`tests/fixtures/markdown_notes_cases.json` holds the cases both renderers are tested against: `pdf` is the expected backend output, `html` the expected frontend output.
+
+On the frontend, `components/shared/NotesView` shows a formatted note. It lazy-loads `NotesMarkdown` (react-markdown with remark-gfm, remark-breaks and the `remarkNotesDialect` plugin from `utils/notesMarkdown.ts`), so pages without notes never download the renderer. Collapsed long notes on cards, table cells, search results and print use `notesToPlainText` from the same file instead.
+
+Notes are edited with `components/shared/NotesField`, a drop-in for Mantine `Textarea` with a formatting toolbar (Ctrl/Cmd+B, I, K), a Write/Preview switch and a resizable box. Toolbar edits call `onChange` with `{ target: { name, value } }`, so the existing form handlers work unchanged; the text edits themselves are pure functions in `utils/notesEditing.ts`. In field configs (`utils/medicalFormFields/`), Markdown fields use `type: 'markdown'`, which `BaseMedicalForm`, the medication, visit and insurance forms and `VitalsForm` render as `NotesField`; hand-written forms use `NotesField` directly.
 
 ## Database Architecture
 

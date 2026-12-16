@@ -1,8 +1,11 @@
 {
+  "categories": {
+    "medical": "Medico"
+  },
   "channels": {
     "add": "Aggiungi canale",
     "configTitle": "Configurazione {{type}}",
-    "confirmDelete": "Conferma l'eliminazione di questo canale?",
+    "confirmDelete": "Sei sicuro di voler eliminare questo canale?",
     "createError": "Creazione del canale non riuscita",
     "createFailed": "Impossibile creare il canale",
     "createSuccess": "Canale creato con successo",
@@ -67,7 +70,7 @@
       }
     },
     "empty": "Nessun canale di notifica configurato.",
-    "emptyHint": "Aggiungi un canale per iniziare a ricevere notifiche tramite Discord, Email, Gotify o Webhook.",
+    "emptyHint": "Aggiungi un canale per iniziare a ricevere notifiche tramite Discord, Email, Gotify, ntfy o Webhook.",
     "errors": {
       "fieldRequired": "{{field}} è obbligatorio",
       "nameRequired": "Il nome del canale è obbligatorio"
@@ -87,7 +90,7 @@
       "name": {
         "description": "Un nome descrittivo per identificare questo canale",
         "label": "Nome del canale",
-        "placeholder": "es., Il mio server Discord"
+        "placeholder": "es. Il mio server Discord"
       },
       "title": "Dettagli del canale",
       "type": {
@@ -103,7 +106,7 @@
         "placeholder": "Token dell'applicazione da Gotify"
       },
       "priority": {
-        "description": "Priorita del messaggio (1-10, predefinito 5)",
+        "description": "Priorità del messaggio (1-10, predefinito 5)",
         "placeholder": "5"
       },
       "serverUrl": {
@@ -117,9 +120,30 @@
     "noChannels": "Nessun canale di notifica configurato",
     "noChannelsHint": "Aggiungi un canale per iniziare a ricevere notifiche",
     "notificationsSent": "{{count}} notifiche inviate",
-    "sentCount_one": "{{count}} inviati",
-    "sentCount_many": "{{count}} sent",
-    "sentCount_other": "{{count}} inviati",
+    "ntfy": {
+      "authToken": {
+        "description": "Token Bearer per argomenti protetti (lasciare vuoto per argomenti pubblici)",
+        "label": "Token di autenticazione (opzionale)",
+        "placeholder": "tk_..."
+      },
+      "priority": {
+        "description": "Priorità del messaggio (1=min, 3=predefinito, 5=max)",
+        "label": "Priorità",
+        "placeholder": "3"
+      },
+      "serverUrl": {
+        "description": "URL del server ntfy (predefinito: https://ntfy.sh)",
+        "label": "URL del server",
+        "placeholder": "https://ntfy.sh"
+      },
+      "topic": {
+        "description": "Nome univoco dell'argomento. Iscriviti allo stesso argomento su ntfy.sh o nella tua app ntfy.",
+        "label": "Argomento",
+        "placeholder": "my-alerts"
+      }
+    },
+    "sentCount_one": "{{count}} inviata",
+    "sentCount_other": "{{count}} inviate",
     "test": "Testa",
     "testError": "Invio della notifica di test non riuscito",
     "testFailed": "Notifica di test non riuscita",
@@ -129,6 +153,7 @@
     "types": {
       "discord": "Discord",
       "gotify": "Gotify",
+      "ntfy": "ntfy",
       "webhook": "Webhook"
     },
     "updateError": "Aggiornamento del canale non riuscito",
@@ -160,6 +185,10 @@
   "description": "Configura come ricevere le notifiche per eventi importanti",
   "error": "Impossibile caricare le impostazioni delle notifiche",
   "events": {
+    "backup_code_used": {
+      "description": "Quando un codice di backup viene usato per accedere al tuo account",
+      "name": "Codice di backup usato"
+    },
     "backup_completed": {
       "description": "Quando un backup viene completato con successo",
       "name": "Backup completato"
@@ -173,15 +202,15 @@
       "name": "Vaccinazione in scadenza"
     },
     "immunization_overdue": {
-      "description": "Quando una vaccinazione e oltre la data prevista",
+      "description": "Quando una vaccinazione è oltre la data prevista",
       "name": "Vaccinazione scaduta"
     },
     "invitation_accepted": {
-      "description": "Quando il Suo invito di condivisione viene accettato",
+      "description": "Quando il tuo invito di condivisione viene accettato",
       "name": "Invito accettato"
     },
     "invitation_received": {
-      "description": "Quando qualcuno condivide cartelle cliniche con Lei",
+      "description": "Quando qualcuno condivide cartelle cliniche con te",
       "name": "Invito ricevuto"
     },
     "lab_result_abnormal": {
@@ -193,12 +222,32 @@
       "name": "Risultati di laboratorio disponibili"
     },
     "login_from_new_device": {
-      "description": "Quando si accede al Suo account da un nuovo dispositivo",
+      "description": "Quando si accede al tuo account da un nuovo dispositivo",
       "name": "Accesso da nuovo dispositivo"
     },
+    "mcp_access_reset": {
+      "description": "Quando il server revoca tutti i token MCP: MCP è stato disattivato sul server o è stato ripristinato un backup",
+      "name": "Tutti i token MCP revocati"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Quando un amministratore disattiva il tuo accesso MCP o revoca i tuoi token MCP",
+      "name": "Accesso IA revocato (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "Quando viene creato un token MCP per il tuo account",
+      "name": "Token MCP creato"
+    },
+    "medication_reminder_due": {
+      "description": "Quando è il momento di assumere un farmaco pianificato",
+      "name": "Promemoria farmaco"
+    },
     "password_changed": {
-      "description": "Quando la Sua password viene modificata",
+      "description": "Quando la tua password viene modificata",
       "name": "Password modificata"
+    },
+    "sessions_revoked": {
+      "description": "Quando gli altri tuoi dispositivi vengono disconnessi",
+      "name": "Altri dispositivi disconnessi"
     },
     "share_revoked": {
       "description": "Quando l'accesso alle cartelle condivise viene revocato",
@@ -207,10 +256,22 @@
     "test_notification": {
       "description": "Notifica di test manuale",
       "name": "Notifica di test"
+    },
+    "two_factor_disabled": {
+      "description": "Quando la verifica in due passaggi viene disattivata per il tuo account",
+      "name": "Verifica in due passaggi disattivata"
+    },
+    "two_factor_failures": {
+      "description": "Quando la tua password viene usata ma troppi codici di verifica sono errati",
+      "name": "Codici errati ripetuti"
+    },
+    "visit_reminder_due": {
+      "description": "Prima di una visita in programma",
+      "name": "Promemoria visita"
     }
   },
   "history": {
-    "description": "Notifiche recenti inviate attraverso i Suoi canali",
+    "description": "Notifiche recenti inviate attraverso i tuoi canali",
     "fields": {
       "channel": "Canale"
     },
@@ -219,7 +280,7 @@
     "noHistoryHint": "Le notifiche appariranno qui una volta inviate",
     "page": "Pagina {{current}} di {{total}}",
     "showLess": "Mostra meno",
-    "showMore": "Mostra di piu",
+    "showMore": "Mostra di più",
     "status": {
       "failed": "Non riuscita",
       "sent": "Inviata"
@@ -250,14 +311,15 @@
     "auth": {
       "accessDeniedAdmin": "Accesso negato: privilegi di amministratore richiesti",
       "accessDeniedRole": "Accesso negato: ruolo {{role}} richiesto",
-      "accessDeniedRoles": "Accesso negato: uno di questi ruoli e richiesto: {{roles}}",
+      "accessDeniedRoles": "Accesso negato: uno di questi ruoli è richiesto: {{roles}}",
       "accountCreatedSuccess": "Account creato con successo! Accesso in corso...",
       "loginFailed": "Accesso non riuscito",
-      "loginRequired": "Effettui l'accesso per visualizzare questa pagina",
+      "loginRequired": "Effettua l'accesso per visualizzare questa pagina",
       "loginSuccess": "Accesso effettuato con successo!",
+      "logoutIncomplete": "Sei stato disconnesso su questo dispositivo, ma il server non lo ha confermato. Chiudi il browser per sicurezza.",
       "logoutSuccess": "Disconnessione avvenuta con successo",
-      "sessionExpired": "Sessione scaduta per inattivita",
-      "sessionExpiredLogin": "Sessione scaduta. Effettui nuovamente l'accesso.",
+      "sessionExpired": "Sessione scaduta per inattività",
+      "sessionExpiredLogin": "Sessione scaduta. Effettua nuovamente l'accesso.",
       "ssoFailed": "Impossibile avviare l'accesso SSO",
       "userCreatedSuccess": "Account utente creato con successo!",
       "userCreatedWithLinkSuccess": "Account utente creato e collegato con successo al paziente esistente!"
@@ -293,12 +355,12 @@
     },
     "invitations": {
       "accessRevoked": "Accesso revocato",
-      "accessRevokedMessage": "L'accesso e stato revocato.",
-      "alreadyRevoked": "Gia revocato",
-      "alreadyRevokedMessage": "Questo invito e stato gia revocato.",
+      "accessRevokedMessage": "L'accesso è stato revocato.",
+      "alreadyRevoked": "Già revocato",
+      "alreadyRevokedMessage": "Questo invito è stato già revocato.",
       "cancelFailed": "Impossibile annullare l'invito",
       "cancelled": "Invito annullato",
-      "cancelledMessage": "L'invito e stato annullato.",
+      "cancelledMessage": "L'invito è stato annullato.",
       "respondFailed": "Impossibile rispondere all'invito",
       "revokeFailed": "Impossibile revocare l'accesso"
     },
@@ -306,11 +368,11 @@
       "addedMessage": "Aggiunti {{count}} componenti del test al risultato di laboratorio.",
       "addedSuccess": "Operazione riuscita!",
       "addFailed": "Impossibile aggiungere i componenti del test",
-      "deletedMessage": "{{name}} e stato eliminato",
+      "deletedMessage": "{{name}} è stato eliminato",
       "deletedSuccess": "Componente eliminato",
       "noTextMessage": "Incolla il testo dei risultati di laboratorio nell'area di inserimento.",
       "noTextToParse": "Nessun testo da analizzare",
-      "parsedCount": "Trovati {{count}} componenti del test. Li revisioni nella scheda Anteprima.",
+      "parsedCount": "Trovati {{count}} componenti del test. Revisiona nella scheda Anteprima.",
       "parseWarning": "Alcune righe non sono state analizzate",
       "templateApplied": "Modello applicato",
       "templateAppliedMessage": "Aggiunti {{count}} componenti dal modello \"{{name}}\".",
@@ -325,40 +387,59 @@
       "deletedSuccess": "{{name}} eliminato con successo",
       "deletedSwitched": "{{name}} eliminato con successo. Passaggio a {{fallbackName}}.",
       "deleteFailed": "Eliminazione non riuscita: {{message}}",
-      "deleteOwnOnly": "E possibile eliminare solo i pazienti di cui si e proprietari",
+      "deleteOwnOnly": "È possibile eliminare solo i pazienti di cui si è proprietari",
       "nowViewing": "Visualizzazione di {{name}}",
       "removeAccessFailed": "Rimozione accesso non riuscita: {{message}}",
       "removedAccess": "Accesso a {{name}} rimosso",
-      "removeOwnOnly": "Non e possibile rimuovere l'accesso ai pazienti di cui si e proprietari",
+      "removeOwnOnly": "Non è possibile rimuovere l'accesso ai pazienti di cui si è proprietari",
       "switchFailed": "Cambio non riuscito: {{message}}",
       "updatedSuccess": "{{name}} aggiornato con successo"
     },
     "photo": {
-      "photoBeingUploaded": "Una foto e attualmente in fase di caricamento. Attenda il completamento.",
+      "photoBeingUploaded": "Una foto è attualmente in fase di caricamento. Attendere il completamento.",
       "pleaseWait": "Attendere",
       "uploadSuccess": "Foto caricata con successo"
     },
     "reports": {
-      "noRecordsMessage": "Selezioni almeno una registrazione dalle categorie sottostanti per generare un report.",
+      "noRecordsMessage": "Seleziona almeno una registrazione dalle categorie sottostanti per generare un report.",
       "noRecordsSelected": "Nessuna registrazione selezionata",
       "templateDeleted": "Modello eliminato con successo",
       "templateDeleteFailed": "Impossibile eliminare il modello",
       "templateLoaded": "Modello \"{{name}}\" caricato",
-      "templateNameRequired": "Il nome del modello e obbligatorio",
+      "templateNameRequired": "Il nome del modello è obbligatorio",
       "templateSaved": "Modello salvato con successo",
       "templateSaveFailed": "Impossibile salvare il modello",
       "validationError": "Errore di validazione"
     },
+    "security": {
+      "backupCodesLow_one": "Ti rimane {{count}} codice di backup. Generane di nuovi nelle Impostazioni.",
+      "backupCodesLow_other": "Ti rimangono {{count}} codici di backup. Generane di nuovi nelle Impostazioni.",
+      "backupCodesRegenerated": "Nuovi codici di backup generati. Quelli vecchi non funzionano più.",
+      "lockoutCleared": "{{username}} può riprovare ad accedere.",
+      "lockoutClearFailed": "Impossibile rimuovere il blocco di accesso. Riprova.",
+      "otherSessionsFailed": "Impossibile disconnettere gli altri dispositivi. Riprova.",
+      "otherSessionsSignedOut": "Gli altri dispositivi sono stati disconnessi.",
+      "printBlocked": "Il browser ha bloccato la finestra di stampa. Consenti i pop-up per questo sito oppure usa Scarica.",
+      "trustedDeviceForgetFailed": "Impossibile dimenticare il dispositivo. Riprova.",
+      "trustedDeviceForgotten": "Quel browser chiederà un codice al prossimo accesso.",
+      "trustedDevicesForgotten": "Tutti i browser chiederanno un codice al prossimo accesso.",
+      "twoFactorDisabled": "Autenticazione a due fattori disattivata.",
+      "twoFactorEnabled": "Autenticazione a due fattori attivata. Gli altri dispositivi sono stati disconnessi.",
+      "twoFactorResetByAdmin": "Verifica in due passaggi disattivata per {{username}}.",
+      "twoFactorResetFailed": "Impossibile reimpostare la verifica in due passaggi. Riprova."
+    },
     "settings": {
       "cleanupComplete": "Pulizia completata: {{cleaned}} file ripuliti, {{deleted}} file eliminati",
-      "cleanupFailed": "Impossibile ripulire i file. Riprovi piu tardi.",
+      "cleanupFailed": "Impossibile ripulire i file. Riprova più tardi.",
       "noOutOfSync": "Nessun file non sincronizzato trovato da ripulire",
-      "sessionTimeoutUpdated": "Timeout sessione aggiornato a {{minutes}} minuti. La sessione e stata aggiornata."
+      "saved": "Impostazioni salvate con successo",
+      "saveFailed": "Salvataggio delle impostazioni non riuscito",
+      "sessionTimeoutUpdated": "Timeout sessione aggiornato a {{minutes}} minuti. La sessione è stata aggiornata."
     },
     "sharing": {
       "accessRevoked": "Accesso revocato per l'utente {{userId}}",
       "cancelFailed": "Impossibile annullare l'invito: {{message}}",
-      "invalidJson": "Formato JSON non valido in {{fieldName}}. Verifichi la sintassi.",
+      "invalidJson": "Formato JSON non valido in {{fieldName}}. Verifica la sintassi.",
       "invitationCancelled": "Invito annullato con successo",
       "invitationFailed": "Invito non riuscito: {{message}}",
       "invitationSent": "Invito inviato con successo a {{recipient}}",
@@ -368,12 +449,12 @@
     },
     "tagSearch": {
       "loadFailed": "Impossibile caricare i tag popolari",
-      "noTagsSelected": "Selezioni almeno un tag per la ricerca",
+      "noTagsSelected": "Seleziona almeno un tag per la ricerca",
       "noTagsSelectedTitle": "Nessun tag selezionato",
       "searchFailed": "Impossibile cercare le registrazioni per tag"
     },
     "upload": {
-      "backgroundProcessing": "\"{{fileName}}\" e in fase di elaborazione in background. Ricevera una notifica al completamento.",
+      "backgroundProcessing": "\"{{fileName}}\" è in fase di elaborazione in background. Riceverai una notifica al completamento.",
       "completedWithErrors": "Caricamento completato con errori",
       "documentAdded": "Documento aggiunto a Paperless",
       "duplicateDocument": "Documento duplicato",
@@ -385,31 +466,64 @@
     "vitals": {
       "deleteFailed": "Impossibile eliminare la registrazione dei parametri vitali",
       "deleteSuccess": "Registrazione parametri vitali eliminata con successo",
-      "formErrors": "Corregga gli errori nel modulo",
+      "formErrors": "Correggi gli errori nel modulo",
       "savedSuccess": "Parametri vitali {{action}} con successo!",
       "saveFailed": "Impossibile {{action}} i parametri vitali"
+    },
+    "mcp": {
+      "turnedOn": "Accesso degli agenti IA attivato.",
+      "turnedOff": "Accesso degli agenti IA disattivato.",
+      "accessSaved": "Accesso degli agenti salvato.",
+      "tokenRevoked": "Token revocato.",
+      "saveFailed": "Impossibile salvare le impostazioni MCP. Riprova.",
+      "revokeFailed": "Impossibile revocare il token. Riprova."
+    },
+    "adminUsers": {
+      "loadFailed": "Impossibile caricare gli utenti. Riprova.",
+      "roleChanged": "Ruolo di {{username}} modificato.",
+      "roleChangeFailed": "Impossibile modificare il ruolo. Riprova.",
+      "passwordReset": "Password di {{username}} reimpostata.",
+      "passwordResetFailed": "Impossibile reimpostare la password. Riprova.",
+      "forceChangeFailed": "La password è stata reimpostata, ma non è stato possibile richiederne il cambio al prossimo accesso.",
+      "activated": "{{username}} è stato attivato.",
+      "deactivated": "{{username}} è stato disattivato.",
+      "statusFailed": "Impossibile aggiornare lo stato dell'account. Riprova.",
+      "deleted": "{{username}} è stato eliminato.",
+      "deleteFailed": "Impossibile eliminare l'utente. Riprova."
+    },
+    "adminMcp": {
+      "failed": "Operazione non riuscita. Riprova.",
+      "userAllowed": "{{username}} ora può attivare l'accesso IA.",
+      "userDisallowed": "{{username}} non può più usare l'accesso IA.",
+      "tokenRevoked": "Token revocato.",
+      "userTokensRevoked": "Tutti i token di {{username}} sono stati revocati.",
+      "bulk": {
+        "allow": "Consentito. Utenti: {{users}}.",
+        "disallow": "Negato. Utenti: {{users}}. Token revocati: {{tokens}}.",
+        "revoke": "Token revocati: {{tokens}}."
+      }
     }
   },
   "validation": {
-    "appTokenRequired": "Il token dell'app e obbligatorio",
+    "appTokenRequired": "Il token dell'app è obbligatorio",
     "fromEmailInvalid": "Formato email non valido",
-    "fromEmailRequired": "L'email del mittente e obbligatoria",
+    "fromEmailRequired": "L'email del mittente è obbligatoria",
     "headersInvalid": "Le intestazioni devono essere in formato JSON valido",
-    "nameRequired": "Il nome del canale e obbligatorio",
-    "nameTooLong": "Il nome non puo superare i 100 caratteri",
+    "nameRequired": "Il nome del canale è obbligatorio",
+    "nameTooLong": "Il nome non può superare i 100 caratteri",
     "serverUrlInvalid": "Formato URL non valido",
-    "serverUrlRequired": "L'URL del server e obbligatorio",
-    "smtpHostRequired": "Il server SMTP e obbligatorio",
-    "smtpPasswordRequired": "La password SMTP e obbligatoria",
+    "serverUrlRequired": "L'URL del server è obbligatorio",
+    "smtpHostRequired": "Il server SMTP è obbligatorio",
+    "smtpPasswordRequired": "La password SMTP è obbligatoria",
     "smtpPortInvalid": "La porta deve essere compresa tra 1 e 65535",
-    "smtpPortRequired": "La porta SMTP e obbligatoria",
-    "smtpUserRequired": "Il nome utente SMTP e obbligatorio",
+    "smtpPortRequired": "La porta SMTP è obbligatoria",
+    "smtpUserRequired": "Il nome utente SMTP è obbligatorio",
     "toEmailInvalid": "Formato email non valido",
-    "toEmailRequired": "L'email del destinatario e obbligatoria",
-    "typeRequired": "Il tipo di canale e obbligatorio",
+    "toEmailRequired": "L'email del destinatario è obbligatoria",
+    "typeRequired": "Il tipo di canale è obbligatorio",
     "urlInvalid": "Formato URL non valido",
-    "urlRequired": "L'URL del webhook e obbligatorio",
+    "urlRequired": "L'URL del webhook è obbligatorio",
     "webhookUrlInvalid": "Formato URL webhook non valido",
-    "webhookUrlRequired": "L'URL del webhook e obbligatorio"
+    "webhookUrlRequired": "L'URL del webhook è obbligatorio"
   }
 }

@@ -46,7 +46,7 @@ Document allergies and reactions:
 
 - **Allergen** - What you're allergic to
 - **Reaction** - What happens when exposed
-- **Severity** - Mild, Moderate, Severe, or Life-Threatening
+- **Severity** - None, Mild, Moderate, Severe, or Life-Threatening
 
 ### Conditions
 
@@ -67,6 +67,11 @@ Record vital signs over time:
 - Weight/Height
 - Blood Glucose
 - Oxygen Saturation
+
+The blood pressure and temperature of a blood donation also appear here, marked as coming from the
+donation. To change or remove such a reading, edit the donation. A reading you entered yourself is never
+changed by a donation. If you already entered the same blood pressure or temperature for the donation's
+day, the donation does not add it again, so that reading is not marked as coming from the donation.
 
 ### Lab Results
 
@@ -152,13 +157,13 @@ Track injuries, their treatment, and recovery:
 - **Body Part** (required) - Affected body part
 - **Laterality** - Left, Right, Bilateral, or Not Applicable
 - **Date of Injury** - When the injury occurred
-- **Severity** - Mild, Moderate, Severe, or Life-Threatening
+- **Severity** - None, Mild, Moderate, Severe, or Life-Threatening
 - **Status** (required) - Active, Healing, Resolved, or Chronic
 - **Mechanism** - How the injury happened
 - **Treatment Received** - Description of treatment
 - **Recovery Notes** - Recovery progress notes
 
-Injuries can also be linked to related medications, conditions, treatments, and procedures.
+Injuries can also be linked to related medications, conditions, treatments, and procedures, each with an optional note. Use the link tabs on the injury, or the **Injuries** tab on the medication, condition, treatment or procedure; it is the same link either way.
 
 ### Symptoms
 
@@ -173,12 +178,14 @@ Track symptoms with a two-level system: define a symptom once, then log individu
 - **Is Chronic** - Whether the symptom is chronic
 - **Typical Triggers** - Common triggers for this symptom
 
+Symptoms can also be linked to related conditions, medications and treatments, each with an optional note, from the symptom or from the **Symptoms** tab on the other record. A medication link also says how the two relate: **Related**, **Side effect**, or **Helped by medication**.
+
 #### Symptom Occurrences
 
 Each time the symptom occurs, log an occurrence with:
 
 - **Date** (required) and **Time** - When the episode happened
-- **Severity** (required) - Mild, Moderate, Severe, or Critical
+- **Severity** (required) - None, Mild, Moderate, Severe, or Critical
 - **Pain Scale** - 0 to 10
 - **Duration** - How long the episode lasted
 - **Location** - Where on the body
@@ -189,6 +196,8 @@ Each time the symptom occurs, log an occurrence with:
 - **Resolution Notes** - How the episode resolved
 
 MediKeep automatically tracks the total occurrence count and the date of the last occurrence.
+
+If you set **Severity** to `None` and have not already filled them in, **Pain Scale** is set to `0` and **Impact Level** to `No Impact`, since those are almost always the values for an episode that caused no discomfort. Both remain editable, and anything you entered yourself is left alone. If you later change the severity to something else, only the values MediKeep filled in are cleared.
 
 ### Encounters
 
@@ -267,13 +276,20 @@ Manage emergency contact information for each patient:
 
 ## Documents & Files
 
-### Uploading Documents
+### Adding and Removing Documents
 
-1. Navigate to a patient's profile
-2. Go to the **Documents** section
-3. Click **Upload**
-4. Select your file (PDF, images, etc.)
-5. Add a description and tags
+Documents are attached to individual records, such as a lab result, visit or procedure. You add and remove them in the record's form:
+
+1. Open the record and click **Edit** (or start a new record)
+2. Go to the **Documents** tab
+3. Click **Add Document**, then choose **Upload new file**, or link an existing document from Paperless-ngx or Papra if you have set one up
+4. Select your file (PDF, images, etc.) and add an optional description
+5. To remove a file, click its trash icon (or the unlink icon for a linked document). The file is marked for deletion and can be restored until you save
+6. Click **Save**. Files marked for deletion are deleted when the record is saved
+
+When you edit an existing record, a new file is attached as soon as you add it. When you create a new record, files are attached when you save it.
+
+The **Documents** tab in a record's view dialog is read-only. You can open and download files there and check their sync status, but not add or delete them.
 
 ### Organizing with Tags
 
@@ -342,12 +358,61 @@ MediKeep can send you notifications for important events through multiple channe
    - **Invitation received / accepted** - Patient sharing activity
    - **Share revoked** - When access to shared records is removed
    - **Password changed** - Security alerts
+   - **Two-factor turned off** - When two-factor is turned off for your account, by you or an administrator
+   - **Backup code used** - When a backup code is used to sign in to your account
+   - **Other devices signed out** - When your other devices are signed out
+   - **Repeated incorrect codes** - When someone enters your correct password but too many wrong two-factor codes. If that was not you, change your password
 
 ### Notification History
 
 MediKeep keeps a history of all sent notifications so you can review past alerts and check delivery status.
 
 ---
+
+## Account Security
+
+Both settings are under **Settings > Security**.
+
+### Two-Factor Authentication
+
+With two-factor authentication on, signing in with your password also asks for a 6-digit code from an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator, Aegis or 1Password. Someone who learns your password still cannot sign in without the phone.
+
+**Turning it on**
+
+1. Click **Turn on** next to Two-factor authentication and enter your current password.
+2. Scan the QR code with your authenticator app. If you cannot scan it, type the key shown below the code into the app instead.
+3. Enter the 6-digit code the app shows.
+4. Save your **backup codes**: copy, download or print them, then tick the box to confirm. They are shown only once.
+
+Turning it on signs you out on every other device. You stay signed in where you turned it on.
+
+**Signing in**
+
+After your password, enter the current code from the app. If you do not have your phone, choose **Use a backup code** and enter one of your saved codes. Each backup code works once. When you have two or fewer left, MediKeep reminds you to make new ones.
+
+Each code from the app also works only once. If MediKeep says a code was already used, wait for the app to show a new one (up to 30 seconds) and enter that. After several wrong codes you have to wait before trying again; MediKeep tells you when you have one try left.
+
+**Remembering a browser**
+
+Tick **Don't ask again on this browser**, shown above the code boxes, before you type the code (the code signs you in as soon as the last digit is in), and that browser signs in with your password alone for the next 30 days (your administrator may set a different number, or turn the option off). Only do this on your own computer or phone: anyone using that browser would need just your password.
+
+Settings lists your remembered browsers under **Remembered devices**. Click **Manage** to forget one or all of them; they ask for a code at their next sign-in. Changing your password, signing out other devices or turning two-factor off also forgets them all.
+
+**New backup codes**
+
+Click **New backup codes** and confirm with your password and a code. Your old backup codes stop working.
+
+**Turning it off**
+
+Click **Turn off** and confirm with your password and a code (from the app or a backup code). This also signs you out on every other device.
+
+**Lost your phone?** Sign in with a backup code, then turn two-factor off and on again to set up your new phone. If you have no backup codes left, ask your administrator to reset two-factor for your account.
+
+If you sign in with Google, GitHub or another identity provider, set up two-factor authentication with that provider instead. MediKeep then shows why it cannot be turned on here.
+
+### Signing Out Other Devices
+
+Click **Sign out other devices** to sign out of MediKeep in every other browser and on every other device, for example after using a shared computer. You stay signed in where you clicked it. Browsers you told not to ask for a two-factor code, including this one, ask for it again.
 
 ## Generating Reports
 

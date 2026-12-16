@@ -49,7 +49,9 @@ describe('API Service', () => {
     });
 
     test('login handles invalid credentials', async () => {
-      await expect(apiService.login('wronguser', 'wrongpassword')).rejects.toThrow();
+      await expect(
+        apiService.login('wronguser', 'wrongpassword')
+      ).rejects.toThrow();
     });
 
     test('localStorage can be cleared manually', () => {
@@ -212,14 +214,19 @@ describe('API Service', () => {
         })
       );
 
-      await expect(apiService.getCurrentPatient()).rejects.toThrow('Unauthorized');
+      await expect(apiService.getCurrentPatient()).rejects.toThrow(
+        'Unauthorized'
+      );
     });
 
     test('handles 500 server errors', async () => {
       // Override handler to return 500
       server.use(
         rest.get('*/api/v1/patients/recent-activity/', (req, res, ctx) => {
-          return res(ctx.status(500), ctx.json({ detail: 'Internal server error' }));
+          return res(
+            ctx.status(500),
+            ctx.json({ detail: 'Internal server error' })
+          );
         })
       );
 
@@ -229,7 +236,7 @@ describe('API Service', () => {
     test('handles network errors', async () => {
       // Override handler to simulate network error
       server.use(
-        rest.get('*/api/v1/patients/recent-activity/', (req, res, ctx) => {
+        rest.get('*/api/v1/patients/recent-activity/', (req, res, _ctx) => {
           return res.networkError('Failed to connect');
         })
       );
@@ -237,34 +244,40 @@ describe('API Service', () => {
       await expect(apiService.getRecentActivity()).rejects.toThrow();
     });
 
-    test('handles requests without authentication token', async () => {
-      // Clear token from secureStorage
-      secureStorage.getItem.mockResolvedValue(null);
+    test('surfaces backend 401 as Not authenticated error', async () => {
+      // Force the /patients/me handler to return a 401 regardless of credentials.
+      server.use(
+        rest.get('*/api/v1/patients/me', (req, res, ctx) =>
+          res(ctx.status(401), ctx.json({ detail: 'Not authenticated' }))
+        )
+      );
 
-      await expect(apiService.getCurrentPatient()).rejects.toThrow('Not authenticated');
+      await expect(apiService.getCurrentPatient()).rejects.toThrow(
+        'Not authenticated'
+      );
     });
   });
 
   describe('Request Headers', () => {
-    test('includes authorization header when token is present', async () => {
-      let capturedHeaders;
-      
-      // Capture request headers
+    test('sends credentials so HttpOnly auth cookie is included', async () => {
+      let capturedCredentials;
+
+      // Capture request credentials mode (cookie-based auth replaced bearer tokens).
       server.use(
         rest.get('*/api/v1/patients/me', (req, res, ctx) => {
-          capturedHeaders = req.headers.get('Authorization');
+          capturedCredentials = req.credentials;
           return res(ctx.status(200), ctx.json({}));
         })
       );
 
       await apiService.getCurrentPatient();
 
-      expect(capturedHeaders).toBe('Bearer mock-jwt-token');
+      expect(capturedCredentials).toBe('include');
     });
 
     test('includes content-type header for POST requests', async () => {
       let capturedHeaders;
-      
+
       server.use(
         rest.post('*/api/v1/medications', (req, res, ctx) => {
           capturedHeaders = req.headers.get('Content-Type');
@@ -285,7 +298,7 @@ describe('API Service', () => {
   describe('Data Transformation', () => {
     test('correctly serializes request data', async () => {
       let capturedBody;
-      
+
       server.use(
         rest.post('*/api/v1/medications', (req, res, ctx) => {
           capturedBody = req.body;

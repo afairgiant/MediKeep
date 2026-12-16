@@ -1,4 +1,24 @@
 {
+  "alert": {
+    "errorCount": "{{count}} erreur",
+    "errorCount_one": "{{count}} erreur",
+    "errorCount_other": "{{count}} erreurs",
+    "formError": "Erreur de formulaire",
+    "highPriority": "{{count}} : priorité haute",
+    "highPriority_one": "{{count}} : priorité haute",
+    "highPriority_other": "{{count}} : priorité haute",
+    "suggestions": "Suggestions :"
+  },
+  "boundary": {
+    "componentLabel": "Composant :",
+    "errorDetails": "Détails de l'erreur :",
+    "errorIdLabel": "ID de l'erreur :",
+    "errorLogged": "L'erreur a été automatiquement loggée pour enquête.",
+    "reloadPage": "Recharger la page",
+    "somethingWentWrong": "Un problème est survenu",
+    "tryAgain": "Réessayer",
+    "unexpectedError": "Malheureusement, un problème inattendu est survenu dans le système de données médicales."
+  },
   "file": {
     "deleteFailed": "Echec de la suppression du fichier. Veuillez réessayer.",
     "downloadFailed": "Echec du téléchargement du fichier. Veuillez réessayer.",
@@ -6,8 +26,7 @@
     "viewFailed": "Echec de l'ouverture du fichier pour le visionner. Veuillez réessayer."
   },
   "form": {
-    "conditionNotSelected": "Veuillez sélectionner une condition",
-    "entityNotFound": "L'objet demandé ne peut pas être trouvé.",
+    "entityNotFound": "L'objet demandé n'a pas pu être trouvé.",
     "equipmentFieldsRequired": "Le nom et le type de l'équipement sont requis",
     "equipmentNotSelected": "Veuillez sélectionner au moins un équipement",
     "invalidDate": "Veuillez saisir une date valide.",
@@ -15,11 +34,23 @@
     "invalidPhone": "Veuillez saisir un numéro de téléphone valide.",
     "invalidPhoneDigits": "Veuillez saisir un numéro de téléphone valide",
     "invalidWebsiteUrl": "Veuillez saisir une URL de site web valide",
+    "labResultNotSelected": "Veuillez sélectionner au moins un résultat d'analyse",
     "medicationNotSelected": "Veuillez sélectionner un médicament",
-    "mustBeValidNumber": "Le nombre doit être valide",
+    "mustBeValidNumber": "Le chiffre doit être valide",
     "patientNotSelected": "Veuillez sélectionner un patient.",
     "requiredFieldMissing": "Veuillez remplir tous les champs requis.",
-    "submissionFailed": "Echec de la sauvegarde du formulaire. Veuillez vérifier votre saisie et réessayer."
+    "submissionFailed": "Echec de la sauvegarde du formulaire. Veuillez vérifier votre saisie et réessayer.",
+    "endBeforeStart": "La date de fin ne peut pas être antérieure à la date de début",
+    "endBeforeOnset": "La date de fin ne peut pas être antérieure à la date d'apparition",
+    "dateInFuture": "{{field}} ({{date}}) ne peut pas être dans le futur. Choisissez une date au plus tard aujourd'hui ({{today}}).",
+    "requiredForPrescription": "{{field}} : obligatoire pour une assurance médicaments",
+    "expirationBeforeEffective": "La date d'expiration doit être postérieure à la date d'effet",
+    "invalidFormat": "Le format n'est pas valide.",
+    "tooShort": "Utilisez au moins {{min}} caractères.",
+    "tooLong": "Utilisez au plus {{max}} caractères.",
+    "belowMinimum": "Doit être au moins {{min}}.",
+    "aboveMaximum": "Doit être au plus {{max}}.",
+    "invalidValue": "Cette valeur n'est pas valide."
   },
   "general": {
     "maintenanceMode": "Le système est actuellement en cours de maintenance. Veuillez réessayer plus tard.",
@@ -40,7 +71,7 @@
     "authFailed": "Echec de l'authentification auprès du service Paperless. Veuillez vérifier les identifiants.",
     "configIncomplete": "La configuration de Paperless est incomplète. Veuillez vérifier vos paramètres.",
     "connectionFailed": "Impossible de se connecter au service Paperless. Veuillez vérifier la configuration.",
-    "duplicateDocument": "Ce document existe déjà dans Paperless. Les documents indentiques ne peuvent pas être téléversés plusieurs fois.",
+    "duplicateDocument": "Ce document existe déjà dans Paperless. Les documents identiques ne peuvent pas être téléversés plusieurs fois.",
     "notEnabled": "L'intégration à Paperless n'est pas activée. Veuillez l'activer dans les paramètres.",
     "taskFailed": "Echec du téléversement du document vers Paperless. Veuillez réessayer ou contacter le support.",
     "taskTimeout": "Expiration de la durée de traitement du document. Celui-ci est peut-être encore en cours de traitement dans Paperless.",
@@ -48,7 +79,7 @@
     "uploadFailed": "Echec du téléversement vers le système de gestion de document Paperless."
   },
   "patientForm": {
-    "birthDateFuture": "La date de naissance ne peut avoir lieu dans le futur",
+    "birthDateFuture": "La date de naissance ne peut pas se situer dans le futur",
     "birthDateRequired": "La date de naissance est requise",
     "createFailed": "Echec de création : {{message}}",
     "firstNameRequired": "Le prénom est requis",
@@ -57,12 +88,10 @@
   },
   "patientNotAvailable": "Informations du patient non disponibles",
   "relationships": {
-    "addConditionFailed": "Echec de l'ajout d'une relation à une condition",
-    "addFailed": "Echec de l'ajout d'une relation",
-    "addMedicationFailed": "Echec de l'ajout d'une relation à un médicament",
-    "deleteFailed": "Echec de la suppression d'une relation",
-    "fetchFailed": "Echec du chargement des relations",
-    "updateFailed": "Echec de la mise à jour d'une relation"
+    "addFailed": "Echec de l'ajout d'une connexion",
+    "addMedicationFailed": "Echec de l'ajout d'une connexion à un médicament",
+    "deleteFailed": "Echec de la suppression d'une connexion",
+    "updateFailed": "Echec de la mise à jour d'une connexion"
   },
   "success": {
     "batchUploadSuccess": "Tous les fichiers ont été téléversés avec succès.",
@@ -73,7 +102,7 @@
     "uploadSuccess": "Fichier téléversé avec succès."
   },
   "upload": {
-    "allUploadsFailed": "Echec de tous les téléversements. Veuillez vérifier votre réseau et réessayer.",
+    "allUploadsFailed": "Echec de tous les téléversements. Veuillez vérifier votre connexion et réessayer.",
     "batchUploadFailed": "Echec du téléversement de certains fichiers. Veuillez consulter les erreurs des fichiers individuels.",
     "connectionError": "Erreur de connexion. Veuillez vérifier votre réseau et réessayer.",
     "duplicateFile": "Ce fichier a déjà été téléversé.",
@@ -88,5 +117,6 @@
     "largeFileWarning": "Fichier lourd détecté. Le téléversement peut prendre plusieurs minutes.",
     "partialSuccess": "Opération complétée avec des alertes.",
     "slowConnection": "Le téléversement prend plus de temps que d'habitude en raison d'une connexion lente."
-  }
+  },
+  "symptomNotAvailable": "Informations sur le symptôme non disponibles"
 }

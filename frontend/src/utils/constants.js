@@ -58,6 +58,7 @@ export const MEDICAL_CATEGORIES = {
     'nasal',
     'rectal',
     'sublingual',
+    'aural',
   ],
 };
 
@@ -103,7 +104,8 @@ export const DATE_FORMATS = {
 };
 
 // User-selectable date format preferences
-// mdy = MM/DD/YYYY (US), dmy = DD/MM/YYYY (European), ymd = YYYY-MM-DD (ISO)
+// mdy = MM/DD/YYYY (US), dmy = DD/MM/YYYY (UK/International),
+// dmy_dot = DD.MM.YYYY (European / German convention), ymd = YYYY-MM-DD (ISO)
 export const DATE_FORMAT_OPTIONS = {
   mdy: {
     code: 'mdy',
@@ -114,10 +116,17 @@ export const DATE_FORMAT_OPTIONS = {
   },
   dmy: {
     code: 'dmy',
-    label: 'DD/MM/YYYY (European)',
+    label: 'DD/MM/YYYY (UK/International)',
     locale: 'en-GB',
     pattern: 'DD/MM/YYYY',
     example: '25/01/2026',
+  },
+  dmy_dot: {
+    code: 'dmy_dot',
+    label: 'DD.MM.YYYY (European)',
+    locale: 'de-DE',
+    pattern: 'DD.MM.YYYY',
+    example: '25.01.2026',
   },
   ymd: {
     code: 'ymd',
@@ -132,3 +141,23 @@ export const DATE_FORMAT_OPTIONS = {
 };
 
 export const DEFAULT_DATE_FORMAT = 'mdy';
+
+// Map i18n language codes to Intl locale strings for month/day name localization.
+// Date FORMAT (mdy/dmy/ymd) controls ordering; this map controls month NAME language.
+export const I18N_TO_INTL_LOCALE = {
+  en: 'en-US',
+  fr: 'fr-FR',
+  de: 'de-DE',
+  es: 'es-ES',
+  it: 'it-IT',
+  pt: 'pt-BR',
+  ru: 'ru-RU',
+  sv: 'sv-SE',
+  nl: 'nl-NL',
+  pl: 'pl-PL',
+  th: 'th-TH',
+  zh: 'zh-CN',
+};
+
+export const getIntlLocale = langCode =>
+  I18N_TO_INTL_LOCALE[langCode] || 'en-US';

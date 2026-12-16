@@ -24,8 +24,12 @@ export type TestCategory =
   | 'stomatology'
   | 'other';
 
-export type ResultType = 'quantitative' | 'qualitative';
-export type QualitativeValue = 'positive' | 'negative' | 'detected' | 'undetected';
+export type ResultType = 'quantitative' | 'qualitative' | 'textual';
+export type QualitativeValue =
+  | 'positive'
+  | 'negative'
+  | 'detected'
+  | 'undetected';
 
 export interface TestLibraryItem {
   test_name: string;

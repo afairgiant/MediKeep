@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   Card,
   Text,
@@ -7,14 +6,18 @@ import {
   Stack,
   Button,
   Divider,
+  Tooltip,
 } from '@mantine/core';
-import {
-  IconStarFilled,
-} from '@tabler/icons-react';
+import { IconStarFilled } from '@tabler/icons-react';
 import { useDateFormat } from '../../../hooks/useDateFormat';
+import { useTagColors } from '../../../hooks/useTagColors';
 import { createCardClickHandler } from '../../../utils/helpers';
+import { resolveInsurancePcpDisplay } from '../../../utils/insurancePcpUtils';
+import { formatCurrencyDisplay } from '../../../utils/currency';
 import StatusBadge from '../StatusBadge';
 import FileCountBadge from '../../shared/FileCountBadge';
+import CardTagBadges from '../../shared/CardTagBadges';
+import PrintButton from '../../shared/PrintButton';
 import { useTranslation } from 'react-i18next';
 import '../../../styles/shared/MedicalPageShared.css';
 
@@ -22,22 +25,34 @@ const InsuranceCard = ({
   insurance,
   onEdit,
   onDelete,
-  onSetPrimary,
+  onSetPrimary: _onSetPrimary,
   onView,
+  onPrint,
   fileCount = 0,
-  fileCountLoading = false
+  fileCountLoading = false,
+  disableActions = false,
+  disableActionsTooltip,
+  practitioners = [],
 }) => {
-  const { t } = useTranslation(['common', 'shared']);
+  const { t, i18n } = useTranslation(['common', 'shared', 'medical']);
   const { formatLongDate } = useDateFormat();
+  const { getTagColor } = useTagColors();
+
+  const pcpDisplay = resolveInsurancePcpDisplay(insurance, practitioners);
 
   // Get type-specific styling
-  const getTypeColor = (type) => {
+  const getTypeColor = type => {
     switch (type) {
-      case 'medical': return 'blue';
-      case 'dental': return 'green';
-      case 'vision': return 'purple';
-      case 'prescription': return 'orange';
-      default: return 'gray';
+      case 'medical':
+        return 'blue';
+      case 'dental':
+        return 'green';
+      case 'vision':
+        return 'purple';
+      case 'prescription':
+        return 'orange';
+      default:
+        return 'gray';
     }
   };
 
@@ -45,69 +60,95 @@ const InsuranceCard = ({
   const getDisplayCoverageDetails = () => {
     const coverageDetails = insurance.coverage_details || {};
     const entries = Object.entries(coverageDetails);
-    
+
     if (entries.length === 0) return [];
-    
+
     // Prioritize fields based on insurance type
     let priorityFields = [];
     switch (insurance.insurance_type) {
       case 'medical':
-        priorityFields = ['deductible_individual', 'copay_primary_care', 'copay_specialist'];
-        break;
       case 'dental':
-        priorityFields = ['annual_maximum', 'preventive_coverage', 'basic_coverage'];
-        break;
       case 'vision':
-        priorityFields = ['exam_copay', 'frame_allowance'];
-        break;
+        return [];
       case 'prescription':
-        priorityFields = ['bin_number', 'pcn_number'];
+        priorityFields = ['bin_number', 'pcn_number', 'rxgroup'];
         break;
       default:
         return entries.slice(0, 2);
     }
-    
-    return entries.filter(([key]) => priorityFields.includes(key)).slice(0, 2);
+
+    // Preserve priorityFields' own order (BIN, then PCN, then RX Group)
+    // rather than whatever order the keys happen to sit in coverage_details.
+    return priorityFields
+      .filter(
+        field =>
+          coverageDetails[field] !== undefined &&
+          coverageDetails[field] !== null &&
+          coverageDetails[field] !== ''
+      )
+      .map(field => [field, coverageDetails[field]]);
   };
 
   // Format field values for display
+  // Note: no currently-displayed card field matches the currency patterns
+  // below (Deductible/Copay/Allowance/Maximum were removed from the card
+  // summary elsewhere), so this branch is dead in practice today - kept
+  // correct/consistent with Print/Edit/View in case a currency field is
+  // ever added back to the card's priority list.
   const formatFieldValue = (fieldName, value) => {
     if (!value) return 'N/A';
-    
+
     // Currency fields
-    if (fieldName.includes('deductible') || fieldName.includes('copay') || 
-        fieldName.includes('allowance') || fieldName.includes('maximum')) {
-      return `$${value}`;
+    if (
+      fieldName.includes('deductible') ||
+      fieldName.includes('copay') ||
+      fieldName.includes('allowance') ||
+      fieldName.includes('maximum')
+    ) {
+      return formatCurrencyDisplay(value, i18n.language);
     }
-    
+
     // Percentage fields
     if (fieldName.includes('coverage') && fieldName !== 'lens_coverage') {
       return `${value}%`;
     }
-    
+
     return value;
   };
 
   // Format field labels for display
-  const formatFieldLabel = (fieldName) => {
+  const formatFieldLabel = fieldName => {
     const labelMap = {
-      'deductible_individual': t('insurance.card.deductible', 'Deductible'),
-      'copay_primary_care': t('insurance.card.pcpCopay', 'PCP Copay'),
-      'copay_specialist': t('insurance.card.specialistCopay', 'Specialist Copay'),
-      'annual_maximum': t('insurance.card.annualMax', 'Annual Max'),
-      'preventive_coverage': t('insurance.card.preventive', 'Preventive'),
-      'basic_coverage': t('insurance.card.basic', 'Basic'),
-      'exam_copay': t('insurance.card.examCopay', 'Exam Copay'),
-      'frame_allowance': t('insurance.card.frameAllowance', 'Frame Allowance'),
-      'bin_number': t('insurance.card.bin', 'BIN'),
-      'pcn_number': t('insurance.card.pcn', 'PCN'),
+      bin_number: t('insurance.card.bin', 'BIN'),
+      pcn_number: t('insurance.card.pcn', 'PCN'),
+      rxgroup: t('insurance.card.rxgroup', 'RX Group'),
     };
 
-    return labelMap[fieldName] || fieldName.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+    return (
+      labelMap[fieldName] ||
+      fieldName.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+    );
   };
 
   const typeColor = getTypeColor(insurance.insurance_type);
   const displayCoverageDetails = getDisplayCoverageDetails();
+
+  const handlePrint = () => {
+    if (!onPrint) return;
+    // Bake the resolved PCP name into coverage_details for the print
+    // template, which only knows how to render that raw dict - it has no
+    // access to the practitioners list to resolve the id itself.
+    const printableInsurance = pcpDisplay
+      ? {
+          ...insurance,
+          coverage_details: {
+            ...(insurance.coverage_details || {}),
+            primary_care_physician: pcpDisplay,
+          },
+        }
+      : insurance;
+    onPrint(printableInsurance);
+  };
 
   return (
     <Card
@@ -130,24 +171,26 @@ const InsuranceCard = ({
               {insurance.company_name}
             </Text>
             <Group gap="xs">
-              <Badge 
-                variant="light" 
-                color={typeColor} 
+              <Badge
+                variant="light"
+                color={typeColor}
                 size="md"
                 style={{ textTransform: 'capitalize' }}
               >
                 {insurance.insurance_type}
               </Badge>
-              {insurance.insurance_type === 'medical' && insurance.is_primary && (
-                <Badge
-                  variant="filled"
-                  color="yellow"
-                  size="sm"
-                  leftSection={<IconStarFilled size={12} />}
-                >
-                  {t('insurance.card.primary', 'Primary')}
-                </Badge>
-              )}
+              {insurance.insurance_type === 'medical' &&
+                insurance.is_primary && (
+                  <Badge
+                    variant="filled"
+                    color="yellow"
+                    size="sm"
+                    leftSection={<IconStarFilled size={12} />}
+                  >
+                    {t('insurance.card.primary', 'Primary')}
+                  </Badge>
+                )}
+              <CardTagBadges tags={insurance.tags} getTagColor={getTagColor} />
               <FileCountBadge
                 count={fileCount}
                 entityType="insurance"
@@ -214,7 +257,7 @@ const InsuranceCard = ({
           )}
 
           {/* Key Coverage Details */}
-          {displayCoverageDetails.length > 0 && (
+          {displayCoverageDetails.length > 0 &&
             displayCoverageDetails.map(([key, value]) => (
               <Group key={key}>
                 <Text size="sm" fw={500} c="dimmed" w={100}>
@@ -222,49 +265,63 @@ const InsuranceCard = ({
                 </Text>
                 <Text size="sm">{formatFieldValue(key, value)}</Text>
               </Group>
-            ))
-          )}
-
-          {/* Policy Holder if different from member */}
-          {insurance.policy_holder_name && insurance.policy_holder_name !== insurance.member_name && (
-            <Group>
-              <Text size="sm" fw={500} c="dimmed" w={100}>
-                {t('insurance.card.holder', 'Holder')}:
-              </Text>
-              <Text size="sm">
-                {insurance.policy_holder_name} ({insurance.relationship_to_holder || 'Self'})
-              </Text>
-            </Group>
-          )}
+            ))}
         </Stack>
       </Stack>
 
       {/* Action Buttons */}
       <Stack gap={0} mt="auto">
         <Divider />
-        <Group justify="flex-end" gap="xs" pt="sm">
-          <Button
-            variant="filled"
+        <Group justify="space-between" gap="xs" pt="sm">
+          <PrintButton
             size="xs"
-            onClick={() => onView(insurance)}
+            onClick={e => {
+              e.stopPropagation();
+              handlePrint();
+            }}
           >
-            {t('buttons.view', 'View')}
-          </Button>
-          <Button
-            variant="filled"
-            size="xs"
-            onClick={() => onEdit(insurance)}
-          >
-            {t('shared:labels.edit', 'Edit')}
-          </Button>
-          <Button
-            variant="filled"
-            color="red"
-            size="xs"
-            onClick={() => onDelete(insurance)}
-          >
-            {t('buttons.delete', 'Delete')}
-          </Button>
+            {t('insurance.viewModal.printCard', 'Print Card')}
+          </PrintButton>
+          <Group gap="xs">
+            <Button
+              variant="filled"
+              size="xs"
+              onClick={() => onView(insurance)}
+            >
+              {t('buttons.view', 'View')}
+            </Button>
+            <Tooltip
+              label={disableActionsTooltip}
+              disabled={!disableActions || !disableActionsTooltip}
+            >
+              <span onClick={e => e.stopPropagation()}>
+                <Button
+                  variant="filled"
+                  size="xs"
+                  disabled={disableActions}
+                  onClick={() => onEdit(insurance)}
+                >
+                  {t('shared:labels.edit', 'Edit')}
+                </Button>
+              </span>
+            </Tooltip>
+            <Tooltip
+              label={disableActionsTooltip}
+              disabled={!disableActions || !disableActionsTooltip}
+            >
+              <span onClick={e => e.stopPropagation()}>
+                <Button
+                  variant="filled"
+                  color="red"
+                  size="xs"
+                  disabled={disableActions}
+                  onClick={() => onDelete(insurance)}
+                >
+                  {t('buttons.delete', 'Delete')}
+                </Button>
+              </span>
+            </Tooltip>
+          </Group>
         </Group>
       </Stack>
     </Card>

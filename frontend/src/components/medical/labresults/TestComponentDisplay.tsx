@@ -11,7 +11,6 @@ import {
   Text,
   Badge,
   SimpleGrid,
-  Title,
   Divider,
   Paper,
   Box,
@@ -19,13 +18,25 @@ import {
   ActionIcon,
   Center,
   Alert,
-  Skeleton
+  Skeleton,
 } from '@mantine/core';
-import { IconInfoCircle, IconEdit, IconTrash, IconChartLine } from '@tabler/icons-react';
+import {
+  IconInfoCircle,
+  IconEdit,
+  IconTrash,
+  IconChartLine,
+} from '@tabler/icons-react';
+import { useTranslation } from 'react-i18next';
 import StatusBadge from '../StatusBadge';
 import { LabTestComponent } from '../../../services/api/labTestComponentApi';
-import { getCategoryDisplayName, getCategoryColor, getQualitativeDisplayName, getQualitativeColor } from '../../../constants/labCategories';
+import {
+  getCategoryDisplayName,
+  getCategoryColor,
+  getQualitativeDisplayName,
+  getQualitativeColor,
+} from '../../../constants/labCategories';
 import logger from '../../../services/logger';
+import NotesView from '../../shared/NotesView';
 
 interface TestComponentDisplayProps {
   components: LabTestComponent[];
@@ -33,10 +44,10 @@ interface TestComponentDisplayProps {
   error?: string | null;
   groupByCategory?: boolean;
   showActions?: boolean;
-  onEdit?: (component: LabTestComponent) => void;
-  onDelete?: (component: LabTestComponent) => void;
-  onTrendClick?: (testName: string) => void;
-  onError?: (error: Error) => void;
+  onEdit?: (_component: LabTestComponent) => void;
+  onDelete?: (_component: LabTestComponent) => void;
+  onTrendClick?: (_testName: string, _unit: string | null) => void;
+  onError?: (_error: Error) => void;
 }
 
 const TestComponentDisplay: React.FC<TestComponentDisplayProps> = ({
@@ -48,8 +59,9 @@ const TestComponentDisplay: React.FC<TestComponentDisplayProps> = ({
   onEdit,
   onDelete,
   onTrendClick,
-  onError
+  onError,
 }) => {
+  const { t } = useTranslation(['medical', 'common', 'shared']);
   const handleError = (error: Error, context: string) => {
     logger.error('test_component_display_error', {
       message: `Error in TestComponentDisplay: ${context}`,
@@ -62,16 +74,28 @@ const TestComponentDisplay: React.FC<TestComponentDisplayProps> = ({
     }
   };
 
-  const getStatusColor = (status: string | null | undefined, value: number | null | undefined, refMin?: number | null, refMax?: number | null): string => {
+  const getStatusColor = (
+    status: string | null | undefined,
+    value: number | null | undefined,
+    refMin?: number | null,
+    refMax?: number | null
+  ): string => {
     if (status) {
       switch (status.toLowerCase()) {
-        case 'normal': return 'green';
-        case 'high': return 'orange';
-        case 'low': return 'orange';
-        case 'critical': return 'red';
-        case 'abnormal': return 'yellow';
-        case 'borderline': return 'yellow';
-        default: return 'gray';
+        case 'normal':
+          return 'green';
+        case 'high':
+          return 'orange';
+        case 'low':
+          return 'orange';
+        case 'critical':
+          return 'red';
+        case 'abnormal':
+          return 'yellow';
+        case 'borderline':
+          return 'yellow';
+        default:
+          return 'gray';
       }
     }
 
@@ -93,7 +117,8 @@ const TestComponentDisplay: React.FC<TestComponentDisplayProps> = ({
     const { ref_range_min, ref_range_max, ref_range_text } = component;
 
     if (ref_range_text) return ref_range_text;
-    if (ref_range_min != null && ref_range_max != null) return `${ref_range_min} - ${ref_range_max}`;
+    if (ref_range_min != null && ref_range_max != null)
+      return `${ref_range_min} - ${ref_range_max}`;
     if (ref_range_min != null) return `≥ ${ref_range_min}`;
     if (ref_range_max != null) return `≤ ${ref_range_max}`;
     return 'Not specified';
@@ -101,18 +126,24 @@ const TestComponentDisplay: React.FC<TestComponentDisplayProps> = ({
 
   const EditDeleteActions: React.FC<{
     component: LabTestComponent;
-    onEdit?: (component: LabTestComponent) => void;
-    onDelete?: (component: LabTestComponent) => void;
+    onEdit?: (_component: LabTestComponent) => void;
+    onDelete?: (_component: LabTestComponent) => void;
   }> = React.memo(({ component, onEdit, onDelete }) => {
-    const handleEdit = React.useCallback((e: React.MouseEvent) => {
-      e.stopPropagation();
-      onEdit?.(component);
-    }, [component, onEdit]);
+    const handleEdit = React.useCallback(
+      (e: React.MouseEvent) => {
+        e.stopPropagation();
+        onEdit?.(component);
+      },
+      [component, onEdit]
+    );
 
-    const handleDelete = React.useCallback((e: React.MouseEvent) => {
-      e.stopPropagation();
-      onDelete?.(component);
-    }, [component, onDelete]);
+    const handleDelete = React.useCallback(
+      (e: React.MouseEvent) => {
+        e.stopPropagation();
+        onDelete?.(component);
+      },
+      [component, onDelete]
+    );
 
     return (
       <Group gap={4}>
@@ -141,131 +172,184 @@ const TestComponentDisplay: React.FC<TestComponentDisplayProps> = ({
     );
   });
 
-  const TestComponentCard: React.FC<{ component: LabTestComponent }> = React.memo(({ component }) => {
-    const statusColor = getStatusColor(component.status, component.value, component.ref_range_min, component.ref_range_max);
-    const referenceRange = formatReferenceRange(component);
+  EditDeleteActions.displayName = 'EditDeleteActions';
 
-    // Use canonical_test_name for trend matching if available, otherwise use test_name
-    const trendTestName = component.canonical_test_name || component.test_name;
+  const TestComponentCard: React.FC<{ component: LabTestComponent }> =
+    React.memo(({ component }) => {
+      const statusColor = getStatusColor(
+        component.status,
+        component.value,
+        component.ref_range_min,
+        component.ref_range_max
+      );
+      const referenceRange = formatReferenceRange(component);
 
-    const handleCardClick = React.useCallback((e: React.MouseEvent) => {
-      // Don't trigger if clicking on action buttons
-      const target = e.target as HTMLElement;
-      if (target.closest('button')) {
-        return;
-      }
-      onTrendClick?.(trendTestName);
-    }, [trendTestName]);
+      // Prefer canonical_test_name so synonyms (e.g. "WBC" + "White Blood Cell")
+      // resolve to the same trend series.
+      const trendTestName =
+        component.canonical_test_name || component.test_name;
+      const trendUnit = component.unit ?? null;
+      const isTextual = component.result_type === 'textual';
 
-    const handleKeyDown = React.useCallback((e: React.KeyboardEvent) => {
-      // Support Enter and Space keys for accessibility
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        onTrendClick?.(trendTestName);
-      }
-    }, [trendTestName]);
+      const handleCardClick = React.useCallback(
+        (e: React.MouseEvent) => {
+          if (isTextual) return;
+          // Don't trigger if clicking on action buttons or links in the notes
+          const target = e.target as HTMLElement;
+          if (target.closest('button, a')) {
+            return;
+          }
+          onTrendClick?.(trendTestName, trendUnit);
+        },
+        [isTextual, trendTestName, trendUnit]
+      );
 
-    return (
-      <Card
-        withBorder
-        shadow="sm"
-        radius="md"
-        p="md"
-        style={{ cursor: 'pointer' }}
-        onClick={handleCardClick}
-        onKeyDown={handleKeyDown}
-        tabIndex={0}
-        role="button"
-        aria-label={`View trends for ${trendTestName}`}
-      >
-        <Stack gap="sm">
-          {/* Header */}
-          <Group justify="space-between" align="flex-start">
-            <Stack gap={4} style={{ flex: 1 }}>
-              <Group gap="xs" align="center">
-                <Text fw={600} size="sm">{component.test_name}</Text>
-                {component.abbreviation && (
-                  <Badge variant="light" color="gray" size="xs">
-                    {component.abbreviation}
-                  </Badge>
-                )}
-                {/* Trend indicator badge */}
-                <Tooltip label="Click card to view historical trends">
-                  <Badge variant="light" color="blue" size="xs" leftSection={<IconChartLine size={10} />}>
-                    Trends
-                  </Badge>
-                </Tooltip>
-              </Group>
-              {component.test_code && (
-                <Text size="xs" c="dimmed">{component.test_code}</Text>
-              )}
-            </Stack>
+      const handleKeyDown = React.useCallback(
+        (e: React.KeyboardEvent) => {
+          // Keys pressed on a focused link or button inside the card belong to that element.
+          if (isTextual || e.target !== e.currentTarget) return;
+          // Support Enter and Space keys for accessibility
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onTrendClick?.(trendTestName, trendUnit);
+          }
+        },
+        [isTextual, trendTestName, trendUnit]
+      );
 
-            {/* Edit/Delete - only show when actions enabled */}
-            {showActions && (
-              <EditDeleteActions
-                component={component}
-                onEdit={onEdit}
-                onDelete={onDelete}
-              />
-            )}
-          </Group>
-
-          {/* Value and Status */}
-          <Group justify="space-between" align="center">
-            <div>
-              {component.result_type === 'qualitative' && component.qualitative_value ? (
-                <Badge
-                  size="lg"
-                  variant="filled"
-                  color={getQualitativeColor(component.qualitative_value)}
-                >
-                  {getQualitativeDisplayName(component.qualitative_value)}
-                </Badge>
-              ) : (
-                <Group gap="xs" align="baseline">
-                  <Text fw={700} size="lg" c={statusColor}>
-                    {component.value}
+      return (
+        <Card
+          withBorder
+          shadow="sm"
+          radius="md"
+          p="md"
+          style={{ cursor: isTextual ? 'default' : 'pointer' }}
+          onClick={handleCardClick}
+          onKeyDown={isTextual ? undefined : handleKeyDown}
+          tabIndex={isTextual ? undefined : 0}
+          role={isTextual ? undefined : 'button'}
+          aria-label={isTextual ? undefined : `View trends for ${trendTestName}${trendUnit ? ` (${trendUnit})` : ''}`}
+        >
+          <Stack gap="sm">
+            {/* Header */}
+            <Group justify="space-between" align="flex-start">
+              <Stack gap={4} style={{ flex: 1 }}>
+                <Group gap="xs" align="center">
+                  <Text fw={600} size="sm">
+                    {component.test_name}
                   </Text>
-                  <Text size="sm" c="dimmed">
-                    {component.unit}
-                  </Text>
+                  {component.abbreviation && (
+                    <Badge variant="light" color="gray" size="xs">
+                      {component.abbreviation}
+                    </Badge>
+                  )}
+                  {/* Trend indicator badge — not shown for textual results */}
+                  {!isTextual && (
+                    <Tooltip label={t('shared:labels.trendCharts')}>
+                      <Badge
+                        variant="light"
+                        color="blue"
+                        size="xs"
+                        leftSection={<IconChartLine size={10} />}
+                      >
+                        {t('shared:labels.trendCharts')}
+                      </Badge>
+                    </Tooltip>
+                  )}
                 </Group>
-              )}
-            </div>
+                {component.test_code && (
+                  <Text size="xs" c="dimmed">
+                    {component.test_code}
+                  </Text>
+                )}
+              </Stack>
 
-            {component.status && (
-              <StatusBadge status={component.status} size="sm" color={getStatusColor(component.status, component.value, component.ref_range_min, component.ref_range_max)} />
-            )}
-          </Group>
-
-          {/* Reference Range */}
-          {component.result_type !== 'qualitative' && (
-            <Group gap="xs" align="center">
-              <Text size="xs" c="dimmed" fw={500}>Reference:</Text>
-              <Text size="xs">{referenceRange}</Text>
-              {component.unit && referenceRange !== 'Not specified' && (
-                <Text size="xs" c="dimmed">{component.unit}</Text>
+              {/* Edit/Delete - only show when actions enabled */}
+              {showActions && (
+                <EditDeleteActions
+                  component={component}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
+                />
               )}
             </Group>
-          )}
 
-          {/* Notes */}
-          {component.notes && (
-            <Box>
-              <Divider size="xs" />
-              <Group gap="xs" align="flex-start" mt="xs">
-                <IconInfoCircle size={14} style={{ marginTop: 2, flexShrink: 0 }} />
-                <Text size="xs" c="dimmed" style={{ lineHeight: 1.4 }}>
-                  {component.notes}
+            {/* Value and Status */}
+            <Group justify="space-between" align="center">
+              <div>
+                {component.result_type === 'qualitative' &&
+                component.qualitative_value ? (
+                  <Badge
+                    size="lg"
+                    variant="filled"
+                    color={getQualitativeColor(component.qualitative_value)}
+                  >
+                    {getQualitativeDisplayName(component.qualitative_value)}
+                  </Badge>
+                ) : component.result_type === 'textual' ? (
+                  <Text size="sm" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
+                    {component.textual_value || t('labresults:textualResult.noText', '—')}
+                  </Text>
+                ) : (
+                  <Group gap="xs" align="baseline">
+                    <Text fw={700} size="lg" c={statusColor}>
+                      {component.value}
+                    </Text>
+                    <Text size="sm" c="dimmed">
+                      {component.unit}
+                    </Text>
+                  </Group>
+                )}
+              </div>
+
+              {component.status && (
+                <StatusBadge
+                  status={component.status}
+                  size="sm"
+                  color={getStatusColor(
+                    component.status,
+                    component.value,
+                    component.ref_range_min,
+                    component.ref_range_max
+                  )}
+                />
+              )}
+            </Group>
+
+            {/* Reference Range — only for quantitative results (null result_type = legacy quantitative) */}
+            {(!component.result_type || component.result_type === 'quantitative') && (
+              <Group gap="xs" align="center">
+                <Text size="xs" c="dimmed" fw={500}>
+                  {t('labresults:display.referenceLabel')}
                 </Text>
+                <Text size="xs">{referenceRange}</Text>
+                {component.unit && referenceRange !== 'Not specified' && (
+                  <Text size="xs" c="dimmed">
+                    {component.unit}
+                  </Text>
+                )}
               </Group>
-            </Box>
-          )}
-        </Stack>
-      </Card>
-    );
-  });
+            )}
+
+            {/* Notes */}
+            {component.notes && (
+              <Box>
+                <Divider size="xs" />
+                <Group gap="xs" align="flex-start" mt="xs">
+                  <IconInfoCircle
+                    size={14}
+                    style={{ marginTop: 2, flexShrink: 0 }}
+                  />
+                  <NotesView value={component.notes} size="xs" c="dimmed" />
+                </Group>
+              </Box>
+            )}
+          </Stack>
+        </Card>
+      );
+    });
+
+  TestComponentCard.displayName = 'TestComponentCard';
 
   const LoadingSkeleton: React.FC = () => (
     <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="md">
@@ -287,9 +371,11 @@ const TestComponentDisplay: React.FC<TestComponentDisplayProps> = ({
   const EmptyState: React.FC = () => (
     <Center p="xl">
       <Stack align="center" gap="md">
-        <Text size="lg" c="dimmed">No test components found</Text>
+        <Text size="lg" c="dimmed">
+          {t('labresults:display.noComponents')}
+        </Text>
         <Text size="sm" c="dimmed" ta="center">
-          Test components will appear here once they are added to this lab result.
+          {t('labresults:display.noComponentsDescription')}
         </Text>
       </Stack>
     </Center>
@@ -303,31 +389,37 @@ const TestComponentDisplay: React.FC<TestComponentDisplayProps> = ({
     }
 
     // Group components by category
-    const groupedComponents = components.reduce((groups, component) => {
-      const category = component.category || 'other';
-      if (!groups[category]) {
-        groups[category] = [];
-      }
-      groups[category].push(component);
-      return groups;
-    }, {} as Record<string, LabTestComponent[]>);
+    const groupedComponents = components.reduce(
+      (groups, component) => {
+        const category = component.category || 'other';
+        if (!groups[category]) {
+          groups[category] = [];
+        }
+        groups[category].push(component);
+        return groups;
+      },
+      {} as Record<string, LabTestComponent[]>
+    );
 
     // Sort categories
     const sortedCategories = Object.keys(groupedComponents).sort();
 
     // Create sorted structure
-    const sortedGroupedComponents = sortedCategories.reduce((acc, category) => {
-      acc[category] = [...groupedComponents[category]].sort((a, b) => {
-        // Sort by display_order first, then by test_name
-        if (a.display_order != null && b.display_order != null) {
-          return a.display_order - b.display_order;
-        }
-        if (a.display_order != null) return -1;
-        if (b.display_order != null) return 1;
-        return a.test_name.localeCompare(b.test_name);
-      });
-      return acc;
-    }, {} as Record<string, LabTestComponent[]>);
+    const sortedGroupedComponents = sortedCategories.reduce(
+      (acc, category) => {
+        acc[category] = [...groupedComponents[category]].sort((a, b) => {
+          // Sort by display_order first, then by test_name
+          if (a.display_order != null && b.display_order != null) {
+            return a.display_order - b.display_order;
+          }
+          if (a.display_order != null) return -1;
+          if (b.display_order != null) return 1;
+          return a.test_name.localeCompare(b.test_name);
+        });
+        return acc;
+      },
+      {} as Record<string, LabTestComponent[]>
+    );
 
     return { sortedCategories, sortedGroupedComponents };
   }, [components]);
@@ -352,7 +444,7 @@ const TestComponentDisplay: React.FC<TestComponentDisplayProps> = ({
     if (!groupByCategory) {
       return (
         <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="md">
-          {components.map((component) => (
+          {components.map(component => (
             <TestComponentCard key={component.id} component={component} />
           ))}
         </SimpleGrid>
@@ -361,7 +453,7 @@ const TestComponentDisplay: React.FC<TestComponentDisplayProps> = ({
 
     return (
       <Stack gap="xl">
-        {sortedCategories.map((category) => (
+        {sortedCategories.map(category => (
           <Paper key={category} withBorder p="md" radius="md">
             <Stack gap="md">
               {/* Category Header */}
@@ -377,13 +469,15 @@ const TestComponentDisplay: React.FC<TestComponentDisplayProps> = ({
                   }
                 />
                 <Text size="sm" c="dimmed">
-                  {sortedGroupedComponents[category].length} test{sortedGroupedComponents[category].length !== 1 ? 's' : ''}
+                  {t('labresults:templates.testCount', {
+                    count: sortedGroupedComponents[category].length,
+                  })}
                 </Text>
               </Group>
 
               {/* Components Grid */}
               <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="md">
-                {sortedGroupedComponents[category].map((component) => (
+                {sortedGroupedComponents[category].map(component => (
                   <TestComponentCard key={component.id} component={component} />
                 ))}
               </SimpleGrid>
@@ -396,8 +490,8 @@ const TestComponentDisplay: React.FC<TestComponentDisplayProps> = ({
     handleError(error as Error, 'render');
 
     return (
-      <Alert color="red" title="Error displaying test components">
-        Unable to display test components. Please try refreshing the page.
+      <Alert color="red" title={t('labresults:display.errorDisplaying')}>
+        {t('common:messages.displayError')}
       </Alert>
     );
   }

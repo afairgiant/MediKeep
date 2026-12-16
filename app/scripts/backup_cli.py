@@ -8,7 +8,7 @@ allowing automation of backups via cron jobs or other scheduling systems.
 Usage:
     # Via docker exec (recommended for automation):
     docker exec <container_name> backup_db
-    docker exec <container_name> backup_files  
+    docker exec <container_name> backup_files
     docker exec <container_name> backup_full
 
     # Or directly on the server:
@@ -35,7 +35,6 @@ project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 try:
-    from app.core.config import settings
     from app.core.database.database import SessionLocal
     from app.services.backup_service import BackupService
 except ImportError as e:

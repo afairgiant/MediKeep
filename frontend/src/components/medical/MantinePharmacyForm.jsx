@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@mantine/core';
 
@@ -14,11 +14,14 @@ const MantinePharmacyForm = ({
   onInputChange,
   onSubmit,
   editingPharmacy = null,
+  formError = null,
 }) => {
   const { t } = useTranslation('errors');
+  // This form's own check failed: shown in the popup like a save error
+  const [checkError, setCheckError] = useState(null);
 
   // Custom handler for store number formatting
-  const handleStoreNumberChange = (event) => {
+  const handleStoreNumberChange = event => {
     let value = event.target.value;
 
     // Remove any non-alphanumeric characters except spaces and hyphens
@@ -43,7 +46,7 @@ const MantinePharmacyForm = ({
 
   // Field-level validation errors
   const [fieldErrors, setFieldErrors] = useState({});
-  
+
   // Clear field errors when modal is closed
   useEffect(() => {
     if (!isOpen) {
@@ -52,26 +55,30 @@ const MantinePharmacyForm = ({
   }, [isOpen]);
 
   // Input change handler with phone validation
-  const handleInputChange = (event) => {
+  const handleInputChange = event => {
     const { name, value } = event.target;
-    
+
     // Clear any existing error for this field
     if (fieldErrors[name]) {
       setFieldErrors(prev => ({
         ...prev,
-        [name]: null
+        [name]: null,
       }));
     }
-    
+
     if (name === 'store_number') {
       handleStoreNumberChange(event);
       return;
     }
 
-    if (name === 'phone_number' && value.trim() !== '' && !isValidPhoneNumber(value)) {
+    if (
+      name === 'phone_number' &&
+      value.trim() !== '' &&
+      !isValidPhoneNumber(value)
+    ) {
       setFieldErrors(prev => ({
         ...prev,
-        [name]: t('form.invalidPhoneDigits')
+        [name]: t('form.invalidPhoneDigits'),
       }));
     }
 
@@ -79,7 +86,7 @@ const MantinePharmacyForm = ({
   };
 
   // Validate website URL
-  const isValidWebsite = (url) => {
+  const isValidWebsite = url => {
     if (!url) return true; // Optional field
     try {
       const urlObj = new URL(url.startsWith('http') ? url : `https://${url}`);
@@ -96,11 +103,13 @@ const MantinePharmacyForm = ({
 
   // Custom validation for submit - prevent submission if website is invalid
 
-  const handleSubmit = (e) => {
+  const handleSubmit = e => {
     if (websiteError) {
       e.preventDefault();
+      setCheckError(websiteError);
       return;
     }
+    setCheckError(null);
     onSubmit(e);
   };
 
@@ -108,7 +117,11 @@ const MantinePharmacyForm = ({
   const customContent = (
     <>
       {websiteError && (
-        <Text size="sm" c="red" style={{ marginTop: '-16px', marginBottom: '16px' }}>
+        <Text
+          size="sm"
+          c="red"
+          style={{ marginTop: '-16px', marginBottom: '16px' }}
+        >
           {websiteError}
         </Text>
       )}
@@ -127,10 +140,10 @@ const MantinePharmacyForm = ({
       fields={pharmacyFormFields}
       modalSize="lg"
       fieldErrors={fieldErrors}
+      formError={checkError || formError}
     >
       {customContent}
     </BaseMedicalForm>
-
   );
 };
 

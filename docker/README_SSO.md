@@ -47,6 +47,16 @@ environment:
   SSO_ISSUER_URL: ${SSO_ISSUER_URL:-}
   SSO_REDIRECT_URI: ${SSO_REDIRECT_URI:-}
   SSO_ALLOWED_DOMAINS: ${SSO_ALLOWED_DOMAINS:-[]}
+
+  # Optional - see "SSO-Only Mode and Auto-Redirect" below. Both require
+  # SSO_ENABLED=true; the container refuses to start otherwise.
+  SSO_ONLY_MODE: ${SSO_ONLY_MODE:-false}
+  SSO_AUTO_REDIRECT: ${SSO_AUTO_REDIRECT:-false}
+
+  # Optional - per-IP throttle on sign-in attempts. Worth raising with
+  # SSO_AUTO_REDIRECT on, where every unauthenticated page load is one attempt.
+  SSO_RATE_LIMIT_ATTEMPTS: ${SSO_RATE_LIMIT_ATTEMPTS:-30}
+  SSO_RATE_LIMIT_WINDOW_MINUTES: ${SSO_RATE_LIMIT_WINDOW_MINUTES:-10}
 ```
 
 ### 3. Restart the containers
@@ -97,6 +107,89 @@ SSO_ISSUER_URL=https://homelab.local/auth/realms/family
 | `SSO_REDIRECT_URI` | If SSO enabled | empty | Callback URL (use your domain + `/auth/sso/callback`) |
 | `SSO_ISSUER_URL` | If OIDC provider | empty | OIDC issuer URL |
 | `SSO_ALLOWED_DOMAINS` | No | `[]` | JSON array of allowed email domains |
+| `SSO_ONLY_MODE` | No | `false` | Refuse password login and password registration |
+| `SSO_AUTO_REDIRECT` | No | `false` | Send unauthenticated visitors straight to the IdP |
+| `SSO_RATE_LIMIT_ATTEMPTS` | No | `30` | Sign-in attempts allowed per IP per window |
+| `SSO_RATE_LIMIT_WINDOW_MINUTES` | No | `10` | Length of the rate limit window |
+
+## SSO-Only Mode and Auto-Redirect
+
+Two independent flags turn the identity provider into the instance's front door.
+They are kept separate because the behaviors are independently useful: an operator
+may want SSO-only while still presenting a landing page, or auto-redirect as a
+convenience while keeping password login available.
+
+Both default off, so upgrading changes nothing. **Neither is meaningful without
+`SSO_ENABLED=true`, and the container refuses to start if either is set without
+it** — that is deliberate. Booting into an instance that refuses password login and
+has no working SSO means nobody can sign in, and the error is much harder to
+diagnose after the fact than at startup.
+
+| `SSO_ENABLED` | `SSO_ONLY_MODE` | `SSO_AUTO_REDIRECT` | Result |
+|---|---|---|---|
+| `false` | `false` | `false` | Current behavior, unchanged |
+| `false` | either flag set | either flag set | **Startup failure** with an explicit error |
+| `true` | `false` | `false` | Standard SSO — login form plus an SSO button |
+| `true` | `true` | `false` | `/auth/login` and `/auth/register` return 403; sign in with SSO |
+| `true` | `false` | `true` | Password login still works; visitors are sent to the IdP, and `/login?local=1` reaches the login page directly |
+| `true` | `true` | `true` | Pure SSO front door — no password form, no button to click |
+
+`SSO_ONLY_MODE` is enforced server-side: `POST /auth/login` and `POST /auth/register`
+return 403 before any credential check, and each refusal is recorded in the security
+log. That enforcement is the security boundary — hiding the form is only cosmetic,
+since anyone can POST to the API directly.
+
+Still available under `SSO_ONLY_MODE`, by design:
+
+- `POST /auth/change-password` — break-glass admins need it, and an account with
+  both a local password and a linked SSO identity (`hybrid`) completes a forced
+  password change here
+- Admin user creation — the administrative recovery path
+- GitHub manual account linking — SSO flow machinery, and the only route in for a
+  GitHub user whose email the provider does not expose
+
+### If you get locked out
+
+There is deliberately no in-app toggle for these settings, precisely so a broken IdP
+cannot make itself unfixable:
+
+1. **Set `SSO_ONLY_MODE=false`, recreate the container, then sign in locally.** The
+   primary path, and the only one that restores access when the IdP is unreachable.
+   `docker compose up -d` — a plain `docker restart` reuses the old environment. If
+   `SSO_AUTO_REDIRECT` is also on, clear it too or use `/login?local=1`, otherwise you
+   are bounced to the provider that is down before you see the password form.
+
+   This assumes some account **has** a local password. Accounts created through the
+   IdP (`auth_method='sso'`) have none; see step 2.
+2. **Run `create_emergency_admin.py` inside the container**, e.g.
+   `docker compose exec -it medikeep-app python app/scripts/create_emergency_admin.py …`
+   - No admin rights but SSO works: `--username <existing> --promote`. Preserves the
+     existing password and grants admin.
+   - No account has a password at all: `--username <new> --force`. `--force` is needed
+     because admin accounts do exist, they just cannot answer a password prompt.
+   - **Omit `--password`** — the script prompts twice, hidden, keeping it out of shell
+     history.
+
+   Creating a password admin does not get you in while `SSO_ONLY_MODE=true`, because
+   password login is refused for every account including that one. Pair it with step 1.
+3. Startup validation refuses the most likely misconfiguration before it takes
+   effect, so a typo in these variables surfaces as a logged startup failure rather
+   than a login page nobody can get past. That includes a value it cannot parse:
+   `SSO_ONLY_MODE` and `SSO_AUTO_REDIRECT` accept `true`/`false` (also `1`/`0`,
+   `yes`/`no`, `on`/`off`, any case), and anything else fails the boot instead of
+   being read as `false`. Compose strips a `#` comment from this file when the hash is
+   unquoted and preceded by a space — including after a quoted value, so both
+   `SSO_ONLY_MODE=true # sso only` and `SSO_ONLY_MODE="true" # sso only` work here. What
+   survives into the value is a hash *inside* the quotes (`"true # sso only"`), a hash
+   with no space before it (`true# sso only`), or a value from something that does no
+   such parsing: an Unraid template field, a compose `environment:` literal, or a
+   `docker run -e` argument quoted to keep the hash (typed unquoted at a shell, the
+   shell removes the comment before Docker sees it).
+
+If registration is also disabled (`ALLOW_USER_REGISTRATION=false`, or the admin
+setting), no new user can enter by any self-service route. That is a legitimate
+configuration for a sealed instance, and it is logged as a startup warning so it is
+visible if it was not intended.
 
 ## Production Considerations
 

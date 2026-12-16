@@ -18,8 +18,10 @@ Usage:
 """
 
 import re
-from datetime import date
-from typing import Optional, List
+from datetime import date, datetime, timedelta, timezone
+from typing import List, Optional
+
+from app.core.constants import LAB_RESULT_LINK_PURPOSES
 
 
 def validate_text_field(
@@ -95,9 +97,9 @@ def validate_required_text(
 
     if normalize_case == "title":
         return stripped.title()
-    elif normalize_case == "upper":
+    if normalize_case == "upper":
         return stripped.upper()
-    elif normalize_case == "lower":
+    if normalize_case == "lower":
         return stripped.lower()
 
     return stripped
@@ -141,6 +143,16 @@ def validate_date_not_future(
     """
     Validate that a date is not in the future.
 
+    The "future" bound is timezone-tolerant. The server cannot know the
+    submitting user's timezone, and local calendar dates worldwide span 26
+    hours (UTC-12 to UTC+14). A user's local date can therefore be at most one
+    day ahead of UTC, so we compare against the current date at UTC+14 (the
+    earliest timezone on Earth). This avoids rejecting a user's genuine "today"
+    when they are ahead of the server, at the cost of accepting a date up to
+    roughly one day early. That is the correct direction for a backstop guard
+    whose purpose is to catch obvious data-entry mistakes, not to be a precise
+    clock. See PR fixing symptom date auto-fill (#945/#946) for context.
+
     Args:
         value: The date to validate
         field_name: Name of the field for error messages
@@ -155,12 +167,14 @@ def validate_date_not_future(
     if value is None:
         return None
 
-    today = date.today()
+    # Latest calendar date in effect anywhere on Earth (UTC+14).
+    max_valid_date = (datetime.now(timezone.utc) + timedelta(hours=14)).date()
 
-    if value > today:
+    if value > max_valid_date:
         raise ValueError(f"{field_name} cannot be in the future")
 
     if max_years_past is not None:
+        today = date.today()
         if today.year - value.year > max_years_past:
             raise ValueError(
                 f"{field_name} cannot be more than {max_years_past} years ago"
@@ -200,11 +214,11 @@ def validate_phone_number(
         raise ValueError(f"{field_name} must be {max_length} characters or less")
 
     # Allow digits, spaces, dashes, parentheses, periods, and +
-    if not re.match(r'^[0-9\s\-\+\(\)\.]+$', cleaned):
+    if not re.match(r"^[0-9\s\-\+\(\)\.]+$", cleaned):
         raise ValueError(f"{field_name} contains invalid characters")
 
     # Require at least one digit
-    if not re.search(r'\d', cleaned):
+    if not re.search(r"\d", cleaned):
         raise ValueError(f"{field_name} must contain at least one digit")
 
     return cleaned
@@ -248,7 +262,9 @@ def validate_list_field(
 
     for item in cleaned:
         if len(item) > max_item_length:
-            raise ValueError(f"Each item must be less than {max_item_length} characters")
+            raise ValueError(
+                f"Each item must be less than {max_item_length} characters"
+            )
 
     return cleaned
 
@@ -418,6 +434,50 @@ def validate_blood_type(value: Optional[str]) -> Optional[str]:
     upper_value = value.upper().strip()
 
     if upper_value not in VALID_BLOOD_TYPES:
-        raise ValueError(f"Blood type must be one of: {', '.join(sorted(VALID_BLOOD_TYPES))}")
+        raise ValueError(
+            f"Blood type must be one of: {', '.join(sorted(VALID_BLOOD_TYPES))}"
+        )
 
     return upper_value
+
+
+def validate_lab_result_link_purpose(value: Optional[str]) -> Optional[str]:
+    """
+    Validate why a lab result is linked to a treatment, condition or procedure.
+
+    Args:
+        value: The purpose to validate
+
+    Returns:
+        Lowercase purpose, or None when empty
+
+    Raises:
+        ValueError: If purpose is not one of LAB_RESULT_LINK_PURPOSES
+    """
+    if value is None:
+        return None
+    purpose = value.strip().lower()
+    if not purpose:
+        return None
+    if purpose not in LAB_RESULT_LINK_PURPOSES:
+        raise ValueError(
+            f"Purpose must be one of: {', '.join(LAB_RESULT_LINK_PURPOSES)}"
+        )
+    return purpose
+
+
+def validate_link_note(value: Optional[str]) -> Optional[str]:
+    """Trimmed relevance note of a record link, or None when empty."""
+    if value and len(value.strip()) > 500:
+        raise ValueError("Relevance note must be less than 500 characters")
+    return value.strip() if value else None
+
+
+def validate_link_ids(value: List[int], label: str) -> List[int]:
+    """Positive record IDs for a bulk link, de-duplicated in order."""
+    if not value:
+        raise ValueError(f"At least one {label} ID is required")
+    for id_val in value:
+        if id_val <= 0:
+            raise ValueError(f"All {label} IDs must be positive integers")
+    return list(dict.fromkeys(value))

@@ -1,5 +1,4 @@
-import React from 'react';
-import { vi, describe, test, expect, beforeEach } from 'vitest';
+import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { MantineProvider } from '@mantine/core';
@@ -158,7 +157,12 @@ vi.mock('../../../hooks/useAdminData', () => ({
           refreshData: mockRefreshAnalytics,
         };
       default:
-        return { data: null, loading: false, error: null, refreshData: vi.fn() };
+        return {
+          data: null,
+          loading: false,
+          error: null,
+          refreshData: vi.fn(),
+        };
     }
   }),
 }));
@@ -228,33 +232,43 @@ describe('AdminDashboard', () => {
   });
 
   describe('stat card navigation (Item 20)', () => {
-    test('clicking Total Users navigates to /admin/models/user', () => {
+    test('clicking Total Users navigates to /admin/users', () => {
       renderComponent();
-      fireEvent.click(screen.getByText('Total Users').closest('[role="button"]'));
-      expect(mockNavigate).toHaveBeenCalledWith('/admin/models/user');
+      fireEvent.click(
+        screen.getByText('Total Users').closest('[role="button"]')
+      );
+      expect(mockNavigate).toHaveBeenCalledWith('/admin/users');
     });
 
     test('clicking Active Patients navigates to /admin/models/patient', () => {
       renderComponent();
-      fireEvent.click(screen.getByText('Active Patients').closest('[role="button"]'));
+      fireEvent.click(
+        screen.getByText('Active Patients').closest('[role="button"]')
+      );
       expect(mockNavigate).toHaveBeenCalledWith('/admin/models/patient');
     });
 
     test('clicking Lab Results navigates to /admin/models/lab_result', () => {
       renderComponent();
-      fireEvent.click(screen.getByText('Lab Results').closest('[role="button"]'));
+      fireEvent.click(
+        screen.getByText('Lab Results').closest('[role="button"]')
+      );
       expect(mockNavigate).toHaveBeenCalledWith('/admin/models/lab_result');
     });
 
     test('clicking Medications navigates to /admin/models/medication', () => {
       renderComponent();
-      fireEvent.click(screen.getByText('Medications').closest('[role="button"]'));
+      fireEvent.click(
+        screen.getByText('Medications').closest('[role="button"]')
+      );
       expect(mockNavigate).toHaveBeenCalledWith('/admin/models/medication');
     });
 
     test('clicking Vital Signs navigates to /admin/models/vitals', () => {
       renderComponent();
-      fireEvent.click(screen.getByText('Vital Signs').closest('[role="button"]'));
+      fireEvent.click(
+        screen.getByText('Vital Signs').closest('[role="button"]')
+      );
       expect(mockNavigate).toHaveBeenCalledWith('/admin/models/vitals');
     });
 
@@ -262,12 +276,14 @@ describe('AdminDashboard', () => {
       renderComponent();
       const card = screen.getByText('Total Users').closest('[role="button"]');
       fireEvent.keyDown(card, { key: 'Enter' });
-      expect(mockNavigate).toHaveBeenCalledWith('/admin/models/user');
+      expect(mockNavigate).toHaveBeenCalledWith('/admin/users');
     });
 
     test('stat cards are keyboard accessible with Space key', () => {
       renderComponent();
-      const card = screen.getByText('Active Patients').closest('[role="button"]');
+      const card = screen
+        .getByText('Active Patients')
+        .closest('[role="button"]');
       fireEvent.keyDown(card, { key: ' ' });
       expect(mockNavigate).toHaveBeenCalledWith('/admin/models/patient');
     });
@@ -276,6 +292,37 @@ describe('AdminDashboard', () => {
       renderComponent();
       const card = screen.getByText('Total Users').closest('[role="button"]');
       expect(card).toHaveAttribute('tabindex', '0');
+    });
+  });
+
+  describe('entries an agent made', () => {
+    const agentEntry = {
+      model_name: 'Patient',
+      action: 'viewed',
+      description: 'Listed the patients a token can reach',
+      timestamp: '2026-02-25T09:00:00Z',
+      actor_type: 'mcp',
+      agent_token_name: 'Laptop',
+      agent_client: 'Claude Desktop',
+    };
+
+    afterEach(() => {
+      mockActivities.length = 2;
+    });
+
+    test('say which token and client acted', () => {
+      mockActivities.push(agentEntry);
+      renderComponent();
+
+      expect(
+        screen.getByText('via MCP: Laptop (Claude Desktop)')
+      ).toBeInTheDocument();
+    });
+
+    test('are the only ones that do', () => {
+      renderComponent();
+
+      expect(screen.queryByText(/via MCP/)).not.toBeInTheDocument();
     });
   });
 
@@ -331,7 +378,9 @@ describe('AdminDashboard', () => {
       expect(screen.getByText('Data Models')).toBeInTheDocument();
       expect(screen.getByText('Create New User')).toBeInTheDocument();
       // "System Health" appears in both the quick actions and the health card
-      expect(screen.getAllByText('System Health').length).toBeGreaterThanOrEqual(1);
+      expect(
+        screen.getAllByText('System Health').length
+      ).toBeGreaterThanOrEqual(1);
       expect(screen.getByText('Backups')).toBeInTheDocument();
       // "Settings" appears in both the quick actions label and elsewhere
       expect(screen.getAllByText('Settings').length).toBeGreaterThanOrEqual(1);
@@ -342,14 +391,18 @@ describe('AdminDashboard', () => {
 
     test('clicking Data Models navigates to /admin/data-models', () => {
       renderComponent();
-      fireEvent.click(screen.getByText('Data Models').closest('[role="button"]'));
+      fireEvent.click(
+        screen.getByText('Data Models').closest('[role="button"]')
+      );
       expect(mockNavigate).toHaveBeenCalledWith('/admin/data-models');
     });
 
-    test('clicking Manage Users navigates to /admin/models/user', () => {
+    test('clicking Manage Users navigates to /admin/users', () => {
       renderComponent();
-      fireEvent.click(screen.getByText('Manage Users').closest('[role="button"]'));
-      expect(mockNavigate).toHaveBeenCalledWith('/admin/models/user');
+      fireEvent.click(
+        screen.getByText('Manage Users').closest('[role="button"]')
+      );
+      expect(mockNavigate).toHaveBeenCalledWith('/admin/users');
     });
 
     test('Audit Log quick action navigates to audit log', () => {

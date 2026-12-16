@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Modal,
@@ -8,30 +8,30 @@ import {
   Text,
   Paper,
   Group,
-  Button,
   ScrollArea,
   Tabs,
-  Badge,
   Box,
 } from '@mantine/core';
 import {
   IconInfoCircle,
   IconFlask,
-  IconUsers,
-  IconTags,
   IconFileText,
   IconNotes,
-  IconStethoscope,
 } from '@tabler/icons-react';
 import StatusBadge from '../StatusBadge';
 import { ClickableTagBadge } from '../../common/ClickableTagBadge';
 import { useTagColors } from '../../../hooks/useTagColors';
-import ConditionRelationships from '../ConditionRelationships';
-import LabResultEncounterRelationships from './LabResultEncounterRelationships';
+import RecordVisitsCard from '../../shared/RecordVisitsCard';
+import LabResultLinkTabButtons from './LabResultLinkTabs';
+import LabResultRecordLinksCard from './LabResultRecordLinksCard';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
 import TestComponentsTab from './TestComponentsTab';
 import logger from '../../../services/logger';
 import { useDateFormat } from '../../../hooks/useDateFormat';
+import { rememberEditTab } from '../../../utils/editTabHandoff';
+import { listCountState } from '../../../utils/linkCountStore';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
 
 const LabResultViewModal = ({
   isOpen,
@@ -39,30 +39,37 @@ const LabResultViewModal = ({
   labResult,
   onEdit,
   practitioners,
-  onFileUploadComplete,
-  conditions,
-  labResultConditions,
+  labResultConditions = {},
   fetchLabResultConditions,
   navigate,
   isBlocking,
   onError,
   onLabResultUpdated,
   initialTab = 'overview',
-  encounters,
-  labResultEncounters,
-  fetchLabResultEncounters,
+  labResultMedications = {},
+  fetchLabResultMedications,
+  labResultProcedures = {},
+  fetchLabResultProcedures,
+  labResultTreatments = {},
+  fetchLabResultTreatments,
+  disableEdit = false,
+  disableEditTooltip,
+  isGroupedResult = false,
 }) => {
-  const { t } = useTranslation(['common', 'shared']);
+  const { t } = useTranslation(['common', 'shared', 'labresults']);
   const { formatDate } = useDateFormat();
   const { getTagColor } = useTagColors();
 
   // Reset activeTab when modal opens with new labResult
   const [activeTab, setActiveTab] = useState(initialTab);
+  // null = not yet determined, true = has components, false = confirmed empty
+  const [hasTestComponents, setHasTestComponents] = useState(null);
 
-  // Reset tab when labResult changes or initialTab changes
+  // Reset tab and component state when labResult changes or initialTab changes
   useEffect(() => {
     if (isOpen) {
       setActiveTab(initialTab);
+      setHasTestComponents(null);
     }
   }, [isOpen, labResult?.id, initialTab]);
 
@@ -71,14 +78,18 @@ const LabResultViewModal = ({
     if (!isOpen) return;
     const conditionalTabs = {
       notes: !!labResult?.notes,
-      tags: labResult?.tags?.length > 0,
-      conditions: !!fetchLabResultConditions,
-      encounters: !!fetchLabResultEncounters,
+      'test-components': isGroupedResult || hasTestComponents !== false,
     };
     if (activeTab in conditionalTabs && !conditionalTabs[activeTab]) {
       setActiveTab('overview');
     }
-  }, [isOpen, activeTab, labResult?.notes, labResult?.tags?.length, fetchLabResultConditions, fetchLabResultEncounters]);
+  }, [
+    isOpen,
+    activeTab,
+    isGroupedResult,
+    labResult?.notes,
+    hasTestComponents,
+  ]);
 
   const handleError = (error, context) => {
     logger.error('lab_result_view_modal_error', {
@@ -87,180 +98,406 @@ const LabResultViewModal = ({
       error: error.message,
       component: 'LabResultViewModal',
     });
-    
+
     if (onError) {
       onError(error);
     }
   };
 
-  const handleDocumentError = (error) => {
-    handleError(error, 'document_manager');
+  // The document manager shows its errors inside this dialog. They are only
+  // logged here: passing them to onError would show them again on the page.
+  const handleDocumentError = error => {
+    logger.error('document_manager_error', {
+      message: 'Document manager error in lab result view',
+      labResultId: labResult?.id,
+      error,
+      component: 'LabResultViewModal',
+    });
   };
 
-  const handleTestComponentsError = (error) => {
+  const handleTestComponentsError = error => {
     handleError(error, 'test_components');
   };
+
+  // The saved links are loaded when the dialog opens so the tabs can show their numbers
+  const labResultId = labResult?.id;
+  useEffect(() => {
+    if (!isOpen || !labResultId) return;
+    fetchLabResultConditions?.(labResultId);
+    fetchLabResultMedications?.(labResultId);
+    fetchLabResultProcedures?.(labResultId);
+    fetchLabResultTreatments?.(labResultId);
+    // The fetch functions are recreated on every render of the page; only opening, or a
+    // different lab result, should load the links again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, labResultId]);
 
   if (!labResult) return null;
 
   try {
     // Find practitioner for this lab result
-    const practitioner = practitioners.find(p => p.id === labResult.practitioner_id);
+    const practitioner = practitioners.find(
+      p => p.id === labResult.practitioner_id
+    );
 
     return (
       <Modal
         opened={isOpen}
         onClose={() => !isBlocking && onClose()}
-        title={labResult.test_name || t('labResults.modal.title', 'Lab Result Details')}
+        title={
+          labResult.test_name ||
+          t('labresults:modal.title', 'Lab Result Details')
+        }
         size="xl"
         centered
         zIndex={2000}
         styles={{
           body: {
             maxHeight: 'calc(100vh - 200px)',
-            overflowY: 'auto'
-          }
+            overflowY: 'auto',
+          },
         }}
       >
         <Stack gap="lg">
-          {/* Header Card */}
-          <Paper withBorder p="md" style={{ backgroundColor: 'var(--color-bg-secondary)' }}>
-            <Group justify="space-between" align="center">
-              <div>
-                <Title order={3} mb="xs">{labResult.test_name}</Title>
-                <Group gap="xs">
-                  {labResult.test_category && (
-                    <StatusBadge status={labResult.test_category} />
-                  )}
-                  <StatusBadge status={labResult.status} />
-                </Group>
-              </div>
-              {labResult.labs_result && (
-                <StatusBadge status={labResult.labs_result} size="lg" />
-              )}
-            </Group>
-          </Paper>
+          {/* Header Card — individual results only */}
+          {!isGroupedResult && (
+            <Paper
+              withBorder
+              p="md"
+              style={{ backgroundColor: 'var(--color-bg-secondary)' }}
+            >
+              <Group justify="space-between" align="center">
+                <div>
+                  <Title order={3} mb="xs">
+                    {labResult.test_name}
+                  </Title>
+                  <Group gap="xs">
+                    {labResult.test_category && (
+                      <StatusBadge status={labResult.test_category} />
+                    )}
+                    <StatusBadge status={labResult.status} />
+                  </Group>
+                </div>
+                {labResult.labs_result && (
+                  <StatusBadge status={labResult.labs_result} size="lg" />
+                )}
+              </Group>
+            </Paper>
+          )}
 
           {/* Tabbed Content */}
           <Tabs value={activeTab} onChange={setActiveTab}>
             <Tabs.List>
-              <Tabs.Tab value="overview" leftSection={<IconInfoCircle size={16} />}>
+              <Tabs.Tab
+                value="overview"
+                leftSection={<IconInfoCircle size={16} />}
+              >
                 {t('shared:tabs.overview', 'Overview')}
               </Tabs.Tab>
-              <Tabs.Tab value="test-components" leftSection={<IconFlask size={16} />}>
-                {t('labResults.modal.tabs.testComponents', 'Test Components')}
+              {(isGroupedResult || hasTestComponents !== false) && (
+                <Tabs.Tab
+                  value="test-components"
+                  leftSection={<IconFlask size={16} />}
+                >
+                  {t('labresults:modal.tabs.testComponents', 'Tests')}
+                </Tabs.Tab>
+              )}
+              <LabResultLinkTabButtons
+                labResultId={labResult.id}
+                isViewMode
+                activeTab={activeTab}
+                counts={{
+                  conditions: listCountState(labResultConditions[labResult.id]),
+                  medications: listCountState(
+                    labResultMedications[labResult.id]
+                  ),
+                  procedures: listCountState(labResultProcedures[labResult.id]),
+                  treatments: listCountState(labResultTreatments[labResult.id]),
+                }}
+              />
+              <Tabs.Tab value="files" leftSection={<IconFileText size={16} />}>
+                {t('shared:tabs.documents', 'Documents')}
               </Tabs.Tab>
-              {fetchLabResultConditions && (
-                <Tabs.Tab value="conditions" leftSection={<IconUsers size={16} />}>
-                  {t('shared:labels.relatedConditions', 'Related Conditions')}
-                </Tabs.Tab>
-              )}
-              {fetchLabResultEncounters && (
-                <Tabs.Tab value="encounters" leftSection={<IconStethoscope size={16} />}>
-                  {t('shared:tabs.visits', 'Visits')}
-                </Tabs.Tab>
-              )}
               {labResult.notes && (
                 <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
                   {t('shared:tabs.notes', 'Notes')}
                 </Tabs.Tab>
               )}
-              {labResult.tags && labResult.tags.length > 0 && (
-                <Tabs.Tab value="tags" leftSection={<IconTags size={16} />}>
-                  {t('shared:labels.tags', 'Tags')}
-                  <Badge size="sm" color="blue" style={{ marginLeft: 8 }}>
-                    {labResult.tags.length}
-                  </Badge>
-                </Tabs.Tab>
-              )}
-              <Tabs.Tab value="files" leftSection={<IconFileText size={16} />}>
-                {t('shared:tabs.documents', 'Documents')}
-              </Tabs.Tab>
             </Tabs.List>
 
             {/* Overview Tab */}
             <Tabs.Panel value="overview">
               <Box mt="md">
                 <Stack gap="lg">
-                  {/* Test Information Section */}
-                  <div>
-                    <Title order={4} mb="sm">{t('labResults.modal.sections.testInfo', 'Test Information')}</Title>
-                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-                      <Stack gap="xs">
-                        <Text fw={600} size="sm" c="dimmed">{t('shared:fields.testCode', 'Test Code')}</Text>
-                        <Text>{labResult.test_code || t('shared:labels.notSpecified', 'Not specified')}</Text>
-                      </Stack>
-                      <Stack gap="xs">
-                        <Text fw={600} size="sm" c="dimmed">{t('shared:labels.category', 'Category')}</Text>
-                        <Text>{labResult.test_category || t('shared:labels.notSpecified', 'Not specified')}</Text>
-                      </Stack>
-                      <Stack gap="xs">
-                        <Text fw={600} size="sm" c="dimmed">{t('labResults.modal.labels.testType', 'Test Type')}</Text>
-                        <Text c={labResult.test_type ? 'inherit' : 'dimmed'}>
-                          {labResult.test_type || t('shared:labels.notSpecified', 'Not specified')}
-                        </Text>
-                      </Stack>
-                      <Stack gap="xs">
-                        <Text fw={600} size="sm" c="dimmed">{t('shared:labels.facility', 'Facility')}</Text>
-                        <Text c={labResult.facility ? 'inherit' : 'dimmed'}>
-                          {labResult.facility || t('shared:labels.notSpecified', 'Not specified')}
-                        </Text>
-                      </Stack>
-                    </SimpleGrid>
-                  </div>
+                  {isGroupedResult ? (
+                    /* Panel-level overview: no per-test fields */
+                    <>
+                      <div>
+                        <Title order={4} mb="sm">
+                          {t(
+                            'labresults:modal.sections.panelDetails',
+                            'Panel Details'
+                          )}
+                        </Title>
+                        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('shared:labels.category', 'Category')}
+                            </Text>
+                            <Text c={labResult.test_category ? 'inherit' : 'dimmed'}>
+                              {labResult.test_category ||
+                                t('shared:labels.notSpecified', 'Not specified')}
+                            </Text>
+                          </Stack>
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('shared:labels.facility', 'Facility')}
+                            </Text>
+                            <Text c={labResult.facility ? 'inherit' : 'dimmed'}>
+                              {labResult.facility ||
+                                t('shared:labels.notSpecified', 'Not specified')}
+                            </Text>
+                          </Stack>
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('shared:labels.orderedDate', 'Ordered Date')}
+                            </Text>
+                            <Text>{formatDate(labResult.ordered_date)}</Text>
+                          </Stack>
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('shared:labels.completedDate', 'Completed Date')}
+                            </Text>
+                            <Text c={labResult.completed_date ? 'inherit' : 'dimmed'}>
+                              {labResult.completed_date
+                                ? formatDate(labResult.completed_date)
+                                : t('common:labels.notCompleted', 'Not completed')}
+                            </Text>
+                          </Stack>
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('shared:fields.status', 'Status')}
+                            </Text>
+                            <StatusBadge status={labResult.status} />
+                          </Stack>
+                        </SimpleGrid>
+                      </div>
+                      <div>
+                        <Title order={4} mb="sm">
+                          {t(
+                            'shared:labels.orderingPractitioner',
+                            'Ordering Practitioner'
+                          )}
+                        </Title>
+                        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('shared:labels.doctor', 'Doctor')}
+                            </Text>
+                            <Text c={labResult.practitioner_id ? 'inherit' : 'dimmed'}>
+                              {labResult.practitioner_id
+                                ? practitioner?.name ||
+                                  `Practitioner ID: ${labResult.practitioner_id}`
+                                : t('shared:labels.notSpecified', 'Not specified')}
+                            </Text>
+                          </Stack>
+                          {practitioner?.specialty && (
+                            <Stack gap="xs">
+                              <Text fw={600} size="sm" c="dimmed">
+                                {t('shared:labels.specialty', 'Specialty')}
+                              </Text>
+                              <Text>{practitioner.specialty}</Text>
+                            </Stack>
+                          )}
+                        </SimpleGrid>
+                      </div>
+                    </>
+                  ) : (
+                    /* Individual test overview */
+                    <>
+                      {/* Test Information Section */}
+                      <div>
+                        <Title order={4} mb="sm">
+                          {t(
+                            'labresults:modal.sections.testInfo',
+                            'Test Information'
+                          )}
+                        </Title>
+                        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('shared:fields.testCode', 'Test Code')}
+                            </Text>
+                            <Text>
+                              {labResult.test_code ||
+                                t('shared:labels.notSpecified', 'Not specified')}
+                            </Text>
+                          </Stack>
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('shared:labels.category', 'Category')}
+                            </Text>
+                            <Text>
+                              {labResult.test_category ||
+                                t('shared:labels.notSpecified', 'Not specified')}
+                            </Text>
+                          </Stack>
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('labresults:modal.labels.testType', 'Test Type')}
+                            </Text>
+                            <Text c={labResult.test_type ? 'inherit' : 'dimmed'}>
+                              {labResult.test_type ||
+                                t('shared:labels.notSpecified', 'Not specified')}
+                            </Text>
+                          </Stack>
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('shared:labels.facility', 'Facility')}
+                            </Text>
+                            <Text c={labResult.facility ? 'inherit' : 'dimmed'}>
+                              {labResult.facility ||
+                                t('shared:labels.notSpecified', 'Not specified')}
+                            </Text>
+                          </Stack>
+                        </SimpleGrid>
+                      </div>
 
-                  {/* Test Results Section */}
-                  <div>
-                    <Title order={4} mb="sm">{t('labResults.modal.sections.testResults', 'Test Results')}</Title>
-                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-                      <Stack gap="xs">
-                        <Text fw={600} size="sm" c="dimmed">{t('shared:fields.status', 'Status')}</Text>
-                        <StatusBadge status={labResult.status} />
-                      </Stack>
-                      <Stack gap="xs">
-                        <Text fw={600} size="sm" c="dimmed">{t('shared:labels.labResult', 'Lab Result')}</Text>
-                        {labResult.labs_result ? (
-                          <StatusBadge status={labResult.labs_result} />
-                        ) : (
-                          <Text c="dimmed">{t('shared:labels.notSpecified', 'Not specified')}</Text>
-                        )}
-                      </Stack>
-                      <Stack gap="xs">
-                        <Text fw={600} size="sm" c="dimmed">{t('shared:labels.orderedDate', 'Ordered Date')}</Text>
-                        <Text>{formatDate(labResult.ordered_date)}</Text>
-                      </Stack>
-                      <Stack gap="xs">
-                        <Text fw={600} size="sm" c="dimmed">{t('shared:labels.completedDate', 'Completed Date')}</Text>
-                        <Text c={labResult.completed_date ? 'inherit' : 'dimmed'}>
-                          {labResult.completed_date
-                            ? formatDate(labResult.completed_date)
-                            : t('labels.notCompleted', 'Not completed')}
-                        </Text>
-                      </Stack>
-                    </SimpleGrid>
-                  </div>
+                      {/* Test Results Section */}
+                      <div>
+                        <Title order={4} mb="sm">
+                          {t(
+                            'labresults:modal.sections.testResults',
+                            'Test Results'
+                          )}
+                        </Title>
+                        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('shared:fields.status', 'Status')}
+                            </Text>
+                            <StatusBadge status={labResult.status} />
+                          </Stack>
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('shared:labels.labResult', 'Lab Result')}
+                            </Text>
+                            {labResult.labs_result ? (
+                              <StatusBadge status={labResult.labs_result} />
+                            ) : (
+                              <Text c="dimmed">
+                                {t('shared:labels.notSpecified', 'Not specified')}
+                              </Text>
+                            )}
+                          </Stack>
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('shared:labels.orderedDate', 'Ordered Date')}
+                            </Text>
+                            <Text>{formatDate(labResult.ordered_date)}</Text>
+                          </Stack>
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('shared:labels.completedDate', 'Completed Date')}
+                            </Text>
+                            <Text
+                              c={labResult.completed_date ? 'inherit' : 'dimmed'}
+                            >
+                              {labResult.completed_date
+                                ? formatDate(labResult.completed_date)
+                                : t('common:labels.notCompleted', 'Not completed')}
+                            </Text>
+                          </Stack>
+                          {labResult.value != null && (
+                            <Stack gap="xs">
+                              <Text fw={600} size="sm" c="dimmed">
+                                {t('labresults:numericResult.valueLabel', 'Value')}
+                              </Text>
+                              <Text>
+                                {labResult.value}
+                                {labResult.unit && (
+                                  <Text span size="sm" c="dimmed" ml={4}>
+                                    {labResult.unit}
+                                  </Text>
+                                )}
+                              </Text>
+                            </Stack>
+                          )}
+                          {(labResult.ref_range_text ||
+                            labResult.ref_range_min != null ||
+                            labResult.ref_range_max != null) && (
+                            <Stack gap="xs">
+                              <Text fw={600} size="sm" c="dimmed">
+                                {t('labresults:modal.labels.referenceRange', 'Reference Range')}
+                              </Text>
+                              <Text>
+                                {labResult.ref_range_text ||
+                                  (labResult.ref_range_min != null &&
+                                  labResult.ref_range_max != null
+                                    ? `${labResult.ref_range_min} – ${labResult.ref_range_max}${labResult.unit ? ` ${labResult.unit}` : ''}`
+                                    : labResult.ref_range_min != null
+                                      ? `≥ ${labResult.ref_range_min}`
+                                      : `≤ ${labResult.ref_range_max}`)}
+                              </Text>
+                            </Stack>
+                          )}
+                        </SimpleGrid>
+                      </div>
 
-                  {/* Practitioner Information Section */}
+                      {/* Practitioner Information Section */}
+                      <div>
+                        <Title order={4} mb="sm">
+                          {t(
+                            'shared:labels.orderingPractitioner',
+                            'Ordering Practitioner'
+                          )}
+                        </Title>
+                        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('shared:labels.doctor', 'Doctor')}
+                            </Text>
+                            <Text
+                              c={labResult.practitioner_id ? 'inherit' : 'dimmed'}
+                            >
+                              {labResult.practitioner_id
+                                ? practitioner?.name ||
+                                  `Practitioner ID: ${labResult.practitioner_id}`
+                                : t('shared:labels.notSpecified', 'Not specified')}
+                            </Text>
+                          </Stack>
+                          {practitioner?.specialty && (
+                            <Stack gap="xs">
+                              <Text fw={600} size="sm" c="dimmed">
+                                {t('shared:labels.specialty', 'Specialty')}
+                              </Text>
+                              <Text>{practitioner.specialty}</Text>
+                            </Stack>
+                          )}
+                        </SimpleGrid>
+                      </div>
+                    </>
+                  )}
                   <div>
-                    <Title order={4} mb="sm">{t('shared:labels.orderingPractitioner', 'Ordering Practitioner')}</Title>
-                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-                      <Stack gap="xs">
-                        <Text fw={600} size="sm" c="dimmed">{t('shared:labels.doctor', 'Doctor')}</Text>
-                        <Text c={labResult.practitioner_id ? 'inherit' : 'dimmed'}>
-                          {labResult.practitioner_id
-                            ? practitioner?.name || `Practitioner ID: ${labResult.practitioner_id}`
-                            : t('shared:labels.notSpecified', 'Not specified')}
-                        </Text>
-                      </Stack>
-                      {practitioner?.specialty && (
-                        <Stack gap="xs">
-                          <Text fw={600} size="sm" c="dimmed">{t('shared:labels.specialty', 'Specialty')}</Text>
-                          <Text>{practitioner.specialty}</Text>
-                        </Stack>
-                      )}
-                    </SimpleGrid>
+                    <Title order={4} mb="sm">
+                      {t('shared:labels.tags', 'Tags')}
+                    </Title>
+                    {labResult.tags && labResult.tags.length > 0 ? (
+                      <Group gap="xs">
+                        {labResult.tags.map((tag, index) => (
+                          <ClickableTagBadge
+                            key={index}
+                            tag={tag}
+                            color={getTagColor(tag)}
+                          />
+                        ))}
+                      </Group>
+                    ) : (
+                      <Text c="dimmed">
+                        {t('shared:labels.notSpecified', 'Not specified')}
+                      </Text>
+                    )}
                   </div>
-
                 </Stack>
               </Box>
             </Tabs.Panel>
@@ -271,46 +508,85 @@ const LabResultViewModal = ({
                 <TestComponentsTab
                   key={`test-components-${labResult.id}`}
                   labResultId={labResult.id}
-                  isViewMode={false}
+                  isViewMode={true}
                   onError={handleTestComponentsError}
                   onLabResultUpdated={onLabResultUpdated}
+                  onHasComponents={setHasTestComponents}
+                  orderedDate={labResult.ordered_date}
                 />
               </Box>
             </Tabs.Panel>
 
-            {/* Related Conditions Tab */}
-            {fetchLabResultConditions && (
-              <Tabs.Panel value="conditions">
-                <Box mt="md">
-                  <ConditionRelationships
+            {/* Linked-record tabs (read-only) */}
+            <Tabs.Panel value="rel-conditions">
+              <Box mt="md">
+                {activeTab === 'rel-conditions' && (
+                  <LabResultRecordLinksCard
                     key={`conditions-${labResult.id}`}
+                    linkKey="conditions"
                     labResultId={labResult.id}
-                    labResultConditions={labResultConditions}
-                    conditions={conditions}
-                    fetchLabResultConditions={fetchLabResultConditions}
+                    isViewMode
                     navigate={navigate}
-                    isViewMode={true}
                   />
-                </Box>
-              </Tabs.Panel>
-            )}
+                )}
+              </Box>
+            </Tabs.Panel>
 
-            {/* Encounters/Visits Tab */}
-            {fetchLabResultEncounters && (
-              <Tabs.Panel value="encounters">
-                <Box mt="md">
-                  <LabResultEncounterRelationships
-                    key={`encounters-${labResult.id}`}
-                    labResultId={labResult.id}
-                    labResultEncounters={labResultEncounters}
-                    encounters={encounters}
-                    fetchLabResultEncounters={fetchLabResultEncounters}
+            <Tabs.Panel value="rel-visits">
+              <Box mt="md">
+                {activeTab === 'rel-visits' && (
+                  <RecordVisitsCard
+                    key={`visits-${labResult.id}`}
+                    recordType="labResults"
+                    recordId={labResult.id}
+                    isViewMode
                     navigate={navigate}
-                    isViewMode={false}
                   />
-                </Box>
-              </Tabs.Panel>
-            )}
+                )}
+              </Box>
+            </Tabs.Panel>
+
+            <Tabs.Panel value="rel-medications">
+              <Box mt="md">
+                {activeTab === 'rel-medications' && (
+                  <LabResultRecordLinksCard
+                    key={`medications-${labResult.id}`}
+                    linkKey="medications"
+                    labResultId={labResult.id}
+                    isViewMode
+                    navigate={navigate}
+                  />
+                )}
+              </Box>
+            </Tabs.Panel>
+
+            <Tabs.Panel value="rel-procedures">
+              <Box mt="md">
+                {activeTab === 'rel-procedures' && (
+                  <LabResultRecordLinksCard
+                    key={`procedures-${labResult.id}`}
+                    linkKey="procedures"
+                    labResultId={labResult.id}
+                    isViewMode
+                    navigate={navigate}
+                  />
+                )}
+              </Box>
+            </Tabs.Panel>
+
+            <Tabs.Panel value="rel-treatments">
+              <Box mt="md">
+                {activeTab === 'rel-treatments' && (
+                  <LabResultRecordLinksCard
+                    key={`treatments-${labResult.id}`}
+                    linkKey="treatments"
+                    labResultId={labResult.id}
+                    isViewMode
+                    navigate={navigate}
+                  />
+                )}
+              </Box>
+            </Tabs.Panel>
 
             {/* Notes Tab */}
             {labResult.notes && (
@@ -320,31 +596,9 @@ const LabResultViewModal = ({
                     <Title order={4}>{t('shared:tabs.notes', 'Notes')}</Title>
                     <Paper withBorder p="sm" bg="var(--color-bg-secondary)">
                       <ScrollArea.Autosize mah={400}>
-                        <Text style={{ whiteSpace: 'pre-wrap' }}>
-                          {labResult.notes}
-                        </Text>
+                        <NotesView value={labResult.notes} size="md" />
                       </ScrollArea.Autosize>
                     </Paper>
-                  </Stack>
-                </Box>
-              </Tabs.Panel>
-            )}
-
-            {/* Tags Tab */}
-            {labResult.tags && labResult.tags.length > 0 && (
-              <Tabs.Panel value="tags">
-                <Box mt="md">
-                  <Stack gap="md">
-                    <Title order={4}>{t('shared:labels.tags', 'Tags')}</Title>
-                    <Group gap="xs">
-                      {labResult.tags.map((tag, index) => (
-                        <ClickableTagBadge
-                          key={index}
-                          tag={tag}
-                          color={getTagColor(tag)}
-                        />
-                      ))}
-                    </Group>
                   </Stack>
                 </Box>
               </Tabs.Panel>
@@ -354,34 +608,33 @@ const LabResultViewModal = ({
             <Tabs.Panel value="files">
               <Box mt="md">
                 <Stack gap="md">
-                  <Title order={4}>{t('labResults.modal.sections.associatedFiles', 'Associated Documents')}</Title>
+                  <Title order={4}>
+                    {t(
+                      'labresults:modal.sections.associatedFiles',
+                      'Associated Documents'
+                    )}
+                  </Title>
                   <DocumentManagerWithProgress
                     entityType="lab-result"
                     entityId={labResult.id}
                     mode="view"
-                    onUploadComplete={onFileUploadComplete}
                     onError={handleDocumentError}
-                    showProgressModal={true}
                   />
                 </Stack>
               </Box>
             </Tabs.Panel>
           </Tabs>
 
-          {/* Action Buttons */}
-          <Group justify="space-between" mt="md">
-            <Button variant="outline" onClick={onClose}>
-              {t('shared:labels.close', 'Close')}
-            </Button>
-            <Button
-              onClick={() => {
-                onClose();
-                onEdit(labResult);
-              }}
-            >
-              {t('labResults.modal.editLabResult', 'Edit Lab Result')}
-            </Button>
-          </Group>
+          <ViewModalFooter
+            onClose={onClose}
+            onEdit={() => {
+              rememberEditTab('labResults', activeTab);
+              onClose();
+              onEdit(labResult);
+            }}
+            disableEdit={disableEdit}
+            disableEditTooltip={disableEditTooltip}
+          />
         </Stack>
       </Modal>
     );

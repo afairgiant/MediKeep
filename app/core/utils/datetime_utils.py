@@ -7,7 +7,7 @@ across the Medical Records Management System.
 
 import os
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Optional, Union
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -17,6 +17,10 @@ logger = get_logger(__name__, "app")
 
 # Module-level configuration (simple and effective)
 FACILITY_TIMEZONE = None
+
+# Shared HH:MM 24-hour validator used by the backup schedule, the medication
+# reminder schedule, and any future time-of-day field.
+HHMM_24H_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
 
 def get_facility_timezone() -> ZoneInfo:
@@ -33,6 +37,56 @@ def get_facility_timezone() -> ZoneInfo:
     return FACILITY_TIMEZONE
 
 
+def get_facility_today() -> date:
+    """Today's calendar date in the facility timezone."""
+    return datetime.now(get_facility_timezone()).date()
+
+
+_UTC_MIN = datetime.min.replace(tzinfo=timezone.utc)
+_UTC_MAX = datetime.max.replace(tzinfo=timezone.utc)
+
+
+def facility_day_start_utc(day: date) -> datetime:
+    """UTC instant of facility-local midnight on ``day``, for bounding queries.
+
+    A day at either end of the calendar gives the end of the time line.
+    """
+    try:
+        start = datetime.combine(day, time.min, tzinfo=get_facility_timezone())
+        return start.astimezone(timezone.utc)
+    except OverflowError:
+        return _UTC_MIN if day.year < 2 else _UTC_MAX
+
+
+def facility_next_day_start_utc(day: date) -> datetime:
+    """UTC instant the facility day after ``day`` starts: the end of a half-open range."""
+    if day == date.max:
+        return _UTC_MAX
+    return facility_day_start_utc(day + timedelta(days=1))
+
+
+def facility_date(value: datetime) -> date:
+    """The facility timezone's calendar date of a stored instant.
+
+    A naive value is taken to be UTC, as stored values are.
+    """
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(get_facility_timezone()).date()
+
+
+def is_future_date(value: Any, today: Optional[date] = None) -> bool:
+    """True when ``value`` falls after ``today`` (default: facility today).
+
+    Accepts a date, datetime or ISO date string; empty or unparseable values are not future.
+    """
+    try:
+        parsed = ensure_date(value)
+    except ValueError:
+        return False
+    return parsed is not None and parsed > (today or get_facility_today())
+
+
 def get_utc_now() -> datetime:
     """
     Get the current UTC datetime with timezone awareness.
@@ -40,6 +94,11 @@ def get_utc_now() -> datetime:
     This replaces the deprecated datetime.utcnow() with a timezone-aware alternative.
     """
     return datetime.now(timezone.utc)
+
+
+def utc_isoformat(value: datetime) -> str:
+    """ISO 8601 text of an aware datetime, in UTC with a Z suffix."""
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def to_utc(local_datetime: Union[str, datetime]) -> Optional[datetime]:
@@ -76,19 +135,16 @@ def to_utc(local_datetime: Union[str, datetime]) -> Optional[datetime]:
             if parsed_dt.tzinfo is not None:
                 # Already has timezone info - convert to UTC properly
                 return parsed_dt.astimezone(timezone.utc)
-            else:
-                # Naive datetime from string - assume facility timezone
-                localized_dt = parsed_dt.replace(tzinfo=get_facility_timezone())
-                return localized_dt.astimezone(timezone.utc)
-        else:
-            # Handle datetime objects
-            if local_datetime.tzinfo is not None:
-                # Already timezone-aware - convert to UTC
-                return local_datetime.astimezone(timezone.utc)
-            else:
-                # Naive datetime - assume facility timezone
-                localized_dt = local_datetime.replace(tzinfo=get_facility_timezone())
-                return localized_dt.astimezone(timezone.utc)
+            # Naive datetime from string - assume facility timezone
+            localized_dt = parsed_dt.replace(tzinfo=get_facility_timezone())
+            return localized_dt.astimezone(timezone.utc)
+        # Handle datetime objects
+        if local_datetime.tzinfo is not None:
+            # Already timezone-aware - convert to UTC
+            return local_datetime.astimezone(timezone.utc)
+        # Naive datetime - assume facility timezone
+        localized_dt = local_datetime.replace(tzinfo=get_facility_timezone())
+        return localized_dt.astimezone(timezone.utc)
 
     except Exception as e:
         logger.error(f"Failed to convert datetime to UTC: {local_datetime}, error: {e}")
@@ -273,9 +329,8 @@ def parse_date_string(date_str: str) -> date:
                 # For datetime formats, parse as datetime then extract date
                 dt = datetime.strptime(clean_str.split("T")[0], "%Y-%m-%d")
                 return dt.date()
-            else:
-                dt = datetime.strptime(clean_str, fmt)
-                return dt.date()
+            dt = datetime.strptime(clean_str, fmt)
+            return dt.date()
         except ValueError:
             continue
 
@@ -305,11 +360,12 @@ def ensure_date(value: Union[str, date, datetime, None]) -> Optional[date]:
     if value is None:
         return None
 
-    if isinstance(value, date):
-        return value
-
+    # datetime is a subclass of date, so it must be checked first
     if isinstance(value, datetime):
         return value.date()
+
+    if isinstance(value, date):
+        return value
 
     if isinstance(value, str):
         if not value.strip():
@@ -534,16 +590,6 @@ def set_application_startup_time(startup_time: Optional[datetime] = None) -> Non
     _APPLICATION_START_TIME = startup_time or get_utc_now()
 
 
-def get_application_startup_time() -> Optional[datetime]:
-    """
-    Get the actual application startup time.
-
-    Returns:
-        The datetime when the application started, or None if not set yet.
-    """
-    return _APPLICATION_START_TIME
-
-
 def get_application_uptime_seconds() -> Optional[int]:
     """
     Get the application uptime in seconds.
@@ -576,7 +622,6 @@ def get_application_uptime_string() -> str:
 
     if uptime_days > 0:
         return f"{uptime_days} days, {uptime_hours} hours"
-    elif uptime_hours > 0:
+    if uptime_hours > 0:
         return f"{uptime_hours} hours, {uptime_minutes} minutes"
-    else:
-        return f"{uptime_minutes} minutes"
+    return f"{uptime_minutes} minutes"

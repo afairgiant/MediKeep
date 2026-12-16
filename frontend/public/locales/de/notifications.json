@@ -1,4 +1,7 @@
 {
+  "categories": {
+    "medical": "Medizinisch"
+  },
   "channels": {
     "add": "Kanal hinzufügen",
     "configTitle": "{{type}}-Konfiguration",
@@ -16,7 +19,7 @@
       "avatarUrl": {
         "description": "Benutzerdefinierter Avatar für den Benachrichtigungs-Bot",
         "label": "Avatar-URL (optional)",
-        "placeholder": "https://beispiel.de/avatar.png"
+        "placeholder": "https://example.com/avatar.png"
       },
       "username": {
         "description": "Benutzerdefinierter Name für den Benachrichtigungs-Bot",
@@ -34,7 +37,7 @@
       "fromEmail": {
         "description": "Die Absender-E-Mail-Adresse",
         "label": "Absender-E-Mail",
-        "placeholder": "benachrichtigungen@beispiel.de"
+        "placeholder": "notifications@example.com"
       },
       "smtpHost": {
         "description": "SMTP-Server Ihres E-Mail-Anbieters",
@@ -52,14 +55,14 @@
         "placeholder": "587"
       },
       "smtpUser": {
-        "description": "Ihre E-Mail-Adresse oder Benutzername",
+        "description": "Ihre E-Mail-Adresse oder Ihr Benutzername",
         "label": "SMTP-Benutzername",
         "placeholder": "ihre-email@gmail.com"
       },
       "toEmail": {
         "description": "Wohin Benachrichtigungen gesendet werden",
         "label": "Empfänger-E-Mail",
-        "placeholder": "ihre-email@beispiel.de"
+        "placeholder": "ihre-email@example.com"
       },
       "useTls": {
         "description": "TLS-Verschlüsselung aktivieren (empfohlen)",
@@ -67,7 +70,7 @@
       }
     },
     "empty": "Keine Benachrichtigungskanäle konfiguriert.",
-    "emptyHint": "Fügen Sie einen Kanal hinzu, um Benachrichtigungen über Discord, E-Mail, Gotify oder Webhook zu erhalten.",
+    "emptyHint": "Fügen Sie einen Kanal hinzu, um Benachrichtigungen über Discord, E-Mail, Gotify, ntfy oder Webhook zu erhalten.",
     "errors": {
       "fieldRequired": "{{field}} ist erforderlich",
       "nameRequired": "Kanalname ist erforderlich"
@@ -103,13 +106,13 @@
         "placeholder": "Anwendungstoken aus Gotify"
       },
       "priority": {
-        "description": "Nachrichtenpriorität (1-10, Standard 5)",
+        "description": "Nachrichtenpriorität (1–10, Standard 5)",
         "placeholder": "5"
       },
       "serverUrl": {
         "description": "URL Ihres Gotify-Servers",
         "label": "Server-URL",
-        "placeholder": "https://gotify.beispiel.de"
+        "placeholder": "https://gotify.example.com"
       }
     },
     "lastUsed": "Zuletzt verwendet",
@@ -117,6 +120,28 @@
     "noChannels": "Keine Benachrichtigungskanäle konfiguriert",
     "noChannelsHint": "Fügen Sie einen Kanal hinzu, um Benachrichtigungen zu erhalten",
     "notificationsSent": "{{count}} Benachrichtigungen gesendet",
+    "ntfy": {
+      "authToken": {
+        "description": "Bearer-Token für geschützte Themen (leer lassen für öffentliche Themen)",
+        "label": "Auth-Token (optional)",
+        "placeholder": "tk_..."
+      },
+      "priority": {
+        "description": "Nachrichtenpriorität (1=min, 3=Standard, 5=max)",
+        "label": "Priorität",
+        "placeholder": "3"
+      },
+      "serverUrl": {
+        "description": "ntfy-Server-URL (Standard: https://ntfy.sh)",
+        "label": "Server-URL",
+        "placeholder": "https://ntfy.sh"
+      },
+      "topic": {
+        "description": "Eindeutiger Themenname. Abonnieren Sie dasselbe Thema auf ntfy.sh oder in Ihrer ntfy-App.",
+        "label": "Thema",
+        "placeholder": "my-alerts"
+      }
+    },
     "sentCount_one": "{{count}} gesendet",
     "sentCount_other": "{{count}} gesendet",
     "test": "Testen",
@@ -128,6 +153,7 @@
     "types": {
       "discord": "Discord",
       "gotify": "Gotify",
+      "ntfy": "ntfy",
       "webhook": "Webhook"
     },
     "updateError": "Kanal konnte nicht aktualisiert werden",
@@ -152,13 +178,17 @@
       "url": {
         "description": "URL zum Empfang der Benachrichtigungs-Payloads",
         "label": "Webhook-URL",
-        "placeholder": "https://api.beispiel.de/webhook"
+        "placeholder": "https://api.example.com/webhook"
       }
     }
   },
   "description": "Konfigurieren Sie, wie Sie Benachrichtigungen für wichtige Ereignisse erhalten",
   "error": "Benachrichtigungseinstellungen konnten nicht geladen werden",
   "events": {
+    "backup_code_used": {
+      "description": "Wenn ein Backup-Code zur Anmeldung bei Ihrem Konto verwendet wird",
+      "name": "Backup-Code verwendet"
+    },
     "backup_completed": {
       "description": "Wenn eine Sicherung erfolgreich abgeschlossen wurde",
       "name": "Sicherung abgeschlossen"
@@ -195,9 +225,29 @@
       "description": "Wenn von einem neuen Gerät auf Ihr Konto zugegriffen wird",
       "name": "Anmeldung von neuem Gerät"
     },
+    "mcp_access_reset": {
+      "description": "Wenn der Server alle MCP-Token widerruft: MCP wurde auf dem Server deaktiviert oder eine Sicherung wiederhergestellt",
+      "name": "Alle MCP-Token widerrufen"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Wenn ein Administrator Ihren MCP-Zugriff deaktiviert oder Ihre MCP-Token widerruft",
+      "name": "KI-Zugriff entzogen (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "Wenn ein MCP-Token für Ihr Konto erstellt wird",
+      "name": "MCP-Token erstellt"
+    },
+    "medication_reminder_due": {
+      "description": "Wenn es Zeit ist, ein geplantes Medikament einzunehmen",
+      "name": "Medikamentenerinnerung"
+    },
     "password_changed": {
       "description": "Wenn Ihr Passwort geändert wurde",
       "name": "Passwort geändert"
+    },
+    "sessions_revoked": {
+      "description": "Wenn Ihre anderen Geräte abgemeldet werden",
+      "name": "Andere Geräte abgemeldet"
     },
     "share_revoked": {
       "description": "Wenn der Zugriff auf freigegebene Datensätze widerrufen wurde",
@@ -206,6 +256,18 @@
     "test_notification": {
       "description": "Manuelle Testbenachrichtigung",
       "name": "Testbenachrichtigung"
+    },
+    "two_factor_disabled": {
+      "description": "Wenn die Zwei-Faktor-Authentifizierung für Ihr Konto deaktiviert wird",
+      "name": "Zwei-Faktor deaktiviert"
+    },
+    "two_factor_failures": {
+      "description": "Wenn Ihr Passwort verwendet wird, aber zu viele Zwei-Faktor-Codes falsch sind",
+      "name": "Wiederholt falsche Codes"
+    },
+    "visit_reminder_due": {
+      "description": "Vor einem bevorstehenden Besuch",
+      "name": "Besuchserinnerung"
     }
   },
   "history": {
@@ -254,12 +316,13 @@
       "loginFailed": "Anmeldung fehlgeschlagen",
       "loginRequired": "Bitte melden Sie sich an, um auf diese Seite zuzugreifen",
       "loginSuccess": "Anmeldung erfolgreich!",
+      "logoutIncomplete": "Sie wurden auf diesem Gerät abgemeldet, aber der Server hat dies nicht bestätigt. Schließen Sie zur Sicherheit Ihren Browser.",
       "logoutSuccess": "Erfolgreich abgemeldet",
       "sessionExpired": "Sitzung aufgrund von Inaktivität abgelaufen",
       "sessionExpiredLogin": "Sitzung abgelaufen. Bitte melden Sie sich erneut an.",
       "ssoFailed": "SSO-Anmeldung konnte nicht gestartet werden",
       "userCreatedSuccess": "Benutzerkonto erfolgreich erstellt!",
-      "userCreatedWithLinkSuccess": "Benutzerkonto erfolgreich erstellt und mit bestehendem Patienten verknüpft!"
+      "userCreatedWithLinkSuccess": "Benutzerkonto erfolgreich erstellt und mit vorhandenem Patienten verknüpft!"
     },
     "documents": {
       "linkFailed": "Dokument konnte nicht verknüpft werden",
@@ -348,10 +411,29 @@
       "templateSaveFailed": "Vorlage konnte nicht gespeichert werden",
       "validationError": "Validierungsfehler"
     },
+    "security": {
+      "backupCodesLow_one": "Sie haben noch {{count}} Backup-Code. Erstellen Sie neue in den Einstellungen.",
+      "backupCodesLow_other": "Sie haben noch {{count}} Backup-Codes. Erstellen Sie neue in den Einstellungen.",
+      "backupCodesRegenerated": "Neue Backup-Codes erstellt. Die alten funktionieren nicht mehr.",
+      "lockoutCleared": "{{username}} kann sich erneut anmelden.",
+      "lockoutClearFailed": "Die Anmeldesperre konnte nicht aufgehoben werden. Bitte erneut versuchen.",
+      "otherSessionsFailed": "Ihre anderen Geräte konnten nicht abgemeldet werden. Bitte versuchen Sie es erneut.",
+      "otherSessionsSignedOut": "Ihre anderen Geräte wurden abgemeldet.",
+      "printBlocked": "Das Druckfenster wurde von Ihrem Browser blockiert. Erlauben Sie Pop-ups für diese Website oder verwenden Sie stattdessen Herunterladen.",
+      "trustedDeviceForgetFailed": "Das Gerät konnte nicht vergessen werden. Bitte versuchen Sie es erneut.",
+      "trustedDeviceForgotten": "Dieser Browser fragt bei der nächsten Anmeldung nach einem Code.",
+      "trustedDevicesForgotten": "Alle Browser fragen bei der nächsten Anmeldung nach einem Code.",
+      "twoFactorDisabled": "Zwei-Faktor-Authentifizierung deaktiviert.",
+      "twoFactorEnabled": "Zwei-Faktor-Authentifizierung aktiviert. Ihre anderen Geräte wurden abgemeldet.",
+      "twoFactorResetByAdmin": "Zwei-Faktor-Authentifizierung für {{username}} deaktiviert.",
+      "twoFactorResetFailed": "Zwei-Faktor-Authentifizierung konnte nicht zurückgesetzt werden. Bitte erneut versuchen."
+    },
     "settings": {
       "cleanupComplete": "Bereinigung abgeschlossen: {{cleaned}} Dateien bereinigt, {{deleted}} Dateien gelöscht",
       "cleanupFailed": "Dateibereinigung fehlgeschlagen. Bitte versuchen Sie es später erneut.",
       "noOutOfSync": "Keine nicht synchronisierten Dateien zur Bereinigung gefunden",
+      "saved": "Einstellungen erfolgreich gespeichert",
+      "saveFailed": "Einstellungen konnten nicht gespeichert werden",
       "sessionTimeoutUpdated": "Sitzungs-Timeout auf {{minutes}} Minuten aktualisiert. Ihre Sitzung wurde erneuert."
     },
     "sharing": {
@@ -387,6 +469,39 @@
       "formErrors": "Bitte korrigieren Sie die Formularfehler",
       "savedSuccess": "Vitalwerte erfolgreich {{action}}!",
       "saveFailed": "Vitalwerte konnten nicht {{action}} werden"
+    },
+    "mcp": {
+      "turnedOn": "Zugriff für KI-Agenten aktiviert.",
+      "turnedOff": "Zugriff für KI-Agenten deaktiviert.",
+      "accessSaved": "Agentenzugriff gespeichert.",
+      "tokenRevoked": "Token widerrufen.",
+      "saveFailed": "Die MCP-Einstellungen konnten nicht gespeichert werden. Bitte erneut versuchen.",
+      "revokeFailed": "Das Token konnte nicht widerrufen werden. Bitte erneut versuchen."
+    },
+    "adminUsers": {
+      "loadFailed": "Benutzer konnten nicht geladen werden. Bitte erneut versuchen.",
+      "roleChanged": "Rolle von {{username}} geändert.",
+      "roleChangeFailed": "Die Rolle konnte nicht geändert werden. Bitte erneut versuchen.",
+      "passwordReset": "Passwort von {{username}} zurückgesetzt.",
+      "passwordResetFailed": "Das Passwort konnte nicht zurückgesetzt werden. Bitte erneut versuchen.",
+      "forceChangeFailed": "Das Passwort wurde zurückgesetzt, aber eine Änderung bei der nächsten Anmeldung konnte nicht verlangt werden.",
+      "activated": "{{username}} wurde aktiviert.",
+      "deactivated": "{{username}} wurde deaktiviert.",
+      "statusFailed": "Der Kontostatus konnte nicht geändert werden. Bitte erneut versuchen.",
+      "deleted": "{{username}} wurde gelöscht.",
+      "deleteFailed": "Der Benutzer konnte nicht gelöscht werden. Bitte erneut versuchen."
+    },
+    "adminMcp": {
+      "failed": "Das hat nicht geklappt. Bitte erneut versuchen.",
+      "userAllowed": "{{username}} kann jetzt den KI-Zugriff einschalten.",
+      "userDisallowed": "{{username}} kann den KI-Zugriff nicht mehr nutzen.",
+      "tokenRevoked": "Token widerrufen.",
+      "userTokensRevoked": "Alle Token von {{username}} wurden widerrufen.",
+      "bulk": {
+        "allow": "Erlaubt. Benutzer: {{users}}.",
+        "disallow": "Verboten. Benutzer: {{users}}. Widerrufene Token: {{tokens}}.",
+        "revoke": "Widerrufene Token: {{tokens}}."
+      }
     }
   },
   "validation": {

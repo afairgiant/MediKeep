@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Modal,
   Tabs,
@@ -10,9 +10,8 @@ import {
   TextInput,
   Textarea,
   Select,
-  Text,
 } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
+import { DateInput } from '../../adapters/DateInput';
 import {
   IconInfoCircle,
   IconAlertTriangle,
@@ -24,10 +23,18 @@ import { useDateFormat } from '../../../hooks/useDateFormat';
 import FormLoadingOverlay from '../../shared/FormLoadingOverlay';
 import SubmitButton from '../../shared/SubmitButton';
 import { useFormHandlers } from '../../../hooks/useFormHandlers';
-import { parseDateInput, getTodayEndOfDay, formatDateInputChange } from '../../../utils/dateUtils';
+import {
+  parseDateInput,
+  getTodayEndOfDay,
+  formatDateInputChange,
+} from '../../../utils/dateUtils';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
-import { TagInput } from '../../common/TagInput';
+import TagsField from '../../shared/TagsField';
 import logger from '../../../services/logger';
+import { getRememberedEditTab } from '../../../utils/editTabHandoff';
+import NotesField from '../../shared/NotesField';
+import FormErrorPopup from '../../shared/FormErrorPopup';
+import RecordForm from '../../shared/RecordForm';
 
 const AllergyFormWrapper = ({
   isOpen,
@@ -43,44 +50,42 @@ const AllergyFormWrapper = ({
   statusMessage,
   onDocumentManagerRef,
   onFileUploadComplete,
-  onError,
+  formError = null,
 }) => {
   // Translation hooks
   const { t } = useTranslation(['medical', 'common', 'shared']);
-  const { dateInputFormat } = useDateFormat();
+  const { dateInputFormat, dateParser } = useDateFormat();
 
   // Tab state management
   const [activeTab, setActiveTab] = useState('basic');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Form handlers
-  const {
-    handleTextInputChange,
-  } = useFormHandlers(onInputChange);
+  const { handleTextInputChange } = useFormHandlers(onInputChange);
 
   // Get today's date for date picker constraints
   const today = getTodayEndOfDay();
 
-  const handleDocumentManagerRef = (methods) => {
+  const handleDocumentManagerRef = methods => {
     if (onDocumentManagerRef) {
       onDocumentManagerRef(methods);
     }
   };
 
-  const handleDocumentError = (error) => {
+  const handleDocumentError = error => {
     logger.error('document_manager_error', {
       message: `Document manager error in allergies ${editingAllergy ? 'edit' : 'create'}`,
       allergyId: editingAllergy?.id,
       error: error,
       component: 'AllergyFormWrapper',
     });
-
-    if (onError) {
-      onError(error);
-    }
   };
 
-  const handleDocumentUploadComplete = (success, completedCount, failedCount) => {
+  const handleDocumentUploadComplete = (
+    success,
+    completedCount,
+    failedCount
+  ) => {
     logger.info('allergies_upload_completed', {
       message: 'File upload completed in allergies form',
       allergyId: editingAllergy?.id,
@@ -98,7 +103,7 @@ const AllergyFormWrapper = ({
   // Reset tab when modal opens/closes
   useEffect(() => {
     if (isOpen) {
-      setActiveTab('basic');
+      setActiveTab(getRememberedEditTab('allergies', 'basic'));
     }
     if (!isOpen) {
       setIsSubmitting(false);
@@ -106,7 +111,7 @@ const AllergyFormWrapper = ({
   }, [isOpen]);
 
   // Handle form submission
-  const handleSubmit = async (e) => {
+  const handleSubmit = async e => {
     e.preventDefault();
     setIsSubmitting(true);
 
@@ -136,6 +141,8 @@ const AllergyFormWrapper = ({
       zIndex={2000}
       closeOnClickOutside={!isLoading}
       closeOnEscape={!isLoading}
+      // The loading overlay covers the body, so it covers the whole form when scrolled
+      styles={{ body: { position: 'relative' } }}
     >
       <FormLoadingOverlay
         visible={isSubmitting || isLoading}
@@ -144,24 +151,36 @@ const AllergyFormWrapper = ({
         type={statusMessage?.type || 'loading'}
       />
 
-      <form onSubmit={handleSubmit}>
+      {/* Mark mandatory fields `required`: RecordForm checks them on every tab */}
+      <RecordForm onSubmit={handleSubmit}>
+        {/* Why a save failed, in a popup over the form (dismissed with OK) */}
+        <FormErrorPopup error={formError} />
         <Stack gap="lg">
           {/* Tabbed Content */}
           <Tabs value={activeTab} onChange={setActiveTab}>
             <Tabs.List>
-              <Tabs.Tab value="basic" leftSection={<IconInfoCircle size={16} />}>
+              <Tabs.Tab
+                value="basic"
+                leftSection={<IconInfoCircle size={16} />}
+              >
                 {t('shared:tabs.basicInfo')}
               </Tabs.Tab>
-              <Tabs.Tab value="reaction" leftSection={<IconAlertTriangle size={16} />}>
+              <Tabs.Tab
+                value="reaction"
+                leftSection={<IconAlertTriangle size={16} />}
+              >
                 {t('allergies.tabs.reactionDetails')}
               </Tabs.Tab>
-              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
-                {t('shared:tabs.notes')}
-              </Tabs.Tab>
-              <Tabs.Tab value="documents" leftSection={<IconFileText size={16} />}>
+              <Tabs.Tab
+                value="documents"
+                leftSection={<IconFileText size={16} />}
+              >
                 {editingAllergy
                   ? t('shared:tabs.documents', 'Documents')
                   : t('shared:tabs.addFiles', 'Add Files')}
+              </Tabs.Tab>
+              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
+                {t('shared:tabs.notes')}
               </Tabs.Tab>
             </Tabs.List>
 
@@ -184,14 +203,30 @@ const AllergyFormWrapper = ({
                       label={t('allergies.allergyType.label')}
                       value={formData.allergy_type || null}
                       data={[
-                        { value: 'food', label: t('allergies.allergyType.options.food') },
-                        { value: 'medication', label: t('allergies.allergyType.options.medication') },
-                        { value: 'environmental', label: t('allergies.allergyType.options.environmental') },
-                        { value: 'insect', label: t('allergies.allergyType.options.insect') },
+                        {
+                          value: 'food',
+                          label: t('allergies.allergyType.options.food'),
+                        },
+                        {
+                          value: 'medication',
+                          label: t('allergies.allergyType.options.medication'),
+                        },
+                        {
+                          value: 'environmental',
+                          label: t(
+                            'allergies.allergyType.options.environmental'
+                          ),
+                        },
+                        {
+                          value: 'insect',
+                          label: t('allergies.allergyType.options.insect'),
+                        },
                         { value: 'other', label: t('shared:fields.other') },
                       ]}
-                      onChange={(value) => {
-                        onInputChange({ target: { name: 'allergy_type', value: value || '' } });
+                      onChange={value => {
+                        onInputChange({
+                          target: { name: 'allergy_type', value: value || '' },
+                        });
                       }}
                       placeholder={t('allergies.allergyType.placeholder')}
                       description={t('allergies.allergyType.description')}
@@ -204,13 +239,22 @@ const AllergyFormWrapper = ({
                       label={t('shared:fields.severity')}
                       value={formData.severity || null}
                       data={[
+                        { value: 'none', label: t('common:severity.none') },
                         { value: 'mild', label: t('common:severity.mild') },
-                        { value: 'moderate', label: t('common:severity.moderate') },
+                        {
+                          value: 'moderate',
+                          label: t('common:severity.moderate'),
+                        },
                         { value: 'severe', label: t('common:severity.severe') },
-                        { value: 'life-threatening', label: t('common:severity.lifeThreatening') },
+                        {
+                          value: 'life-threatening',
+                          label: t('common:severity.lifeThreatening'),
+                        },
                       ]}
-                      onChange={(value) => {
-                        onInputChange({ target: { name: 'severity', value: value || '' } });
+                      onChange={value => {
+                        onInputChange({
+                          target: { name: 'severity', value: value || '' },
+                        });
                       }}
                       placeholder={t('shared:labels.selectSeverityLevel')}
                       description={t('allergies.severity.description')}
@@ -224,11 +268,19 @@ const AllergyFormWrapper = ({
                       value={formData.status || null}
                       data={[
                         { value: 'active', label: t('shared:labels.active') },
-                        { value: 'inactive', label: t('shared:labels.inactive') },
-                        { value: 'resolved', label: t('shared:labels.resolved') },
+                        {
+                          value: 'inactive',
+                          label: t('shared:labels.inactive'),
+                        },
+                        {
+                          value: 'resolved',
+                          label: t('shared:labels.resolved'),
+                        },
                       ]}
-                      onChange={(value) => {
-                        onInputChange({ target: { name: 'status', value: value || '' } });
+                      onChange={value => {
+                        onInputChange({
+                          target: { name: 'status', value: value || '' },
+                        });
                       }}
                       placeholder={t('shared:fields.selectStatus')}
                       description={t('allergies.status.description')}
@@ -240,12 +292,15 @@ const AllergyFormWrapper = ({
                     <DateInput
                       label={t('shared:fields.onsetDate')}
                       value={parseDateInput(formData.onset_date)}
-                      onChange={(date) => {
+                      onChange={date => {
                         const formattedDate = formatDateInputChange(date);
-                        onInputChange({ target: { name: 'onset_date', value: formattedDate } });
+                        onInputChange({
+                          target: { name: 'onset_date', value: formattedDate },
+                        });
                       }}
                       placeholder={dateInputFormat}
                       valueFormat={dateInputFormat}
+                      dateParser={dateParser}
                       description={t('allergies.onsetDate.description')}
                       clearable
                       firstDayOfWeek={0}
@@ -259,10 +314,15 @@ const AllergyFormWrapper = ({
                       value={formData.medication_id || null}
                       data={medicationsOptions.map(med => ({
                         value: med.id.toString(),
-                        label: med.medication_name || med.name || `Medication #${med.id}`,
+                        label:
+                          med.medication_name ||
+                          med.name ||
+                          `Medication #${med.id}`,
                       }))}
-                      onChange={(value) => {
-                        onInputChange({ target: { name: 'medication_id', value: value || '' } });
+                      onChange={value => {
+                        onInputChange({
+                          target: { name: 'medication_id', value: value || '' },
+                        });
                       }}
                       placeholder={t('allergies.relatedMedication.placeholder')}
                       description={t('allergies.relatedMedication.description')}
@@ -273,21 +333,16 @@ const AllergyFormWrapper = ({
                     />
                   </Grid.Col>
                   <Grid.Col span={12}>
-                    <Box>
-                      <Text size="sm" fw={500} mb="xs">
-                        {t('shared:labels.tags')}
-                      </Text>
-                      <Text size="xs" c="dimmed" mb="xs">
-                        {t('common:fields.tags.description')}
-                      </Text>
-                      <TagInput
-                        value={formData.tags || []}
-                        onChange={(tags) => {
-                          onInputChange({ target: { name: 'tags', value: tags } });
-                        }}
-                        placeholder={t('common:fields.tags.placeholder')}
-                      />
-                    </Box>
+                    <TagsField
+                      value={formData.tags || []}
+                      onChange={tags => {
+                        onInputChange({
+                          target: { name: 'tags', value: tags },
+                        });
+                      }}
+                      description={t('common:fields.tags.description')}
+                      placeholder={t('common:fields.tags.placeholder')}
+                    />
                   </Grid.Col>
                 </Grid>
               </Box>
@@ -302,14 +357,34 @@ const AllergyFormWrapper = ({
                       label={t('allergies.reactionType.label')}
                       value={formData.reaction_type || null}
                       data={[
-                        { value: 'skin', label: t('allergies.reactionType.options.skin') },
-                        { value: 'respiratory', label: t('allergies.reactionType.options.respiratory') },
-                        { value: 'gastrointestinal', label: t('allergies.reactionType.options.gastrointestinal') },
-                        { value: 'anaphylaxis', label: t('allergies.reactionType.options.anaphylaxis') },
+                        {
+                          value: 'skin',
+                          label: t('allergies.reactionType.options.skin'),
+                        },
+                        {
+                          value: 'respiratory',
+                          label: t(
+                            'allergies.reactionType.options.respiratory'
+                          ),
+                        },
+                        {
+                          value: 'gastrointestinal',
+                          label: t(
+                            'allergies.reactionType.options.gastrointestinal'
+                          ),
+                        },
+                        {
+                          value: 'anaphylaxis',
+                          label: t(
+                            'allergies.reactionType.options.anaphylaxis'
+                          ),
+                        },
                         { value: 'other', label: t('shared:fields.other') },
                       ]}
-                      onChange={(value) => {
-                        onInputChange({ target: { name: 'reaction_type', value: value || '' } });
+                      onChange={value => {
+                        onInputChange({
+                          target: { name: 'reaction_type', value: value || '' },
+                        });
                       }}
                       placeholder={t('allergies.reactionType.placeholder')}
                       description={t('allergies.reactionType.description')}
@@ -336,15 +411,13 @@ const AllergyFormWrapper = ({
             {/* Notes Tab */}
             <Tabs.Panel value="notes">
               <Box mt="md">
-                <Textarea
+                <NotesField
+                  name="notes"
                   label={t('shared:tabs.notes')}
                   value={formData.notes || ''}
                   onChange={handleTextInputChange('notes')}
                   placeholder={t('common:fields.notes.placeholder')}
                   description={t('common:fields.notes.description')}
-                  rows={5}
-                  minRows={3}
-                  autosize
                 />
               </Box>
             </Tabs.Panel>
@@ -367,18 +440,25 @@ const AllergyFormWrapper = ({
 
           {/* Form Actions */}
           <Group justify="flex-end" gap="sm">
-            <Button variant="default" onClick={onClose} disabled={isLoading || isSubmitting}>
+            <Button
+              variant="default"
+              onClick={onClose}
+              disabled={isLoading || isSubmitting}
+            >
               {t('shared:fields.cancel')}
             </Button>
             <SubmitButton
               loading={isLoading || isSubmitting}
               disabled={!formData.allergen?.trim()}
             >
-              {editingAllergy ? t('common:buttons.update') : t('common:buttons.create')} {t('shared:categories.allergies')}
+              {editingAllergy
+                ? t('common:buttons.update')
+                : t('common:buttons.create')}{' '}
+              {t('shared:categories.allergies')}
             </SubmitButton>
           </Group>
         </Stack>
-      </form>
+      </RecordForm>
     </Modal>
   );
 };

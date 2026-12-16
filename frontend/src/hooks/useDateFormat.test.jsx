@@ -1,6 +1,5 @@
 import { vi, describe, test, expect, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import React from 'react';
 import { useDateFormat } from './useDateFormat';
 
 // Mock the UserPreferencesContext
@@ -13,15 +12,17 @@ vi.mock('../contexts/UserPreferencesContext', () => ({
 
 // Mock the dateFormatUtils
 vi.mock('../utils/dateFormatUtils', () => ({
-  formatDateWithPreference: vi.fn((dateValue, formatCode, options) => {
+  formatDateWithPreference: vi.fn((dateValue, formatCode, _options) => {
     if (!dateValue) return 'N/A';
     return `formatted-${formatCode}-${dateValue}`;
   }),
-  formatDateLong: vi.fn((dateValue, formatCode, longMonth) => {
-    if (!dateValue) return 'N/A';
-    return `long-${formatCode}-${dateValue}`;
-  }),
-  formatDateTimeWithPreference: vi.fn((dateValue, formatCode, options) => {
+  formatDateLong: vi.fn(
+    (dateValue, formatCode, { longMonth: _longMonth, displayLocale } = {}) => {
+      if (!dateValue) return 'N/A';
+      return `long-${formatCode}-${dateValue}-${displayLocale || 'no-locale'}`;
+    }
+  ),
+  formatDateTimeWithPreference: vi.fn((dateValue, formatCode, _options) => {
     if (!dateValue) return 'N/A';
     return `datetime-${formatCode}-${dateValue}`;
   }),
@@ -47,32 +48,70 @@ vi.mock('../utils/dateFormatUtils', () => ({
   }),
 }));
 
+// Mock react-i18next
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    i18n: { language: 'en' },
+    t: key => key,
+  }),
+}));
+
 // Mock constants
 vi.mock('../utils/constants', () => ({
   DATE_FORMAT_OPTIONS: {
-    mdy: { code: 'mdy', label: 'MM/DD/YYYY (US)', locale: 'en-US', pattern: 'MM/DD/YYYY' },
-    dmy: { code: 'dmy', label: 'DD/MM/YYYY (EU)', locale: 'en-GB', pattern: 'DD/MM/YYYY' },
-    ymd: { code: 'ymd', label: 'YYYY-MM-DD (ISO)', locale: 'sv-SE', pattern: 'YYYY-MM-DD' },
+    mdy: {
+      code: 'mdy',
+      label: 'MM/DD/YYYY (US)',
+      locale: 'en-US',
+      pattern: 'MM/DD/YYYY',
+    },
+    dmy: {
+      code: 'dmy',
+      label: 'DD/MM/YYYY (EU)',
+      locale: 'en-GB',
+      pattern: 'DD/MM/YYYY',
+    },
+    ymd: {
+      code: 'ymd',
+      label: 'YYYY-MM-DD (ISO)',
+      locale: 'sv-SE',
+      pattern: 'YYYY-MM-DD',
+    },
   },
   DEFAULT_DATE_FORMAT: 'mdy',
+  getIntlLocale: langCode => {
+    const map = { en: 'en-US', de: 'de-DE', fr: 'fr-FR' };
+    return map[langCode] || 'en-US';
+  },
 }));
 
-// Mock dateUtils
-vi.mock('../utils/dateUtils', () => ({
-  formatDateTimeForInputWithPreference: vi.fn((date, formatCode, includeSeconds) => {
-    if (!date || !(date instanceof Date)) return '';
-    const formattedDate = formatCode === 'dmy' ? '25/01/2026' : formatCode === 'ymd' ? '2026-01-25' : '01/25/2026';
-    return `${formattedDate} 10:30`;
-  }),
-  getDateTimePlaceholder: vi.fn(formatCode => {
-    const placeholders = {
-      mdy: 'e.g., 07/29/2015 23:58',
-      dmy: 'e.g., 29/07/2015 23:58',
-      ymd: 'e.g., 2015-07-29 23:58',
-    };
-    return placeholders[formatCode] || 'e.g., 07/29/2015 23:58';
-  }),
-}));
+// Mock dateUtils — use actual getDateParseFormats so dateParser behaviour is testable
+vi.mock('../utils/dateUtils', async importActual => {
+  const actual = await importActual();
+  return {
+    ...actual,
+    formatDateTimeForInputWithPreference: vi.fn(
+      (date, formatCode, _includeSeconds) => {
+        if (!date || !(date instanceof Date)) return '';
+        const formattedDate =
+          formatCode === 'dmy'
+            ? '25/01/2026'
+            : formatCode === 'ymd'
+              ? '2026-01-25'
+              : '01/25/2026';
+        return `${formattedDate} 10:30`;
+      }
+    ),
+    getDateTimePlaceholder: vi.fn(formatCode => {
+      const placeholders = {
+        mdy: 'e.g., 07/29/2015 23:58',
+        dmy: 'e.g., 29/07/2015 23:58',
+        ymd: 'e.g., 2015-07-29 23:58',
+      };
+      return placeholders[formatCode] || 'e.g., 07/29/2015 23:58';
+    }),
+  };
+});
 
 describe('useDateFormat', () => {
   beforeEach(() => {
@@ -93,6 +132,7 @@ describe('useDateFormat', () => {
     expect(result.current).toHaveProperty('formatExample');
     expect(result.current).toHaveProperty('dateTimePlaceholder');
     expect(result.current).toHaveProperty('dateInputFormat');
+    expect(result.current).toHaveProperty('dateParser');
     expect(result.current).toHaveProperty('formatOptions');
   });
 
@@ -121,7 +161,8 @@ describe('useDateFormat', () => {
     const { result } = renderHook(() => useDateFormat());
 
     const formatted = result.current.formatLongDate('2026-01-25');
-    expect(formatted).toBe('long-mdy-2026-01-25');
+    // Should pass displayLocale derived from i18n language ('en' -> 'en-US')
+    expect(formatted).toBe('long-mdy-2026-01-25-en-US');
   });
 
   test('dateFormat returns the effective format from context', () => {
@@ -200,6 +241,47 @@ describe('useDateFormat with different format preferences', () => {
     expect(result.current.dateFormat).toBe('mdy');
   });
 });
+
+describe('useDateFormat dateParser', () => {
+  test('dateParser is a function', () => {
+    const { result } = renderHook(() => useDateFormat());
+    expect(typeof result.current.dateParser).toBe('function');
+  });
+
+  test('dateParser returns undefined for null', () => {
+    const { result } = renderHook(() => useDateFormat());
+    expect(result.current.dateParser(null)).toBeUndefined();
+  });
+
+  test('dateParser returns undefined for empty string', () => {
+    const { result } = renderHook(() => useDateFormat());
+    expect(result.current.dateParser('')).toBeUndefined();
+  });
+
+  test('dateParser returns undefined for unparseable input', () => {
+    const { result } = renderHook(() => useDateFormat());
+    expect(result.current.dateParser('not-a-date')).toBeUndefined();
+  });
+
+  test('dateParser (mdy) parses zero-padded MM/DD/YYYY', () => {
+    const { result } = renderHook(() => useDateFormat());
+    const date = result.current.dateParser('01/25/2026');
+    expect(date).toBeInstanceOf(Date);
+    expect(date.getMonth()).toBe(0); // January
+    expect(date.getDate()).toBe(25);
+    expect(date.getFullYear()).toBe(2026);
+  });
+
+  test('dateParser (mdy) parses single-digit M/D/YYYY', () => {
+    const { result } = renderHook(() => useDateFormat());
+    const date = result.current.dateParser('1/5/2026');
+    expect(date).toBeInstanceOf(Date);
+    expect(date.getMonth()).toBe(0); // January
+    expect(date.getDate()).toBe(5);
+    expect(date.getFullYear()).toBe(2026);
+  });
+});
+
 
 describe('useDateFormat memoization', () => {
   test('returns stable function references', () => {

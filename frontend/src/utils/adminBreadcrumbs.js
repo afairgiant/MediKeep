@@ -12,6 +12,7 @@ const ADMIN_ROUTE_LABELS = {
   '/admin/system-health': 'System Health',
   '/admin/backup': 'Backup Management',
   '/admin/tools': 'Maintenance',
+  '/admin/mcp': 'AI access (MCP)',
   '/admin/settings': 'Settings',
   '/admin/create-user': 'Create User',
   '/admin/analytics': 'Analytics',
@@ -22,9 +23,7 @@ const ADMIN_ROUTE_LABELS = {
  * e.g. "lab_result" -> "Lab Result", "emergency-contact" -> "Emergency Contact"
  */
 function humanize(str) {
-  return str
-    .replace(/[_-]/g, ' ')
-    .replace(/\b\w/g, c => c.toUpperCase());
+  return str.replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
 /**
@@ -40,6 +39,12 @@ export function generateAdminBreadcrumbs(pathname) {
 
   // Dashboard root — just the single crumb
   if (pathname === '/admin' || pathname === '/admin/') {
+    return crumbs;
+  }
+
+  // Settings sections share one crumb
+  if (pathname.startsWith('/admin/settings/')) {
+    crumbs.push({ label: ADMIN_ROUTE_LABELS['/admin/settings'], path: null });
     return crumbs;
   }
 
@@ -85,7 +90,10 @@ export function generateAdminBreadcrumbs(pathname) {
   }
 
   // Fallback: split pathname and build crumbs from segments
-  const segments = pathname.replace(/^\/admin\/?/, '').split('/').filter(Boolean);
+  const segments = pathname
+    .replace(/^\/admin\/?/, '')
+    .split('/')
+    .filter(Boolean);
   let currentPath = '/admin';
 
   for (let i = 0; i < segments.length; i++) {

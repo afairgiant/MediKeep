@@ -165,7 +165,9 @@ LOG_FILE_BACKUP_COUNT: int = 10  # Keep 10 backup files
 LOG_FILE_ENCODING: str = "utf-8"  # UTF-8 encoding
 
 # Console log format for docker logs (human readable with optional request ID)
-CONSOLE_LOG_FORMAT: str = "%(asctime)s %(levelname)s [%(name)s] %(request_id_display)s%(message)s"
+CONSOLE_LOG_FORMAT: str = (
+    "%(asctime)s %(levelname)s [%(name)s] %(request_id_display)s%(message)s"
+)
 
 # Container detection path
 CONTAINER_APP_PATH: str = "/app"
@@ -204,7 +206,16 @@ class LogFields:
     RECORD_ID = "record_id"
     STATUS = "status"
     ERROR = "error"
+    TRACEBACK = "traceback"
     DATA = "data"
     FIELD = "field"
     VALUE = "value"
     COUNT = "count"
+
+    # MCP fields. Their own names, so listing them in the file formatter does not
+    # also start writing every other caller's `reason`, which is free text
+    MCP_TOKEN_ID = "mcp_token_id"
+    MCP_TOOL = "mcp_tool"
+    MCP_RECORD_KIND = "mcp_record_kind"
+    MCP_DENIAL_REASON = "mcp_denial_reason"
+    MCP_ERROR_REFERENCE = "mcp_error_reference"

@@ -5,14 +5,17 @@ This module provides reusable functions and decorators to eliminate duplicate
 activity logging code across all API endpoints.
 """
 
+from datetime import datetime
 from functools import wraps
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, Optional
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 from sqlalchemy.orm import Session
 
 from app.core.logging.config import get_logger
 from app.core.logging.constants import sanitize_log_input
+from app.core.utils.client_ip import request_audit_fields
+from app.core.utils.datetime_utils import to_local
 from app.crud.activity_log import activity_log
 from app.models.activity_log import ActionType, EntityType
 
@@ -106,6 +109,8 @@ def get_entity_description(entity_obj: Any, entity_type: str, action: str) -> st
         "vitals": [
             "recorded_date"
         ],  # For vitals, use the date since there's no single identifying field
+        EntityType.BLOOD_DONATION: ["donation_date"],
+        EntityType.IMAGING_STUDY: ["study_date"],
         "pharmacy": ["name"],
         "patient": ["first_name", "last_name"],  # Combine first and last name
         "user": ["full_name", "username"],
@@ -121,6 +126,9 @@ def get_entity_description(entity_obj: Any, entity_type: str, action: str) -> st
         if hasattr(entity_obj, field_name):
             entity_name = getattr(entity_obj, field_name, None)
             if entity_name:  # Only use if it's not None or empty
+                # A stored instant reads as the facility's wall time, as times are shown
+                if isinstance(entity_name, datetime):
+                    entity_name = to_local(entity_name).replace(tzinfo=None)
                 # Sanitize the entity name before logging
                 entity_name = _sanitize_entity_value(field_name, entity_name)
 
@@ -158,6 +166,8 @@ def get_entity_description(entity_obj: Any, entity_type: str, action: str) -> st
                     EntityType.LAB_RESULT_FILE: "Lab Result File",
                     EntityType.EMERGENCY_CONTACT: "Emergency Contact",
                     EntityType.INSURANCE: "Insurance",
+                    EntityType.BLOOD_DONATION: "Blood Donation",
+                    EntityType.IMAGING_STUDY: "Imaging Study",
                     "vitals": "Vitals",
                     "pharmacy": "Pharmacy",
                     "patient": "Patient",
@@ -197,6 +207,8 @@ def get_entity_description(entity_obj: Any, entity_type: str, action: str) -> st
         EntityType.LAB_RESULT_FILE: "Lab Result File",
         EntityType.EMERGENCY_CONTACT: "Emergency Contact",
         EntityType.INSURANCE: "Insurance",
+        EntityType.BLOOD_DONATION: "Blood Donation",
+        EntityType.IMAGING_STUDY: "Imaging Study",
         "vitals": "Vitals",
         "pharmacy": "Pharmacy",
         "patient": "Patient",
@@ -216,6 +228,7 @@ def log_crud_activity(
     description: Optional[str] = None,
     metadata: Optional[Dict[str, Any]] = None,
     request: Optional[Request] = None,
+    commit: bool = True,
 ) -> bool:
     """
     Log a CRUD activity for an entity object.
@@ -229,10 +242,24 @@ def log_crud_activity(
         description: Optional custom description (auto-generated if not provided)
         metadata: Optional additional metadata
         request: Optional FastAPI request object for IP/user agent
+        commit: False adds the entry to the caller's transaction (flushed,
+            not committed), so it lands or rolls back with the caller's work.
+            True also commits the caller's pending work. A failed audit write
+            leaves that work pending; only a failed commit rolls it back.
 
     Returns:
         True if logging succeeded, False otherwise
     """
+    try:
+        # begin_nested would flush the caller's pending work first; a failure there is theirs
+        db.flush()
+    except Exception as e:
+        if commit:
+            # A session whose flush failed is unusable until rolled back
+            db.rollback()
+        _log_activity_failure(e, action, entity_type, user_id)
+        return False
+
     try:
         # Generate description if not provided, otherwise sanitize the provided description
         if not description:
@@ -244,13 +271,7 @@ def log_crud_activity(
         entity_id = getattr(entity_obj, "id", None)
         patient_id = getattr(entity_obj, "patient_id", None)
 
-        # Extract and sanitize request details if available
-        ip_address = None
-        user_agent = None
-        if request:
-            ip_address = request.client.host if request.client else None
-            raw_user_agent = request.headers.get("user-agent")
-            user_agent = sanitize_log_input(raw_user_agent) if raw_user_agent else None
+        ip_address, user_agent = request_audit_fields(request)
 
         # Sanitize metadata to prevent sensitive data exposure
         safe_metadata = None
@@ -262,38 +283,59 @@ def log_crud_activity(
                 safe_value = _sanitize_entity_value(key, value)
                 safe_metadata[safe_key] = safe_value
 
-        # Log the activity using the CRUD method
-        activity_log.log_activity(
-            db=db,
-            action=action,
-            entity_type=entity_type,
-            description=description,
-            user_id=user_id,
-            patient_id=patient_id,
-            entity_id=entity_id,
-            metadata=safe_metadata,
-            ip_address=ip_address,
-            user_agent=user_agent,
-        )
+        log_kwargs = {
+            "db": db,
+            "action": action,
+            "entity_type": entity_type,
+            "description": description,
+            "user_id": user_id,
+            "patient_id": patient_id,
+            "entity_id": entity_id,
+            "metadata": safe_metadata,
+            "ip_address": ip_address,
+            "user_agent": user_agent,
+        }
 
-        return True
-
+        connection = db.connection()
+        if connection.dialect.name == "sqlite":
+            # Legacy SQLite mode needs BEGIN before SAVEPOINT to preserve rollback.
+            if not connection.connection.driver_connection.in_transaction:
+                connection.exec_driver_sql("BEGIN")
+        with db.begin_nested():
+            activity_log.log_activity(**log_kwargs, commit=False)
     except Exception as e:
-        # Sanitize error message to prevent sensitive data exposure
-        safe_error_msg = sanitize_log_input(str(e))
-        sanitized_entity_type = (
-            "[REDACTED]" if _is_sensitive_field(entity_type) else entity_type
-        )
-        logger.error(
-            f"Failed to log activity: {action} {entity_type}",
-            extra={
-                "error": safe_error_msg,
-                "user_id": user_id,
-                "entity_type": sanitized_entity_type,
-                "action": action,
-            },
-        )
+        # The savepoint already undid the audit row; the caller's work is untouched
+        _log_activity_failure(e, action, entity_type, user_id)
         return False
+
+    if commit:
+        try:
+            db.commit()
+        except Exception as e:
+            # A session whose commit failed is unusable until rolled back
+            db.rollback()
+            _log_activity_failure(e, action, entity_type, user_id)
+            return False
+
+    return True
+
+
+def _log_activity_failure(
+    error: Exception, action: str, entity_type: str, user_id: Optional[int]
+) -> None:
+    safe_error_msg = sanitize_log_input(str(error))
+    sanitized_entity_type = (
+        "[REDACTED]" if _is_sensitive_field(entity_type) else entity_type
+    )
+    logger.error(
+        f"Failed to log activity: {action} {entity_type}",
+        extra={
+            "error": safe_error_msg,
+            "user_id": user_id,
+            "entity_type": sanitized_entity_type,
+            "action": action,
+        },
+    )
 
 
 def safe_log_activity(
@@ -305,6 +347,7 @@ def safe_log_activity(
     description: Optional[str] = None,
     metadata: Optional[Dict[str, Any]] = None,
     request: Optional[Request] = None,
+    commit: bool = True,
 ) -> None:
     """
     Safely log an activity without raising exceptions.
@@ -321,6 +364,7 @@ def safe_log_activity(
         description: Optional custom description (auto-generated if not provided)
         metadata: Optional additional metadata
         request: Optional FastAPI request object for IP/user agent
+        commit: Passed through to log_crud_activity
     """
     try:
         log_crud_activity(
@@ -332,6 +376,7 @@ def safe_log_activity(
             description=description,
             metadata=metadata,
             request=request,
+            commit=commit,
         )
     except Exception as e:
         # Sanitize error message to prevent sensitive data exposure in logs
@@ -348,17 +393,12 @@ def safe_log_activity(
                 "error": safe_error_msg,
             },
         )
-        # Rollback any partial transaction that might have been started
-        try:
-            db.rollback()
-        except Exception:
-            pass
 
 
 def activity_logger(
     action: str,
     entity_type: str,
-    description_field: Optional[str] = None,
+    description_field: Optional[str] = None,  # pylint: disable=unused-argument
 ):
     """
     Decorator to automatically log activities for CRUD operations.

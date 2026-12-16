@@ -1,4 +1,24 @@
 {
+  "alert": {
+    "errorCount": "{{count}} Erro",
+    "errorCount_one": "{{count}} Erro",
+    "errorCount_other": "{{count}} Erros",
+    "formError": "Erro no Formulário",
+    "highPriority": "{{count}} alta prioridade",
+    "highPriority_one": "{{count}} alta prioridade",
+    "highPriority_other": "{{count}} alta prioridade",
+    "suggestions": "Sugestões:"
+  },
+  "boundary": {
+    "componentLabel": "Componente:",
+    "errorDetails": "Detalhes do erro",
+    "errorIdLabel": "ID do Erro:",
+    "errorLogged": "O erro foi registrado automaticamente para investigação.",
+    "reloadPage": "Recarregar Página",
+    "somethingWentWrong": "Algo deu errado",
+    "tryAgain": "Tentar Novamente",
+    "unexpectedError": "Lamentamos, mas algo inesperado aconteceu no sistema de prontuários médicos."
+  },
   "file": {
     "deleteFailed": "Falha ao excluir o arquivo. Tente novamente.",
     "downloadFailed": "Falha ao baixar o arquivo. Tente novamente.",
@@ -6,20 +26,31 @@
     "viewFailed": "Falha ao abrir o arquivo para visualização. Tente novamente."
   },
   "form": {
-    "conditionNotSelected": "Selecione uma condição",
     "entityNotFound": "O item solicitado não foi encontrado.",
     "equipmentFieldsRequired": "Nome e tipo do equipamento são obrigatórios",
     "equipmentNotSelected": "Por favor, selecione pelo menos um equipamento",
-    "invalidDate": "Informe uma data válida.",
-    "invalidEmail": "Informe um endereço de e-mail válido.",
-    "invalidPhone": "Informe um número de telefone válido.",
-    "invalidPhoneDigits": "Informe um número de telefone válido",
-    "invalidWebsiteUrl": "Informe uma URL de site válida",
-    "medicationNotSelected": "Selecione um medicamento",
+    "invalidDate": "Por favor, informe uma data válida.",
+    "invalidEmail": "Por favor, informe um endereço de e-mail válido.",
+    "invalidPhone": "Por favor, informe um número de telefone válido.",
+    "invalidPhoneDigits": "Por favor, informe um número de telefone válido",
+    "invalidWebsiteUrl": "Por favor, informe uma URL de site válida",
+    "labResultNotSelected": "Selecione pelo menos um resultado laboratorial",
+    "medicationNotSelected": "Por favor, selecione um medicamento",
     "mustBeValidNumber": "Deve ser um número válido",
-    "patientNotSelected": "Selecione um paciente.",
-    "requiredFieldMissing": "Preencha todos os campos obrigatórios.",
-    "submissionFailed": "Falha ao salvar o formulário. Verifique os dados e tente novamente."
+    "patientNotSelected": "Por favor, selecione um paciente.",
+    "requiredFieldMissing": "Por favor, preencha todos os campos obrigatórios.",
+    "submissionFailed": "Falha ao salvar o formulário. Verifique os dados e tente novamente.",
+    "endBeforeStart": "A data de término não pode ser anterior à data de início",
+    "endBeforeOnset": "A data de término não pode ser anterior à data de surgimento",
+    "dateInFuture": "{{field}} ({{date}}) não pode estar no futuro. Selecione uma data igual ou anterior a hoje ({{today}}).",
+    "requiredForPrescription": "{{field}}: obrigatório para seguro de medicamentos",
+    "expirationBeforeEffective": "A data de vencimento deve ser posterior à data de vigência",
+    "invalidFormat": "O formato não é válido.",
+    "tooShort": "Use pelo menos {{min}} caracteres.",
+    "tooLong": "Use no máximo {{max}} caracteres.",
+    "belowMinimum": "Deve ser pelo menos {{min}}.",
+    "aboveMaximum": "Deve ser no máximo {{max}}.",
+    "invalidValue": "Este valor não é válido."
   },
   "general": {
     "maintenanceMode": "O sistema está em manutenção no momento. Tente novamente mais tarde.",
@@ -50,18 +81,16 @@
   "patientForm": {
     "birthDateFuture": "A data de nascimento não pode estar no futuro",
     "birthDateRequired": "Data de nascimento é obrigatória",
-    "createFailed": "Falha na criação: {{message}}",
+    "createFailed": "Falha na Criação: {{message}}",
     "firstNameRequired": "Nome é obrigatório",
     "lastNameRequired": "Sobrenome é obrigatório",
-    "updateFailed": "Falha na atualização: {{message}}"
+    "updateFailed": "Falha na Atualização: {{message}}"
   },
   "patientNotAvailable": "Informações do paciente não disponíveis",
   "relationships": {
-    "addConditionFailed": "Falha ao adicionar relacionamento de condição",
     "addFailed": "Falha ao adicionar relacionamento",
     "addMedicationFailed": "Falha ao adicionar relacionamento de medicamento",
     "deleteFailed": "Falha ao excluir relacionamento",
-    "fetchFailed": "Falha ao carregar relacionamentos",
     "updateFailed": "Falha ao atualizar relacionamento"
   },
   "success": {
@@ -74,7 +103,7 @@
   },
   "upload": {
     "allUploadsFailed": "Todos os envios de arquivos falharam. Verifique sua conexão e tente novamente.",
-    "batchUploadFailed": "Alguns arquivos falharam no envio. Verifique os erros individuais.",
+    "batchUploadFailed": "Alguns arquivos falharam no envio. Verifique os erros individuais dos arquivos.",
     "connectionError": "Erro de conexão. Verifique sua rede e tente novamente.",
     "duplicateFile": "Este arquivo já foi enviado.",
     "failed": "Falha ao enviar o arquivo. Tente novamente.",
@@ -88,5 +117,6 @@
     "largeFileWarning": "Arquivo grande detectado. O envio pode levar vários minutos.",
     "partialSuccess": "Operação concluída com alguns avisos.",
     "slowConnection": "O envio está demorando mais que o normal devido à conexão lenta."
-  }
+  },
+  "symptomNotAvailable": "Informações do sintoma não disponíveis"
 }

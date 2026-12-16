@@ -11,22 +11,18 @@ import logging
 import logging.handlers
 import os
 import shutil
-import subprocess
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
 from .constants import (
-    CATEGORIES,
     CONSOLE_LOG_FORMAT,
     CONTAINER_APP_PATH,
     CONTAINER_LOG_DIR,
     DEFAULT_CATEGORY,
     DEFAULT_LOG_LEVEL,
     LOCAL_DEV_LOG_DIR,
-    LOG_FILE_BACKUP_COUNT,
     LOG_FILE_ENCODING,
-    LOG_FILE_MAX_BYTES,
     SECURITY_CATEGORY,
     VALID_LOG_LEVELS,
     LogFields,
@@ -46,37 +42,34 @@ def _is_logrotate_available() -> bool:
 
 
 def _parse_size_string(size_str: str) -> int:
-
     """
     Convert size string (e.g., '50M', '1G') to bytes with robust error handling.
-    
+
     Args:
         size_str: Size string with optional suffix (K, M, G)
-        
+
     Returns:
         Size in bytes
-        
+
     Raises:
         ValueError: If the size string is invalid or out of reasonable bounds
     """
     if not isinstance(size_str, str):
-        raise ValueError(f"Size must be a string, got {type(size_str).__name__}: {size_str}")
-    
+        raise ValueError(
+            f"Size must be a string, got {type(size_str).__name__}: {size_str}"
+        )
+
     size_str = size_str.strip()
     if not size_str:
         raise ValueError("Size string cannot be empty")
-    
+
     # Normalize to uppercase for consistent processing
     original_size = size_str
     size_str = size_str.upper()
-    
+
     # Define multipliers and reasonable bounds
-    multipliers = {
-        'K': 1024,
-        'M': 1024 * 1024,
-        'G': 1024 * 1024 * 1024
-    }
-    
+    multipliers = {"K": 1024, "M": 1024 * 1024, "G": 1024 * 1024 * 1024}
+
     # Parse size and suffix
     try:
         if size_str[-1] in multipliers:
@@ -85,42 +78,52 @@ def _parse_size_string(size_str: str) -> int:
             multiplier = multipliers[suffix]
         else:
             # No suffix, assume bytes
-            suffix = 'B'
+            suffix = "B"
             number_part = size_str
             multiplier = 1
-        
+
         # Validate and convert the numeric part
         if not number_part:
-            raise ValueError(f"Invalid size format '{original_size}': missing numeric part")
-        
+            raise ValueError(
+                f"Invalid size format '{original_size}': missing numeric part"
+            )
+
         try:
             number = float(number_part)
             if number != int(number):
-                raise ValueError(f"Invalid size format '{original_size}': decimal numbers not supported")
+                raise ValueError(
+                    f"Invalid size format '{original_size}': decimal numbers not supported"
+                )
             number = int(number)
         except ValueError as e:
             if "decimal numbers not supported" in str(e):
                 raise
-            raise ValueError(f"Invalid size format '{original_size}': numeric part must be an integer")
-        
+            raise ValueError(
+                f"Invalid size format '{original_size}': numeric part must be an integer"
+            )
+
         if number <= 0:
             raise ValueError(f"Invalid size '{original_size}': size must be positive")
-        
+
         # Calculate result in bytes
         result_bytes = number * multiplier
-        
+
         # Validate reasonable bounds (1KB to 10GB)
         min_bytes = 1024  # 1KB minimum
         max_bytes = 10 * 1024 * 1024 * 1024  # 10GB maximum
-        
+
         if result_bytes < min_bytes:
-            raise ValueError(f"Size '{original_size}' ({result_bytes} bytes) is too small. Minimum is 1KB")
-        
+            raise ValueError(
+                f"Size '{original_size}' ({result_bytes} bytes) is too small. Minimum is 1KB"
+            )
+
         if result_bytes > max_bytes:
-            raise ValueError(f"Size '{original_size}' ({result_bytes} bytes) is too large. Maximum is 10GB")
-        
+            raise ValueError(
+                f"Size '{original_size}' ({result_bytes} bytes) is too large. Maximum is 10GB"
+            )
+
         return result_bytes
-        
+
     except (IndexError, KeyError) as e:
         raise ValueError(f"Invalid size format '{original_size}': {str(e)}")
 
@@ -128,19 +131,21 @@ def _parse_size_string(size_str: str) -> int:
 def _get_rotation_method() -> str:
     """Determine which log rotation method to use."""
     from app.core.config import settings
-    
+
     method = settings.LOG_ROTATION_METHOD.lower()
-    
+
     if method == "auto":
         # Auto-detect: prefer logrotate if available, otherwise use Python
         return "logrotate" if _is_logrotate_available() else "python"
-    elif method in ["logrotate", "python"]:
+    if method in ["logrotate", "python"]:
         return method
-    else:
-        # Use stderr for warnings during logging setup to avoid circular dependency
-        import sys
-        sys.stderr.write(f"WARNING: Invalid LOG_ROTATION_METHOD '{method}', defaulting to 'auto'\n")
-        return "logrotate" if _is_logrotate_available() else "python"
+    # Use stderr for warnings during logging setup to avoid circular dependency
+    import sys
+
+    sys.stderr.write(
+        f"WARNING: Invalid LOG_ROTATION_METHOD '{method}', defaulting to 'auto'\n"
+    )
+    return "logrotate" if _is_logrotate_available() else "python"
 
 
 class ConsoleFormatterWithRequestID(logging.Formatter):
@@ -154,9 +159,15 @@ class ConsoleFormatterWithRequestID(logging.Formatter):
 
     # Extra fields to surface in console output when present
     _CONSOLE_EXTRA_FIELDS = (
-        LogFields.EVENT, LogFields.ERROR, LogFields.CATEGORY,
-        "oauth_error", "oauth_error_description", "redirect_uri",
-        "provider", "status_code", "username",
+        LogFields.EVENT,
+        LogFields.ERROR,
+        LogFields.CATEGORY,
+        "oauth_error",
+        "oauth_error_description",
+        "redirect_uri",
+        "provider",
+        "status_code",
+        "username",
     )
 
     def format(self, record: logging.LogRecord) -> str:
@@ -182,6 +193,34 @@ class ConsoleFormatterWithRequestID(logging.Formatter):
         return formatted
 
 
+# Extra fields that carry the text of an exception: `error` (log_endpoint_error and
+# the handlers that follow it) and `original_error` (what handle_database_errors
+# passes through MedicalRecordsAPIException's `context`).
+_CAUSE_FIELDS = (LogFields.ERROR, "original_error")
+
+_SQL_PARAMETERS_MARKER = "[parameters:"
+_SQLALCHEMY_TRAILER = "\n(Background on this error"
+
+
+def redact_sql_parameters(text: str) -> str:
+    """Remove the bound parameter values SQLAlchemy puts in a statement error's text.
+
+    ``str()`` of an ``IntegrityError`` and similar ends with
+    ``[parameters: (...)]``, which holds the values being written. In a medical
+    record those can be patient data, so they must not reach a log file. The
+    parameter list is the last part before the "Background on this error" line (or
+    the end of the text), so the cut runs to there rather than matching brackets,
+    which the values themselves may contain.
+    """
+    start = text.find(_SQL_PARAMETERS_MARKER)
+    while start != -1:
+        end = text.find(_SQLALCHEMY_TRAILER, start)
+        end = len(text) if end == -1 else end
+        text = text[:start] + "[parameters: redacted]" + text[end:]
+        start = text.find(_SQL_PARAMETERS_MARKER, start + len("[parameters: redacted]"))
+    return text
+
+
 class MedicalRecordsJSONFormatter(logging.Formatter):
     """
     Custom JSON formatter for medical records system.
@@ -194,7 +233,7 @@ class MedicalRecordsJSONFormatter(logging.Formatter):
             LogFields.TIMESTAMP: datetime.utcnow().isoformat() + "Z",
             LogFields.LEVEL: record.levelname,
             LogFields.LOGGER: record.name,
-            LogFields.MESSAGE: record.getMessage(),
+            LogFields.MESSAGE: redact_sql_parameters(record.getMessage()),
         }
 
         # Add correlation ID if available
@@ -211,11 +250,29 @@ class MedicalRecordsJSONFormatter(logging.Formatter):
             LogFields.PATIENT_ID,
             LogFields.IP,
             LogFields.DURATION,
+            "client_user_id",  # unverified id from the frontend log endpoints
+            LogFields.MCP_TOKEN_ID,
+            LogFields.MCP_TOOL,
+            LogFields.MCP_RECORD_KIND,
+            LogFields.MCP_DENIAL_REASON,
+            LogFields.MCP_ERROR_REFERENCE,
         ]
         for field in extra_fields:
             value = getattr(record, field, None)
             if value is not None:
                 log_record[field] = str(value)
+
+        # The exception text behind a fixed client-facing message. Kept in the file so
+        # a failure can be diagnosed from app.log, with any SQL parameter values removed.
+        for field in _CAUSE_FIELDS:
+            cause = getattr(record, field, None)
+            if cause is not None:
+                log_record[field] = redact_sql_parameters(str(cause))
+
+        if record.exc_info:
+            log_record[LogFields.TRACEBACK] = redact_sql_parameters(
+                self.formatException(record.exc_info)
+            )
 
         # Add source location for debug logs
         if record.levelno <= logging.DEBUG:
@@ -235,7 +292,8 @@ class LoggingConfig:
     def __init__(self):
         # Determine log directory: Windows EXE -> AppData, Container -> /app/logs, Dev -> ./logs
         try:
-            from app.core.platform.windows_config import is_windows_exe, get_logs_path
+            from app.core.platform.windows_config import get_logs_path, is_windows_exe
+
             if is_windows_exe():
                 # Windows EXE mode - use AppData path
                 default_log_dir = str(get_logs_path())
@@ -260,7 +318,8 @@ class LoggingConfig:
         # For Windows EXE, ALWAYS use the AppData path and ignore LOG_DIR env var
         # For non-EXE (dev/docker), allow LOG_DIR override
         import sys
-        if getattr(sys, 'frozen', False):
+
+        if getattr(sys, "frozen", False):
             # Windows EXE mode - use default_log_dir directly, ignore LOG_DIR
             self.log_dir = Path(default_log_dir)
         else:
@@ -337,12 +396,15 @@ class LoggingConfig:
             root_logger.setLevel(self.log_level)
 
         # Suppress verbose third-party library debug logs
-        logging.getLogger('pdfminer').setLevel(logging.WARNING)
-        logging.getLogger('PIL').setLevel(logging.WARNING)
-        logging.getLogger('pytesseract').setLevel(logging.WARNING)
-
-        # Create formatters
-        json_formatter = MedicalRecordsJSONFormatter()
+        logging.getLogger("pdfminer").setLevel(logging.WARNING)
+        logging.getLogger("PIL").setLevel(logging.WARNING)
+        logging.getLogger("pytesseract").setLevel(logging.WARNING)
+        # APScheduler narrates every job execution ("Running job...",
+        # "Job ... executed successfully") at INFO and the scheduler loop at
+        # DEBUG. With the medication reminder tick firing every minute that is
+        # ~2,880 INFO lines/day of noise. WARNING still surfaces real problems
+        # (missed jobs, executor errors). Covers all apscheduler.* children.
+        logging.getLogger("apscheduler").setLevel(logging.WARNING)
 
         # Enhanced console formatter with request ID support for docker logs
         console_formatter = ConsoleFormatterWithRequestID(CONSOLE_LOG_FORMAT)
@@ -387,6 +449,7 @@ class LoggingConfig:
 
             # Log rotation method (use stderr to avoid circular logging dependency)
             import sys
+
             sys.stderr.write(f"INFO: Using logrotate for {category}.log rotation\n")
         else:
             # Use Python's built-in rotation as fallback
@@ -395,9 +458,11 @@ class LoggingConfig:
             except ValueError as e:
                 # Use stderr for warnings during logging setup to avoid circular dependency
                 import sys
-                sys.stderr.write(f"WARNING: Invalid LOG_ROTATION_SIZE '{settings.LOG_ROTATION_SIZE}': {e}. Using default size of 5MB for {category}.log\n")
-                max_bytes = 5 * 1024 * 1024  # 5MB default
 
+                sys.stderr.write(
+                    f"WARNING: Invalid LOG_ROTATION_SIZE '{settings.LOG_ROTATION_SIZE}': {e}. Using default size of 5MB for {category}.log\n"
+                )
+                max_bytes = 5 * 1024 * 1024  # 5MB default
 
             backup_count = settings.LOG_ROTATION_BACKUP_COUNT
 
@@ -410,8 +475,11 @@ class LoggingConfig:
 
             # Log rotation configuration (use stderr to avoid circular logging dependency)
             import sys
+
             size_mb = max_bytes / (1024 * 1024)
-            sys.stderr.write(f"INFO: Using Python rotation for {category}.log (size: {size_mb:.1f}MB, backups: {backup_count})\n")
+            sys.stderr.write(
+                f"INFO: Using Python rotation for {category}.log (size: {size_mb:.1f}MB, backups: {backup_count})\n"
+            )
 
         handler.setFormatter(formatter)
         handler.setLevel(level)

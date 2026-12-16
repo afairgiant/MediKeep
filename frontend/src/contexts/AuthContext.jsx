@@ -1,6 +1,16 @@
-import React, { createContext, useContext, useReducer, useEffect } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useReducer,
+  useEffect,
+  useCallback,
+} from 'react';
 import { authService } from '../services/auth/simpleAuthService';
-import { notifySuccess, notifyInfo } from '../utils/notifyTranslated';
+import {
+  notifySuccess,
+  notifyInfo,
+  notifyWarning,
+} from '../utils/notifyTranslated';
 import { env } from '../config/env';
 import {
   shouldShowPatientProfileCompletionPrompt,
@@ -11,7 +21,6 @@ import { getActivityConfig } from '../config/activityConfig';
 import secureActivityLogger from '../utils/secureActivityLogger';
 import { isAdminRole } from '../utils/authUtils';
 import { getUserPreferences } from '../services/api/userPreferencesApi';
-import i18n from '../i18n';
 
 // Auth State Management
 const initialState = {
@@ -19,9 +28,22 @@ const initialState = {
   isAuthenticated: false,
   isLoading: true,
   error: null,
+  errorCode: null,
   lastActivity: Date.now(),
   sessionTimeoutMinutes: 120, // Default timeout
   mustChangePassword: false,
+  // Why the session ended, when it ended by our own action (the user logged out,
+  // or the inactivity timeout fired) rather than because there was never one.
+  // ProtectedRoute turns this into a `local=1` on the login URL so the redirect
+  // that follows does not bounce to the IdP, which still holds a live session and
+  // would silently sign the user back in. Null for a visitor who simply is not
+  // logged in - that redirect SHOULD reach the IdP.
+  //
+  // It lives in reducer state rather than a module flag on purpose: ProtectedRoute
+  // computes its redirect during render, and React StrictMode double-invokes
+  // render in development, so a consume-on-read flag would be swallowed by the
+  // discarded first pass and suppression would vanish in dev only.
+  sessionEndedReason: null,
 };
 
 // Auth Actions
@@ -53,9 +75,11 @@ function authReducer(state, action) {
         isAuthenticated: true,
         isLoading: false,
         error: null,
+        errorCode: null,
         lastActivity: Date.now(),
         sessionTimeoutMinutes: action.payload.sessionTimeoutMinutes || 120,
         mustChangePassword: action.payload.mustChangePassword || false,
+        sessionEndedReason: null,
       };
 
     case AUTH_ACTIONS.CLEAR_MUST_CHANGE_PASSWORD:
@@ -70,13 +94,17 @@ function authReducer(state, action) {
         user: null,
         isAuthenticated: false,
         isLoading: false,
-        error: action.payload,
+        error: action.payload.message,
+        errorCode: action.payload.errorCode || null,
       };
 
     case AUTH_ACTIONS.LOGOUT:
       return {
         ...initialState,
         isLoading: false,
+        // Set by endSession, null by discardSession. Never inherited from the
+        // previous state - a teardown that had no reason must clear a stale one.
+        sessionEndedReason: action.payload?.reason ?? null,
       };
 
     case AUTH_ACTIONS.UPDATE_ACTIVITY:
@@ -95,6 +123,7 @@ function authReducer(state, action) {
     case AUTH_ACTIONS.CLEAR_ERROR:
       return {
         ...state,
+        errorCode: null,
         error: null,
       };
 
@@ -130,6 +159,51 @@ export function AuthProvider({ children }) {
     return state.user && isFirstLogin(state.user.username);
   };
 
+  // Helper functions
+  // Clear client-side auth data. The HttpOnly cookie is cleared server-side on logout.
+  const clearAuthData = () => {
+    localStorage.removeItem('medapp_sessionTimeoutMinutes');
+
+    const cacheKeys = Object.keys(localStorage).filter(
+      key =>
+        key.startsWith('appData_') ||
+        key.startsWith('patient_') ||
+        key.startsWith('cache_')
+    );
+    cacheKeys.forEach(key => localStorage.removeItem(key));
+  };
+
+  // Tear down a session that WE ended -- the user logged out, or the inactivity
+  // timeout fired. The reason is recorded so the redirect that follows carries
+  // suppression.
+  //
+  // This exists as one function because there is more than one way to end a
+  // session and only one of them is a button. The inactivity timeout used to
+  // clear and dispatch by hand; under SSO_AUTO_REDIRECT that meant an idle user
+  // was bounced to the IdP, silently re-authenticated, and returned to the app --
+  // the inactivity timeout disabled deployment-wide.
+  //
+  // useCallback with no dependencies so the inactivity effect can depend on it
+  // without being torn down and recreated on every render. dispatch is stable,
+  // and clearAuthData reads nothing reactive.
+  const endSession = useCallback(reason => {
+    clearAuthData();
+    dispatch({ type: AUTH_ACTIONS.LOGOUT, payload: { reason } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clearAuthData touches only localStorage
+  }, []);
+
+  // The other kind of teardown: there was no session to end. Startup found no
+  // valid cookie, or the lookup failed outright.
+  //
+  // It records no reason, which is the whole point - a visitor who simply is not
+  // signed in should still reach the IdP under SSO_AUTO_REDIRECT. Naming it
+  // rather than leaving the two sites to dispatch LOGOUT by hand is what keeps
+  // that distinction visible: it used to be expressed only by *not* calling
+  // endSession, which is invisible to whoever adds the next teardown.
+  // Not memoized: its only caller is the mount-once effect below, which has no
+  // dependency on it.
+  const discardSession = () => endSession(null);
+
   // Initialize auth state on app load.
   // The HttpOnly cookie is sent automatically -- we verify the session by
   // calling /users/me. If the cookie is valid the user is returned; otherwise
@@ -141,7 +215,7 @@ export function AuthProvider({ children }) {
 
         logger.info('Verifying session with server', {
           category: 'auth_restore_attempt',
-          timestamp: new Date().toISOString()
+          timestamp: new Date().toISOString(),
         });
 
         const user = await authService.getCurrentUser();
@@ -149,10 +223,9 @@ export function AuthProvider({ children }) {
         if (!user) {
           logger.info('No valid session found', {
             category: 'auth_init_no_session',
-            timestamp: new Date().toISOString()
+            timestamp: new Date().toISOString(),
           });
-          clearAuthData();
-          dispatch({ type: AUTH_ACTIONS.LOGOUT });
+          discardSession();
           return;
         }
 
@@ -164,11 +237,12 @@ export function AuthProvider({ children }) {
           const userPrefs = await getUserPreferences();
           if (userPrefs.session_timeout_minutes) {
             sessionTimeoutMinutes = userPrefs.session_timeout_minutes;
-            localStorage.setItem('medapp_sessionTimeoutMinutes', sessionTimeoutMinutes.toString());
+            localStorage.setItem(
+              'medapp_sessionTimeoutMinutes',
+              sessionTimeoutMinutes.toString()
+            );
           }
-          if (userPrefs.language && userPrefs.language !== i18n.language) {
-            await i18n.changeLanguage(userPrefs.language);
-          }
+          // Language preference is applied by UserPreferencesContext
         } catch (prefError) {
           // Fall back to cached localStorage value
           const cached = localStorage.getItem('medapp_sessionTimeoutMinutes');
@@ -196,22 +270,34 @@ export function AuthProvider({ children }) {
           message: 'Auth initialization failed',
           error: error.message,
           stack: error.stack,
-          timestamp: new Date().toISOString()
+          timestamp: new Date().toISOString(),
         });
-        dispatch({ type: AUTH_ACTIONS.LOGOUT });
+        // We never got an answer -- getCurrentUser throws only when the request
+        // itself failed. That is NOT the same as "no session": recording a
+        // reason suppresses the bounce to the identity provider, so a blip at
+        // startup lands on a login page that explains itself instead of a
+        // silent round trip the user cannot interpret. Under SSO_ONLY_MODE that
+        // round trip is the only way in, so a failure during it is otherwise
+        // indistinguishable from the provider being down.
+        endSession('auth_unavailable');
       } finally {
         dispatch({ type: AUTH_ACTIONS.SET_LOADING, payload: false });
       }
     };
 
     initializeAuth();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount; discardSession is stable
   }, []);
 
   // Refs so the interval closure reads fresh values without re-registering
   const lastActivityRef = React.useRef(state.lastActivity);
   const sessionTimeoutRef = React.useRef(state.sessionTimeoutMinutes);
-  useEffect(() => { lastActivityRef.current = state.lastActivity; }, [state.lastActivity]);
-  useEffect(() => { sessionTimeoutRef.current = state.sessionTimeoutMinutes; }, [state.sessionTimeoutMinutes]);
+  useEffect(() => {
+    lastActivityRef.current = state.lastActivity;
+  }, [state.lastActivity]);
+  useEffect(() => {
+    sessionTimeoutRef.current = state.sessionTimeoutMinutes;
+  }, [state.sessionTimeoutMinutes]);
 
   // Inactivity check -- single interval, created once on login, torn down on logout
   useEffect(() => {
@@ -219,7 +305,7 @@ export function AuthProvider({ children }) {
 
     const { SESSION_CHECK_INTERVAL } = getActivityConfig();
 
-    const activityTimer = setInterval(() => {
+    const activityTimer = setInterval(async () => {
       const idle = Date.now() - lastActivityRef.current;
       const timeoutMs = (sessionTimeoutRef.current || 120) * 60 * 1000;
 
@@ -230,29 +316,21 @@ export function AuthProvider({ children }) {
           sessionTimeoutMinutes: sessionTimeoutRef.current || 120,
         });
         notifyInfo('notifications:toasts.auth.sessionExpired');
-        // Attempt to clear the HttpOnly cookie server-side.
-        // May fail if the JWT is already expired -- that's OK.
-        authService.logout().catch(() => {});
-        clearAuthData();
-        dispatch({ type: AUTH_ACTIONS.LOGOUT });
+        // Await the server-side cookie clear before tearing down auth state.
+        // Racing this with the Login page's config fetches caused the SSO
+        // button to disappear after auto-logout (issue #723). May fail if the
+        // JWT is already expired -- that's OK.
+        try {
+          await authService.logout();
+        } catch {
+          // ignored -- expired JWT will 401, that's expected
+        }
+        endSession('session_expired');
       }
     }, SESSION_CHECK_INTERVAL);
 
     return () => clearInterval(activityTimer);
-  }, [state.isAuthenticated]);
-
-  // Helper functions
-  // Clear client-side auth data. The HttpOnly cookie is cleared server-side on logout.
-  const clearAuthData = () => {
-    localStorage.removeItem('medapp_sessionTimeoutMinutes');
-
-    const cacheKeys = Object.keys(localStorage).filter(key =>
-      key.startsWith('appData_') ||
-      key.startsWith('patient_') ||
-      key.startsWith('cache_')
-    );
-    cacheKeys.forEach(key => localStorage.removeItem(key));
-  };
+  }, [state.isAuthenticated, endSession]);
 
   // Update user data in context -- preserve existing session state
   const updateUser = updatedUserData => {
@@ -270,18 +348,97 @@ export function AuthProvider({ children }) {
     return updatedUser;
   };
 
+  const establishSession = ({
+    user,
+    sessionTimeoutMinutes,
+    mustChangePassword,
+  }) => {
+    // Clear any existing cached data from localStorage
+    const cacheKeys = Object.keys(localStorage).filter(
+      key =>
+        key.startsWith('appData_') ||
+        key.startsWith('patient_') ||
+        key.startsWith('cache_')
+    );
+    cacheKeys.forEach(key => localStorage.removeItem(key));
+
+    // Store session timeout preference in localStorage (not sensitive)
+    localStorage.setItem(
+      'medapp_sessionTimeoutMinutes',
+      sessionTimeoutMinutes.toString()
+    );
+
+    dispatch({
+      type: AUTH_ACTIONS.LOGIN_SUCCESS,
+      payload: {
+        user,
+        sessionTimeoutMinutes,
+        mustChangePassword,
+      },
+    });
+
+    // Language preference is applied by UserPreferencesContext once isAuthenticated flips
+
+    notifySuccess('notifications:toasts.auth.loginSuccess');
+
+    return {
+      success: true,
+      isFirstLogin: isFirstLogin(user.username),
+      mustChangePassword,
+    };
+  };
+
+  // Refusals are returned, not stored, so the password form's error stays clear
+  const completeTwoFactorLogin = async (
+    mfaTicket,
+    code,
+    method,
+    rememberDevice = false
+  ) => {
+    const result = await authService.verifyTwoFactor(
+      mfaTicket,
+      code,
+      method,
+      rememberDevice
+    );
+    if (!result.success) {
+      return result;
+    }
+    try {
+      return {
+        ...establishSession({
+          user: result.user,
+          sessionTimeoutMinutes: result.sessionTimeoutMinutes,
+          mustChangePassword: result.mustChangePassword,
+        }),
+        backupCodesRemaining: result.backupCodesRemaining,
+      };
+    } catch (error) {
+      logger.error('Failed to establish session after two-factor', {
+        category: 'auth_login_mfa_error',
+        error: error.message,
+      });
+      return { success: false, error: error.message, errorCode: null };
+    }
+  };
+
   // Auth Actions - handles both username/password credentials and SSO user object.
   // The token is stored as an HttpOnly cookie by the server -- the frontend
   // only manages user state and session timeout preferences.
-  // For SSO: pass { sso: true } as second arg to distinguish from regular login.
+  // For SSO: pass { sso: true, mustChangePassword } as second arg to distinguish
+  // from regular login and carry through flags from the SSO login response.
   const login = async (credentialsOrUser, ssoFlag = null) => {
     try {
-      dispatch({ type: AUTH_ACTIONS.SET_LOADING, payload: true });
-      dispatch({ type: AUTH_ACTIONS.CLEAR_ERROR });
-
       // Check if this is SSO login (user object) or regular login (credentials).
-      // SSO callers pass a truthy second arg (legacy: token string; new: { sso: true }).
-      const isSSO = ssoFlag !== null && typeof credentialsOrUser === 'object' && credentialsOrUser.username;
+      // Requires sso === true, not merely a present options object: { sso: false }
+      // must fall through to a credential login rather than trusting the first
+      // argument as an already-authenticated user.
+      const isSSO =
+        ssoFlag?.sso === true &&
+        typeof credentialsOrUser === 'object' &&
+        credentialsOrUser.username;
+
+      dispatch({ type: AUTH_ACTIONS.CLEAR_ERROR });
 
       let user, result;
 
@@ -289,7 +446,7 @@ export function AuthProvider({ children }) {
         // SSO login - user object is provided directly by the SSO callback
         user = {
           ...credentialsOrUser,
-          isAdmin: isAdminRole(credentialsOrUser.role)
+          isAdmin: isAdminRole(credentialsOrUser.role),
         };
 
         logger.info('Processing SSO login', {
@@ -297,7 +454,7 @@ export function AuthProvider({ children }) {
           username: user.username,
           userId: user.id,
           role: user.role,
-          timestamp: new Date().toISOString()
+          timestamp: new Date().toISOString(),
         });
       } else {
         // Regular username/password login
@@ -306,9 +463,16 @@ export function AuthProvider({ children }) {
         if (!result.success) {
           dispatch({
             type: AUTH_ACTIONS.LOGIN_FAILURE,
-            payload: result.error || 'Login failed',
+            payload: {
+              message: result.error || 'Login failed',
+              errorCode: result.errorCode || null,
+            },
           });
           return { success: false, error: result.error };
+        }
+
+        if (result.mfaRequired) {
+          return result;
         }
 
         user = result.user;
@@ -317,67 +481,25 @@ export function AuthProvider({ children }) {
           category: 'auth_regular_login',
           username: user.username,
           userId: user.id,
-          timestamp: new Date().toISOString()
+          timestamp: new Date().toISOString(),
         });
       }
 
-      // Clear any existing cached data from localStorage
-      const cacheKeys = Object.keys(localStorage).filter(key =>
-        key.startsWith('appData_') ||
-        key.startsWith('patient_') ||
-        key.startsWith('cache_')
-      );
-      cacheKeys.forEach(key => localStorage.removeItem(key));
-
-      // Get session timeout from result or use default
-      const sessionTimeoutMinutes = (isSSO ? 120 : result?.sessionTimeoutMinutes) || 120;
-      const mustChangePassword = isSSO ? false : (result?.mustChangePassword || false);
-
-      // Store session timeout preference in localStorage (not sensitive)
-      localStorage.setItem('medapp_sessionTimeoutMinutes', sessionTimeoutMinutes.toString());
-
-      dispatch({
-        type: AUTH_ACTIONS.LOGIN_SUCCESS,
-        payload: {
-          user,
-          sessionTimeoutMinutes,
-          mustChangePassword,
-        },
+      // SSO callers read the flag from the login response and pass it in the options
+      // object; regular logins get it from the login result.
+      return establishSession({
+        user,
+        sessionTimeoutMinutes:
+          (isSSO ? 120 : result?.sessionTimeoutMinutes) || 120,
+        mustChangePassword:
+          (isSSO ? ssoFlag?.mustChangePassword : result?.mustChangePassword) ||
+          false,
       });
-
-      // Load user's language preference from backend after successful login
-      try {
-        const userPrefs = await getUserPreferences();
-        if (userPrefs.language && userPrefs.language !== i18n.language) {
-          await i18n.changeLanguage(userPrefs.language);
-          logger.info('User language preference loaded from backend after login', {
-            category: 'language_loaded',
-            language: userPrefs.language,
-            userId: user.id,
-            timestamp: new Date().toISOString()
-          });
-        }
-      } catch (langError) {
-        logger.warn('Failed to load user language preference after login', {
-          category: 'language_load_failed',
-          error: langError.message,
-          userId: user.id,
-          timestamp: new Date().toISOString()
-        });
-      }
-
-      notifySuccess('notifications:toasts.auth.loginSuccess');
-
-      return {
-        success: true,
-        isFirstLogin: isFirstLogin(user.username),
-        mustChangePassword,
-      };
     } catch (error) {
       const errorMessage = error.message || 'Login failed';
       dispatch({
         type: AUTH_ACTIONS.LOGIN_FAILURE,
-        payload: errorMessage,
+        payload: { message: errorMessage, errorCode: error.errorCode || null },
       });
       notifyInfo('notifications:toasts.auth.loginFailed');
       return { success: false, error: errorMessage };
@@ -385,26 +507,38 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
+    // Tracked so the `finally` can tell a clean logout from one where the server
+    // never cleared the cookie. authService.logout() used to swallow a non-2xx
+    // response, which made this catch unreachable for anything but a total
+    // network failure.
+    let serverLogoutFailed = false;
+
     try {
       // Call backend logout to clear the HttpOnly cookie
       await authService.logout();
     } catch (error) {
+      serverLogoutFailed = true;
       logger.error('auth_context_logout_error', {
         message: 'Logout API call failed',
         error: error.message,
         stack: error.stack,
         isAuthenticated: state.isAuthenticated,
         userId: state.user?.id,
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
       });
     } finally {
-      // Clear auth data first
-      clearAuthData();
-      
-      // Dispatch logout action to update state
-      dispatch({ type: AUTH_ACTIONS.LOGOUT });
-      
-      notifyInfo('notifications:toasts.auth.logoutSuccess');
+      // Tear down local state either way. Refusing to log out because the server
+      // refused would leave someone who clicked "log out" sitting in an
+      // authenticated session, which is worse on a shared workstation than a
+      // client-side-only logout. But say so: the cookie may still be live, and
+      // only closing the browser is guaranteed to end it.
+      endSession('logged_out');
+
+      if (serverLogoutFailed) {
+        notifyWarning('notifications:toasts.auth.logoutIncomplete');
+      } else {
+        notifyInfo('notifications:toasts.auth.logoutSuccess');
+      }
     }
   };
 
@@ -418,25 +552,25 @@ export function AuthProvider({ children }) {
       }
 
       dispatch({ type: AUTH_ACTIONS.UPDATE_ACTIVITY });
-      
+
       // Log activity update in development mode only
       if (env.DEV) {
         secureActivityLogger.logActivityDetected({
           component: 'AuthContext',
           action: 'activity_updated',
-          timeSinceLastUpdate
+          timeSinceLastUpdate,
         });
       }
     } catch (error) {
       secureActivityLogger.logActivityError(error, {
         component: 'AuthContext',
-        action: 'updateActivity'
+        action: 'updateActivity',
       });
-      
+
       // Don't throw the error to prevent breaking the app
       logger.error('Failed to update activity', {
         error: error.message,
-        category: 'auth_context_error'
+        category: 'auth_context_error',
       });
     }
   };
@@ -464,11 +598,14 @@ export function AuthProvider({ children }) {
     return false;
   };
 
-  const updateSessionTimeout = (timeoutMinutes) => {
-    localStorage.setItem('medapp_sessionTimeoutMinutes', timeoutMinutes.toString());
+  const updateSessionTimeout = timeoutMinutes => {
+    localStorage.setItem(
+      'medapp_sessionTimeoutMinutes',
+      timeoutMinutes.toString()
+    );
     dispatch({
       type: AUTH_ACTIONS.UPDATE_SESSION_TIMEOUT,
-      payload: timeoutMinutes
+      payload: timeoutMinutes,
     });
   };
 
@@ -478,11 +615,14 @@ export function AuthProvider({ children }) {
     isAuthenticated: state.isAuthenticated,
     isLoading: state.isLoading,
     error: state.error,
+    errorCode: state.errorCode,
     sessionTimeoutMinutes: state.sessionTimeoutMinutes,
     mustChangePassword: state.mustChangePassword,
+    sessionEndedReason: state.sessionEndedReason,
 
     // Actions
     login,
+    completeTwoFactorLogin,
     logout,
     updateActivity,
     clearError,

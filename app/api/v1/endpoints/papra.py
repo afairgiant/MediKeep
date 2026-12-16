@@ -15,9 +15,18 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user_id, get_db
+from app.core.http.integration_errors import (
+    IntegrationErrorCode,
+    integration_error_response,
+    raise_if_integration_failure,
+)
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
 from app.core.logging.helpers import log_endpoint_access, log_endpoint_error
+from app.core.utils.integration_verification import (
+    verification_after_save,
+    verification_after_test,
+)
 from app.crud.user_preferences import user_preferences
 from app.models.models import UserPreferences
 from app.schemas.user_preferences import PapraConnectionData
@@ -27,7 +36,11 @@ from app.services.credential_encryption import (
     encrypt_papra_token,
 )
 from app.services.papra_auth import PapraAuth
-from app.services.papra_client import PapraClientError, PapraConnectionError, create_papra_client
+from app.services.papra_client import (
+    PapraClientError,
+    PapraConnectionError,
+    create_papra_client,
+)
 
 logger = get_logger(__name__, "app")
 
@@ -49,6 +62,7 @@ class PapraSettingsUpdate(BaseModel):
         if v is None or v == "":
             return v
         from app.schemas.user_preferences import _validate_integration_url
+
         return _validate_integration_url(v)
 
     @field_validator("papra_api_token")
@@ -124,7 +138,9 @@ async def test_papra_connection(
         token = connection_data.papra_api_token
 
         if use_saved:
-            logger.debug(f"Using saved credentials for Papra connection test, user {current_user_id}")
+            logger.debug(
+                f"Using saved credentials for Papra connection test, user {current_user_id}"
+            )
             prefs = (
                 db.query(UserPreferences)
                 .filter(UserPreferences.user_id == current_user_id)
@@ -137,7 +153,15 @@ async def test_papra_connection(
                 )
             try:
                 token = decrypt_papra_token(prefs.papra_api_token_encrypted)
-            except SecurityError:
+            except SecurityError as exc:
+                log_endpoint_error(
+                    logger,
+                    request,
+                    "Failed to decrypt saved Papra token for connection test",
+                    exc,
+                    user_id=current_user_id,
+                    event="papra_token_decryption_failed",
+                )
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Failed to decrypt saved API token. Please re-enter your token.",
@@ -155,10 +179,17 @@ async def test_papra_connection(
             # Also fetch organizations so the frontend can populate the selector
             organizations = await auth.list_organizations()
 
-            # Mark connection as verified in the database
+            # Record the verification; the saved connection is only marked
+            # verified when it is the URL that was just tested
             prefs = user_preferences.get_by_user_id(db, user_id=current_user_id)
             if prefs:
-                user_preferences.update(db, db_obj=prefs, obj_in={"papra_connection_verified": True})
+                user_preferences.update(
+                    db,
+                    db_obj=prefs,
+                    obj_in=verification_after_test(
+                        "papra", connection_data.papra_url, prefs.papra_url
+                    ),
+                )
 
             log_endpoint_access(
                 logger,
@@ -184,6 +215,23 @@ async def test_papra_connection(
         )
         return {"status": "error", "message": message}
 
+    except PapraConnectionError as exc:
+        log_endpoint_error(
+            logger,
+            request,
+            "Papra connection blocked",
+            exc,
+            user_id=current_user_id,
+            event="papra_connection_test_blocked",
+            papra_url=connection_data.papra_url,
+        )
+        raise integration_error_response(
+            exc,
+            "Papra",
+            "Unable to connect to Papra",
+            fallback_code=IntegrationErrorCode.CONNECTION_FAILED,
+        ) from exc
+
     except ValueError as exc:
         log_endpoint_error(
             logger,
@@ -198,6 +246,9 @@ async def test_papra_connection(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid connection parameters provided.",
         ) from exc
+
+    except HTTPException:
+        raise
 
     except Exception as exc:
         logger.error(
@@ -489,9 +540,16 @@ async def update_papra_settings(
 
             update_data["papra_api_token_encrypted"] = encrypted
 
-        # Reset connection verified only if URL changed (new server = must re-verify)
-        if "papra_url" in update_data and update_data["papra_url"] != (prefs.papra_url or ""):
-            update_data["papra_connection_verified"] = False
+        # A new URL must be re-verified unless a test already succeeded against it
+        if "papra_url" in update_data:
+            update_data.update(
+                verification_after_save(
+                    "papra",
+                    update_data["papra_url"],
+                    prefs.papra_url,
+                    prefs.papra_verified_url,
+                )
+            )
 
         updated_prefs = user_preferences.update(db, db_obj=prefs, obj_in=update_data)
 
@@ -685,9 +743,11 @@ async def search_papra_documents(
             user_id=current_user_id,
             event="papra_document_search_connection_error",
         )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unable to connect to Papra: {exc}",
+        raise integration_error_response(
+            exc,
+            "Papra",
+            "Unable to connect to Papra",
+            fallback_code=IntegrationErrorCode.CONNECTION_FAILED,
         ) from exc
 
     except PapraClientError as exc:
@@ -699,9 +759,10 @@ async def search_papra_documents(
             user_id=current_user_id,
             event="papra_document_search_client_error",
         )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Papra error: {exc}",
+        raise integration_error_response(
+            exc,
+            "Papra",
+            "Papra error",
         ) from exc
 
     except SQLAlchemyError as exc:
@@ -730,6 +791,7 @@ async def search_papra_documents(
                 "stack_trace": traceback.format_exc(),
             },
         )
+        raise_if_integration_failure(exc, "Papra")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An internal error occurred while searching Papra documents.",

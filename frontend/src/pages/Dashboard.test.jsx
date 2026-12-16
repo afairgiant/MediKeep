@@ -3,8 +3,13 @@ import { vi } from 'vitest';
 /**
  * @jest-environment jsdom
  */
-import React from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  act,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { MantineProvider } from '@mantine/core';
 import Dashboard from './Dashboard';
@@ -27,14 +32,14 @@ vi.mock('../hooks/useGlobalData', () => ({
   })),
 }));
 vi.mock('../components/medical', () => ({
-  PatientSelector: ({ onPatientChange, currentPatientId }) => (
+  PatientSelector: ({ onPatientChange: _onPatientChange, currentPatientId }) => (
     <div data-testid="patient-selector">
       <span data-testid="current-patient-id">{currentPatientId}</span>
     </div>
   ),
 }));
 vi.mock('../components/common', () => ({
-  GlobalSearch: ({ patientId, placeholder }) => (
+  GlobalSearch: ({ patientId: _patientId, placeholder }) => (
     <input data-testid="global-search" placeholder={placeholder} />
   ),
 }));
@@ -144,7 +149,7 @@ describe('Dashboard Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorageMock.clear();
-    
+
     // Default API mocks
     apiService.getRecentActivity.mockResolvedValue([]);
     apiService.getDashboardStats.mockResolvedValue({
@@ -153,7 +158,7 @@ describe('Dashboard Component', () => {
       total_lab_results: 8,
       total_procedures: 3,
     });
-    
+
     // Mock JWT token for admin check
     localStorageMock.getItem.mockImplementation(key => {
       if (key === 'token') {
@@ -166,6 +171,49 @@ describe('Dashboard Component', () => {
     });
   });
 
+  /**
+   * The 30s activity poll and the mount/patient-change loads share one
+   * fetchRecentActivity. A 401 must eject on the latter and be swallowed on the
+   * former, so only the timer may declare itself unattended. This used to be
+   * decided by matching the request URL, which exempted all three.
+   */
+  describe('Background poll declaration', () => {
+    it('does not declare the mount load as background', async () => {
+      renderDashboard();
+
+      await waitFor(() => {
+        expect(apiService.getRecentActivity).toHaveBeenCalled();
+      });
+
+      const [, , options] = apiService.getRecentActivity.mock.calls[0];
+      expect(options?.background).toBeFalsy();
+    });
+
+    it('declares the 30s interval as background', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        renderDashboard();
+
+        await waitFor(() => {
+          expect(apiService.getRecentActivity).toHaveBeenCalled();
+        });
+        apiService.getRecentActivity.mockClear();
+
+        await act(async () => {
+          vi.advanceTimersByTime(30000);
+        });
+
+        expect(apiService.getRecentActivity).toHaveBeenCalledWith(
+          expect.anything(),
+          null,
+          expect.objectContaining({ background: true })
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   describe('Rendering and Layout', () => {
     it('renders dashboard with correct structure', async () => {
       await act(async () => {
@@ -174,10 +222,16 @@ describe('Dashboard Component', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('page-header')).toBeInTheDocument();
-        expect(screen.getByTestId('header-title')).toHaveTextContent('MediKeep');
+        expect(screen.getByTestId('header-title')).toHaveTextContent(
+          'MediKeep'
+        );
         expect(screen.getByTestId('header-icon')).toBeInTheDocument();
-        expect(screen.getByTestId('header-variant')).toHaveTextContent('dashboard');
-        expect(screen.getByTestId('show-back-button')).toHaveTextContent('false');
+        expect(screen.getByTestId('header-variant')).toHaveTextContent(
+          'dashboard'
+        );
+        expect(screen.getByTestId('show-back-button')).toHaveTextContent(
+          'false'
+        );
       });
     });
 
@@ -188,7 +242,9 @@ describe('Dashboard Component', () => {
 
       await waitFor(() => {
         expect(screen.getByText(/medikeep dashboard/i)).toBeInTheDocument();
-        expect(screen.getByText(/manage your health information securely/i)).toBeInTheDocument();
+        expect(
+          screen.getByText(/manage your health information securely/i)
+        ).toBeInTheDocument();
         expect(screen.getByText(/hello/i)).toBeInTheDocument();
       });
     });
@@ -216,8 +272,12 @@ describe('Dashboard Component', () => {
       });
 
       await waitFor(() => {
-        expect(screen.getByText('Core Medical Information')).toBeInTheDocument();
-        expect(screen.getByText('Treatments and Procedures')).toBeInTheDocument();
+        expect(
+          screen.getByText('Core Medical Information')
+        ).toBeInTheDocument();
+        expect(
+          screen.getByText('Treatments and Procedures')
+        ).toBeInTheDocument();
         expect(screen.getByText('Health Monitoring')).toBeInTheDocument();
         expect(screen.getByText('Prevention & History')).toBeInTheDocument();
         expect(screen.getByText('Additional Resources')).toBeInTheDocument();
@@ -243,33 +303,45 @@ describe('Dashboard Component', () => {
         loading: true,
       });
       // Keep activity loading to prevent initialLoadComplete from becoming true
-      apiService.getRecentActivity.mockImplementation(() => new Promise(() => {}));
+      apiService.getRecentActivity.mockImplementation(
+        () => new Promise(() => {})
+      );
 
       await act(async () => {
         renderDashboard();
       });
 
-      expect(screen.getByText('Loading your medical dashboard...')).toBeInTheDocument();
+      expect(
+        screen.getByText('Loading your medical dashboard...')
+      ).toBeInTheDocument();
     });
 
     it('shows loading screen when activity is loading', async () => {
-      apiService.getRecentActivity.mockImplementation(() => new Promise(() => {}));
+      apiService.getRecentActivity.mockImplementation(
+        () => new Promise(() => {})
+      );
 
       await act(async () => {
         renderDashboard();
       });
 
-      expect(screen.getByText('Loading your medical dashboard...')).toBeInTheDocument();
+      expect(
+        screen.getByText('Loading your medical dashboard...')
+      ).toBeInTheDocument();
     });
 
     it('shows loading screen when stats are loading', async () => {
-      apiService.getDashboardStats.mockImplementation(() => new Promise(() => {}));
+      apiService.getDashboardStats.mockImplementation(
+        () => new Promise(() => {})
+      );
 
       await act(async () => {
         renderDashboard();
       });
 
-      expect(screen.getByText('Loading your medical dashboard...')).toBeInTheDocument();
+      expect(
+        screen.getByText('Loading your medical dashboard...')
+      ).toBeInTheDocument();
     });
   });
 
@@ -330,7 +402,7 @@ describe('Dashboard Component', () => {
           })
         );
       });
-      
+
       // Should display fallback stats - there are multiple 0s so check for presence
       await waitFor(() => {
         expect(screen.getAllByText('0')).toHaveLength(4); // Four stat cards with 0
@@ -355,7 +427,9 @@ describe('Dashboard Component', () => {
       });
 
       await waitFor(() => {
-        expect(screen.getByText('Added new medication: Aspirin')).toBeInTheDocument();
+        expect(
+          screen.getByText('Added new medication: Aspirin')
+        ).toBeInTheDocument();
         expect(screen.getByText('Updated lab results')).toBeInTheDocument();
       });
     });
@@ -415,25 +489,23 @@ describe('Dashboard Component', () => {
 
   describe('Admin Features', () => {
     it('shows admin dashboard for admin users', async () => {
-      // Mock admin JWT token - also mock the secureStorage prefixed key ('medapp_token')
-      // since checkAdminStatus uses secureStorage.getItem which reads from prefixed keys
-      localStorageMock.getItem.mockImplementation(key => {
-        if (key === 'token' || key === 'medapp_token') {
-          const payload = { role: 'admin' };
-          const encodedPayload = btoa(JSON.stringify(payload));
-          return `header.${encodedPayload}.signature`;
-        }
-        return null;
+      // Admin status is derived from AuthContext user.role (populated from
+      // /users/me), NOT from a client-side JWT decode — the cookie-auth flow
+      // puts the token in an HttpOnly cookie that JS cannot read.
+      const adminAuthContext = createMockAuthContext({
+        user: { id: 1, username: 'admin', role: 'admin' },
       });
 
       await act(async () => {
-        renderDashboard();
+        renderDashboard(adminAuthContext);
       });
 
-      // The admin status check happens asynchronously, so we need to wait for it
-      await waitFor(() => {
-        expect(screen.getByText('Admin Dashboard')).toBeInTheDocument();
-      }, { timeout: 3000 });
+      await waitFor(
+        () => {
+          expect(screen.getByText('Admin Dashboard')).toBeInTheDocument();
+        },
+        { timeout: 3000 }
+      );
     });
 
     it('does not show admin dashboard for regular users', async () => {
@@ -446,24 +518,18 @@ describe('Dashboard Component', () => {
       });
     });
 
-    it('handles JWT decoding errors gracefully', async () => {
-      localStorageMock.getItem.mockImplementation(key => {
-        if (key === 'token') {
-          return 'invalid.jwt.token';
-        }
-        return null;
-      });
-
-      global.atob = vi.fn(() => {
-        throw new Error('Invalid base64');
+    it('does not show admin dashboard when authUser is null', async () => {
+      // Regression for the initial auth-loading state — if AuthContext has
+      // not resolved yet, the admin button must not render (fail closed).
+      const unauthContext = createMockAuthContext({
+        user: null,
+        isAuthenticated: false,
       });
 
       await act(async () => {
-        renderDashboard();
+        renderDashboard(unauthContext);
       });
 
-      // With secureStorage, JWT decode errors are handled silently inside the storage layer.
-      // The dashboard should render without admin features and without crashing.
       await waitFor(() => {
         expect(screen.queryByText('Admin Dashboard')).not.toBeInTheDocument();
         expect(screen.getByTestId('page-header')).toBeInTheDocument();
@@ -483,9 +549,14 @@ describe('Dashboard Component', () => {
         renderDashboard(mockAuthContext);
       });
 
-      await waitFor(() => {
-        expect(screen.getByTestId('profile-completion-modal')).toBeInTheDocument();
-      }, { timeout: 2000 });
+      await waitFor(
+        () => {
+          expect(
+            screen.getByTestId('profile-completion-modal')
+          ).toBeInTheDocument();
+        },
+        { timeout: 2000 }
+      );
     });
 
     it('does not show profile modal for returning users', async () => {
@@ -499,7 +570,9 @@ describe('Dashboard Component', () => {
       });
 
       await waitFor(() => {
-        expect(screen.queryByTestId('profile-completion-modal')).not.toBeInTheDocument();
+        expect(
+          screen.queryByTestId('profile-completion-modal')
+        ).not.toBeInTheDocument();
       });
     });
 
@@ -514,22 +587,31 @@ describe('Dashboard Component', () => {
         renderDashboard(mockAuthContext);
       });
 
-      await waitFor(() => {
-        expect(screen.getByTestId('profile-completion-modal')).toBeInTheDocument();
-      }, { timeout: 2000 });
+      await waitFor(
+        () => {
+          expect(
+            screen.getByTestId('profile-completion-modal')
+          ).toBeInTheDocument();
+        },
+        { timeout: 2000 }
+      );
 
       const closeButton = screen.getByText('Close');
       fireEvent.click(closeButton);
 
       await waitFor(() => {
-        expect(screen.queryByTestId('profile-completion-modal')).not.toBeInTheDocument();
+        expect(
+          screen.queryByTestId('profile-completion-modal')
+        ).not.toBeInTheDocument();
       });
     });
   });
 
   describe('Welcome Box', () => {
     it('can be dismissed and persists dismissal in localStorage', async () => {
-      const mockAuthContext = createMockAuthContext({ user: { id: 123, username: 'testuser' } });
+      const mockAuthContext = createMockAuthContext({
+        user: { id: 123, username: 'testuser' },
+      });
 
       await act(async () => {
         renderDashboard(mockAuthContext);
@@ -543,13 +625,20 @@ describe('Dashboard Component', () => {
       fireEvent.click(closeButton);
 
       await waitFor(() => {
-        expect(screen.queryByText(/medikeep dashboard/i)).not.toBeInTheDocument();
-        expect(localStorageMock.setItem).toHaveBeenCalledWith('welcomeBox_dismissed_123', 'true');
+        expect(
+          screen.queryByText(/medikeep dashboard/i)
+        ).not.toBeInTheDocument();
+        expect(localStorageMock.setItem).toHaveBeenCalledWith(
+          'welcomeBox_dismissed_123',
+          'true'
+        );
       });
     });
 
     it('respects previously dismissed state from localStorage', async () => {
-      const mockAuthContext = createMockAuthContext({ user: { id: 123, username: 'testuser' } });
+      const mockAuthContext = createMockAuthContext({
+        user: { id: 123, username: 'testuser' },
+      });
       localStorageMock.getItem.mockImplementation(key => {
         if (key === 'welcomeBox_dismissed_123') return 'true';
         return null;
@@ -560,7 +649,9 @@ describe('Dashboard Component', () => {
       });
 
       await waitFor(() => {
-        expect(screen.queryByText(/medikeep dashboard/i)).not.toBeInTheDocument();
+        expect(
+          screen.queryByText(/medikeep dashboard/i)
+        ).not.toBeInTheDocument();
       });
     });
   });
@@ -617,11 +708,14 @@ describe('Dashboard Component', () => {
         renderDashboard();
       });
 
-      await waitFor(() => {
-        expect(screen.getByText('Patient Information')).toBeInTheDocument();
-        expect(screen.getByText('Medications')).toBeInTheDocument();
-        expect(screen.getAllByText('Lab Results')).toHaveLength(2); // One in stats, one in modules
-      }, { timeout: 2000 });
+      await waitFor(
+        () => {
+          expect(screen.getByText('Patient Information')).toBeInTheDocument();
+          expect(screen.getByText('Medications')).toBeInTheDocument();
+          expect(screen.getAllByText('Lab Results')).toHaveLength(2); // One in stats, one in modules
+        },
+        { timeout: 2000 }
+      );
     });
 
     it('renders all treatment modules', async () => {
@@ -629,10 +723,13 @@ describe('Dashboard Component', () => {
         renderDashboard();
       });
 
-      await waitFor(() => {
-        expect(screen.getByText('Treatments')).toBeInTheDocument();
-        expect(screen.getAllByText('Procedures')).toHaveLength(2); // One in stats, one in modules
-      }, { timeout: 2000 });
+      await waitFor(
+        () => {
+          expect(screen.getByText('Treatments')).toBeInTheDocument();
+          expect(screen.getAllByText('Procedures')).toHaveLength(2); // One in stats, one in modules
+        },
+        { timeout: 2000 }
+      );
     });
 
     it('renders all monitoring modules', async () => {

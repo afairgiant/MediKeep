@@ -1,18 +1,19 @@
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api import deps
-from app.core.http.error_handling import (
-    handle_database_errors
-)
 from app.api.v1.endpoints.utils import (
     handle_create_with_logging,
     handle_delete_with_logging,
     handle_not_found,
     handle_update_with_logging,
 )
+from app.core.http.error_handling import handle_database_errors
+from app.core.logging.config import get_logger
+from app.core.logging.constants import LogFields
 from app.crud.practitioner import practitioner
 from app.models.activity_log import EntityType
 from app.schemas.practitioner import (
@@ -22,6 +23,9 @@ from app.schemas.practitioner import (
 )
 
 router = APIRouter()
+logger = get_logger(__name__, "app")
+
+IN_USE_DETAIL = "Cannot delete a practitioner who is linked to records"
 
 
 @router.post("/", response_model=Practitioner)
@@ -50,27 +54,26 @@ def read_practitioners(
     request: Request,
     db: Session = Depends(deps.get_db),
     skip: int = 0,
-    limit: int = Query(default=100, le=100),
-    specialty: Optional[str] = Query(None),
+    limit: int = Query(default=10000, le=10000),
+    specialty_id: Optional[int] = Query(None),
     practice_id: Optional[int] = Query(None),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
-    """Retrieve practitioners with optional filtering by specialty or practice."""
+    """Retrieve practitioners with optional filtering by specialty_id or practice."""
     with handle_database_errors(request=request):
+        filters: dict = {}
         if practice_id:
-            practitioners_list = practitioner.query(
-                db, filters={"practice_id": practice_id},
-                skip=skip, limit=limit, load_relations=["practice_rel"],
-            )
-        elif specialty:
-            practitioners_list = practitioner.query(
-                db, filters={"specialty": specialty},
-                skip=skip, limit=limit, load_relations=["practice_rel"],
-            )
-        else:
-            practitioners_list = practitioner.query(
-                db, skip=skip, limit=limit, load_relations=["practice_rel"],
-            )
+            filters["practice_id"] = practice_id
+        if specialty_id:
+            filters["specialty_id"] = specialty_id
+
+        practitioners_list = practitioner.query(
+            db,
+            filters=filters or None,
+            skip=skip,
+            limit=limit,
+            load_relations=["practice_rel", "specialty_rel"],
+        )
 
         # Populate practice_name from eagerly-loaded relationship
         for p in practitioners_list:
@@ -91,7 +94,21 @@ def read_practitioner(
     """Get practitioner by ID with related information."""
     with handle_database_errors(request=request):
         practitioner_obj = practitioner.get_with_relations(
-            db=db, record_id=practitioner_id, relations=["patients", "conditions", "treatments", "medications", "procedures", "encounters", "lab_results", "immunizations", "vitals", "practice_rel"]
+            db=db,
+            record_id=practitioner_id,
+            relations=[
+                "patients",
+                "conditions",
+                "treatments",
+                "medications",
+                "procedures",
+                "encounters",
+                "lab_results",
+                "immunizations",
+                "vitals",
+                "practice_rel",
+                "specialty_rel",
+            ],
         )
         handle_not_found(practitioner_obj, "Practitioner", request)
 
@@ -132,16 +149,35 @@ def delete_practitioner(
     db: Session = Depends(deps.get_db),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
-    """Delete a practitioner."""
-    return handle_delete_with_logging(
-        db=db,
-        crud_obj=practitioner,
-        entity_id=practitioner_id,
-        entity_type=EntityType.PRACTITIONER,
-        user_id=current_user_id,
-        entity_name="Practitioner",
-        request=request,
-    )
+    """Delete a practitioner. Refused with 409 while any record still uses them."""
+    with handle_database_errors(request=request):
+        in_use = practitioner.is_referenced(db, practitioner_id)
+    if in_use:
+        raise HTTPException(status_code=409, detail=IN_USE_DETAIL)
+
+    try:
+        return handle_delete_with_logging(
+            db=db,
+            crud_obj=practitioner,
+            entity_id=practitioner_id,
+            entity_type=EntityType.PRACTITIONER,
+            user_id=current_user_id,
+            entity_name="Practitioner",
+            request=request,
+        )
+    except IntegrityError as exc:
+        # A record was linked after the check; the database refused the delete
+        logger.warning(
+            "Practitioner delete refused by the database",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "practitioner_delete_blocked",
+                LogFields.USER_ID: current_user_id,
+                LogFields.RECORD_ID: practitioner_id,
+                LogFields.ERROR: str(exc),
+            },
+        )
+        raise HTTPException(status_code=409, detail=IN_USE_DETAIL)
 
 
 @router.get("/search/by-name", response_model=List[Practitioner])
@@ -156,13 +192,3 @@ def search_practitioners_by_name(
     with handle_database_errors(request=request):
         practitioners = practitioner.search_by_name(db, name=name)
         return practitioners
-
-
-@router.get("/specialties")
-def get_all_specialties(
-    db: Session = Depends(deps.get_db),
-    current_user_id: int = Depends(deps.get_current_user_id),
-) -> Any:
-    """Get all unique medical specialties from the database."""
-    specialties = practitioner.get_all_specialties(db)
-    return {"specialties": specialties}

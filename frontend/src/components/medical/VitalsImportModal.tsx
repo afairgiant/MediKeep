@@ -107,7 +107,7 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
           const deviceList = response?.devices ?? response ?? [];
           setDevices(deviceList);
         })
-        .catch((err: any) => {
+        .catch((_err: any) => {
           logger.error('vitals_import_load_devices_failed', {
             description: 'Failed to load import devices',
             component: 'VitalsImportModal',
@@ -132,11 +132,11 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
 
   const handlePreview = useCallback(async () => {
     if (!selectedDevice) {
-      setError(t('vitals.import.noDevice', 'Please select a device'));
+      setError(t('vitals:import.noDevice', 'Please select a device'));
       return;
     }
     if (!file) {
-      setError(t('vitals.import.noFile', 'Please select a CSV file'));
+      setError(t('vitals:import.noFile', 'Please select a CSV file'));
       return;
     }
     if (!patientId) return;
@@ -145,7 +145,11 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
     setError(null);
 
     try {
-      const result = await vitalsService.previewImport(patientId, selectedDevice, file);
+      const result = await vitalsService.previewImport(
+        patientId,
+        selectedDevice,
+        file
+      );
       setPreviewData(result);
       setStep('preview');
     } catch (err: any) {
@@ -153,7 +157,7 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
         err?.response?.data?.message ||
         err?.response?.data?.detail ||
         err?.message ||
-        t('vitals.import.parsingFailed', 'Failed to parse CSV file');
+        t('vitals:import.parsingFailed', 'Failed to parse CSV file');
       setError(message);
     } finally {
       setLoading(false);
@@ -191,13 +195,16 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
     onClose();
   }, [onImportComplete, onClose]);
 
-  const deviceOptions = devices.map((d) => ({ value: d.key, label: d.name }));
+  const deviceOptions = devices.map(d => ({ value: d.key, label: d.name }));
 
   const renderSelectStep = () => (
     <Stack gap="md">
       <Select
-        label={t('vitals.import.selectDevice', 'Select Device')}
-        placeholder={t('vitals.import.selectDevicePlaceholder', 'Choose your device...')}
+        label={t('vitals:import.selectDevice', 'Select Device')}
+        placeholder={t(
+          'vitals:import.selectDevicePlaceholder',
+          'Choose your device...'
+        )}
         data={deviceOptions}
         value={selectedDevice}
         onChange={setSelectedDevice}
@@ -205,8 +212,8 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
       />
 
       <FileInput
-        label={t('vitals.import.uploadFile', 'Upload CSV File')}
-        placeholder={t('vitals.import.uploadFile', 'Upload CSV File')}
+        label={t('vitals:import.uploadFile', 'Upload CSV File')}
+        placeholder={t('vitals:import.uploadFile', 'Upload CSV File')}
         accept=".csv"
         value={file}
         onChange={setFile}
@@ -214,7 +221,11 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
       />
 
       {error && (
-        <Alert variant="light" color="red" icon={<IconAlertTriangle size={16} />}>
+        <Alert
+          variant="light"
+          color="red"
+          icon={<IconAlertTriangle size={16} />}
+        >
           {error}
         </Alert>
       )}
@@ -228,7 +239,7 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
           loading={loading}
           leftSection={<IconFileImport size={16} />}
         >
-          {t('vitals.import.preview', 'Preview')}
+          {t('vitals:import.preview', 'Preview')}
         </Button>
       </Group>
     </Stack>
@@ -247,7 +258,7 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
                 {previewData.total_readings}
               </Text>
               <Text size="xs" c="dimmed">
-                {t('vitals.import.totalReadings', 'Total Readings')}
+                {t('vitals:import.totalReadings', 'Total Readings')}
               </Text>
             </Stack>
             <Stack gap={2} align="center">
@@ -255,7 +266,7 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
                 {previewData.new_count}
               </Text>
               <Text size="xs" c="dimmed">
-                {t('vitals.import.newReadings', 'New Readings')}
+                {t('vitals:import.newReadings', 'New Readings')}
               </Text>
             </Stack>
             <Stack gap={2} align="center">
@@ -263,7 +274,7 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
                 {previewData.duplicate_count}
               </Text>
               <Text size="xs" c="dimmed">
-                {t('vitals.import.duplicatesFound', 'Duplicates Found')}
+                {t('vitals:import.duplicatesFound', 'Duplicates Found')}
               </Text>
             </Stack>
           </Group>
@@ -272,7 +283,7 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
         {/* Date range */}
         {previewData.date_range_start && previewData.date_range_end && (
           <Text size="sm" c="dimmed">
-            {t('vitals.import.dateRange', 'Date Range')}:{' '}
+            {t('vitals:import.dateRange', 'Date Range')}:{' '}
             {formatDate(previewData.date_range_start)} -{' '}
             {formatDate(previewData.date_range_end)}
           </Text>
@@ -280,17 +291,28 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
 
         {/* Duplicate warning */}
         {previewData.duplicate_count > 0 && (
-          <Alert variant="light" color="orange" icon={<IconAlertTriangle size={16} />}>
+          <Alert
+            variant="light"
+            color="orange"
+            icon={<IconAlertTriangle size={16} />}
+          >
             <Stack gap="xs">
               <Text size="sm">
-                {t('shared:labels.countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem', '{{count}} readings already exist in this date range. Check the box above to skip them.', {
-                  count: previewData.duplicate_count,
-                })}
+                {t(
+                  'shared:labels.countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem',
+                  '{{count}} readings already exist in this date range. Check the box above to skip them.',
+                  {
+                    count: previewData.duplicate_count,
+                  }
+                )}
               </Text>
               <Checkbox
-                label={t('vitals.import.skipDuplicates', 'Skip duplicate readings')}
+                label={t(
+                  'vitals:import.skipDuplicates',
+                  'Skip duplicate readings'
+                )}
                 checked={skipDuplicates}
-                onChange={(e) => setSkipDuplicates(e.currentTarget.checked)}
+                onChange={e => setSkipDuplicates(e.currentTarget.checked)}
               />
             </Stack>
           </Alert>
@@ -298,9 +320,14 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
 
         {/* Warnings */}
         {previewData.warnings.length > 0 && (
-          <Alert variant="light" color="yellow" icon={<IconAlertTriangle size={16} />}>
+          <Alert
+            variant="light"
+            color="yellow"
+            icon={<IconAlertTriangle size={16} />}
+          >
             <Text size="sm" fw={500} mb="xs">
-              {t('shared:labels.warnings', 'Warnings')} ({previewData.warnings.length})
+              {t('shared:labels.warnings', 'Warnings')} (
+              {previewData.warnings.length})
             </Text>
             {previewData.warnings.slice(0, 5).map((w, i) => (
               <Text key={i} size="xs">
@@ -309,7 +336,9 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
             ))}
             {previewData.warnings.length > 5 && (
               <Text size="xs" c="dimmed" mt="xs">
-                ...and {previewData.warnings.length - 5} more
+                {t('shared:labels.andCountMore', {
+                  count: previewData.warnings.length - 5,
+                })}
               </Text>
             )}
           </Alert>
@@ -320,7 +349,10 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{t('shared:labels.date', 'Date')}</Table.Th>
-              <Table.Th>{t('vitals.modal.bloodGlucose', 'Glucose')} (mg/dL)</Table.Th>
+              <Table.Th>
+                {t('vitals:modal.bloodGlucose', 'Glucose')} (
+                {t('vitals:units.mgdl')})
+              </Table.Th>
               <Table.Th>{t('shared:fields.status', 'Status')}</Table.Th>
             </Table.Tr>
           </Table.Thead>
@@ -338,7 +370,7 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
                 <Table.Td>
                   {row.is_duplicate ? (
                     <Badge color="orange" size="sm" variant="light">
-                      {t('vitals.import.duplicate', 'Duplicate')}
+                      {t('vitals:import.duplicate', 'Duplicate')}
                     </Badge>
                   ) : (
                     <Badge color="green" size="sm" variant="light">
@@ -353,16 +385,24 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
 
         {previewData.total_readings > 10 && (
           <Text size="xs" c="dimmed" ta="center">
-            {t('pagination.showingRange', 'Showing {{start}} to {{end}} of {{total}} results', {
-              start: 1,
-              end: 10,
-              total: previewData.total_readings,
-            })}
+            {t(
+              'pagination.showingRange',
+              'Showing {{start}} to {{end}} of {{total}} results',
+              {
+                start: 1,
+                end: 10,
+                total: previewData.total_readings,
+              }
+            )}
           </Text>
         )}
 
         {error && (
-          <Alert variant="light" color="red" icon={<IconAlertTriangle size={16} />}>
+          <Alert
+            variant="light"
+            color="red"
+            icon={<IconAlertTriangle size={16} />}
+          >
             {error}
           </Alert>
         )}
@@ -378,10 +418,13 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
             }}
             leftSection={<IconArrowLeft size={16} />}
           >
-            {t('vitals.import.back', 'Back')}
+            {t('vitals:import.back', 'Back')}
           </Button>
-          <Button onClick={handleImport} leftSection={<IconFileImport size={16} />}>
-            {t('vitals.import.importButton', 'Import')}{' '}
+          <Button
+            onClick={handleImport}
+            leftSection={<IconFileImport size={16} />}
+          >
+            {t('vitals:import.importButton', 'Import')}{' '}
             {skipDuplicates && previewData.duplicate_count > 0
               ? `(${previewData.new_count})`
               : `(${previewData.total_readings})`}
@@ -395,7 +438,7 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
     <Center py="xl">
       <Stack align="center" gap="md">
         <Loader size="lg" />
-        <Text>{t('vitals.import.importing', 'Importing vitals...')}</Text>
+        <Text>{t('vitals:import.importing', 'Importing vitals...')}</Text>
       </Stack>
     </Center>
   );
@@ -405,13 +448,21 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
 
     const message =
       importResult.skipped_duplicates > 0
-        ? t('vitals.import.successWithSkipped', 'Imported {{imported}} readings ({{skipped}} duplicates skipped)', {
-            imported: importResult.imported_count,
-            skipped: importResult.skipped_duplicates,
-          })
-        : t('shared:labels.successfullyImportedCountReadings', 'Successfully imported {{count}} readings', {
-            count: importResult.imported_count,
-          });
+        ? t(
+            'vitals:import.successWithSkipped',
+            'Imported {{imported}} readings ({{skipped}} duplicates skipped)',
+            {
+              imported: importResult.imported_count,
+              skipped: importResult.skipped_duplicates,
+            }
+          )
+        : t(
+            'shared:labels.successfullyImportedCountReadings',
+            'Successfully imported {{count}} readings',
+            {
+              count: importResult.imported_count,
+            }
+          );
 
     return (
       <Stack gap="md" align="center" py="md">
@@ -421,7 +472,11 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
         </Text>
 
         {importResult.errors.length > 0 && (
-          <Alert variant="light" color="red" icon={<IconAlertTriangle size={16} />}>
+          <Alert
+            variant="light"
+            color="red"
+            icon={<IconAlertTriangle size={16} />}
+          >
             {importResult.errors.map((e, i) => (
               <Text key={i} size="sm">
                 {e}
@@ -430,7 +485,9 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
           </Alert>
         )}
 
-        <Button onClick={handleComplete}>{t('shared:labels.close', 'Close')}</Button>
+        <Button onClick={handleComplete}>
+          {t('shared:labels.close', 'Close')}
+        </Button>
       </Stack>
     );
   };
@@ -438,15 +495,15 @@ const VitalsImportModal: React.FC<VitalsImportModalProps> = ({
   const getTitle = () => {
     switch (step) {
       case 'select':
-        return t('vitals.import.title', 'Import Vitals');
+        return t('vitals:import.title', 'Import Vitals');
       case 'preview':
-        return t('vitals.import.previewTitle', 'Import Preview');
+        return t('vitals:import.previewTitle', 'Import Preview');
       case 'importing':
-        return t('vitals.import.importing', 'Importing vitals...');
+        return t('vitals:import.importing', 'Importing vitals...');
       case 'complete':
-        return t('vitals.import.title', 'Import Vitals');
+        return t('vitals:import.title', 'Import Vitals');
       default:
-        return t('vitals.import.title', 'Import Vitals');
+        return t('vitals:import.title', 'Import Vitals');
     }
   };
 

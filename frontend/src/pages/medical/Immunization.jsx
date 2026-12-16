@@ -1,25 +1,17 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import logger from '../../services/logger';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Container,
   Paper,
-  Text,
-  Title,
   Stack,
-  Badge,
-  Grid,
-  Card,
-  Divider,
-  Modal,
-  SimpleGrid,
+  Tabs,
+  Text,
 } from '@mantine/core';
-import {
-  IconPlus,
-  IconVaccine,
-} from '@tabler/icons-react';
+import { IconPlus, IconVaccine } from '@tabler/icons-react';
 import { useMedicalData } from '../../hooks/useMedicalData';
+import { patientNotAvailableMessage } from '../../utils/formCheckMessages';
 import { useDataManagement } from '../../hooks/useDataManagement';
 import { useEntityFileCounts } from '../../hooks/useEntityFileCounts';
 import { useViewModalNavigation } from '../../hooks/useViewModalNavigation';
@@ -49,12 +41,26 @@ import {
   ImmunizationViewModal,
   ImmunizationFormWrapper,
 } from '../../components/medical/immunizations';
+import { ImmunizationHistoryTab } from '../../components/medical/immunizations/history';
+import { usePatientPermissions } from '../../hooks/usePatientPermissions';
+import { getVaccineByName } from '../../constants/vaccineLibrary';
 
 const Immunization = () => {
   const { t } = useTranslation(['common', 'shared']);
+  const { isViewOnly, viewOnlyTooltip } = usePatientPermissions();
   const { formatDate } = useDateFormat();
   const [viewMode, setViewMode] = usePersistedViewMode('immunizations');
-  const { page, setPage, pageSize, handlePageSizeChange, paginateData, totalPages, resetPage, clampPage, PAGE_SIZE_OPTIONS } = usePagination();
+  const {
+    page,
+    setPage,
+    pageSize,
+    handlePageSizeChange,
+    paginateData,
+    totalPages,
+    resetPage,
+    clampPage,
+    PAGE_SIZE_OPTIONS,
+  } = usePagination();
   const navigate = useNavigate();
   const responsive = useResponsive();
 
@@ -63,6 +69,7 @@ const Immunization = () => {
     items: immunizations,
     currentPatient,
     loading,
+    listLoading,
     error,
     successMessage,
     createItem,
@@ -70,10 +77,11 @@ const Immunization = () => {
     deleteItem,
     refreshData,
     clearError,
-    setSuccessMessage,
-    setError,
+    formError,
+    setFormError,
   } = useMedicalData({
     entityName: 'immunization',
+    entityLabel: t('medical:entityNames.immunization'),
     apiMethodsConfig: {
       getAll: signal => apiService.getImmunizations(signal),
       getByPatient: (patientId, signal) =>
@@ -93,7 +101,8 @@ const Immunization = () => {
   const dataManagement = useDataManagement(immunizations, config);
 
   // File count management for cards
-  const { fileCounts, fileCountsLoading, cleanupFileCount, refreshFileCount } = useEntityFileCounts('immunization', immunizations);
+  const { fileCounts, fileCountsLoading, cleanupFileCount, refreshFileCount } =
+    useEntityFileCounts('immunization', immunizations);
 
   // View modal navigation with URL deep linking
   const {
@@ -109,6 +118,7 @@ const Immunization = () => {
   // Form and UI state
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingImmunization, setEditingImmunization] = useState(null);
+  const [activeTab, setActiveTab] = useState('records');
   const [formData, setFormData] = useState({
     vaccine_name: '',
     vaccine_trade_name: '',
@@ -133,7 +143,6 @@ const Immunization = () => {
   const needsRefreshAfterSubmissionRef = useRef(false);
 
   const {
-    submissionState,
     startSubmission,
     completeFormSubmission,
     startFileUpload,
@@ -145,6 +154,7 @@ const Immunization = () => {
     statusMessage,
   } = useFormSubmissionWithUploads({
     entityType: 'immunization',
+    onFormError: setFormError,
     onSuccess: () => {
       resetForm();
 
@@ -153,7 +163,7 @@ const Immunization = () => {
         refreshData();
       }
     },
-    onError: (error) => {
+    onError: error => {
       logger.error('immunizations_form_error', {
         message: 'Form submission error in immunizations',
         error,
@@ -186,6 +196,7 @@ const Immunization = () => {
       location: '',
       notes: '',
       practitioner_id: null,
+      standardized_vaccine_who_code: null,
       tags: [],
     });
     setEditingImmunization(null);
@@ -194,6 +205,7 @@ const Immunization = () => {
 
   const handleAddImmunization = () => {
     resetSubmission();
+    setFormError(null);
     setDocumentManagerMethods(null);
     resetForm();
     setShowAddForm(true);
@@ -201,6 +213,18 @@ const Immunization = () => {
 
   const handleEditImmunization = immunization => {
     resetSubmission();
+    setFormError(null);
+    // Auto-link on open: if the stored vaccine_name already matches a library
+    // entry, pre-populate who_code so a plain Save persists the FK without the
+    // user having to re-pick from the dropdown. The user can still re-pick to
+    // change vaccines. This is what makes the "Link to library" affordance on
+    // the History tab work in one click for records the resolver matched by
+    // name. Records whose vaccine_name doesn't match anything (typos, free
+    // text, the broken-display-string case) fall through to who_code=null and
+    // need a manual re-pick.
+    const libraryMatch = immunization.vaccine_name
+      ? getVaccineByName(immunization.vaccine_name)
+      : undefined;
     setFormData({
       vaccine_name: immunization.vaccine_name || '',
       vaccine_trade_name: immunization.vaccine_trade_name || '',
@@ -215,6 +239,7 @@ const Immunization = () => {
       location: immunization.location || '',
       notes: immunization.notes || '',
       practitioner_id: immunization.practitioner_id || null,
+      standardized_vaccine_who_code: libraryMatch?.who_code ?? null,
       tags: immunization.tags || [],
     });
     setEditingImmunization(immunization);
@@ -225,7 +250,7 @@ const Immunization = () => {
     e.preventDefault();
 
     if (!currentPatient?.id) {
-      setError('Patient information not available');
+      setFormError(patientNotAvailableMessage());
       return;
     }
 
@@ -234,6 +259,18 @@ const Immunization = () => {
     if (!canSubmit) {
       return;
     }
+
+    // Decide whether to send standardized_vaccine_who_code. The backend treats
+    // an explicit null as "clear the FK link". We only want that when the
+    // user actually changed the vaccine identity (typed a new name or picked
+    // a new library entry). On a pure-other-field edit, omit the key so the
+    // backend's exclude_unset preserves the existing FK link.
+    const hasPickedFromLibrary = formData.standardized_vaccine_who_code != null;
+    const nameChanged =
+      editingImmunization &&
+      formData.vaccine_name !== editingImmunization.vaccine_name;
+    const includeWhoCode =
+      !editingImmunization || hasPickedFromLibrary || nameChanged;
 
     const immunizationData = {
       vaccine_name: formData.vaccine_name,
@@ -254,12 +291,17 @@ const Immunization = () => {
       practitioner_id: formData.practitioner_id
         ? parseInt(formData.practitioner_id, 10)
         : null,
+      ...(includeWhoCode && {
+        standardized_vaccine_who_code:
+          formData.standardized_vaccine_who_code || null,
+      }),
       tags: formData.tags || [],
     };
 
     try {
       let success;
       let resultId;
+      let createdImmunization = null;
 
       if (editingImmunization) {
         success = await updateItem(editingImmunization.id, immunizationData);
@@ -269,6 +311,7 @@ const Immunization = () => {
         success = !!result;
         resultId = result?.id;
         if (success) {
+          createdImmunization = result;
           needsRefreshAfterSubmissionRef.current = true;
         }
       }
@@ -301,12 +344,14 @@ const Immunization = () => {
               component: 'Immunization',
             });
             completeFileUpload(false, 0, pendingCount);
+            // Saved now, so Save again updates it instead of adding a copy
+            if (createdImmunization) {
+              setEditingImmunization(createdImmunization);
+            }
           }
         } else {
           completeFileUpload(true, 0, 0);
         }
-      } else {
-        handleSubmissionFailure(new Error('Form submission failed'), 'form');
       }
     } catch (error) {
       logger.error('immunizations_submission_error', {
@@ -330,23 +375,43 @@ const Immunization = () => {
   const processedImmunizations = dataManagement.data;
   const paginatedImmunizations = paginateData(processedImmunizations);
 
-  useEffect(() => { resetPage(); }, [dataManagement.hasActiveFilters, resetPage]);
-  useEffect(() => { clampPage(processedImmunizations.length); }, [processedImmunizations.length, clampPage]);
+  useEffect(() => {
+    resetPage();
+  }, [dataManagement.hasActiveFilters, resetPage]);
+  useEffect(() => {
+    clampPage(processedImmunizations.length);
+  }, [processedImmunizations.length, clampPage]);
 
   // Get practitioners data
   const { practitioners: practitionersObject } = usePatientWithStaticData();
   const practitioners = practitionersObject?.practitioners || [];
 
   // Get standardized formatters for immunizations
-  const immunizationFormatters = getEntityFormatters('immunizations', practitioners, navigate, null, formatDate);
+  const immunizationFormatters = getEntityFormatters(
+    'immunizations',
+    practitioners,
+    navigate,
+    null,
+    formatDate
+  );
 
-  if (loading) {
-    return <MedicalPageLoading message={t('immunizations.loadingImmunizations', 'Loading immunizations...')} />;
+  if (listLoading) {
+    return (
+      <MedicalPageLoading
+        message={t(
+          'immunizations.loadingImmunizations',
+          'Loading immunizations...'
+        )}
+      />
+    );
   }
 
   return (
     <Container size="xl" py="sm">
-      <PageHeader title={t('shared:categories.immunizations', 'Immunizations')} icon="💉" />
+      <PageHeader
+        title={t('shared:categories.immunizations', 'Immunizations')}
+        icon="💉"
+      />
 
       <Stack gap="sm" mt="md">
         <MedicalPageAlerts
@@ -355,28 +420,27 @@ const Immunization = () => {
           onClearError={clearError}
         />
 
-        <MedicalPageActions
-          primaryAction={{
-            label: t('immunizations.addImmunization', 'Add New Immunization'),
-            onClick: handleAddImmunization,
-            leftSection: <IconPlus size={16} />,
-            size: 'sm',
-          }}
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
-          viewToggleSize="sm"
-          mb={0}
-        />
-
-        {/* Mantine Filter Controls */}
-        <MedicalPageFilters dataManagement={dataManagement} config={config} />
-
+        {/* Modals stay outside Tabs so switching tabs doesn't unmount them */}
         {/* Form Modal */}
         <ImmunizationFormWrapper
+          formError={formError}
           isOpen={showAddForm}
-          onClose={() => !isBlocking && resetForm()}
+          onClose={() => {
+            if (isBlocking) return;
+            // Files added in the Edit form are attached straight away, so refresh
+            // the card's count even when the form closes without saving
+            if (editingImmunization) refreshFileCount(editingImmunization.id);
+            resetForm();
+            // A new record whose upload failed is saved but not listed yet
+            if (needsRefreshAfterSubmissionRef.current) {
+              needsRefreshAfterSubmissionRef.current = false;
+              refreshData();
+            }
+          }}
           title={
-            editingImmunization ? t('immunizations.editImmunization', 'Edit Immunization') : t('immunizations.addNewImmunization', 'Add New Immunization')
+            editingImmunization
+              ? t('immunizations.editImmunization', 'Edit Immunization')
+              : t('immunizations.addNewImmunization', 'Add New Immunization')
           }
           formData={formData}
           onInputChange={handleInputChange}
@@ -386,7 +450,7 @@ const Immunization = () => {
           isLoading={isBlocking}
           statusMessage={statusMessage}
           onDocumentManagerRef={setDocumentManagerMethods}
-          onFileUploadComplete={(success, completedCount, failedCount) => {
+          onFileUploadComplete={(success, _completedCount, _failedCount) => {
             if (success && editingImmunization?.id) {
               refreshFileCount(editingImmunization.id);
             }
@@ -401,81 +465,213 @@ const Immunization = () => {
           onEdit={handleEditImmunization}
           practitioners={practitioners}
           navigate={navigate}
+          disableEdit={isViewOnly}
+          disableEditTooltip={viewOnlyTooltip}
         />
 
-        {/* Content */}
-          {processedImmunizations.length === 0 ? (
-            <EmptyState
-              icon={IconVaccine}
-              title={t('immunizations.noImmunizationsFound', 'No immunizations found')}
-              hasActiveFilters={dataManagement.hasActiveFilters}
-              filteredMessage={t('shared:emptyStates.adjustSearch', 'Try adjusting your search or filter criteria.')}
-              noDataMessage={t('immunizations.clickToGetStarted', 'Click "Add New Immunization" to get started.')}
-            />
-          ) : viewMode === 'cards' ? (
-            <AnimatedCardGrid
-              items={paginatedImmunizations}
-              renderCard={(immunization) => (
-                <ImmunizationCard
-                  immunization={immunization}
-                  onView={handleViewImmunization}
-                  onEdit={handleEditImmunization}
-                  onDelete={handleDeleteImmunization}
-                  practitioners={practitioners}
-                  navigate={navigate}
-                  fileCount={fileCounts[immunization.id] || 0}
-                  fileCountLoading={fileCountsLoading[immunization.id] || false}
+        <Tabs value={activeTab} onChange={setActiveTab} keepMounted={false}>
+          <Tabs.List>
+            <Tabs.Tab value="records">
+              {t('immunizations.tabs.records', 'Records')}
+            </Tabs.Tab>
+            <Tabs.Tab value="history">
+              {t('immunizations.tabs.history', 'History')}
+            </Tabs.Tab>
+          </Tabs.List>
+
+          <Tabs.Panel value="records" pt="md">
+            <Stack gap="sm">
+              <MedicalPageActions
+                primaryAction={{
+                  label: t(
+                    'immunizations.addImmunization',
+                    'Add New Immunization'
+                  ),
+                  onClick: handleAddImmunization,
+                  leftSection: <IconPlus size={16} />,
+                  size: 'sm',
+                  disabled: isViewOnly,
+                  tooltip: viewOnlyTooltip,
+                }}
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
+                viewToggleSize="sm"
+                mb={0}
+              />
+
+              {/* Mantine Filter Controls */}
+              <MedicalPageFilters
+                dataManagement={dataManagement}
+                config={config}
+              />
+
+              {/* Content */}
+              {processedImmunizations.length === 0 ? (
+                <EmptyState
+                  icon={IconVaccine}
+                  title={t(
+                    'immunizations.noImmunizationsFound',
+                    'No immunizations found'
+                  )}
+                  hasActiveFilters={dataManagement.hasActiveFilters}
+                  filteredMessage={t(
+                    'shared:emptyStates.adjustSearch',
+                    'Try adjusting your search or filter criteria.'
+                  )}
+                  noDataMessage={t(
+                    'immunizations.clickToGetStarted',
+                    'Click "Add New Immunization" to get started.'
+                  )}
+                />
+              ) : viewMode === 'cards' ? (
+                <AnimatedCardGrid
+                  items={paginatedImmunizations}
+                  renderCard={immunization => (
+                    <ImmunizationCard
+                      immunization={immunization}
+                      onView={handleViewImmunization}
+                      onEdit={handleEditImmunization}
+                      onDelete={handleDeleteImmunization}
+                      practitioners={practitioners}
+                      navigate={navigate}
+                      fileCount={fileCounts[immunization.id] || 0}
+                      fileCountLoading={
+                        fileCountsLoading[immunization.id] || false
+                      }
+                      disableActions={isViewOnly}
+                      disableActionsTooltip={viewOnlyTooltip}
+                    />
+                  )}
+                />
+              ) : (
+                <Paper shadow="sm" radius="md" withBorder>
+                  <ResponsiveTable
+                    persistKey="immunizations"
+                    data={paginatedImmunizations}
+                    pagination={false}
+                    disableEdit={isViewOnly}
+                    disableDelete={isViewOnly}
+                    disableActionsTooltip={viewOnlyTooltip}
+                    columns={[
+                      {
+                        header: t('shared:fields.vaccineName', 'Vaccine Name'),
+                        accessor: 'vaccine_name',
+                        priority: 'high',
+                        width: 200,
+                      },
+                      {
+                        header: t(
+                          'shared:fields.dateAdministered',
+                          'Date Administered'
+                        ),
+                        accessor: 'date_administered',
+                        priority: 'high',
+                        width: 150,
+                      },
+                      {
+                        header: t('shared:fields.doseNumber', 'Dose Number'),
+                        accessor: 'dose_number',
+                        priority: 'medium',
+                        width: 100,
+                      },
+                      {
+                        header: t('shared:fields.manufacturer', 'Manufacturer'),
+                        accessor: 'manufacturer',
+                        priority: 'medium',
+                        width: 150,
+                      },
+                      {
+                        header: t('immunizations.table.site', 'Site'),
+                        accessor: 'site',
+                        priority: 'low',
+                        width: 100,
+                      },
+                      {
+                        header: t('shared:labels.route', 'Route'),
+                        accessor: 'route',
+                        priority: 'low',
+                        width: 100,
+                      },
+                      {
+                        header: t('shared:fields.lotNumber', 'Lot Number'),
+                        accessor: 'lot_number',
+                        priority: 'low',
+                        width: 120,
+                      },
+                      {
+                        header: t(
+                          'shared:fields.expirationDate',
+                          'Expiration Date'
+                        ),
+                        accessor: 'expiration_date',
+                        priority: 'medium',
+                        width: 130,
+                      },
+                      {
+                        header: t('shared:tabs.notes', 'Notes'),
+                        accessor: 'notes',
+                        priority: 'low',
+                        width: 200,
+                      },
+                    ]}
+                    patientData={currentPatient}
+                    tableName={t(
+                      'shared:categories.immunizations',
+                      'Immunizations'
+                    )}
+                    onView={handleViewImmunization}
+                    onEdit={handleEditImmunization}
+                    onDelete={handleDeleteImmunization}
+                    formatters={{
+                      vaccine_name: (value, item) =>
+                        immunizationFormatters.immunization_name(value, item),
+                      date_administered:
+                        immunizationFormatters.administration_date,
+                      expiration_date: immunizationFormatters.date,
+                      site: immunizationFormatters.simple,
+                      dose_number: immunizationFormatters.simple,
+                      manufacturer: immunizationFormatters.simple,
+                      route: immunizationFormatters.simple,
+                      lot_number: immunizationFormatters.lot_number,
+                      notes: immunizationFormatters.notes,
+                    }}
+                    dataType="medical"
+                    responsive={responsive}
+                  />
+                </Paper>
+              )}
+              {processedImmunizations.length > 0 && (
+                <PaginationControls
+                  page={page}
+                  totalPages={totalPages(processedImmunizations.length)}
+                  pageSize={pageSize}
+                  totalRecords={processedImmunizations.length}
+                  onPageChange={setPage}
+                  onPageSizeChange={handlePageSizeChange}
+                  pageSizeOptions={PAGE_SIZE_OPTIONS}
                 />
               )}
-            />
-          ) : (
-            <Paper shadow="sm" radius="md" withBorder>
-              <ResponsiveTable
-                persistKey="immunizations"
-                data={paginatedImmunizations}
-                pagination={false}
-                columns={[
-                  { header: t('shared:fields.vaccineName', 'Vaccine Name'), accessor: 'vaccine_name', priority: 'high', width: 200 },
-                  {
-                    header: t('shared:fields.dateAdministered', 'Date Administered'),
-                    accessor: 'date_administered',
-                    priority: 'high',
-                    width: 150
-                  },
-                  { header: t('shared:fields.doseNumber', 'Dose Number'), accessor: 'dose_number', priority: 'medium', width: 100 },
-                  { header: t('shared:fields.manufacturer', 'Manufacturer'), accessor: 'manufacturer', priority: 'medium', width: 150 },
-                  { header: t('immunizations.table.site', 'Site'), accessor: 'site', priority: 'low', width: 100 },
-                  { header: t('shared:labels.route', 'Route'), accessor: 'route', priority: 'low', width: 100 },
-                  { header: t('shared:fields.lotNumber', 'Lot Number'), accessor: 'lot_number', priority: 'low', width: 120 },
-                  { header: t('shared:fields.expirationDate', 'Expiration Date'), accessor: 'expiration_date', priority: 'medium', width: 130 },
-                  { header: t('shared:tabs.notes', 'Notes'), accessor: 'notes', priority: 'low', width: 200 },
-                ]}
-                patientData={currentPatient}
-                tableName={t('shared:categories.immunizations', 'Immunizations')}
-                onView={handleViewImmunization}
-                onEdit={handleEditImmunization}
-                onDelete={handleDeleteImmunization}
-                formatters={{
-                  vaccine_name: (value, item) =>
-                    immunizationFormatters.immunization_name(value, item),
-                  date_administered: immunizationFormatters.administration_date,
-                  expiration_date: immunizationFormatters.date,
-                  site: immunizationFormatters.simple,
-                  dose_number: immunizationFormatters.simple,
-                  manufacturer: immunizationFormatters.simple,
-                  route: immunizationFormatters.simple,
-                  lot_number: immunizationFormatters.lot_number,
-                  notes: immunizationFormatters.notes,
-                }}
-                dataType="medical"
-                responsive={responsive}
+            </Stack>
+          </Tabs.Panel>
+
+          <Tabs.Panel value="history" pt="md">
+            {currentPatient?.id ? (
+              <ImmunizationHistoryTab
+                patientId={currentPatient.id}
+                onItemClick={handleViewImmunization}
+                onLinkClick={handleEditImmunization}
               />
-            </Paper>
-          )}
-          {processedImmunizations.length > 0 && (
-            <PaginationControls page={page} totalPages={totalPages(processedImmunizations.length)} pageSize={pageSize} totalRecords={processedImmunizations.length} onPageChange={setPage} onPageSizeChange={handlePageSizeChange} pageSizeOptions={PAGE_SIZE_OPTIONS} />
-          )}
-        </Stack>
+            ) : (
+              <Text c="dimmed">
+                {t(
+                  'immunizations.history.noPatient',
+                  'Select a patient to view history.'
+                )}
+              </Text>
+            )}
+          </Tabs.Panel>
+        </Tabs>
+      </Stack>
     </Container>
   );
 };
@@ -483,5 +679,5 @@ const Immunization = () => {
 // Wrap with responsive HOC for enhanced responsive capabilities
 export default withResponsive(Immunization, {
   injectResponsive: true,
-  displayName: 'ResponsiveImmunization'
+  displayName: 'ResponsiveImmunization',
 });

@@ -94,6 +94,13 @@ hiddenimports = [
     # Pydantic
     'pydantic.deprecated.decorator',
 
+    # MCP server (official SDK). Imported statically today; listed so a move to
+    # lazy imports cannot silently drop it from the bundle.
+    'app.mcp.server',
+    'mcp.server.lowlevel',
+    'mcp.server.streamable_http_manager',
+    'mcp_types',
+
     # PDF processing
     'pdfplumber',
     'pdf2image',

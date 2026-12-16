@@ -6,13 +6,18 @@ from typing import Dict, List
 
 from fastapi.responses import StreamingResponse
 
+from app.utils.csv_safety import neutralize_formula
 
-def stream_csv(headers: List[str], rows: List[Dict[str, str]], filename: str) -> StreamingResponse:
+
+def stream_csv(
+    headers: List[str], rows: List[Dict[str, str]], filename: str
+) -> StreamingResponse:
     """Build a StreamingResponse that yields a CSV file row-by-row.
 
     Args:
         headers: Column header labels for the first row.
         rows: List of dicts keyed by header label. Missing keys default to "".
+            Each cell goes through neutralize_formula.
         filename: Value for the Content-Disposition attachment filename.
     """
 
@@ -24,7 +29,7 @@ def stream_csv(headers: List[str], rows: List[Dict[str, str]], filename: str) ->
         buf.seek(0)
         buf.truncate(0)
         for row in rows:
-            writer.writerow([row.get(h, "") for h in headers])
+            writer.writerow([neutralize_formula(row.get(h, "")) for h in headers])
             yield buf.getvalue()
             buf.seek(0)
             buf.truncate(0)

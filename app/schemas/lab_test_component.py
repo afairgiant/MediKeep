@@ -5,12 +5,13 @@ from typing import Dict, List, Optional
 from pydantic import BaseModel, field_validator, model_validator
 
 from app.core.constants import (
-    LAB_TEST_COMPONENT_LIMITS,
-    LAB_TEST_COMPONENT_STATUSES,
     LAB_TEST_COMPONENT_CATEGORIES,
+    LAB_TEST_COMPONENT_LIMITS,
+    LAB_TEST_COMPONENT_QUALITATIVE_VALUES,
     LAB_TEST_COMPONENT_RESULT_TYPES,
-    LAB_TEST_COMPONENT_QUALITATIVE_VALUES
+    LAB_TEST_COMPONENT_STATUSES,
 )
+from app.schemas.read_model import read_model
 
 
 class LabTestComponentBase(BaseModel):
@@ -27,11 +28,14 @@ class LabTestComponentBase(BaseModel):
     status: Optional[str] = None
     category: Optional[str] = None
     display_order: Optional[int] = None
-    canonical_test_name: Optional[str] = None  # Links to standardized test name for trend matching
+    canonical_test_name: Optional[str] = (
+        None  # Links to standardized test name for trend matching
+    )
     notes: Optional[str] = None
     lab_result_id: int
     result_type: Optional[str] = "quantitative"
     qualitative_value: Optional[str] = None
+    textual_value: Optional[str] = None
 
     @field_validator("test_name")
     @classmethod
@@ -40,7 +44,9 @@ class LabTestComponentBase(BaseModel):
         if not v or len(v.strip()) < 1:
             raise ValueError("Test name is required")
         if len(v) > LAB_TEST_COMPONENT_LIMITS["MAX_TEST_NAME_LENGTH"]:
-            raise ValueError(f"Test name must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_TEST_NAME_LENGTH']} characters")
+            raise ValueError(
+                f"Test name must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_TEST_NAME_LENGTH']} characters"
+            )
         return v.strip()
 
     @field_validator("abbreviation")
@@ -48,7 +54,9 @@ class LabTestComponentBase(BaseModel):
     def validate_abbreviation(cls, v):
         """Validate test abbreviation"""
         if v and len(v.strip()) > LAB_TEST_COMPONENT_LIMITS["MAX_ABBREVIATION_LENGTH"]:
-            raise ValueError(f"Abbreviation must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_ABBREVIATION_LENGTH']} characters")
+            raise ValueError(
+                f"Abbreviation must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_ABBREVIATION_LENGTH']} characters"
+            )
         return v.strip().upper() if v else None
 
     @field_validator("test_code")
@@ -56,7 +64,9 @@ class LabTestComponentBase(BaseModel):
     def validate_test_code(cls, v):
         """Validate test code (LOINC, CPT, etc.)"""
         if v and len(v.strip()) > LAB_TEST_COMPONENT_LIMITS["MAX_TEST_CODE_LENGTH"]:
-            raise ValueError(f"Test code must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_TEST_CODE_LENGTH']} characters")
+            raise ValueError(
+                f"Test code must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_TEST_CODE_LENGTH']} characters"
+            )
         return v.strip().upper() if v else None
 
     @field_validator("value")
@@ -80,7 +90,9 @@ class LabTestComponentBase(BaseModel):
         if len(v.strip()) < 1:
             return None
         if len(v) > LAB_TEST_COMPONENT_LIMITS["MAX_UNIT_LENGTH"]:
-            raise ValueError(f"Unit must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_UNIT_LENGTH']} characters")
+            raise ValueError(
+                f"Unit must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_UNIT_LENGTH']} characters"
+            )
         return v.strip()
 
     @field_validator("ref_range_min")
@@ -109,8 +121,13 @@ class LabTestComponentBase(BaseModel):
     @classmethod
     def validate_ref_range_text(cls, v):
         """Validate reference range text"""
-        if v and len(v.strip()) > LAB_TEST_COMPONENT_LIMITS["MAX_REF_RANGE_TEXT_LENGTH"]:
-            raise ValueError(f"Reference range text must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_REF_RANGE_TEXT_LENGTH']} characters")
+        if (
+            v
+            and len(v.strip()) > LAB_TEST_COMPONENT_LIMITS["MAX_REF_RANGE_TEXT_LENGTH"]
+        ):
+            raise ValueError(
+                f"Reference range text must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_REF_RANGE_TEXT_LENGTH']} characters"
+            )
         return v.strip() if v else None
 
     @field_validator("status")
@@ -118,7 +135,9 @@ class LabTestComponentBase(BaseModel):
     def validate_status(cls, v):
         """Validate test status"""
         if v and v.lower() not in LAB_TEST_COMPONENT_STATUSES:
-            raise ValueError(f"Status must be one of: {', '.join(LAB_TEST_COMPONENT_STATUSES)}")
+            raise ValueError(
+                f"Status must be one of: {', '.join(LAB_TEST_COMPONENT_STATUSES)}"
+            )
         return v.lower() if v else None
 
     @field_validator("category")
@@ -126,7 +145,9 @@ class LabTestComponentBase(BaseModel):
     def validate_category(cls, v):
         """Validate test category"""
         if v and v.lower() not in LAB_TEST_COMPONENT_CATEGORIES:
-            raise ValueError(f"Category must be one of: {', '.join(LAB_TEST_COMPONENT_CATEGORIES)}")
+            raise ValueError(
+                f"Category must be one of: {', '.join(LAB_TEST_COMPONENT_CATEGORIES)}"
+            )
         return v.lower() if v else None
 
     @field_validator("display_order")
@@ -142,7 +163,9 @@ class LabTestComponentBase(BaseModel):
     def validate_notes(cls, v):
         """Validate notes"""
         if v and len(v.strip()) > LAB_TEST_COMPONENT_LIMITS["MAX_NOTES_LENGTH"]:
-            raise ValueError(f"Notes must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_NOTES_LENGTH']} characters")
+            raise ValueError(
+                f"Notes must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_NOTES_LENGTH']} characters"
+            )
         return v.strip() if v else None
 
     @field_validator("canonical_test_name")
@@ -155,7 +178,9 @@ class LabTestComponentBase(BaseModel):
         if not stripped:
             return None
         if len(stripped) > LAB_TEST_COMPONENT_LIMITS["MAX_TEST_NAME_LENGTH"]:
-            raise ValueError(f"Canonical test name must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_TEST_NAME_LENGTH']} characters")
+            raise ValueError(
+                f"Canonical test name must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_TEST_NAME_LENGTH']} characters"
+            )
         return stripped
 
     @field_validator("lab_result_id")
@@ -173,7 +198,9 @@ class LabTestComponentBase(BaseModel):
         if v is None:
             return "quantitative"
         if v.lower() not in LAB_TEST_COMPONENT_RESULT_TYPES:
-            raise ValueError(f"Result type must be one of: {', '.join(LAB_TEST_COMPONENT_RESULT_TYPES)}")
+            raise ValueError(
+                f"Result type must be one of: {', '.join(LAB_TEST_COMPONENT_RESULT_TYPES)}"
+            )
         return v.lower()
 
     @field_validator("qualitative_value")
@@ -187,12 +214,27 @@ class LabTestComponentBase(BaseModel):
             return None
         normalized = stripped.lower()
         if normalized not in LAB_TEST_COMPONENT_QUALITATIVE_VALUES:
-            raise ValueError(f"Qualitative value must be one of: {', '.join(LAB_TEST_COMPONENT_QUALITATIVE_VALUES)}")
+            raise ValueError(
+                f"Qualitative value must be one of: {', '.join(LAB_TEST_COMPONENT_QUALITATIVE_VALUES)}"
+            )
         return normalized
+
+    @field_validator("textual_value")
+    @classmethod
+    def validate_textual_value(cls, v):
+        """Validate textual result value"""
+        if v is None:
+            return None
+        stripped = v.strip()
+        if not stripped:
+            return None
+        if len(stripped) > 5000:
+            raise ValueError("Textual result must be less than 5000 characters")
+        return stripped
 
 
 # Fields that participate in result-type validity checks (used by Update validator)
-_RESULT_TYPE_FIELDS = frozenset({"result_type", "value", "unit", "qualitative_value"})
+_RESULT_TYPE_FIELDS = frozenset({"result_type", "value", "unit", "qualitative_value", "textual_value"})
 
 
 class LabTestComponentCreate(LabTestComponentBase):
@@ -208,23 +250,22 @@ class LabTestComponentCreate(LabTestComponentBase):
 
     @model_validator(mode="after")
     def validate_result_type_fields(self):
-        """Cross-field validation for quantitative vs qualitative tests"""
+        """Cross-field validation for quantitative vs qualitative vs textual tests.
+
+        Values are intentionally optional on create so panel templates can be saved
+        without pre-filled results and filled in later via edit.
+        """
         rt = self.result_type or "quantitative"
 
-        if rt == "quantitative":
-            if self.value is None:
-                raise ValueError("Value is required for quantitative tests")
-            if not self.unit:
-                raise ValueError("Unit is required for quantitative tests")
-        elif rt == "qualitative":
-            if not self.qualitative_value:
-                raise ValueError("Qualitative value is required for qualitative tests")
+        if rt in ("qualitative", "textual"):
             if self.value is not None:
-                raise ValueError("Numeric value must be empty for qualitative tests")
+                raise ValueError(f"Numeric value must be empty for {rt} tests")
             if self.ref_range_min is not None or self.ref_range_max is not None:
-                raise ValueError("Reference ranges are not applicable for qualitative tests")
-            # Note: ref_range_text is intentionally allowed for qualitative tests
-            # to store expected result context (e.g., "Expected: Negative")
+                raise ValueError(
+                    f"Reference ranges are not applicable for {rt} tests"
+                )
+            if rt == "textual" and self.qualitative_value is not None:
+                raise ValueError("Qualitative value must be empty for textual tests")
         return self
 
     @model_validator(mode="after")
@@ -234,6 +275,9 @@ class LabTestComponentCreate(LabTestComponentBase):
             return self
 
         rt = self.result_type or "quantitative"
+
+        if rt == "textual":
+            return self
 
         if rt == "qualitative" and self.qualitative_value:
             # Qualitative: positive/detected -> abnormal, negative/undetected -> normal
@@ -277,10 +321,13 @@ class LabTestComponentUpdate(BaseModel):
     status: Optional[str] = None
     category: Optional[str] = None
     display_order: Optional[int] = None
-    canonical_test_name: Optional[str] = None  # Links to standardized test name for trend matching
+    canonical_test_name: Optional[str] = (
+        None  # Links to standardized test name for trend matching
+    )
     notes: Optional[str] = None
     result_type: Optional[str] = None
     qualitative_value: Optional[str] = None
+    textual_value: Optional[str] = None
 
     @field_validator("test_name")
     @classmethod
@@ -289,7 +336,9 @@ class LabTestComponentUpdate(BaseModel):
             if not v or len(v.strip()) < 1:
                 raise ValueError("Test name is required")
             if len(v) > LAB_TEST_COMPONENT_LIMITS["MAX_TEST_NAME_LENGTH"]:
-                raise ValueError(f"Test name must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_TEST_NAME_LENGTH']} characters")
+                raise ValueError(
+                    f"Test name must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_TEST_NAME_LENGTH']} characters"
+                )
             return v.strip()
         return v
 
@@ -307,7 +356,9 @@ class LabTestComponentUpdate(BaseModel):
             if len(v.strip()) < 1:
                 return None
             if len(v) > LAB_TEST_COMPONENT_LIMITS["MAX_UNIT_LENGTH"]:
-                raise ValueError(f"Unit must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_UNIT_LENGTH']} characters")
+                raise ValueError(
+                    f"Unit must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_UNIT_LENGTH']} characters"
+                )
             return v.strip()
         return v
 
@@ -316,7 +367,9 @@ class LabTestComponentUpdate(BaseModel):
     def validate_status(cls, v):
         if v is not None:
             if v.lower() not in LAB_TEST_COMPONENT_STATUSES:
-                raise ValueError(f"Status must be one of: {', '.join(LAB_TEST_COMPONENT_STATUSES)}")
+                raise ValueError(
+                    f"Status must be one of: {', '.join(LAB_TEST_COMPONENT_STATUSES)}"
+                )
             return v.lower()
         return v
 
@@ -325,7 +378,9 @@ class LabTestComponentUpdate(BaseModel):
     def validate_category(cls, v):
         if v is not None:
             if v.lower() not in LAB_TEST_COMPONENT_CATEGORIES:
-                raise ValueError(f"Category must be one of: {', '.join(LAB_TEST_COMPONENT_CATEGORIES)}")
+                raise ValueError(
+                    f"Category must be one of: {', '.join(LAB_TEST_COMPONENT_CATEGORIES)}"
+                )
             return v.lower()
         return v
 
@@ -334,7 +389,9 @@ class LabTestComponentUpdate(BaseModel):
     def validate_result_type(cls, v):
         if v is not None:
             if v.lower() not in LAB_TEST_COMPONENT_RESULT_TYPES:
-                raise ValueError(f"Result type must be one of: {', '.join(LAB_TEST_COMPONENT_RESULT_TYPES)}")
+                raise ValueError(
+                    f"Result type must be one of: {', '.join(LAB_TEST_COMPONENT_RESULT_TYPES)}"
+                )
             return v.lower()
         return v
 
@@ -347,9 +404,43 @@ class LabTestComponentUpdate(BaseModel):
                 return None
             normalized = stripped.lower()
             if normalized not in LAB_TEST_COMPONENT_QUALITATIVE_VALUES:
-                raise ValueError(f"Qualitative value must be one of: {', '.join(LAB_TEST_COMPONENT_QUALITATIVE_VALUES)}")
+                raise ValueError(
+                    f"Qualitative value must be one of: {', '.join(LAB_TEST_COMPONENT_QUALITATIVE_VALUES)}"
+                )
             return normalized
         return v
+
+    @field_validator("canonical_test_name")
+    @classmethod
+    def validate_canonical_test_name(cls, v):
+        """Normalize empty/whitespace to None — grouping query treats only NULL as 'unlinked'."""
+        if v is None:
+            return None
+        stripped = v.strip()
+        if not stripped:
+            return None
+        if len(stripped) > LAB_TEST_COMPONENT_LIMITS["MAX_TEST_NAME_LENGTH"]:
+            raise ValueError(
+                f"Canonical test name must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_TEST_NAME_LENGTH']} characters"
+            )
+        return stripped
+
+    @field_validator("ref_range_text")
+    @classmethod
+    def validate_ref_range_text(cls, v):
+        """Validate reference range text length on update.
+
+        Mirrors LabTestComponentBase so the update path cannot persist an
+        over-limit value that would later crash response serialization (#894).
+        """
+        if v is None:
+            return None
+        if len(v.strip()) > LAB_TEST_COMPONENT_LIMITS["MAX_REF_RANGE_TEXT_LENGTH"]:
+            raise ValueError(
+                f"Reference range text must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_REF_RANGE_TEXT_LENGTH']} characters"
+            )
+        stripped = v.strip()
+        return stripped if stripped else None
 
     @model_validator(mode="after")
     def validate_ref_range(self):
@@ -359,51 +450,61 @@ class LabTestComponentUpdate(BaseModel):
                 raise ValueError("Reference range maximum must be greater than minimum")
         return self
 
+    @field_validator("textual_value")
+    @classmethod
+    def validate_textual_value(cls, v):
+        if v is not None:
+            stripped = v.strip()
+            if not stripped:
+                return None
+            if len(stripped) > 5000:
+                raise ValueError("Textual result must be less than 5000 characters")
+            return stripped
+        return v
+
     @model_validator(mode="after")
     def validate_result_type_fields(self):
-        """Prevent updates that would leave a component in an invalid state."""
-        # Only validate if result_type-related fields are being updated
+        """Prevent updates that would leave a component in a logically inconsistent state."""
         if not _RESULT_TYPE_FIELDS.intersection(self.model_fields_set):
             return self
 
-        is_clearing_value = "value" in self.model_fields_set and self.value is None
-        is_clearing_unit = "unit" in self.model_fields_set and not self.unit
-        is_clearing_qual = "qualitative_value" in self.model_fields_set and not self.qualitative_value
+        rt = self.result_type
 
-        rt = self.result_type  # None if not being updated
-
-        # Clearing required fields without specifying result_type is ambiguous —
-        # we can't know whether the existing component is quantitative or qualitative
-        if rt is None and (is_clearing_value or is_clearing_unit or is_clearing_qual):
+        # Clearing value without specifying result_type is ambiguous
+        if "value" in self.model_fields_set and self.value is None and rt is None:
             raise ValueError(
-                "result_type must be provided when clearing value, unit, or qualitative_value"
+                "When clearing value, result_type must be provided to avoid ambiguity"
             )
 
-        # Switching result_type requires the dependent fields for the new type
-        if "result_type" in self.model_fields_set:
-            if rt == "quantitative":
-                if "value" not in self.model_fields_set or "unit" not in self.model_fields_set:
-                    raise ValueError(
-                        "value and unit must be provided when setting result_type to quantitative"
-                    )
-            elif rt == "qualitative":
-                if "qualitative_value" not in self.model_fields_set:
-                    raise ValueError(
-                        "qualitative_value must be provided when setting result_type to qualitative"
-                    )
-
         if rt == "quantitative":
-            if is_clearing_value:
+            if "value" in self.model_fields_set and self.value is None:
                 raise ValueError("Value cannot be cleared for quantitative tests")
-            if is_clearing_unit:
-                raise ValueError("Unit cannot be cleared for quantitative tests")
-        elif rt == "qualitative":
-            if is_clearing_qual:
-                raise ValueError("Qualitative value cannot be cleared for qualitative tests")
+            if "result_type" in self.model_fields_set and "value" not in self.model_fields_set:
+                raise ValueError(
+                    "When switching to quantitative, value must be provided in the same update"
+                )
+        elif rt in ("qualitative", "textual"):
+            if self.value is not None:
+                raise ValueError(f"Numeric value must be empty for {rt} tests")
+            if self.ref_range_min is not None or self.ref_range_max is not None:
+                raise ValueError(
+                    f"Reference ranges are not applicable for {rt} tests"
+                )
+            if rt == "textual" and self.qualitative_value is not None:
+                raise ValueError("Qualitative value must be empty for textual tests")
+            if rt == "qualitative":
+                if "qualitative_value" in self.model_fields_set and self.qualitative_value is None:
+                    raise ValueError(
+                        "Qualitative value cannot be cleared for qualitative tests"
+                    )
+                if "result_type" in self.model_fields_set and "qualitative_value" not in self.model_fields_set:
+                    raise ValueError(
+                        "When switching to qualitative, qualitative_value must be provided in the same update"
+                    )
         return self
 
 
-class LabTestComponentResponse(LabTestComponentBase):
+class LabTestComponentResponse(read_model(LabTestComponentBase)):
     """Schema for lab test component response"""
 
     id: int
@@ -412,6 +513,62 @@ class LabTestComponentResponse(LabTestComponentBase):
     updated_at: Optional[datetime] = None
 
     model_config = {"from_attributes": True}
+
+    @field_validator("ref_range_text")
+    @classmethod
+    def validate_ref_range_text(cls, v):
+        """Tolerate any stored length on read (#894).
+
+        Overrides the length-enforcing validator in LabTestComponentBase: the
+        response model must serialize whatever is in the database so legacy or
+        over-limit records stay viewable and editable instead of raising
+        ResponseValidationError. Length is enforced on the input schemas.
+        """
+        return v.strip() if v else None
+
+    @field_validator("textual_value")
+    @classmethod
+    def validate_textual_value(cls, v):
+        """Tolerate any stored length on read — normalize only."""
+        if v is None:
+            return None
+        stripped = v.strip()
+        return stripped if stripped else None
+
+    @field_validator("status")
+    @classmethod
+    def validate_status(cls, v):
+        """Tolerate any stored value on read — normalize case only.
+
+        Overrides the allowlisting validator in LabTestComponentBase. That
+        validator is right for create/update (LAB_TEST_COMPONENT_STATUSES is
+        what a user can choose), but the response model must be able to
+        serialize whatever is actually in the database: a "status_only"
+        legacy pseudo-component's status is copied verbatim from
+        LabResult.labs_result (#1025), whose own allowed set has moved over
+        the app's history and isn't DB-constrained, so older or hand-edited
+        rows can hold values outside today's list. Rejecting any of those
+        would 500 the whole /all response for a patient with such a record —
+        the same failure mode ref_range_text/textual_value above are already
+        written to avoid (#894).
+        """
+        return v.strip().lower() if v and v.strip() else None
+
+    @field_validator("result_type")
+    @classmethod
+    def validate_result_type(cls, v):
+        """Tolerate any stored value on read — normalize case only.
+
+        Overrides the allowlisting validator in LabTestComponentBase for the
+        same reason as validate_status above: LAB_TEST_COMPONENT_RESULT_TYPES
+        is what a user can choose on create/update, but a response must be
+        able to represent "status_only" (synthesized for legacy
+        component-less LabResults with no value, #1025) or any other stored
+        value without raising.
+        """
+        if v is None or not v.strip():
+            return "quantitative"
+        return v.strip().lower()
 
 
 class LabTestComponentWithLabResult(LabTestComponentResponse):
@@ -422,7 +579,19 @@ class LabTestComponentWithLabResult(LabTestComponentResponse):
     model_config = {"from_attributes": True}
 
 
+class LabTestComponentForStack(LabTestComponentResponse):
+    """Schema for lab test component enriched with parent dates for stack drill-down."""
+
+    completed_date: Optional[date] = None
+    ordered_date: Optional[date] = None
+    facility: Optional[str] = None
+    is_legacy: bool = False  # True for synthesized entries from component-less LabResults (#1014)
+
+    model_config = {"from_attributes": True}
+
+
 # Bulk operations schemas
+
 
 class LabTestComponentBulkCreate(BaseModel):
     """Schema for creating multiple lab test components at once"""
@@ -437,7 +606,9 @@ class LabTestComponentBulkCreate(BaseModel):
         if not v or len(v) == 0:
             raise ValueError("At least one component is required")
         if len(v) > LAB_TEST_COMPONENT_LIMITS["MAX_BULK_COMPONENTS"]:
-            raise ValueError(f"Maximum {LAB_TEST_COMPONENT_LIMITS['MAX_BULK_COMPONENTS']} components per bulk operation")
+            raise ValueError(
+                f"Maximum {LAB_TEST_COMPONENT_LIMITS['MAX_BULK_COMPONENTS']} components per bulk operation"
+            )
         return v
 
     @field_validator("lab_result_id")
@@ -461,6 +632,7 @@ class LabTestComponentBulkResponse(BaseModel):
 
 # Trend tracking schemas
 
+
 class LabResultBasicForTrend(BaseModel):
     """Minimal lab result info for trend data points"""
 
@@ -482,10 +654,17 @@ class LabTestComponentTrendDataPoint(BaseModel):
     ref_range_max: Optional[float] = None
     ref_range_text: Optional[str] = None
     recorded_date: Optional[date] = None
-    created_at: datetime
+    created_at: Optional[datetime] = None
     lab_result: LabResultBasicForTrend
     result_type: Optional[str] = "quantitative"
     qualitative_value: Optional[str] = None
+    textual_value: Optional[str] = None
+    # True for a point synthesized from a component-less LabResult (#1014,
+    # #1025) - it has no LabTestComponent row of its own, regardless of
+    # result_type (a legacy row can have a numeric value and still be
+    # "quantitative" but legacy). The frontend uses this, not result_type, to
+    # decide whether Edit/Delete need to act on the parent LabResult instead.
+    is_legacy: bool = False
 
     model_config = {"from_attributes": True}
 
@@ -499,12 +678,16 @@ class LabTestComponentTrendStatistics(BaseModel):
     min: Optional[float] = None
     max: Optional[float] = None
     std_dev: Optional[float] = None
-    trend_direction: str  # "increasing", "decreasing", "stable", "worsening", "improving"
+    trend_direction: (
+        str  # "increasing", "decreasing", "stable", "worsening", "improving"
+    )
     time_in_range_percent: Optional[float] = None
     normal_count: int
     abnormal_count: int
     result_type: Optional[str] = "quantitative"
-    qualitative_summary: Optional[Dict[str, int]] = None  # e.g., {"positive": 3, "negative": 5}
+    qualitative_summary: Optional[Dict[str, int]] = (
+        None  # e.g., {"positive": 3, "negative": 5}
+    )
 
 
 class LabTestComponentTrendResponse(BaseModel):
@@ -522,14 +705,18 @@ class LabTestComponentTrendResponse(BaseModel):
 
 # Component Catalog schemas
 
+
 class ComponentCatalogEntry(BaseModel):
     """Single entry in the component catalog – one per unique test name."""
 
     test_name: str
-    trend_test_name: str  # canonical_test_name or stripped test_name – use for trend lookups
+    trend_test_name: (
+        str  # canonical_test_name or stripped test_name – use for trend lookups
+    )
     abbreviation: Optional[str] = None
     latest_value: Optional[float] = None
     latest_qualitative_value: Optional[str] = None
+    latest_textual_value: Optional[str] = None
     unit: Optional[str] = None
     status: Optional[str] = None
     category: Optional[str] = None
@@ -547,3 +734,14 @@ class ComponentCatalogResponse(BaseModel):
 
     items: List[ComponentCatalogEntry]
     total: int
+
+
+class TestComponentDefaults(BaseModel):
+    """Default values for a new test component, sourced from the most recent prior entry."""
+
+    unit: Optional[str] = None
+    ref_range_min: Optional[float] = None
+    ref_range_max: Optional[float] = None
+    ref_range_text: Optional[str] = None
+    category: Optional[str] = None
+    abbreviation: Optional[str] = None

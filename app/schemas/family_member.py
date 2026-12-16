@@ -1,10 +1,34 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import ClassVar, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator, ValidationInfo
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 # Import enums for validation
 from ..models.enums import get_all_family_relationships
+
+from app.schemas.read_model import read_model
+
+from .merged_rules import MergedRule, ordered_check
+
+
+check_death_after_birth = ordered_check("Death year cannot be before birth year")
+
+
+def check_death_year_needs_deceased(
+    death_year: Optional[int], is_deceased: Optional[bool]
+) -> None:
+    """Raise ``ValueError`` if a death year is set on someone not marked deceased."""
+    if death_year and is_deceased is False:
+        raise ValueError(
+            "If death year is provided, family member must be marked as deceased"
+        )
 
 
 class FamilyMemberBase(BaseModel):
@@ -32,7 +56,9 @@ class FamilyMemberBase(BaseModel):
     def validate_relationship(cls, v):
         valid_relationships = get_all_family_relationships()
         if v.lower() not in valid_relationships:
-            raise ValueError(f"Relationship must be one of: {', '.join(valid_relationships)}")
+            raise ValueError(
+                f"Relationship must be one of: {', '.join(valid_relationships)}"
+            )
         return v.lower()
 
     @field_validator("gender")
@@ -49,27 +75,20 @@ class FamilyMemberBase(BaseModel):
             }
             normalized = v.lower().strip()
             if normalized not in gender_mapping:
-                raise ValueError(f"Gender must be one of: male, female, other (or M, F)")
+                raise ValueError("Gender must be one of: male, female, other (or M, F)")
             return gender_mapping[normalized]
         return v
 
     @field_validator("death_year")
     @classmethod
     def validate_death_year(cls, v, info: ValidationInfo):
-        if v:
-            if info.data.get("birth_year") and v < info.data["birth_year"]:
-                raise ValueError("Death year cannot be before birth year")
-            # Only validate is_deceased flag if it's explicitly set to False
-            # (don't fail if is_deceased isn't in values yet due to field order)
-            if info.data.get("is_deceased") is False:
-                raise ValueError("Death year can only be set if family member is deceased")
+        check_death_after_birth(info.data.get("birth_year"), v)
         return v
 
     @field_validator("is_deceased")
     @classmethod
     def validate_is_deceased(cls, v, info: ValidationInfo):
-        if not v and info.data.get("death_year"):
-            raise ValueError("If death year is provided, family member must be marked as deceased")
+        check_death_year_needs_deceased(info.data.get("death_year"), v)
         return v
 
 
@@ -86,13 +105,20 @@ class FamilyMemberUpdate(BaseModel):
     is_deceased: Optional[bool] = None
     notes: Optional[str] = Field(None, max_length=5000)
 
+    MERGED_RULES: ClassVar[tuple[MergedRule, ...]] = (
+        MergedRule(("birth_year", "death_year"), check_death_after_birth),
+        MergedRule(("death_year", "is_deceased"), check_death_year_needs_deceased),
+    )
+
     @field_validator("relationship")
     @classmethod
     def validate_relationship(cls, v):
         if v is not None:
             valid_relationships = get_all_family_relationships()
             if v.lower() not in valid_relationships:
-                raise ValueError(f"Relationship must be one of: {', '.join(valid_relationships)}")
+                raise ValueError(
+                    f"Relationship must be one of: {', '.join(valid_relationships)}"
+                )
             return v.lower()
         return v
 
@@ -110,28 +136,18 @@ class FamilyMemberUpdate(BaseModel):
             }
             normalized = v.lower().strip()
             if normalized not in gender_mapping:
-                raise ValueError(f"Gender must be one of: male, female, other (or M, F)")
+                raise ValueError("Gender must be one of: male, female, other (or M, F)")
             return gender_mapping[normalized]
         return v
 
-    @field_validator("death_year")
-    @classmethod
-    def validate_death_year(cls, v, info: ValidationInfo):
-        if v:
-            if info.data.get("birth_year") and v < info.data["birth_year"]:
-                raise ValueError("Death year cannot be before birth year")
-            if info.data.get("is_deceased") is False:
-                raise ValueError("Death year can only be set if family member is deceased")
-        return v
 
-
-class FamilyMemberResponse(FamilyMemberBase):
+class FamilyMemberResponse(read_model(FamilyMemberBase)):
     id: int
     created_at: datetime
     updated_at: datetime
     family_conditions: List["FamilyConditionResponse"] = []
 
-    @model_validator(mode='after')
+    @model_validator(mode="after")
     def auto_correct_deceased_status(self):
         """Auto-correct is_deceased if death_year is present but is_deceased is False."""
         # If death_year exists but is_deceased is False, auto-correct it
@@ -166,5 +182,7 @@ class FamilyMemberDropdownOption(BaseModel):
 
 
 # Import this here to avoid circular imports
+# pylint: disable-next=wrong-import-position
 from .family_condition import FamilyConditionResponse
+
 FamilyMemberResponse.model_rebuild()

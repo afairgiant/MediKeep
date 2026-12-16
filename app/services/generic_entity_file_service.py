@@ -3,43 +3,492 @@ Generic Entity File Service for handling file operations across all entity types
 Supports lab-results, insurance, visits, procedures, and future entity types.
 """
 
-import os
+import asyncio
+import hashlib
+import logging
 import uuid
-from datetime import datetime
+from collections import defaultdict
+from dataclasses import dataclass
+from urllib.parse import urlencode
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException, UploadFile
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, or_, select
+from sqlalchemy.orm import Session, object_session
 
 from app.core.config import settings
+from app.core.http.integration_errors import (
+    IntegrationErrorCode,
+    IntegrationFailure,
+    REMOTE_SERVICE_NAMES,
+    integration_http_exception,
+    raise_if_integration_failure,
+    stored_elsewhere_message,
+)
 from app.core.logging.config import get_logger
-from app.models.models import EntityFile, User, UserPreferences, get_utc_now
+from app.core.logging.constants import LogFields
+from app.core.utils.integration_verification import integration_instance_key
+from app.core.utils.stored_files import resolve_storage_path, resolve_stored_file
+from app.models.models import (
+    EntityFile,
+    LabResultFile,
+    Patient,
+    User,
+    UserPreferences,
+    get_utc_now,
+)
 from app.schemas.entity_file import (
     EntityFileCreate,
     EntityFileResponse,
     EntityType,
     FileOperationResult,
 )
+from app.services.export_attachments import ATTACHMENT_SOURCES
 from app.services.file_management_service import FileManagementService
-from app.services.paperless_service import (
-    create_paperless_service_with_username_password,
+from app.services.paperless_auth_methods import (
+    credential_kwargs,
+    has_usable_credentials,
 )
+
 # New simplified architecture
 from app.services.paperless_client import (
-    create_paperless_client, 
-    PaperlessClientError, 
-    PaperlessConnectionError as NewPaperlessConnectionError
+    create_paperless_client,
+)
+from app.services.paperless_service import log_task_permission_denied
+from app.services.paperless_service import (
+    PaperlessAuthenticationError,
+    PaperlessError,
+    create_paperless_service,
+)
+from app.services.paperless_task_status import ParsedTask, extract_task, parse_task
+from app.services.patient_access import PatientAccessService
+from app.services.shared_stored_files import (
+    log_shared_file_kept,
+    paths_in_use,
+    unshared_stored_file,
 )
 
 logger = get_logger(__name__, "app")
+
+# Every (entity type, model) pair a file can be attached to, taken from the export's
+# attachment sources so the two cannot drift apart. Must match the entity types
+# get_entity_by_type_and_id in the entity file endpoints accepts. The Paperless and
+# Papra checks find files through these models' patients, so a check only sees files
+# on patients the user can edit.
+FILE_ENTITY_SOURCES = tuple(
+    (entity_type, source.model)
+    for source in ATTACHMENT_SOURCES
+    for entity_type in source.entity_types
+)
+
+
+def _log_file_event(
+    level: int,
+    event: str,
+    message: str,
+    file_record: EntityFile,
+    *,
+    task_uuid: Optional[str] = None,
+    error: Optional[str] = None,
+    exc_info: bool = False,
+) -> None:
+    """Log ``event`` for one file, identified by its ID and never by its name."""
+    extra = {
+        LogFields.CATEGORY: "app",
+        LogFields.EVENT: event,
+        LogFields.RECORD_ID: file_record.id,
+    }
+    if task_uuid:
+        extra["task_uuid"] = task_uuid
+    if error:
+        extra[LogFields.ERROR] = error
+    logger.log(level, message, extra=extra, exc_info=exc_info)
+
+
+def _as_naive_utc(value: datetime) -> datetime:
+    """``value`` as a naive UTC datetime, so naive and aware timestamps can be compared.
+
+    Stored timestamps come back naive (UTC); Paperless timestamps may carry an offset.
+    """
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
+
+
+def _same_instance_ids(saved_urls: Dict[int, Optional[str]], user_id: int) -> set:
+    """``user_id`` plus every user in ``saved_urls`` whose normalised URL matches theirs."""
+    # Saved URLs count with the integration off: the files stay in that instance
+    urls = {
+        uid: integration_instance_key(url) for uid, url in saved_urls.items() if url
+    }
+    own_url = urls.get(user_id)
+    if not own_url:
+        return {user_id}
+    return {uid for uid, url in urls.items() if url == own_url} | {user_id}
+
+
+def same_paperless_user_ids(db: Session, user_id: int) -> set:
+    """``user_id`` plus every user whose saved Paperless URL matches theirs."""
+    rows = db.query(UserPreferences.user_id, UserPreferences.paperless_url).filter(
+        UserPreferences.paperless_url.isnot(None)
+    )
+    return _same_instance_ids(dict(rows), user_id)
+
+
+def effective_papra_organization(
+    file_organization_id: Optional[str], user_organization_id: Optional[str]
+) -> Optional[str]:
+    """The organisation Papra requests for a file go to: its own, else the user's saved one."""
+    return file_organization_id or user_organization_id
+
+
+def may_be_stored_elsewhere(
+    storage_backend: Optional[str], uploaded_by_user_id: Optional[int], user_id: int
+) -> bool:
+    """False when a file cannot be stored elsewhere for ``user_id``, so no lookup is needed."""
+    return storage_backend in ("paperless", "papra") and uploaded_by_user_id not in (
+        None,
+        user_id,
+    )
+
+
+@dataclass(frozen=True)
+class RemoteStorageAccess:
+    """Which users' Paperless and Papra uploads one user's own connections reach.
+
+    The Paperless rule is the Python form of ``resolvable_uploads``.
+    """
+
+    user_id: int
+    paperless_user_ids: frozenset
+    papra_user_ids: frozenset
+    papra_organization_id: Optional[str]
+
+    @classmethod
+    def for_user(cls, db: Session, user_id: int) -> "RemoteStorageAccess":
+        rows = db.query(
+            UserPreferences.user_id,
+            UserPreferences.paperless_url,
+            UserPreferences.papra_url,
+            UserPreferences.papra_organization_id,
+        ).all()
+        own = next((row for row in rows if row.user_id == user_id), None)
+        return cls(
+            user_id=user_id,
+            paperless_user_ids=frozenset(
+                _same_instance_ids({r.user_id: r.paperless_url for r in rows}, user_id)
+            ),
+            papra_user_ids=frozenset(
+                _same_instance_ids({r.user_id: r.papra_url for r in rows}, user_id)
+            ),
+            papra_organization_id=own.papra_organization_id if own else None,
+        )
+
+    def stored_elsewhere(
+        self,
+        storage_backend: Optional[str],
+        uploaded_by_user_id: Optional[int],
+        papra_organization_id: Optional[str] = None,
+    ) -> bool:
+        """Whether the file sits in a Paperless or Papra this user's connection cannot reach.
+
+        A file with no recorded uploader is never elsewhere.
+        """
+        if not may_be_stored_elsewhere(
+            storage_backend, uploaded_by_user_id, self.user_id
+        ):
+            return False
+        if storage_backend == "paperless":
+            return uploaded_by_user_id not in self.paperless_user_ids
+        organization_id = effective_papra_organization(
+            papra_organization_id, self.papra_organization_id
+        )
+        return (
+            uploaded_by_user_id not in self.papra_user_ids
+            or organization_id != self.papra_organization_id
+        )
+
+    def file_stored_elsewhere(self, file_record: EntityFile) -> bool:
+        """``stored_elsewhere`` for a file row."""
+        return self.stored_elsewhere(
+            file_record.storage_backend,
+            file_record.uploaded_by_user_id,
+            file_record.papra_organization_id,
+        )
+
+    def reachable(self, files: List[EntityFile]) -> List[EntityFile]:
+        """``files`` without the ones stored elsewhere."""
+        return [f for f in files if not self.file_stored_elsewhere(f)]
+
+
+def _may_be_file_stored_elsewhere(file_record: EntityFile, user_id: int) -> bool:
+    return may_be_stored_elsewhere(
+        file_record.storage_backend, file_record.uploaded_by_user_id, user_id
+    )
+
+
+def stored_elsewhere_for(db: Session, user_id: int, file_record: EntityFile) -> bool:
+    """``RemoteStorageAccess.file_stored_elsewhere``, without a lookup when it cannot be."""
+    return _may_be_file_stored_elsewhere(
+        file_record, user_id
+    ) and RemoteStorageAccess.for_user(db, user_id).file_stored_elsewhere(file_record)
+
+
+def raise_if_stored_elsewhere(
+    db: Session, file_record: EntityFile, user_id: Optional[int]
+) -> None:
+    """Raise the 409 ``integration_stored_elsewhere`` when ``user_id`` cannot reach the file."""
+    if user_id and stored_elsewhere_for(db, user_id, file_record):
+        raise integration_http_exception(
+            IntegrationFailure(
+                IntegrationErrorCode.STORED_ELSEWHERE,
+                stored_elsewhere_message(
+                    REMOTE_SERVICE_NAMES[file_record.storage_backend]
+                ),
+            ),
+            status_code=409,
+        )
+
+
+def responses_for_viewer(
+    db: Session, viewer_id: int, files: List[EntityFile]
+) -> List[EntityFileResponse]:
+    """``files`` as ``viewer_id`` sees them, with ``stored_elsewhere`` set."""
+    access = (
+        RemoteStorageAccess.for_user(db, viewer_id)
+        if any(_may_be_file_stored_elsewhere(f, viewer_id) for f in files)
+        else None
+    )
+    return [
+        EntityFileResponse.model_validate(f).model_copy(
+            update={
+                "stored_elsewhere": bool(access and access.file_stored_elsewhere(f))
+            }
+        )
+        for f in files
+    ]
+
+
+def resolvable_uploads(db: Session, user_id: int):
+    """Filter for files whose Paperless upload ``user_id`` may resolve.
+
+    That is files uploaded by a user in ``same_paperless_user_ids``, and files
+    with no recorded uploader. Callers still check edit access to the patient.
+    """
+    return or_(
+        EntityFile.uploaded_by_user_id.in_(same_paperless_user_ids(db, user_id)),
+        EntityFile.uploaded_by_user_id.is_(None),
+    )
+
+
+def _mark_duplicate(file_record: EntityFile) -> None:
+    file_record.paperless_task_uuid = None
+    file_record.sync_status = "duplicate"
+    file_record.last_sync_at = get_utc_now()
+
+
+def _mark_linked(file_record: EntityFile, document_id: str) -> None:
+    file_record.paperless_document_id = document_id
+    file_record.paperless_task_uuid = None
+    file_record.sync_status = "synced"
+    file_record.last_sync_at = get_utc_now()
+
+
+def _document_linked_elsewhere(
+    file_record: EntityFile, document_id: str, user_id: int
+) -> bool:
+    """Whether another file record in ``user_id``'s Paperless already points at this document."""
+    db = object_session(file_record)
+    if db is None:
+        return False
+    # Count links made earlier in the same pass: the session does not autoflush
+    db.flush()
+    return (
+        db.query(EntityFile.id)
+        .filter(
+            EntityFile.id != file_record.id,
+            EntityFile.storage_backend == "paperless",
+            EntityFile.paperless_document_id == document_id,
+            # Document IDs repeat across Paperless instances
+            resolvable_uploads(db, user_id),
+        )
+        .first()
+        is not None
+    )
+
+
+def _unclaimed_document(
+    file_record: EntityFile, document_ids: List[str], user_id: int
+) -> Optional[str]:
+    """The first of ``document_ids``, from ``user_id``'s Paperless, that no other file record holds."""
+    return next(
+        (
+            document_id
+            for document_id in document_ids
+            if not _document_linked_elsewhere(file_record, document_id, user_id)
+        ),
+        None,
+    )
+
+
+def _content_digests(content: bytes) -> Dict[str, str]:
+    """The EntityFile columns that let a lookup find this content's Paperless document."""
+    return {
+        "paperless_sha256": hashlib.sha256(content).hexdigest(),
+        "paperless_md5": hashlib.md5(content, usedforsecurity=False).hexdigest(),
+    }
+
+
+@dataclass(frozen=True)
+class _ContentMatches:
+    """Paperless documents with an upload's content, added around the time of the upload."""
+
+    document_ids: List[str]
+    # Only Paperless 2.x stores MD5 checksums, and it never consumes a re-upload.
+    # 3.x consumes one unless its CONSUMER_DELETE_DUPLICATES setting is on.
+    rejects_re_uploads: bool = False
+    # A document with this content was added before the upload window, so Paperless held it already
+    earlier_copy: bool = False
+    # A checksum request failed, so finding nothing does not show there is no document
+    lookup_failed: bool = False
+
+
+_DOCUMENT_SEARCH_PAGE_SIZE = 100
+# How far a document's "added" time may be from the upload time and still be the upload's document
+_UPLOAD_WINDOW = timedelta(minutes=30)
+
+
+def _added_at(document: Dict[str, Any]) -> Optional[datetime]:
+    """When Paperless stored a document, in naive UTC, or None if it gives no usable time."""
+    # "added" is when Paperless stored it; "created" is the date read from its content
+    added = document.get("added")
+    if not isinstance(added, str):
+        return None
+    try:
+        return _as_naive_utc(datetime.fromisoformat(added.replace("Z", "+00:00")))
+    except ValueError:
+        return None
+
+
+def _normalized(name: Any) -> str:
+    return str(name or "").strip().casefold()
+
+
+def _file_name_matches(document: Dict[str, Any], filename: str) -> bool:
+    """Whether the document's original file name is ``filename``, or its title is the name or its stem."""
+    name = _normalized(filename)
+    if not name:
+        return False
+    title = _normalized(document.get("title"))
+    return _normalized(document.get("original_file_name")) == name or title in (
+        name,
+        _normalized(Path(filename).stem),
+    )
+
+
+def entity_files_of_records(
+    db: Session, sources, record_condition: Callable[[type], Any], *conditions
+) -> List[EntityFile]:
+    """Files matching ``conditions`` on the ``sources`` records that ``record_condition`` selects.
+
+    ``sources`` is a non-empty iterable of (entity type, model) pairs, and
+    ``record_condition(model)`` returns the filter on that model's records.
+    """
+    attached_to_records = [
+        and_(
+            EntityFile.entity_type == entity_type,
+            EntityFile.entity_id.in_(select(model.id).where(record_condition(model))),
+        )
+        for entity_type, model in sources
+    ]
+    return db.query(EntityFile).filter(or_(*attached_to_records), *conditions).all()
+
+
+def _legacy_lab_result_copies(
+    db: Session, file_record: EntityFile
+) -> List[LabResultFile]:
+    """Legacy lab result file rows ``file_record`` was copied from.
+
+    The startup migration copies each lab_result_files row to an EntityFile with
+    the same file_path. Only rows of the same lab result and the same stored file
+    match, so a row another lab result points at that file is left alone.
+    """
+    if file_record.entity_type != "lab-result":
+        return []
+    stored = resolve_storage_path(file_record.file_path)
+    if stored is None:
+        return []
+    return [
+        legacy_file
+        for legacy_file in db.query(LabResultFile).filter(
+            LabResultFile.lab_result_id == file_record.entity_id
+        )
+        if resolve_storage_path(legacy_file.file_path) == stored
+    ]
+
+
+def _entity_files(db: Session, sources, patient_ids, *conditions) -> List[EntityFile]:
+    """Files matching ``conditions`` on the ``sources`` records of the patients ``patient_ids`` selects."""
+    return entity_files_of_records(
+        db, sources, lambda model: model.patient_id.in_(patient_ids), *conditions
+    )
+
+
+def _attributable_editable_files(
+    db: Session, user_id: int, *conditions
+) -> List[EntityFile]:
+    """Files matching ``conditions`` on patients ``user_id`` can edit, but files with no
+    recorded uploader only on patients the user owns."""
+    # An unknown uploader on a shared patient is most likely the owner, on another instance
+    unattributed = _entity_files(
+        db,
+        FILE_ENTITY_SOURCES,
+        select(Patient.id).where(Patient.owner_user_id == user_id),
+        EntityFile.uploaded_by_user_id.is_(None),
+        *conditions,
+    )
+    attributed = _editable_entity_files(
+        db,
+        user_id,
+        FILE_ENTITY_SOURCES,
+        EntityFile.uploaded_by_user_id.isnot(None),
+        *conditions,
+    )
+    return [*unattributed, *attributed]
+
+
+def _sync_check_files(
+    db: Session, user_id: int, access: RemoteStorageAccess, *conditions
+) -> List[EntityFile]:
+    """``_attributable_editable_files`` that ``access`` can reach: what the sync checks cover."""
+    return access.reachable(_attributable_editable_files(db, user_id, *conditions))
+
+
+def _not_found_means_missing(file_record: EntityFile, user_id: int) -> bool:
+    """Whether a Paperless 404 through ``user_id``'s account shows the file is gone."""
+    # Paperless also 404s a document the account may not view; files with no uploader
+    # only reach the sync check on the user's own patients
+    return file_record.uploaded_by_user_id in (None, user_id)
+
+
+def _editable_entity_files(
+    db: Session, user_id: int, sources, *conditions
+) -> List[EntityFile]:
+    """Files matching ``conditions`` on the ``sources`` records of patients the user can edit."""
+    return _entity_files(
+        db,
+        sources,
+        PatientAccessService.accessible_patient_ids(user_id, "edit"),
+        *conditions,
+    )
 
 
 class GenericEntityFileService:
     """Service for managing files across all entity types."""
 
     def __init__(self):
-        self.uploads_dir = Path(settings.UPLOAD_DIR)
         self.file_management_service = FileManagementService()
 
         # Entity type to directory mapping
@@ -50,6 +499,11 @@ class GenericEntityFileService:
             EntityType.ENCOUNTER: "visits",  # encounters and visits use same directory
             EntityType.PROCEDURE: "procedures",
         }
+
+    @property
+    def uploads_dir(self) -> Path:
+        # Read on use so this always matches what resolve_stored_file accepts
+        return Path(settings.UPLOAD_DIR)
 
     def _get_entity_directory(self, entity_type: str) -> Path:
         """Get the directory path for a specific entity type."""
@@ -92,16 +546,14 @@ class GenericEntityFileService:
     async def _create_paperless_client(self, user_prefs, user_id: int):
         """
         Create a paperless client using the new simplified architecture.
-        
+
         This is a transitional helper method that uses the new architecture
         while maintaining compatibility with existing code.
         """
         return create_paperless_client(
             url=user_prefs.paperless_url,
-            encrypted_token=user_prefs.paperless_api_token_encrypted,
-            encrypted_username=user_prefs.paperless_username_encrypted,
-            encrypted_password=user_prefs.paperless_password_encrypted,
-            user_id=user_id
+            **credential_kwargs(user_prefs),
+            user_id=user_id,
         )
 
     async def upload_file(
@@ -174,11 +626,10 @@ class GenericEntityFileService:
                         detail="Paperless integration is not enabled. Please enable it in settings before uploading to Paperless.",
                     )
 
-                # Check if we have either token OR username/password credentials
-                has_token = bool(user_prefs.paperless_api_token_encrypted)
-                has_credentials = bool(user_prefs.paperless_username_encrypted and user_prefs.paperless_password_encrypted)
-
-                if not user_prefs.paperless_url or (not has_token and not has_credentials):
+                # Check that the chosen authentication method has saved credentials
+                if not user_prefs.paperless_url or not has_usable_credentials(
+                    user_prefs
+                ):
                     raise HTTPException(
                         status_code=400,
                         detail="Paperless configuration is incomplete. Please configure URL and authentication credentials (token or username/password) in settings.",
@@ -238,7 +689,7 @@ class GenericEntityFileService:
                 )
                 logger.info(f"Paperless upload completed: file_id={result.id}")
                 return result
-            elif storage_backend == "papra":
+            if storage_backend == "papra":
                 result = await self._upload_to_papra(
                     db,
                     entity_type,
@@ -252,7 +703,7 @@ class GenericEntityFileService:
                 )
                 logger.info(f"Papra upload completed: file_id={result.id}")
                 return result
-            elif storage_backend == "local":
+            if storage_backend == "local":
                 result = await self._upload_to_local(
                     db,
                     entity_type,
@@ -262,25 +713,23 @@ class GenericEntityFileService:
                     file_size,
                     description,
                     category,
+                    current_user_id,
                 )
                 logger.info(f"Local upload completed: file_id={result.id}")
                 return result
-            else:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Unsupported storage backend: {storage_backend}",
-                )
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported storage backend: {storage_backend}",
+            )
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"Error uploading file: {str(e)}")
-            raise HTTPException(
-                status_code=500, detail=f"Failed to upload file: {str(e)}"
-            )
+            raise HTTPException(status_code=500, detail="Failed to upload file")
 
     def get_entity_files(
-        self, db: Session, entity_type: str, entity_id: int
+        self, db: Session, entity_type: str, entity_id: int, viewer_id: int
     ) -> List[EntityFileResponse]:
         """
         Get all files for a specific entity.
@@ -289,6 +738,7 @@ class GenericEntityFileService:
             db: Database session
             entity_type: Type of entity
             entity_id: ID of the entity
+            viewer_id: User the ``stored_elsewhere`` flags are worked out for
 
         Returns:
             List of EntityFileResponse objects
@@ -308,7 +758,7 @@ class GenericEntityFileService:
                 .all()
             )
 
-            return [EntityFileResponse.model_validate(file) for file in files]
+            return responses_for_viewer(db, viewer_id, files)
 
         except HTTPException:
             raise
@@ -316,9 +766,7 @@ class GenericEntityFileService:
             logger.error(
                 f"Error retrieving files for {entity_type} {entity_id}: {str(e)}"
             )
-            raise HTTPException(
-                status_code=500, detail=f"Failed to retrieve files: {str(e)}"
-            )
+            raise HTTPException(status_code=500, detail="Failed to retrieve files")
 
     def get_file_by_id(self, db: Session, file_id: int) -> Optional[EntityFile]:
         """
@@ -335,168 +783,7 @@ class GenericEntityFileService:
             return db.query(EntityFile).filter(EntityFile.id == file_id).first()
         except Exception as e:
             logger.error(f"Error retrieving file {file_id}: {str(e)}")
-            raise HTTPException(
-                status_code=500, detail=f"Failed to retrieve file: {str(e)}"
-            )
-
-    async def create_pending_file_record(
-        self,
-        db: Session,
-        entity_type: str,
-        entity_id: int,
-        file_name: str,
-        file_size: int,
-        file_type: str,
-        description: Optional[str] = None,
-        category: Optional[str] = None,
-        storage_backend: str = "local",
-        user_id: Optional[int] = None,
-    ) -> FileOperationResult:
-        """
-        Create a pending file record without actual file upload.
-        This allows tracking files that will be uploaded asynchronously.
-
-        Args:
-            db: Database session
-            entity_type: Type of entity
-            entity_id: ID of the entity
-            file_name: Name of the file
-            file_size: Size of the file in bytes
-            file_type: MIME type of the file
-            description: Optional description
-            category: Optional category
-            storage_backend: Storage backend to use
-            user_id: ID of the user creating the record
-
-        Returns:
-            FileOperationResult with the created pending file record
-        """
-        try:
-            # Create entity directory
-            entity_dir = self._get_entity_directory(entity_type)
-            os.makedirs(entity_dir, exist_ok=True)
-
-            # Generate a placeholder file path for the pending record
-            file_extension = Path(file_name).suffix
-            unique_filename = f"pending_{uuid.uuid4()}{file_extension}"
-            file_path = entity_dir / unique_filename
-
-            # Create pending file record
-            file_create = EntityFileCreate(
-                entity_type=entity_type,
-                entity_id=entity_id,
-                file_name=file_name,
-                file_path=str(file_path),
-                file_type=file_type,
-                file_size=file_size,
-                description=description,
-                category=category,
-                uploaded_at=get_utc_now(),
-                storage_backend=storage_backend,
-                sync_status="pending",  # Mark as pending
-                last_sync_at=None,
-            )
-
-            db_file = EntityFile(**file_create.model_dump())
-            db.add(db_file)
-            db.commit()
-            db.refresh(db_file)
-
-            logger.info(
-                f"Created pending file record: {file_name} for {entity_type} {entity_id}",
-                extra={
-                    "file_id": db_file.id,
-                    "entity_type": entity_type,
-                    "entity_id": entity_id,
-                    "file_name": file_name,
-                    "storage_backend": storage_backend,
-                    "user_id": user_id,
-                },
-            )
-
-            return FileOperationResult(
-                success=True, file_record=db_file, message="Pending file record created"
-            )
-
-        except Exception as e:
-            db.rollback()
-            logger.error(
-                f"Failed to create pending file record: {file_name}",
-                extra={
-                    "entity_type": entity_type,
-                    "entity_id": entity_id,
-                    "file_name": file_name,
-                    "error": str(e),
-                    "user_id": user_id,
-                },
-            )
-            return FileOperationResult(
-                success=False,
-                error_message=f"Failed to create pending file record: {str(e)}",
-            )
-
-    async def update_file_upload_status(
-        self,
-        db: Session,
-        file_id: int,
-        actual_file_path: str,
-        sync_status: str = "synced",
-        paperless_document_id: Optional[str] = None,
-    ) -> FileOperationResult:
-        """
-        Update a pending file record after successful upload.
-
-        Args:
-            db: Database session
-            file_id: ID of the file record to update
-            actual_file_path: Actual path where the file was saved
-            sync_status: New sync status ('synced', 'failed')
-            paperless_document_id: Paperless document ID if uploaded to paperless
-
-        Returns:
-            FileOperationResult with the updated file record
-        """
-        try:
-            db_file = db.query(EntityFile).filter(EntityFile.id == file_id).first()
-            if not db_file:
-                return FileOperationResult(
-                    success=False, error_message=f"File record {file_id} not found"
-                )
-
-            # Update file record
-            db_file.file_path = actual_file_path
-            db_file.sync_status = sync_status
-            db_file.last_sync_at = get_utc_now() if sync_status == "synced" else None
-            if paperless_document_id:
-                db_file.paperless_document_id = paperless_document_id
-
-            db.commit()
-            db.refresh(db_file)
-
-            logger.info(
-                f"Updated file record {file_id} status to {sync_status}",
-                extra={
-                    "file_id": file_id,
-                    "sync_status": sync_status,
-                    "actual_file_path": actual_file_path,
-                    "paperless_document_id": paperless_document_id,
-                },
-            )
-
-            return FileOperationResult(
-                success=True, file_record=db_file, message="File status updated"
-            )
-
-        except Exception as e:
-            db.rollback()
-            logger.error(
-                f"Failed to update file record {file_id}",
-                extra={"file_id": file_id, "error": str(e)},
-            )
-            return FileOperationResult(
-                success=False,
-                error_message=f"Failed to update file record: {str(e)}",
-            )
+            raise HTTPException(status_code=500, detail="Failed to retrieve file")
 
     async def _handle_remote_backend_deletion(
         self,
@@ -507,9 +794,13 @@ class GenericEntityFileService:
         link_prefix: str,
         delete_fn,
         current_user_id: Optional[int],
+        check_paperless_identity: bool = False,
     ) -> bool:
         """
         Handle deletion logic for remote storage backends (Paperless, Papra).
+
+        With ``check_paperless_identity``, a file whose Paperless ID names another
+        document is only unlinked.
 
         Determines whether to unlink (linked docs), skip deletion (multiple
         references or missing docs), or actually delete from the remote backend.
@@ -527,15 +818,39 @@ class GenericEntityFileService:
             True if this is a linked document (unlink only), False otherwise
         """
         document_id = getattr(file_record, document_id_attr)
-        is_linked = file_record.file_path and file_record.file_path.startswith(link_prefix)
+        is_linked = file_record.file_path and file_record.file_path.startswith(
+            link_prefix
+        )
 
         if is_linked:
-            # Log message, not SQL query
-            logger.info(  # nosec B608
+            logger.info(
                 f"Document {document_id} is a linked document. "
-                f"Unlinking from MediKeep only, will NOT delete from {backend_name}."
+                f"Unlinking from MediKeep only; it stays in {backend_name}."
             )
             return True
+
+        # The actor's connection would delete whatever has this ID in their own instance
+        if current_user_id and stored_elsewhere_for(db, current_user_id, file_record):
+            _log_file_event(
+                logging.INFO,
+                "remote_file_unlinked_from_other_instance",
+                f"File is in another member's {backend_name}; removing it from MediKeep only",
+                file_record,
+            )
+            return True
+
+        # No remote document ID means the upload never finished (still
+        # processing, or its task failed), so there is nothing to remove from
+        # the remote backend. This must be checked before the reference count
+        # below, which would otherwise match every other record whose ID is
+        # also NULL and skip the remote delete for the wrong reason.
+        if not document_id:
+            logger.info(
+                f"{backend_name} record {file_record.id} has no document ID "
+                f"(sync_status: {file_record.sync_status}). "
+                f"Nothing to delete remotely; removing database record only."
+            )
+            return False
 
         # Uploaded document - check if other records reference it
         doc_id_column = getattr(EntityFile, document_id_attr)
@@ -560,24 +875,56 @@ class GenericEntityFileService:
                 f"Skipping {backend_name} deletion since document is not accessible."
             )
         else:
+            if (
+                check_paperless_identity
+                and await self._paperless_id_names_another_document(
+                    db, file_record, current_user_id
+                )
+            ):
+                _log_file_event(
+                    logging.WARNING,
+                    "remote_file_id_names_another_document",
+                    f"{backend_name} document with this ID is not this file; "
+                    f"removing it from MediKeep only",
+                    file_record,
+                )
+                return True
             logger.info(
                 f"Attempting to delete uploaded document {document_id} "
                 f"from {backend_name} (sync_status: {file_record.sync_status})"
             )
-            deleted = await delete_fn(db, file_record, current_user_id)
-            if not deleted:
-                logger.error(f"{backend_name} deletion failed for document {document_id}")
-                raise HTTPException(
-                    status_code=500,
-                    detail=(
-                        f"Failed to delete file from {backend_name}. "
-                        f"The document may still exist on the {backend_name} server."
-                    ),
+            # The record is kept on failure, so the message must say why
+            not_deleted = IntegrationFailure(
+                IntegrationErrorCode.GENERIC,
+                f"Failed to delete file from {backend_name}. "
+                f"The document may still exist on the {backend_name} server.",
+            )
+            try:
+                deleted = await delete_fn(db, file_record, current_user_id)
+            except Exception as e:
+                _log_file_event(
+                    logging.ERROR,
+                    "remote_file_delete_failed",
+                    f"{backend_name} did not delete the document",
+                    file_record,
+                    error=f"{type(e).__name__}: {e}",
                 )
+                raise_if_integration_failure(e, backend_name)
+                raise integration_http_exception(not_deleted, status_code=500) from e
+            if not deleted:
+                _log_file_event(
+                    logging.ERROR,
+                    "remote_file_delete_skipped",
+                    f"{backend_name} is not set up for this user; the document was not deleted",
+                    file_record,
+                )
+                raise integration_http_exception(not_deleted, status_code=500)
 
         return False
 
-    async def delete_file(self, db: Session, file_id: int, current_user_id: Optional[int] = None) -> FileOperationResult:
+    async def delete_file(
+        self, db: Session, file_id: int, current_user_id: Optional[int] = None
+    ) -> FileOperationResult:
         """
         Delete a file by its ID from local, Paperless, or Papra storage.
 
@@ -600,16 +947,19 @@ class GenericEntityFileService:
 
             if file_record.storage_backend == "paperless":
                 is_linked_document = await self._handle_remote_backend_deletion(
-                    db, file_record,
+                    db,
+                    file_record,
                     backend_name="Paperless",
                     document_id_attr="paperless_document_id",
                     link_prefix="paperless://document/",
                     delete_fn=self._delete_from_paperless,
                     current_user_id=current_user_id,
+                    check_paperless_identity=True,
                 )
             elif file_record.storage_backend == "papra":
                 is_linked_document = await self._handle_remote_backend_deletion(
-                    db, file_record,
+                    db,
+                    file_record,
                     backend_name="Papra",
                     document_id_attr="papra_document_id",
                     link_prefix="papra://document/",
@@ -617,14 +967,28 @@ class GenericEntityFileService:
                     current_user_id=current_user_id,
                 )
             elif file_record.storage_backend == "local":
-                # Handle local file deletion
-                file_path = file_record.file_path
-                if os.path.exists(file_path):
+                # Remove the legacy row this file was migrated from too, or the
+                # startup migration would copy it back as a new attachment
+                legacy_copies = _legacy_lab_result_copies(db, file_record)
+                file_path = unshared_stored_file(
+                    db,
+                    file_record,
+                    {
+                        EntityFile: [file_record.id],
+                        LabResultFile: [
+                            legacy_copy.id for legacy_copy in legacy_copies
+                        ],
+                    },
+                )
+                if file_path:
                     trash_result = self.file_management_service.move_to_trash(
-                        file_path,
+                        str(file_path),
                         reason=f"Deleted via API for {file_record.entity_type} {file_record.entity_id}",
+                        entity_files=[file_record],
                     )
                     logger.info(f"File moved to trash: {trash_result}")
+                for legacy_copy in legacy_copies:
+                    db.delete(legacy_copy)
             else:
                 raise HTTPException(
                     status_code=400,
@@ -661,9 +1025,7 @@ class GenericEntityFileService:
             raise
         except Exception as e:
             logger.error(f"Error deleting file {file_id}: {str(e)}")
-            raise HTTPException(
-                status_code=500, detail=f"Failed to delete file: {str(e)}"
-            )
+            raise HTTPException(status_code=500, detail="Failed to delete file")
 
     async def get_file_download_info(
         self, db: Session, file_id: int, current_user_id: Optional[int] = None
@@ -686,42 +1048,50 @@ class GenericEntityFileService:
                     status_code=404, detail=f"File not found: {file_id}"
                 )
 
+            raise_if_stored_elsewhere(db, file_record, current_user_id)
+
             # Route to appropriate storage backend for download
-            logger.debug("Routing file download request", extra={
-                "file_id": file_id,
-                "storage_backend": file_record.storage_backend,
-                "has_paperless_doc_id": bool(file_record.paperless_document_id),
-                "component": "generic_entity_file_service"
-            })
+            logger.debug(
+                "Routing file download request",
+                extra={
+                    "file_id": file_id,
+                    "storage_backend": file_record.storage_backend,
+                    "has_paperless_doc_id": bool(file_record.paperless_document_id),
+                    "component": "generic_entity_file_service",
+                },
+            )
             if file_record.storage_backend == "paperless":
-                return await self._get_paperless_download_info(db, file_record, current_user_id)
-            elif file_record.storage_backend == "papra":
-                return await self._get_papra_download_info(db, file_record, current_user_id)
-            elif file_record.storage_backend == "local":
-                # Handle local file download
-                if not os.path.exists(file_record.file_path):
+                return await self._get_paperless_download_info(
+                    db, file_record, current_user_id
+                )
+            if file_record.storage_backend == "papra":
+                return await self._get_papra_download_info(
+                    db, file_record, current_user_id
+                )
+            if file_record.storage_backend == "local":
+                file_path = resolve_stored_file(file_record)
+                if not file_path:
                     raise HTTPException(
                         status_code=404,
                         detail=f"File not found on disk: {file_record.file_name}",
                     )
 
                 return (
-                    file_record.file_path,
+                    str(file_path),
                     file_record.file_name,
                     file_record.file_type or "application/octet-stream",
                 )
-            else:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Unsupported storage backend: {file_record.storage_backend}",
-                )
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported storage backend: {file_record.storage_backend}",
+            )
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"Error getting download info for file {file_id}: {str(e)}")
             raise HTTPException(
-                status_code=500, detail=f"Failed to get file download info: {str(e)}"
+                status_code=500, detail="Failed to get file download info"
             )
 
     async def get_file_view_info(
@@ -730,11 +1100,11 @@ class GenericEntityFileService:
         """
         Get file information for viewing (inline display).
         Similar to get_file_download_info but optimized for viewing.
-        
+
         Args:
             db: Database session
             file_id: ID of the file
-            
+
         Returns:
             Tuple of (file_path_or_content, filename, content_type)
         """
@@ -742,83 +1112,98 @@ class GenericEntityFileService:
             # Get file record from database
             file_record = db.query(EntityFile).filter(EntityFile.id == file_id).first()
             if not file_record:
-                raise HTTPException(
-                    status_code=404,
-                    detail="File not found"
-                )
+                raise HTTPException(status_code=404, detail="File not found")
+            raise_if_stored_elsewhere(db, file_record, current_user_id)
 
-            logger.info(f"Retrieving file for viewing: {file_record.file_name}")
-            
-            if file_record.storage_backend == 'paperless':
+            logger.debug(
+                "Retrieving file for viewing",
+                extra={
+                    "file_id": file_id,
+                    "storage_backend": file_record.storage_backend,
+                    "component": "generic_entity_file_service",
+                },
+            )
+
+            if file_record.storage_backend == "paperless":
                 # Handle Paperless files
                 if not file_record.paperless_document_id:
                     raise HTTPException(
-                        status_code=404,
-                        detail="Paperless document ID not found"
+                        status_code=404, detail="Paperless document ID not found"
                     )
 
                 # Convert document ID to int once to avoid redundant casting
                 document_id = int(file_record.paperless_document_id)
 
                 # Use existing paperless service to get file content
-                
+
                 # Get user for paperless credentials
                 if not current_user_id:
                     raise HTTPException(
                         status_code=401,
-                        detail="User authentication required for file viewing"
+                        detail="User authentication required for file viewing",
                     )
-                
+
                 user = db.query(User).filter(User.id == current_user_id).first()
                 if not user:
-                    raise HTTPException(
-                        status_code=404,
-                        detail="User not found"
-                    )
-                
+                    raise HTTPException(status_code=404, detail="User not found")
+
                 # Get user preferences for paperless configuration
                 user_prefs = (
                     db.query(UserPreferences)
                     .filter(UserPreferences.user_id == user.id)
                     .first()
                 )
-                
+
                 if not user_prefs or not user_prefs.paperless_enabled:
                     raise HTTPException(
-                        status_code=400,
-                        detail="Paperless integration is not enabled"
+                        status_code=400, detail="Paperless integration is not enabled"
                     )
-                
+
                 # Log authentication details for debugging
-                logger.debug(f"View debug - User: {user.id}, URL: {user_prefs.paperless_url}")
-                logger.debug(f"View debug - Has token: {bool(user_prefs.paperless_api_token_encrypted)}")
-                logger.debug(f"View debug - Has username: {bool(user_prefs.paperless_username_encrypted)}")
-                logger.debug(f"View debug - Has password: {bool(user_prefs.paperless_password_encrypted)}")
+                logger.debug(
+                    f"View debug - User: {user.id}, URL: {user_prefs.paperless_url}"
+                )
+                logger.debug(
+                    f"View debug - Has token: {bool(user_prefs.paperless_api_token_encrypted)}"
+                )
+                logger.debug(
+                    f"View debug - Has username: {bool(user_prefs.paperless_username_encrypted)}"
+                )
+                logger.debug(
+                    f"View debug - Has password: {bool(user_prefs.paperless_password_encrypted)}"
+                )
                 logger.debug(f"View debug - Document ID: {document_id}")
-                
+
                 # Create paperless service using token auth (supports 2FA)
                 from app.services.paperless_service import create_paperless_service
+
                 paperless_service = create_paperless_service(
                     user_prefs.paperless_url,
-                    encrypted_token=user_prefs.paperless_api_token_encrypted,
-                    encrypted_username=user_prefs.paperless_username_encrypted,
-                    encrypted_password=user_prefs.paperless_password_encrypted,
-                    user_id=user.id
+                    **credential_kwargs(user_prefs),
+                    user_id=user.id,
                 )
-                
+
                 logger.debug("Paperless service created successfully")
-                
+
                 # First test if we can read document metadata (less restrictive than download)
-                logger.debug(f"Testing document access for ID: {file_record.paperless_document_id}")
+                logger.debug(
+                    f"Testing document access for ID: {file_record.paperless_document_id}"
+                )
                 async with paperless_service:
                     try:
                         # Try to get document info first to test permissions
-                        async with paperless_service._make_request("GET", f"/api/documents/{document_id}/") as doc_response:
+                        async with paperless_service._make_request(
+                            "GET", f"/api/documents/{document_id}/"
+                        ) as doc_response:
                             if doc_response.status == 200:
                                 doc_info = await doc_response.json()
-                                logger.debug(f"Document info accessible: {doc_info.get('title', 'N/A')}")
+                                logger.debug(
+                                    f"Document info accessible: {doc_info.get('title', 'N/A')}"
+                                )
                             else:
-                                logger.debug(f"Document info failed: {doc_response.status}")
+                                logger.debug(
+                                    f"Document info failed: {doc_response.status}"
+                                )
                     except Exception as info_error:
                         logger.debug(f"Document info error: {info_error}")
 
@@ -828,39 +1213,43 @@ class GenericEntityFileService:
                         file_content = await paperless_service.download_document(
                             document_id=document_id
                         )
-                        logger.debug(f"Download completed, content size: {len(file_content) if file_content else 0}")
+                        logger.debug(
+                            f"Download completed, content size: {len(file_content) if file_content else 0}"
+                        )
                     except Exception as download_error:
-                        logger.error(f"Download failed for document {document_id}: {download_error}")
-                        logger.error(f"Document owner in search results might be different from authenticated user")
+                        logger.error(
+                            f"Download failed for document {document_id}: {download_error}"
+                        )
+                        logger.error(
+                            "Document owner in search results might be different from authenticated user"
+                        )
                         raise
-                
+
                 return file_content, file_record.file_name, file_record.file_type
-            elif file_record.storage_backend == 'papra':
+            if file_record.storage_backend == "papra":
                 # Handle Papra files - same pattern as download
-                return await self._get_papra_download_info(db, file_record, current_user_id)
-            elif file_record.storage_backend == 'local':
-                # Handle local files
-                file_path = file_record.file_path
-                if not os.path.exists(file_path):
+                return await self._get_papra_download_info(
+                    db, file_record, current_user_id
+                )
+            if file_record.storage_backend == "local":
+                file_path = resolve_stored_file(file_record)
+                if not file_path:
                     raise HTTPException(
-                        status_code=404,
-                        detail="File not found on disk"
+                        status_code=404, detail="File not found on disk"
                     )
 
-                return file_path, file_record.file_name, file_record.file_type
-            else:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Unsupported storage backend: {file_record.storage_backend}"
-                )
+                return str(file_path), file_record.file_name, file_record.file_type
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported storage backend: {file_record.storage_backend}",
+            )
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"Error retrieving file for viewing: {str(e)}")
             raise HTTPException(
-                status_code=500,
-                detail=f"Failed to retrieve file for viewing: {str(e)}"
+                status_code=500, detail="Failed to retrieve file for viewing"
             )
 
     def get_files_count_batch(
@@ -907,9 +1296,7 @@ class GenericEntityFileService:
             raise
         except Exception as e:
             logger.error(f"Error getting batch file counts: {str(e)}")
-            raise HTTPException(
-                status_code=500, detail=f"Failed to get file counts: {str(e)}"
-            )
+            raise HTTPException(status_code=500, detail="Failed to get file counts")
 
     async def _upload_to_local(
         self,
@@ -921,6 +1308,7 @@ class GenericEntityFileService:
         file_size: int,
         description: Optional[str] = None,
         category: Optional[str] = None,
+        current_user_id: Optional[int] = None,
     ) -> EntityFileResponse:
         """
         Upload file to local storage.
@@ -934,6 +1322,7 @@ class GenericEntityFileService:
             file_size: Size of file in bytes
             description: Optional description
             category: Optional category
+            current_user_id: ID of the user uploading the file
 
         Returns:
             EntityFileResponse with file details
@@ -963,6 +1352,7 @@ class GenericEntityFileService:
                 category=category,
                 storage_backend="local",
                 uploaded_at=get_utc_now(),
+                uploaded_by_user_id=current_user_id,
             )
 
             # Create database record from validated schema
@@ -1031,11 +1421,8 @@ class GenericEntityFileService:
                 detail="Paperless integration is not enabled for this user",
             )
 
-        # Check if we have either token OR username/password credentials
-        has_token = bool(user_prefs.paperless_api_token_encrypted)
-        has_credentials = bool(user_prefs.paperless_username_encrypted and user_prefs.paperless_password_encrypted)
-        
-        if not user_prefs.paperless_url or (not has_token and not has_credentials):
+        # Check that the chosen authentication method has saved credentials
+        if not user_prefs.paperless_url or not has_usable_credentials(user_prefs):
             raise HTTPException(
                 status_code=400, detail="Paperless configuration is incomplete"
             )
@@ -1044,10 +1431,10 @@ class GenericEntityFileService:
             # REMOVED: Problematic duplicate checking that was preventing uploads
             # The previous logic created fake "success" responses without actually
             # uploading files to Paperless, causing documents to never reach Paperless.
-            # 
+            #
             # Let Paperless handle its own duplicate detection at the server level.
             # This ensures all files are actually uploaded and processed by Paperless.
-            
+
             logger.info(
                 f"Uploading '{file.filename}' to Paperless for {entity_type} {entity_id} (user: {current_user_id})"
             )
@@ -1061,17 +1448,16 @@ class GenericEntityFileService:
                     "entity_id": entity_id,
                     "paperless_url": user_prefs.paperless_url,
                     "user_id": current_user_id,
-                }
+                },
             )
-            
+
             # Create paperless service using token auth (supports 2FA)
             from app.services.paperless_service import create_paperless_service
+
             paperless_service = create_paperless_service(
                 user_prefs.paperless_url,
-                encrypted_token=user_prefs.paperless_api_token_encrypted,
-                encrypted_username=user_prefs.paperless_username_encrypted,
-                encrypted_password=user_prefs.paperless_password_encrypted,
-                user_id=current_user_id
+                **credential_kwargs(user_prefs),
+                user_id=current_user_id,
             )
 
             # Upload to paperless
@@ -1083,9 +1469,9 @@ class GenericEntityFileService:
                     "entity_type": entity_type,
                     "entity_id": entity_id,
                     "user_id": current_user_id,
-                }
+                },
             )
-            
+
             async with paperless_service:
                 upload_result = await paperless_service.upload_document(
                     file_data=file_content,
@@ -1094,34 +1480,42 @@ class GenericEntityFileService:
                     entity_id=entity_id,
                     description=description,
                 )
-                
+
             logger.info(
                 f"UPLOAD_DEBUG: Paperless upload completed for '{file.filename}'",
                 extra={
                     "file_name": file.filename,
                     "upload_result": upload_result,
                     "user_id": current_user_id,
-                }
+                },
             )
 
             # Check if we got a document_id immediately (already processed) or just task_id (processing)
             document_id = upload_result.get("document_id")
             task_id = upload_result.get("task_id")
-            
+
             if document_id:
                 # Document was processed immediately - use normal flow
                 sync_status = "synced"
                 paperless_id = document_id
-                paperless_task_uuid = None  # No need to track task when already processed
+                paperless_task_uuid = (
+                    None  # No need to track task when already processed
+                )
                 last_sync = get_utc_now()
-                logger.info(f"Document processed immediately: {file.filename} -> document_id: {document_id}")
+                logger.info(
+                    f"Document processed immediately: {file.filename} -> document_id: {document_id}"
+                )
             elif task_id:
                 # Document is being processed - store task_id for polling
                 sync_status = "processing"
-                paperless_id = None  # No document ID yet - don't set until processing completes
+                paperless_id = (
+                    None  # No document ID yet - don't set until processing completes
+                )
                 paperless_task_uuid = task_id  # Store task UUID for polling
                 last_sync = None
-                logger.info(f"Document queued for processing: {file.filename} -> task_id: {task_id}")
+                logger.info(
+                    f"Document queued for processing: {file.filename} -> task_id: {task_id}"
+                )
             else:
                 # No document ID or task ID - something went wrong
                 raise Exception("No document ID or task ID returned from Paperless")
@@ -1143,10 +1537,14 @@ class GenericEntityFileService:
                 last_sync_at=last_sync,
                 paperless_document_id=paperless_id,  # Only set when document is processed
                 paperless_task_uuid=paperless_task_uuid,  # Task UUID for Paperless processing
+                uploaded_by_user_id=current_user_id,
             )
 
-            # Create database record from validated schema
-            entity_file = EntityFile(**file_create.model_dump())
+            # Create database record from validated schema; hashing a large file would block the event loop
+            entity_file = EntityFile(
+                **file_create.model_dump(),
+                **await asyncio.to_thread(_content_digests, file_content),
+            )
 
             db.add(entity_file)
             db.commit()
@@ -1162,14 +1560,15 @@ class GenericEntityFileService:
             # Future: Implement with Celery, background threads, or cron job
 
             response = EntityFileResponse.model_validate(entity_file)
-            logger.info(f"Returning response with task_uuid: {response.paperless_task_uuid}")
+            logger.info(
+                f"Returning response with task_uuid: {response.paperless_task_uuid}"
+            )
             return response
 
         except Exception as e:
             logger.error(f"Error uploading to paperless: {str(e)}")
-            raise HTTPException(
-                status_code=500, detail=f"Failed to upload to paperless: {str(e)}"
-            )
+            raise_if_integration_failure(e, "Paperless")
+            raise HTTPException(status_code=500, detail="Failed to upload to paperless")
 
     async def _upload_to_papra(
         self,
@@ -1208,7 +1607,7 @@ class GenericEntityFileService:
                     "entity_type": entity_type,
                     "entity_id": entity_id,
                     "user_id": current_user_id,
-                }
+                },
             )
 
             async with papra_client:
@@ -1239,6 +1638,7 @@ class GenericEntityFileService:
                 last_sync_at=get_utc_now(),
                 papra_document_id=document_id,
                 papra_organization_id=user_prefs.papra_organization_id,
+                uploaded_by_user_id=current_user_id,
             )
 
             entity_file = EntityFile(**file_create.model_dump())
@@ -1255,9 +1655,8 @@ class GenericEntityFileService:
 
         except Exception as e:
             logger.error(f"Error uploading to Papra: {str(e)}")
-            raise HTTPException(
-                status_code=500, detail=f"Failed to upload to Papra: {str(e)}"
-            )
+            raise_if_integration_failure(e, "Papra")
+            raise HTTPException(status_code=500, detail="Failed to upload to Papra")
 
     async def _get_papra_download_info(
         self, db: Session, file_record, current_user_id: Optional[int] = None
@@ -1268,14 +1667,13 @@ class GenericEntityFileService:
 
             if not file_record.papra_document_id:
                 raise HTTPException(
-                    status_code=404,
-                    detail="Papra document ID not found"
+                    status_code=404, detail="Papra document ID not found"
                 )
 
             if not current_user_id:
                 raise HTTPException(
                     status_code=401,
-                    detail="User authentication required for Papra file access"
+                    detail="User authentication required for Papra file access",
                 )
 
             user_prefs = (
@@ -1286,11 +1684,12 @@ class GenericEntityFileService:
 
             if not user_prefs or not user_prefs.papra_enabled:
                 raise HTTPException(
-                    status_code=400,
-                    detail="Papra integration is not enabled"
+                    status_code=400, detail="Papra integration is not enabled"
                 )
 
-            org_id = file_record.papra_organization_id or user_prefs.papra_organization_id
+            org_id = effective_papra_organization(
+                file_record.papra_organization_id, user_prefs.papra_organization_id
+            )
 
             papra_client = create_papra_client(
                 url=user_prefs.papra_url,
@@ -1304,56 +1703,60 @@ class GenericEntityFileService:
                     file_record.papra_document_id
                 )
 
-            return file_content, file_record.file_name, file_record.file_type or "application/octet-stream"
+            return (
+                file_content,
+                file_record.file_name,
+                file_record.file_type or "application/octet-stream",
+            )
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"Error downloading from Papra: {str(e)}")
             raise HTTPException(
-                status_code=500,
-                detail=f"Failed to download file from Papra: {str(e)}"
+                status_code=500, detail="Failed to download file from Papra"
             )
 
     async def _delete_from_papra(
         self, db: Session, file_record, current_user_id: Optional[int] = None
     ) -> bool:
-        """Delete a file from Papra."""
-        try:
-            from app.services.papra_client import create_papra_client
+        """Delete a file from Papra.
 
-            if not file_record.papra_document_id:
-                logger.warning("No Papra document ID found, skipping remote deletion")
-                return True
+        Raises the client's error when Papra does not delete the document, so the
+        caller can say why.
+        """
+        from app.services.papra_client import create_papra_client
 
-            user_prefs = (
-                db.query(UserPreferences)
-                .filter(UserPreferences.user_id == current_user_id)
-                .first()
-            )
+        if not file_record.papra_document_id:
+            logger.warning("No Papra document ID found, skipping remote deletion")
+            return True
 
-            if not user_prefs or not user_prefs.papra_enabled:
-                logger.warning("Papra not enabled, skipping remote deletion")
-                return True
+        user_prefs = (
+            db.query(UserPreferences)
+            .filter(UserPreferences.user_id == current_user_id)
+            .first()
+        )
 
-            org_id = file_record.papra_organization_id or user_prefs.papra_organization_id
+        if not user_prefs or not user_prefs.papra_enabled:
+            logger.warning("Papra not enabled, skipping remote deletion")
+            return True
 
-            papra_client = create_papra_client(
-                url=user_prefs.papra_url,
-                encrypted_token=user_prefs.papra_api_token_encrypted,
-                organization_id=org_id,
-                user_id=current_user_id,
-            )
+        org_id = effective_papra_organization(
+            file_record.papra_organization_id, user_prefs.papra_organization_id
+        )
 
-            async with papra_client:
-                result = await papra_client.delete_document(file_record.papra_document_id)
+        papra_client = create_papra_client(
+            url=user_prefs.papra_url,
+            encrypted_token=user_prefs.papra_api_token_encrypted,
+            organization_id=org_id,
+            user_id=current_user_id,
+        )
 
-            logger.info(f"Papra document {file_record.papra_document_id} deleted: {result}")
-            return result
+        async with papra_client:
+            await papra_client.delete_document(file_record.papra_document_id)
 
-        except Exception as e:
-            logger.error(f"Error deleting from Papra: {str(e)}")
-            return False
+        logger.info(f"Papra document {file_record.papra_document_id} deleted")
+        return True
 
     def update_file_metadata(
         self,
@@ -1401,14 +1804,54 @@ class GenericEntityFileService:
         except Exception as e:
             logger.error(f"Error updating file metadata {file_id}: {str(e)}")
             raise HTTPException(
-                status_code=500, detail=f"Failed to update file metadata: {str(e)}"
+                status_code=500, detail="Failed to update file metadata"
             )
 
+    async def _paperless_id_names_another_document(
+        self, db: Session, file_record: EntityFile, current_user_id: Optional[int]
+    ) -> bool:
+        """Whether the user's Paperless holds a document with this file's ID under another name.
+
+        False when that cannot be told (no settings, not found, or the request fails).
+        """
+        # Integer IDs repeat across instances, and the uploader is unknown or their URL changed
+        if not current_user_id:
+            return False
+        user_prefs = (
+            db.query(UserPreferences)
+            .filter(UserPreferences.user_id == current_user_id)
+            .first()
+        )
+        if not user_prefs or not user_prefs.paperless_enabled:
+            return False
+        try:
+            async with await self._create_paperless_client(
+                user_prefs, current_user_id
+            ) as paperless_client:
+                document = await paperless_client.get_document_info(
+                    file_record.paperless_document_id
+                )
+        except Exception as e:
+            _log_file_event(
+                logging.WARNING,
+                "paperless_document_identity_check_failed",
+                "Could not read the Paperless document before deleting it",
+                file_record,
+                error=type(e).__name__,
+            )
+            return False
+        return document is not None and not _file_name_matches(
+            document, file_record.file_name
+        )
+
     async def _delete_from_paperless(
-        self, db: Session, file_record: EntityFile, current_user_id: Optional[int] = None
+        self,
+        db: Session,
+        file_record: EntityFile,
+        current_user_id: Optional[int] = None,
     ) -> bool:
         """
-        Delete file from paperless-ngx storage and verify deletion.
+        Delete file from paperless-ngx storage.
 
         Args:
             db: Database session
@@ -1416,7 +1859,12 @@ class GenericEntityFileService:
             current_user_id: User ID for paperless service
 
         Returns:
-            True if successfully deleted and verified, False otherwise
+            True if deleted (or already gone), False if Paperless is not set up
+            for this user
+
+        Raises:
+            The client's error when Paperless does not delete the document, so
+            the caller can say why
         """
         if not file_record.paperless_document_id:
             logger.warning(
@@ -1427,62 +1875,37 @@ class GenericEntityFileService:
         # Get user preferences to create paperless service
         if not current_user_id:
             logger.warning(
-                f"Cannot delete from paperless: no user ID provided for authentication"
+                "Cannot delete from paperless: no user ID provided for authentication"
             )
             return False
-            
+
         user_prefs = (
             db.query(UserPreferences)
-            .filter(
-                UserPreferences.user_id == current_user_id
-            )
+            .filter(UserPreferences.user_id == current_user_id)
             .first()
         )
 
         if not user_prefs or not user_prefs.paperless_enabled:
             logger.warning(
-                f"Cannot delete from paperless: user preferences not found or disabled for user {current_user_id}"
+                f"Paperless deletion skipped: user preferences not found or disabled for user {current_user_id}"
             )
             return False
 
-        try:
-            logger.info(f"Starting deletion process for document {file_record.paperless_document_id} for user {current_user_id}")
-            
-            # Create paperless client using new simplified architecture
-            logger.debug("Creating paperless client...")
-            async with await self._create_paperless_client(user_prefs, current_user_id) as paperless_client:
-                logger.info("Paperless client created successfully, attempting deletion")
+        async with await self._create_paperless_client(
+            user_prefs, current_user_id
+        ) as paperless_client:
+            await paperless_client.delete_document(file_record.paperless_document_id)
 
-                # Delete from paperless - the new client handles errors internally
-                logger.info(f"Calling paperless_client.delete_document for document {file_record.paperless_document_id}")
-                success = await paperless_client.delete_document(
-                    file_record.paperless_document_id
-                )
-                
-                logger.info(f"Paperless client delete_document returned: {success}")
-                
-                if success:
-                    logger.info(
-                        f"File successfully deleted from paperless: document_id={file_record.paperless_document_id}"
-                    )
-                    return True
-                else:
-                    logger.error(f"Paperless client reported deletion failed for document {file_record.paperless_document_id}")
-                    return False
-
-        except (PaperlessClientError, NewPaperlessConnectionError) as e:
-            logger.error(f"Paperless client error during deletion: {type(e).__name__}: {str(e)}")
-            import traceback
-            logger.error(f"Exception traceback: {traceback.format_exc()}")
-            return False
-        except Exception as e:
-            logger.error(f"Unexpected error during paperless deletion: {type(e).__name__}: {str(e)}")
-            import traceback
-            logger.error(f"Exception traceback: {traceback.format_exc()}")
-            return False
+        logger.info(
+            f"File deleted from paperless: document_id={file_record.paperless_document_id}"
+        )
+        return True
 
     async def _get_paperless_download_info(
-        self, db: Session, file_record: EntityFile, current_user_id: Optional[int] = None
+        self,
+        db: Session,
+        file_record: EntityFile,
+        current_user_id: Optional[int] = None,
     ) -> Tuple[bytes, str, str]:
         """
         Get file download info from paperless-ngx storage.
@@ -1508,14 +1931,12 @@ class GenericEntityFileService:
         if not current_user_id:
             raise HTTPException(
                 status_code=401,
-                detail="User authentication required for paperless file download"
+                detail="User authentication required for paperless file download",
             )
-        
+
         user_prefs = (
             db.query(UserPreferences)
-            .filter(
-                UserPreferences.user_id == current_user_id
-            )
+            .filter(UserPreferences.user_id == current_user_id)
             .first()
         )
 
@@ -1527,22 +1948,32 @@ class GenericEntityFileService:
 
         try:
             # Log authentication details for debugging
-            logger.debug(f"Download debug - User: {current_user_id}, URL: {user_prefs.paperless_url}")
-            logger.debug(f"Download debug - Has token: {bool(user_prefs.paperless_api_token_encrypted)}")
-            logger.debug(f"Download debug - Has username: {bool(user_prefs.paperless_username_encrypted)}")
-            logger.debug(f"Download debug - Has password: {bool(user_prefs.paperless_password_encrypted)}")
+            logger.debug(
+                f"Download debug - User: {current_user_id}, URL: {user_prefs.paperless_url}"
+            )
+            logger.debug(
+                f"Download debug - Has token: {bool(user_prefs.paperless_api_token_encrypted)}"
+            )
+            logger.debug(
+                f"Download debug - Has username: {bool(user_prefs.paperless_username_encrypted)}"
+            )
+            logger.debug(
+                f"Download debug - Has password: {bool(user_prefs.paperless_password_encrypted)}"
+            )
             logger.debug(f"Download debug - Document ID: {document_id}")
 
             # Create paperless client using new simplified architecture
-            async with await self._create_paperless_client(user_prefs, current_user_id) as paperless_client:
+            async with await self._create_paperless_client(
+                user_prefs, current_user_id
+            ) as paperless_client:
                 logger.debug("Paperless client created successfully")
 
                 # Download from paperless
                 logger.debug(f"Starting download for document ID: {document_id}")
-                file_content = await paperless_client.download_document(
-                    document_id
-                )
-            logger.debug(f"Download completed, content size: {len(file_content) if file_content else 0}")
+                file_content = await paperless_client.download_document(document_id)
+            logger.debug(
+                f"Download completed, content size: {len(file_content) if file_content else 0}"
+            )
 
             logger.info(
                 f"File downloaded from paperless: document_id={document_id}, size={len(file_content)}"
@@ -1558,89 +1989,72 @@ class GenericEntityFileService:
             logger.error(f"Failed to download file from paperless: {str(e)}")
             raise HTTPException(
                 status_code=500,
-                detail=f"Failed to download file from paperless: {str(e)}",
+                detail="Failed to download file from paperless",
             )
 
     async def _handle_orphaned_paperless_records(
-        self, db: Session, current_user_id: int
+        self,
+        db: Session,
+        current_user_id: int,
+        access: Optional[RemoteStorageAccess] = None,
     ) -> None:
         """
         Handle orphaned Paperless records - files marked as paperless storage
-        but with no document ID (indicating failed/incomplete uploads).
-        
-        These records need special handling because they can't be checked against 
-        Paperless since they don't have a valid document ID to query.
-        
+        with no document ID and no Paperless task still in progress (failed or
+        incomplete uploads).
+
+        These records need special handling because they can't be checked against
+        Paperless since they don't have a valid document ID to query. A record
+        whose task is still pending or processing is not an orphan: its task is
+        resolved later in the sync check, or by update_processing_files.
+
         Args:
             db: Database session
             current_user_id: User ID to check orphaned records for
         """
         try:
-            from app.models.models import LabResult, Procedure
-            from sqlalchemy import or_
-            
-            logger.info(f"🔍 ORPHAN CHECK - Checking orphaned paperless records for user {current_user_id}")
-            
-            # Find all paperless files WITHOUT document IDs (orphaned records)
-            orphaned_files = []
-            
-            # Lab result orphaned files (need to join through Patient)
-            from app.models.models import Patient
-            lab_orphans = (
-                db.query(EntityFile)
-                .join(LabResult, 
-                      (EntityFile.entity_type == "lab-result") & 
-                      (EntityFile.entity_id == LabResult.id))
-                .join(Patient, LabResult.patient_id == Patient.id)
-                .filter(
-                    Patient.user_id == current_user_id,
-                    EntityFile.storage_backend == "paperless",
-                    EntityFile.paperless_document_id.is_(None),  # NO document ID
-                )
-                .all()
+            # A failed task still counts as orphaned
+            access = access or RemoteStorageAccess.for_user(db, current_user_id)
+            orphaned_files = _sync_check_files(
+                db,
+                current_user_id,
+                access,
+                EntityFile.storage_backend == "paperless",
+                EntityFile.paperless_document_id.is_(None),
+                EntityFile.sync_status != "duplicate",  # A final state, not an orphan
+                or_(
+                    EntityFile.paperless_task_uuid.is_(None),
+                    EntityFile.sync_status.not_in(("pending", "processing")),
+                ),
             )
-            orphaned_files.extend(lab_orphans)
-            
-            # Procedure orphaned files (need to join through Patient)
-            procedure_orphans = (
-                db.query(EntityFile)
-                .join(Procedure,
-                      (EntityFile.entity_type == "procedure") &
-                      (EntityFile.entity_id == Procedure.id))
-                .join(Patient, Procedure.patient_id == Patient.id)
-                .filter(
-                    Patient.user_id == current_user_id,
-                    EntityFile.storage_backend == "paperless",
-                    EntityFile.paperless_document_id.is_(None),  # NO document ID
+
+            for file_record in orphaned_files:
+                old_status = file_record.sync_status
+                file_record.sync_status = "missing"
+                file_record.last_sync_at = get_utc_now()
+                _log_file_event(
+                    logging.WARNING,
+                    "paperless_orphaned_file_marked_missing",
+                    f"Paperless file has no document ID and no task in progress "
+                    f"({old_status} -> missing)",
+                    file_record,
                 )
-                .all()
-            )
-            orphaned_files.extend(procedure_orphans)
-            
+
             if orphaned_files:
-                logger.warning(f"🔍 ORPHAN CHECK - Found {len(orphaned_files)} orphaned paperless records for user {current_user_id}")
-                
-                for file_record in orphaned_files:
-                    old_status = file_record.sync_status
-                    
-                    # Mark as 'missing' since these files aren't accessible in Paperless
-                    file_record.sync_status = "missing"
-                    file_record.last_sync_at = get_utc_now()
-                    
-                    logger.warning(
-                        f"ORPHANED RECORD: {file_record.file_name} "
-                        f"(id: {file_record.id}, entity_type: {file_record.entity_type}, "
-                        f"status: {old_status} -> missing) - NO DOCUMENT ID, upload likely failed"
-                    )
-                
-                # Commit the changes
                 db.commit()
-                logger.info(f"🔍 ORPHAN CHECK - Updated {len(orphaned_files)} orphaned records to 'missing' status")
-            else:
-                logger.info(f"🔍 ORPHAN CHECK - No orphaned paperless records found for user {current_user_id}")
-                
+            logger.info(
+                f"Orphaned Paperless check marked {len(orphaned_files)} files missing",
+                extra={
+                    LogFields.CATEGORY: "app",
+                    LogFields.EVENT: "paperless_orphan_check_completed",
+                    LogFields.USER_ID: current_user_id,
+                },
+            )
+
         except Exception as e:
-            logger.error(f"Error handling orphaned paperless records for user {current_user_id}: {str(e)}")
+            logger.error(
+                f"Error handling orphaned paperless records for user {current_user_id}: {str(e)}"
+            )
             db.rollback()
             # Don't raise - this shouldn't stop the main sync check
 
@@ -1648,7 +2062,7 @@ class GenericEntityFileService:
         self, db: Session, current_user_id: int
     ) -> Dict[int, bool]:
         """
-        Check sync status for all Paperless documents for a user.
+        Check sync status for the Paperless documents ``_sync_check_files`` covers.
         This is the core function that verifies if documents deleted from Paperless
         are properly detected and marked as missing.
 
@@ -1659,110 +2073,34 @@ class GenericEntityFileService:
         Returns:
             Dictionary mapping file_id to existence status (True = exists, False = missing)
         """
-        logger.error(f"🔍 SYNC SERVICE - check_paperless_sync_status called for user {current_user_id}")
-        
-        # First, check for orphaned records (no document ID)
-        await self._handle_orphaned_paperless_records(db, current_user_id)
-        
+        logger.info(
+            "Paperless sync check started",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "paperless_sync_check_started",
+                LogFields.USER_ID: current_user_id,
+            },
+        )
+
+        # Another user's upload is only in their Paperless, unless they use this one
+        access = RemoteStorageAccess.for_user(db, current_user_id)
+        await self._handle_orphaned_paperless_records(db, current_user_id, access)
+
         try:
-            # Get all paperless files for the user by joining with entity tables
-            from app.models.models import LabResult, Procedure
-            from sqlalchemy import or_
-            
-            # First, let's see what entity types actually exist for paperless files
-            all_paperless_files = (
-                db.query(EntityFile)
-                .filter(
-                    EntityFile.storage_backend == "paperless",
-                    EntityFile.paperless_document_id.isnot(None),
-                )
-                .all()
+            paperless_files = _sync_check_files(
+                db,
+                current_user_id,
+                access,
+                EntityFile.storage_backend == "paperless",
             )
-            
-            logger.debug(f"Total paperless files in system: {len(all_paperless_files)}")
-            for f in all_paperless_files:
-                logger.debug(f"File {f.id}: entity_type='{f.entity_type}', entity_id={f.entity_id}, document_id={f.paperless_document_id}")
-            
-            # Build a union query to find paperless files across all entity types for this user
-            paperless_files = []
-            
-            # Query lab result files (need to join through Patient to get user_id)
-            logger.debug(f"Querying lab result files for user {current_user_id}")
-            from app.models.models import Patient
-            lab_files = (
-                db.query(EntityFile)
-                .join(LabResult, 
-                      (EntityFile.entity_type == "lab-result") & 
-                      (EntityFile.entity_id == LabResult.id))
-                .join(Patient, LabResult.patient_id == Patient.id)
-                .filter(
-                    Patient.user_id == current_user_id,
-                    EntityFile.storage_backend == "paperless",
-                )
-                .all()
+            logger.info(
+                f"Found {len(paperless_files)} paperless files for user {current_user_id}"
             )
-            logger.debug(f"Found {len(lab_files)} lab result files")
-            paperless_files.extend(lab_files)
-            
-            # Query procedure files (need to join through Patient to get user_id)
-            logger.debug(f"Querying procedure files for user {current_user_id}")
-            procedure_files = (
-                db.query(EntityFile)
-                .join(Procedure,
-                      (EntityFile.entity_type == "procedure") &
-                      (EntityFile.entity_id == Procedure.id))
-                .join(Patient, Procedure.patient_id == Patient.id)
-                .filter(
-                    Patient.user_id == current_user_id,
-                    EntityFile.storage_backend == "paperless",
-                )
-                .all()
-            )
-            logger.debug(f"Found {len(procedure_files)} procedure files")
-            paperless_files.extend(procedure_files)
-            
-            # Query insurance files (need to join through Patient to get user_id)
-            logger.debug(f"Querying insurance files for user {current_user_id}")
-            from app.models.models import Insurance
-            insurance_files = (
-                db.query(EntityFile)
-                .join(Insurance,
-                      (EntityFile.entity_type == "insurance") &
-                      (EntityFile.entity_id == Insurance.id))
-                .join(Patient, Insurance.patient_id == Patient.id)
-                .filter(
-                    Patient.user_id == current_user_id,
-                    EntityFile.storage_backend == "paperless",
-                )
-                .all()
-            )
-            logger.debug(f"Found {len(insurance_files)} insurance files")
-            paperless_files.extend(insurance_files)
-            
-            # Query visit files (need to join through Patient to get user_id)
-            logger.debug(f"Querying visit files for user {current_user_id}")
-            from app.models.models import Encounter
-            visit_files = (
-                db.query(EntityFile)
-                .join(Encounter,
-                      (EntityFile.entity_type == "visit") &
-                      (EntityFile.entity_id == Encounter.id))
-                .join(Patient, Encounter.patient_id == Patient.id)
-                .filter(
-                    Patient.user_id == current_user_id,
-                    EntityFile.storage_backend == "paperless",
-                )
-                .all()
-            )
-            logger.debug(f"Found {len(visit_files)} visit files")
-            paperless_files.extend(visit_files)
-            
-            logger.info(f"Found {len(paperless_files)} paperless files for user {current_user_id}: "
-                       f"{len(lab_files)} lab results, {len(procedure_files)} procedures, "
-                       f"{len(insurance_files)} insurance, {len(visit_files)} visits")
 
             if not paperless_files:
-                logger.info(f"No Paperless files found for sync check (user: {current_user_id})")
+                logger.info(
+                    f"No Paperless files found for sync check (user: {current_user_id})"
+                )
                 return {}
 
             # Get user's paperless configuration
@@ -1773,28 +2111,31 @@ class GenericEntityFileService:
             )
 
             if not user_prefs or not user_prefs.paperless_enabled:
-                logger.warning(f"Cannot check paperless sync: user preferences not found or disabled (user: {current_user_id})")
+                logger.warning(
+                    f"Cannot check paperless sync: user preferences not found or disabled (user: {current_user_id})"
+                )
                 return {}
 
             # Check if credentials exist (either token or username/password)
-            has_auth = (user_prefs.paperless_api_token_encrypted or 
-                       (user_prefs.paperless_username_encrypted and user_prefs.paperless_password_encrypted))
+            has_auth = has_usable_credentials(user_prefs)
             if not user_prefs.paperless_url or not has_auth:
-                logger.warning(f"Cannot check paperless sync: incomplete paperless configuration (user: {current_user_id})")
+                logger.warning(
+                    f"Cannot check paperless sync: incomplete paperless configuration (user: {current_user_id})"
+                )
                 return {}
 
             # Create paperless service using SAME auth method as upload for consistency
             # This ensures sync check uses the exact same authentication as file uploads,
             # preventing false missing document detection due to auth differences
             from app.services.paperless_service import create_paperless_service
-            
-            logger.info(f"Creating paperless service for sync check using consistent auth method for user {current_user_id}")
-            
+
+            logger.info(
+                f"Creating paperless service for sync check using consistent auth method for user {current_user_id}"
+            )
+
             paperless_service = create_paperless_service(
                 user_prefs.paperless_url,
-                encrypted_token=user_prefs.paperless_api_token_encrypted,
-                encrypted_username=user_prefs.paperless_username_encrypted,
-                encrypted_password=user_prefs.paperless_password_encrypted,
+                **credential_kwargs(user_prefs),
                 user_id=current_user_id,
             )
 
@@ -1802,116 +2143,141 @@ class GenericEntityFileService:
             missing_count = 0
             error_count = 0
             processing_count = 0
-            
-            logger.info(f"Starting sync check for {len(paperless_files)} Paperless documents (user: {current_user_id})")
-            logger.info(f"Sync check using auth method: {paperless_service.get_auth_type()}")
-            
+            unconfirmed_count = 0
+
+            logger.info(
+                f"Starting sync check for {len(paperless_files)} Paperless documents (user: {current_user_id})"
+            )
+            logger.info(
+                f"Sync check using auth method: {paperless_service.get_auth_type()}"
+            )
+
             # First pass: resolve any task UUIDs to document IDs if possible
-            await self._resolve_task_uuids_to_document_ids(db, paperless_service, paperless_files)
-            
+            await self._resolve_task_uuids_to_document_ids(
+                db, paperless_service, paperless_files, current_user_id
+            )
+
             # Check each document
             async with paperless_service:
                 for file_record in paperless_files:
                     try:
                         document_id = file_record.paperless_document_id
-                        
+
                         # Skip files that don't have a valid document ID
                         if not document_id:
                             # If file has task UUID and is marked as missing, try fallback search
-                            if file_record.sync_status == "missing" and file_record.paperless_task_uuid:
-                                logger.info(f"🔍 SYNC CHECK - File {file_record.file_name} (id: {file_record.id}) marked as missing but has task UUID - attempting fallback search")
-                                
-                                # Try fallback search for document by filename and upload timestamp
-                                fallback_doc_id = await self._search_document_by_filename_and_time(
-                                    file_record.file_name, 
-                                    file_record.uploaded_at,
-                                    paperless_service
+                            if (
+                                file_record.sync_status == "missing"
+                                and file_record.paperless_task_uuid
+                            ):
+                                fallback_doc_id = (
+                                    await self._link_document_found_by_checksum(
+                                        file_record, paperless_service, current_user_id
+                                    )
                                 )
-                                
+
                                 if fallback_doc_id:
-                                    # Found the document using fallback search
-                                    file_record.paperless_document_id = str(fallback_doc_id)
-                                    file_record.paperless_task_uuid = None  # Clear task UUID
-                                    file_record.sync_status = "synced"
-                                    file_record.last_sync_at = get_utc_now()
                                     sync_status[file_record.id] = True  # Mark as found
-                                    logger.info(f"🔍 SYNC CHECK - Fallback search found document ID {fallback_doc_id} for file {file_record.file_name}")
+                                    _log_file_event(
+                                        logging.INFO,
+                                        "paperless_missing_file_relinked",
+                                        f"Missing file found as Paperless document {fallback_doc_id}",
+                                        file_record,
+                                    )
                                     # Continue with document existence check now that we have an ID
-                                    document_id = str(fallback_doc_id)
+                                    document_id = fallback_doc_id
                                 else:
-                                    # Fallback failed - keep as missing
-                                    logger.error(f"🔍 SYNC CHECK - Fallback search failed for file {file_record.file_name}")
-                                    sync_status[file_record.id] = False  # Mark as missing in sync status
+                                    _log_file_event(
+                                        logging.WARNING,
+                                        "paperless_missing_file_not_found",
+                                        "Missing file not found by checksum and upload time",
+                                        file_record,
+                                    )
+                                    sync_status[file_record.id] = (
+                                        False  # Mark as missing in sync status
+                                    )
                                     missing_count += 1
                                     continue
                             elif file_record.sync_status == "missing":
                                 # If orphan detection already marked this as missing and no task UUID, don't change it
-                                logger.info(f"🔍 SYNC CHECK - File {file_record.file_name} (id: {file_record.id}) already marked as missing (orphaned record)")
-                                sync_status[file_record.id] = False  # Mark as missing in sync status
+                                sync_status[file_record.id] = (
+                                    False  # Mark as missing in sync status
+                                )
                                 missing_count += 1
                                 continue
+                            elif file_record.sync_status in ("duplicate", "failed"):
+                                # Paperless kept the earlier upload or rejected this one,
+                                # so there is nothing more to find. The orphan check
+                                # marks failed uploads missing on the next sync check.
+                                sync_status[file_record.id] = True
+                                continue
                             else:
-                                # Mark as processing if not already marked as missing
-                                logger.info(f"🔍 SYNC CHECK - Skipping file {file_record.file_name} (id: {file_record.id}) - no document ID yet (likely still processing)")
+                                # No document ID yet, so most likely still processing
                                 if file_record.sync_status != "processing":
                                     file_record.sync_status = "processing"
                                     file_record.last_sync_at = get_utc_now()
                                     processing_count += 1
-                                sync_status[file_record.id] = True  # Don't mark as missing if still processing
+                                sync_status[file_record.id] = (
+                                    True  # Don't mark as missing if still processing
+                                )
                                 continue
-                        
+
                         # Only skip if we have an active task UUID (indicating still processing)
                         # Don't skip based on document ID format alone - document IDs can be UUIDs too
                         if file_record.paperless_task_uuid:
-                            logger.info(f"🔍 SYNC CHECK - Skipping file {file_record.file_name} (id: {file_record.id}) - has active task UUID {file_record.paperless_task_uuid}, still processing")
                             if file_record.sync_status != "processing":
                                 file_record.sync_status = "processing"
                                 file_record.last_sync_at = get_utc_now()
                                 processing_count += 1
-                            sync_status[file_record.id] = True  # Don't mark as missing if still processing
+                            sync_status[file_record.id] = (
+                                True  # Don't mark as missing if still processing
+                            )
                             continue
-                        
-                        # Log what we're checking
-                        logger.info(f"🔍 SYNC CHECK - Checking document {document_id} for file {file_record.file_name} (id: {file_record.id})")
-                        
-                        # Check if document exists in Paperless
-                        exists = await paperless_service.check_document_exists(document_id)
-                        logger.info(f"🔍 SYNC CHECK - Document {document_id} exists: {exists}")
-                        
-                        # Add detailed logging when marking documents as missing
+
+                        exists = await paperless_service.check_document_exists(
+                            document_id
+                        )
                         if not exists:
-                            logger.warning(f"🚨 SYNC CHECK - Document {document_id} (file: {file_record.file_name}, ID: {file_record.id}) will be marked as MISSING. "
-                                         f"This could be due to: 1) Document deleted from Paperless, 2) Authentication/permission issues, 3) Invalid document ID. "
-                                         f"Current sync_status: {file_record.sync_status}")
-                        
-                        sync_status[file_record.id] = exists
-                        
-                        # Debug: Log what we're about to do
-                        logger.info(f"🔍 SYNC CHECK DEBUG - About to update status for document {document_id}: exists={exists}, current_status={file_record.sync_status}")
-                        
-                        # Update sync status in database based on result
-                        if not exists:
+                            if not _not_found_means_missing(
+                                file_record, current_user_id
+                            ):
+                                sync_status[file_record.id] = None
+                                unconfirmed_count += 1
+                                _log_file_event(
+                                    logging.INFO,
+                                    "paperless_file_not_visible",
+                                    f"Paperless document {document_id} not visible to "
+                                    f"this account; status left as {file_record.sync_status}",
+                                    file_record,
+                                )
+                                continue
+                            sync_status[file_record.id] = False
                             old_status = file_record.sync_status
-                            logger.info(f"🔍 SYNC CHECK DEBUG - Before update: file_record.sync_status = {file_record.sync_status}")
-                            
                             file_record.sync_status = "missing"
                             file_record.last_sync_at = get_utc_now()
                             missing_count += 1
-                            
-                            logger.info(f"🔍 SYNC CHECK DEBUG - After update: file_record.sync_status = {file_record.sync_status}")
-                            logger.info(f"Document marked as MISSING: {file_record.file_name} "
-                                      f"(id: {file_record.id}, document_id: {document_id}, "
-                                      f"old_status: {old_status} -> missing)")
+                            # Also seen when the account lost permission to the document
+                            _log_file_event(
+                                logging.WARNING,
+                                "paperless_file_marked_missing",
+                                f"Paperless document {document_id} not found "
+                                f"({old_status} -> missing)",
+                                file_record,
+                            )
                         else:
-                            # Document exists - update status appropriately
+                            sync_status[file_record.id] = True
                             old_status = file_record.sync_status
-                            
+
                             # If it was previously missing or in error, mark as synced
                             if old_status in ["missing", "error", "processing"]:
                                 file_record.sync_status = "synced"
                                 file_record.last_sync_at = get_utc_now()
-                                logger.info(f"Document status recovered: {file_record.file_name} "
-                                          f"(id: {file_record.id}, {old_status} -> synced)")
+                                _log_file_event(
+                                    logging.INFO,
+                                    "paperless_file_recovered",
+                                    f"Paperless document found again ({old_status} -> synced)",
+                                    file_record,
+                                )
                             elif old_status == "synced":
                                 # Already synced, just update timestamp
                                 file_record.last_sync_at = get_utc_now()
@@ -1920,74 +2286,84 @@ class GenericEntityFileService:
                                 file_record.last_sync_at = get_utc_now()
                                 if old_status == "processing":
                                     processing_count += 1
-                        
+
                     except PaperlessAuthenticationError as auth_error:
                         # Authentication errors should stop the entire sync check
-                        logger.error(f"Authentication error during sync check: {str(auth_error)}")
+                        logger.error(
+                            f"Authentication error during sync check: {str(auth_error)}"
+                        )
                         raise auth_error
-                        
+
                     except PaperlessError as paperless_error:
                         # Handle specific paperless errors (e.g., connection issues)
                         error_count += 1
                         old_status = file_record.sync_status
-                        
-                        logger.warning(f"Paperless error checking document {file_record.paperless_document_id} "
-                                     f"for file {file_record.file_name}: {str(paperless_error)}")
-                        
+
                         # For connection/network errors, don't mark as missing - mark as error
-                        sync_status[file_record.id] = None  # Indicates error, not missing
+                        sync_status[file_record.id] = (
+                            None  # Indicates error, not missing
+                        )
                         file_record.sync_status = "error"
                         file_record.last_sync_at = get_utc_now()
-                        
-                        logger.warning(f"Document marked as ERROR: {file_record.file_name} "
-                                     f"(id: {file_record.id}, {old_status} -> error)")
-                        
+                        _log_file_event(
+                            logging.WARNING,
+                            "paperless_file_check_failed",
+                            f"Paperless error checking document "
+                            f"{file_record.paperless_document_id} ({old_status} -> error)",
+                            file_record,
+                            error=str(paperless_error),
+                        )
+
                     except Exception as e:
-                        # Unexpected errors
                         error_count += 1
                         old_status = file_record.sync_status
-                        
-                        logger.error(f"🚨 SYNC CHECK EXCEPTION - Unexpected error checking document {file_record.paperless_document_id} "
-                                   f"for file {file_record.file_name}: {str(e)}")
-                        logger.error(f"🚨 SYNC CHECK EXCEPTION - Exception type: {type(e)}")
-                        import traceback
-                        logger.error(f"🚨 SYNC CHECK EXCEPTION - Traceback: {traceback.format_exc()}")
-                        
-                        sync_status[file_record.id] = None  # Indicates error, not missing
+
+                        sync_status[file_record.id] = (
+                            None  # Indicates error, not missing
+                        )
                         file_record.sync_status = "error"
                         file_record.last_sync_at = get_utc_now()
-                        
-                        logger.warning(f"Document marked as ERROR: {file_record.file_name} "
-                                     f"(id: {file_record.id}, {old_status} -> error)")
+                        _log_file_event(
+                            logging.ERROR,
+                            "paperless_file_check_error",
+                            f"Unexpected error checking Paperless document "
+                            f"{file_record.paperless_document_id} ({old_status} -> error)",
+                            file_record,
+                            error=f"{type(e).__name__}: {e}",
+                            exc_info=True,
+                        )
 
             # Commit all database updates
             try:
-                logger.info(f"🔍 SYNC CHECK DEBUG - About to commit database changes. Missing count: {missing_count}")
                 db.commit()
-                logger.info(f"🔍 SYNC CHECK - Successfully committed database changes. Missing count: {missing_count}")
             except Exception as commit_error:
-                logger.error(f"🚨 SYNC CHECK COMMIT ERROR - Failed to commit sync status updates: {str(commit_error)}")
-                import traceback
-                logger.error(f"🚨 SYNC CHECK COMMIT ERROR - Traceback: {traceback.format_exc()}")
+                logger.error(
+                    f"Failed to commit Paperless sync status updates: {commit_error}",
+                    extra={
+                        LogFields.CATEGORY: "app",
+                        LogFields.EVENT: "paperless_sync_check_commit_failed",
+                        LogFields.USER_ID: current_user_id,
+                    },
+                    exc_info=True,
+                )
                 db.rollback()
                 # Return empty dict to indicate failure
                 return {}
 
             # Log summary of sync check results
-            synced_count = len(paperless_files) - missing_count - error_count - processing_count
-            logger.info(f"Paperless sync check completed (user: {current_user_id}): "
-                       f"{len(paperless_files)} total, {synced_count} synced, "
-                       f"{missing_count} missing, {processing_count} processing, {error_count} errors")
-
-            # Log missing files for debugging
-            if missing_count > 0:
-                missing_files = [f for f in paperless_files if sync_status.get(f.id) is False]
-                logger.warning(f"Missing documents detected: {[f.file_name for f in missing_files]}")
-            
-            # Log error files for debugging
-            if error_count > 0:
-                error_files = [f for f in paperless_files if sync_status.get(f.id) is None]
-                logger.warning(f"Documents with errors during sync check: {[f.file_name for f in error_files]}")
+            synced_count = (
+                len(paperless_files)
+                - missing_count
+                - error_count
+                - processing_count
+                - unconfirmed_count
+            )
+            logger.info(
+                f"Paperless sync check completed (user: {current_user_id}): "
+                f"{len(paperless_files)} total, {synced_count} synced, "
+                f"{missing_count} missing, {processing_count} processing, "
+                f"{unconfirmed_count} not visible, {error_count} errors"
+            )
 
             return sync_status
 
@@ -2000,7 +2376,7 @@ class GenericEntityFileService:
         self, db: Session, current_user_id: int
     ) -> Dict[int, Optional[bool]]:
         """
-        Check sync status for all Papra documents belonging to the current user.
+        Check sync status for the Papra documents ``_sync_check_files`` covers.
         Verifies if documents still exist on the Papra server.
 
         Args:
@@ -2013,38 +2389,19 @@ class GenericEntityFileService:
         """
         try:
             from app.services.papra_client import create_papra_client
-            from app.models.models import Patient, LabResult, Procedure
-            from app.models.models import Insurance, Encounter
 
-            # Scope query to current user by joining through entity -> Patient -> User
-            papra_files = []
-            entity_joins = [
-                ("lab-result", LabResult),
-                ("procedure", Procedure),
-                ("insurance", Insurance),
-                ("encounter", Encounter),
-            ]
-
-            for entity_type_str, entity_model in entity_joins:
-                files = (
-                    db.query(EntityFile)
-                    .join(
-                        entity_model,
-                        (EntityFile.entity_type == entity_type_str)
-                        & (EntityFile.entity_id == entity_model.id),
-                    )
-                    .join(Patient, entity_model.patient_id == Patient.id)
-                    .filter(
-                        Patient.user_id == current_user_id,
-                        EntityFile.storage_backend == "papra",
-                        EntityFile.papra_document_id.isnot(None),
-                    )
-                    .all()
-                )
-                papra_files.extend(files)
+            papra_files = _sync_check_files(
+                db,
+                current_user_id,
+                RemoteStorageAccess.for_user(db, current_user_id),
+                EntityFile.storage_backend == "papra",
+                EntityFile.papra_document_id.isnot(None),
+            )
 
             if not papra_files:
-                logger.info(f"No Papra files found for sync check (user: {current_user_id})")
+                logger.info(
+                    f"No Papra files found for sync check (user: {current_user_id})"
+                )
                 return {}
 
             # Get user's Papra configuration
@@ -2055,54 +2412,81 @@ class GenericEntityFileService:
             )
 
             if not user_prefs or not user_prefs.papra_enabled:
-                logger.warning(f"Cannot check Papra sync: not enabled (user: {current_user_id})")
+                logger.warning(
+                    f"Cannot check Papra sync: not enabled (user: {current_user_id})"
+                )
                 return {}
 
             if not user_prefs.papra_url or not user_prefs.papra_api_token_encrypted:
-                logger.warning(f"Cannot check Papra sync: incomplete config (user: {current_user_id})")
+                logger.warning(
+                    f"Cannot check Papra sync: incomplete config (user: {current_user_id})"
+                )
                 return {}
 
             sync_status = {}
             missing_count = 0
 
-            logger.info(f"Starting Papra sync check for {len(papra_files)} documents (user: {current_user_id})")
-
-            papra_client = create_papra_client(
-                url=user_prefs.papra_url,
-                encrypted_token=user_prefs.papra_api_token_encrypted,
-                organization_id=user_prefs.papra_organization_id,
-                user_id=current_user_id,
+            logger.info(
+                f"Starting Papra sync check for {len(papra_files)} documents (user: {current_user_id})"
             )
 
-            async with papra_client:
-                for file_record in papra_files:
-                    try:
-                        doc_id = file_record.papra_document_id
+            # Each file is read in its own organisation, as download and delete do
+            files_by_organization: Dict[Optional[str], List[EntityFile]] = defaultdict(
+                list
+            )
+            for file_record in papra_files:
+                files_by_organization[
+                    effective_papra_organization(
+                        file_record.papra_organization_id,
+                        user_prefs.papra_organization_id,
+                    )
+                ].append(file_record)
 
-                        doc_info = await papra_client.get_document_info(doc_id)
-                        exists = doc_info is not None
+            for organization_id, org_files in files_by_organization.items():
+                papra_client = create_papra_client(
+                    url=user_prefs.papra_url,
+                    encrypted_token=user_prefs.papra_api_token_encrypted,
+                    organization_id=organization_id,
+                    user_id=current_user_id,
+                )
+                async with papra_client:
+                    for file_record in org_files:
+                        try:
+                            doc_id = file_record.papra_document_id
 
-                        sync_status[file_record.id] = exists
+                            doc_info = await papra_client.get_document_info(doc_id)
+                            exists = doc_info is not None
 
-                        if not exists:
-                            old_status = file_record.sync_status
-                            file_record.sync_status = "missing"
-                            file_record.last_sync_at = get_utc_now()
-                            missing_count += 1
-                            logger.warning(
-                                f"Papra document missing: {file_record.file_name} "
-                                f"(id: {file_record.id}, doc_id: {doc_id}, {old_status} -> missing)"
+                            sync_status[file_record.id] = exists
+
+                            if not exists:
+                                old_status = file_record.sync_status
+                                file_record.sync_status = "missing"
+                                file_record.last_sync_at = get_utc_now()
+                                missing_count += 1
+                                _log_file_event(
+                                    logging.WARNING,
+                                    "papra_file_marked_missing",
+                                    f"Papra document {doc_id} not found "
+                                    f"({old_status} -> missing)",
+                                    file_record,
+                                )
+                            else:
+                                if file_record.sync_status in ["missing", "error"]:
+                                    file_record.sync_status = "synced"
+                                file_record.last_sync_at = get_utc_now()
+
+                        except Exception as e:
+                            _log_file_event(
+                                logging.ERROR,
+                                "papra_file_check_error",
+                                f"Error checking Papra document {file_record.papra_document_id}",
+                                file_record,
+                                error=str(e),
                             )
-                        else:
-                            if file_record.sync_status in ["missing", "error"]:
-                                file_record.sync_status = "synced"
+                            sync_status[file_record.id] = None
+                            file_record.sync_status = "error"
                             file_record.last_sync_at = get_utc_now()
-
-                    except Exception as e:
-                        logger.error(f"Error checking Papra document {file_record.papra_document_id}: {str(e)}")
-                        sync_status[file_record.id] = None
-                        file_record.sync_status = "error"
-                        file_record.last_sync_at = get_utc_now()
 
             db.commit()
 
@@ -2118,115 +2502,123 @@ class GenericEntityFileService:
             logger.error(f"Error checking Papra sync status: {str(e)}")
             return {}
 
-    async def _resolve_task_uuids_to_document_ids(self, db: Session, paperless_service, paperless_files: List) -> None:
+    async def _resolve_task_uuids_to_document_ids(
+        self,
+        db: Session,
+        paperless_service,
+        paperless_files: List,
+        current_user_id: int,
+    ) -> None:
         """
         Helper method to resolve task UUIDs to document IDs for files that have completed processing.
-        
+
         Args:
             db: Database session
             paperless_service: Paperless service instance
             paperless_files: List of EntityFile records with paperless storage
+            current_user_id: User whose Paperless ``paperless_service`` connects to
         """
         try:
-            import re
-            
             # Find files that have active task UUIDs (in the paperless_task_uuid field)
-            files_with_tasks = [
-                f for f in paperless_files 
-                if f.paperless_task_uuid
-            ]
-            
+            files_with_tasks = [f for f in paperless_files if f.paperless_task_uuid]
+
             if not files_with_tasks:
                 logger.info("No task UUIDs found to resolve during sync check")
                 return
-                
-            logger.info(f"Found {len(files_with_tasks)} files with task UUIDs to resolve during sync check")
-            
+
+            logger.info(
+                f"Found {len(files_with_tasks)} files with task UUIDs to resolve during sync check"
+            )
+
+            # Records whose task Paperless no longer knows (for example, after its
+            # task history was cleared). The task can't say which document it
+            # made, so these are looked up by checksum and upload time below.
+            unknown_task_files = []
+            tasks_forbidden = False
+
+            def defer_to_lookup(record):
+                # A record already marked missing gets the same search later in the sync check
+                if record.sync_status != "missing":
+                    unknown_task_files.append(record)
+
             for file_record in files_with_tasks:
                 try:
                     task_uuid = file_record.paperless_task_uuid
-                    logger.info(f"Attempting to resolve task UUID {task_uuid} for file {file_record.file_name}")
-                    
+                    if tasks_forbidden:
+                        defer_to_lookup(file_record)
+                        continue
+                    _log_file_event(
+                        logging.INFO,
+                        "paperless_task_resolution_started",
+                        "Resolving Paperless task",
+                        file_record,
+                        task_uuid=task_uuid,
+                    )
+
                     # Check task status to get document ID
-                    async with paperless_service._make_request("GET", f"/api/tasks/?task_id={task_uuid}") as response:
+                    async with paperless_service._make_request(
+                        "GET", f"/api/tasks/?task_id={task_uuid}"
+                    ) as response:
                         if response.status == 200:
-                            data = await response.json()
-                            
-                            # Handle both single task and list responses
-                            if isinstance(data, list):
-                                if not data:
-                                    logger.info(f"Task {task_uuid} not found in API response")
-                                    continue
-                                task_data = data[0]
-                            elif isinstance(data, dict):
-                                # If results key exists, it's paginated
-                                if "results" in data and data["results"]:
-                                    task_data = data["results"][0]
-                                else:
-                                    task_data = data
-                            else:
-                                logger.warning(f"Unexpected task response format: {type(data)}")
-                                continue
-                            
-                            status = task_data.get("status", "").lower()
-                            
-                            if status == "success":
-                                # Extract document ID from result
-                                result = task_data.get("result", {})
-                                document_id = None
-                                
-                                if isinstance(result, dict):
-                                    document_id = result.get("document_id") or result.get("id")
-                                elif isinstance(result, str):
-                                    # Parse document ID from string like "Success. New document id 2677 created"
-                                    match = re.search(r'document id (\d+)', result)
-                                    if match:
-                                        document_id = match.group(1)
-                                    else:
-                                        document_id = result
-                                else:
-                                    document_id = result
-                                    
-                                # Use centralized validation and fallback logic
-                                validated_doc_id = await self._validate_and_process_document_id(
-                                    document_id, file_record, paperless_service
+                            task_data = extract_task(await response.json(), task_uuid)
+
+                            if task_data is None:
+                                logger.info(
+                                    f"Task {task_uuid} not found in API response"
                                 )
-                                
-                                if validated_doc_id:
-                                    # Successfully validated or found via fallback
-                                    old_id = file_record.paperless_document_id
-                                    file_record.paperless_document_id = validated_doc_id
-                                    file_record.paperless_task_uuid = None  # Clear task UUID
-                                    file_record.sync_status = "synced"
-                                    file_record.last_sync_at = get_utc_now()
-                                    logger.info(f"Resolved task UUID {old_id} to document ID {validated_doc_id} for file {file_record.file_name}")
-                                else:
-                                    # Validation and fallback both failed
-                                    file_record.sync_status = "failed"
-                                    file_record.last_sync_at = get_utc_now()
-                                    logger.error(f"Task {task_uuid} failed validation and fallback for file {file_record.file_name}")
-                                    
-                            elif status == "failure":
-                                # Task failed - mark as failed
-                                error_info = task_data.get("result", "Unknown error")
-                                file_record.sync_status = "failed"
-                                file_record.last_sync_at = get_utc_now()
-                                logger.warning(f"Task {task_uuid} failed for file {file_record.file_name}: {error_info}")
-                                
-                            # If task is still pending/processing, leave as-is
-                                
+                                defer_to_lookup(file_record)
+                                continue
+
+                            # A task that has not finished is left as it is
+                            await self._record_task_result(
+                                file_record,
+                                parse_task(task_data),
+                                paperless_service,
+                                current_user_id,
+                            )
+
+                        elif response.status == 403:
+                            # The account cannot read tasks; same lookup as an unknown task
+                            tasks_forbidden = True
+                            log_task_permission_denied(paperless_service.user_id)
+                            defer_to_lookup(file_record)
+
                 except Exception as task_error:
-                    logger.error(f"Error resolving task UUID {file_record.paperless_document_id} for file {file_record.file_name}: {str(task_error)}")
+                    _log_file_event(
+                        logging.ERROR,
+                        "paperless_task_resolution_error",
+                        "Error resolving Paperless task",
+                        file_record,
+                        task_uuid=file_record.paperless_task_uuid,
+                        error=str(task_error),
+                    )
                     continue
-                    
+
+            for file_record in unknown_task_files:
+                linked_id = await self._link_document_found_by_checksum(
+                    file_record, paperless_service, current_user_id
+                )
+                if linked_id:
+                    logger.info(
+                        f"Linked file {file_record.id} to Paperless document {linked_id} "
+                        "found by checksum and upload time (task not found or not readable)"
+                    )
+                else:
+                    logger.info(
+                        f"No Paperless document found by checksum and upload time "
+                        f"for file {file_record.id} (task not found or not readable)"
+                    )
+
             # Commit any document ID updates
             try:
                 db.commit()
                 logger.info("Committed task UUID to document ID resolutions")
             except Exception as commit_error:
-                logger.error(f"Failed to commit task UUID resolutions: {str(commit_error)}")
+                logger.error(
+                    f"Failed to commit task UUID resolutions: {str(commit_error)}"
+                )
                 db.rollback()
-                
+
         except Exception as e:
             logger.error(f"Error in _resolve_task_uuids_to_document_ids: {str(e)}")
             # Don't re-raise - this is a best-effort operation
@@ -2235,32 +2627,15 @@ class GenericEntityFileService:
         self, db: Session, current_user_id: int
     ) -> Dict[str, str]:
         """
-        Update files with 'processing' status by checking their task completion.
-        
-        Args:
-            db: Database session
-            current_user_id: User ID for paperless service
-            
+        Resolve the Paperless tasks of the user's processing uploads.
+
+        Only ``resolvable_uploads`` among ``_attributable_editable_files`` are
+        checked, through the user's own Paperless.
+
         Returns:
             Dictionary mapping file_id to new status
         """
         try:
-            # Get all processing files - use paperless_task_uuid field for processing files
-            processing_files = (
-                db.query(EntityFile)
-                .filter(
-                    EntityFile.storage_backend == "paperless",
-                    EntityFile.sync_status == "processing",
-                    EntityFile.paperless_task_uuid.isnot(None),
-                )
-                .all()
-            )
-
-            if not processing_files:
-                logger.info(f"No processing files found for user {current_user_id}")
-                return {}
-
-            # Get user's paperless configuration
             user_prefs = (
                 db.query(UserPreferences)
                 .filter(UserPreferences.user_id == current_user_id)
@@ -2268,150 +2643,147 @@ class GenericEntityFileService:
             )
 
             if not user_prefs or not user_prefs.paperless_enabled:
-                logger.warning("Cannot update processing files: user preferences not found or disabled")
+                logger.debug(
+                    "Skipping processing files: Paperless is not enabled",
+                    extra={
+                        LogFields.CATEGORY: "app",
+                        LogFields.EVENT: "paperless_processing_poll_skipped",
+                        LogFields.USER_ID: current_user_id,
+                    },
+                )
+                return {}
+
+            processing_files = _attributable_editable_files(
+                db,
+                current_user_id,
+                EntityFile.storage_backend == "paperless",
+                EntityFile.sync_status == "processing",
+                EntityFile.paperless_task_uuid.isnot(None),
+                resolvable_uploads(db, current_user_id),
+            )
+
+            if not processing_files:
+                logger.info(f"No processing files found for user {current_user_id}")
                 return {}
 
             # Create paperless service
-            paperless_service = create_paperless_service_with_username_password(
+            paperless_service = create_paperless_service(
                 user_prefs.paperless_url,
-                user_prefs.paperless_username_encrypted,
-                user_prefs.paperless_password_encrypted,
-                current_user_id,
+                **credential_kwargs(user_prefs),
+                user_id=current_user_id,
             )
 
             status_updates = {}
-            
-            logger.info(f"Checking {len(processing_files)} processing files for task completion")
-            
+
+            logger.info(
+                f"Checking {len(processing_files)} processing files for task completion"
+            )
+
+            # Set on the first 403: the same account will be refused for every task
+            tasks_forbidden = False
+
             # Check each processing file
             async with paperless_service:
                 for file_record in processing_files:
                     try:
                         task_uuid = file_record.paperless_task_uuid
-                        
+
                         if not task_uuid:
-                            logger.warning(f"File {file_record.id} has processing status but no task UUID")
+                            logger.warning(
+                                f"File {file_record.id} has processing status but no task UUID"
+                            )
                             continue
-                        
+
+                        if tasks_forbidden:
+                            status_updates[str(file_record.id)] = (
+                                await self._resolve_without_task(
+                                    file_record, paperless_service, current_user_id
+                                )
+                            )
+                            continue
+
                         # Check task status directly using the endpoint logic
                         try:
                             # Use the session to make direct API call to check task status
-                            async with paperless_service._make_request("GET", f"/api/tasks/?task_id={task_uuid}") as response:
+                            async with paperless_service._make_request(
+                                "GET", f"/api/tasks/?task_id={task_uuid}"
+                            ) as response:
                                 if response.status == 200:
-                                    data = await response.json()
-                                    
-                                    # Handle both single task and list responses
-                                    if isinstance(data, list):
-                                        if not data:
-                                            logger.warning(f"No task found with UUID {task_uuid}")
-                                            continue
-                                        task_data = data[0]
-                                    elif isinstance(data, dict):
-                                        # If results key exists, it's paginated
-                                        if "results" in data and data["results"]:
-                                            task_data = data["results"][0]
-                                        else:
-                                            task_data = data
-                                    else:
-                                        logger.warning(f"Unexpected task response format: {type(data)}")
-                                        continue
-                                    
-                                    status = task_data.get("status", "").lower()
-                                    task_name = task_data.get("task_name", "")
-                                    
-                                    logger.debug(f"Task {task_uuid} status: {status} ({task_name})")
-                                    
-                                    if status == "success":
-                                        # Task completed successfully - extract document ID
-                                        result = task_data.get("result", {})
-                                        document_id = None
-                                        
-                                        if isinstance(result, dict):
-                                            document_id = result.get("document_id") or result.get("id")
-                                        elif isinstance(result, str):
-                                            # Parse document ID from string like "Success. New document id 2677 created"
-                                            match = re.search(r'document id (\d+)', result)
-                                            if match:
-                                                document_id = match.group(1)
-                                            else:
-                                                document_id = result
-                                        else:
-                                            document_id = result
-                                            
-                                        # Use centralized validation and fallback logic
-                                        validated_doc_id = await self._validate_and_process_document_id(
-                                            document_id, file_record, paperless_service
+                                    task_data = extract_task(
+                                        await response.json(), task_uuid
+                                    )
+
+                                    if task_data is None:
+                                        logger.warning(
+                                            f"No task found with UUID {task_uuid}"
                                         )
-                                        
-                                        if validated_doc_id:
-                                            # Successfully validated or found via fallback
-                                            file_record.paperless_document_id = validated_doc_id
-                                            file_record.paperless_task_uuid = None  # Clear task UUID since it's complete
-                                            file_record.sync_status = "synced"
-                                            file_record.last_sync_at = get_utc_now()
-                                            status_updates[str(file_record.id)] = "synced"
-                                            
-                                            logger.info(
-                                                f"Task {task_uuid} completed successfully: {file_record.file_name} -> document_id: {validated_doc_id}"
-                                            )
-                                        else:
-                                            # Validation and fallback both failed - might be a duplicate or invalid
-                                            file_record.paperless_task_uuid = None  # Clear task UUID
-                                            file_record.sync_status = "duplicate"
-                                            file_record.last_sync_at = get_utc_now()
-                                            status_updates[str(file_record.id)] = "duplicate"
-                                            
-                                            logger.info(
-                                                f"Task {task_uuid} completed but document ID validation failed for {file_record.file_name} - likely duplicate or invalid"
-                                            )
-                                    
-                                    elif status == "failure":
-                                        # Task failed - extract error information
-                                        error_info = task_data.get("result", "Unknown error")
-                                        
-                                        # Check if it's a duplicate error
-                                        error_str = str(error_info).lower()
-                                        is_duplicate = any(keyword in error_str for keyword in [
-                                            "duplicate", "already exists", "similar document", 
-                                            "document with this checksum", "identical file", "not consuming"
-                                        ])
-                                        
-                                        # Update record accordingly
-                                        file_record.paperless_task_uuid = None  # Clear task UUID
-                                        if is_duplicate:
-                                            file_record.sync_status = "duplicate"
-                                            status_updates[str(file_record.id)] = "duplicate"
-                                            logger.info(
-                                                f"Task {task_uuid} failed with duplicate for {file_record.file_name}: {error_info}"
-                                            )
-                                        else:
-                                            file_record.sync_status = "failed"
-                                            status_updates[str(file_record.id)] = "failed"
-                                            logger.error(
-                                                f"Task {task_uuid} failed for {file_record.file_name}: {error_info}"
-                                            )
-                                        
-                                        file_record.last_sync_at = get_utc_now()
-                                    
-                                    elif status in ["pending", "started", "retry"]:
+                                        continue
+
+                                    parsed = parse_task(task_data)
+
+                                    logger.debug(
+                                        f"Task {task_uuid} status: {parsed.status}"
+                                    )
+
+                                    new_status = await self._record_task_result(
+                                        file_record,
+                                        parsed,
+                                        paperless_service,
+                                        current_user_id,
+                                    )
+
+                                    if new_status:
+                                        status_updates[str(file_record.id)] = new_status
+
+                                    elif parsed.is_in_progress:
                                         # Task still in progress - keep as processing
-                                        status_updates[str(file_record.id)] = "processing"
-                                        logger.debug(f"Task {task_uuid} still processing for {file_record.file_name}")
-                                    
+                                        status_updates[str(file_record.id)] = (
+                                            "processing"
+                                        )
+                                        _log_file_event(
+                                            logging.DEBUG,
+                                            "paperless_task_in_progress",
+                                            "Paperless task still processing",
+                                            file_record,
+                                            task_uuid=task_uuid,
+                                        )
+
                                     else:
-                                        logger.warning(f"Unknown task status: {status} for task {task_uuid}")
-                                        status_updates[str(file_record.id)] = "processing"  # Keep checking
+                                        logger.warning(
+                                            f"Unknown task status: {parsed.status} for task {task_uuid}"
+                                        )
+                                        status_updates[str(file_record.id)] = (
+                                            "processing"  # Keep checking
+                                        )
+                                elif response.status == 403:
+                                    tasks_forbidden = True
+                                    log_task_permission_denied(current_user_id)
+                                    status_updates[str(file_record.id)] = (
+                                        await self._resolve_without_task(
+                                            file_record,
+                                            paperless_service,
+                                            current_user_id,
+                                        )
+                                    )
                                 else:
-                                    logger.warning(f"Failed to check task status: HTTP {response.status}")
-                                    status_updates[str(file_record.id)] = "processing"  # Keep trying
-                                    
+                                    logger.warning(
+                                        f"Failed to check task status: HTTP {response.status}"
+                                    )
+                                    status_updates[str(file_record.id)] = (
+                                        "processing"  # Keep trying
+                                    )
+
                         except Exception as task_check_error:
-                            logger.error(f"Error checking task {task_uuid} status: {str(task_check_error)}")
+                            logger.error(
+                                f"Error checking task {task_uuid} status: {str(task_check_error)}"
+                            )
                             # Don't immediately mark as failed - might be a temporary network issue
                             status_updates[str(file_record.id)] = "processing"
-                        
+
                     except Exception as e:
-                        logger.error(f"Error processing file {file_record.id} with task {file_record.paperless_task_uuid}: {str(e)}")
+                        logger.error(
+                            f"Error processing file {file_record.id} with task {file_record.paperless_task_uuid}: {str(e)}"
+                        )
                         # Only mark as failed if we can't process the file record itself
                         file_record.sync_status = "failed"
                         file_record.last_sync_at = get_utc_now()
@@ -2424,158 +2796,317 @@ class GenericEntityFileService:
             status_counts = {}
             for status in status_updates.values():
                 status_counts[status] = status_counts.get(status, 0) + 1
-            
-            logger.info(f"Updated {len(status_updates)} processing files for user {current_user_id}: {status_counts}")
+
+            logger.info(
+                f"Updated {len(status_updates)} processing files for user {current_user_id}: {status_counts}"
+            )
             return status_updates
 
         except Exception as e:
             logger.error(f"Error updating processing files: {str(e)}")
             return {}
 
-    async def _validate_and_process_document_id(self, document_id, file_record, paperless_service) -> Optional[str]:
+    async def _record_task_result(
+        self,
+        file_record: EntityFile,
+        parsed: ParsedTask,
+        paperless_service,
+        current_user_id: int,
+    ) -> Optional[str]:
+        """
+        Record a finished Paperless task on its upload and clear the task UUID.
+
+        A successful task with no usable document ID whose document lookup
+        failed is left as it is, so the next check reads the task and looks
+        again. Both task checkers (``update_processing_files`` and the sync check's
+        ``_resolve_task_uuids_to_document_ids``) use this, so a task result
+        gives the same status whichever of them reads it first. The caller
+        commits.
+
+        Returns:
+            The record's new status, or None if the task has not finished.
+        """
+        task_uuid = file_record.paperless_task_uuid
+
+        if parsed.is_success:
+            document_id, lookup_failed = await self._validate_and_process_document_id(
+                parsed.document_id, file_record, paperless_service, current_user_id
+            )
+            if document_id:
+                _mark_linked(file_record, document_id)
+                _log_file_event(
+                    logging.INFO,
+                    "paperless_task_resolved",
+                    f"Paperless task resolved to document {document_id}",
+                    file_record,
+                    task_uuid=task_uuid,
+                )
+            elif lookup_failed:
+                # Paperless may hold the document; keep the task to look again later
+                _log_file_event(
+                    logging.INFO,
+                    "paperless_task_document_lookup_failed",
+                    "Paperless task succeeded but its document could not be looked up; will retry",
+                    file_record,
+                    task_uuid=task_uuid,
+                )
+            else:
+                # No usable document ID, and the lookup found no copy it could link
+                _mark_duplicate(file_record)
+                _log_file_event(
+                    logging.INFO,
+                    "paperless_task_document_not_found",
+                    "Paperless task succeeded but no document could be linked; likely a duplicate",
+                    file_record,
+                    task_uuid=task_uuid,
+                )
+            return file_record.sync_status
+
+        if not parsed.is_failure:
+            return None
+
+        # Paperless's error message quotes the file name, so it is not logged
+        if parsed.is_duplicate:
+            _mark_duplicate(file_record)
+            _log_file_event(
+                logging.INFO,
+                "paperless_task_duplicate",
+                "Paperless rejected the upload as a duplicate",
+                file_record,
+                task_uuid=task_uuid,
+            )
+        else:
+            file_record.paperless_task_uuid = None
+            file_record.sync_status = "failed"
+            file_record.last_sync_at = get_utc_now()
+            _log_file_event(
+                logging.WARNING,
+                "paperless_task_failed",
+                "Paperless task failed",
+                file_record,
+                task_uuid=task_uuid,
+                error=f"task status {parsed.status}",
+            )
+        return file_record.sync_status
+
+    async def _validate_and_process_document_id(
+        self, document_id, file_record, paperless_service, current_user_id: int
+    ) -> Tuple[Optional[str], bool]:
         """
         Validate document ID and handle fallback logic for invalid IDs.
-        
+
         Args:
             document_id: Document ID to validate (can be string, int, or None)
             file_record: Database record for the file
             paperless_service: Paperless service instance for fallback search
-            
+            current_user_id: User whose Paperless ``paperless_service`` connects to
+
         Returns:
-            Valid document ID as string, or None if invalid and fallback failed
+            The valid document ID as a string, or None if it is invalid and the
+            fallback lookup found nothing; and whether that lookup failed, in
+            which case finding nothing does not show there is no document.
         """
-        # Check if document_id is valid
-        if document_id and str(document_id).lower() not in ["unknown", "none", "null", ""]:
+        if document_id and str(document_id).lower() not in [
+            "unknown",
+            "none",
+            "null",
+            "",
+        ]:
             try:
-                # Ensure it's a valid numeric document ID
                 doc_id_int = int(document_id)
                 if doc_id_int > 0:
-                    return str(doc_id_int)
-                else:
-                    logger.warning(f"Document ID {document_id} is not a positive integer for file {file_record.file_name}")
+                    return str(doc_id_int), False
             except (ValueError, TypeError):
-                logger.warning(f"Document ID '{document_id}' is not numeric for file {file_record.file_name}")
-        
-        # Document ID is invalid - try fallback search
-        logger.info(f"Attempting fallback search for file {file_record.file_name} due to invalid document ID '{document_id}'")
-        
+                pass
+            _log_file_event(
+                logging.WARNING,
+                "paperless_task_document_id_invalid",
+                "Paperless task returned an invalid document ID",
+                file_record,
+            )
+
+        _log_file_event(
+            logging.INFO,
+            "paperless_document_fallback_search_started",
+            "Looking up Paperless document by checksum and upload time",
+            file_record,
+        )
+
         try:
-            # Use direct await since this method is now async
-            fallback_doc_id = await self._search_document_by_filename_and_time(
-                file_record.file_name, 
-                file_record.uploaded_at,
-                paperless_service
+            matches = await self._find_documents_with_upload_content(
+                file_record, paperless_service
+            )
+            fallback_doc_id = _unclaimed_document(
+                file_record, matches.document_ids, current_user_id
             )
             if fallback_doc_id:
-                logger.info(f"Fallback search found document ID {fallback_doc_id} for file {file_record.file_name}")
-                return str(fallback_doc_id)
-            else:
-                logger.error(f"Fallback search failed to find document for file {file_record.file_name}")
-                return None
-                
+                _log_file_event(
+                    logging.INFO,
+                    "paperless_document_fallback_search_found",
+                    f"Fallback search found Paperless document {fallback_doc_id}",
+                    file_record,
+                )
+                return fallback_doc_id, False
+            if matches.lookup_failed:
+                # The lookup logged why
+                return None, True
+            _log_file_event(
+                logging.WARNING,
+                "paperless_document_fallback_search_empty",
+                "Fallback search found no Paperless document",
+                file_record,
+            )
+            return None, False
+
         except Exception as e:
-            logger.error(f"Error in fallback document search for {file_record.file_name}: {str(e)}")
+            _log_file_event(
+                logging.ERROR,
+                "paperless_document_fallback_search_failed",
+                "Fallback search for Paperless document failed",
+                file_record,
+                error=str(e),
+            )
+            return None, True
+
+    async def _resolve_without_task(
+        self, file_record, paperless_service, current_user_id: int
+    ) -> str:
+        """Link a processing upload whose task cannot be read; returns its new status. The caller commits."""
+        _log_file_event(
+            logging.DEBUG,
+            "paperless_document_lookup_without_task",
+            "Looking the document up by checksum and upload time",
+            file_record,
+            task_uuid=file_record.paperless_task_uuid,
+        )
+        await self._link_document_found_by_checksum(
+            file_record, paperless_service, current_user_id
+        )
+        return file_record.sync_status
+
+    async def _link_document_found_by_checksum(
+        self, file_record: EntityFile, paperless_service, current_user_id: int
+    ) -> Optional[str]:
+        """
+        Find a record's Paperless document by checksum and upload time and, if
+        found, link the record to it: store the document ID, clear the task UUID
+        and mark the record synced. The caller commits.
+
+        Returns:
+            The linked document ID, or None if nothing was linked. When Paperless
+            rejects re-uploads and already held this content (as another record's
+            document, or one added before the upload), the record is marked
+            duplicate instead.
+        """
+        matches = await self._find_documents_with_upload_content(
+            file_record, paperless_service
+        )
+        document_id = _unclaimed_document(
+            file_record, matches.document_ids, current_user_id
+        )
+        if document_id is None:
+            # Otherwise this upload's own copy may not be consumed yet, or a
+            # failed request may have missed it
+            if (
+                matches.rejects_re_uploads
+                and not matches.lookup_failed
+                and (matches.document_ids or matches.earlier_copy)
+            ):
+                _mark_duplicate(file_record)
             return None
 
-    async def _search_document_by_filename_and_time(self, filename: str, upload_time, paperless_service) -> Optional[int]:
+        _mark_linked(file_record, document_id)
+        return document_id
+
+    async def _find_documents_with_upload_content(
+        self, file_record: EntityFile, paperless_service
+    ) -> _ContentMatches:
         """
-        Fallback method to search for a document by filename and upload timestamp.
-        Used when task resolution returns invalid document IDs.
-        
-        Args:
-            filename: Original filename to search for
-            upload_time: When file was uploaded (datetime)
-            paperless_service: Paperless service instance for API calls
-            
-        Returns:
-            Document ID if found, None otherwise
+        Find the Paperless documents whose checksum is a digest of the uploaded
+        bytes and that were added within 30 minutes of the upload, and whether
+        one was added before that. Used when the upload's task gives no usable
+        document ID or cannot be read. A failed lookup finds nothing and sets
+        ``lookup_failed``.
         """
-        try:
-            from datetime import datetime, timedelta
-            
-            # Convert upload_time to datetime if needed
-            if isinstance(upload_time, str):
-                upload_time = datetime.fromisoformat(upload_time.replace('Z', '+00:00'))
-            
-            # Search window: 30 minutes before and after upload time
-            search_start = upload_time - timedelta(minutes=30)
-            search_end = upload_time + timedelta(minutes=30)
-            
-            logger.info(f"Searching for document with filename '{filename}' uploaded between {search_start} and {search_end}")
-            
-            # Call the async search method directly
-            result = await self._async_search_document(
-                filename, search_start, search_end, paperless_service
+        if not file_record.paperless_sha256:
+            _log_file_event(
+                logging.DEBUG,
+                "paperless_document_lookup_skipped",
+                "Upload predates stored checksums, so its document cannot be looked up",
+                file_record,
             )
-            return result
-                
-        except Exception as e:
-            logger.error(f"Error in fallback document search for {filename}: {str(e)}")
-            return None
-    
-    async def _async_search_document(self, filename: str, search_start, search_end, paperless_service) -> Optional[int]:
-        """
-        Async helper to search for document by filename and time range.
-        """
+            return _ContentMatches([])
+
+        uploaded_at = _as_naive_utc(file_record.uploaded_at)
+        start, end = uploaded_at - _UPLOAD_WINDOW, uploaded_at + _UPLOAD_WINDOW
+        lookup_failed = False
         try:
-            # First try searching by original filename
-            search_query = f"title:{filename}"
-            
-            async with paperless_service._make_request("GET", f"/api/documents/?query={search_query}") as response:
-                if response.status == 200:
-                    data = await response.json()
-                    documents = data.get("results", [])
-                    
-                    # Check each document's created date
-                    for doc in documents:
-                        doc_created = doc.get("created")
-                        if doc_created:
-                            doc_time = datetime.fromisoformat(doc_created.replace('Z', '+00:00'))
-                            if search_start <= doc_time <= search_end:
-                                doc_id = doc.get("id")
-                                logger.info(f"Found matching document ID {doc_id} for filename '{filename}' created at {doc_created}")
-                                return doc_id
-            
-            # If filename search failed, try searching recent documents
-            formatted_start = search_start.strftime("%Y-%m-%d")
-            formatted_end = search_end.strftime("%Y-%m-%d")
-            
-            async with paperless_service._make_request("GET", f"/api/documents/?created__date__gte={formatted_start}&created__date__lte={formatted_end}&ordering=-created") as response:
-                if response.status == 200:
-                    data = await response.json()
-                    documents = data.get("results", [])
-                    
-                    # Look for documents with matching filename in title or original_file_name
-                    base_filename = filename.lower()
-                    for doc in documents:
-                        doc_title = (doc.get("title") or "").lower()
-                        doc_original = (doc.get("original_file_name") or "").lower()
-                        
-                        if base_filename in doc_title or base_filename in doc_original or doc_title in base_filename:
-                            doc_id = doc.get("id")
-                            doc_created = doc.get("created")
-                            logger.info(f"Found potential matching document ID {doc_id} for filename '{filename}' with title '{doc.get('title')}' created at {doc_created}")
-                            return doc_id
-            
-            logger.warning(f"No document found for filename '{filename}' in time range {search_start} to {search_end}")
-            return None
-            
+            for checksum, rejects_re_uploads in (
+                (file_record.paperless_sha256, False),
+                (file_record.paperless_md5, True),
+            ):
+                query = urlencode(
+                    {
+                        "checksum__iexact": checksum,
+                        "page_size": _DOCUMENT_SEARCH_PAGE_SIZE,
+                    }
+                )
+                async with paperless_service._make_request(
+                    "GET", f"/api/documents/?{query}"
+                ) as response:
+                    if response.status != 200:
+                        lookup_failed = True
+                        _log_file_event(
+                            logging.WARNING,
+                            "paperless_document_search_refused",
+                            f"Paperless answered HTTP {response.status} to a checksum lookup",
+                            file_record,
+                        )
+                        continue
+                    documents = (await response.json()).get("results", [])
+                if documents:
+                    added = [(str(doc["id"]), _added_at(doc)) for doc in documents]
+                    return _ContentMatches(
+                        [
+                            document_id
+                            for document_id, added_at in added
+                            if added_at is not None and start <= added_at <= end
+                        ],
+                        rejects_re_uploads,
+                        earlier_copy=any(
+                            added_at is not None and added_at < start
+                            for _, added_at in added
+                        ),
+                        lookup_failed=lookup_failed,
+                    )
         except Exception as e:
-            logger.error(f"Error in async document search for {filename}: {str(e)}")
-            return None
+            _log_file_event(
+                logging.ERROR,
+                "paperless_document_search_failed",
+                "Looking the Paperless document up by checksum failed",
+                file_record,
+                # The message can quote the request URL, which holds the checksum
+                error=type(e).__name__,
+            )
+            return _ContentMatches([], lookup_failed=True)
+        return _ContentMatches([], lookup_failed=lookup_failed)
 
     def cleanup_entity_files_on_deletion(
-        self, db: Session, entity_type: str, entity_id: int, preserve_paperless: bool = True
+        self,
+        db: Session,
+        entity_type: str,
+        entity_id: int,
+        preserve_paperless: bool = True,
     ) -> Dict[str, int]:
         """
         Clean up EntityFiles when an entity is deleted.
-        
+
         Args:
             db: Database session
             entity_type: Type of entity being deleted
             entity_id: ID of the entity being deleted
             preserve_paperless: If True, preserve Paperless documents (default: True)
-            
+
         Returns:
             Dictionary with cleanup statistics
         """
@@ -2585,65 +3116,144 @@ class GenericEntityFileService:
                 db.query(EntityFile)
                 .filter(
                     EntityFile.entity_type == entity_type,
-                    EntityFile.entity_id == entity_id
+                    EntityFile.entity_id == entity_id,
                 )
                 .all()
             )
-            
+
             if not entity_files:
                 logger.info(f"No EntityFiles found for {entity_type} {entity_id}")
                 return {"files_deleted": 0, "files_preserved": 0, "errors": 0}
-            
-            deleted_local_files = 0
-            preserved_paperless_files = 0
-            errors = 0
-            
-            for file_record in entity_files:
-                try:
-                    if file_record.storage_backend == "local":
-                        # Delete local files (move to trash)
-                        if file_record.file_path and os.path.exists(file_record.file_path):
-                            trash_result = self.file_management_service.move_to_trash(
-                                file_record.file_path,
-                                reason=f"{entity_type} {entity_id} deletion"
-                            )
-                            logger.info(f"Moved local file to trash: {file_record.file_name} -> {trash_result}")
-                            deleted_local_files += 1
-                        else:
-                            logger.warning(f"Local file not found for deletion: {file_record.file_path}")
-                            
-                    elif file_record.storage_backend == "paperless":
-                        if preserve_paperless:
-                            # Preserve Paperless files - just log for audit
-                            logger.info(f"Preserving Paperless document: {file_record.file_name} (ID: {file_record.paperless_document_id})")
-                            preserved_paperless_files += 1
-                        else:
-                            # This path could be used if we ever want to delete from Paperless
-                            logger.info(f"Would delete Paperless document: {file_record.file_name} (preserve_paperless=False)")
-                            # TODO: Implement Paperless deletion if needed
-                    
-                    # Always remove database record
-                    db.delete(file_record)
-                    
-                except Exception as file_error:
-                    logger.error(f"Error processing file {file_record.file_name}: {str(file_error)}")
-                    errors += 1
-                    # Continue with other files
-            
-            # Commit all file record deletions
-            db.commit()
-            
-            logger.info(f"EntityFile cleanup completed for {entity_type} {entity_id}: "
-                       f"{deleted_local_files} local files deleted, "
-                       f"{preserved_paperless_files} Paperless files preserved, "
-                       f"{errors} errors")
-            
-            return {
-                "files_deleted": deleted_local_files,
-                "files_preserved": preserved_paperless_files,
-                "errors": errors
-            }
-            
+
+            stats = self.remove_entity_files(
+                db,
+                entity_files,
+                reason=f"{entity_type} {entity_id} deletion",
+                preserve_paperless=preserve_paperless,
+            )
+
+            logger.info(
+                f"EntityFile cleanup completed for {entity_type} {entity_id}: "
+                f"{stats['files_deleted']} local files deleted, "
+                f"{stats['files_preserved']} Paperless/Papra files preserved, "
+                f"{stats['errors']} errors"
+            )
+
+            return stats
+
         except Exception as e:
-            logger.error(f"Error during entity file cleanup for {entity_type} {entity_id}: {str(e)}")
+            logger.error(
+                f"Error during entity file cleanup for {entity_type} {entity_id}: {str(e)}"
+            )
             return {"files_deleted": 0, "files_preserved": 0, "errors": 1}
+
+    def remove_entity_files(
+        self,
+        db: Session,
+        entity_files: List[EntityFile],
+        reason: str,
+        preserve_paperless: bool = True,
+    ) -> Dict[str, int]:
+        """
+        Remove EntityFile rows whose records were deleted, and commit.
+
+        Local files move to trash, unless a file row outside ``entity_files`` still
+        points to them. Paperless and Papra documents stay in those services; only
+        the link is removed. A file that fails keeps its row and is counted in
+        "errors"; the others are still removed.
+
+        Args:
+            db: Database session
+            entity_files: EntityFile rows to remove
+            reason: Trash reason recorded for the local files
+            preserve_paperless: If True, preserve Paperless documents (default: True)
+
+        Returns:
+            Dictionary with cleanup statistics
+        """
+        deleted_local_files = 0
+        preserved_remote_files = 0
+        errors = 0
+
+        local_paths = {
+            file_record.id: resolve_stored_file(file_record)
+            for file_record in entity_files
+            if file_record.storage_backend == "local"
+        }
+        # Files another file row still uses stay in place. Rows in this list do
+        # not count: removing all of them trashes the file, once.
+        shared_paths = paths_in_use(
+            db,
+            local_paths.values(),
+            {EntityFile: [file_record.id for file_record in entity_files]},
+        )
+        trashed_paths = set()
+
+        for file_record in entity_files:
+            try:
+                if file_record.storage_backend == "local":
+                    # Delete local files (move to trash)
+                    file_path = local_paths[file_record.id]
+                    if file_path in shared_paths:
+                        log_shared_file_kept(file_record)
+                    elif file_path in trashed_paths:
+                        pass  # Shared with a row trashed earlier in this list
+                    elif file_path:
+                        # Saved so a restore can tell the record is gone and refuse
+                        self.file_management_service.move_to_trash(
+                            str(file_path),
+                            reason=reason,
+                            entity_files=[
+                                row
+                                for row in entity_files
+                                if local_paths.get(row.id) == file_path
+                            ],
+                        )
+                        trashed_paths.add(file_path)
+                        logger.info(f"Moved local file to trash: file {file_record.id}")
+                        deleted_local_files += 1
+                    else:
+                        logger.warning(
+                            f"Local file not found for deletion: file {file_record.id}"
+                        )
+
+                elif file_record.storage_backend == "paperless":
+                    if preserve_paperless:
+                        # Preserve Paperless files - just log for audit
+                        logger.info(
+                            f"Preserving Paperless document: file {file_record.id} (ID: {file_record.paperless_document_id})"
+                        )
+                        preserved_remote_files += 1
+                    else:
+                        # This path could be used if we ever want to delete from Paperless
+                        logger.info(
+                            f"Would delete Paperless document: file {file_record.id} (preserve_paperless=False)"
+                        )
+                        # TODO: Implement Paperless deletion if needed
+
+                elif file_record.storage_backend == "papra":
+                    # Papra documents always stay in Papra
+                    preserved_remote_files += 1
+
+                # Always remove database record
+                db.delete(file_record)
+
+            except Exception as file_error:
+                logger.error(
+                    f"Error processing file {file_record.id}: {str(file_error)}"
+                )
+                errors += 1
+                # Its row stays, so later rows sharing its file must keep it
+                kept_path = local_paths.get(file_record.id)
+                if kept_path:
+                    shared_paths.add(kept_path)
+                # Continue with other files
+
+        # Commit all file record deletions
+        db.commit()
+
+        return {
+            "files_deleted": deleted_local_files,
+            "files_preserved": preserved_remote_files,
+            "errors": errors,
+        }

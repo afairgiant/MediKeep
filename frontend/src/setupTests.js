@@ -3,7 +3,10 @@
 // expect(element).toHaveTextContent(/react/i)
 // learn more: https://github.com/testing-library/jest-dom
 import '@testing-library/jest-dom';
-import { expect, afterEach, afterAll, beforeAll, vi } from 'vitest';
+import { afterEach, afterAll, beforeAll, vi } from 'vitest';
+import dayjs from 'dayjs';
+import customParseFormat from 'dayjs/plugin/customParseFormat';
+dayjs.extend(customParseFormat);
 import { configure } from '@testing-library/react';
 
 // i18next mock t() — returns the fallback/default value when provided, otherwise the key.
@@ -16,7 +19,10 @@ const mockT = (key, defaultValueOrOptions, options) => {
   if (typeof defaultValueOrOptions === 'string') {
     text = defaultValueOrOptions;
     if (typeof options === 'object') vars = options;
-  } else if (typeof defaultValueOrOptions === 'object' && defaultValueOrOptions !== null) {
+  } else if (
+    typeof defaultValueOrOptions === 'object' &&
+    defaultValueOrOptions !== null
+  ) {
     text = defaultValueOrOptions.defaultValue || key;
     vars = defaultValueOrOptions;
   } else {
@@ -44,7 +50,7 @@ vi.mock('./i18n/config', () => ({
 // Mock react-i18next hooks
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key, fallback) => (typeof fallback === 'string' ? fallback : key),
+    t: mockT,
     i18n: {
       language: 'en',
       changeLanguage: () => Promise.resolve(),
@@ -95,24 +101,35 @@ Object.defineProperty(window, 'matchMedia', {
 });
 
 // Mock IntersectionObserver for components that use it
-global.IntersectionObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}));
+global.IntersectionObserver = vi.fn().mockImplementation(function () {
+  return {
+    observe: vi.fn(),
+    unobserve: vi.fn(),
+    disconnect: vi.fn(),
+  };
+});
 
 // Mock ResizeObserver for Mantine components
-global.ResizeObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}));
+global.ResizeObserver = vi.fn().mockImplementation(function () {
+  return {
+    observe: vi.fn(),
+    unobserve: vi.fn(),
+    disconnect: vi.fn(),
+  };
+});
 
 // Mock window.scrollTo
 Object.defineProperty(window, 'scrollTo', {
   writable: true,
   value: vi.fn(),
 });
+
+// jsdom lacks Element.prototype.scrollIntoView. Mantine Combobox schedules it via
+// setTimeout after the test finishes, which leaks an unhandled exception into the
+// next test file. Polyfill it globally so the callback is a no-op.
+if (!Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = vi.fn();
+}
 
 // Mock localStorage
 const localStorageMock = {
@@ -121,7 +138,11 @@ const localStorageMock = {
   removeItem: vi.fn(),
   clear: vi.fn(),
 };
-global.localStorage = localStorageMock;
+Object.defineProperty(globalThis, 'localStorage', {
+  value: localStorageMock,
+  writable: true,
+  configurable: true,
+});
 
 // Mock sessionStorage
 const sessionStorageMock = {
@@ -130,7 +151,11 @@ const sessionStorageMock = {
   removeItem: vi.fn(),
   clear: vi.fn(),
 };
-global.sessionStorage = sessionStorageMock;
+Object.defineProperty(globalThis, 'sessionStorage', {
+  value: sessionStorageMock,
+  writable: true,
+  configurable: true,
+});
 
 // Mock fetch if not using MSW for specific test
 global.fetch = vi.fn();
@@ -167,19 +192,30 @@ beforeAll(() => {
 import { server } from './test-utils/mocks/server';
 
 // Establish API mocking before all tests
-beforeAll(() => server.listen({
-  onUnhandledRequest: 'error',
-}));
+beforeAll(() =>
+  server.listen({
+    onUnhandledRequest: 'error',
+  })
+);
 
 // Reset any request handlers that we may add during the tests,
 // so they don't affect other tests
-afterEach(() => {
+afterEach(async () => {
   server.resetHandlers();
   // Clear all mocks
   vi.clearAllMocks();
   // Clear localStorage/sessionStorage
   localStorage.clear();
   sessionStorage.clear();
+  // Link counts outlive their dialog for a moment; one test's counts must not reach the
+  // next test that uses the same record id. Imported here, not at the top, so a test's
+  // own mock of the logger still applies to the store.
+  try {
+    const { resetLinkCountStore } = await import('./utils/linkCountStore');
+    resetLinkCountStore();
+  } catch {
+    // A test that replaces the store has nothing to reset
+  }
 });
 
 // Clean up after the tests are finished

@@ -1,4 +1,7 @@
 {
+  "categories": {
+    "medical": "Медицина"
+  },
   "channels": {
     "add": "Добавить канал",
     "configTitle": "Настройка {{type}}",
@@ -25,7 +28,7 @@
       },
       "webhookUrl": {
         "description": "Создайте webhook в настройках вашего сервера Discord",
-        "label": "URL Webhook",
+        "label": "URL webhook",
         "placeholder": "https://discord.com/api/webhooks/..."
       }
     },
@@ -38,7 +41,7 @@
       },
       "smtpHost": {
         "description": "SMTP-сервер вашего почтового провайдера",
-        "label": "Сервер SMTP",
+        "label": "SMTP-сервер",
         "placeholder": "smtp.gmail.com"
       },
       "smtpPassword": {
@@ -67,7 +70,7 @@
       }
     },
     "empty": "Каналы уведомлений не настроены.",
-    "emptyHint": "Добавьте канал, чтобы начать получать уведомления через Discord, электронную почту, Gotify или вебхук.",
+    "emptyHint": "Добавьте канал, чтобы начать получать уведомления через Discord, электронную почту, Gotify, ntfy или webhook.",
     "errors": {
       "fieldRequired": "Поле «{{field}}» обязательно для заполнения",
       "nameRequired": "Название канала обязательно"
@@ -103,7 +106,7 @@
         "placeholder": "Токен приложения из Gotify"
       },
       "priority": {
-        "description": "Приоритет сообщения (1-10, по умолчанию 5)",
+        "description": "Приоритет сообщения (1–10, по умолчанию 5)",
         "placeholder": "5"
       },
       "serverUrl": {
@@ -116,10 +119,30 @@
     "loadError": "Не удалось загрузить данные канала",
     "noChannels": "Каналы уведомлений не настроены",
     "noChannelsHint": "Добавьте канал, чтобы начать получать уведомления",
-    "notificationsSent": "{{count}} уведомлений отправлено",
+    "notificationsSent": "Отправлено уведомлений: {{count}}",
+    "ntfy": {
+      "authToken": {
+        "description": "Bearer-токен для защищённых тем (оставьте пустым для публичных тем)",
+        "label": "Токен аутентификации (необязательно)",
+        "placeholder": "tk_..."
+      },
+      "priority": {
+        "description": "Приоритет сообщения (1=мин., 3=по умолчанию, 5=макс.)",
+        "label": "Приоритет",
+        "placeholder": "3"
+      },
+      "serverUrl": {
+        "description": "URL сервера ntfy (по умолчанию: https://ntfy.sh)",
+        "label": "URL сервера",
+        "placeholder": "https://ntfy.sh"
+      },
+      "topic": {
+        "description": "Уникальное название темы. Подпишитесь на ту же тему на ntfy.sh или в приложении ntfy.",
+        "label": "Тема",
+        "placeholder": "my-alerts"
+      }
+    },
     "sentCount_one": "{{count}} отправлено",
-    "sentCount_few": "{{count}} sent",
-    "sentCount_many": "{{count}} sent",
     "sentCount_other": "{{count}} отправлено",
     "test": "Тест",
     "testError": "Не удалось отправить тестовое уведомление",
@@ -130,6 +153,7 @@
     "types": {
       "discord": "Discord",
       "gotify": "Gotify",
+      "ntfy": "ntfy",
       "webhook": "Webhook"
     },
     "updateError": "Не удалось обновить канал",
@@ -153,7 +177,7 @@
       },
       "url": {
         "description": "URL для получения уведомлений",
-        "label": "URL Webhook",
+        "label": "URL webhook",
         "placeholder": "https://api.example.com/webhook"
       }
     }
@@ -161,6 +185,10 @@
   "description": "Настройте способы получения уведомлений о важных событиях",
   "error": "Не удалось загрузить настройки уведомлений",
   "events": {
+    "backup_code_used": {
+      "description": "Когда для входа в вашу учётную запись используется резервный код",
+      "name": "Использован резервный код"
+    },
     "backup_completed": {
       "description": "Когда резервное копирование завершено успешно",
       "name": "Резервная копия создана"
@@ -197,9 +225,29 @@
       "description": "Когда к вашей учётной записи получен доступ с нового устройства",
       "name": "Вход с нового устройства"
     },
+    "mcp_access_reset": {
+      "description": "Когда сервер отзывает все токены MCP: MCP отключён на сервере или восстановлена резервная копия",
+      "name": "Все токены MCP отозваны"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Когда администратор отключает ваш доступ MCP или отзывает ваши токены MCP",
+      "name": "Доступ ИИ отозван (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "Когда для вашей учётной записи создаётся токен MCP",
+      "name": "Создан токен MCP"
+    },
+    "medication_reminder_due": {
+      "description": "Когда наступает время приёма запланированного лекарства",
+      "name": "Напоминание о приёме лекарства"
+    },
     "password_changed": {
       "description": "Когда ваш пароль изменён",
       "name": "Пароль изменён"
+    },
+    "sessions_revoked": {
+      "description": "Когда на ваших других устройствах выполняется выход",
+      "name": "Другие устройства отключены"
     },
     "share_revoked": {
       "description": "Когда доступ к общим записям отозван",
@@ -208,6 +256,18 @@
     "test_notification": {
       "description": "Ручное тестовое уведомление",
       "name": "Тестовое уведомление"
+    },
+    "two_factor_disabled": {
+      "description": "Когда для вашей учётной записи отключается двухфакторная аутентификация",
+      "name": "Двухфакторная защита отключена"
+    },
+    "two_factor_failures": {
+      "description": "Когда ваш пароль введён верно, но слишком много двухфакторных кодов неверны",
+      "name": "Повторные неверные коды"
+    },
+    "visit_reminder_due": {
+      "description": "Перед предстоящим визитом",
+      "name": "Напоминание о визите"
     }
   },
   "history": {
@@ -256,6 +316,7 @@
       "loginFailed": "Ошибка входа",
       "loginRequired": "Пожалуйста, войдите в систему для доступа к этой странице",
       "loginSuccess": "Вход выполнен успешно!",
+      "logoutIncomplete": "Вы вышли из системы на этом устройстве, но сервер это не подтвердил. Для надёжности закройте браузер.",
       "logoutSuccess": "Выход выполнен успешно",
       "sessionExpired": "Сеанс истёк из-за неактивности",
       "sessionExpiredLogin": "Сеанс истёк. Пожалуйста, войдите снова.",
@@ -277,15 +338,15 @@
       "revokeFailed": "Не удалось отозвать доступ"
     },
     "files": {
-      "downloadFailed": "Ошибка загрузки файла"
+      "downloadFailed": "Ошибка скачивания файла"
     },
     "generic": {
-      "allOperationsFailed": "Все операции ({{operation}}) завершились с ошибками. Попробуйте снова.",
-      "allOperationsSuccess": "Все {{total}} операций ({{operation}}) выполнены успешно!",
-      "downloadFailed": "Ошибка загрузки",
+      "allOperationsFailed": "Все операции «{{operation}}» завершились с ошибками. Попробуйте снова.",
+      "allOperationsSuccess": "Все {{total}} операций «{{operation}}» выполнены успешно!",
+      "downloadFailed": "Ошибка скачивания",
       "operationFailed": "Ошибка операции",
       "operationFailedTitle": "Ошибка: {{operation}}",
-      "operationPartial": "{{success}}/{{total}} операций ({{operation}}) выполнены успешно. {{failed}} с ошибками.",
+      "operationPartial": "{{success}}/{{total}} операций «{{operation}}» выполнены успешно. {{failed}} завершились с ошибками.",
       "operationPartialTitle": "{{operation}} завершена с ошибками",
       "operationSuccess": "{{operation}} выполнена успешно!",
       "saveFailed": "Ошибка сохранения",
@@ -350,10 +411,31 @@
       "templateSaveFailed": "Не удалось сохранить шаблон",
       "validationError": "Ошибка валидации"
     },
+    "security": {
+      "backupCodesLow_few": "У вас осталось {{count}} резервных кода. Создайте новые в настройках.",
+      "backupCodesLow_many": "У вас осталось {{count}} резервных кодов. Создайте новые в настройках.",
+      "backupCodesLow_one": "У вас остался {{count}} резервный код. Создайте новые в настройках.",
+      "backupCodesLow_other": "У вас осталось {{count}} резервных кода. Создайте новые в настройках.",
+      "backupCodesRegenerated": "Созданы новые резервные коды. Старые больше не действуют.",
+      "lockoutCleared": "{{username}} может снова попробовать войти.",
+      "lockoutClearFailed": "Не удалось снять блокировку входа. Повторите попытку.",
+      "otherSessionsFailed": "Не удалось выйти на других устройствах. Попробуйте ещё раз.",
+      "otherSessionsSignedOut": "Выполнен выход на других ваших устройствах.",
+      "printBlocked": "Браузер заблокировал окно печати. Разрешите всплывающие окна для этого сайта или воспользуйтесь кнопкой «Скачать».",
+      "trustedDeviceForgetFailed": "Не удалось забыть устройство. Попробуйте ещё раз.",
+      "trustedDeviceForgotten": "Этот браузер запросит код при следующем входе.",
+      "trustedDevicesForgotten": "Все браузеры запросят код при следующем входе.",
+      "twoFactorDisabled": "Двухфакторная аутентификация отключена.",
+      "twoFactorEnabled": "Двухфакторная аутентификация включена. Выполнен выход на других ваших устройствах.",
+      "twoFactorResetByAdmin": "Двухфакторная аутентификация отключена для {{username}}.",
+      "twoFactorResetFailed": "Не удалось сбросить двухфакторную аутентификацию. Повторите попытку."
+    },
     "settings": {
       "cleanupComplete": "Очистка завершена: {{cleaned}} файлов очищено, {{deleted}} файлов удалено",
       "cleanupFailed": "Не удалось очистить файлы. Пожалуйста, попробуйте позже.",
       "noOutOfSync": "Рассинхронизированные файлы не найдены",
+      "saved": "Настройки успешно сохранены",
+      "saveFailed": "Не удалось сохранить настройки",
       "sessionTimeoutUpdated": "Время ожидания сеанса обновлено до {{minutes}} минут. Ваш сеанс обновлён."
     },
     "sharing": {
@@ -381,7 +463,7 @@
       "fileUploadedSuccess": "«{{fileName}}» успешно загружен в Paperless!",
       "fileUploadFailed": "Ошибка загрузки файла",
       "paperlessUploadFailed": "Ошибка загрузки в Paperless",
-      "partialSuccess": "{{completed}}/{{total}} файлов загружено успешно. {{failed}} с ошибками."
+      "partialSuccess": "{{completed}}/{{total}} файлов загружено успешно. {{failed}} завершились с ошибками."
     },
     "vitals": {
       "deleteFailed": "Не удалось удалить запись жизненных показателей",
@@ -389,6 +471,39 @@
       "formErrors": "Пожалуйста, исправьте ошибки в форме",
       "savedSuccess": "Жизненные показатели успешно сохранены ({{action}})!",
       "saveFailed": "Не удалось сохранить жизненные показатели ({{action}})"
+    },
+    "mcp": {
+      "turnedOn": "Доступ ИИ-агентов включён.",
+      "turnedOff": "Доступ ИИ-агентов отключён.",
+      "accessSaved": "Доступ агентов сохранён.",
+      "tokenRevoked": "Токен отозван.",
+      "saveFailed": "Не удалось сохранить настройки MCP. Повторите попытку.",
+      "revokeFailed": "Не удалось отозвать токен. Повторите попытку."
+    },
+    "adminUsers": {
+      "loadFailed": "Не удалось загрузить пользователей. Повторите попытку.",
+      "roleChanged": "Роль пользователя {{username}} изменена.",
+      "roleChangeFailed": "Не удалось изменить роль. Повторите попытку.",
+      "passwordReset": "Пароль пользователя {{username}} сброшен.",
+      "passwordResetFailed": "Не удалось сбросить пароль. Повторите попытку.",
+      "forceChangeFailed": "Пароль сброшен, но не удалось потребовать его смены при следующем входе.",
+      "activated": "Пользователь {{username}} активирован.",
+      "deactivated": "Пользователь {{username}} деактивирован.",
+      "statusFailed": "Не удалось изменить состояние учётной записи. Повторите попытку.",
+      "deleted": "Пользователь {{username}} удалён.",
+      "deleteFailed": "Не удалось удалить пользователя. Повторите попытку."
+    },
+    "adminMcp": {
+      "failed": "Не удалось выполнить. Повторите попытку.",
+      "userAllowed": "{{username}} теперь может включить доступ ИИ.",
+      "userDisallowed": "{{username}} больше не может использовать доступ ИИ.",
+      "tokenRevoked": "Токен отозван.",
+      "userTokensRevoked": "Все токены пользователя {{username}} отозваны.",
+      "bulk": {
+        "allow": "Разрешено. Пользователей: {{users}}.",
+        "disallow": "Запрещено. Пользователей: {{users}}. Отозвано токенов: {{tokens}}.",
+        "revoke": "Отозвано токенов: {{tokens}}."
+      }
     }
   },
   "validation": {
@@ -400,7 +515,7 @@
     "nameTooLong": "Название не может превышать 100 символов",
     "serverUrlInvalid": "Неверный формат URL",
     "serverUrlRequired": "URL сервера обязателен",
-    "smtpHostRequired": "Сервер SMTP обязателен",
+    "smtpHostRequired": "SMTP-сервер обязателен",
     "smtpPasswordRequired": "Пароль SMTP обязателен",
     "smtpPortInvalid": "Порт должен быть от 1 до 65535",
     "smtpPortRequired": "Порт SMTP обязателен",
@@ -409,8 +524,8 @@
     "toEmailRequired": "Email получателя обязателен",
     "typeRequired": "Тип канала обязателен",
     "urlInvalid": "Неверный формат URL",
-    "urlRequired": "URL Webhook обязателен",
-    "webhookUrlInvalid": "Неверный формат URL Webhook",
-    "webhookUrlRequired": "URL Webhook обязателен"
+    "urlRequired": "URL webhook обязателен",
+    "webhookUrlInvalid": "Неверный формат URL webhook",
+    "webhookUrlRequired": "URL webhook обязателен"
   }
 }

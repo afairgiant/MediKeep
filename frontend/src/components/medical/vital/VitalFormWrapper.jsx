@@ -1,7 +1,4 @@
-import React from 'react';
-import {
-  Modal,
-} from '@mantine/core';
+import { Modal } from '@mantine/core';
 import VitalsForm from '../VitalsForm';
 import logger from '../../../services/logger';
 
@@ -13,13 +10,13 @@ const VitalFormWrapper = ({
   patientId,
   practitionerId,
   onSave,
-  error,
+  formError,
   clearError,
   isLoading,
   createItem,
   updateItem,
 }) => {
-  const handleError = (error) => {
+  const handleError = error => {
     logger.error('vital_form_wrapper_error', {
       message: 'Error in VitalFormWrapper',
       vitalId: editingVital?.id,
@@ -28,9 +25,9 @@ const VitalFormWrapper = ({
     });
   };
 
-  const handleFormSave = async (formData) => {
+  const handleFormSave = async formData => {
     try {
-      await onSave(formData);
+      return await onSave(formData);
     } catch (error) {
       handleError(error);
       throw error; // Re-throw so the form can handle it
@@ -65,7 +62,7 @@ const VitalFormWrapper = ({
         isEdit={!!editingVital}
         createItem={createItem}
         updateItem={updateItem}
-        error={error}
+        formError={formError}
         clearError={clearError}
       />
     </Modal>

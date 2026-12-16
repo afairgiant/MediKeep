@@ -1,6 +1,5 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import React from 'react';
-import { screen, waitFor, within, fireEvent } from '@testing-library/react';
+import { screen, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 /* ------------------------------------------------------------------ */
@@ -22,6 +21,7 @@ const {
   mockRefreshData,
   mockClearError,
   mockSetError,
+  mockSetFormError,
   mockOpenModal,
   mockCloseModal,
   mockStartSubmission,
@@ -46,6 +46,7 @@ const {
   mockRefreshData: vi.fn(),
   mockClearError: vi.fn(),
   mockSetError: vi.fn(),
+  mockSetFormError: vi.fn(),
   mockOpenModal: vi.fn(),
   mockCloseModal: vi.fn(),
   mockStartSubmission: vi.fn(),
@@ -73,14 +74,44 @@ vi.mock('../../../hooks', () => ({
   useFormSubmissionWithUploads,
 }));
 vi.mock('../../../hooks/useMedicalData', () => ({ useMedicalData }));
-vi.mock('../../../hooks/useDataManagement', () => ({ useDataManagement, default: useDataManagement }));
+vi.mock('../../../hooks/useDataManagement', () => ({
+  useDataManagement,
+  default: useDataManagement,
+}));
 vi.mock('../../../hooks/useEntityFileCounts', () => ({ useEntityFileCounts }));
-vi.mock('../../../hooks/useViewModalNavigation', () => ({ useViewModalNavigation, default: useViewModalNavigation }));
-vi.mock('../../../hooks/usePersistedViewMode', () => ({ usePersistedViewMode }));
-vi.mock('../../../hooks/useGlobalData', () => ({ usePractitioners }));
+vi.mock('../../../hooks/useViewModalNavigation', () => ({
+  useViewModalNavigation,
+  default: useViewModalNavigation,
+}));
+vi.mock('../../../hooks/usePersistedViewMode', () => ({
+  usePersistedViewMode,
+}));
+vi.mock('../../../hooks/useGlobalData', () => ({
+  usePractitioners,
+  useCurrentPatient: () => ({
+    patient: { id: 1, owner_user_id: 1, permission_level: 'full' },
+    loading: false,
+  }),
+}));
+vi.mock('../../../hooks/usePatientPermissions', () => ({
+  usePatientPermissions: () => ({
+    isOwner: true,
+    permissionLevel: 'full',
+    canCreate: true,
+    canEdit: true,
+    canDelete: true,
+    isViewOnly: false,
+    viewOnlyTooltip: undefined,
+  }),
+}));
 vi.mock('../../../hooks/useDateFormat', () => ({ useDateFormat }));
-vi.mock('../../../hooks/useResponsive', () => ({ useResponsive, default: useResponsive }));
-vi.mock('../../../hooks/useFormSubmissionWithUploads', () => ({ useFormSubmissionWithUploads }));
+vi.mock('../../../hooks/useResponsive', () => ({
+  useResponsive,
+  default: useResponsive,
+}));
+vi.mock('../../../hooks/useFormSubmissionWithUploads', () => ({
+  useFormSubmissionWithUploads,
+}));
 
 // Services
 vi.mock('../../../services/api', () => ({
@@ -90,6 +121,9 @@ vi.mock('../../../services/api', () => ({
     createProcedure: vi.fn(() => Promise.resolve({})),
     updateProcedure: vi.fn(() => Promise.resolve({})),
     deleteProcedure: vi.fn(() => Promise.resolve({})),
+    createRecordEncounterLinksBulk: vi.fn(() => Promise.resolve([])),
+    createRecordLabResultLink: vi.fn(() => Promise.resolve({})),
+    createRecordImagingStudyLinksBulk: vi.fn(() => Promise.resolve([])),
   },
 }));
 vi.mock('../../../services/logger', () => ({
@@ -109,7 +143,10 @@ vi.mock('react-router-dom', async () => {
 
 // i18n
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key, fallback) => key, i18n: { language: 'en' } }),
+  useTranslation: () => ({
+    t: (key, _fallback) => key,
+    i18n: { language: 'en' },
+  }),
 }));
 
 // Utilities
@@ -134,19 +171,21 @@ vi.mock('../../../constants/errorMessages', () => ({
     FORM_SUBMISSION_FAILED: 'Form submission failed',
   },
   SUCCESS_MESSAGES: {},
-  getUserFriendlyError: vi.fn((e) => e?.message || 'Error'),
+  getUserFriendlyError: vi.fn(e => e?.message || 'Error'),
 }));
 
 // HOC – just render the component as-is
 vi.mock('../../../hoc/withResponsive', () => ({
-  withResponsive: (Component) => Component,
+  withResponsive: Component => Component,
 }));
 
 // Mantine core – lightweight stubs
 vi.mock('@mantine/core', () => ({
   MantineProvider: ({ children }) => <div>{children}</div>,
   Button: ({ children, onClick, disabled, ...rest }) => (
-    <button onClick={onClick} disabled={disabled} {...rest}>{children}</button>
+    <button onClick={onClick} disabled={disabled} {...rest}>
+      {children}
+    </button>
   ),
   Stack: ({ children }) => <div>{children}</div>,
   Text: ({ children }) => <span>{children}</span>,
@@ -154,7 +193,10 @@ vi.mock('@mantine/core', () => ({
   Card: ({ children }) => <div>{children}</div>,
   Paper: ({ children }) => <div>{children}</div>,
   createTheme: () => ({}),
-  useMantineColorScheme: () => ({ colorScheme: 'light', setColorScheme: vi.fn() }),
+  useMantineColorScheme: () => ({
+    colorScheme: 'light',
+    setColorScheme: vi.fn(),
+  }),
 }));
 
 // usePagination – stub that passes data through without slicing
@@ -164,7 +206,7 @@ vi.mock('../../../hooks/usePagination', () => ({
     setPage: vi.fn(),
     pageSize: 20,
     handlePageSizeChange: vi.fn(),
-    paginateData: (data) => data,
+    paginateData: data => data,
     totalPages: () => 1,
     resetPage: vi.fn(),
     clampPage: vi.fn(),
@@ -188,7 +230,11 @@ vi.mock('../../../components/shared/MedicalPageFilters', () => ({
   default: () => <div data-testid="filters">Filters</div>,
 }));
 vi.mock('../../../components/shared/MedicalPageActions', () => ({
-  default: ({ primaryAction, viewMode, onViewModeChange }) => (
+  default: ({
+    primaryAction,
+    viewMode,
+    onViewModeChange: _onViewModeChange,
+  }) => (
     <div data-testid="page-actions">
       <button onClick={primaryAction?.onClick}>{primaryAction?.label}</button>
       <span data-testid="view-mode">{viewMode}</span>
@@ -204,10 +250,12 @@ vi.mock('../../../components/shared/EmptyState', () => ({
   ),
 }));
 vi.mock('../../../components/shared/MedicalPageAlerts', () => ({
-  default: ({ error, successMessage, onClearError }) => (
+  default: ({ error, successMessage, onClearError: _onClearError }) => (
     <div data-testid="alerts">
       {error && <span data-testid="error-alert">{error}</span>}
-      {successMessage && <span data-testid="success-alert">{successMessage}</span>}
+      {successMessage && (
+        <span data-testid="success-alert">{successMessage}</span>
+      )}
     </div>
   ),
 }));
@@ -217,7 +265,7 @@ vi.mock('../../../components/shared/MedicalPageLoading', () => ({
 vi.mock('../../../components/shared/AnimatedCardGrid', () => ({
   default: ({ items, renderCard }) => (
     <div data-testid="card-grid">
-      {items.map((item, i) => (
+      {items.map((item, _i) => (
         <div key={item.id} data-testid={`card-wrapper-${item.id}`}>
           {renderCard(item)}
         </div>
@@ -236,18 +284,34 @@ vi.mock('../../../components/adapters', () => ({
 // ProcedureCard
 vi.mock('../../../components/medical/procedures/ProcedureCard', () => ({
   default: ({ procedure, onEdit, onDelete, onView, practitioners }) => {
-    const practitioner = practitioners?.find(p => p.id === procedure.practitioner_id);
+    const practitioner = practitioners?.find(
+      p => p.id === procedure.practitioner_id
+    );
     return (
       <div data-testid={`procedure-card-${procedure.id}`}>
         <span>{procedure.procedure_name}</span>
-        <span data-testid={`type-${procedure.id}`}>{procedure.procedure_type}</span>
+        <span data-testid={`type-${procedure.id}`}>
+          {procedure.procedure_type}
+        </span>
         <span data-testid={`status-${procedure.id}`}>{procedure.status}</span>
-        <span data-testid={`facility-${procedure.id}`}>{procedure.facility}</span>
+        <span data-testid={`facility-${procedure.id}`}>
+          {procedure.facility}
+        </span>
         {procedure.procedure_code && <span>{procedure.procedure_code}</span>}
-        {procedure.procedure_duration && <span>{procedure.procedure_duration} min</span>}
-        {procedure.anesthesia_type && <span data-testid={`anesthesia-${procedure.id}`}>{procedure.anesthesia_type}</span>}
+        {procedure.procedure_duration && (
+          <span>{procedure.procedure_duration} min</span>
+        )}
+        {procedure.anesthesia_type && (
+          <span data-testid={`anesthesia-${procedure.id}`}>
+            {procedure.anesthesia_type}
+          </span>
+        )}
         {practitioner && <span>{practitioner.name}</span>}
-        {procedure.procedure_complications && <span data-testid={`complications-${procedure.id}`}>{procedure.procedure_complications}</span>}
+        {procedure.procedure_complications && (
+          <span data-testid={`complications-${procedure.id}`}>
+            {procedure.procedure_complications}
+          </span>
+        )}
         <button onClick={() => onView(procedure)}>buttons.view</button>
         <button onClick={() => onEdit(procedure)}>buttons.edit</button>
         <button onClick={() => onDelete(procedure.id)}>buttons.delete</button>
@@ -260,15 +324,21 @@ vi.mock('../../../components/medical/procedures/ProcedureCard', () => ({
 vi.mock('../../../components/medical/procedures/ProcedureViewModal', () => ({
   default: ({ isOpen, onClose, procedure, onEdit, practitioners }) => {
     if (!isOpen || !procedure) return null;
-    const practitioner = practitioners?.find(p => p.id === procedure.practitioner_id);
+    const practitioner = practitioners?.find(
+      p => p.id === procedure.practitioner_id
+    );
     return (
       <div data-testid="view-modal">
         <h2>procedures.viewTitle</h2>
         <span>{procedure.procedure_name}</span>
         <span>{procedure.description}</span>
         {procedure.notes && <span>{procedure.notes}</span>}
-        {procedure.procedure_complications && <span>{procedure.procedure_complications}</span>}
-        {procedure.anesthesia_notes && <span>{procedure.anesthesia_notes}</span>}
+        {procedure.procedure_complications && (
+          <span>{procedure.procedure_complications}</span>
+        )}
+        {procedure.anesthesia_notes && (
+          <span>{procedure.anesthesia_notes}</span>
+        )}
         {practitioner && <span>{practitioner.name}</span>}
         <button onClick={onClose}>buttons.close</button>
         <button onClick={() => onEdit(procedure)}>buttons.edit</button>
@@ -279,7 +349,17 @@ vi.mock('../../../components/medical/procedures/ProcedureViewModal', () => ({
 
 // ProcedureFormWrapper – controlled form mock
 vi.mock('../../../components/medical/procedures/ProcedureFormWrapper', () => ({
-  default: ({ isOpen, onClose, title, formData, onInputChange, onSubmit, editingItem, practitioners, children }) => {
+  default: ({
+    isOpen,
+    onClose,
+    title,
+    formData,
+    onInputChange,
+    onSubmit,
+    editingItem,
+    practitioners,
+    children,
+  }) => {
     if (!isOpen) return null;
     const handleChange = (name, value) => {
       onInputChange({ target: { name, value } });
@@ -288,6 +368,36 @@ vi.mock('../../../components/medical/procedures/ProcedureFormWrapper', () => ({
       <div data-testid="form-modal">
         <h2>{title}</h2>
         {children}
+        <button
+          type="button"
+          onClick={() =>
+            handleChange('pending_visit_links', [
+              { entityId: 5, relevanceNote: 'n', purpose: null },
+            ])
+          }
+        >
+          add-pending-visit
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            handleChange('pending_lab_result_links', [
+              { entityId: 7, relevanceNote: 'lab note', purpose: 'safety' },
+            ])
+          }
+        >
+          add-pending-lab-result
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            handleChange('pending_imaging_study_links', [
+              { entityId: 4, relevanceNote: 'pre-op', purpose: null },
+            ])
+          }
+        >
+          add-pending-imaging-study
+        </button>
         <form data-testid="procedure-form" onSubmit={onSubmit}>
           <label>
             procedures.form.procedureName
@@ -389,7 +499,9 @@ vi.mock('../../../components/medical/procedures/ProcedureFormWrapper', () => ({
             >
               <option value="">--</option>
               {(practitioners || []).map(p => (
-                <option key={p.id} value={String(p.id)}>{p.name}</option>
+                <option key={p.id} value={String(p.id)}>
+                  {p.name}
+                </option>
               ))}
             </select>
           </label>
@@ -398,7 +510,9 @@ vi.mock('../../../components/medical/procedures/ProcedureFormWrapper', () => ({
             <textarea
               name="procedure_complications"
               value={formData.procedure_complications}
-              onChange={e => handleChange('procedure_complications', e.target.value)}
+              onChange={e =>
+                handleChange('procedure_complications', e.target.value)
+              }
             />
           </label>
           <label>
@@ -434,7 +548,9 @@ vi.mock('../../../components/medical/procedures/ProcedureFormWrapper', () => ({
           <button type="submit">
             {editingItem ? 'buttons.update' : 'buttons.submit'}
           </button>
-          <button type="button" onClick={onClose}>buttons.cancel</button>
+          <button type="button" onClick={onClose}>
+            buttons.cancel
+          </button>
         </form>
       </div>
     );
@@ -445,6 +561,7 @@ vi.mock('../../../components/medical/procedures/ProcedureFormWrapper', () => ({
 /*  Import the component under test (AFTER all mocks)                 */
 /* ------------------------------------------------------------------ */
 import render from '../../../test-utils/render';
+import { apiService } from '../../../services/api';
 import Procedures from '../Procedures';
 
 /* ------------------------------------------------------------------ */
@@ -527,6 +644,8 @@ function setupDefaults(overrides = {}) {
     deleteItem: mockDeleteItem,
     refreshData: mockRefreshData,
     clearError: mockClearError,
+    formError: null,
+    setFormError: mockSetFormError,
     setError: mockSetError,
     ...overrides,
   });
@@ -564,12 +683,21 @@ function setupDefaults(overrides = {}) {
 
   usePractitioners.mockReturnValue({ practitioners: mockPractitioners });
 
-  useDateFormat.mockReturnValue({ formatDate: (d) => d || '' });
+  useDateFormat.mockReturnValue({ formatDate: d => d || '' });
 
-  useResponsive.mockReturnValue({ isMobile: false, isTablet: false, isDesktop: true });
+  useResponsive.mockReturnValue({
+    isMobile: false,
+    isTablet: false,
+    isDesktop: true,
+  });
 
   useFormSubmissionWithUploads.mockReturnValue({
-    submissionState: { isSubmitting: false, isUploading: false, isCompleted: false, canClose: true },
+    submissionState: {
+      isSubmitting: false,
+      isUploading: false,
+      isCompleted: false,
+      canClose: true,
+    },
     startSubmission: mockStartSubmission,
     completeFormSubmission: mockCompleteFormSubmission,
     startFileUpload: mockStartFileUpload,
@@ -601,7 +729,9 @@ describe('Procedures Page Integration Tests', () => {
       render(<Procedures />);
 
       // Page header
-      expect(screen.getByTestId('page-header')).toHaveTextContent('procedures.title');
+      expect(screen.getByTestId('page-header')).toHaveTextContent(
+        'shared:categories.procedures'
+      );
 
       // All three procedures displayed in cards
       expect(screen.getByText('Colonoscopy')).toBeInTheDocument();
@@ -624,9 +754,15 @@ describe('Procedures Page Integration Tests', () => {
     it('shows procedure facilities', () => {
       render(<Procedures />);
 
-      expect(screen.getByTestId('facility-1')).toHaveTextContent('Endoscopy Center');
-      expect(screen.getByTestId('facility-2')).toHaveTextContent('Imaging Center');
-      expect(screen.getByTestId('facility-3')).toHaveTextContent('General Hospital');
+      expect(screen.getByTestId('facility-1')).toHaveTextContent(
+        'Endoscopy Center'
+      );
+      expect(screen.getByTestId('facility-2')).toHaveTextContent(
+        'Imaging Center'
+      );
+      expect(screen.getByTestId('facility-3')).toHaveTextContent(
+        'General Hospital'
+      );
     });
   });
 
@@ -644,20 +780,40 @@ describe('Procedures Page Integration Tests', () => {
 
       // Fill form fields
       const form = screen.getByTestId('form-modal');
-      const nameInput = within(form).getByRole('textbox', { name: /procedures\.form\.procedureName/i });
-      fireEvent.change(nameInput, { target: { name: 'procedure_name', value: 'Blood Test' } });
+      const nameInput = within(form).getByRole('textbox', {
+        name: /procedures\.form\.procedureName/i,
+      });
+      fireEvent.change(nameInput, {
+        target: { name: 'procedure_name', value: 'Blood Test' },
+      });
 
-      const typeSelect = within(form).getByRole('combobox', { name: /procedures\.form\.procedureType/i });
-      fireEvent.change(typeSelect, { target: { name: 'procedure_type', value: 'diagnostic' } });
+      const typeSelect = within(form).getByRole('combobox', {
+        name: /procedures\.form\.procedureType/i,
+      });
+      fireEvent.change(typeSelect, {
+        target: { name: 'procedure_type', value: 'diagnostic' },
+      });
 
-      const codeInput = within(form).getByRole('textbox', { name: /procedures\.form\.procedureCode/i });
-      fireEvent.change(codeInput, { target: { name: 'procedure_code', value: 'CPT-80053' } });
+      const codeInput = within(form).getByRole('textbox', {
+        name: /procedures\.form\.procedureCode/i,
+      });
+      fireEvent.change(codeInput, {
+        target: { name: 'procedure_code', value: 'CPT-80053' },
+      });
 
-      const dateInput = within(form).getByLabelText(/procedures\.form\.procedureDate/i);
-      fireEvent.change(dateInput, { target: { name: 'procedure_date', value: '2024-02-15' } });
+      const dateInput = within(form).getByLabelText(
+        /procedures\.form\.procedureDate/i
+      );
+      fireEvent.change(dateInput, {
+        target: { name: 'procedure_date', value: '2024-02-15' },
+      });
 
-      const facilityInput = within(form).getByRole('textbox', { name: /procedures\.form\.facility/i });
-      fireEvent.change(facilityInput, { target: { name: 'facility', value: 'Lab Services' } });
+      const facilityInput = within(form).getByRole('textbox', {
+        name: /procedures\.form\.facility/i,
+      });
+      fireEvent.change(facilityInput, {
+        target: { name: 'facility', value: 'Lab Services' },
+      });
 
       // Submit
       const submitButton = within(form).getByText('buttons.submit');
@@ -665,6 +821,132 @@ describe('Procedures Page Integration Tests', () => {
 
       // startSubmission should be called
       expect(mockStartSubmission).toHaveBeenCalled();
+    });
+
+    it('links the visits chosen in the Add form once the procedure is created', async () => {
+      render(<Procedures />);
+      await userEvent.click(screen.getByText('procedures.addProcedure'));
+      const form = screen.getByTestId('form-modal');
+
+      fireEvent.change(
+        within(form).getByRole('textbox', {
+          name: /procedures\.form\.procedureName/i,
+        }),
+        { target: { name: 'procedure_name', value: 'Blood Test' } }
+      );
+      fireEvent.change(
+        within(form).getByLabelText(/procedures\.form\.procedureDate/i),
+        { target: { name: 'procedure_date', value: '2024-02-15' } }
+      );
+      await userEvent.click(within(form).getByText('add-pending-visit'));
+      await userEvent.click(within(form).getByText('buttons.submit'));
+
+      await vi.waitFor(() =>
+        expect(apiService.createRecordEncounterLinksBulk).toHaveBeenCalledWith(
+          'procedures',
+          99,
+          { encounter_ids: [5], relevance_note: 'n' }
+        )
+      );
+      // The pending visit list is form state only and never part of the create payload
+      expect(mockCreateItem.mock.calls[0][0]).not.toHaveProperty(
+        'pending_visit_links'
+      );
+      // Linking finishes before the form completes
+      expect(
+        apiService.createRecordEncounterLinksBulk.mock.invocationCallOrder[0]
+      ).toBeLessThan(mockCompleteFormSubmission.mock.invocationCallOrder[0]);
+    });
+
+    it('links the lab results chosen in the Add form once the procedure is created (#1128)', async () => {
+      apiService.createRecordLabResultLink.mockClear();
+      render(<Procedures />);
+      await userEvent.click(screen.getByText('procedures.addProcedure'));
+      const form = screen.getByTestId('form-modal');
+
+      fireEvent.change(
+        within(form).getByRole('textbox', {
+          name: /procedures\.form\.procedureName/i,
+        }),
+        { target: { name: 'procedure_name', value: 'Blood Test' } }
+      );
+      fireEvent.change(
+        within(form).getByLabelText(/procedures\.form\.procedureDate/i),
+        { target: { name: 'procedure_date', value: '2024-02-15' } }
+      );
+      await userEvent.click(within(form).getByText('add-pending-lab-result'));
+      await userEvent.click(within(form).getByText('buttons.submit'));
+
+      await vi.waitFor(() =>
+        expect(apiService.createRecordLabResultLink).toHaveBeenCalledWith(
+          'procedures',
+          99,
+          { lab_result_id: 7, relevance_note: 'lab note', purpose: 'safety' }
+        )
+      );
+      // The pending list is form state only and never part of the create payload
+      expect(mockCreateItem.mock.calls[0][0]).not.toHaveProperty(
+        'pending_lab_result_links'
+      );
+      expect(
+        apiService.createRecordLabResultLink.mock.invocationCallOrder[0]
+      ).toBeLessThan(mockCompleteFormSubmission.mock.invocationCallOrder[0]);
+    });
+
+    it('links the imaging studies chosen in the Add form once the procedure is created', async () => {
+      apiService.createRecordImagingStudyLinksBulk.mockClear();
+      render(<Procedures />);
+      await userEvent.click(screen.getByText('procedures.addProcedure'));
+      const form = screen.getByTestId('form-modal');
+
+      fireEvent.change(
+        within(form).getByLabelText(/procedures\.form\.procedureName/i),
+        { target: { name: 'procedure_name', value: 'Blood Test' } }
+      );
+      fireEvent.change(
+        within(form).getByLabelText(/procedures\.form\.procedureDate/i),
+        { target: { name: 'procedure_date', value: '2024-02-15' } }
+      );
+      await userEvent.click(
+        within(form).getByText('add-pending-imaging-study')
+      );
+      await userEvent.click(within(form).getByText('buttons.submit'));
+
+      await vi.waitFor(() =>
+        expect(
+          apiService.createRecordImagingStudyLinksBulk
+        ).toHaveBeenCalledWith('procedures', 99, {
+          imaging_study_ids: [4],
+          relevance_note: 'pre-op',
+        })
+      );
+      expect(mockCreateItem.mock.calls[0][0]).not.toHaveProperty(
+        'pending_imaging_study_links'
+      );
+    });
+
+    it('does not link visits when editing an existing procedure', async () => {
+      render(<Procedures />);
+      const card1 = screen.getByTestId('card-wrapper-1');
+      await userEvent.click(within(card1).getByText('buttons.edit'));
+
+      const form = screen.getByTestId('form-modal');
+      fireEvent.change(
+        within(form).getByRole('textbox', {
+          name: /procedures\.form\.procedureName/i,
+        }),
+        { target: { name: 'procedure_name', value: 'Renamed' } }
+      );
+      fireEvent.change(
+        within(form).getByLabelText(/procedures\.form\.procedureDate/i),
+        { target: { name: 'procedure_date', value: '2024-02-15' } }
+      );
+      await userEvent.click(within(form).getByText('add-pending-visit'));
+      await userEvent.click(within(form).getByText('buttons.update'));
+
+      await vi.waitFor(() => expect(mockUpdateItem).toHaveBeenCalled());
+      expect(apiService.createRecordEncounterLinksBulk).not.toHaveBeenCalled();
+      expect(apiService.createRecordLabResultLink).not.toHaveBeenCalled();
     });
 
     it('opens edit form with pre-filled data when edit button is clicked', async () => {
@@ -707,7 +989,9 @@ describe('Procedures Page Integration Tests', () => {
       expect(screen.getByText('45 min')).toBeInTheDocument();
 
       // Practitioner name
-      expect(screen.getAllByText('Dr. Wilson').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('Dr. Wilson').length).toBeGreaterThanOrEqual(
+        1
+      );
 
       // Anesthesia type
       expect(screen.getByTestId('anesthesia-1')).toHaveTextContent('sedation');
@@ -736,9 +1020,15 @@ describe('Procedures Page Integration Tests', () => {
       const modal = screen.getByTestId('view-modal');
       expect(modal).toBeInTheDocument();
       expect(within(modal).getByText('Colonoscopy')).toBeInTheDocument();
-      expect(within(modal).getByText('Routine screening colonoscopy')).toBeInTheDocument();
-      expect(within(modal).getByText('No abnormalities found')).toBeInTheDocument();
-      expect(within(modal).getByText('Light sedation administered')).toBeInTheDocument();
+      expect(
+        within(modal).getByText('Routine screening colonoscopy')
+      ).toBeInTheDocument();
+      expect(
+        within(modal).getByText('No abnormalities found')
+      ).toBeInTheDocument();
+      expect(
+        within(modal).getByText('Light sedation administered')
+      ).toBeInTheDocument();
     });
 
     it('shows surgical procedure with complications in view modal', () => {
@@ -753,9 +1043,15 @@ describe('Procedures Page Integration Tests', () => {
 
       const modal = screen.getByTestId('view-modal');
       expect(within(modal).getByText('Appendectomy')).toBeInTheDocument();
-      expect(within(modal).getByText('Laparoscopic appendectomy')).toBeInTheDocument();
-      expect(within(modal).getByText('Minor bleeding controlled')).toBeInTheDocument();
-      expect(within(modal).getByText('General anesthesia, patient tolerated well')).toBeInTheDocument();
+      expect(
+        within(modal).getByText('Laparoscopic appendectomy')
+      ).toBeInTheDocument();
+      expect(
+        within(modal).getByText('Minor bleeding controlled')
+      ).toBeInTheDocument();
+      expect(
+        within(modal).getByText('General anesthesia, patient tolerated well')
+      ).toBeInTheDocument();
     });
   });
 
@@ -768,6 +1064,7 @@ describe('Procedures Page Integration Tests', () => {
         items: [],
         currentPatient: { id: 1 },
         loading: true,
+        listLoading: true,
         error: null,
         successMessage: null,
         createItem: mockCreateItem,
@@ -775,6 +1072,8 @@ describe('Procedures Page Integration Tests', () => {
         deleteItem: mockDeleteItem,
         refreshData: mockRefreshData,
         clearError: mockClearError,
+        formError: null,
+        setFormError: mockSetFormError,
         setError: mockSetError,
       });
 
@@ -801,7 +1100,9 @@ describe('Procedures Page Integration Tests', () => {
 
       render(<Procedures />);
       expect(screen.getByTestId('empty-state')).toBeInTheDocument();
-      expect(screen.getByText('procedures.noProceduresFound')).toBeInTheDocument();
+      expect(
+        screen.getByText('procedures.noProceduresFound')
+      ).toBeInTheDocument();
     });
 
     it('shows error alert when error exists', () => {
@@ -817,11 +1118,15 @@ describe('Procedures Page Integration Tests', () => {
         deleteItem: mockDeleteItem,
         refreshData: mockRefreshData,
         clearError: mockClearError,
+        formError: null,
+        setFormError: mockSetFormError,
         setError: mockSetError,
       });
 
       render(<Procedures />);
-      expect(screen.getByTestId('error-alert')).toHaveTextContent('Something went wrong');
+      expect(screen.getByTestId('error-alert')).toHaveTextContent(
+        'Something went wrong'
+      );
     });
 
     it('shows success message when present', () => {
@@ -836,17 +1141,21 @@ describe('Procedures Page Integration Tests', () => {
         deleteItem: mockDeleteItem,
         refreshData: mockRefreshData,
         clearError: mockClearError,
+        formError: null,
+        setFormError: mockSetFormError,
         setError: mockSetError,
       });
 
       render(<Procedures />);
-      expect(screen.getByTestId('success-alert')).toHaveTextContent('Procedure saved');
+      expect(screen.getByTestId('success-alert')).toHaveTextContent(
+        'Procedure saved'
+      );
     });
   });
 
   /* ============ Form Validation ============ */
   describe('Form Validation', () => {
-    it('calls setError when submitting without procedure name', async () => {
+    it('shows a missing procedure name inside the form', async () => {
       render(<Procedures />);
 
       // Open form
@@ -857,11 +1166,14 @@ describe('Procedures Page Integration Tests', () => {
       const submitBtn = screen.getByText('buttons.submit');
       await userEvent.click(submitBtn);
 
-      // Component should call setError for required field
-      expect(mockSetError).toHaveBeenCalledWith('Required field missing');
+      // Shown in the dialog, not in the page alert behind it
+      expect(mockSetFormError).toHaveBeenCalledWith(
+        'Please fill in all required fields.'
+      );
+      expect(mockSetError).not.toHaveBeenCalled();
     });
 
-    it('calls setError when submitting without procedure date', async () => {
+    it('shows a missing procedure date inside the form', async () => {
       render(<Procedures />);
 
       // Open form
@@ -869,15 +1181,21 @@ describe('Procedures Page Integration Tests', () => {
       await userEvent.click(addBtn);
 
       // Fill only the name
-      const nameInput = screen.getByRole('textbox', { name: /procedures\.form\.procedureName/i });
-      fireEvent.change(nameInput, { target: { name: 'procedure_name', value: 'Test Procedure' } });
+      const nameInput = screen.getByRole('textbox', {
+        name: /procedures\.form\.procedureName/i,
+      });
+      fireEvent.change(nameInput, {
+        target: { name: 'procedure_name', value: 'Test Procedure' },
+      });
 
       // Submit without date
       const submitBtn = screen.getByText('buttons.submit');
       await userEvent.click(submitBtn);
 
-      // Should call setError for invalid date
-      expect(mockSetError).toHaveBeenCalledWith('Invalid date');
+      expect(mockSetFormError).toHaveBeenCalledWith(
+        'Please enter a valid date.'
+      );
+      expect(mockSetError).not.toHaveBeenCalled();
     });
   });
 
@@ -890,7 +1208,9 @@ describe('Procedures Page Integration Tests', () => {
         render(<Procedures />);
       }).not.toThrow();
 
-      expect(screen.getByTestId('page-header')).toHaveTextContent('procedures.title');
+      expect(screen.getByTestId('page-header')).toHaveTextContent(
+        'shared:categories.procedures'
+      );
     });
 
     it('displays practitioner names on cards', () => {
@@ -902,6 +1222,65 @@ describe('Procedures Page Integration Tests', () => {
 
       // Dr. Martinez for procedure 2
       expect(screen.getByText('Dr. Martinez')).toBeInTheDocument();
+    });
+  });
+
+  /* ============ Practitioner filtering/sorting enrichment ============ */
+  describe('Practitioner Name Enrichment (filtering/sorting)', () => {
+    // useDataManagement is mocked with a fixed mockReturnValue in
+    // setupDefaults(), so it never reflects what Procedures.jsx actually
+    // computed — but vi.fn() still records the call, so we can inspect the
+    // *argument* it was invoked with to verify the enrichment itself,
+    // independent of what the mock chooses to return for rendering.
+    function getEnrichedDataPassedToDataManagement() {
+      const calls = useDataManagement.mock.calls;
+      return calls[calls.length - 1][0];
+    }
+
+    it('prefers a nested practitioner object over an practitioner_id lookup', () => {
+      const proceduresWithNestedPractitioner = [
+        {
+          ...mockProcedures[0],
+          // Nested object should win even though practitioner_id also
+          // resolves (to a different practitioner) via the practitioners list.
+          practitioner: { id: 99, name: 'Dr. Nested' },
+          practitioner_id: 1,
+        },
+      ];
+      setupDefaults({ items: proceduresWithNestedPractitioner });
+
+      render(<Procedures />);
+
+      const enriched = getEnrichedDataPassedToDataManagement();
+      expect(enriched[0].practitioner_name).toBe('Dr. Nested');
+    });
+
+    it('falls back to a practitioner_id lookup when there is no nested object', () => {
+      const proceduresWithIdOnly = [
+        { ...mockProcedures[1], practitioner: undefined, practitioner_id: 2 },
+      ];
+      setupDefaults({ items: proceduresWithIdOnly });
+
+      render(<Procedures />);
+
+      const enriched = getEnrichedDataPassedToDataManagement();
+      expect(enriched[0].practitioner_name).toBe('Dr. Martinez');
+    });
+
+    it('resolves to an empty string when neither a nested object nor a matching practitioner_id is present', () => {
+      const proceduresWithNoPractitioner = [
+        {
+          ...mockProcedures[2],
+          practitioner: undefined,
+          practitioner_id: null,
+        },
+      ];
+      setupDefaults({ items: proceduresWithNoPractitioner });
+
+      render(<Procedures />);
+
+      const enriched = getEnrichedDataPassedToDataManagement();
+      expect(enriched[0].practitioner_name).toBe('');
     });
   });
 
@@ -918,7 +1297,12 @@ describe('Procedures Page Integration Tests', () => {
 
     it('shows form loading overlay when isBlocking is true', () => {
       useFormSubmissionWithUploads.mockReturnValue({
-        submissionState: { isSubmitting: true, isUploading: false, isCompleted: false, canClose: false },
+        submissionState: {
+          isSubmitting: true,
+          isUploading: false,
+          isCompleted: false,
+          canClose: false,
+        },
         startSubmission: mockStartSubmission,
         completeFormSubmission: mockCompleteFormSubmission,
         startFileUpload: mockStartFileUpload,
@@ -927,7 +1311,11 @@ describe('Procedures Page Integration Tests', () => {
         resetSubmission: mockResetSubmission,
         isBlocking: true,
         canSubmit: false,
-        statusMessage: { title: 'Saving...', message: 'Please wait', type: 'loading' },
+        statusMessage: {
+          title: 'Saving...',
+          message: 'Please wait',
+          type: 'loading',
+        },
         isSubmitting: true,
         isUploading: false,
         isCompleted: false,
@@ -941,5 +1329,29 @@ describe('Procedures Page Integration Tests', () => {
         render(<Procedures />);
       }).not.toThrow();
     });
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  proceduresPageConfig — imported directly (not through the mocked  */
+/*  getMedicalPageConfig barrel above) so this checks the real config */
+/*  object that powers Advanced Filters/Sort in production.           */
+/* ------------------------------------------------------------------ */
+describe('proceduresPageConfig — practitioner filtering/sorting', () => {
+  it('wires up practitioner_name for filtering, search, and sorting', async () => {
+    const { proceduresPageConfig } =
+      await import('../../../utils/medicalPageConfigs/procedures');
+
+    expect(proceduresPageConfig.filtering.practitionerField).toBe(
+      'practitioner_name'
+    );
+    expect(proceduresPageConfig.filtering.searchFields).toContain(
+      'practitioner_name'
+    );
+    expect(proceduresPageConfig.sorting.sortOptions).toContainEqual({
+      value: 'practitioner_name',
+      label: 'medical:procedures.filters.sort.practitioner',
+    });
+    expect(proceduresPageConfig.filterControls.showPractitioner).toBe(true);
   });
 });

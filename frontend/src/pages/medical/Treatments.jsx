@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMedicalData } from '../../hooks/useMedicalData';
@@ -31,37 +31,70 @@ import TreatmentViewModal from '../../components/medical/treatments/TreatmentVie
 import TreatmentFormWrapper from '../../components/medical/treatments/TreatmentFormWrapper';
 import {
   Button,
-  Card,
   Stack,
-  Text,
   Container,
   Alert,
   Paper,
 } from '@mantine/core';
+import {
+  INITIAL_TREATMENT_FORM_DATA,
+  buildTreatmentPayload,
+  validateTreatmentForm,
+} from '../../utils/treatmentFormUtils';
 import MedicalPageAlerts from '../../components/shared/MedicalPageAlerts';
+import { usePatientPermissions } from '../../hooks/usePatientPermissions';
+
+// The table's Practitioner column renders a nested `practitioner` object
+// (or falls back to a practitioner_id lookup), so it has no plain string
+// field to sort on directly — route it through the enriched practitioner_name
+// field instead, same as the Sort dropdown's "Practitioner" option.
+const SORT_FIELD_TO_COLUMN = { practitioner_name: 'practitioner' };
+const COLUMN_TO_SORT_FIELD = { practitioner: 'practitioner_name' };
 
 const Treatments = () => {
   const { t } = useTranslation(['common', 'shared']);
+  const { isViewOnly, viewOnlyTooltip } = usePatientPermissions();
   const { formatDate } = useDateFormat();
   const navigate = useNavigate();
   const responsive = useResponsive();
   const [viewMode, setViewMode] = usePersistedViewMode('treatments');
-  const { page, setPage, pageSize, handlePageSizeChange, paginateData, totalPages, resetPage, clampPage, PAGE_SIZE_OPTIONS } = usePagination();
+  const {
+    page,
+    setPage,
+    pageSize,
+    handlePageSizeChange,
+    paginateData,
+    totalPages,
+    resetPage,
+    clampPage,
+    PAGE_SIZE_OPTIONS,
+  } = usePagination();
 
   // Get practitioners data
-  const { practitioners: practitionersObject } =
-    usePatientWithStaticData();
+  const { practitioners: practitionersObject } = usePatientWithStaticData();
 
-  const practitioners = practitionersObject?.practitioners || [];
+  // Memoized so treatmentsWithNames below doesn't recompute every render —
+  // the `|| []` fallback would otherwise be a new array reference each time.
+  const practitioners = useMemo(
+    () => practitionersObject?.practitioners || [],
+    [practitionersObject?.practitioners]
+  );
 
   // Get standardized formatters for treatments
-  const treatmentFormatters = getEntityFormatters('treatments', practitioners, navigate, null, formatDate);
+  const treatmentFormatters = getEntityFormatters(
+    'treatments',
+    practitioners,
+    navigate,
+    null,
+    formatDate
+  );
 
   // Modern data management with useMedicalData
   const {
     items: treatments,
     currentPatient,
     loading,
+    listLoading,
     error,
     successMessage,
     createItem,
@@ -69,12 +102,15 @@ const Treatments = () => {
     deleteItem,
     refreshData,
     clearError,
-    setError,
+    formError,
+    setFormError,
   } = useMedicalData({
     entityName: 'treatment',
+    entityLabel: t('medical:entityNames.treatment'),
     apiMethodsConfig: {
       getAll: signal => apiService.getTreatments(signal),
-      getByPatient: (patientId, signal) => apiService.getPatientTreatments(patientId, signal),
+      getByPatient: (patientId, signal) =>
+        apiService.getPatientTreatments(patientId, signal),
       create: (data, signal) => apiService.createTreatment(data, signal),
       update: (id, data, signal) =>
         apiService.updateTreatment(id, data, signal),
@@ -101,11 +137,25 @@ const Treatments = () => {
   // Get standardized configuration
   const config = getMedicalPageConfig('treatments');
 
+  // Enrich with practitioner display name *before* filtering and sorting, so
+  // the Advanced Filters dropdown and Sort dropdown/table-header sort can
+  // match on that name instead of only the underlying practitioner_id.
+  const treatmentsWithNames = useMemo(() => {
+    return treatments.map(treatment => ({
+      ...treatment,
+      practitioner_name:
+        treatment.practitioner?.name ||
+        practitioners.find(p => p.id === treatment.practitioner_id)?.name ||
+        '',
+    }));
+  }, [treatments, practitioners]);
+
   // Use standardized data management
-  const dataManagement = useDataManagement(treatments, config);
+  const dataManagement = useDataManagement(treatmentsWithNames, config);
 
   // File count management for cards
-  const { fileCounts, fileCountsLoading, cleanupFileCount, refreshFileCount } = useEntityFileCounts('treatment', treatments);
+  const { fileCounts, fileCountsLoading, cleanupFileCount, refreshFileCount } =
+    useEntityFileCounts('treatment', treatments);
 
   // View modal navigation with URL deep linking
   const {
@@ -121,21 +171,7 @@ const Treatments = () => {
   // Form and UI state
   const [showModal, setShowModal] = useState(false);
   const [editingTreatment, setEditingTreatment] = useState(null);
-  const [formData, setFormData] = useState({
-    treatment_name: '',
-    treatment_type: '',
-    description: '',
-    start_date: '',
-    end_date: '',
-    status: 'planned',
-    dosage: '',
-    frequency: '',
-    mode: 'simple',
-    notes: '',
-    condition_id: '',
-    practitioner_id: '',
-    tags: [],
-  });
+  const [formData, setFormData] = useState(INITIAL_TREATMENT_FORM_DATA);
 
   // Document management state
   const [documentManagerMethods, setDocumentManagerMethods] = useState(null);
@@ -155,24 +191,11 @@ const Treatments = () => {
     statusMessage,
   } = useFormSubmissionWithUploads({
     entityType: 'treatment',
+    onFormError: setFormError,
     onSuccess: () => {
       setShowModal(false);
       setEditingTreatment(null);
-      setFormData({
-        treatment_name: '',
-        treatment_type: '',
-        description: '',
-        start_date: '',
-        end_date: '',
-        status: 'planned',
-        dosage: '',
-        frequency: '',
-        mode: 'simple',
-        notes: '',
-        condition_id: '',
-        practitioner_id: '',
-        tags: [],
-      });
+      setFormData(INITIAL_TREATMENT_FORM_DATA);
       setDocumentManagerMethods(null);
 
       if (needsRefreshAfterSubmissionRef.current) {
@@ -180,7 +203,7 @@ const Treatments = () => {
         refreshData();
       }
     },
-    onError: (error) => {
+    onError: error => {
       logger.error('treatments_form_error', {
         message: 'Form submission error in treatments',
         error,
@@ -192,28 +215,16 @@ const Treatments = () => {
 
   const handleAddTreatment = () => {
     resetSubmission();
+    setFormError(null);
     setDocumentManagerMethods(null);
     setEditingTreatment(null);
-    setFormData({
-      treatment_name: '',
-      treatment_type: '',
-      description: '',
-      start_date: '',
-      end_date: '',
-      status: 'planned',
-      dosage: '',
-      frequency: '',
-      mode: 'simple',
-      notes: '',
-      condition_id: '',
-      practitioner_id: '',
-      tags: [],
-    });
+    setFormData(INITIAL_TREATMENT_FORM_DATA);
     setShowModal(true);
   };
 
   const handleEditTreatment = treatment => {
     resetSubmission();
+    setFormError(null);
     setEditingTreatment(treatment);
     setFormData({
       treatment_name: treatment.treatment_name || '',
@@ -226,8 +237,12 @@ const Treatments = () => {
       frequency: treatment.frequency || '',
       mode: treatment.mode || 'simple',
       notes: treatment.notes || '',
-      condition_id: treatment.condition_id ? String(treatment.condition_id) : '',
-      practitioner_id: treatment.practitioner_id ? String(treatment.practitioner_id) : '',
+      condition_id: treatment.condition_id
+        ? String(treatment.condition_id)
+        : '',
+      practitioner_id: treatment.practitioner_id
+        ? String(treatment.practitioner_id)
+        : '',
       tags: treatment.tags || [],
     });
     setShowModal(true);
@@ -244,22 +259,9 @@ const Treatments = () => {
   const handleSubmit = async e => {
     e.preventDefault();
 
-    if (!formData.treatment_name.trim()) {
-      setError('Treatment name is required');
-      return;
-    }
-
-    if (
-      formData.end_date &&
-      formData.start_date &&
-      new Date(formData.end_date) < new Date(formData.start_date)
-    ) {
-      setError('End date cannot be before start date');
-      return;
-    }
-
-    if (!currentPatient?.id) {
-      setError('Patient information not available');
+    const validationError = validateTreatmentForm(formData, currentPatient?.id);
+    if (validationError) {
+      setFormError(validationError);
       return;
     }
 
@@ -269,32 +271,18 @@ const Treatments = () => {
       return;
     }
 
-    const treatmentData = {
-      treatment_name: formData.treatment_name,
-      treatment_type: formData.treatment_type || null,
-      description: formData.description || null,
-      start_date: formData.start_date || null,
-      end_date: formData.end_date || null,
-      status: formData.status,
-      dosage: formData.dosage || null,
-      frequency: formData.frequency || null,
-      mode: formData.mode || 'simple',
-      notes: formData.notes || null,
-      tags: formData.tags || [],
-      patient_id: currentPatient.id,
-      condition_id: formData.condition_id || null,
-      practitioner_id: formData.practitioner_id || null,
-    };
+    const treatmentData = buildTreatmentPayload(formData, currentPatient.id);
 
     try {
       let success;
       let resultId;
+      let result;
 
       if (editingTreatment) {
         success = await updateItem(editingTreatment.id, treatmentData);
         resultId = editingTreatment.id;
       } else {
-        const result = await createItem(treatmentData);
+        result = await createItem(treatmentData);
         success = !!result;
         resultId = result?.id;
         if (success) {
@@ -330,13 +318,16 @@ const Treatments = () => {
               component: 'Treatments',
             });
             completeFileUpload(false, 0, pendingCount);
+            // Saved now, so Save again updates it instead of adding a copy
+            // (result is set only by a create)
+            if (result) setEditingTreatment(result);
           }
         } else {
           completeFileUpload(true, 0, 0);
         }
-      } else {
-        handleSubmissionFailure(new Error('Form submission failed'), 'form');
       }
+
+      return result;
     } catch (error) {
       logger.error('treatments_submission_error', {
         message: 'Form submission failed',
@@ -362,21 +353,15 @@ const Treatments = () => {
   };
 
   const getPractitionerInfo = practitionerId => {
-    if (
-      !practitionerId ||
-      !practitioners ||
-      practitioners.length === 0
-    ) {
+    if (!practitionerId || !practitioners || practitioners.length === 0) {
       return null;
     }
-    const practitioner = practitioners.find(
-      p => p.id === practitionerId
-    );
+    const practitioner = practitioners.find(p => p.id === practitionerId);
     return practitioner;
   };
 
   // Generic handler factory for navigating to entity pages with view modal
-  const createEntityClickHandler = (path) => (entityId) => {
+  const createEntityClickHandler = path => entityId => {
     if (entityId) {
       navigate(`${path}?view=${entityId}`);
     }
@@ -392,14 +377,36 @@ const Treatments = () => {
   const filteredTreatments = dataManagement.data;
   const paginatedTreatments = paginateData(filteredTreatments);
 
-  useEffect(() => { resetPage(); }, [dataManagement.hasActiveFilters, resetPage]);
-  useEffect(() => { clampPage(filteredTreatments.length); }, [filteredTreatments.length, clampPage]);
+  // Share sort state between the filter bar's Sort dropdown and the table's
+  // clickable column headers instead of letting the table sort its own
+  // (page-local, disconnected) copy.
+  const tableSortBy =
+    SORT_FIELD_TO_COLUMN[dataManagement.sortBy] ?? dataManagement.sortBy;
 
-  if (loading) {
+  const handleTableSort = useCallback(
+    columnKey => {
+      dataManagement.handleSortChange(
+        COLUMN_TO_SORT_FIELD[columnKey] ?? columnKey
+      );
+    },
+    [dataManagement]
+  );
+
+  useEffect(() => {
+    resetPage();
+  }, [dataManagement.hasActiveFilters, resetPage]);
+  useEffect(() => {
+    clampPage(filteredTreatments.length);
+  }, [filteredTreatments.length, clampPage]);
+
+  if (listLoading) {
     return (
       <MedicalPageLoading
         message={t('treatments.loadingTreatments', 'Loading treatments...')}
-        hint={t('shared:labels.ifThisTakesTooLongPleaseRefreshThePage', 'If this takes too long, please refresh the page')}
+        hint={t(
+          'shared:labels.ifThisTakesTooLongPleaseRefreshThePage',
+          'If this takes too long, please refresh the page'
+        )}
       />
     );
   }
@@ -407,7 +414,10 @@ const Treatments = () => {
   return (
     <>
       <Container size="xl" py="sm">
-        <PageHeader title={t('shared:categories.treatments', 'Treatments')} icon="🩹" />
+        <PageHeader
+          title={t('shared:categories.treatments', 'Treatments')}
+          icon="🩹"
+        />
 
         <Stack gap="sm" mt="md">
           <MedicalPageAlerts
@@ -419,7 +429,10 @@ const Treatments = () => {
             <Alert
               variant="light"
               color="orange"
-              title={t('treatments.conditionsLoadingError', 'Conditions Loading Error')}
+              title={t(
+                'treatments.conditionsLoadingError',
+                'Conditions Loading Error'
+              )}
             >
               {conditionsError}
             </Alert>
@@ -430,6 +443,8 @@ const Treatments = () => {
               label: t('treatments.addTreatment', '+ Add Treatment'),
               onClick: handleAddTreatment,
               size: 'sm',
+              disabled: isViewOnly,
+              tooltip: viewOnlyTooltip,
             }}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
@@ -445,11 +460,20 @@ const Treatments = () => {
               emoji="🩹"
               title={t('treatments.noTreatmentsFound', 'No Treatments Found')}
               hasActiveFilters={dataManagement.hasActiveFilters}
-              filteredMessage={t('shared:emptyStates.adjustSearch', 'Try adjusting your search or filter criteria.')}
-              noDataMessage={t('treatments.startAdding', 'Start by adding your first treatment.')}
+              filteredMessage={t(
+                'shared:emptyStates.adjustSearch',
+                'Try adjusting your search or filter criteria.'
+              )}
+              noDataMessage={t(
+                'treatments.startAdding',
+                'Start by adding your first treatment.'
+              )}
               actionButton={
                 <Button variant="filled" onClick={handleAddTreatment}>
-                  {t('treatments.addFirstTreatment', 'Add Your First Treatment')}
+                  {t(
+                    'treatments.addFirstTreatment',
+                    'Add Your First Treatment'
+                  )}
                 </Button>
               }
             />
@@ -457,7 +481,7 @@ const Treatments = () => {
             <AnimatedCardGrid
               items={paginatedTreatments}
               columns={{ base: 12, sm: 6, lg: 4 }}
-              renderCard={(treatment) => (
+              renderCard={treatment => (
                 <TreatmentCard
                   treatment={treatment}
                   conditions={conditions}
@@ -468,7 +492,9 @@ const Treatments = () => {
                   navigate={navigate}
                   fileCount={fileCounts[treatment.id] || 0}
                   fileCountLoading={fileCountsLoading[treatment.id] || false}
-                  onError={(error) => {
+                  disableActions={isViewOnly}
+                  disableActionsTooltip={viewOnlyTooltip}
+                  onError={error => {
                     logger.error('TreatmentCard error', {
                       treatmentId: treatment.id,
                       error: error.message,
@@ -481,75 +507,151 @@ const Treatments = () => {
           ) : (
             <Paper shadow="sm" radius="md" withBorder>
               <ResponsiveTable
-              persistKey="treatments"
-              data={paginatedTreatments}
-              pagination={false}
-              columns={[
-                  { header: 'Treatment', accessor: 'treatment_name', priority: 'high', width: 200 },
-                  { header: 'Type', accessor: 'treatment_type', priority: 'medium', width: 120 },
-                  { header: 'Practitioner', accessor: 'practitioner', priority: 'low', width: 150 },
-                  { header: 'Related Condition', accessor: 'condition', priority: 'low', width: 150 },
-                  { header: 'Start Date', accessor: 'start_date', priority: 'high', width: 120 },
-                  { header: 'End Date', accessor: 'end_date', priority: 'medium', width: 120 },
-                  { header: 'Status', accessor: 'status', priority: 'high', width: 120 },
-                  { header: 'Dosage', accessor: 'dosage', priority: 'low', width: 150 },
-                  { header: 'Frequency', accessor: 'frequency', priority: 'low', width: 150 },
-                  { header: 'Notes', accessor: 'notes', priority: 'low', width: 200 }
+                data={paginatedTreatments}
+                pagination={false}
+                sortBy={tableSortBy}
+                sortDirection={dataManagement.sortOrder}
+                onSort={handleTableSort}
+                disableEdit={isViewOnly}
+                disableDelete={isViewOnly}
+                disableActionsTooltip={viewOnlyTooltip}
+                columns={[
+                  {
+                    header: 'Treatment',
+                    accessor: 'treatment_name',
+                    priority: 'high',
+                    width: 200,
+                  },
+                  {
+                    header: 'Type',
+                    accessor: 'treatment_type',
+                    priority: 'medium',
+                    width: 120,
+                  },
+                  {
+                    header: 'Practitioner',
+                    accessor: 'practitioner',
+                    priority: 'low',
+                    width: 150,
+                  },
+                  {
+                    header: 'Related Condition',
+                    accessor: 'condition',
+                    priority: 'low',
+                    width: 150,
+                  },
+                  {
+                    header: 'Start Date',
+                    accessor: 'start_date',
+                    priority: 'high',
+                    width: 120,
+                  },
+                  {
+                    header: 'End Date',
+                    accessor: 'end_date',
+                    priority: 'medium',
+                    width: 120,
+                  },
+                  {
+                    header: 'Status',
+                    accessor: 'status',
+                    priority: 'high',
+                    width: 120,
+                  },
+                  {
+                    header: 'Dosage',
+                    accessor: 'dosage',
+                    priority: 'low',
+                    width: 150,
+                  },
+                  {
+                    header: 'Frequency',
+                    accessor: 'frequency',
+                    priority: 'low',
+                    width: 150,
+                  },
+                  {
+                    header: 'Notes',
+                    accessor: 'notes',
+                    priority: 'low',
+                    width: 200,
+                  },
                 ]}
-              patientData={currentPatient}
-              tableName="Treatments"
-              onView={handleViewTreatment}
-              onEdit={handleEditTreatment}
-              onDelete={handleDeleteTreatment}
-              formatters={{
-                treatment_name: treatmentFormatters.treatment_name,
-                treatment_type: treatmentFormatters.treatment_type,
-                practitioner: (value, row) => {
-                  if (row.practitioner_id) {
-                    const practitionerInfo = getPractitionerInfo(
-                      row.practitioner_id
-                    );
-                    return `Dr. ${
-                      row.practitioner?.name ||
-                      practitionerInfo?.name ||
-                      `#${row.practitioner_id}`
-                    }`;
-                  }
-                  return 'No practitioner';
-                },
-                condition: (value, row) => {
-                  if (row.condition_id) {
-                    return (
-                      row.condition?.diagnosis ||
-                      getConditionName(row.condition_id) ||
-                      `Condition #${row.condition_id}`
-                    );
-                  }
-                  return 'No condition linked';
-                },
-                start_date: treatmentFormatters.start_date,
-                end_date: treatmentFormatters.end_date,
-                status: treatmentFormatters.status,
-                dosage: treatmentFormatters.dosage,
-                frequency: treatmentFormatters.frequency,
-                notes: treatmentFormatters.notes,
-              }}
-              dataType="medical"
-              responsive={responsive}
-            />
-          </Paper>
+                patientData={currentPatient}
+                tableName="Treatments"
+                onView={handleViewTreatment}
+                onEdit={handleEditTreatment}
+                onDelete={handleDeleteTreatment}
+                formatters={{
+                  treatment_name: treatmentFormatters.treatment_name,
+                  treatment_type: treatmentFormatters.treatment_type,
+                  practitioner: (value, row) => {
+                    if (row.practitioner_id) {
+                      const practitionerInfo = getPractitionerInfo(
+                        row.practitioner_id
+                      );
+                      return `Dr. ${
+                        row.practitioner?.name ||
+                        practitionerInfo?.name ||
+                        `#${row.practitioner_id}`
+                      }`;
+                    }
+                    return 'No practitioner';
+                  },
+                  condition: (value, row) => {
+                    if (row.condition_id) {
+                      return (
+                        row.condition?.diagnosis ||
+                        getConditionName(row.condition_id) ||
+                        `Condition #${row.condition_id}`
+                      );
+                    }
+                    return 'No condition linked';
+                  },
+                  start_date: treatmentFormatters.start_date,
+                  end_date: treatmentFormatters.end_date,
+                  status: treatmentFormatters.status,
+                  dosage: treatmentFormatters.dosage,
+                  frequency: treatmentFormatters.frequency,
+                  notes: treatmentFormatters.notes,
+                }}
+                dataType="medical"
+                responsive={responsive}
+              />
+            </Paper>
           )}
           {filteredTreatments.length > 0 && (
-            <PaginationControls page={page} totalPages={totalPages(filteredTreatments.length)} pageSize={pageSize} totalRecords={filteredTreatments.length} onPageChange={setPage} onPageSizeChange={handlePageSizeChange} pageSizeOptions={PAGE_SIZE_OPTIONS} />
+            <PaginationControls
+              page={page}
+              totalPages={totalPages(filteredTreatments.length)}
+              pageSize={pageSize}
+              totalRecords={filteredTreatments.length}
+              onPageChange={setPage}
+              onPageSizeChange={handlePageSizeChange}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+            />
           )}
         </Stack>
       </Container>
 
       <TreatmentFormWrapper
+        formError={formError}
         isOpen={showModal}
-        onClose={() => !isBlocking && setShowModal(false)}
+        onClose={() => {
+          if (isBlocking) return;
+          // Files added in the Edit form are attached straight away, so refresh
+          // the card's count even when the form closes without saving
+          if (editingTreatment) refreshFileCount(editingTreatment.id);
+          setShowModal(false);
+          // A new record whose upload failed is saved but not listed yet
+          if (needsRefreshAfterSubmissionRef.current) {
+            needsRefreshAfterSubmissionRef.current = false;
+            refreshData();
+          }
+        }}
         title={editingTreatment ? 'Edit Treatment' : 'Add New Treatment'}
         editingTreatment={editingTreatment}
+        patientId={currentPatient?.id}
         formData={formData}
         onInputChange={handleInputChange}
         onSubmit={handleSubmit}
@@ -560,7 +662,7 @@ const Treatments = () => {
         isLoading={isBlocking}
         statusMessage={statusMessage}
         onDocumentManagerRef={setDocumentManagerMethods}
-        onFileUploadComplete={(success, completedCount, failedCount) => {
+        onFileUploadComplete={(success, _completedCount, _failedCount) => {
           if (success && editingTreatment?.id) {
             refreshFileCount(editingTreatment.id);
           }
@@ -580,6 +682,8 @@ const Treatments = () => {
         onLabResultClick={handleLabResultClick}
         onEquipmentClick={handleEquipmentClick}
         navigate={navigate}
+        disableEdit={isViewOnly}
+        disableEditTooltip={viewOnlyTooltip}
       />
     </>
   );
@@ -588,5 +692,5 @@ const Treatments = () => {
 // Wrap with responsive HOC for enhanced responsive capabilities
 export default withResponsive(Treatments, {
   injectResponsive: true,
-  displayName: 'ResponsiveTreatments'
+  displayName: 'ResponsiveTreatments',
 });

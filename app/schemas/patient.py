@@ -12,6 +12,7 @@ from app.schemas.validators import (
     validate_required_text,
     validate_text_field,
 )
+from app.schemas.read_model import read_model
 
 if TYPE_CHECKING:
     from schemas.user import User
@@ -70,13 +71,17 @@ class PatientBase(BaseModel):
     @classmethod
     def validate_first_name(cls, v):
         """Validate first name requirements."""
-        return validate_required_text(v, max_length=50, field_name="First name", normalize_case="title")
+        return validate_required_text(
+            v, max_length=50, field_name="First name", normalize_case="title"
+        )
 
     @field_validator("last_name")
     @classmethod
     def validate_last_name(cls, v):
         """Validate last name requirements."""
-        return validate_required_text(v, max_length=50, field_name="Last name", normalize_case="title")
+        return validate_required_text(
+            v, max_length=50, field_name="Last name", normalize_case="title"
+        )
 
     @field_validator("gender")
     @classmethod
@@ -94,7 +99,9 @@ class PatientBase(BaseModel):
     @classmethod
     def validate_address(cls, v):
         """Validate address requirements."""
-        return validate_text_field(v, max_length=200, min_length=5, field_name="Address")
+        return validate_text_field(
+            v, max_length=200, min_length=5, field_name="Address"
+        )
 
     @field_validator("blood_type")
     @classmethod
@@ -144,8 +151,6 @@ class PatientCreate(PatientBase):
             address="123 Main St, City, State 12345"
         )
     """
-
-    pass
 
 
 class PatientUpdate(BaseModel):
@@ -224,7 +229,9 @@ class PatientUpdate(BaseModel):
     @classmethod
     def validate_address(cls, v):
         """Validate address if provided."""
-        return validate_text_field(v, max_length=200, min_length=5, field_name="Address")
+        return validate_text_field(
+            v, max_length=200, min_length=5, field_name="Address"
+        )
 
     @field_validator("blood_type")
     @classmethod
@@ -257,7 +264,7 @@ class PatientUpdate(BaseModel):
         return validate_positive_id(v, field_name="Physician ID")
 
 
-class Patient(PatientBase):
+class Patient(read_model(PatientBase)):
     """
     Schema for reading/returning patient data.
 
@@ -332,8 +339,6 @@ class PatientResponse(Patient):
 
     This provides consistency with other model Response schemas.
     """
-
-    pass
 
 
 class PatientSearch(BaseModel):

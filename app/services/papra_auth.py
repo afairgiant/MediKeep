@@ -7,8 +7,16 @@ Bearer token authentication only.
 
 from typing import Tuple
 from urllib.parse import urlparse
+
 import aiohttp
+
 from app.core.logging.config import get_logger
+from app.core.utils.integration_http import (
+    UNSAFE_REDIRECT_MESSAGE,
+    UnsafeRedirectError,
+    build_integration_session,
+    pin_integration_url,
+)
 
 logger = get_logger(__name__)
 
@@ -34,12 +42,22 @@ class PapraAuth:
         if not self.organization_id:
             raise ValueError("Organization ID is required for Papra")
 
+        from app.services.papra_client import PapraConnectionError
+
+        self._target = pin_integration_url(self.url, PapraConnectionError)
+
+    def make_session(self, **session_kwargs) -> aiohttp.ClientSession:
+        """Authenticated session pinned to the addresses validated in ``__init__``."""
+        return build_integration_session(
+            self._target, headers=self.get_headers(), **session_kwargs
+        )
+
     def get_headers(self) -> dict:
         """Get authentication headers for requests."""
         return {
             "Accept": "application/json",
             "Authorization": f"Bearer {self.token}",
-            "User-Agent": "MediKeep/2.0"
+            "User-Agent": "MediKeep/2.0",
         }
 
     def get_safe_info(self) -> dict:
@@ -48,7 +66,7 @@ class PapraAuth:
             "url": self.url,
             "auth_type": "bearer",
             "has_token": bool(self.token),
-            "organization_id": self.organization_id
+            "organization_id": self.organization_id,
         }
 
     async def test_connection(self) -> Tuple[bool, str]:
@@ -59,33 +77,42 @@ class PapraAuth:
             Tuple of (success: bool, message: str)
         """
         try:
-            headers = self.get_headers()
-
-            async with aiohttp.ClientSession(headers=headers) as session:
+            async with self.make_session() as session:
                 async with session.get(f"{self.url}/api/organizations") as response:
                     if response.status == 200:
                         return True, "Connection successful"
-                    elif response.status == 401:
+                    if response.status == 401:
                         return False, "Authentication failed - check API token"
-                    elif response.status == 403:
+                    if response.status == 403:
                         return False, "Access forbidden - check token permissions"
-                    else:
-                        logger.warning("Papra connection failed", extra={
+                    logger.warning(
+                        "Papra connection failed",
+                        extra={
                             "status_code": response.status,
-                            "url_host": urlparse(self.url).hostname
-                        })
-                        return False, "Unable to connect to Papra. Please verify your settings."
+                            "url_host": urlparse(self.url).hostname,
+                        },
+                    )
+                    return (
+                        False,
+                        "Unable to connect to Papra. Please verify your settings.",
+                    )
 
+        except UnsafeRedirectError:
+            return False, UNSAFE_REDIRECT_MESSAGE
         except aiohttp.ClientError as e:
-            logger.error("Papra connection error", extra={
-                "error_type": type(e).__name__,
-                "url_host": urlparse(self.url).hostname
-            })
+            logger.error(
+                "Papra connection error",
+                extra={
+                    "error_type": type(e).__name__,
+                    "url_host": urlparse(self.url).hostname,
+                },
+            )
             return False, "Unable to connect to Papra. Please check your configuration."
         except Exception as e:
-            logger.error("Unexpected error during Papra connection test", extra={
-                "error_type": type(e).__name__
-            })
+            logger.error(
+                "Unexpected error during Papra connection test",
+                extra={"error_type": type(e).__name__},
+            )
             return False, "An error occurred while connecting to Papra."
 
     async def list_organizations(self) -> list:
@@ -96,37 +123,38 @@ class PapraAuth:
             List of organization dicts with id and name
         """
         try:
-            headers = self.get_headers()
-
-            async with aiohttp.ClientSession(headers=headers) as session:
+            async with self.make_session() as session:
                 async with session.get(f"{self.url}/api/organizations") as response:
                     if response.status != 200:
-                        logger.error("Failed to list Papra organizations", extra={
-                            "status_code": response.status
-                        })
+                        logger.error(
+                            "Failed to list Papra organizations",
+                            extra={"status_code": response.status},
+                        )
                         return []
 
                     data = await response.json()
                     # Papra returns {"organizations": [...]}
                     if isinstance(data, dict) and "organizations" in data:
                         return data["organizations"]
-                    elif isinstance(data, list):
+                    if isinstance(data, list):
                         return data
-                    elif isinstance(data, dict) and "items" in data:
+                    if isinstance(data, dict) and "items" in data:
                         return data["items"]
-                    elif isinstance(data, dict) and "results" in data:
+                    if isinstance(data, dict) and "results" in data:
                         return data["results"]
                     return []
 
         except Exception as e:
-            logger.error("Error listing Papra organizations", extra={
-                "error_type": type(e).__name__
-            })
+            logger.error(
+                "Error listing Papra organizations",
+                extra={"error_type": type(e).__name__},
+            )
             return []
 
 
-def create_papra_auth(url: str, encrypted_token: str, organization_id: str,
-                      user_id: int = None) -> PapraAuth:
+def create_papra_auth(
+    url: str, encrypted_token: str, organization_id: str, user_id: int = None
+) -> PapraAuth:
     """
     Factory function to create PapraAuth from encrypted credentials.
 

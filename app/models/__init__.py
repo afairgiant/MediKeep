@@ -1,97 +1,113 @@
-from .base import Base, get_utc_now
 from .activity_log import ActivityLog
-
-from .user import (
-    User,
-    UserPreferences,
-    UserTag,
-    SystemSetting,
+from .associations import (
+    ConditionMedication,
+    EncounterCondition,
+    EncounterImagingStudy,
+    EncounterInjury,
+    EncounterLabResult,
+    EncounterMedication,
+    EncounterProcedure,
+    EncounterSymptom,
+    ImagingStudyCondition,
+    ImagingStudyProcedure,
+    InjuryCondition,
+    InjuryMedication,
+    InjuryProcedure,
+    InjuryTreatment,
+    LabResultCondition,
+    LabResultMedication,
+    LabResultProcedure,
+    SymptomCondition,
+    SymptomMedication,
+    SymptomTreatment,
+    TreatmentEncounter,
+    TreatmentEquipment,
+    TreatmentLabResult,
+    TreatmentMedication,
 )
-
-from .patient import (
-    Patient,
-    PatientPhoto,
-    EmergencyContact,
-    Insurance,
-)
-
-from .practice import (
-    Practice,
-    Practitioner,
-    Pharmacy,
-)
-
+from .base import Base, get_utc_now
 from .clinical import (
-    Medication,
-    Encounter,
-    Condition,
-    Immunization,
     Allergy,
-    Vitals,
+    BloodDonation,
+    Condition,
+    Encounter,
+    Immunization,
+    Medication,
+    StandardizedVaccine,
     Symptom,
     SymptomOccurrence,
+    Vitals,
 )
-
+from .family import (
+    FamilyCondition,
+    FamilyMember,
+)
+from .files import (
+    BackupRecord,
+    EntityFile,
+)
+from .imaging import (
+    ImagingInstance,
+    ImagingSeries,
+    ImagingStudy,
+)
+from .import_provenance import ImportProvenance
+from .injuries import (
+    Injury,
+    InjuryType,
+)
+from .mcp import (
+    McpToken,
+    McpTokenPatient,
+    McpUserAccess,
+)
+from .mfa import (
+    TrustedDevice,
+    UserBackupCode,
+    UserTotp,
+)
 from .labs import (
     LabResult,
     LabResultFile,
     LabTestComponent,
     StandardizedTest,
 )
-
-from .procedures import (
-    Procedure,
-    Treatment,
-    MedicalEquipment,
-)
-
-from .injuries import (
-    Injury,
-    InjuryType,
-)
-
-from .family import (
-    FamilyMember,
-    FamilyCondition,
-)
-
-from .sharing import (
-    PatientShare,
-    Invitation,
-    FamilyHistoryShare,
-)
-
-from .files import (
-    EntityFile,
-    BackupRecord,
-)
-
-from .reporting import (
-    ReportTemplate,
-    ReportGenerationAudit,
-)
-
 from .notifications import (
     NotificationChannel,
-    NotificationPreference,
     NotificationHistory,
+    NotificationPreference,
 )
-
-from .associations import (
-    LabResultCondition,
-    ConditionMedication,
-    SymptomCondition,
-    SymptomMedication,
-    SymptomTreatment,
-    InjuryMedication,
-    InjuryCondition,
-    InjuryTreatment,
-    InjuryProcedure,
-    TreatmentMedication,
-    TreatmentEncounter,
-    TreatmentLabResult,
-    TreatmentEquipment,
-    EncounterLabResult,
+from .patient import (
+    EmergencyContact,
+    Insurance,
+    Patient,
+    PatientPhoto,
+)
+from .practice import (
+    MedicalSpecialty,
+    Pharmacy,
+    Practice,
+    Practitioner,
+)
+from .procedures import (
+    MedicalEquipment,
+    Procedure,
+    Treatment,
+)
+from .reporting import (
+    ReportGenerationAudit,
+    ReportTemplate,
+)
+from .sharing import (
+    FamilyHistoryShare,
+    Invitation,
+    PatientShare,
+)
+from .user import (
+    SystemSetting,
+    User,
+    UserPreferences,
+    UserTag,
 )
 
 __all__ = [
@@ -101,6 +117,12 @@ __all__ = [
     "User",
     "UserPreferences",
     "UserTag",
+    "UserTotp",
+    "UserBackupCode",
+    "TrustedDevice",
+    "McpUserAccess",
+    "McpToken",
+    "McpTokenPatient",
     "SystemSetting",
     "Patient",
     "PatientPhoto",
@@ -108,6 +130,7 @@ __all__ = [
     "Insurance",
     "Practice",
     "Practitioner",
+    "MedicalSpecialty",
     "Pharmacy",
     "Medication",
     "Encounter",
@@ -115,12 +138,14 @@ __all__ = [
     "Immunization",
     "Allergy",
     "Vitals",
+    "BloodDonation",
     "Symptom",
     "SymptomOccurrence",
     "LabResult",
     "LabResultFile",
     "LabTestComponent",
     "StandardizedTest",
+    "StandardizedVaccine",
     "Procedure",
     "Treatment",
     "MedicalEquipment",
@@ -133,12 +158,18 @@ __all__ = [
     "FamilyHistoryShare",
     "EntityFile",
     "BackupRecord",
+    "ImportProvenance",
+    "ImagingStudy",
+    "ImagingSeries",
+    "ImagingInstance",
     "ReportTemplate",
     "ReportGenerationAudit",
     "NotificationChannel",
     "NotificationPreference",
     "NotificationHistory",
     "LabResultCondition",
+    "LabResultMedication",
+    "LabResultProcedure",
     "ConditionMedication",
     "SymptomCondition",
     "SymptomMedication",
@@ -152,4 +183,12 @@ __all__ = [
     "TreatmentLabResult",
     "TreatmentEquipment",
     "EncounterLabResult",
+    "EncounterProcedure",
+    "EncounterSymptom",
+    "EncounterInjury",
+    "EncounterMedication",
+    "EncounterCondition",
+    "EncounterImagingStudy",
+    "ImagingStudyProcedure",
+    "ImagingStudyCondition",
 ]

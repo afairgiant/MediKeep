@@ -1,4 +1,6 @@
 import { describe, test, expect } from 'vitest';
+import { timezoneService } from '../services/timezoneService';
+import dayjs from 'dayjs';
 import {
   getLocaleForFormat,
   formatDateWithPreference,
@@ -32,6 +34,22 @@ describe('dateFormatUtils', () => {
   });
 
   describe('formatDateWithPreference', () => {
+    test("dates an instant in the server's timezone once it is known", () => {
+      const { initialized, timezone } = timezoneService;
+      timezoneService.initialized = true;
+      timezoneService.timezone = 'America/New_York';
+      try {
+        expect(formatDateWithPreference('2026-12-02T03:00:00Z', 'mdy')).toBe(
+          '12/01/2026'
+        );
+        expect(formatDateWithPreference('2026-12-02', 'mdy')).toBe(
+          '12/02/2026'
+        );
+      } finally {
+        Object.assign(timezoneService, { initialized, timezone });
+      }
+    });
+
     test('returns N/A for null value', () => {
       expect(formatDateWithPreference(null)).toBe('N/A');
     });
@@ -56,8 +74,14 @@ describe('dateFormatUtils', () => {
 
     test('formats YYYY-MM-DD string correctly for dmy format', () => {
       const result = formatDateWithPreference('2026-01-25', 'dmy');
-      // en-GB format: DD/MM/YYYY
+      // dmy pattern: DD/MM/YYYY
       expect(result).toBe('25/01/2026');
+    });
+
+    test('formats YYYY-MM-DD string correctly for dmy_dot (European) format', () => {
+      const result = formatDateWithPreference('2026-01-25', 'dmy_dot');
+      // dmy_dot pattern: DD.MM.YYYY
+      expect(result).toBe('25.01.2026');
     });
 
     test('formats YYYY-MM-DD string correctly for ymd format', () => {
@@ -124,7 +148,7 @@ describe('dateFormatUtils', () => {
     });
 
     test('formats date with long month name when longMonth is true', () => {
-      const result = formatDateLong('2026-01-25', 'mdy', true);
+      const result = formatDateLong('2026-01-25', 'mdy', { longMonth: true });
       // Should have "January" instead of "Jan"
       expect(result).toMatch(/January/);
     });
@@ -134,6 +158,32 @@ describe('dateFormatUtils', () => {
       const result = formatDateLong('2026-01-25', 'mdy');
       // Should show 25, not 24 (which would happen with UTC conversion)
       expect(result).toMatch(/25/);
+    });
+
+    test('uses displayLocale for month names when provided', () => {
+      // With en-US displayLocale, October should be "Oct" not "okt" (Swedish)
+      const result = formatDateLong('2026-10-25', 'ymd', {
+        displayLocale: 'en-US',
+      });
+      expect(result).toMatch(/Oct/);
+      expect(result).not.toMatch(/okt/i);
+    });
+
+    test('uses German month names with de-DE displayLocale', () => {
+      const result = formatDateLong('2026-10-25', 'ymd', {
+        displayLocale: 'de-DE',
+      });
+      expect(result).toMatch(/Okt/);
+    });
+
+    test('falls back to format locale (sv-SE for ymd) when displayLocale is absent', () => {
+      // When displayLocale is not provided, ymd format should fall back to sv-SE,
+      // producing output identical to an explicit sv-SE displayLocale.
+      const omitted = formatDateLong('2026-10-25', 'ymd');
+      const explicit = formatDateLong('2026-10-25', 'ymd', {
+        displayLocale: 'sv-SE',
+      });
+      expect(omitted).toBe(explicit);
     });
   });
 
@@ -151,20 +201,14 @@ describe('dateFormatUtils', () => {
     });
 
     test('formats datetime with mdy format', () => {
-      const result = formatDateTimeWithPreference(
-        '2026-01-25T10:30:00',
-        'mdy'
-      );
+      const result = formatDateTimeWithPreference('2026-01-25T10:30:00', 'mdy');
       // Should include both date and time
       expect(result).toMatch(/\d{2}\/\d{2}\/\d{4}/);
       expect(result).toMatch(/\d{1,2}:\d{2}/);
     });
 
     test('formats datetime with dmy format', () => {
-      const result = formatDateTimeWithPreference(
-        '2026-01-25T10:30:00',
-        'dmy'
-      );
+      const result = formatDateTimeWithPreference('2026-01-25T10:30:00', 'dmy');
       // en-GB format for date portion
       expect(result).toMatch(/\d{2}\/\d{2}\/\d{4}/);
     });
@@ -186,7 +230,11 @@ describe('dateFormatUtils', () => {
     });
 
     test('returns correct label for dmy', () => {
-      expect(getDateFormatLabel('dmy')).toBe('DD/MM/YYYY (European)');
+      expect(getDateFormatLabel('dmy')).toBe('DD/MM/YYYY (UK/International)');
+    });
+
+    test('returns correct label for dmy_dot', () => {
+      expect(getDateFormatLabel('dmy_dot')).toBe('DD.MM.YYYY (European)');
     });
 
     test('returns correct label for ymd', () => {
@@ -205,6 +253,10 @@ describe('dateFormatUtils', () => {
 
     test('returns correct example for dmy', () => {
       expect(getDateFormatExample('dmy')).toBe('25/01/2026');
+    });
+
+    test('returns correct example for dmy_dot', () => {
+      expect(getDateFormatExample('dmy_dot')).toBe('25.01.2026');
     });
 
     test('returns correct example for ymd', () => {
@@ -236,5 +288,64 @@ describe('dateFormatUtils', () => {
       const result = formatDateWithPreference('  2026-01-25  ', 'mdy');
       expect(result).toBe('01/25/2026');
     });
+  });
+});
+
+// Regression test: customParseFormat dayjs plugin must be registered (via setupTests.js and App.jsx)
+// so that Mantine's DateInput can parse manually-typed dates using the user's preferred format.
+// Without the plugin, dayjs ignores the valueFormat string and falls back to JS native Date
+// parsing (always US/MM-DD-YYYY), breaking European date input.
+describe('dayjs customParseFormat plugin (regression for European date input bug)', () => {
+  test('parses European date DD/MM/YYYY correctly', () => {
+    const parsed = dayjs('25/01/2026', 'DD/MM/YYYY');
+    expect(parsed.isValid()).toBe(true);
+    expect(parsed.month()).toBe(0); // January (0-indexed)
+    expect(parsed.date()).toBe(25);
+    expect(parsed.year()).toBe(2026);
+  });
+
+  test('parses US date MM/DD/YYYY correctly', () => {
+    const parsed = dayjs('01/25/2026', 'MM/DD/YYYY');
+    expect(parsed.isValid()).toBe(true);
+    expect(parsed.month()).toBe(0); // January (0-indexed)
+    expect(parsed.date()).toBe(25);
+    expect(parsed.year()).toBe(2026);
+  });
+
+  test('distinguishes DD/MM/YYYY from MM/DD/YYYY for ambiguous dates', () => {
+    const eu = dayjs('05/01/2026', 'DD/MM/YYYY');
+    const us = dayjs('05/01/2026', 'MM/DD/YYYY');
+    expect(eu.month()).toBe(0); // January 5th (European)
+    expect(us.month()).toBe(4); // May 1st (US)
+  });
+
+  test('DD/MM/YYYY strict format rejects single-digit month (confirms parser fallback is needed)', () => {
+    // dayjs with DD/MM/YYYY rejects '16/1/2018' even in non-strict mode —
+    // this is why dateParser tries D/M/YYYY as a fallback.
+    expect(dayjs('16/1/2018', 'DD/MM/YYYY').isValid()).toBe(false);
+  });
+
+  test('D/M/YYYY format parses single-digit month correctly', () => {
+    const parsed = dayjs('16/1/2018', 'D/M/YYYY', true);
+    expect(parsed.isValid()).toBe(true);
+    expect(parsed.date()).toBe(16);
+    expect(parsed.month()).toBe(0); // January
+    expect(parsed.year()).toBe(2018);
+  });
+
+  test('parses European date with dot separator and single-digit month', () => {
+    const parsed = dayjs('16.1.2018', 'D.M.YYYY', true);
+    expect(parsed.isValid()).toBe(true);
+    expect(parsed.date()).toBe(16);
+    expect(parsed.month()).toBe(0);
+    expect(parsed.year()).toBe(2018);
+  });
+
+  test('parses European date with dot separator and zero-padded month', () => {
+    const parsed = dayjs('16.01.2018', 'DD.MM.YYYY', true);
+    expect(parsed.isValid()).toBe(true);
+    expect(parsed.date()).toBe(16);
+    expect(parsed.month()).toBe(0);
+    expect(parsed.year()).toBe(2018);
   });
 });

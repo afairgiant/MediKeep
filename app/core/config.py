@@ -1,10 +1,11 @@
 import hashlib
+import ipaddress
 import json
 import logging
 import os
 import secrets
 from pathlib import Path
-from urllib.parse import quote_plus
+from urllib.parse import quote
 
 from dotenv import load_dotenv
 
@@ -35,12 +36,11 @@ def _get_windows_path_helper(path_type: str):
 
         if path_type == "uploads":
             return get_uploads_path()
-        elif path_type == "logs":
+        if path_type == "logs":
             return str(get_logs_path())
-        elif path_type == "backups":
+        if path_type == "backups":
             return get_backups_path()
-        else:
-            return None
+        return None
     except ImportError:
         # If windows_config can't be imported, fall back to default paths
         return None
@@ -53,44 +53,64 @@ DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_PORT = os.getenv("DB_PORT", "5432")
 DB_NAME = os.getenv("DB_NAME", "")
 
-# URL-encode credentials to handle special characters (@, :, /, #, etc.)
-# This prevents URL parsing issues when passwords contain these characters
-DB_USER = quote_plus(_DB_USER_RAW) if _DB_USER_RAW else ""
-DB_PASS = quote_plus(_DB_PASS_RAW) if _DB_PASS_RAW else ""
 
+def encode_url_credential(value: str) -> str:
+    """Percent-encode a credential for the userinfo part of a SQLAlchemy URL."""
+    # quote_plus would turn a space into '+', which SQLAlchemy does not decode back
+    return quote(value, safe="")
+
+
+DB_USER = encode_url_credential(_DB_USER_RAW)
+DB_PASS = encode_url_credential(_DB_PASS_RAW)
+
+
+MIN_SECRET_KEY_LENGTH = 32
 
 _KNOWN_INSECURE_SECRETS = [
     "your_default_secret_key",
     "your-secret-key-here",
     "change-me",
     "secret",
-    "",
 ]
 
 
-def _get_secret_key() -> str:
+def _get_secret_key() -> tuple[str, bool]:
     """Get SECRET_KEY, generating a random one if not configured.
 
+    Returns (key, whether it was generated for this process).
+
     Called once at module import time. If the configured key is missing,
-    empty, or matches a known insecure default, a random key is generated
-    for this process. JWT tokens and data/configs encrypted with keys
-    derived from SECRET_KEY will not survive restarts until a real,
-    stable SECRET_KEY is configured.
+    empty, matches a known insecure default, or is shorter than
+    MIN_SECRET_KEY_LENGTH, a random key is generated for this process.
+    JWT tokens and data/configs encrypted with keys derived from
+    SECRET_KEY will not survive restarts until a real, stable SECRET_KEY
+    is configured.
     """
     key = get_secret("SECRET_KEY", "")
-    if key in _KNOWN_INSECURE_SECRETS or len(key) < 32:
-        logger = logging.getLogger("app.core.config")
-        logger.warning(
-            "SECRET_KEY is not configured or uses an insecure default. "
-            "A random key has been generated for this process only. "
-            "Set a stable SECRET_KEY in your environment so JWT tokens "
-            "and encrypted data/configs remain valid across restarts."
+    if not key:
+        reason = "SECRET_KEY is not set."
+    elif key in _KNOWN_INSECURE_SECRETS:
+        reason = "SECRET_KEY uses a known insecure default value."
+    elif len(key) < MIN_SECRET_KEY_LENGTH:
+        reason = (
+            f"SECRET_KEY is shorter than the {MIN_SECRET_KEY_LENGTH}-character minimum."
         )
-        return secrets.token_urlsafe(64)
-    return key
+    else:
+        return key, False
+
+    logger = logging.getLogger("app.core.config")
+    logger.warning(
+        "%s A random key has been generated for this process only. "
+        "Set a stable SECRET_KEY of at least %d characters in your environment "
+        "so JWT tokens and encrypted data/configs remain valid across restarts. "
+        'To generate one: python -c "import secrets; print(secrets.token_urlsafe(64))"',
+        reason,
+        MIN_SECRET_KEY_LENGTH,
+    )
+    return secrets.token_urlsafe(64), True
 
 
-_resolved_secret_key = _get_secret_key()
+_resolved_secret_key, _secret_key_is_ephemeral = _get_secret_key()
 
 
 def _derive_salt(purpose: str) -> str:
@@ -107,9 +127,144 @@ def _derive_salt(purpose: str) -> str:
     return salt_from_env
 
 
+MAX_TWO_FACTOR_REMEMBER_DAYS = 365
+# The longest MCP token lifetime an admin can allow (25 years), and the starting limit
+MAX_MCP_TOKEN_DAYS = 9125
+DEFAULT_MCP_TOKEN_MAX_DAYS = 365
+
+# Raw values of auth flags that _strict_bool() could not parse, keyed by variable
+# name. Populated at class definition time and reported by
+# validate_auth_mode_config() at startup - never raised from here, because a
+# ValueError at import is the import traceback that moving validation into the
+# lifespan hook exists to avoid.
+_AUTH_FLAG_PARSE_ERRORS: dict = {}
+
+_TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
+# "" included: `SSO_ONLY_MODE=` in a compose file means "unset", not "broken".
+_FALSE_VALUES = frozenset({"0", "false", "no", "off", ""})
+
+
+def _strict_bool(name: str, default: bool = False) -> bool:
+    """Parse a boolean env var, recording anything unrecognized instead of guessing.
+
+    The `.lower() == "true"` idiom used elsewhere in this file silently reads every
+    other value as False. For a flag that only relaxes behavior that is merely
+    annoying; for a flag that *is* a security control it is a failure to fail
+    closed. A value this cannot read would otherwise leave password login accepting
+    credentials while the operator believed it was off, with nothing logged to say
+    so - and the pairing check in validate_auth_mode_config() cannot catch it
+    either, because that only fires when the flag parses True.
+
+    `1`, `yes`, `on` and a trailing space are all accepted, so the values that
+    actually reach here unreadable are a typo (`fasle`) or a stray `#` note that
+    survived its transport. Docker Compose strips unquoted ` #` comments from env
+    files and trims whitespace - measured on Compose v5, both the project `.env`
+    and a service `env_file:` - so a plain `SSO_ONLY_MODE=true # sso only` arrives
+    as `true`. The strip happens after a quoted value too, so
+    `SSO_ONLY_MODE="true" # sso only` also arrives as `true` - measured on the
+    python-dotenv parser this module loads for the host path, not re-measured on
+    Compose. It survives when the hash is inside the quotes
+    (`"true # sso only"`), when there is no space before the hash (`true# sso only`),
+    or when it comes from a vehicle that does no such parsing: an Unraid template
+    field, a literal in the compose `environment:` block, or a `docker run -e`
+    argument quoted to keep the hash (unquoted at a shell, the shell strips it).
+
+    Deliberately not applied to the other booleans in this file. Changing what
+    `DEBUG=1` means is unrelated behavior with its own blast radius; this is scoped
+    to the flags where a misread value decides whether passwords are accepted.
+    """
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+
+    value = raw.strip().lower()
+    if value in _TRUE_VALUES:
+        return True
+    if value in _FALSE_VALUES:
+        return False
+
+    _AUTH_FLAG_PARSE_ERRORS[name] = raw
+    return default
+
+
+# Edge addresses of CDNs that sit in front of a deployment's own reverse proxy.
+# These are *skipped* while walking a forwarded chain, so the visitor behind them
+# is found - never trusted as a peer, because a request arriving directly from one
+# is someone else's Cloudflare account pointed at this origin.
+#
+# Cloudflare, from cloudflare.com/ips-v4 and /ips-v6 (fetched 2026-09-11). A range
+# added upstream after that date is not recognized until this list is updated: the
+# symptom is a Cloudflare address in the logs instead of the visitor's, and the
+# operator's fix is to add it to TRUSTED_PROXY_IPS.
+_CDN_FORWARDERS = (
+    "173.245.48.0/20",
+    "103.21.244.0/22",
+    "103.22.200.0/22",
+    "103.31.4.0/22",
+    "141.101.64.0/18",
+    "108.162.192.0/18",
+    "190.93.240.0/20",
+    "188.114.96.0/20",
+    "197.234.240.0/22",
+    "198.41.128.0/17",
+    "162.158.0.0/15",
+    "104.16.0.0/13",
+    "104.24.0.0/14",
+    "172.64.0.0/13",
+    "131.0.72.0/22",
+    "2400:cb00::/32",
+    "2606:4700::/32",
+    "2803:f800::/32",
+    "2405:b500::/32",
+    "2405:8100::/32",
+    "2a06:98c0::/29",
+    "2c0f:f248::/32",
+)
+
+# Believed when TRUSTED_PROXY_IPS is unset: loopback, the RFC1918 ranges a Docker
+# network hands a reverse proxy, and IPv6 unique-local. A caller on the public
+# internet cannot arrive from one of these, so the addresses they claim are ignored.
+_DEFAULT_TRUSTED_PROXIES = (
+    "127.0.0.0/8",
+    "::1/128",
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+    "fd00::/8",
+)
+
+
+def _parse_trusted_proxies(raw: str) -> tuple[list, list[str]]:
+    """Parse a comma-separated list of proxy IPs/CIDRs into networks and rejects.
+
+    Unset yields the private-range defaults; ``none`` trusts nothing. Returns
+    (networks, unparseable entries) and never raises: an entry this cannot read is
+    dropped rather than trusted, and startup reports it.
+    """
+    value = raw.strip()
+    if not value:
+        return [ipaddress.ip_network(net) for net in _DEFAULT_TRUSTED_PROXIES], []
+    if value.lower() == "none":
+        return [], []
+
+    networks = []
+    rejected = []
+
+    for entry in value.split(","):
+        entry = entry.strip()
+        if not entry:
+            continue
+        try:
+            networks.append(ipaddress.ip_network(entry, strict=False))
+        except ValueError:
+            rejected.append(entry)
+
+    return networks, rejected
+
+
 class Settings:  # App Info
     APP_NAME: str = "MediKeep"
-    VERSION: str = "0.61.1"
+    VERSION: str = "0.76.1"
 
     DEBUG: bool = os.getenv("DEBUG", "False").lower() == "true"
 
@@ -148,6 +303,8 @@ class Settings:  # App Info
     # Security Configuration
     ALGORITHM: str = "HS256"
     SECRET_KEY: str = _resolved_secret_key
+    # True when SECRET_KEY was generated for this process and changes on restart
+    SECRET_KEY_IS_EPHEMERAL: bool = _secret_key_is_ephemeral
 
     # CORS Configuration
     CORS_ALLOWED_ORIGINS: list = [
@@ -177,6 +334,12 @@ class Settings:  # App Info
         os.getenv("UPLOAD_DIR", "./uploads")
     )
     MAX_FILE_SIZE: int = int(os.getenv("MAX_FILE_SIZE", str(10 * 1024 * 1024)))  # 10MB
+    IMAGING_MAX_UPLOAD_SIZE: int = int(
+        os.getenv("IMAGING_MAX_UPLOAD_SIZE", str(2 * 1024 * 1024 * 1024))
+    )  # bytes
+    IMAGING_EXPORT_MAX_SIZE: int = int(
+        os.getenv("IMAGING_EXPORT_MAX_SIZE", str(2 * 1024 * 1024 * 1024))
+    )  # bytes
 
     # Backup Configuration
     # Note: Backups not supported in Windows EXE mode (SQLite-only, no PostgreSQL backups)
@@ -194,6 +357,10 @@ class Settings:  # App Info
     BACKUP_MAX_COUNT: int = int(
         os.getenv("BACKUP_MAX_COUNT", "50")
     )  # Warning threshold for too many backups
+    # Admin-overridable at runtime; off so upgrades never start deleting backups
+    BACKUP_AUTO_CLEANUP_ENABLED: bool = (
+        os.getenv("BACKUP_AUTO_CLEANUP_ENABLED", "False").lower() == "true"
+    )
 
     # Trash directory settings
     _windows_uploads = _get_windows_path_helper("uploads")
@@ -206,16 +373,47 @@ class Settings:  # App Info
         os.getenv("TRASH_RETENTION_DAYS", "30")
     )  # Keep deleted files for 30 days
 
+    # Admin-overridable at runtime; 0 keeps rows forever
+    ACTIVITY_LOG_RETENTION_DAYS: int = int(
+        os.getenv("ACTIVITY_LOG_RETENTION_DAYS", "0")
+    )
+
     # User Registration Control
     ALLOW_USER_REGISTRATION: bool = (
         os.getenv("ALLOW_USER_REGISTRATION", "True").lower() == "true"
     )  # Default: enabled to avoid lockout scenarios
 
+    # Admin-overridable at runtime; see persisted_settings
+    RELEASE_CHECK_ENABLED: bool = (
+        os.getenv("RELEASE_CHECK_ENABLED", "True").lower() == "true"
+    )
+    WHATS_NEW_POPUP_ENABLED: bool = (
+        os.getenv("WHATS_NEW_POPUP_ENABLED", "True").lower() == "true"
+    )
+
+    # Integration URL SSRF Control
+    # Controls whether user-configured integration URLs (Paperless/Papra) may
+    # target private/loopback addresses (RFC1918 10/172.16/192.168, 127.x).
+    # Defaults to True because MediKeep is typically self-hosted with these
+    # services on a private LAN/Docker network behind a firewall. Set to False
+    # on internet-exposed / multi-user instances to lock integrations down to
+    # public addresses only.
+    # NOTE: link-local / cloud-metadata addresses (169.254.x, e.g.
+    # 169.254.169.254) are ALWAYS blocked regardless of this setting.
+    ALLOW_PRIVATE_INTEGRATION_URLS: bool = (
+        os.getenv("ALLOW_PRIVATE_INTEGRATION_URLS", "True").lower() == "true"
+    )
+
     # Default Admin Password Configuration
     ADMIN_DEFAULT_PASSWORD: str = get_secret("ADMIN_DEFAULT_PASSWORD", "admin123")
 
     # SSO Configuration (Simple and Right-Sized)
-    SSO_ENABLED: bool = os.getenv("SSO_ENABLED", "False").lower() == "true"
+    #
+    # Parsed strictly, unlike the other booleans in this file, because it gates the
+    # two flags below that are parsed strictly already. Left loose, SSO_ENABLED=1
+    # reads False while SSO_ONLY_MODE=1 reads True, and the pairing check in
+    # validate_auth_mode_config() refuses the boot of an instance whose SSO works.
+    SSO_ENABLED: bool = _strict_bool("SSO_ENABLED")
     SSO_PROVIDER_TYPE: str = os.getenv("SSO_PROVIDER_TYPE", "oidc")
     SSO_CLIENT_ID: str = get_secret("SSO_CLIENT_ID", "")
     SSO_CLIENT_SECRET: str = get_secret("SSO_CLIENT_SECRET", "")
@@ -224,10 +422,103 @@ class Settings:  # App Info
     SSO_ALLOWED_DOMAINS: list = json.loads(os.getenv("SSO_ALLOWED_DOMAINS", "[]"))
 
     # Basic rate limiting (simple approach)
-    SSO_RATE_LIMIT_ATTEMPTS: int = int(os.getenv("SSO_RATE_LIMIT_ATTEMPTS", "10"))
+    #
+    # 30, not 10. Ten per ten minutes per IP was sized for a deliberate click on
+    # "Sign in with SSO". Under SSO_AUTO_REDIRECT this endpoint is called on every
+    # unauthenticated page load, so a household or an office behind one NAT
+    # reaches ten in ordinary use - and under SSO_ONLY_MODE, being rate limited
+    # means no way into the app at all until the window rolls off.
+    #
+    # Loosening it is affordable because the limit exists to bound the in-memory
+    # state store, and that store is now swept (see _sweep_expired_states).
+    # Per-process either way: the container pins --workers 1.
+    SSO_RATE_LIMIT_ATTEMPTS: int = int(os.getenv("SSO_RATE_LIMIT_ATTEMPTS", "30"))
     SSO_RATE_LIMIT_WINDOW_MINUTES: int = int(
         os.getenv("SSO_RATE_LIMIT_WINDOW_MINUTES", "10")
     )
+
+    # Per IP is higher: behind Docker's userland proxy every client can share one address
+    LOGIN_MAX_FAILED_ATTEMPTS: int = int(os.getenv("LOGIN_MAX_FAILED_ATTEMPTS", "10"))
+    LOGIN_MAX_FAILED_ATTEMPTS_PER_IP: int = int(
+        os.getenv("LOGIN_MAX_FAILED_ATTEMPTS_PER_IP", "30")
+    )
+    LOGIN_FAILED_WINDOW_MINUTES: int = int(
+        os.getenv("LOGIN_FAILED_WINDOW_MINUTES", "15")
+    )
+
+    # SSO-only mode and IdP auto-redirect.
+    #
+    # Both default off, so a deployment upgrading to this release behaves exactly
+    # as before. Neither is meaningful without SSO_ENABLED, and the combination is
+    # refused at startup rather than silently ignored - see
+    # validate_auth_mode_config().
+    #
+    # Env-driven on purpose: there is deliberately no in-app toggle, so a broken
+    # IdP or an unlinked admin account cannot lock an operator out of their own
+    # instance permanently.
+    #
+    # SSO_ONLY_MODE     - the server refuses password login and password
+    #                     registration; the frontend hides the form.
+    # SSO_AUTO_REDIRECT - unauthenticated visitors are sent straight to the IdP.
+    #
+    # Parsed strictly - see _strict_bool(). An unrecognized value fails the boot
+    # rather than reading as False, because False here means "password login is
+    # still open" on an instance whose operator believes it is closed.
+    SSO_ONLY_MODE: bool = _strict_bool("SSO_ONLY_MODE")
+    SSO_AUTO_REDIRECT: bool = _strict_bool("SSO_AUTO_REDIRECT")
+
+    # Operator kill switch: false lets enrolled users sign in with a password alone
+    TWO_FACTOR_ENABLED: bool = _strict_bool("TWO_FACTOR_ENABLED", default=True)
+    TOTP_ISSUER: str = os.getenv("TOTP_ISSUER", "MediKeep").strip() or "MediKeep"
+    # How long a browser may skip the second sign-in step; 0 turns the option off
+    TWO_FACTOR_REMEMBER_DAYS: int = int(os.getenv("TWO_FACTOR_REMEMBER_DAYS", "30"))
+    TRUSTED_DEVICE_COOKIE_NAME: str = "medapp_trusted_device"
+
+    # MCP (Model Context Protocol) server - see docs/developer-guide/mcp-design.md.
+    # FEATURE_MCP_ENABLED is the limited-rollout preview flag: off, the feature does
+    # not exist (every MCP route answers 404) and startup turns the instance switch
+    # off. Parsed strictly like the auth flags: a misread value must not open it.
+    FEATURE_MCP_ENABLED: bool = _strict_bool("FEATURE_MCP_ENABLED")
+    # Allows MCP over plain HTTP from non-loopback clients. Off by default: bearer
+    # tokens and medical records must not cross a network unencrypted.
+    MCP_ALLOW_INSECURE_HTTP: bool = _strict_bool("MCP_ALLOW_INSECURE_HTTP")
+    # Host header values accepted on /mcp (DNS-rebinding protection), compared
+    # without the port. Behind a reverse proxy, add the public hostname.
+    MCP_ALLOWED_HOSTS: list = [
+        h.strip().lower()
+        for h in os.getenv("MCP_ALLOWED_HOSTS", "localhost,127.0.0.1,::1").split(",")
+        if h.strip()
+    ]
+    # Instance switch, set by an admin on Admin > Tools > MCP. Persisted in
+    # system_settings and loaded at startup; deliberately never read from the env.
+    MCP_INSTANCE_ENABLED: bool = False
+    # Longest MCP token lifetime, set by an admin on Admin > Tools > MCP. Persisted
+    # in system_settings and loaded at startup; deliberately never read from the env.
+    MCP_TOKEN_MAX_DAYS: int = DEFAULT_MCP_TOKEN_MAX_DAYS
+
+    # Snapshot of what the strictly parsed flags above could not parse. An attribute rather
+    # than a module global so it is patchable like every other setting, and read
+    # after them so the class body has finished populating it.
+    AUTH_FLAG_PARSE_ERRORS: dict = dict(_AUTH_FLAG_PARSE_ERRORS)
+
+    # Peers whose X-Forwarded-For / X-Real-IP this app believes. Comma-separated
+    # addresses or CIDRs; a bare address is its own /32 or /128. Unset trusts the
+    # private ranges above; "none" trusts nothing.
+    #
+    # The default keeps a proxied deployment working as it always has while ignoring
+    # headers from anyone on the public internet - who could otherwise pick their own
+    # rate-limit bucket and write their own address into the security log. It does
+    # not help the one shape where the peer only looks private: a container exposed
+    # directly through Docker's userland proxy, where every caller arrives as the
+    # bridge gateway. Set this explicitly there. Startup says which is in force.
+    TRUSTED_PROXY_IPS: str = os.getenv("TRUSTED_PROXY_IPS", "")
+    TRUSTED_PROXY_NETWORKS, TRUSTED_PROXY_PARSE_ERRORS = _parse_trusted_proxies(
+        TRUSTED_PROXY_IPS
+    )
+
+    # Hops to skip while walking a chain - see _CDN_FORWARDERS. Not operator-facing:
+    # another CDN goes in TRUSTED_PROXY_IPS, which is the stronger grant of the two.
+    CDN_FORWARDER_NETWORKS = [ipaddress.ip_network(net) for net in _CDN_FORWARDERS]
 
     # Paperless-ngx Integration Configuration
     PAPERLESS_REQUEST_TIMEOUT: int = int(
@@ -268,6 +559,10 @@ class Settings:  # App Info
         os.getenv("PAPRA_MAX_UPLOAD_SIZE", str(100 * 1024 * 1024))
     )  # 100MB
     PAPRA_SALT: str = _derive_salt("papra")
+
+    MFA_SALT: str = _derive_salt("mfa")
+    # Keys the opaque record ids MCP shows agents (app/mcp/ids.py)
+    MCP_IDS_SALT: str = _derive_salt("mcp_ids")
 
     # Logging Configuration
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
@@ -313,6 +608,9 @@ class Settings:  # App Info
         os.getenv("OCR_FALLBACK_MIN_TESTS", "5")
     )  # Minimum tests extracted to consider parsing successful
     OCR_FALLBACK_MAX_RETRIES: int = 1  # Prevent infinite loops (fixed at 1)
+    OCR_LANGUAGES: str = os.getenv(
+        "OCR_LANGUAGES", "eng"
+    )  # Tesseract codes joined with "+", e.g. "eng+deu+ell"
 
     # Notification Framework Configuration
     NOTIFICATIONS_ENABLED: bool = (
@@ -321,9 +619,10 @@ class Settings:  # App Info
     NOTIFICATION_RATE_LIMIT_PER_HOUR: int = int(
         os.getenv("NOTIFICATION_RATE_LIMIT_PER_HOUR", "100")
     )  # Max notifications per user per hour (TODO: enforce in send_notification)
+    # Admin-overridable at runtime; 0 keeps rows forever
     NOTIFICATION_HISTORY_RETENTION_DAYS: int = int(
-        os.getenv("NOTIFICATION_HISTORY_RETENTION_DAYS", "90")
-    )  # How long to keep notification history (TODO: implement cleanup job)
+        os.getenv("NOTIFICATION_HISTORY_RETENTION_DAYS", "0")
+    )
     # NOTIFICATION_ENCRYPTION_SALT: Derived from SECRET_KEY by default, or set explicitly via env var.
     # Note: Rotating SECRET_KEY will invalidate existing channel configs (see property docstring).
 
@@ -402,6 +701,93 @@ class Settings:  # App Info
             and not self.SSO_ISSUER_URL
         ):
             raise ValueError("SSO_ISSUER_URL is required for OIDC providers")
+
+    # The flags that only describe how SSO is used, and are therefore meaningless
+    # without it. Named once: validate_auth_mode_config reads the attributes by
+    # these names, so a new flag is added here and nowhere else.
+    SSO_DEPENDENT_FLAGS = ("SSO_ONLY_MODE", "SSO_AUTO_REDIRECT")
+
+    def validate_auth_mode_config(self) -> None:
+        """Validate the whole authentication-mode configuration at startup.
+
+        The single entry point for it: the flag checks below, **and** the provider
+        checks in validate_sso_config(), which this calls. Nothing else validates
+        SSO config any more - SSOService.__init__ used to, at module import, which
+        turned a bad config into an import traceback instead of the actionable
+        startup error below.
+
+        Deliberately not gated on SSO_ENABLED, unlike validate_sso_config(), which
+        returns early when it is false. That early return means it cannot catch a
+        flag set *without* SSO_ENABLED - the single most likely misconfiguration,
+        and the one that would otherwise boot cleanly into an instance whose login
+        form is hidden and whose SSO does not exist.
+
+        Raises ValueError with an actionable message. The caller (startup_event)
+        logs it and aborts the boot: failing loudly is the difference between "my
+        compose file has a typo" and "nobody can log into the medical records app
+        and I don't know why".
+        """
+        # First, because every check below reads a parsed flag. A value this could
+        # not parse is not a flag that is off - it is a flag whose state is
+        # unknown, and the enabled_flags check would read it as off and pass.
+        if self.AUTH_FLAG_PARSE_ERRORS:
+            details = ", ".join(
+                f"{name}={raw!r}"
+                for name, raw in sorted(self.AUTH_FLAG_PARSE_ERRORS.items())
+            )
+            raise ValueError(
+                f"Unrecognized boolean value for {details}. Accepted: "
+                "true/false, 1/0, yes/no, on/off, in any case. If the value above "
+                "carries a trailing '# note', quoting it or omitting the space "
+                "before the hash is what preserved it - and 'docker run -e' and "
+                "Unraid template fields never strip one. "
+                "Refusing to start rather than guess: guessing wrong here leaves "
+                "password login open on an instance meant to be SSO-only."
+            )
+
+        enabled_flags = [
+            name for name in self.SSO_DEPENDENT_FLAGS if getattr(self, name)
+        ]
+
+        if enabled_flags and not self.SSO_ENABLED:
+            flags = " and ".join(enabled_flags)
+            raise ValueError(
+                f"{flags} {'are' if len(enabled_flags) > 1 else 'is'} enabled but "
+                "SSO_ENABLED is not. These settings only control how SSO is used, "
+                "so without it there would be no way to sign in at all. Set "
+                f"SSO_ENABLED=true and configure an SSO provider, or unset {flags}."
+            )
+
+        # Unconditional: validate_sso_config() no-ops when SSO_ENABLED is false, and
+        # any flag reaching here implies it is true. A half-configured provider must
+        # fail the boot rather than the first login attempt.
+        self.validate_sso_config()
+        self.validate_login_throttle_config()
+        self.validate_two_factor_config()
+
+    def validate_login_throttle_config(self) -> None:
+        """Raise ValueError for a sign-in throttle setting that is out of range."""
+        # A negative limit or a zero window would silently switch the throttle off
+        for name in ("LOGIN_MAX_FAILED_ATTEMPTS", "LOGIN_MAX_FAILED_ATTEMPTS_PER_IP"):
+            if getattr(self, name) < 0:
+                raise ValueError(
+                    f"{name} must be 0 or more (0 turns that limit off), "
+                    f"got {getattr(self, name)}."
+                )
+        if self.LOGIN_FAILED_WINDOW_MINUTES < 1:
+            raise ValueError(
+                "LOGIN_FAILED_WINDOW_MINUTES must be at least 1, "
+                f"got {self.LOGIN_FAILED_WINDOW_MINUTES}."
+            )
+
+    def validate_two_factor_config(self) -> None:
+        """Raise ValueError for a two-factor setting that is out of range."""
+        if not 0 <= self.TWO_FACTOR_REMEMBER_DAYS <= MAX_TWO_FACTOR_REMEMBER_DAYS:
+            raise ValueError(
+                f"TWO_FACTOR_REMEMBER_DAYS must be between 0 and "
+                f"{MAX_TWO_FACTOR_REMEMBER_DAYS} (0 turns the option off), "
+                f"got {self.TWO_FACTOR_REMEMBER_DAYS}."
+            )
 
     def _ensure_directory_exists(self, directory: Path, directory_type: str) -> None:
         """Ensure directory exists with proper permission error handling for Docker bind mounts."""

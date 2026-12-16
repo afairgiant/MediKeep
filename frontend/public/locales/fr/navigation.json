@@ -14,7 +14,7 @@
     "activity": {
       "lastUpdated": "Dernière mise à jour",
       "noActivity": "Aucune activité récente",
-      "noActivityDescription": "L'activité de vos données médicales apparaîtra ici."
+      "noActivityDescription": "L'activité de vos données médicales apparaîtra ici"
     },
     "hello": "Bonjour",
     "loading": "Chargement de votre tableau de bord médical...",
@@ -53,17 +53,20 @@
     "sharePatient": "Partager un patient",
     "title": "Invitations",
     "types": {
-      "patientRecord": "Données du patient"
-    },
-    "viewAll_many": "View all {{count}} invitations"
+      "patientRecord": "Dossier du patient"
+    }
   },
   "menu": {
+    "account": "Compte",
     "backToDashboard": "Retour au tableau de bord",
+    "darkMode": "Mode sombre",
     "help": "Aide",
+    "lightMode": "Mode clair",
     "logout": "Déconnexion",
     "patients": "Patients",
     "profile": "Profil",
-    "reports": "Rapports"
+    "reports": "Rapports",
+    "userActions": "Actions utilisateur"
   },
   "pages": {
     "help": "Aide & Support",
@@ -80,15 +83,39 @@
   },
   "sidebarNav": {
     "items": {
+      "adminDashboard": "Tableau de bord administrateur",
+      "allergies": "Allergies",
+      "backupManagement": "Gestion des sauvegardes",
+      "bloodDonations": "Dons de sang",
+      "conditions": "Conditions",
       "customReports": "Rapports personnalisés",
+      "dataModels": "Modèles de données",
+      "emergencyContacts": "Contacts d'urgence",
       "exportRecords": "Exporter des données",
-      "language": "Langue",
+      "familyHistory": "Antécédents familiaux",
+      "imagingStudies": "Examens d'imagerie",
+      "immunizations": "Immunisations",
+      "injuries": "Blessures",
+      "insurance": "Assurances",
+      "labResults": "Résultats d'analyse",
+      "language": "Langage",
+      "medicalEquipment": "Equipement médical",
+      "medications": "Médicaments",
       "patientInfo": "Informations du patient",
+      "pharmacies": "Pharmacies",
+      "practitioners": "Médecins",
+      "procedures": "Procédures",
+      "settings": "Paramètres",
+      "symptoms": "Symptômes",
+      "systemHealth": "Santé du système",
       "tagManagement": "Gestion des étiquettes",
       "theme": "Thème",
-      "visitHistory": "Historique des visites"
+      "treatments": "Traitements",
+      "visitHistory": "Historique des visites",
+      "vitalSigns": "Signes vitaux"
     },
     "sections": {
+      "administration": "Administration",
       "careAndTreatment": "Soins & Traitement",
       "misc": "Divers",
       "tools": "Outils"

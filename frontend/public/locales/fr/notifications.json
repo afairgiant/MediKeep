@@ -1,14 +1,17 @@
 {
+  "categories": {
+    "medical": "Médical"
+  },
   "channels": {
     "add": "Ajouter un canal",
-    "configTitle": "Configuration {{type}}",
+    "configTitle": "Configuration : {{type}}",
     "confirmDelete": "Souhaitez-vous vraiment supprimer ce canal ?",
-    "createError": "Échec de la création du canal",
+    "createError": "Echec de la création du canal",
     "createFailed": "Echec de la création du canal",
     "createSuccess": "Canal créé avec succès",
-    "delete": "Supprimer le canal",
-    "deleteConfirm": "Êtes-vous sûr de vouloir supprimer ce canal ?",
-    "deleteError": "Échec de la suppression du canal",
+    "delete": "Canal supprimé avec succès",
+    "deleteConfirm": "Souhaitez-vous vraiment supprimer ce canal ?",
+    "deleteError": "Echec de la suppression du canal",
     "deleteFailed": "Echec de la suppression du canal",
     "deleteSuccess": "Canal supprimé avec succès",
     "description": "Ajoutez et gérez vos canaux de notification",
@@ -66,10 +69,10 @@
         "label": "Utiliser le TLS"
       }
     },
-    "empty": "Aucun canal de notification configuré.",
-    "emptyHint": "Ajoutez un canal pour commencer à recevoir des notifications via Discord, Email, Gotify ou Webhook.",
+    "empty": "Aucun canal de notification configuré",
+    "emptyHint": "Ajoutez un canal pour commencer à recevoir des notifications via Discord, email, Gotify, ntfy ou un webhook.",
     "errors": {
-      "fieldRequired": "{{field}} est requis",
+      "fieldRequired": "Le champ {{field}} est requis",
       "nameRequired": "Le nom du canal est requis"
     },
     "fields": {
@@ -103,7 +106,7 @@
         "placeholder": "Jeton d'application de Gotify"
       },
       "priority": {
-        "description": "Niveau de priorité des messages(entre 1-10, par défaut : 5)",
+        "description": "Priorité des messages (entre 1-10, par défaut : 5)",
         "placeholder": "5"
       },
       "serverUrl": {
@@ -113,15 +116,36 @@
       }
     },
     "lastUsed": "Dernière utilisation",
-    "loadError": "Échec du chargement des détails du canal",
+    "loadError": "Echec du chargement des détails du canal",
     "noChannels": "Aucun canal de notification configuré",
     "noChannelsHint": "Ajoutez un canal pour commencer à recevoir des notifications",
     "notificationsSent": "{{count}} notifications envoyées",
-    "sentCount_one": "{{count}} envoyé(s)",
-    "sentCount_many": "{{count}} sent",
-    "sentCount_other": "{{count}} envoyé(s)",
+    "ntfy": {
+      "authToken": {
+        "description": "Jeton Bearer pour les sujets protégés (laisser vide pour les sujets publics)",
+        "label": "Jeton d'authentification (optionnel)",
+        "placeholder": "tk_..."
+      },
+      "priority": {
+        "description": "Priorité des messages (1=min, 3=par défaut, 5=max)",
+        "label": "Priorité",
+        "placeholder": "3"
+      },
+      "serverUrl": {
+        "description": "URL du serveur ntfy (par défaut : https://ntfy.sh)",
+        "label": "URL du serveur",
+        "placeholder": "https://ntfy.sh"
+      },
+      "topic": {
+        "description": "Nom de sujet unique. Inscrivez-vous au même sujet sur ntfy.sh ou votre application ntfy.",
+        "label": "Sujet",
+        "placeholder": "mes-alertes"
+      }
+    },
+    "sentCount_one": "{{count}} envoyée",
+    "sentCount_other": "{{count}} envoyées",
     "test": "Tester",
-    "testError": "Échec de l'envoi de la notification de test",
+    "testError": "Echec de l'envoi de la notification de test",
     "testFailed": "Echec de la notification de test",
     "testing": "Test en cours...",
     "testSuccess": "Notification de test envoyée avec succès !",
@@ -129,9 +153,10 @@
     "types": {
       "discord": "Discord",
       "gotify": "Gotify",
+      "ntfy": "ntfy",
       "webhook": "Webhook"
     },
-    "updateError": "Échec de la mise à jour du canal",
+    "updateError": "Echec de la mise à jour du canal",
     "updateFailed": "Echec de la mise à jour du canal",
     "updateSuccess": "Canal mis à jour avec succès",
     "verified": "Vérifié",
@@ -160,13 +185,17 @@
   "description": "Configurez comment vous recevez des notifications pour les événements importants",
   "error": "Echec du chargement des paramètres de notification",
   "events": {
+    "backup_code_used": {
+      "description": "Quand un code de secours est utilisé pour vous connecter",
+      "name": "Code de secours utilisé"
+    },
     "backup_completed": {
-      "description": "Quand un backup se termine avec succès",
-      "name": "Succès de backup"
+      "description": "Quand une sauvegarde se termine avec succès",
+      "name": "Succès de sauvegarde"
     },
     "backup_failed": {
-      "description": "Quand un backup échoue",
-      "name": "Echec de backup"
+      "description": "Quand une sauvegarde échoue",
+      "name": "Echec de sauvegarde"
     },
     "immunization_due": {
       "description": "Quand une immunisation doit être réalisée",
@@ -196,9 +225,29 @@
       "description": "Quand votre compte reçoit une connexion depuis un nouvel appareil",
       "name": "Connexion depuis un nouvel appareil"
     },
+    "mcp_access_reset": {
+      "description": "Lorsque le serveur révoque tous les jetons MCP : MCP a été désactivé sur le serveur ou une sauvegarde a été restaurée",
+      "name": "Tous les jetons MCP révoqués"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Lorsqu'un administrateur désactive votre accès MCP ou révoque vos jetons MCP",
+      "name": "Accès IA révoqué (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "Lorsqu'un jeton MCP est créé pour votre compte",
+      "name": "Jeton MCP créé"
+    },
+    "medication_reminder_due": {
+      "description": "Quand il est temps de prendre un médicament donné",
+      "name": "Rappel de prise de médicament"
+    },
     "password_changed": {
       "description": "Quand votre mot de passe est modifié",
       "name": "Mot de passe modifié"
+    },
+    "sessions_revoked": {
+      "description": "Quand vos autres appareils sont déconnectés",
+      "name": "Autres appareils déconnectés"
     },
     "share_revoked": {
       "description": "Quand l'accès à un dossier partagé est révoqué",
@@ -207,6 +256,18 @@
     "test_notification": {
       "description": "Notification de test manuelle",
       "name": "Notification de test"
+    },
+    "two_factor_disabled": {
+      "description": "Quand la double authentification est désactivée pour votre compte",
+      "name": "Double authentification désactivée"
+    },
+    "two_factor_failures": {
+      "description": "Quand votre mot de passe est utilisé mais que trop de codes de double authentification sont incorrects",
+      "name": "Codes incorrects répétés"
+    },
+    "visit_reminder_due": {
+      "description": "Avant une visite à venir",
+      "name": "Rappel de visite"
     }
   },
   "history": {
@@ -243,7 +304,7 @@
     "saveFailed": "Echec de la sauvegarde des préférences",
     "saveSuccess": "Préférences sauvegardées",
     "title": "Notifications d'événements",
-    "updateError": "Échec de la mise à jour de la préférence"
+    "updateError": "Echec de la mise à jour de la préférence"
   },
   "title": "Paramètres de notification",
   "toasts": {
@@ -255,6 +316,7 @@
       "loginFailed": "Echec de la connexion",
       "loginRequired": "Veuillez vous connecter pour accéder à cette page",
       "loginSuccess": "Connexion réussie !",
+      "logoutIncomplete": "Vous avez été déconnecté(e) sur cet appareil, mais le serveur ne l'a pas confirmé. Veuillez fermer votre navigateur pour vous en assurer.",
       "logoutSuccess": "Déconnexion réussie",
       "sessionExpired": "La session a expiré pour cause d'inactivité.",
       "sessionExpiredLogin": "Session expirée. Veuillez vous reconnecter.",
@@ -315,8 +377,8 @@
       "templateApplied": "Modèle appliqué",
       "templateAppliedMessage": "Ajout de {{count}} composant(s) à partir du modèle \"{{name}}\".",
       "textParsed": "Texte analysé",
-      "trendExportFailed": "Echec de l'exportation du graphique",
-      "trendExportSuccess": "Graphique exporté avec succès",
+      "trendExportFailed": "Echec de l'exportation du tableau",
+      "trendExportSuccess": "Tableau exporté avec succès",
       "updateFailed": "Echec de la mise à jour du composant"
     },
     "patient": {
@@ -324,12 +386,12 @@
       "deletedNoOthers": "Suppression réussie : {{name}}. Aucun autre patient disponible.",
       "deletedSuccess": "Suppression réussie : {{name}}.",
       "deletedSwitched": "Suppression réussie : {{name}}. Changement vers {{fallbackName}}.",
-      "deleteFailed": "Echec de la supperssion : {{message}}",
+      "deleteFailed": "Echec de la suppression : {{message}}",
       "deleteOwnOnly": "Vous ne pouvez supprimer que les patients que vous possédez",
       "nowViewing": "Affichage : {{name}}",
       "removeAccessFailed": "Echec du retrait de l'accès : {{message}}",
       "removedAccess": "Accès à {{name}} retiré",
-      "removeOwnOnly": "Vous ne pouvez pas retirer l'accès aux patients que vous possédez.",
+      "removeOwnOnly": "Vous ne pouvez pas retirer l'accès aux patients que vous possédez",
       "switchFailed": "Echec du changement : {{message}}",
       "updatedSuccess": "Mise à jour réussie : {{name}}"
     },
@@ -341,7 +403,7 @@
     "reports": {
       "noRecordsMessage": "Veuillez sélectionner au moins une entrée dans les catégories ci-dessous pour générer un rapport.",
       "noRecordsSelected": "Aucune entrée sélectionnée",
-      "templateDeleted": "Moddèle supprimé avec succès",
+      "templateDeleted": "Modèle supprimé avec succès",
       "templateDeleteFailed": "Echec de la suppression du modèle",
       "templateLoaded": "Le modèle \"{{name}}\" a été chargé",
       "templateNameRequired": "Un nom est requis pour le modèle",
@@ -349,10 +411,29 @@
       "templateSaveFailed": "Echec de la sauvegarde du modèle",
       "validationError": "Erreur de validation"
     },
+    "security": {
+      "backupCodesLow_one": "Il vous reste {{count}} code de secours. Générez-en de nouveaux dans les Paramètres.",
+      "backupCodesLow_other": "Il vous reste {{count}} codes de secours. Générez-en de nouveaux dans les Paramètres.",
+      "backupCodesRegenerated": "Nouveaux codes de secours générés. Les anciens ne fonctionnent plus.",
+      "lockoutCleared": "{{username}} peut de nouveau essayer de se connecter.",
+      "lockoutClearFailed": "Impossible de lever le blocage de connexion. Veuillez réessayer.",
+      "otherSessionsFailed": "Impossible de déconnecter vos autres appareils. Veuillez réessayer.",
+      "otherSessionsSignedOut": "Vos autres appareils ont été déconnectés.",
+      "printBlocked": "La fenêtre d'impression a été bloquée par votre navigateur. Autorisez les fenêtres pop-up pour ce site ou utilisez plutôt Télécharger.",
+      "trustedDeviceForgetFailed": "Impossible d'oublier l'appareil. Veuillez réessayer.",
+      "trustedDeviceForgotten": "Ce navigateur demandera un code à sa prochaine connexion.",
+      "trustedDevicesForgotten": "Tous les navigateurs demanderont un code à leur prochaine connexion.",
+      "twoFactorDisabled": "Authentification à deux facteurs désactivée.",
+      "twoFactorEnabled": "Authentification à deux facteurs activée. Vos autres appareils ont été déconnectés.",
+      "twoFactorResetByAdmin": "Double authentification désactivée pour {{username}}.",
+      "twoFactorResetFailed": "Impossible de réinitialiser la double authentification. Veuillez réessayer."
+    },
     "settings": {
       "cleanupComplete": "Nettoyage complété : {{cleaned}} fichiers nettoyés, {{deleted}} fichiers supprimés",
       "cleanupFailed": "Echec du nettoyage des fichiers. Veuillez réessayer ultérieurement.",
       "noOutOfSync": "Aucun fichier désynchronisé à nettoyer",
+      "saved": "Paramètres sauvegardés avec succès",
+      "saveFailed": "Echec de la sauvegarde des paramètres",
       "sessionTimeoutUpdated": "Expiration de session mise à jour pour durer désormais {{minutes}} minutes. Votre session a été rafraîchie."
     },
     "sharing": {
@@ -376,7 +457,7 @@
       "backgroundProcessing": "\"{{fileName}}\" est en cours de traitement en arrière-plan. Vous recevrez une notification une fois le traitement terminé.",
       "completedWithErrors": "Téléversement complété avec des erreurs",
       "documentAdded": "Document ajouté à Paperless",
-      "duplicateDocument": "Document dupliqué",
+      "duplicateDocument": "Doublon de document",
       "fileUploadedSuccess": "\"{{fileName}}\" téléversé vers Paperless avec succès !",
       "fileUploadFailed": "Echec du téléversement du fichier",
       "paperlessUploadFailed": "Echec du téléversement vers Paperless",
@@ -388,6 +469,39 @@
       "formErrors": "Veuillez corriger les erreurs de formulation",
       "savedSuccess": "Signes vitaux {{action}} avec succès !",
       "saveFailed": "Echec : {{action}} des signes vitaux"
+    },
+    "mcp": {
+      "turnedOn": "Accès des agents IA activé.",
+      "turnedOff": "Accès des agents IA désactivé.",
+      "accessSaved": "Accès des agents enregistré.",
+      "tokenRevoked": "Jeton révoqué.",
+      "saveFailed": "Impossible d'enregistrer les réglages MCP. Réessayez.",
+      "revokeFailed": "Impossible de révoquer le jeton. Réessayez."
+    },
+    "adminUsers": {
+      "loadFailed": "Impossible de charger les utilisateurs. Veuillez réessayer.",
+      "roleChanged": "Le rôle de {{username}} a été modifié.",
+      "roleChangeFailed": "Impossible de modifier le rôle. Veuillez réessayer.",
+      "passwordReset": "Le mot de passe de {{username}} a été réinitialisé.",
+      "passwordResetFailed": "Impossible de réinitialiser le mot de passe. Veuillez réessayer.",
+      "forceChangeFailed": "Le mot de passe a été réinitialisé, mais son changement à la prochaine connexion n'a pas pu être imposé.",
+      "activated": "{{username}} a été activé.",
+      "deactivated": "{{username}} a été désactivé.",
+      "statusFailed": "Impossible de modifier l'état du compte. Veuillez réessayer.",
+      "deleted": "{{username}} a été supprimé.",
+      "deleteFailed": "Impossible de supprimer l'utilisateur. Veuillez réessayer."
+    },
+    "adminMcp": {
+      "failed": "L'opération a échoué. Veuillez réessayer.",
+      "userAllowed": "{{username}} peut désormais activer l'accès IA.",
+      "userDisallowed": "{{username}} ne peut plus utiliser l'accès IA.",
+      "tokenRevoked": "Jeton révoqué.",
+      "userTokensRevoked": "Tous les jetons de {{username}} ont été révoqués.",
+      "bulk": {
+        "allow": "Autorisé. Utilisateurs : {{users}}.",
+        "disallow": "Interdit. Utilisateurs : {{users}}. Jetons révoqués : {{tokens}}.",
+        "revoke": "Jetons révoqués : {{tokens}}."
+      }
     }
   },
   "validation": {

@@ -73,6 +73,7 @@ The comprehensive API service that provides all medical record management functi
 - `createMedication(medicationData, signal)` - Create medication (with validation)
 - `updateMedication(medicationId, medicationData, signal)` - Update medication
 - `deleteMedication(medicationId, signal)` - Delete medication
+- `sendMedicationTestReminder(medicationId, signal)` - Fire a one-shot test reminder notification
 
 #### Immunizations
 
@@ -99,6 +100,7 @@ The comprehensive API service that provides all medical record management functi
 - `createCondition(conditionData, signal)` - Create condition
 - `updateCondition(conditionId, conditionData, signal)` - Update condition
 - `deleteCondition(conditionId, signal)` - Delete condition
+- `getConditionMedicationLinks(conditionId, signal)` - Get the medications linked to a condition, with medication details
 
 #### Treatments
 
@@ -118,6 +120,27 @@ The comprehensive API service that provides all medical record management functi
 - `updateProcedure(procedureId, procedureData, signal)` - Update procedure
 - `deleteProcedure(procedureId, signal)` - Delete procedure
 
+#### Imaging Studies
+
+Studies are created only by importing DICOM files, so there is no create method.
+
+- `getImagingStudies(signal)` - Get the active patient's imaging studies
+- `getPatientImagingStudies(patientId, signal)` - Get a patient's imaging studies
+- `getImagingStudy(studyId, signal)` - Get one imaging study
+- `getImagingStudySeries(studyId, signal)` - Get a study's series with their instances
+- `getImagingInstanceTags(studyId, instanceId, signal)` - Get one image's DICOM header tags as a tree, for the viewer's tag panel
+- `getImagingInstanceFileUrl(studyId, instanceId)` - URL of one image's raw DICOM bytes, for the viewer's image loader (authenticated by the session cookie)
+- `importImagingFile(file, patientId, { onProgress, signal })` - Upload a `.dcm` or `.zip` as the raw request body (XHR, so `onProgress(loadedBytes, totalBytes)` reports upload progress); retries once on the fallback URL when the first can't be reached; resolves to the queued import job
+- `importImagingAttachment(fileId, signal, runId)` - Import a stored `.dcm` or `.zip` attachment into its record's patient (linked to the record when it is a procedure, visit or condition); resolves to the queued import job. With the `runId` of a run that covers the file, it does not count against the import limit again
+- `getImagingAttachmentCandidates(patientId, signal)` - The patient's attachments that look like DICOM files or imaging archives, each with its record and whether a study was already imported from it
+- `startImagingAttachmentRun(fileIds, signal)` - Open a run over up to 50 attachments, counted once against the import limit; resolves to `{ run_id }`
+- `getImagingImportJob(jobId, signal)` - Get an import job's progress, then its summary or error
+- `moveImagingStudy(studyId, targetPatientId, signal)` - Move a study to another patient the user can edit
+- `updateImagingStudy(studyId, studyData, signal)` - Update the name, notes, report text, practitioner and tags
+- `getImagingStudyLinks(studyId, linkType, signal)`, `createImagingStudyLinksBulk(studyId, linkType, data, signal)`, `updateImagingStudyLink(studyId, linkType, relationshipId, data, signal)`, `deleteImagingStudyLink(studyId, linkType, relationshipId, signal)` - A study's procedure or condition links (`linkType` is `procedures` or `conditions`); its visit links use the record-side encounter link helpers with `imaging-studies`
+- `getRecordImagingStudyLinks(recordPath, recordId, signal)`, `createRecordImagingStudyLinksBulk(recordPath, recordId, data, signal)`, `updateRecordImagingStudyLink(recordPath, recordId, relationshipId, data, signal)`, `deleteRecordImagingStudyLink(recordPath, recordId, relationshipId, signal)` - The same links from a procedure or condition (`recordPath` is `procedures` or `conditions`)
+- `deleteImagingStudy(studyId, signal)` - Delete a study; its files move to trash
+
 #### Encounters
 
 - `getEncounters(signal)` - Get all encounters
@@ -126,6 +149,7 @@ The comprehensive API service that provides all medical record management functi
 - `createEncounter(encounterData, signal)` - Create encounter
 - `updateEncounter(encounterId, encounterData, signal)` - Update encounter
 - `deleteEncounter(encounterId, signal)` - Delete encounter
+- `sendVisitTestReminder(encounterId, signal)` - Fire a one-shot test visit reminder notification
 
 #### Encounter-Lab Result Relationships
 
@@ -140,13 +164,46 @@ The comprehensive API service that provides all medical record management functi
 - `updateLabResultEncounter(labResultId, relationshipId, data, signal)` - Update relationship
 - `deleteLabResultEncounter(labResultId, relationshipId, signal)` - Unlink an encounter from a lab result
 
+#### Record Lab Result Links
+
+`recordPath` is `medications`, `procedures` or `conditions`.
+
+- `getRecordLabResultLinks(recordPath, recordId, signal)` - Get the lab results linked to a record
+- `createRecordLabResultLink(recordPath, recordId, data, signal)` - Link a lab result to a record
+- `updateRecordLabResultLink(recordPath, recordId, relationshipId, data, signal)` - Update a link
+- `deleteRecordLabResultLink(recordPath, recordId, relationshipId, signal)` - Unlink a lab result from a record
+
 ### Healthcare Providers
 
 - `getPractitioners(signal)` - Get all practitioners
 - `getPractitioner(practitionerId, signal)` - Get single practitioner
-- `createPractitioner(practitionerData, signal)` - Create practitioner
+- `createPractitioner(practitionerData, signal)` - Create practitioner (body must include `specialty_id`)
 - `updatePractitioner(practitionerId, practitionerData, signal)` - Update practitioner
 - `deletePractitioner(practitionerId, signal)` - Delete practitioner
+
+## Specialty API Service (`specialtyApi.js`)
+
+Non-admin wrapper around `/api/v1/medical-specialties/`. Backs the `SpecialtySelect` dropdown used in the practitioner form.
+
+- `list()` - GET active specialties `[{id, name, description, is_active}]` for dropdown population.
+- `create({ name, description })` - POST a new specialty. Returns the new row on 201, or the existing row on 200 if a case-insensitive name match already exists. Rate-limited to 20/hour per user.
+- `migrateLegacyCustomSpecialties()` - One-shot localStorage → DB migrator. Reads any names left in `customMedicalSpecialties` from the pre-FK dropdown, POSTs each via `create()`, then clears the key and writes `customMedicalSpecialtiesMigratedAt` as a re-run guard. Called transparently by `SpecialtySelect` on first mount.
+
+## Security API Service (`securityApi.ts`)
+
+The signed-in user's two-factor and session settings, under `/api/v1/users/me/`. Each function throws the `apiService` error, whose `errorCode` selects copy through `authErrorText` in `utils/authErrorCopy.js`.
+
+- `getTwoFactorStatus(signal)` - GET `{totp_enabled, backup_codes_remaining, enrollment_allowed, blocked_reason}`. Wrapped by `hooks/useTwoFactorStatus.ts`.
+- `startTotpSetup(currentPassword)` - POST; returns `{secret, otpauth_uri}`. Nothing is turned on yet.
+- `confirmTotpSetup(code)` - POST; turns two-factor on, signs out other sessions and returns `{backup_codes}`, shown only once.
+- `disableTwoFactor(currentPassword, code)` - POST; `code` may be an authenticator or backup code. Signs out other sessions.
+- `regenerateBackupCodes(currentPassword, code)` - POST; returns a new `{backup_codes}` and invalidates the old ones.
+- `revokeOtherSessions()` - POST; signs out every other session, this one continues. Remembered browsers ask for a code again.
+- `getTrustedDevices(signal)` - GET the browsers that skip the code step: `[{id, user_agent, created_at, last_used_at, expires_at}]`. `utils/describeUserAgent.ts` turns `user_agent` into browser and system names.
+- `forgetTrustedDevice(id)` - DELETE; that browser asks for a code at its next sign-in.
+- `forgetAllTrustedDevices()` - DELETE; every browser asks for a code at its next sign-in.
+
+The second sign-in step lives in `services/auth/simpleAuthService.js` instead: `login()` returns `{mfaRequired, mfaTicket, methods, rememberDeviceDays}` when a code is due, and `verifyTwoFactor(ticket, code, method, rememberDevice)` finishes the sign-in, asking the server to remember the browser when `rememberDevice` is true. It makes a single request, to the URL that answered the password step, because a resent code is already used.
 
 ## Admin API Service (`adminApi.js`)
 
@@ -175,14 +232,27 @@ Specialized service for administrative functions, extending the base API service
 
 - `bulkDeleteRecords(modelName, recordIds)` - Delete multiple records
 - `bulkUpdateRecords(modelName, recordIds, updateData)` - Update multiple records
-- `globalSearch(query, models)` - Search across multiple models
 - `exportModelData(modelName, format)` - Export data in various formats
 
 ### System Administration
 
 - `getDetailedStats()` - Get comprehensive system statistics
-- `getActivityLog(params)` - Get activity logs with filtering
+- `getActivityLog(params)` - Get activity logs with filtering; `login_failed` entries carry `failure_reason`
 - `testAdminAccess()` - Verify admin privileges
+
+### User Sign-In Security
+
+- `getSecuritySummary()` - Two-factor state and sign-in lockout keyed by user id; users with neither are absent
+- `resetUserTwoFactor(userId)` - Turn off a user's two-factor and end their sessions (204)
+- `clearSignInLockout(userId)` - Let a locked-out user try signing in again now (204)
+- `getUserLoginHistory(userId, page, perPage)` - Sign-ins and failed sign-ins, newest first
+
+### Settings
+
+- `getAdminSettings()` - Get every admin-editable setting with its value source, plus read-only deployment values
+- `updateAdminSettings(changes)` - PATCH changed settings only; a `null` value resets that setting to its env or built-in value
+- `getAutoBackupSchedule()` / `updateAutoBackupSchedule(scheduleData)` - Read or change the automatic backup schedule (`preset` plus the field it uses: `interval_hours`, `days_of_week` or `day_of_month`)
+- `previewAutoBackupSchedule(previewData)` - Next runs, time zone and disk estimate for a draft schedule and draft retention settings; saves nothing
 
 ## Usage
 
@@ -232,7 +302,6 @@ const patients = await adminApiService.getModelRecords('Patient', {
 
 // Bulk operations
 await adminApiService.bulkDeleteRecords('Patient', [1, 2, 3]);
-const searchResults = await adminApiService.globalSearch('diabetes');
 ```
 
 ### Legacy API Service (Backward Compatibility)
@@ -299,7 +368,13 @@ For admin-specific functionality, extend the `AdminApiService` class in `adminAp
 
 The API services provide comprehensive error handling:
 
-- **401 Unauthorized**: Automatic token cleanup and user notification
+- **401 Unauthorized**: Automatic token cleanup and user notification (see
+  *Background requests* below for the one case that does not eject the user).
+  The server keeps 401 for "no valid session"; a wrong current password or code
+  typed into a form while signed in is a 400 and never ejects
+- **Error codes**: errors from `apiService` carry `status`, `errorCode` (the
+  server's `error_code`, or null) and `data` (the error body's `data`, or null; a
+  refused password or code puts the tries left there)
 - **422 Validation Errors**: Detailed field-level error parsing and user-friendly messages
 - **Network Errors**: Graceful handling with multiple URL fallbacks for Docker environments
 - **Token Expiration**: Automatic detection and cleanup of expired JWT tokens
@@ -321,6 +396,36 @@ Authentication is handled automatically across all services:
 - **Environment Security**: Different security configurations for development and production
 
 The system automatically handles token expiration and prompts users to re-authenticate when necessary.
+
+## Background Requests
+
+A 401 normally ejects the user to the login page. Requests that run unattended -
+on a timer, while the user is doing something else - must not, or a transient
+auth blip throws someone out of a form mid-edit.
+
+Declare those at the request site:
+
+```javascript
+// Polled every 30s; its 401 is logged and swallowed.
+apiService.getRecentActivity(patientId, { background: true });
+
+// Same endpoint, user-initiated. Its 401 ejects.
+apiService.getRecentActivity(patientId);
+```
+
+`background` is accepted by `apiService.request` (and every verb built on it),
+`baseApi.get`, and `apiClient` via the request config.
+
+**Declare it at the call site, never in a shared list of endpoints.** The same
+function usually serves both a mount and a timer - `Dashboard.jsx` and
+`InvitationNotifications.jsx` each do - so the URL cannot distinguish them. An
+allowlist keyed on paths exempted the mount loads too, and silently stopped
+matching whenever a path changed.
+
+For hooks that poll, keep the flag separate from any "silent" or "quiet" option
+that only suppresses error UI: `useAdminData` takes `loadData(silent, { background })`
+because its Refresh All buttons pass `silent: true` on a click, which must still
+eject.
 
 ## Request Management Features
 

@@ -1,4 +1,7 @@
 {
+  "categories": {
+    "medical": "Medicinskt"
+  },
   "channels": {
     "add": "Lägg till kanal",
     "configTitle": "{{type}}-konfiguration",
@@ -67,7 +70,7 @@
       }
     },
     "empty": "Inga aviseringskanaler har konfigurerats.",
-    "emptyHint": "Lägg till en kanal för att börja ta emot aviseringar via Discord, e-post, Gotify eller Webhook.",
+    "emptyHint": "Lägg till en kanal för att börja ta emot aviseringar via Discord, e-post, Gotify, ntfy eller Webhook.",
     "errors": {
       "fieldRequired": "{{field}} krävs",
       "nameRequired": "Kanalnamn krävs"
@@ -103,7 +106,7 @@
         "placeholder": "Applikationstoken från Gotify"
       },
       "priority": {
-        "description": "Meddelandeprioritet (1-10, standard 5)",
+        "description": "Meddelandeprioritet (1–10, standard 5)",
         "placeholder": "5"
       },
       "serverUrl": {
@@ -117,17 +120,40 @@
     "noChannels": "Inga aviseringskanaler konfigurerade",
     "noChannelsHint": "Lägg till en kanal för att börja ta emot aviseringar",
     "notificationsSent": "{{count}} aviseringar skickade",
-    "sentCount_one": "{{count}} skickade",
+    "ntfy": {
+      "authToken": {
+        "description": "Bearer-token för skyddade ämnen (lämna tomt för offentliga ämnen)",
+        "label": "Autentiseringstoken (valfritt)",
+        "placeholder": "tk_..."
+      },
+      "priority": {
+        "description": "Meddelandeprioritet (1=min, 3=standard, 5=max)",
+        "label": "Prioritet",
+        "placeholder": "3"
+      },
+      "serverUrl": {
+        "description": "ntfy-server-URL (standard: https://ntfy.sh)",
+        "label": "Server-URL",
+        "placeholder": "https://ntfy.sh"
+      },
+      "topic": {
+        "description": "Unikt ämnesnamn. Prenumerera på samma ämne på ntfy.sh eller i din ntfy-app.",
+        "label": "Ämne",
+        "placeholder": "my-alerts"
+      }
+    },
+    "sentCount_one": "{{count}} skickad",
     "sentCount_other": "{{count}} skickade",
     "test": "Testa",
-    "testError": "Det gick inte att skicka testnotifiering",
-    "testFailed": "Testavisering misslyckades",
+    "testError": "Det gick inte att skicka testaviseringen",
+    "testFailed": "Testaviseringen misslyckades",
     "testing": "Testar...",
     "testSuccess": "Testavisering skickad!",
     "title": "Aviseringskanaler",
     "types": {
       "discord": "Discord",
       "gotify": "Gotify",
+      "ntfy": "ntfy",
       "webhook": "Webhook"
     },
     "updateError": "Det gick inte att uppdatera kanalen",
@@ -141,8 +167,8 @@
         "placeholder": "Bearer-token eller API-nyckel"
       },
       "headers": {
-        "description": "JSON-objekt med anpassade rubriker",
-        "label": "Anpassade rubriker (valfritt)",
+        "description": "JSON-objekt med anpassade huvuden",
+        "label": "Anpassade huvuden (valfritt)",
         "placeholder": "{\"Authorization\": \"Bearer token\"}"
       },
       "method": {
@@ -159,8 +185,12 @@
   "description": "Konfigurera hur du tar emot aviseringar för viktiga händelser",
   "error": "Kunde inte ladda aviseringsinställningar",
   "events": {
+    "backup_code_used": {
+      "description": "När en reservkod används för att logga in på ditt konto",
+      "name": "Reservkod använd"
+    },
     "backup_completed": {
-      "description": "När en säkerhetskopiering slutförs",
+      "description": "När en säkerhetskopiering slutförs utan fel",
       "name": "Säkerhetskopiering slutförd"
     },
     "backup_failed": {
@@ -195,9 +225,29 @@
       "description": "När ditt konto används från en ny enhet",
       "name": "Inloggning från ny enhet"
     },
+    "mcp_access_reset": {
+      "description": "När servern återkallar alla MCP-tokens: MCP stängdes av på servern eller en säkerhetskopia återställdes",
+      "name": "Alla MCP-tokens återkallade"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "När en administratör stänger av din MCP-åtkomst eller återkallar dina MCP-tokens",
+      "name": "AI-åtkomst återkallad (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "När en MCP-token skapas för ditt konto",
+      "name": "MCP-token skapad"
+    },
+    "medication_reminder_due": {
+      "description": "När det är dags att ta ett planerat läkemedel",
+      "name": "Läkemedelspåminnelse"
+    },
     "password_changed": {
       "description": "När ditt lösenord ändras",
       "name": "Lösenord ändrat"
+    },
+    "sessions_revoked": {
+      "description": "När dina andra enheter loggas ut",
+      "name": "Andra enheter utloggade"
     },
     "share_revoked": {
       "description": "När åtkomst till delade journaler återkallas",
@@ -206,6 +256,18 @@
     "test_notification": {
       "description": "Manuell testavisering",
       "name": "Testavisering"
+    },
+    "two_factor_disabled": {
+      "description": "När tvåstegsverifiering stängs av för ditt konto",
+      "name": "Tvåstegsverifiering avstängd"
+    },
+    "two_factor_failures": {
+      "description": "När ditt lösenord används men för många tvåstegskoder är fel",
+      "name": "Upprepade felaktiga koder"
+    },
+    "visit_reminder_due": {
+      "description": "Inför ett kommande besök",
+      "name": "Besökspåminnelse"
     }
   },
   "history": {
@@ -254,6 +316,7 @@
       "loginFailed": "Inloggning misslyckades",
       "loginRequired": "Vänligen logga in för att komma åt denna sida",
       "loginSuccess": "Inloggning lyckades!",
+      "logoutIncomplete": "Du har loggats ut på den här enheten, men servern bekräftade det inte. Stäng webbläsaren för säkerhets skull.",
       "logoutSuccess": "Utloggning lyckades",
       "sessionExpired": "Sessionen har löpt ut på grund av inaktivitet",
       "sessionExpiredLogin": "Sessionen har löpt ut. Vänligen logga in igen.",
@@ -348,10 +411,29 @@
       "templateSaveFailed": "Kunde inte spara mallen",
       "validationError": "Valideringsfel"
     },
+    "security": {
+      "backupCodesLow_one": "Du har {{count}} reservkod kvar. Skapa nya under Inställningar.",
+      "backupCodesLow_other": "Du har {{count}} reservkoder kvar. Skapa nya under Inställningar.",
+      "backupCodesRegenerated": "Nya reservkoder har skapats. De gamla fungerar inte längre.",
+      "lockoutCleared": "{{username}} kan försöka logga in igen.",
+      "lockoutClearFailed": "Det gick inte att häva inloggningsspärren. Försök igen.",
+      "otherSessionsFailed": "Det gick inte att logga ut dina andra enheter. Försök igen.",
+      "otherSessionsSignedOut": "Dina andra enheter har loggats ut.",
+      "printBlocked": "Utskriftsfönstret blockerades av webbläsaren. Tillåt popup-fönster för den här webbplatsen eller använd Ladda ner i stället.",
+      "trustedDeviceForgetFailed": "Det gick inte att glömma enheten. Försök igen.",
+      "trustedDeviceForgotten": "Den webbläsaren ber om en kod vid nästa inloggning.",
+      "trustedDevicesForgotten": "Alla webbläsare ber om en kod vid nästa inloggning.",
+      "twoFactorDisabled": "Tvåfaktorsautentisering avstängd.",
+      "twoFactorEnabled": "Tvåfaktorsautentisering aktiverad. Dina andra enheter har loggats ut.",
+      "twoFactorResetByAdmin": "Tvåstegsverifiering avstängd för {{username}}.",
+      "twoFactorResetFailed": "Det gick inte att återställa tvåstegsverifiering. Försök igen."
+    },
     "settings": {
       "cleanupComplete": "Rensning slutförd: {{cleaned}} filer rensade, {{deleted}} filer borttagna",
       "cleanupFailed": "Kunde inte rensa filer. Vänligen försök igen senare.",
       "noOutOfSync": "Inga osynkroniserade filer hittades att rensa",
+      "saved": "Inställningarna har sparats",
+      "saveFailed": "Det gick inte att spara inställningarna",
       "sessionTimeoutUpdated": "Sessionstimeout uppdaterad till {{minutes}} minuter. Din session har uppdaterats."
     },
     "sharing": {
@@ -387,13 +469,46 @@
       "formErrors": "Vänligen rätta till formulärfelen",
       "savedSuccess": "Vitalparametrar har {{action}}!",
       "saveFailed": "Kunde inte {{action}} vitalparametrar"
+    },
+    "mcp": {
+      "turnedOn": "Åtkomst för AI-agenter påslagen.",
+      "turnedOff": "Åtkomst för AI-agenter avstängd.",
+      "accessSaved": "Agentåtkomsten sparades.",
+      "tokenRevoked": "Token återkallad.",
+      "saveFailed": "Det gick inte att spara MCP-inställningarna. Försök igen.",
+      "revokeFailed": "Det gick inte att återkalla token. Försök igen."
+    },
+    "adminUsers": {
+      "loadFailed": "Det gick inte att läsa in användarna. Försök igen.",
+      "roleChanged": "Rollen för {{username}} har ändrats.",
+      "roleChangeFailed": "Det gick inte att ändra rollen. Försök igen.",
+      "passwordReset": "Lösenordet för {{username}} har återställts.",
+      "passwordResetFailed": "Det gick inte att återställa lösenordet. Försök igen.",
+      "forceChangeFailed": "Lösenordet återställdes, men det gick inte att kräva ett byte vid nästa inloggning.",
+      "activated": "{{username}} har aktiverats.",
+      "deactivated": "{{username}} har inaktiverats.",
+      "statusFailed": "Det gick inte att uppdatera kontots status. Försök igen.",
+      "deleted": "{{username}} har raderats.",
+      "deleteFailed": "Det gick inte att radera användaren. Försök igen."
+    },
+    "adminMcp": {
+      "failed": "Det gick inte. Försök igen.",
+      "userAllowed": "{{username}} kan nu slå på AI-åtkomst.",
+      "userDisallowed": "{{username}} kan inte längre använda AI-åtkomst.",
+      "tokenRevoked": "Token återkallad.",
+      "userTokensRevoked": "Alla tokens för {{username}} har återkallats.",
+      "bulk": {
+        "allow": "Tillåtet. Användare: {{users}}.",
+        "disallow": "Inte tillåtet. Användare: {{users}}. Återkallade tokens: {{tokens}}.",
+        "revoke": "Återkallade tokens: {{tokens}}."
+      }
     }
   },
   "validation": {
     "appTokenRequired": "Apptoken krävs",
     "fromEmailInvalid": "Ogiltigt e-postformat",
     "fromEmailRequired": "Avsändaradress krävs",
-    "headersInvalid": "Rubriker måste vara giltig JSON",
+    "headersInvalid": "Huvuden måste vara giltig JSON",
     "nameRequired": "Kanalnamn krävs",
     "nameTooLong": "Namnet får inte överstiga 100 tecken",
     "serverUrlInvalid": "Ogiltigt URL-format",

@@ -1,6 +1,14 @@
 import logger from '../../services/logger';
+import { getTodayString } from '../../utils/dateUtils';
+import { linkPendingVisitsOrWarn } from '../../utils/recordVisitLinks';
+import {
+  linkPendingRecordLinksOrWarn,
+  pendingByKind,
+} from '../../utils/pendingRecordLinks';
+import { OWNER_LINK_KINDS } from '../../constants/injurySymptomLinks';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useFormSubmissionWithUploads } from '../../hooks/useFormSubmissionWithUploads';
 import { useTranslation } from 'react-i18next';
 import {
@@ -19,13 +27,10 @@ import MedicalPageActions from '../../components/shared/MedicalPageActions';
 import {
   IconStethoscope,
   IconPlus,
-  IconTrash,
   IconTimeline,
   IconCalendar,
   IconList,
-  IconEye,
   IconNote,
-  IconEdit,
 } from '@tabler/icons-react';
 import { useViewModalNavigation } from '../../hooks/useViewModalNavigation';
 import { usePatientWithStaticData } from '../../hooks/useGlobalData';
@@ -41,11 +46,33 @@ import { SYMPTOM_STATUS_COLORS } from '../../constants/symptomEnums';
 import { useDateFormat } from '../../hooks/useDateFormat';
 import { usePagination } from '../../hooks/usePagination';
 import PaginationControls from '../../components/shared/PaginationControls';
+import { usePatientPermissions } from '../../hooks/usePatientPermissions';
+import { applyOccurrenceSeverityAutoFill } from '../../utils/anticipatoryAutoFill';
+import { notesToPlainText } from '../../utils/notesMarkdown';
+import { getUserFriendlyError } from '../../constants/errorMessages';
+import {
+  applySymptomInputChange,
+  buildSymptomPayload,
+  createInitialSymptomFormData,
+  validateSymptomForm,
+} from '../../utils/symptomFormUtils';
 
 const Symptoms = () => {
   const { t } = useTranslation(['common', 'shared']);
+  const { isViewOnly, viewOnlyTooltip } = usePatientPermissions();
   const { formatDate } = useDateFormat();
-  const { page, setPage, pageSize, handlePageSizeChange, paginateData, totalPages, clampPage, PAGE_SIZE_OPTIONS } = usePagination();
+  const {
+    page,
+    setPage,
+    pageSize,
+    handlePageSizeChange,
+    paginateData,
+    totalPages,
+    clampPage,
+    PAGE_SIZE_OPTIONS,
+  } = usePagination();
+
+  const navigate = useNavigate();
 
   // Get current patient from global hook (same as Medication.js)
   const { patient } = usePatientWithStaticData();
@@ -55,6 +82,8 @@ const Symptoms = () => {
   const [symptoms, setSymptoms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // Why the open symptom or episode form could not be saved, shown inside it
+  const [formError, setFormError] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
 
   // View state
@@ -64,40 +93,46 @@ const Symptoms = () => {
   const [showSymptomForm, setShowSymptomForm] = useState(false);
   const [editingSymptom, setEditingSymptom] = useState(null);
   const [symptomFormData, setSymptomFormData] = useState({
-    symptom_name: '',
-    category: '',
-    first_occurrence_date: '',
-    status: 'active',
-    is_chronic: false,
-    resolved_date: '',
-    typical_triggers: [],
-    general_notes: '',
-    tags: [],
+    ...createInitialSymptomFormData(),
+    pending_visit_links: [],
+    pending_condition_links: [],
+    pending_medication_links: [],
+    pending_treatment_links: [],
   });
 
   // Default occurrence form state - used for both initial state and reset
-  const getDefaultOccurrenceFormData = useCallback((withTodayDate = false) => ({
-    occurrence_date: withTodayDate ? new Date().toISOString().split('T')[0] : '',
-    occurrence_time: '',
-    severity: 'moderate',
-    pain_scale: '',
-    duration: '',
-    location: '',
-    impact_level: '',
-    triggers: '',
-    relief_methods: '',
-    associated_symptoms: '',
-    resolved_date: '',
-    resolved_time: '',
-    resolution_notes: '',
-    notes: '',
-  }), []);
+  const getDefaultOccurrenceFormData = useCallback(
+    (withTodayDate = false) => ({
+      occurrence_date: withTodayDate ? getTodayString() : '',
+      occurrence_time: '',
+      severity: 'moderate',
+      pain_scale: '',
+      duration: '',
+      location: '',
+      impact_level: '',
+      triggers: '',
+      relief_methods: '',
+      associated_symptoms: '',
+      resolved_date: '',
+      resolved_time: '',
+      resolution_notes: '',
+      notes: '',
+    }),
+    []
+  );
 
   // Occurrence Form state
   const [showOccurrenceForm, setShowOccurrenceForm] = useState(false);
-  const [selectedSymptomForOccurrence, setSelectedSymptomForOccurrence] = useState(null);
+  const [selectedSymptomForOccurrence, setSelectedSymptomForOccurrence] =
+    useState(null);
   const [editingOccurrence, setEditingOccurrence] = useState(null);
-  const [occurrenceFormData, setOccurrenceFormData] = useState(getDefaultOccurrenceFormData());
+  const [occurrenceFormData, setOccurrenceFormData] = useState(
+    getDefaultOccurrenceFormData()
+  );
+  // Tracks which occurrence fields currently hold a severity=none auto-fill
+  // value rather than one the user typed in, so they can be reverted if the
+  // user changes severity away from none without editing them directly.
+  const autoFilledOccurrenceFieldsRef = useRef(new Set());
 
   // Document manager methods ref for upload orchestration
   const [documentManagerMethods, setDocumentManagerMethods] = useState(null);
@@ -151,9 +186,14 @@ const Symptoms = () => {
 
     // Cleanup: invalidate any in-flight fetch when dependencies change or on unmount
     return () => {
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchIdRef is a fetch-id counter; we intentionally increment the live ref so any in-flight fetch sees the latest value
       fetchIdRef.current++;
     };
   }, [patientId, fetchSymptoms]);
+
+  // Set when a new symptom is saved. If its upload then fails, the form stays
+  // open and the list is refreshed when it closes.
+  const needsRefreshAfterSubmissionRef = useRef(false);
 
   const {
     startSubmission,
@@ -166,12 +206,14 @@ const Symptoms = () => {
     statusMessage,
   } = useFormSubmissionWithUploads({
     entityType: 'symptom',
+    onFormError: setFormError,
     onSuccess: () => {
       setShowSymptomForm(false);
       setEditingSymptom(null);
+      needsRefreshAfterSubmissionRef.current = false;
       fetchSymptoms();
     },
-    onError: (error) => {
+    onError: error => {
       logger.error('symptom_form_error', {
         message: 'Form submission error in symptoms',
         error,
@@ -195,17 +237,14 @@ const Symptoms = () => {
   // Symptom Definition Handlers
   const handleAddSymptom = () => {
     resetSubmission();
+    setFormError(null);
     setDocumentManagerMethods(null);
     setSymptomFormData({
-      symptom_name: '',
-      category: '',
-      first_occurrence_date: new Date().toISOString().split('T')[0],
-      status: 'active',
-      is_chronic: false,
-      resolved_date: '',
-      typical_triggers: [],
-      general_notes: '',
-      tags: [],
+      ...createInitialSymptomFormData(),
+      pending_visit_links: [],
+      pending_condition_links: [],
+      pending_medication_links: [],
+      pending_treatment_links: [],
     });
     setEditingSymptom(null);
     setShowSymptomForm(true);
@@ -213,6 +252,7 @@ const Symptoms = () => {
 
   const handleEditSymptom = symptom => {
     resetSubmission();
+    setFormError(null);
     setDocumentManagerMethods(null);
     setSymptomFormData({
       symptom_name: symptom.symptom_name || '',
@@ -230,41 +270,35 @@ const Symptoms = () => {
   };
 
   const handleSymptomInputChange = e => {
-    const { name, value, type, checked } = e.target;
-    setSymptomFormData(prev => {
-      const updated = { ...prev, [name]: type === 'checkbox' ? checked : value };
-      if (name === 'status') {
-        if (value === 'resolved' && !prev.resolved_date) {
-          // Auto-fill resolved_date with today when status changes to resolved
-          updated.resolved_date = new Date().toISOString().split('T')[0];
-        } else if (value !== 'resolved') {
-          // Clear resolved_date when status changes away from resolved
-          updated.resolved_date = '';
-        }
-      }
-      return updated;
-    });
+    setSymptomFormData(prev => applySymptomInputChange(prev, e.target));
   };
 
   const handleSymptomSubmit = async e => {
     e.preventDefault();
 
-    if (!currentPatient?.id) {
-      setError('Patient information not available');
+    const validationError = validateSymptomForm(
+      symptomFormData,
+      currentPatient?.id
+    );
+    if (validationError) {
+      setFormError(validationError);
       return;
     }
 
+    setFormError(null);
     startSubmission();
 
     try {
-      const submitData = {
-        ...symptomFormData,
-        patient_id: currentPatient.id,
-        resolved_date: symptomFormData.resolved_date || null,
-      };
+      // pending_*_links are form-only state and are saved separately below
+      const pendingVisitLinks = symptomFormData.pending_visit_links;
+      const submitData = buildSymptomPayload(
+        symptomFormData,
+        currentPatient.id
+      );
 
       let success;
       let resultId;
+      let createdSymptom = null;
 
       if (editingSymptom) {
         await symptomApi.update(editingSymptom.id, submitData);
@@ -274,6 +308,22 @@ const Symptoms = () => {
         const result = await symptomApi.create(submitData);
         success = !!result;
         resultId = result?.id;
+        if (success) {
+          createdSymptom = result;
+          needsRefreshAfterSubmissionRef.current = true;
+        }
+      }
+
+      // Link what was chosen in the Add form now that the record exists
+      if (success && resultId && !editingSymptom) {
+        await Promise.allSettled([
+          linkPendingVisitsOrWarn('symptoms', resultId, pendingVisitLinks),
+          linkPendingRecordLinksOrWarn(
+            'symptoms',
+            resultId,
+            pendingByKind(symptomFormData, OWNER_LINK_KINDS.symptoms)
+          ),
+        ]);
       }
 
       completeFormSubmission(success, resultId);
@@ -284,7 +334,11 @@ const Symptoms = () => {
           startFileUpload();
           try {
             await documentManagerMethods.uploadPendingFiles(resultId);
-            completeFileUpload(true, documentManagerMethods.getPendingFilesCount(), 0);
+            completeFileUpload(
+              true,
+              documentManagerMethods.getPendingFilesCount(),
+              0
+            );
           } catch (uploadError) {
             logger.error('symptom_file_upload_error', {
               message: 'File upload failed',
@@ -292,14 +346,24 @@ const Symptoms = () => {
               error: uploadError.message,
               component: 'Symptoms',
             });
-            completeFileUpload(false, 0, documentManagerMethods.getPendingFilesCount());
+            completeFileUpload(
+              false,
+              0,
+              documentManagerMethods.getPendingFilesCount()
+            );
+            // Saved now, so Save again updates it instead of adding a copy
+            if (createdSymptom) setEditingSymptom(createdSymptom);
           }
         } else {
           completeFileUpload(true, 0, 0);
         }
       }
 
-      setSuccessMessage(editingSymptom ? 'Symptom updated successfully' : 'Symptom created successfully');
+      setSuccessMessage(
+        editingSymptom
+          ? 'Symptom updated successfully'
+          : 'Symptom created successfully'
+      );
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
       handleSubmissionFailure(err, 'form');
@@ -308,12 +372,18 @@ const Symptoms = () => {
         editing: !!editingSymptom,
         component: 'Symptoms',
       });
-      setError(err.message || 'Failed to save symptom');
     }
   };
 
   const handleDeleteSymptom = async symptomId => {
-    if (!window.confirm(t('symptoms.confirmDeleteSymptom', 'Are you sure you want to delete this symptom and all its occurrences?'))) {
+    if (
+      !window.confirm(
+        t(
+          'symptoms.confirmDeleteSymptom',
+          'Are you sure you want to delete this symptom and all its occurrences?'
+        )
+      )
+    ) {
       return;
     }
 
@@ -341,21 +411,26 @@ const Symptoms = () => {
   const handleLogEpisode = symptom => {
     setSelectedSymptomForOccurrence(symptom);
     setEditingOccurrence(null);
+    autoFilledOccurrenceFieldsRef.current.clear();
     setOccurrenceFormData(getDefaultOccurrenceFormData(true));
+    setFormError(null);
     setShowOccurrenceForm(true);
   };
 
   const handleEditOccurrence = (symptom, occurrence) => {
     // Helper to convert array fields to comma-separated string for form display
-    const arrayToString = value => Array.isArray(value) ? value.join(', ') : (value || '');
+    const arrayToString = value =>
+      Array.isArray(value) ? value.join(', ') : value || '';
 
     setSelectedSymptomForOccurrence(symptom);
     setEditingOccurrence(occurrence);
+    autoFilledOccurrenceFieldsRef.current.clear();
     setOccurrenceFormData({
       occurrence_date: occurrence.occurrence_date || '',
       occurrence_time: occurrence.occurrence_time || '',
       severity: occurrence.severity || 'moderate',
-      pain_scale: occurrence.pain_scale !== null ? occurrence.pain_scale.toString() : '',
+      pain_scale:
+        occurrence.pain_scale !== null ? occurrence.pain_scale.toString() : '',
       duration: occurrence.duration || '',
       location: occurrence.location || '',
       impact_level: occurrence.impact_level || '',
@@ -367,22 +442,33 @@ const Symptoms = () => {
       resolution_notes: occurrence.resolution_notes || '',
       notes: occurrence.notes || '',
     });
+    setFormError(null);
     setShowOccurrenceForm(true);
   };
 
   const handleOccurrenceInputChange = e => {
     const { name, value } = e.target;
-    setOccurrenceFormData(prev => ({ ...prev, [name]: value }));
+    setOccurrenceFormData(prev =>
+      applyOccurrenceSeverityAutoFill(
+        prev,
+        name,
+        value,
+        autoFilledOccurrenceFieldsRef.current
+      )
+    );
   };
 
   const handleOccurrenceSubmit = async e => {
     e.preventDefault();
 
     if (!selectedSymptomForOccurrence?.id) {
-      setError('Symptom information not available');
+      setFormError(
+        t('errors:symptomNotAvailable', 'Symptom information not available')
+      );
       return;
     }
 
+    setFormError(null);
     try {
       const submitData = {
         ...occurrenceFormData,
@@ -395,13 +481,22 @@ const Symptoms = () => {
         resolved_time: occurrenceFormData.resolved_time || null,
         // Convert comma-separated text fields to arrays for backend
         triggers: occurrenceFormData.triggers
-          ? occurrenceFormData.triggers.split(',').map(s => s.trim()).filter(s => s.length > 0)
+          ? occurrenceFormData.triggers
+              .split(',')
+              .map(s => s.trim())
+              .filter(s => s.length > 0)
           : [],
         relief_methods: occurrenceFormData.relief_methods
-          ? occurrenceFormData.relief_methods.split(',').map(s => s.trim()).filter(s => s.length > 0)
+          ? occurrenceFormData.relief_methods
+              .split(',')
+              .map(s => s.trim())
+              .filter(s => s.length > 0)
           : [],
         associated_symptoms: occurrenceFormData.associated_symptoms
-          ? occurrenceFormData.associated_symptoms.split(',').map(s => s.trim()).filter(s => s.length > 0)
+          ? occurrenceFormData.associated_symptoms
+              .split(',')
+              .map(s => s.trim())
+              .filter(s => s.length > 0)
           : [],
       };
 
@@ -413,7 +508,10 @@ const Symptoms = () => {
         );
         setSuccessMessage('Episode updated successfully');
       } else {
-        await symptomApi.createOccurrence(selectedSymptomForOccurrence.id, submitData);
+        await symptomApi.createOccurrence(
+          selectedSymptomForOccurrence.id,
+          submitData
+        );
         setSuccessMessage('Episode logged successfully');
       }
 
@@ -430,7 +528,16 @@ const Symptoms = () => {
         error: err.message,
         component: 'Symptoms',
       });
-      setError(err.message || 'Failed to save episode');
+      setFormError(
+        getUserFriendlyError(
+          err.message ||
+            t(
+              'errors:form.submissionFailed',
+              'Failed to save form. Please check your input and try again.'
+            ),
+          'save'
+        )
+      );
     }
   };
 
@@ -444,11 +551,19 @@ const Symptoms = () => {
 
   const paginatedSymptoms = paginateData(symptoms);
 
-  useEffect(() => { clampPage(symptoms.length); }, [symptoms.length, clampPage]);
+  useEffect(() => {
+    clampPage(symptoms.length);
+  }, [symptoms.length, clampPage]);
 
-  // Loading state
-  if (loading && symptoms.length === 0) {
-    return <MedicalPageLoading message={t('symptoms.loading', 'Loading symptoms...')} />;
+  // Loading state. Never replace an open form: it holds the files queued for
+  // upload, and a new symptom whose upload failed can be open while the list
+  // is still empty.
+  if (loading && symptoms.length === 0 && !showSymptomForm) {
+    return (
+      <MedicalPageLoading
+        message={t('symptoms.loading', 'Loading symptoms...')}
+      />
+    );
   }
 
   // No patient selected
@@ -456,8 +571,14 @@ const Symptoms = () => {
     return (
       <Container size="xl" py="sm">
         <PageHeader title={t('symptoms.title', 'Symptoms')} icon="🩺" />
-        <Alert title={t('symptoms.noPatientSelected', 'No Patient Selected')} color="blue">
-          {t('symptoms.selectPatientPrompt', 'Please select or create a patient to track symptoms.')}
+        <Alert
+          title={t('symptoms.noPatientSelected', 'No Patient Selected')}
+          color="blue"
+        >
+          {t(
+            'symptoms.selectPatientPrompt',
+            'Please select or create a patient to track symptoms.'
+          )}
         </Alert>
       </Container>
     );
@@ -469,193 +590,237 @@ const Symptoms = () => {
 
       {/* Success/Error Messages */}
       <Stack gap="sm" mt="md">
-      <MedicalPageAlerts
-        error={error}
-        successMessage={successMessage}
-        onClearError={() => setError(null)}
-      />
+        <MedicalPageAlerts
+          error={error}
+          successMessage={successMessage}
+          onClearError={() => setError(null)}
+        />
 
-      {/* Add Symptom Button */}
-      <MedicalPageActions
-        primaryAction={{
-          label: t('symptoms.addSymptom', 'Add Symptom'),
-          onClick: handleAddSymptom,
-          leftSection: <IconPlus size={16} />,
-          size: 'sm',
-        }}
-        showViewToggle={false}
-        mb={0}
-      />
+        {/* Add Symptom Button */}
+        <MedicalPageActions
+          primaryAction={{
+            label: t('symptoms.addSymptom', 'Add Symptom'),
+            onClick: handleAddSymptom,
+            leftSection: <IconPlus size={16} />,
+            size: 'sm',
+            disabled: isViewOnly,
+            tooltip: viewOnlyTooltip,
+          }}
+          showViewToggle={false}
+          mb={0}
+        />
 
-      {/* Tabs for different views */}
-      <Tabs value={activeTab} onChange={setActiveTab}>
-        <Tabs.List mb="md">
-          <Tabs.Tab value="list" leftSection={<IconList size={16} />}>
-            {t('symptoms.tabs.list', 'List')}
-          </Tabs.Tab>
-          <Tabs.Tab value="timeline" leftSection={<IconTimeline size={16} />}>
-            {t('shared:labels.timeline', 'Timeline')}
-          </Tabs.Tab>
-          <Tabs.Tab value="calendar" leftSection={<IconCalendar size={16} />}>
-            {t('symptoms.tabs.calendar', 'Calendar')}
-          </Tabs.Tab>
-        </Tabs.List>
+        {/* Tabs for different views */}
+        <Tabs value={activeTab} onChange={setActiveTab}>
+          <Tabs.List mb="md">
+            <Tabs.Tab value="list" leftSection={<IconList size={16} />}>
+              {t('symptoms.tabs.list', 'List')}
+            </Tabs.Tab>
+            <Tabs.Tab value="timeline" leftSection={<IconTimeline size={16} />}>
+              {t('shared:labels.timeline', 'Timeline')}
+            </Tabs.Tab>
+            <Tabs.Tab value="calendar" leftSection={<IconCalendar size={16} />}>
+              {t('symptoms.tabs.calendar', 'Calendar')}
+            </Tabs.Tab>
+          </Tabs.List>
 
-        <Tabs.Panel value="list">
-          {/* Symptoms List */}
-          {symptoms.length === 0 ? (
-            <Paper p="xl" withBorder>
-              <Stack align="center" gap="md">
-                <IconStethoscope size={48} stroke={1.5} color="gray" />
-                <Text size="lg" c="dimmed">
-                  {t('symptoms.noRecords', 'No symptoms recorded yet')}
-                </Text>
-                <Text size="sm" c="dimmed">
-                  {t('symptoms.noRecordsPrompt', 'Click "Add Symptom" to start tracking a new symptom')}
-                </Text>
-              </Stack>
-            </Paper>
-          ) : (
-            <Stack gap="md">
-              {paginatedSymptoms.map(symptom => (
-                <Paper
-                  key={symptom.id}
-                  p="md"
-                  withBorder
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => handleViewSymptom(symptom)}
-                >
-                  <Group justify="space-between" align="flex-start">
-                    <Stack gap="xs" style={{ flex: 1 }}>
-                      <Group gap="sm">
-                        <Text fw={600} size="lg">
-                          {symptom.symptom_name}
-                        </Text>
-                        <Badge
-                          color={SYMPTOM_STATUS_COLORS[symptom.status]}
-                          variant="light"
-                        >
-                          {symptom.status}
-                        </Badge>
-                        {symptom.is_chronic && (
-                          <Badge color="violet" variant="light">
-                            {t('symptoms.chronic', 'Chronic')}
+          <Tabs.Panel value="list">
+            {/* Symptoms List */}
+            {symptoms.length === 0 ? (
+              <Paper p="xl" withBorder>
+                <Stack align="center" gap="md">
+                  <IconStethoscope size={48} stroke={1.5} color="gray" />
+                  <Text size="lg" c="dimmed">
+                    {t('symptoms.noRecords', 'No symptoms recorded yet')}
+                  </Text>
+                  <Text size="sm" c="dimmed">
+                    {t(
+                      'symptoms.noRecordsPrompt',
+                      'Click "Add Symptom" to start tracking a new symptom'
+                    )}
+                  </Text>
+                </Stack>
+              </Paper>
+            ) : (
+              <Stack gap="md">
+                {paginatedSymptoms.map(symptom => (
+                  <Paper
+                    key={symptom.id}
+                    p="md"
+                    withBorder
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => handleViewSymptom(symptom)}
+                  >
+                    <Group justify="space-between" align="flex-start">
+                      <Stack gap="xs" style={{ flex: 1 }}>
+                        <Group gap="sm">
+                          <Text fw={600} size="lg">
+                            {symptom.symptom_name}
+                          </Text>
+                          <Badge
+                            color={SYMPTOM_STATUS_COLORS[symptom.status]}
+                            variant="light"
+                          >
+                            {symptom.status}
                           </Badge>
-                        )}
-                      </Group>
-
-                      {symptom.category && (
-                        <Text size="sm" c="dimmed">
-                          {t('shared:labels.category', 'Category')}: {symptom.category}
-                        </Text>
-                      )}
-
-                      <Group gap="md">
-                        <Text size="sm" c="dimmed">
-                          {t('symptoms.first', 'First')}: {formatDate(symptom.first_occurrence_date)}
-                        </Text>
-                        {symptom.last_occurrence_date && (
-                          <Text size="sm" c="dimmed">
-                            {t('symptoms.last', 'Last')}: {formatDate(symptom.last_occurrence_date)}
-                          </Text>
-                        )}
-                        {symptom.resolved_date && (
-                          <Text size="sm" c="green">
-                            {t('shared:labels.resolved', 'Resolved')}: {formatDate(symptom.resolved_date)}
-                          </Text>
-                        )}
-                        <Text size="sm" fw={500} c="blue">
-                          {symptom.occurrence_count || 0} {symptom.occurrence_count === 1 ? t('symptoms.episode', 'episode') : t('symptoms.episodes', 'episodes')}
-                        </Text>
-                      </Group>
-
-                      {symptom.general_notes && (
-                        <Text size="sm" lineClamp={2}>
-                          {symptom.general_notes}
-                        </Text>
-                      )}
-
-                      {symptom.typical_triggers && symptom.typical_triggers.length > 0 && (
-                        <Group gap="xs">
-                          <Text size="xs" c="dimmed">
-                            {t('symptoms.commonTriggers', 'Common Triggers')}:
-                          </Text>
-                          {symptom.typical_triggers.slice(0, 3).map((trigger, index) => (
-                            <Badge key={index} size="sm" variant="outline">
-                              {trigger}
+                          {symptom.is_chronic && (
+                            <Badge color="violet" variant="light">
+                              {t('symptoms.chronic', 'Chronic')}
                             </Badge>
-                          ))}
-                          {symptom.typical_triggers.length > 3 && (
-                            <Text size="xs" c="dimmed">
-                              {t('shared:labels.countMore', '+{{count}} more', { count: symptom.typical_triggers.length - 3 })}
-                            </Text>
                           )}
                         </Group>
-                      )}
 
-                      {symptom.tags && symptom.tags.length > 0 && (
-                        <Group gap="xs">
-                          {symptom.tags.map((tag, index) => (
-                            <Badge key={index} size="sm" color="blue">
-                              {tag}
-                            </Badge>
-                          ))}
+                        {symptom.category && (
+                          <Text size="sm" c="dimmed">
+                            {t('shared:labels.category', 'Category')}:{' '}
+                            {symptom.category}
+                          </Text>
+                        )}
+
+                        <Group gap="md">
+                          <Text size="sm" c="dimmed">
+                            {t('symptoms.first', 'First')}:{' '}
+                            {formatDate(symptom.first_occurrence_date)}
+                          </Text>
+                          {symptom.last_occurrence_date && (
+                            <Text size="sm" c="dimmed">
+                              {t('symptoms.last', 'Last')}:{' '}
+                              {formatDate(symptom.last_occurrence_date)}
+                            </Text>
+                          )}
+                          {symptom.resolved_date && (
+                            <Text size="sm" c="green">
+                              {t('shared:labels.resolved', 'Resolved')}:{' '}
+                              {formatDate(symptom.resolved_date)}
+                            </Text>
+                          )}
+                          <Text size="sm" fw={500} c="blue">
+                            {symptom.occurrence_count || 0}{' '}
+                            {symptom.occurrence_count === 1
+                              ? t('symptoms.episode', 'episode')
+                              : t('symptoms.episodes', 'episodes')}
+                          </Text>
                         </Group>
-                      )}
-                    </Stack>
 
-                    <Group gap="xs" onClick={e => e.stopPropagation()}>
-                      <Button
-                        size="xs"
-                        variant="filled"
-                        color="green"
-                        leftSection={<IconNote size={14} />}
-                        onClick={() => handleLogEpisode(symptom)}
-                      >
-                        {t('symptoms.logEpisode', 'Log Episode')}
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="light"
-                        leftSection={<IconEye size={14} />}
-                        onClick={() => handleViewSymptom(symptom)}
-                      >
-                        {t('buttons.view', 'View')}
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="light"
-                        leftSection={<IconEdit size={14} />}
-                        onClick={() => handleEditSymptom(symptom)}
-                      >
-                        {t('shared:labels.edit', 'Edit')}
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="light"
-                        color="red"
-                        leftSection={<IconTrash size={14} />}
-                        onClick={() => handleDeleteSymptom(symptom.id)}
-                      >
-                        {t('buttons.delete', 'Delete')}
-                      </Button>
+                        {symptom.general_notes && (
+                          <Text size="sm" lineClamp={2}>
+                            {notesToPlainText(symptom.general_notes)}
+                          </Text>
+                        )}
+
+                        {symptom.typical_triggers &&
+                          symptom.typical_triggers.length > 0 && (
+                            <Group gap="xs">
+                              <Text size="xs" c="dimmed">
+                                {t(
+                                  'symptoms.commonTriggers',
+                                  'Common Triggers'
+                                )}
+                                :
+                              </Text>
+                              {symptom.typical_triggers
+                                .slice(0, 3)
+                                .map((trigger, index) => (
+                                  <Badge
+                                    key={index}
+                                    size="sm"
+                                    variant="outline"
+                                  >
+                                    {trigger}
+                                  </Badge>
+                                ))}
+                              {symptom.typical_triggers.length > 3 && (
+                                <Text size="xs" c="dimmed">
+                                  {t(
+                                    'shared:labels.countMore',
+                                    '+{{count}} more',
+                                    {
+                                      count:
+                                        symptom.typical_triggers.length - 3,
+                                    }
+                                  )}
+                                </Text>
+                              )}
+                            </Group>
+                          )}
+
+                        {symptom.tags && symptom.tags.length > 0 && (
+                          <Group gap="xs">
+                            {symptom.tags.map((tag, index) => (
+                              <Badge key={index} size="sm" color="blue">
+                                {tag}
+                              </Badge>
+                            ))}
+                          </Group>
+                        )}
+                      </Stack>
+
+                      <Group gap="xs" onClick={e => e.stopPropagation()}>
+                        <Button
+                          size="xs"
+                          variant="filled"
+                          color="green"
+                          leftSection={<IconNote size={14} />}
+                          disabled={isViewOnly}
+                          onClick={() => handleLogEpisode(symptom)}
+                        >
+                          {t('symptoms.logEpisode', 'Log Episode')}
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="filled"
+                          onClick={() => handleViewSymptom(symptom)}
+                        >
+                          {t('buttons.view', 'View')}
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="filled"
+                          disabled={isViewOnly}
+                          onClick={() => handleEditSymptom(symptom)}
+                        >
+                          {t('shared:labels.edit', 'Edit')}
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="filled"
+                          color="red"
+                          disabled={isViewOnly}
+                          onClick={() => handleDeleteSymptom(symptom.id)}
+                        >
+                          {t('buttons.delete', 'Delete')}
+                        </Button>
+                      </Group>
                     </Group>
-                  </Group>
-                </Paper>
-              ))}
-              <PaginationControls page={page} totalPages={totalPages(symptoms.length)} pageSize={pageSize} totalRecords={symptoms.length} onPageChange={setPage} onPageSizeChange={handlePageSizeChange} pageSizeOptions={PAGE_SIZE_OPTIONS} />
-            </Stack>
-          )}
-        </Tabs.Panel>
+                  </Paper>
+                ))}
+                <PaginationControls
+                  page={page}
+                  totalPages={totalPages(symptoms.length)}
+                  pageSize={pageSize}
+                  totalRecords={symptoms.length}
+                  onPageChange={setPage}
+                  onPageSizeChange={handlePageSizeChange}
+                  pageSizeOptions={PAGE_SIZE_OPTIONS}
+                />
+              </Stack>
+            )}
+          </Tabs.Panel>
 
-        <Tabs.Panel value="timeline">
-          <SymptomTimeline patientId={currentPatient?.id} hidden={activeTab !== 'timeline'} />
-        </Tabs.Panel>
+          <Tabs.Panel value="timeline">
+            <SymptomTimeline
+              patientId={currentPatient?.id}
+              hidden={activeTab !== 'timeline'}
+            />
+          </Tabs.Panel>
 
-        <Tabs.Panel value="calendar">
-          <SymptomCalendar patientId={currentPatient?.id} hidden={activeTab !== 'calendar'} />
-        </Tabs.Panel>
-      </Tabs>
+          <Tabs.Panel value="calendar">
+            <SymptomCalendar
+              patientId={currentPatient?.id}
+              hidden={activeTab !== 'calendar'}
+            />
+          </Tabs.Panel>
+        </Tabs>
       </Stack>
 
       {/* View Symptom Details Modal */}
@@ -664,36 +829,47 @@ const Symptoms = () => {
         onClose={handleCloseViewModal}
         symptom={viewingSymptom}
         onEdit={handleEditSymptom}
-        onDelete={handleDeleteSymptom}
         onLogEpisode={handleLogEpisode}
         onEditOccurrence={handleEditOccurrence}
         onRefresh={fetchSymptoms}
+        navigate={navigate}
+        disableEdit={isViewOnly}
+        disableEditTooltip={viewOnlyTooltip}
       />
 
       {/* Symptom Definition Form Modal */}
       <MantineSymptomForm
+        formError={formError}
         isOpen={showSymptomForm}
         onClose={() => {
           if (!isBlocking) {
             setShowSymptomForm(false);
             setEditingSymptom(null);
+            // A new record whose upload failed is saved but not listed yet
+            if (needsRefreshAfterSubmissionRef.current) {
+              needsRefreshAfterSubmissionRef.current = false;
+              fetchSymptoms();
+            }
           }
         }}
-        title={editingSymptom ? t('symptoms.editSymptomTitle', 'Edit Symptom') : t('symptoms.addSymptomTitle', 'Add New Symptom')}
+        title={
+          editingSymptom
+            ? t('symptoms.editSymptomTitle', 'Edit Symptom')
+            : t('symptoms.addSymptomTitle', 'Add New Symptom')
+        }
         formData={symptomFormData}
         onInputChange={handleSymptomInputChange}
         onSubmit={handleSymptomSubmit}
         editingSymptom={editingSymptom}
+        patientId={currentPatient?.id}
+        navigate={navigate}
         isLoading={isBlocking}
         statusMessage={statusMessage}
         onDocumentManagerRef={setDocumentManagerMethods}
-        onFileUploadComplete={(success) => {
+        onFileUploadComplete={success => {
           if (success) {
             fetchSymptoms();
           }
-        }}
-        onError={(error) => {
-          logger.error('symptom_document_error', { error, component: 'Symptoms' });
         }}
       />
 
@@ -714,7 +890,12 @@ const Symptoms = () => {
         onInputChange={handleOccurrenceInputChange}
         onSubmit={handleOccurrenceSubmit}
         editingOccurrence={editingOccurrence}
-        submitButtonText={editingOccurrence ? t('buttons.update', 'Update') : t('symptoms.logEpisode', 'Log Episode')}
+        formError={formError}
+        submitButtonText={
+          editingOccurrence
+            ? t('buttons.update', 'Update')
+            : t('symptoms.logEpisode', 'Log Episode')
+        }
       />
     </Container>
   );

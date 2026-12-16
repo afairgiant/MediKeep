@@ -6,31 +6,35 @@ from sqlalchemy.orm import Session, joinedload
 from app.crud.base import CRUDBase
 from app.crud.base_tags import TagFilterMixin
 from app.models.models import (
+    Medication,
+    Practitioner,
     Treatment,
-    TreatmentMedication,
     TreatmentEncounter,
-    TreatmentLabResult,
     TreatmentEquipment,
+    TreatmentLabResult,
+    TreatmentMedication,
 )
 from app.schemas.treatment import (
     TreatmentCreate,
-    TreatmentUpdate,
-    TreatmentMedicationCreate,
-    TreatmentMedicationUpdate,
-    TreatmentMedicationBulkCreate,
+    TreatmentEncounterBulkCreate,
     TreatmentEncounterCreate,
     TreatmentEncounterUpdate,
-    TreatmentEncounterBulkCreate,
-    TreatmentLabResultCreate,
-    TreatmentLabResultUpdate,
-    TreatmentLabResultBulkCreate,
+    TreatmentEquipmentBulkCreate,
     TreatmentEquipmentCreate,
     TreatmentEquipmentUpdate,
-    TreatmentEquipmentBulkCreate,
+    TreatmentLabResultBulkCreate,
+    TreatmentLabResultCreate,
+    TreatmentLabResultUpdate,
+    TreatmentMedicationBulkCreate,
+    TreatmentMedicationCreate,
+    TreatmentMedicationUpdate,
+    TreatmentUpdate,
 )
 
 
-class CRUDTreatment(CRUDBase[Treatment, TreatmentCreate, TreatmentUpdate], TagFilterMixin):
+class CRUDTreatment(
+    CRUDBase[Treatment, TreatmentCreate, TreatmentUpdate], TagFilterMixin
+):
     """
     Treatment-specific CRUD operations for medical treatments.
 
@@ -45,7 +49,7 @@ class CRUDTreatment(CRUDBase[Treatment, TreatmentCreate, TreatmentUpdate], TagFi
         patient_id: Optional[int] = None,
         skip: int = 0,
         limit: int = 100,
-        load_relations: Optional[List[str]] = None
+        load_relations: Optional[List[str]] = None,
     ) -> List[Treatment]:
         """
         Retrieve all treatments for a specific condition.
@@ -92,43 +96,26 @@ class CRUDTreatment(CRUDBase[Treatment, TreatmentCreate, TreatmentUpdate], TagFi
             order_desc=True,
         )
 
-    def get_ongoing(
-        self, db: Session, *, patient_id: Optional[int] = None
-    ) -> List[Treatment]:
-        """
-        Get treatments that are currently ongoing (active and no end date or future end date).
-
-        Args:
-            db: SQLAlchemy database session
-            patient_id: Optional patient ID to filter by
-
-        Returns:
-            List of ongoing treatments
-        """
-        from datetime import date
-
-        from sqlalchemy import or_
-
-        query = (
-            db.query(self.model)
-            .filter(self.model.status == "active")
-            .filter(
-                or_(self.model.end_date.is_(None), self.model.end_date >= date.today())
-            )
-        )
-
-        if patient_id:
-            query = query.filter(self.model.patient_id == patient_id)
-
-        return query.order_by(self.model.start_date.desc()).all()
-
 
 # =============================================================================
 # Treatment-Medication Relationship CRUD
 # =============================================================================
 
 
-class CRUDTreatmentMedication(CRUDBase[TreatmentMedication, TreatmentMedicationCreate, TreatmentMedicationUpdate]):
+_TREATMENT_MEDICATION_EAGER_OPTIONS = (
+    joinedload(TreatmentMedication.medication)
+    .joinedload(Medication.practitioner)
+    .joinedload(Practitioner.specialty_rel),
+    joinedload(TreatmentMedication.specific_prescriber).joinedload(
+        Practitioner.specialty_rel
+    ),
+    joinedload(TreatmentMedication.specific_pharmacy),
+)
+
+
+class CRUDTreatmentMedication(
+    CRUDBase[TreatmentMedication, TreatmentMedicationCreate, TreatmentMedicationUpdate]
+):
     """CRUD operations for TreatmentMedication junction table."""
 
     def __init__(self):
@@ -140,11 +127,7 @@ class CRUDTreatmentMedication(CRUDBase[TreatmentMedication, TreatmentMedicationC
         """Get all medication relationships for a specific treatment."""
         return (
             db.query(self.model)
-            .options(
-                joinedload(TreatmentMedication.medication),
-                joinedload(TreatmentMedication.specific_prescriber),
-                joinedload(TreatmentMedication.specific_pharmacy),
-            )
+            .options(*_TREATMENT_MEDICATION_EAGER_OPTIONS)
             .filter(self.model.treatment_id == treatment_id)
             .all()
         )
@@ -155,11 +138,7 @@ class CRUDTreatmentMedication(CRUDBase[TreatmentMedication, TreatmentMedicationC
         """Get all treatment relationships for a specific medication."""
         return (
             db.query(self.model)
-            .options(
-                joinedload(TreatmentMedication.medication),
-                joinedload(TreatmentMedication.specific_prescriber),
-                joinedload(TreatmentMedication.specific_pharmacy),
-            )
+            .options(*_TREATMENT_MEDICATION_EAGER_OPTIONS)
             .filter(self.model.medication_id == medication_id)
             .all()
         )
@@ -173,7 +152,7 @@ class CRUDTreatmentMedication(CRUDBase[TreatmentMedication, TreatmentMedicationC
             .filter(
                 and_(
                     self.model.treatment_id == treatment_id,
-                    self.model.medication_id == medication_id
+                    self.model.medication_id == medication_id,
                 )
             )
             .first()
@@ -232,7 +211,9 @@ class CRUDTreatmentMedication(CRUDBase[TreatmentMedication, TreatmentMedicationC
 # =============================================================================
 
 
-class CRUDTreatmentEncounter(CRUDBase[TreatmentEncounter, TreatmentEncounterCreate, TreatmentEncounterUpdate]):
+class CRUDTreatmentEncounter(
+    CRUDBase[TreatmentEncounter, TreatmentEncounterCreate, TreatmentEncounterUpdate]
+):
     """CRUD operations for TreatmentEncounter junction table."""
 
     def __init__(self):
@@ -254,9 +235,7 @@ class CRUDTreatmentEncounter(CRUDBase[TreatmentEncounter, TreatmentEncounterCrea
     ) -> List[TreatmentEncounter]:
         """Get all treatment relationships for a specific encounter."""
         return (
-            db.query(self.model)
-            .filter(self.model.encounter_id == encounter_id)
-            .all()
+            db.query(self.model).filter(self.model.encounter_id == encounter_id).all()
         )
 
     def get_by_treatment_and_encounter(
@@ -268,7 +247,7 @@ class CRUDTreatmentEncounter(CRUDBase[TreatmentEncounter, TreatmentEncounterCrea
             .filter(
                 and_(
                     self.model.treatment_id == treatment_id,
-                    self.model.encounter_id == encounter_id
+                    self.model.encounter_id == encounter_id,
                 )
             )
             .first()
@@ -327,7 +306,9 @@ class CRUDTreatmentEncounter(CRUDBase[TreatmentEncounter, TreatmentEncounterCrea
 # =============================================================================
 
 
-class CRUDTreatmentLabResult(CRUDBase[TreatmentLabResult, TreatmentLabResultCreate, TreatmentLabResultUpdate]):
+class CRUDTreatmentLabResult(
+    CRUDBase[TreatmentLabResult, TreatmentLabResultCreate, TreatmentLabResultUpdate]
+):
     """CRUD operations for TreatmentLabResult junction table."""
 
     def __init__(self):
@@ -338,9 +319,7 @@ class CRUDTreatmentLabResult(CRUDBase[TreatmentLabResult, TreatmentLabResultCrea
     ) -> List[TreatmentLabResult]:
         """Get all lab result relationships for a specific treatment."""
         return (
-            db.query(self.model)
-            .filter(self.model.treatment_id == treatment_id)
-            .all()
+            db.query(self.model).filter(self.model.treatment_id == treatment_id).all()
         )
 
     def get_by_lab_result(
@@ -348,7 +327,18 @@ class CRUDTreatmentLabResult(CRUDBase[TreatmentLabResult, TreatmentLabResultCrea
     ) -> List[TreatmentLabResult]:
         """Get all treatment relationships for a specific lab result."""
         return (
-            db.query(self.model)
+            db.query(self.model).filter(self.model.lab_result_id == lab_result_id).all()
+        )
+
+    def get_by_lab_result_with_details(self, db: Session, *, lab_result_id: int) -> List:
+        """Get all treatment relationships for a lab result with joined treatment data.
+
+        Returns a list of (TreatmentLabResult, Treatment) tuples, eliminating
+        the N+1 query pattern of fetching each treatment individually.
+        """
+        return (
+            db.query(self.model, Treatment)
+            .join(Treatment, self.model.treatment_id == Treatment.id)
             .filter(self.model.lab_result_id == lab_result_id)
             .all()
         )
@@ -362,7 +352,7 @@ class CRUDTreatmentLabResult(CRUDBase[TreatmentLabResult, TreatmentLabResultCrea
             .filter(
                 and_(
                     self.model.treatment_id == treatment_id,
-                    self.model.lab_result_id == lab_result_id
+                    self.model.lab_result_id == lab_result_id,
                 )
             )
             .first()
@@ -422,7 +412,9 @@ class CRUDTreatmentLabResult(CRUDBase[TreatmentLabResult, TreatmentLabResultCrea
 # =============================================================================
 
 
-class CRUDTreatmentEquipment(CRUDBase[TreatmentEquipment, TreatmentEquipmentCreate, TreatmentEquipmentUpdate]):
+class CRUDTreatmentEquipment(
+    CRUDBase[TreatmentEquipment, TreatmentEquipmentCreate, TreatmentEquipmentUpdate]
+):
     """CRUD operations for TreatmentEquipment junction table."""
 
     def __init__(self):
@@ -433,9 +425,7 @@ class CRUDTreatmentEquipment(CRUDBase[TreatmentEquipment, TreatmentEquipmentCrea
     ) -> List[TreatmentEquipment]:
         """Get all equipment relationships for a specific treatment."""
         return (
-            db.query(self.model)
-            .filter(self.model.treatment_id == treatment_id)
-            .all()
+            db.query(self.model).filter(self.model.treatment_id == treatment_id).all()
         )
 
     def get_by_equipment(
@@ -443,9 +433,7 @@ class CRUDTreatmentEquipment(CRUDBase[TreatmentEquipment, TreatmentEquipmentCrea
     ) -> List[TreatmentEquipment]:
         """Get all treatment relationships for a specific equipment."""
         return (
-            db.query(self.model)
-            .filter(self.model.equipment_id == equipment_id)
-            .all()
+            db.query(self.model).filter(self.model.equipment_id == equipment_id).all()
         )
 
     def get_by_treatment_and_equipment(
@@ -457,7 +445,7 @@ class CRUDTreatmentEquipment(CRUDBase[TreatmentEquipment, TreatmentEquipmentCrea
             .filter(
                 and_(
                     self.model.treatment_id == treatment_id,
-                    self.model.equipment_id == equipment_id
+                    self.model.equipment_id == equipment_id,
                 )
             )
             .first()

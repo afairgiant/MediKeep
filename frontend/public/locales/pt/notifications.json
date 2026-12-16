@@ -1,4 +1,7 @@
 {
+  "categories": {
+    "medical": "Médico"
+  },
   "channels": {
     "add": "Adicionar Canal",
     "configTitle": "Configuração de {{type}}",
@@ -67,7 +70,7 @@
       }
     },
     "empty": "Nenhum canal de notificação configurado.",
-    "emptyHint": "Adicione um canal para começar a receber notificações via Discord, E-mail, Gotify ou Webhook.",
+    "emptyHint": "Adicione um canal para começar a receber notificações via Discord, E-mail, Gotify, ntfy ou Webhook.",
     "errors": {
       "fieldRequired": "{{field}} é obrigatório",
       "nameRequired": "O nome do canal é obrigatório"
@@ -87,7 +90,7 @@
       "name": {
         "description": "Um nome amigável para identificar este canal",
         "label": "Nome do Canal",
-        "placeholder": "ex.: Meu Servidor Discord"
+        "placeholder": "p. ex., Meu Servidor Discord"
       },
       "title": "Detalhes do Canal",
       "type": {
@@ -117,9 +120,30 @@
     "noChannels": "Nenhum canal de notificação configurado",
     "noChannelsHint": "Adicione um canal para começar a receber notificações",
     "notificationsSent": "{{count}} notificações enviadas",
-    "sentCount_one": "{{count}} enviados",
-    "sentCount_many": "{{count}} sent",
-    "sentCount_other": "{{count}} enviados",
+    "ntfy": {
+      "authToken": {
+        "description": "Token Bearer para tópicos protegidos (deixe em branco para tópicos públicos)",
+        "label": "Token de Autenticação (Opcional)",
+        "placeholder": "tk_..."
+      },
+      "priority": {
+        "description": "Prioridade da mensagem (1=mín, 3=padrão, 5=máx)",
+        "label": "Prioridade",
+        "placeholder": "3"
+      },
+      "serverUrl": {
+        "description": "URL do servidor ntfy (padrão: https://ntfy.sh)",
+        "label": "URL do Servidor",
+        "placeholder": "https://ntfy.sh"
+      },
+      "topic": {
+        "description": "Nome único do tópico. Inscreva-se no mesmo tópico em ntfy.sh ou no seu aplicativo ntfy.",
+        "label": "Tópico",
+        "placeholder": "my-alerts"
+      }
+    },
+    "sentCount_one": "{{count}} enviada",
+    "sentCount_other": "{{count}} enviadas",
     "test": "Testar",
     "testError": "Falha ao enviar notificação de teste",
     "testFailed": "Falha na notificação de teste",
@@ -129,6 +153,7 @@
     "types": {
       "discord": "Discord",
       "gotify": "Gotify",
+      "ntfy": "ntfy",
       "webhook": "Webhook"
     },
     "updateError": "Falha ao atualizar canal",
@@ -160,6 +185,10 @@
   "description": "Configure como você recebe notificações para eventos importantes",
   "error": "Falha ao carregar configurações de notificação",
   "events": {
+    "backup_code_used": {
+      "description": "Quando um código de recuperação é utilizado para iniciar sessão na sua conta",
+      "name": "Código de recuperação utilizado"
+    },
     "backup_completed": {
       "description": "Quando um backup é concluído com sucesso",
       "name": "Backup Concluído"
@@ -196,9 +225,29 @@
       "description": "Quando sua conta é acessada de um novo dispositivo",
       "name": "Login de Novo Dispositivo"
     },
+    "mcp_access_reset": {
+      "description": "Quando o servidor revoga todos os tokens MCP: o MCP foi desligado no servidor ou foi restaurada uma cópia de segurança",
+      "name": "Todos os tokens MCP revogados"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Quando um administrador desativa o seu acesso MCP ou revoga os seus tokens MCP",
+      "name": "Acesso de IA revogado (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "Quando um token MCP é criado para a sua conta",
+      "name": "Token MCP criado"
+    },
+    "medication_reminder_due": {
+      "description": "Quando é hora de tomar um medicamento agendado",
+      "name": "Lembrete de Medicamento"
+    },
     "password_changed": {
       "description": "Quando sua senha é alterada",
       "name": "Senha Alterada"
+    },
+    "sessions_revoked": {
+      "description": "Quando os seus outros dispositivos são desligados",
+      "name": "Outros dispositivos desligados"
     },
     "share_revoked": {
       "description": "Quando o acesso a registros compartilhados é revogado",
@@ -207,6 +256,18 @@
     "test_notification": {
       "description": "Notificação de teste manual",
       "name": "Notificação de Teste"
+    },
+    "two_factor_disabled": {
+      "description": "Quando a autenticação de dois fatores é desativada na sua conta",
+      "name": "Dois fatores desativado"
+    },
+    "two_factor_failures": {
+      "description": "Quando a sua palavra-passe é utilizada mas demasiados códigos de dois fatores estão errados",
+      "name": "Códigos errados repetidos"
+    },
+    "visit_reminder_due": {
+      "description": "Antes de uma próxima consulta",
+      "name": "Lembrete de consulta"
     }
   },
   "history": {
@@ -255,6 +316,7 @@
       "loginFailed": "Falha no login",
       "loginRequired": "Por favor, faça login para acessar esta página",
       "loginSuccess": "Login realizado com sucesso!",
+      "logoutIncomplete": "Você foi desconectado neste dispositivo, mas o servidor não confirmou. Feche o navegador para ter certeza.",
       "logoutSuccess": "Desconectado com sucesso",
       "sessionExpired": "Sessão expirada por inatividade",
       "sessionExpiredLogin": "Sessão expirada. Por favor, faça login novamente.",
@@ -312,8 +374,8 @@
       "noTextToParse": "Nenhum Texto para Analisar",
       "parsedCount": "Encontrados {{count}} componentes de teste. Revise-os na aba de Visualização.",
       "parseWarning": "Algumas Linhas Não Puderam Ser Analisadas",
-      "templateApplied": "Template Aplicado",
-      "templateAppliedMessage": "{{count}} componentes adicionados do template \"{{name}}\".",
+      "templateApplied": "Modelo Aplicado",
+      "templateAppliedMessage": "{{count}} componentes adicionados do modelo \"{{name}}\".",
       "textParsed": "Texto Analisado",
       "trendExportFailed": "Falha ao exportar gráfico",
       "trendExportSuccess": "Gráfico exportado com sucesso",
@@ -341,18 +403,37 @@
     "reports": {
       "noRecordsMessage": "Por favor, selecione pelo menos um registro das categorias abaixo para gerar um relatório.",
       "noRecordsSelected": "Nenhum Registro Selecionado",
-      "templateDeleted": "Template excluído com sucesso",
-      "templateDeleteFailed": "Falha ao excluir template",
-      "templateLoaded": "Template \"{{name}}\" carregado",
-      "templateNameRequired": "O nome do template é obrigatório",
-      "templateSaved": "Template salvo com sucesso",
-      "templateSaveFailed": "Falha ao salvar template",
+      "templateDeleted": "Modelo excluído com sucesso",
+      "templateDeleteFailed": "Falha ao excluir modelo",
+      "templateLoaded": "Modelo \"{{name}}\" carregado",
+      "templateNameRequired": "O nome do modelo é obrigatório",
+      "templateSaved": "Modelo salvo com sucesso",
+      "templateSaveFailed": "Falha ao salvar modelo",
       "validationError": "Erro de Validação"
+    },
+    "security": {
+      "backupCodesLow_one": "Resta-lhe {{count}} código de backup. Gere novos nas Definições.",
+      "backupCodesLow_other": "Restam-lhe {{count}} códigos de backup. Gere novos nas Definições.",
+      "backupCodesRegenerated": "Novos códigos de backup gerados. Os antigos já não funcionam.",
+      "lockoutCleared": "{{username}} pode tentar iniciar sessão novamente.",
+      "lockoutClearFailed": "Não foi possível remover o bloqueio de início de sessão. Tente novamente.",
+      "otherSessionsFailed": "Não foi possível terminar a sessão nos outros dispositivos. Tente novamente.",
+      "otherSessionsSignedOut": "A sessão foi terminada nos seus outros dispositivos.",
+      "printBlocked": "O navegador bloqueou a janela de impressão. Permita janelas pop-up para este site ou use Transferir.",
+      "trustedDeviceForgetFailed": "Não foi possível esquecer o dispositivo. Tente novamente.",
+      "trustedDeviceForgotten": "Esse navegador pedirá um código no próximo início de sessão.",
+      "trustedDevicesForgotten": "Todos os navegadores pedirão um código no próximo início de sessão.",
+      "twoFactorDisabled": "Autenticação de dois fatores desativada.",
+      "twoFactorEnabled": "Autenticação de dois fatores ativada. A sessão foi terminada nos seus outros dispositivos.",
+      "twoFactorResetByAdmin": "Autenticação de dois fatores desativada para {{username}}.",
+      "twoFactorResetFailed": "Não foi possível repor a autenticação de dois fatores. Tente novamente."
     },
     "settings": {
       "cleanupComplete": "Limpeza concluída: {{cleaned}} arquivos limpos, {{deleted}} arquivos excluídos",
       "cleanupFailed": "Falha ao limpar arquivos. Por favor, tente novamente mais tarde.",
       "noOutOfSync": "Nenhum arquivo dessincronizado encontrado para limpar",
+      "saved": "Configurações salvas com sucesso",
+      "saveFailed": "Falha ao salvar as configurações",
       "sessionTimeoutUpdated": "Tempo limite da sessão atualizado para {{minutes}} minutos. Sua sessão foi renovada."
     },
     "sharing": {
@@ -388,6 +469,39 @@
       "formErrors": "Por favor, corrija os erros do formulário",
       "savedSuccess": "Sinais vitais {{action}} com sucesso!",
       "saveFailed": "Falha ao {{action}} sinais vitais"
+    },
+    "mcp": {
+      "turnedOn": "Acesso de agentes de IA ligado.",
+      "turnedOff": "Acesso de agentes de IA desligado.",
+      "accessSaved": "Acesso dos agentes guardado.",
+      "tokenRevoked": "Token revogado.",
+      "saveFailed": "Não foi possível guardar as definições MCP. Tente novamente.",
+      "revokeFailed": "Não foi possível revogar o token. Tente novamente."
+    },
+    "adminUsers": {
+      "loadFailed": "Não foi possível carregar os usuários. Tente novamente.",
+      "roleChanged": "Função de {{username}} alterada.",
+      "roleChangeFailed": "Não foi possível alterar a função. Tente novamente.",
+      "passwordReset": "Senha de {{username}} redefinida.",
+      "passwordResetFailed": "Não foi possível redefinir a senha. Tente novamente.",
+      "forceChangeFailed": "A senha foi redefinida, mas não foi possível exigir a troca no próximo login.",
+      "activated": "{{username}} foi ativado.",
+      "deactivated": "{{username}} foi desativado.",
+      "statusFailed": "Não foi possível atualizar o estado da conta. Tente novamente.",
+      "deleted": "{{username}} foi excluído.",
+      "deleteFailed": "Não foi possível excluir o usuário. Tente novamente."
+    },
+    "adminMcp": {
+      "failed": "Não foi possível concluir. Tente novamente.",
+      "userAllowed": "{{username}} agora pode ativar o acesso de IA.",
+      "userDisallowed": "{{username}} não pode mais usar o acesso de IA.",
+      "tokenRevoked": "Token revogado.",
+      "userTokensRevoked": "Todos os tokens de {{username}} foram revogados.",
+      "bulk": {
+        "allow": "Permitido. Usuários: {{users}}.",
+        "disallow": "Não permitido. Usuários: {{users}}. Tokens revogados: {{tokens}}.",
+        "revoke": "Tokens revogados: {{tokens}}."
+      }
     }
   },
   "validation": {

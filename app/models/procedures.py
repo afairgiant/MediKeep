@@ -1,20 +1,21 @@
 from sqlalchemy import (
+    JSON,
     Column,
     Date,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
-    JSON,
     String,
 )
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class Procedure(Base):
     """Represents a medical procedure performed on a patient."""
+
     __tablename__ = "procedures"
     id = Column(Integer, primary_key=True)
     patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False)
@@ -58,15 +59,20 @@ class Procedure(Base):
     )  # Additional notes about the anesthesia
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Tagging system
     tags = Column(JSON, nullable=True, default=list)
 
     # Table Relationships
+    # Many-to-Many relationship with encounters (visits) through junction table
+    encounter_relationships = orm_relationship(
+        "EncounterProcedure", back_populates="procedure", cascade="all, delete-orphan"
+    )
+
     patient = orm_relationship("Patient", back_populates="procedures")
     practitioner = orm_relationship("Practitioner", back_populates="procedures")
     condition = orm_relationship("Condition", back_populates="procedures")
@@ -76,12 +82,23 @@ class Procedure(Base):
         "InjuryProcedure", back_populates="procedure", cascade="all, delete-orphan"
     )
 
+    # Many-to-Many relationship with lab results through junction table
+    lab_result_relationships = orm_relationship(
+        "LabResultProcedure", back_populates="procedure", cascade="all, delete-orphan"
+    )
+    imaging_study_relationships = orm_relationship(
+        "ImagingStudyProcedure",
+        back_populates="procedure",
+        cascade="all, delete-orphan",
+    )
+
     # Indexes for performance
     __table_args__ = (Index("idx_procedures_patient_id", "patient_id"),)
 
 
 class Treatment(Base):
     """Represents a treatment plan for a patient, linked to conditions and medications."""
+
     __tablename__ = "treatments"
     id = Column(Integer, primary_key=True)
     patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False)
@@ -113,9 +130,9 @@ class Treatment(Base):
     mode = Column(String, nullable=False, default="simple")  # "simple" or "advanced"
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Tagging system
@@ -156,15 +173,22 @@ class MedicalEquipment(Base):
     Represents medical equipment prescribed to or used by a patient.
     Examples: CPAP machines, nebulizers, inhalers, blood pressure monitors, etc.
     """
+
     __tablename__ = "medical_equipment"
 
     id = Column(Integer, primary_key=True)
-    patient_id = Column(Integer, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False)
-    practitioner_id = Column(Integer, ForeignKey("practitioners.id", ondelete="SET NULL"), nullable=True)
+    patient_id = Column(
+        Integer, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False
+    )
+    practitioner_id = Column(
+        Integer, ForeignKey("practitioners.id", ondelete="SET NULL"), nullable=True
+    )
 
     # Equipment identification
     equipment_name = Column(String, nullable=False)
-    equipment_type = Column(String, nullable=False)  # CPAP, Nebulizer, Inhaler, Monitor, etc.
+    equipment_type = Column(
+        String, nullable=False
+    )  # CPAP, Nebulizer, Inhaler, Monitor, etc.
     manufacturer = Column(String, nullable=True)
     model_number = Column(String, nullable=True)
     serial_number = Column(String, nullable=True)
@@ -176,7 +200,9 @@ class MedicalEquipment(Base):
 
     # Usage information
     usage_instructions = Column(String, nullable=True)
-    status = Column(String, nullable=False, default="active")  # active, inactive, replaced
+    status = Column(
+        String, nullable=False, default="active"
+    )  # active, inactive, replaced
 
     # Additional info
     supplier = Column(String, nullable=True)
@@ -184,8 +210,10 @@ class MedicalEquipment(Base):
     tags = Column(JSON, nullable=True, default=list)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
-    updated_at = Column(DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
+    updated_at = Column(
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+    )
 
     # Table Relationships
     patient = orm_relationship("Patient", back_populates="medical_equipment")

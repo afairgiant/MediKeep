@@ -11,7 +11,14 @@ import {
   TextInput,
 } from '@mantine/core';
 import { IconTestPipe } from '@tabler/icons-react';
+import { apiService } from '../../../services/api';
 import { useTreatmentRelationships } from '../../../hooks/useTreatmentRelationships';
+import { useTreatmentInlineCreate } from '../../../hooks/useTreatmentInlineCreate';
+import {
+  PURPOSE_OPTIONS,
+  getPurposeColor,
+} from '../../../constants/treatmentLabResultConstants';
+import { translateOptions } from '../../../utils/translateOptions';
 import {
   RelationshipContainer,
   RelationshipErrorAlert,
@@ -26,21 +33,6 @@ import {
   formatDateDisplay,
   getOptionLabel,
 } from './RelationshipComponents';
-
-const PURPOSE_OPTIONS = [
-  { value: 'baseline', label: 'Baseline' },
-  { value: 'monitoring', label: 'Monitoring' },
-  { value: 'outcome', label: 'Outcome' },
-  { value: 'safety', label: 'Safety' },
-  { value: 'other', label: 'Other' },
-];
-
-const PURPOSE_COLORS = {
-  baseline: 'blue',
-  monitoring: 'cyan',
-  outcome: 'green',
-  safety: 'orange',
-};
 
 const INITIAL_RELATIONSHIP_STATE = {
   lab_result_ids: [],
@@ -80,18 +72,17 @@ function formatLabResultLabel(labResult) {
   return label;
 }
 
-function getPurposeColor(purpose) {
-  return PURPOSE_COLORS[purpose] || 'gray';
-}
-
 function TreatmentLabResultRelationships({
   treatmentId,
   labResults,
   isViewMode = false,
+  patientId,
+  onEntityCreated,
   onRelationshipsChange,
   onEntityClick,
 }) {
   const { t } = useTranslation('common');
+  const purposeOptions = translateOptions(PURPOSE_OPTIONS, t);
   // Ensure labResults is always an array
   const safeLabResults = Array.isArray(labResults) ? labResults : [];
 
@@ -102,6 +93,7 @@ function TreatmentLabResultRelationships({
     editingRelationship,
     newRelationship,
     error,
+    fetchRelationships,
     handleAddRelationship,
     handleEditRelationship,
     handleDeleteRelationship,
@@ -121,12 +113,39 @@ function TreatmentLabResultRelationships({
     buildBulkPayload,
   });
 
-  const getLabResultById = (labResultId) => {
+  const { onCreateNew, createLabel } = useTreatmentInlineCreate({
+    createType: 'labResults',
+    patientId,
+    isViewMode,
+    onCreated: async record => {
+      // Known to the lists first: if linking fails, it is still offered in "Link"
+      onEntityCreated?.(record);
+      await apiService.linkTreatmentLabResult(
+        treatmentId,
+        buildSinglePayload({
+          ...INITIAL_RELATIONSHIP_STATE,
+          lab_result_ids: [String(record.id)],
+        })
+      );
+      await fetchRelationships();
+      return 'linked';
+    },
+  });
+
+  const getLabResultById = labResultId => {
     return safeLabResults.find(lab => lab.id === labResultId);
   };
 
-  const labResultOptions = createDateSortedOptions(safeLabResults, formatLabResultLabel, 'completed_date');
-  const availableOptions = filterAvailableOptions(labResultOptions, relationships, 'lab_result_id');
+  const labResultOptions = createDateSortedOptions(
+    safeLabResults,
+    formatLabResultLabel,
+    'completed_date'
+  );
+  const availableOptions = filterAvailableOptions(
+    labResultOptions,
+    relationships,
+    'lab_result_id'
+  );
   const selectedCount = newRelationship.lab_result_ids.length;
 
   return (
@@ -137,7 +156,9 @@ function TreatmentLabResultRelationships({
         {relationships.length > 0 ? (
           <Stack gap="sm">
             {relationships.map(relationship => {
-              const labResult = relationship.lab_result || getLabResultById(relationship.lab_result_id);
+              const labResult =
+                relationship.lab_result ||
+                getLabResultById(relationship.lab_result_id);
               const isEditing = editingRelationship?.id === relationship.id;
 
               return (
@@ -148,14 +169,29 @@ function TreatmentLabResultRelationships({
                         variant="light"
                         color="violet"
                         leftSection={<IconTestPipe size={12} />}
-                        style={isViewMode && onEntityClick ? { cursor: 'pointer' } : undefined}
-                        onClick={isViewMode && onEntityClick ? () => onEntityClick(relationship.lab_result_id) : undefined}
+                        style={
+                          isViewMode && onEntityClick
+                            ? { cursor: 'pointer' }
+                            : undefined
+                        }
+                        onClick={
+                          isViewMode && onEntityClick
+                            ? () => onEntityClick(relationship.lab_result_id)
+                            : undefined
+                        }
                       >
-                        {labResult?.test_name || `Lab Result ID: ${relationship.lab_result_id}`}
+                        {labResult?.test_name ||
+                          t('treatments.links.labResultFallback', {
+                            id: relationship.lab_result_id,
+                          })}
                       </Badge>
                       {relationship.purpose && (
-                        <Badge variant="outline" size="sm" color={getPurposeColor(relationship.purpose)}>
-                          {getOptionLabel(relationship.purpose, PURPOSE_OPTIONS)}
+                        <Badge
+                          variant="outline"
+                          size="sm"
+                          color={getPurposeColor(relationship.purpose)}
+                        >
+                          {getOptionLabel(relationship.purpose, purposeOptions)}
                         </Badge>
                       )}
                       {relationship.expected_frequency && (
@@ -167,8 +203,12 @@ function TreatmentLabResultRelationships({
 
                     {(labResult?.completed_date || labResult?.ordered_date) && (
                       <Text size="sm" c="dimmed">
-                        <strong>Date:</strong> {formatDateDisplay(labResult.completed_date || labResult.ordered_date)}
-                        {labResult?.labs_result && ` | Result: ${labResult.labs_result}`}
+                        <strong>{t('shared:labels.date')}:</strong>{' '}
+                        {formatDateDisplay(
+                          labResult.completed_date || labResult.ordered_date
+                        )}
+                        {labResult?.labs_result &&
+                          ` | ${t('treatments.links.result')}: ${labResult.labs_result}`}
                       </Text>
                     )}
 
@@ -176,24 +216,38 @@ function TreatmentLabResultRelationships({
                       <Stack gap="xs">
                         <Select
                           size="xs"
-                          placeholder="Purpose"
-                          data={PURPOSE_OPTIONS}
+                          placeholder={t('visits.relationships.purpose')}
+                          data={purposeOptions}
                           value={editingRelationship?.purpose || ''}
-                          onChange={(value) => updateEditingRelationship('purpose', value)}
+                          onChange={value =>
+                            updateEditingRelationship('purpose', value)
+                          }
                           clearable
                           comboboxProps={{ withinPortal: true, zIndex: 4000 }}
                         />
                         <TextInput
                           size="xs"
-                          placeholder="Expected frequency (e.g., Monthly)"
+                          placeholder={t(
+                            'treatments.links.expectedFrequencyPlaceholder'
+                          )}
                           value={editingRelationship?.expected_frequency || ''}
-                          onChange={(e) => updateEditingRelationship('expected_frequency', e.target.value)}
+                          onChange={e =>
+                            updateEditingRelationship(
+                              'expected_frequency',
+                              e.target.value
+                            )
+                          }
                         />
                         <Textarea
                           size="xs"
-                          placeholder="Relevance note"
+                          placeholder={t('modals.relevanceNoteOptional')}
                           value={editingRelationship?.relevance_note || ''}
-                          onChange={(e) => updateEditingRelationship('relevance_note', e.target.value)}
+                          onChange={e =>
+                            updateEditingRelationship(
+                              'relevance_note',
+                              e.target.value
+                            )
+                          }
                           autosize
                           minRows={2}
                         />
@@ -210,11 +264,15 @@ function TreatmentLabResultRelationships({
                   {!isViewMode && (
                     <RelationshipRowActions
                       isEditing={isEditing}
-                      onSave={() => handleEditRelationship(relationship.id, {
-                        purpose: editingRelationship?.purpose || null,
-                        expected_frequency: editingRelationship?.expected_frequency || null,
-                        relevance_note: editingRelationship?.relevance_note || null,
-                      })}
+                      onSave={() =>
+                        handleEditRelationship(relationship.id, {
+                          purpose: editingRelationship?.purpose || null,
+                          expected_frequency:
+                            editingRelationship?.expected_frequency || null,
+                          relevance_note:
+                            editingRelationship?.relevance_note || null,
+                        })
+                      }
                       onCancel={cancelEditing}
                       onEdit={() => startEditing(relationship, EDIT_FIELDS)}
                       onDelete={() => handleDeleteRelationship(relationship.id)}
@@ -227,8 +285,11 @@ function TreatmentLabResultRelationships({
           </Stack>
         ) : (
           <RelationshipEmptyState
-            message={t('labels.noLabResultsLinked', 'No lab results linked to this treatment')}
-            description="Link lab results to track baseline, monitoring, and outcome tests."
+            message={t(
+              'labels.noLabResultsLinked',
+              'No lab results linked to this treatment'
+            )}
+            description={t('treatments.links.labResultsEmpty')}
             isViewMode={isViewMode}
           />
         )}
@@ -239,6 +300,8 @@ function TreatmentLabResultRelationships({
             entityName="lab result"
             buttonLabel={t('buttons.linkLabResult', 'Link Lab Result')}
             onAdd={openAddModal}
+            onCreateNew={onCreateNew}
+            createLabel={createLabel}
             loading={loading}
           />
         )}
@@ -246,14 +309,14 @@ function TreatmentLabResultRelationships({
         <RelationshipAddModal
           opened={showAddModal}
           onClose={resetAndCloseModal}
-          title="Link Lab Results to Treatment"
+          title={t('treatments.links.labResultsModalTitle')}
         >
           <MultiSelect
-            label="Select Lab Results"
-            placeholder="Choose lab results to link"
+            label={t('treatments.links.selectLabResults')}
+            placeholder={t('treatments.links.chooseLabResults')}
             data={availableOptions}
             value={newRelationship.lab_result_ids}
-            onChange={(values) => updateNewRelationship('lab_result_ids', values)}
+            onChange={values => updateNewRelationship('lab_result_ids', values)}
             searchable
             clearable
             required
@@ -263,31 +326,37 @@ function TreatmentLabResultRelationships({
           {selectedCount === 1 && (
             <>
               <Select
-                label="Purpose (Optional)"
-                placeholder="Select purpose"
-                data={PURPOSE_OPTIONS}
+                label={t('treatments.links.purposeOptional')}
+                placeholder={t('treatments.links.selectPurpose')}
+                data={purposeOptions}
                 value={newRelationship.purpose}
-                onChange={(value) => updateNewRelationship('purpose', value || '')}
+                onChange={value =>
+                  updateNewRelationship('purpose', value || '')
+                }
                 clearable
                 comboboxProps={{ withinPortal: true, zIndex: 4000 }}
-                description="Why this lab is part of the treatment plan"
+                description={t('treatments.links.purposeDescription')}
               />
 
               <TextInput
-                label="Expected Frequency (Optional)"
-                placeholder="e.g., Monthly, Weekly, As needed"
+                label={t('treatments.links.expectedFrequencyOptional')}
+                placeholder={t('treatments.links.expectedFrequencyExample')}
                 value={newRelationship.expected_frequency}
-                onChange={(e) => updateNewRelationship('expected_frequency', e.target.value)}
-                description="How often this test should be done"
+                onChange={e =>
+                  updateNewRelationship('expected_frequency', e.target.value)
+                }
+                description={t('treatments.links.expectedFrequencyDescription')}
               />
             </>
           )}
 
           <Textarea
-            label="Relevance Note (Optional)"
-            placeholder="Describe how this lab result relates to the treatment"
+            label={t('modals.relevanceNoteOptional')}
+            placeholder={t('treatments.links.labResultNotePlaceholder')}
             value={newRelationship.relevance_note}
-            onChange={(e) => updateNewRelationship('relevance_note', e.target.value)}
+            onChange={e =>
+              updateNewRelationship('relevance_note', e.target.value)
+            }
             autosize
             minRows={2}
           />
@@ -297,7 +366,13 @@ function TreatmentLabResultRelationships({
             onSubmit={handleAddRelationship}
             loading={loading}
             disabled={selectedCount === 0}
-            submitLabel={selectedCount > 1 ? `Link ${selectedCount} Lab Results` : 'Link Lab Result'}
+            submitLabel={
+              selectedCount > 1
+                ? t('treatments.links.linkSelectedCount', {
+                    count: selectedCount,
+                  })
+                : t('buttons.linkLabResult', 'Link Lab Result')
+            }
           />
         </RelationshipAddModal>
       </Stack>
@@ -307,6 +382,8 @@ function TreatmentLabResultRelationships({
 
 TreatmentLabResultRelationships.propTypes = {
   treatmentId: PropTypes.number,
+  patientId: PropTypes.number,
+  onEntityCreated: PropTypes.func,
   labResults: PropTypes.array,
   isViewMode: PropTypes.bool,
   onRelationshipsChange: PropTypes.func,

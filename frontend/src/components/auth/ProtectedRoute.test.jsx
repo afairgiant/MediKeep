@@ -1,8 +1,10 @@
 import { vi } from 'vitest';
-import React from 'react';
 import { screen, waitFor } from '@testing-library/react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import ProtectedRoute, { AdminRoute, RoleRoute, PublicRoute } from './ProtectedRoute';
+import ProtectedRoute, {
+  AdminRoute,
+  RoleRoute,
+  PublicRoute,
+} from './ProtectedRoute';
 import render from '../../test-utils/render';
 
 // vi.hoisted ensures this fn is available when vi.mock() factories run (they are hoisted)
@@ -28,15 +30,24 @@ let mockPathname = '/test';
 // Mock react-router-dom hooks and Navigate
 vi.mock('react-router-dom', async () => ({
   ...(await vi.importActual('react-router-dom')),
-  useLocation: () => ({ pathname: mockPathname, state: null, search: '', hash: '' }),
-  Navigate: ({ to, state, replace }) => (
+  useLocation: () => ({
+    pathname: mockPathname,
+    state: null,
+    search: '',
+    hash: '',
+  }),
+  Navigate: ({ to, state: _state, replace }) => (
     <div data-testid="navigate" data-to={to} data-replace={replace} />
   ),
 }));
 
 // Test components
-const TestComponent = () => <div data-testid="protected-content">Protected Content</div>;
-const PublicComponent = () => <div data-testid="public-content">Public Content</div>;
+const TestComponent = () => (
+  <div data-testid="protected-content">Protected Content</div>
+);
+const PublicComponent = () => (
+  <div data-testid="public-content">Public Content</div>
+);
 
 describe('ProtectedRoute', () => {
   beforeEach(() => {
@@ -61,12 +72,16 @@ describe('ProtectedRoute', () => {
       );
 
       expect(screen.getByTestId('loading-spinner')).toBeInTheDocument();
-      expect(screen.getByText('Verifying authentication...')).toBeInTheDocument();
+      expect(
+        screen.getByText('Verifying authentication...')
+      ).toBeInTheDocument();
     });
 
     test('shows custom fallback when provided during loading', () => {
-      const CustomFallback = () => <div data-testid="custom-fallback">Custom Loading</div>;
-      
+      const CustomFallback = () => (
+        <div data-testid="custom-fallback">Custom Loading</div>
+      );
+
       render(
         <ProtectedRoute fallback={<CustomFallback />}>
           <TestComponent />
@@ -108,9 +123,12 @@ describe('ProtectedRoute', () => {
       });
     });
 
-    test('shows notification for custom redirect when not authenticated', async () => {
+    // Was 'shows notification for custom redirect' and passed redirectTo. That
+    // prop had no production caller and is gone; the notification is what this
+    // case ever asserted.
+    test('shows notification when not authenticated', async () => {
       render(
-        <ProtectedRoute redirectTo="/custom-login">
+        <ProtectedRoute>
           <TestComponent />
         </ProtectedRoute>,
         {
@@ -161,7 +179,7 @@ describe('ProtectedRoute', () => {
           authContextValue: {
             isLoading: false,
             isAuthenticated: true,
-            user: { id: 1, username: 'testuser', isAdmin: false },
+            user: { id: 1, username: 'testuser', role: 'user' },
             hasRole: vi.fn(() => true),
             hasAnyRole: vi.fn(() => true),
           },
@@ -186,7 +204,31 @@ describe('ProtectedRoute', () => {
           authContextValue: {
             isLoading: false,
             isAuthenticated: true,
-            user: { id: 1, username: 'admin', isAdmin: true },
+            user: { id: 1, username: 'admin', role: 'admin' },
+            hasRole: vi.fn(() => true),
+            hasAnyRole: vi.fn(() => true),
+          },
+        }
+      );
+
+      expect(screen.getByTestId('protected-content')).toBeInTheDocument();
+    });
+
+    test('allows admin users with role only and no isAdmin cache field', () => {
+      // Regression for the bug where regular-login / session-restore users
+      // had role='admin' but not the isAdmin field (only SSO login set it).
+      // ProtectedRoute must derive admin status from role via isUserAdmin,
+      // not from the isAdmin cache.
+      render(
+        <ProtectedRoute adminOnly={true}>
+          <TestComponent />
+        </ProtectedRoute>,
+        {
+          authContextValue: {
+            isLoading: false,
+            isAuthenticated: true,
+            user: { id: 1, username: 'admin', role: 'admin' },
+            // Note: deliberately no isAdmin field
             hasRole: vi.fn(() => true),
             hasAnyRole: vi.fn(() => true),
           },
@@ -228,7 +270,7 @@ describe('ProtectedRoute', () => {
 
     test('allows users with required role', () => {
       const mockHasRole = vi.fn(() => true);
-      
+
       render(
         <ProtectedRoute requiredRole="doctor">
           <TestComponent />
@@ -278,7 +320,7 @@ describe('ProtectedRoute', () => {
 
     test('allows users with any required role', () => {
       const mockHasAnyRole = vi.fn(() => true);
-      
+
       render(
         <ProtectedRoute requiredRoles={['doctor', 'nurse']}>
           <TestComponent />
@@ -310,7 +352,7 @@ describe('AdminRoute', () => {
         authContextValue: {
           isLoading: false,
           isAuthenticated: true,
-          user: { id: 1, username: 'admin', isAdmin: true },
+          user: { id: 1, username: 'admin', role: 'admin' },
           hasRole: vi.fn(() => true),
           hasAnyRole: vi.fn(() => true),
         },
@@ -329,7 +371,7 @@ describe('AdminRoute', () => {
         authContextValue: {
           isLoading: false,
           isAuthenticated: true,
-          user: { id: 1, username: 'testuser', isAdmin: false },
+          user: { id: 1, username: 'testuser', role: 'user' },
           hasRole: vi.fn(() => true),
           hasAnyRole: vi.fn(() => true),
         },

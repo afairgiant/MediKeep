@@ -33,6 +33,7 @@
  * ```
  */
 
+export { default as BloodDonationSource } from './BloodDonationSource';
 export { default as VitalTrendChart } from './VitalTrendChart';
 export { default as VitalTrendTable } from './VitalTrendTable';
 export { default as VitalTrendsPanel } from './VitalTrendsPanel';
@@ -43,7 +44,7 @@ export type {
   VitalTrendStatistics,
   VitalReferenceRange,
   VitalTrendResponse,
-  VitalTypeConfig
+  VitalTypeConfig,
 } from './types';
 
 export { VITAL_TYPE_CONFIGS } from './types';

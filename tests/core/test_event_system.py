@@ -8,6 +8,7 @@ Tests cover:
 - Template generation
 """
 
+import anyio
 import pytest
 from datetime import datetime
 
@@ -16,6 +17,7 @@ from app.core.events import (
     get_event_bus,
     EventRegistry,
     get_event_registry,
+    publish_from_thread,
     setup_event_system,
 )
 from app.events.backup_events import BackupCompletedEvent, BackupFailedEvent
@@ -24,7 +26,7 @@ from app.events.collaboration_events import (
     InvitationAcceptedEvent,
     ShareRevokedEvent,
 )
-from app.events.security_events import PasswordChangedEvent
+from app.events.security_events import PasswordChangedEvent, SessionsRevokedEvent
 
 
 class TestDomainEvent:
@@ -45,11 +47,27 @@ class TestDomainEvent:
     def test_event_type_from_class_name(self):
         """Event type should be derived from class name."""
         # event_type() is an instance method, so we need to create instances
-        assert PasswordChangedEvent(user_id=1, change_time="").event_type() == "password_changed"
-        assert BackupCompletedEvent(user_id=1, filename="", size_mb=0).event_type() == "backup_completed"
+        assert (
+            PasswordChangedEvent(user_id=1, change_time="").event_type()
+            == "password_changed"
+        )
+        assert (
+            BackupCompletedEvent(user_id=1, filename="", size_mb=0).event_type()
+            == "backup_completed"
+        )
         assert BackupFailedEvent(user_id=1, error="").event_type() == "backup_failed"
-        assert InvitationReceivedEvent(user_id=1, from_user="", invitation_type="", title="").event_type() == "invitation_received"
-        assert InvitationAcceptedEvent(user_id=1, by_user="", invitation_type="", title="").event_type() == "invitation_accepted"
+        assert (
+            InvitationReceivedEvent(
+                user_id=1, from_user="", invitation_type="", title=""
+            ).event_type()
+            == "invitation_received"
+        )
+        assert (
+            InvitationAcceptedEvent(
+                user_id=1, by_user="", invitation_type="", title=""
+            ).event_type()
+            == "invitation_accepted"
+        )
         assert ShareRevokedEvent(user_id=1, by_user="").event_type() == "share_revoked"
 
     def test_to_notification_data(self):
@@ -59,7 +77,7 @@ class TestDomainEvent:
             filename="backup.zip",
             size_mb=50.5,
             backup_type="full",
-            checksum="abc123"
+            checksum="abc123",
         )
         data = event.to_notification_data()
 
@@ -108,9 +126,7 @@ class TestEventBus:
         bus.subscribe("backup_completed", handler1)
         bus.subscribe("backup_completed", handler2)
 
-        event = BackupCompletedEvent(
-            user_id=1, filename="test.zip", size_mb=10
-        )
+        event = BackupCompletedEvent(user_id=1, filename="test.zip", size_mb=10)
         await bus.publish(event)
 
         assert len(received1) == 1
@@ -131,9 +147,7 @@ class TestEventBus:
         bus.subscribe("backup_completed", failing_handler)
         bus.subscribe("backup_completed", working_handler)
 
-        event = BackupCompletedEvent(
-            user_id=1, filename="test.zip", size_mb=10
-        )
+        event = BackupCompletedEvent(user_id=1, filename="test.zip", size_mb=10)
         # Should not raise
         await bus.publish(event)
 
@@ -246,6 +260,10 @@ class TestSetupEventSystem:
             "invitation_accepted",
             "share_revoked",
             "password_changed",
+            "two_factor_disabled",
+            "backup_code_used",
+            "sessions_revoked",
+            "two_factor_failures",
         ]
 
         for event_type in expected_events:
@@ -290,7 +308,10 @@ class TestIntegration:
             ),
             PasswordChangedEvent(user_id=2, change_time="2026-01-29 10:00:00"),
             InvitationReceivedEvent(
-                user_id=3, from_user="Alice", invitation_type="patient_share", title="Share"
+                user_id=3,
+                from_user="Alice",
+                invitation_type="patient_share",
+                title="Share",
             ),
         ]
 
@@ -306,3 +327,29 @@ class TestIntegration:
         assert "Backup Completed" in titles[0]
         assert "Password Changed" in titles[1]
         assert "Invitation" in titles[2]
+
+
+class TestPublishFromThread:
+    def test_outside_a_worker_thread_logs_and_does_not_raise(self):
+        publish_from_thread(SessionsRevokedEvent(user_id=1))
+
+    def test_from_a_worker_thread_reaches_the_handlers(self):
+        bus = get_event_bus()
+        received = []
+
+        async def handler(event):
+            received.append(event)
+
+        bus.subscribe("sessions_revoked", handler)
+        event = SessionsRevokedEvent(user_id=1)
+        try:
+
+            async def main():
+                await anyio.to_thread.run_sync(publish_from_thread, event)
+                await anyio.sleep(0.01)
+
+            anyio.run(main)
+        finally:
+            bus._handlers["sessions_revoked"].remove(handler)
+
+        assert received == [event]

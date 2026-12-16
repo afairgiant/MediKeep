@@ -4,17 +4,17 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api import deps
-from app.api.deps import NotFoundException, ForbiddenException, BusinessLogicException
-from app.core.http.error_handling import handle_database_errors
-from app.core.logging.config import get_logger
-from app.core.logging.constants import LogFields
-from app.core.logging.helpers import (
-    log_endpoint_access,
-    log_endpoint_error,
-    log_data_access,
-    log_security_event,
+from app.api.v1.endpoints.injury_symptom_links import (
+    register_record_injury_symptom_routes,
 )
-from app.models.models import User
+from app.api.v1.endpoints.encounter_links import register_record_encounter_routes
+from app.api.v1.endpoints.imaging_study_links import (
+    register_record_imaging_study_routes,
+)
+from app.api.v1.endpoints.record_lab_result_links import (
+    register_record_lab_result_routes,
+)
+from app.api.deps import BusinessLogicException, ForbiddenException, NotFoundException
 from app.api.v1.endpoints.utils import (
     handle_create_with_logging,
     handle_delete_with_logging,
@@ -22,20 +22,28 @@ from app.api.v1.endpoints.utils import (
     handle_update_with_logging,
     verify_patient_ownership,
 )
+from app.core.http.error_handling import handle_database_errors
+from app.core.logging.config import get_logger
+from app.core.logging.helpers import (
+    log_data_access,
+    log_security_event,
+)
 from app.crud.condition import condition, condition_medication
 from app.crud.medication import medication as medication_crud
 from app.models.activity_log import EntityType
+from app.models.models import User
 from app.schemas.condition import (
     ConditionCreate,
     ConditionDropdownOption,
-    ConditionResponse,
-    ConditionUpdate,
-    ConditionWithRelations,
+    ConditionMedicationBulkCreate,
     ConditionMedicationCreate,
     ConditionMedicationResponse,
     ConditionMedicationUpdate,
     ConditionMedicationWithDetails,
-    ConditionMedicationBulkCreate,
+    ConditionResponse,
+    ConditionUpdate,
+    ConditionWithRelations,
+    MedicationConditionWithDetails,
 )
 
 router = APIRouter()
@@ -51,6 +59,8 @@ def create_condition(
     request: Request,
     db: Session = Depends(deps.get_db),
     current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
+    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
     """Create new condition."""
     return handle_create_with_logging(
@@ -61,6 +71,8 @@ def create_condition(
         user_id=current_user_id,
         entity_name="Condition",
         request=request,
+        current_user_patient_id=current_user_patient_id,
+        current_user=current_user,
     )
 
 
@@ -70,10 +82,12 @@ def read_conditions(
     request: Request,
     db: Session = Depends(deps.get_db),
     skip: int = 0,
-    limit: int = Query(default=100, le=100),
+    limit: int = Query(default=10000, le=10000),
     status: Optional[str] = Query(None),
     tags: Optional[List[str]] = Query(None, description="Filter by tags"),
-    tag_match_all: bool = Query(False, description="Match all tags (AND) vs any tag (OR)"),
+    tag_match_all: bool = Query(
+        False, description="Match all tags (AND) vs any tag (OR)"
+    ),
     target_patient_id: int = Depends(deps.get_accessible_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
@@ -91,7 +105,7 @@ def read_conditions(
                 tag_match_all=tag_match_all,
                 skip=skip,
                 limit=limit,
-                **filters
+                **filters,
             )
         elif status:
             conditions = condition.get_by_status(
@@ -109,7 +123,7 @@ def read_conditions(
             "read",
             "Condition",
             patient_id=target_patient_id,
-            count=len(conditions)
+            count=len(conditions),
         )
 
         return conditions
@@ -131,7 +145,9 @@ def get_conditions_for_dropdown(
                 db, patient_id=current_user_patient_id
             )
         else:
-            conditions = condition.get_by_patient(db, patient_id=current_user_patient_id)
+            conditions = condition.get_by_patient(
+                db, patient_id=current_user_patient_id
+            )
 
         log_data_access(
             logger,
@@ -140,76 +156,10 @@ def get_conditions_for_dropdown(
             "read",
             "Condition",
             patient_id=current_user_patient_id,
-            count=len(conditions)
+            count=len(conditions),
         )
 
         return conditions
-
-
-# Simple condition medications endpoint
-@router.get("/condition-medications/{condition_id}")
-def get_condition_medications(
-    condition_id: int,
-    request: Request,
-    db: Session = Depends(deps.get_db),
-    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
-    current_user_id: int = Depends(deps.get_current_user_id),
-):
-    """Simple endpoint to get medications for a condition."""
-    with handle_database_errors(request=request):
-        # Verify condition exists and belongs to the current user
-        db_condition = condition.get(db, id=condition_id)
-        if not db_condition:
-            log_security_event(
-                logger,
-                "condition_not_found",
-                request,
-                f"Condition with ID {condition_id} not found",
-                user_id=current_user_id
-            )
-            raise NotFoundException(
-                resource="Condition",
-                message=f"Condition with ID {condition_id} not found",
-                request=request
-            )
-
-        # Verify condition belongs to current user
-        if db_condition.patient_id != current_user_patient_id:
-            log_security_event(
-                logger,
-                "unauthorized_condition_access",
-                request,
-                f"User attempted to access condition {condition_id} without permission",
-                user_id=current_user_id,
-                condition_id=condition_id
-            )
-            raise NotFoundException(
-                resource="Condition",
-                message="Condition not found",
-                request=request
-            )
-
-        relationships = condition_medication.get_by_condition(db, condition_id=condition_id)
-
-        log_data_access(
-            logger,
-            request,
-            current_user_id,
-            "read",
-            "ConditionMedication",
-            record_id=condition_id,
-            patient_id=current_user_patient_id,
-            count=len(relationships)
-        )
-
-        return [{
-            "id": rel.id,
-            "medication_id": rel.medication_id,
-            "condition_id": rel.condition_id,
-            "relevance_note": rel.relevance_note,
-            "created_at": rel.created_at,
-            "updated_at": rel.updated_at
-        } for rel in relationships]
 
 
 @router.post("/{condition_id}/medications", response_model=ConditionMedicationResponse)
@@ -221,6 +171,7 @@ def create_condition_medication(
     db: Session = Depends(deps.get_db),
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Create a new condition medication relationship."""
     with handle_database_errors(request=request):
@@ -232,29 +183,22 @@ def create_condition_medication(
                 "condition_not_found",
                 request,
                 f"Condition with ID {condition_id} not found",
-                user_id=current_user_id
+                user_id=current_user_id,
             )
             raise NotFoundException(
                 resource="Condition",
                 message=f"Condition with ID {condition_id} not found",
-                request=request
+                request=request,
             )
 
-        # Verify condition belongs to current user
-        if db_condition.patient_id != current_user_patient_id:
-            log_security_event(
-                logger,
-                "unauthorized_condition_access",
-                request,
-                f"User attempted to access condition {condition_id} without permission",
-                user_id=current_user_id,
-                condition_id=condition_id
-            )
-            raise NotFoundException(
-                resource="Condition",
-                message="Condition not found",
-                request=request
-            )
+        verify_patient_ownership(
+            db_condition,
+            current_user_patient_id,
+            "condition",
+            db=db,
+            current_user=current_user,
+            permission="edit",
+        )
 
         # Verify medication exists and belongs to the same patient
         db_medication = medication_crud.get(db, id=medication_in.medication_id)
@@ -264,16 +208,16 @@ def create_condition_medication(
                 "medication_not_found",
                 request,
                 f"Medication with ID {medication_in.medication_id} not found",
-                user_id=current_user_id
+                user_id=current_user_id,
             )
             raise NotFoundException(
                 resource="Medication",
                 message=f"Medication with ID {medication_in.medication_id} not found",
-                request=request
+                request=request,
             )
 
         # Ensure medication belongs to the same patient as the condition
-        if db_medication.patient_id != current_user_patient_id:
+        if db_medication.patient_id != db_condition.patient_id:
             log_security_event(
                 logger,
                 "cross_patient_medication_link",
@@ -281,11 +225,11 @@ def create_condition_medication(
                 f"User attempted to link medication {medication_in.medication_id} from different patient",
                 user_id=current_user_id,
                 medication_id=medication_in.medication_id,
-                condition_id=condition_id
+                condition_id=condition_id,
             )
             raise BusinessLogicException(
                 message="Cannot link medication that doesn't belong to the same patient",
-                request=request
+                request=request,
             )
 
         # Check if relationship already exists
@@ -295,7 +239,7 @@ def create_condition_medication(
         if existing:
             raise BusinessLogicException(
                 message="Relationship between this condition and medication already exists",
-                request=request
+                request=request,
             )
 
         # Set condition_id and create relationship
@@ -311,15 +255,17 @@ def create_condition_medication(
             "create",
             "ConditionMedication",
             record_id=relationship.id,
-            patient_id=current_user_patient_id,
+            patient_id=db_condition.patient_id,
             condition_id=condition_id,
-            medication_id=medication_in.medication_id
+            medication_id=medication_in.medication_id,
         )
 
         return relationship
 
 
-@router.post("/{condition_id}/medications/bulk", response_model=List[ConditionMedicationResponse])
+@router.post(
+    "/{condition_id}/medications/bulk", response_model=List[ConditionMedicationResponse]
+)
 def create_condition_medications_bulk(
     *,
     condition_id: int,
@@ -328,6 +274,7 @@ def create_condition_medications_bulk(
     db: Session = Depends(deps.get_db),
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Create multiple condition medication relationships at once.
 
@@ -347,29 +294,22 @@ def create_condition_medications_bulk(
                 "condition_not_found",
                 request,
                 f"Condition with ID {condition_id} not found",
-                user_id=current_user_id
+                user_id=current_user_id,
             )
             raise NotFoundException(
                 resource="Condition",
                 message=f"Condition with ID {condition_id} not found",
-                request=request
+                request=request,
             )
 
-        # Verify condition belongs to current user
-        if db_condition.patient_id != current_user_patient_id:
-            log_security_event(
-                logger,
-                "unauthorized_condition_access",
-                request,
-                f"User attempted to access condition {condition_id} without permission",
-                user_id=current_user_id,
-                condition_id=condition_id
-            )
-            raise NotFoundException(
-                resource="Condition",
-                message="Condition not found",
-                request=request
-            )
+        verify_patient_ownership(
+            db_condition,
+            current_user_patient_id,
+            "condition",
+            db=db,
+            current_user=current_user,
+            permission="edit",
+        )
 
         # Verify all medications exist and belong to the same patient
         for med_id in bulk_data.medication_ids:
@@ -380,15 +320,15 @@ def create_condition_medications_bulk(
                     "medication_not_found",
                     request,
                     f"Medication with ID {med_id} not found",
-                    user_id=current_user_id
+                    user_id=current_user_id,
                 )
                 raise NotFoundException(
                     resource="Medication",
                     message=f"Medication with ID {med_id} not found",
-                    request=request
+                    request=request,
                 )
 
-            if db_medication.patient_id != current_user_patient_id:
+            if db_medication.patient_id != db_condition.patient_id:
                 log_security_event(
                     logger,
                     "cross_patient_medication_link",
@@ -396,11 +336,11 @@ def create_condition_medications_bulk(
                     f"User attempted to link medication {med_id} from different patient",
                     user_id=current_user_id,
                     medication_id=med_id,
-                    condition_id=condition_id
+                    condition_id=condition_id,
                 )
                 raise BusinessLogicException(
                     message="Cannot link medication that doesn't belong to the same patient",
-                    request=request
+                    request=request,
                 )
 
         # Create bulk relationships
@@ -414,16 +354,19 @@ def create_condition_medications_bulk(
             current_user_id,
             "create",
             "ConditionMedication",
-            patient_id=current_user_patient_id,
+            patient_id=db_condition.patient_id,
             condition_id=condition_id,
             created_count=len(created),
-            skipped_count=len(skipped)
+            skipped_count=len(skipped),
         )
 
         return created
 
 
-@router.put("/{condition_id}/medications/{relationship_id}", response_model=ConditionMedicationResponse)
+@router.put(
+    "/{condition_id}/medications/{relationship_id}",
+    response_model=ConditionMedicationResponse,
+)
 def update_condition_medication(
     *,
     condition_id: int,
@@ -443,31 +386,31 @@ def update_condition_medication(
                 "condition_not_found",
                 request,
                 f"Condition with ID {condition_id} not found",
-                user_id=current_user.id
+                user_id=current_user.id,
             )
             raise NotFoundException(
                 resource="Condition",
                 message=f"Condition with ID {condition_id} not found",
-                request=request
+                request=request,
             )
 
         # Verify access using multi-patient system
-        from app.services.patient_access import PatientAccessService
         from app.models.models import Patient
+        from app.services.patient_access import PatientAccessService
 
-        patient_record = db.query(Patient).filter(Patient.id == db_condition.patient_id).first()
+        patient_record = (
+            db.query(Patient).filter(Patient.id == db_condition.patient_id).first()
+        )
         if not patient_record:
             log_security_event(
                 logger,
                 "patient_not_found",
                 request,
                 f"Patient {db_condition.patient_id} not found for condition {condition_id}",
-                user_id=current_user.id
+                user_id=current_user.id,
             )
             raise NotFoundException(
-                resource="Patient",
-                message="Patient not found",
-                request=request
+                resource="Patient", message="Patient not found", request=request
             )
 
         access_service = PatientAccessService(db)
@@ -479,11 +422,10 @@ def update_condition_medication(
                 f"User denied edit access to condition {condition_id}",
                 user_id=current_user.id,
                 patient_id=patient_record.id,
-                condition_id=condition_id
+                condition_id=condition_id,
             )
             raise ForbiddenException(
-                message="Access denied to this condition",
-                request=request
+                message="Access denied to this condition", request=request
             )
 
         # Get the relationship
@@ -494,12 +436,12 @@ def update_condition_medication(
                 "condition_medication_not_found",
                 request,
                 f"Condition medication relationship {relationship_id} not found",
-                user_id=current_user.id
+                user_id=current_user.id,
             )
             raise NotFoundException(
                 resource="Condition medication relationship",
                 message=f"Relationship with ID {relationship_id} not found",
-                request=request
+                request=request,
             )
 
         # Verify the relationship belongs to the specified condition
@@ -511,15 +453,17 @@ def update_condition_medication(
                 f"Relationship {relationship_id} does not belong to condition {condition_id}",
                 user_id=current_user.id,
                 relationship_id=relationship_id,
-                condition_id=condition_id
+                condition_id=condition_id,
             )
             raise BusinessLogicException(
                 message="Relationship does not belong to the specified condition",
-                request=request
+                request=request,
             )
 
         # Update the relationship
-        updated_relationship = condition_medication.update(db, db_obj=relationship, obj_in=medication_in)
+        updated_relationship = condition_medication.update(
+            db, db_obj=relationship, obj_in=medication_in
+        )
 
         log_data_access(
             logger,
@@ -529,7 +473,7 @@ def update_condition_medication(
             "ConditionMedication",
             record_id=relationship_id,
             patient_id=patient_record.id,
-            condition_id=condition_id
+            condition_id=condition_id,
         )
 
         return updated_relationship
@@ -554,31 +498,31 @@ def delete_condition_medication(
                 "condition_not_found",
                 request,
                 f"Condition with ID {condition_id} not found",
-                user_id=current_user.id
+                user_id=current_user.id,
             )
             raise NotFoundException(
                 resource="Condition",
                 message=f"Condition with ID {condition_id} not found",
-                request=request
+                request=request,
             )
 
         # Verify access using multi-patient system
-        from app.services.patient_access import PatientAccessService
         from app.models.models import Patient
+        from app.services.patient_access import PatientAccessService
 
-        patient_record = db.query(Patient).filter(Patient.id == db_condition.patient_id).first()
+        patient_record = (
+            db.query(Patient).filter(Patient.id == db_condition.patient_id).first()
+        )
         if not patient_record:
             log_security_event(
                 logger,
                 "patient_not_found",
                 request,
                 f"Patient {db_condition.patient_id} not found for condition {condition_id}",
-                user_id=current_user.id
+                user_id=current_user.id,
             )
             raise NotFoundException(
-                resource="Patient",
-                message="Patient not found",
-                request=request
+                resource="Patient", message="Patient not found", request=request
             )
 
         access_service = PatientAccessService(db)
@@ -590,11 +534,10 @@ def delete_condition_medication(
                 f"User denied delete access to condition {condition_id}",
                 user_id=current_user.id,
                 patient_id=patient_record.id,
-                condition_id=condition_id
+                condition_id=condition_id,
             )
             raise ForbiddenException(
-                message="Access denied to this condition",
-                request=request
+                message="Access denied to this condition", request=request
             )
 
         # Get the relationship
@@ -605,12 +548,12 @@ def delete_condition_medication(
                 "condition_medication_not_found",
                 request,
                 f"Condition medication relationship {relationship_id} not found",
-                user_id=current_user.id
+                user_id=current_user.id,
             )
             raise NotFoundException(
                 resource="Condition medication relationship",
                 message=f"Relationship with ID {relationship_id} not found",
-                request=request
+                request=request,
             )
 
         # Verify the relationship belongs to the specified condition
@@ -622,11 +565,11 @@ def delete_condition_medication(
                 f"Relationship {relationship_id} does not belong to condition {condition_id}",
                 user_id=current_user.id,
                 relationship_id=relationship_id,
-                condition_id=condition_id
+                condition_id=condition_id,
             )
             raise BusinessLogicException(
                 message="Relationship does not belong to the specified condition",
-                request=request
+                request=request,
             )
 
         # Delete the relationship
@@ -640,13 +583,82 @@ def delete_condition_medication(
             "ConditionMedication",
             record_id=relationship_id,
             patient_id=patient_record.id,
-            condition_id=condition_id
+            condition_id=condition_id,
         )
 
         return {"message": "Condition medication relationship deleted successfully"}
 
 
+@router.get(
+    "/{condition_id}/medications", response_model=List[ConditionMedicationWithDetails]
+)
+def get_condition_medications_with_details(
+    *,
+    condition_id: int,
+    request: Request,
+    db: Session = Depends(deps.get_db),
+    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
+    current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """Get the medications linked to a condition, with the medication details."""
+    with handle_database_errors(request=request):
+        db_condition = condition.get(db, id=condition_id)
+        if not db_condition:
+            raise NotFoundException(
+                resource="Condition",
+                message=f"Condition with ID {condition_id} not found",
+                request=request,
+            )
+
+        verify_patient_ownership(
+            db_condition,
+            current_user_patient_id,
+            "condition",
+            db=db,
+            current_user=current_user,
+        )
+
+        rows = condition_medication.get_by_condition_with_details(
+            db, condition_id=condition_id
+        )
+        # A link to another patient's medication is never shown
+        result = [
+            {
+                "id": rel.id,
+                "condition_id": rel.condition_id,
+                "medication_id": rel.medication_id,
+                "relevance_note": rel.relevance_note,
+                "created_at": rel.created_at,
+                "updated_at": rel.updated_at,
+                "medication": {
+                    "id": med.id,
+                    "medication_name": med.medication_name,
+                    "dosage": med.dosage,
+                    "status": med.status,
+                    "effective_period_start": med.effective_period_start,
+                },
+            }
+            for rel, med in rows
+            if med.patient_id == db_condition.patient_id
+        ]
+
+        log_data_access(
+            logger,
+            request,
+            current_user_id,
+            "read",
+            "ConditionMedication",
+            record_id=condition_id,
+            patient_id=db_condition.patient_id,
+            count=len(result),
+        )
+
+        return result
+
+
 # Generic condition routes (must come after specific medication routes)
+
 
 @router.get("/{condition_id}", response_model=ConditionWithRelations)
 def read_condition(
@@ -656,6 +668,7 @@ def read_condition(
     condition_id: int,
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Get condition by ID with related information - only allows access to user's own conditions."""
     with handle_database_errors(request=request):
@@ -666,7 +679,13 @@ def read_condition(
             relations=["patient", "practitioner", "treatments"],
         )
         handle_not_found(condition_obj, "Condition")
-        verify_patient_ownership(condition_obj, current_user_patient_id, "condition")
+        verify_patient_ownership(
+            condition_obj,
+            current_user_patient_id,
+            "condition",
+            db=db,
+            current_user=current_user,
+        )
 
         log_data_access(
             logger,
@@ -675,7 +694,7 @@ def read_condition(
             "read",
             "Condition",
             record_id=condition_id,
-            patient_id=current_user_patient_id
+            patient_id=condition_obj.patient_id,
         )
 
         return condition_obj
@@ -728,6 +747,7 @@ def delete_condition(
         request=request,
         current_user=current_user,
         current_user_patient_id=current_user_patient_id,
+        file_entity_types=("condition",),
     )
 
 
@@ -736,7 +756,7 @@ def get_active_conditions(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """Get all active conditions for a patient."""
@@ -750,7 +770,7 @@ def get_active_conditions(
             "read",
             "Condition",
             patient_id=patient_id,
-            count=len(conditions)
+            count=len(conditions),
         )
 
         return conditions
@@ -763,10 +783,10 @@ def get_patient_conditions(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     current_user_id: int = Depends(deps.get_current_user_id),
     skip: int = 0,
-    limit: int = Query(default=100, le=100),
+    limit: int = Query(default=10000, le=10000),
 ) -> Any:
     """Get all conditions for a specific patient."""
     with handle_database_errors(request=request):
@@ -781,7 +801,7 @@ def get_patient_conditions(
             "read",
             "Condition",
             patient_id=patient_id,
-            count=len(conditions)
+            count=len(conditions),
         )
 
         return conditions
@@ -789,7 +809,11 @@ def get_patient_conditions(
 
 # Medication-focused endpoints (for showing conditions on medication view)
 
-@router.get("/medication/{medication_id}/conditions", response_model=List[ConditionMedicationWithDetails])
+
+@router.get(
+    "/medication/{medication_id}/conditions",
+    response_model=List[MedicationConditionWithDetails],
+)
 def get_medication_conditions(
     *,
     medication_id: int,
@@ -807,31 +831,31 @@ def get_medication_conditions(
                 "medication_not_found",
                 request,
                 f"Medication with ID {medication_id} not found",
-                user_id=current_user.id
+                user_id=current_user.id,
             )
             raise NotFoundException(
                 resource="Medication",
                 message=f"Medication with ID {medication_id} not found",
-                request=request
+                request=request,
             )
 
         # Verify access using multi-patient system
-        from app.services.patient_access import PatientAccessService
         from app.models.models import Patient
+        from app.services.patient_access import PatientAccessService
 
-        patient_record = db.query(Patient).filter(Patient.id == db_medication.patient_id).first()
+        patient_record = (
+            db.query(Patient).filter(Patient.id == db_medication.patient_id).first()
+        )
         if not patient_record:
             log_security_event(
                 logger,
                 "patient_not_found",
                 request,
                 f"Patient {db_medication.patient_id} not found for medication {medication_id}",
-                user_id=current_user.id
+                user_id=current_user.id,
             )
             raise NotFoundException(
-                resource="Patient",
-                message="Patient not found",
-                request=request
+                resource="Patient", message="Patient not found", request=request
             )
 
         access_service = PatientAccessService(db)
@@ -843,25 +867,20 @@ def get_medication_conditions(
                 f"User denied view access to medication {medication_id}",
                 user_id=current_user.id,
                 patient_id=patient_record.id,
-                medication_id=medication_id
+                medication_id=medication_id,
             )
             raise ForbiddenException(
-                message="Access denied to this medication",
-                request=request
+                message="Access denied to this medication", request=request
             )
 
-        # Get condition relationships
-        relationships = condition_medication.get_by_medication(db, medication_id=medication_id)
+        # Get condition relationships, with the conditions, in one query
+        relationships = condition_medication.get_by_medication_with_details(
+            db, medication_id=medication_id
+        )
 
-        # Enhance with condition details
-        enhanced_relationships = []
-        for rel in relationships:
-            condition_obj = condition.get(db, id=rel.condition_id)
-            # Verify the condition belongs to the same patient as the medication
-            if condition_obj and condition_obj.patient_id != db_medication.patient_id:
-                condition_obj = None  # Don't include conditions from other patients
-
-            enhanced_relationships.append({
+        # A link to another patient's condition is never shown
+        enhanced_relationships = [
+            {
                 "id": rel.id,
                 "condition_id": rel.condition_id,
                 "medication_id": rel.medication_id,
@@ -873,8 +892,11 @@ def get_medication_conditions(
                     "diagnosis": condition_obj.diagnosis,
                     "status": condition_obj.status,
                     "severity": condition_obj.severity,
-                } if condition_obj else None
-            })
+                },
+            }
+            for rel, condition_obj in relationships
+            if condition_obj.patient_id == db_medication.patient_id
+        ]
 
         log_data_access(
             logger,
@@ -884,7 +906,13 @@ def get_medication_conditions(
             "ConditionMedication",
             patient_id=patient_record.id,
             medication_id=medication_id,
-            count=len(relationships)
+            count=len(enhanced_relationships),
         )
 
         return enhanced_relationships
+
+
+register_record_encounter_routes(router, "conditions")
+register_record_lab_result_routes(router, "conditions")
+register_record_imaging_study_routes(router, "conditions")
+register_record_injury_symptom_routes(router, "conditions")

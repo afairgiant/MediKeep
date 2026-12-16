@@ -1,11 +1,23 @@
 """Schemas for Medical Equipment."""
+
 from datetime import date, datetime
-from typing import Optional, List
+from typing import ClassVar, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator, ValidationInfo
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
-from app.schemas.base_tags import TaggedEntityMixin
-
+from app.schemas.base_tags import (
+    TaggedEntityMixin,
+    TaggedEntityResponseMixin,
+    TaggedEntityUpdateMixin,
+)
+from app.schemas.merged_rules import MergedRule, ordered_check
+from app.schemas.read_model import read_model
 
 # Valid equipment types
 EQUIPMENT_TYPES = [
@@ -35,8 +47,14 @@ EQUIPMENT_TYPES = [
 EQUIPMENT_STATUSES = ["active", "inactive", "replaced", "returned", "lost"]
 
 
+check_service_dates = ordered_check(
+    "Next service date cannot be before last service date"
+)
+
+
 class MedicalEquipmentBase(TaggedEntityMixin):
     """Base schema for medical equipment."""
+
     equipment_name: str = Field(
         ..., min_length=2, max_length=200, description="Name of the equipment"
     )
@@ -81,19 +99,17 @@ class MedicalEquipmentBase(TaggedEntityMixin):
     @model_validator(mode="after")
     def validate_dates(self):
         """Validate that service dates are logical."""
-        if self.last_service_date and self.next_service_date:
-            if self.next_service_date < self.last_service_date:
-                raise ValueError("Next service date cannot be before last service date")
+        check_service_dates(self.last_service_date, self.next_service_date)
         return self
 
 
 class MedicalEquipmentCreate(MedicalEquipmentBase):
     """Schema for creating medical equipment."""
-    pass
 
 
-class MedicalEquipmentUpdate(BaseModel):
+class MedicalEquipmentUpdate(TaggedEntityUpdateMixin):
     """Schema for updating medical equipment."""
+
     equipment_name: Optional[str] = Field(None, min_length=2, max_length=200)
     equipment_type: Optional[str] = Field(None, min_length=2, max_length=100)
     manufacturer: Optional[str] = Field(None, max_length=200)
@@ -107,7 +123,10 @@ class MedicalEquipmentUpdate(BaseModel):
     supplier: Optional[str] = Field(None, max_length=200)
     notes: Optional[str] = Field(None, max_length=5000)
     practitioner_id: Optional[int] = Field(None, gt=0)
-    tags: Optional[List[str]] = None
+
+    MERGED_RULES: ClassVar[tuple[MergedRule, ...]] = (
+        MergedRule(("last_service_date", "next_service_date"), check_service_dates),
+    )
 
     @field_validator("equipment_type")
     @classmethod
@@ -124,13 +143,18 @@ class MedicalEquipmentUpdate(BaseModel):
     def validate_status(cls, v):
         if v is not None:
             if v.lower() not in EQUIPMENT_STATUSES:
-                raise ValueError(f"Status must be one of: {', '.join(EQUIPMENT_STATUSES)}")
+                raise ValueError(
+                    f"Status must be one of: {', '.join(EQUIPMENT_STATUSES)}"
+                )
             return v.lower()
         return v
 
 
-class MedicalEquipmentResponse(MedicalEquipmentBase):
+class MedicalEquipmentResponse(
+    TaggedEntityResponseMixin, read_model(MedicalEquipmentBase)
+):
     """Schema for medical equipment response."""
+
     id: int
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
@@ -140,6 +164,7 @@ class MedicalEquipmentResponse(MedicalEquipmentBase):
 
 class MedicalEquipmentWithRelations(MedicalEquipmentResponse):
     """Schema for medical equipment with related entities."""
+
     patient: Optional[dict] = None
     practitioner: Optional[dict] = None
 
@@ -148,6 +173,7 @@ class MedicalEquipmentWithRelations(MedicalEquipmentResponse):
 
 class MedicalEquipmentSummary(BaseModel):
     """Summary schema for medical equipment."""
+
     id: int
     equipment_name: str
     equipment_type: str

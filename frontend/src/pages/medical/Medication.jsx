@@ -1,10 +1,4 @@
-import React, {
-  useState,
-  useRef,
-  useEffect,
-  useCallback,
-  useMemo,
-} from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
@@ -15,7 +9,6 @@ import {
   Text,
   Container,
   Paper,
-  Title,
   Badge,
   Group,
 } from '@mantine/core';
@@ -34,9 +27,9 @@ import MedicalPageAlerts from '../../components/shared/MedicalPageAlerts';
 import { apiService } from '../../services/api';
 import { useDateFormat } from '../../hooks/useDateFormat';
 import { getMedicalPageConfig } from '../../utils/medicalPageConfigs';
+import { getWontFireWarning } from '../../utils/medicationReminders';
 import { usePatientWithStaticData } from '../../hooks/useGlobalData';
 import { getEntityFormatters } from '../../utils/tableFormatters';
-import { navigateToEntity } from '../../utils/linkNavigation';
 import { PageHeader } from '../../components';
 import { ResponsiveTable } from '../../components/adapters';
 import MedicalPageFilters from '../../components/shared/MedicalPageFilters';
@@ -53,20 +46,48 @@ import { withResponsive } from '../../hoc/withResponsive';
 import { useResponsive } from '../../hooks/useResponsive';
 import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
 import { usePagination } from '../../hooks/usePagination';
-import {
-  MEDICATION_TYPES,
-  MEDICATION_TYPE_LABELS,
-} from '../../constants/medicationTypes';
+import { MEDICATION_TYPES } from '../../constants/medicationTypes';
 import { useFormSubmissionWithUploads } from '../../hooks/useFormSubmissionWithUploads';
 import logger from '../../services/logger';
+import { usePatientPermissions } from '../../hooks/usePatientPermissions';
+import { linkPendingVisitsOrWarn } from '../../utils/recordVisitLinks';
+import {
+  linkPendingRecordLinksOrWarn,
+  pendingByKind,
+} from '../../utils/pendingRecordLinks';
+import { RECORD_OWNER_KINDS } from '../../constants/injurySymptomLinks';
+import { linkPendingLabResultsOrWarn } from '../../utils/recordLabResultLinks';
+import { linkPendingMedicationConditionsOrWarn } from '../../utils/medicationConditionLinks';
+import {
+  INITIAL_MEDICATION_FORM_DATA,
+  buildMedicationPayload,
+  validateMedicationForm,
+} from '../../utils/medicationFormUtils';
+
+// The "active" sort field (sort dropdown's "Status (Active First)" option)
+// groups by status, so a click on the table's Status column should reuse it
+// rather than falling back to a plain alphabetical status sort.
+const SORT_FIELD_TO_COLUMN = { active: 'status' };
+const COLUMN_TO_SORT_FIELD = { status: 'active' };
 
 const Medication = () => {
   const { t } = useTranslation(['common', 'medical', 'shared']);
+  const { isViewOnly, viewOnlyTooltip } = usePatientPermissions();
   const { formatDate } = useDateFormat();
   const navigate = useNavigate();
   const responsive = useResponsive();
   const [viewMode, setViewMode] = usePersistedViewMode('medications');
-  const { page, setPage, pageSize, handlePageSizeChange, paginateData, totalPages, resetPage, clampPage, PAGE_SIZE_OPTIONS } = usePagination();
+  const {
+    page,
+    setPage,
+    pageSize,
+    handlePageSizeChange,
+    paginateData,
+    totalPages,
+    resetPage,
+    clampPage,
+    PAGE_SIZE_OPTIONS,
+  } = usePagination();
 
   // Form state - moved up to be available for refs logic
   const [showAddForm, setShowAddForm] = useState(false);
@@ -101,6 +122,7 @@ const Medication = () => {
     items: medications,
     currentPatient,
     loading,
+    listLoading,
     error,
     successMessage,
     createItem,
@@ -109,8 +131,11 @@ const Medication = () => {
     refreshData,
     clearError,
     setError,
+    formError,
+    setFormError,
   } = useMedicalData({
     entityName: 'medication',
+    entityLabel: t('medical:entityNames.medication'),
     apiMethodsConfig: {
       getAll: signal => apiService.getMedications(signal),
       getByPatient: (patientId, signal) =>
@@ -123,27 +148,36 @@ const Medication = () => {
     requiresPatient: true,
   });
 
-  // Fetch conditions for the condition-linking dropdown in the form and view modal.
-  // Depends on currentPatient so it refreshes when the active patient changes.
-  // Fetches all conditions (including inactive) so they can be linked to medications.
-  const [conditions, setConditions] = useState([]);
-  useEffect(() => {
-    if (!currentPatient?.id) return;
-    apiService.getConditionsDropdown(false).then(data => {
-      setConditions(data || []);
-    }).catch(err => {
-      logger.warn('Failed to fetch conditions dropdown:', err);
-    });
-  }, [currentPatient?.id]);
-
   // Get standardized configuration
   const config = getMedicalPageConfig('medications');
 
+  // Enrich with practitioner/pharmacy display names *before* filtering and
+  // sorting, so the global search box and Sort dropdown/table-header sort
+  // can match on those names instead of only the underlying *_id fields.
+  const medicationsWithNames = useMemo(() => {
+    return medications.map(medication => ({
+      ...medication,
+      // Prefer the nested practitioner/pharmacy object the API already
+      // returns (MedicationResponseWithNested) before falling back to an
+      // ID lookup against the separately-fetched practitioners/pharmacies
+      // lists, so the name isn't blank while those lists are still loading.
+      practitioner_name:
+        medication.practitioner?.name ||
+        practitioners.find(p => p.id === medication.practitioner_id)?.name ||
+        '',
+      pharmacy_name:
+        medication.pharmacy?.name ||
+        pharmacies.find(p => p.id === medication.pharmacy_id)?.name ||
+        '',
+    }));
+  }, [medications, practitioners, pharmacies]);
+
   // Use standardized data management
-  const dataManagement = useDataManagement(medications, config);
+  const dataManagement = useDataManagement(medicationsWithNames, config);
 
   // File count management for cards
-  const { fileCounts, fileCountsLoading, cleanupFileCount, refreshFileCount } = useEntityFileCounts('medication', medications);
+  const { fileCounts, fileCountsLoading, cleanupFileCount, refreshFileCount } =
+    useEntityFileCounts('medication', medications);
 
   // View modal navigation with URL deep linking
   const {
@@ -157,14 +191,20 @@ const Medication = () => {
   });
 
   // Display medication purpose (indication only, since conditions are now linked via many-to-many)
-  const getMedicationPurpose = (medication, asText = false) => {
+  const getMedicationPurpose = (medication, _asText = false) => {
     const indication = medication.indication?.trim();
     return indication || '-';
   };
 
   // Get standardized formatters for medications with linking support
   const formatters = {
-    ...getEntityFormatters('medications', practitioners, navigate, null, formatDate),
+    ...getEntityFormatters(
+      'medications',
+      practitioners,
+      navigate,
+      null,
+      formatDate
+    ),
     // Override indication formatter to use smart display (text version for tables)
     indication: (value, medication) => getMedicationPurpose(medication, true),
   };
@@ -177,21 +217,12 @@ const Medication = () => {
 
   // Form data state
   const [formData, setFormData] = useState({
-    medication_name: '',
-    alternative_name: '',
-    medication_type: 'prescription',
-    dosage: '',
-    frequency: '',
-    route: '',
-    indication: '',
-    effective_period_start: '',
-    effective_period_end: '',
-    status: 'active',
-    practitioner_id: null,
-    pharmacy_id: null,
-    notes: '',
-    side_effects: '',
-    condition_ids: [],
+    ...INITIAL_MEDICATION_FORM_DATA,
+    pending_condition_links: [],
+    pending_visit_links: [],
+    pending_injury_links: [],
+    pending_symptom_links: [],
+    pending_lab_result_links: [],
   });
 
   const {
@@ -206,6 +237,7 @@ const Medication = () => {
     statusMessage,
   } = useFormSubmissionWithUploads({
     entityType: 'medication',
+    onFormError: setFormError,
     onSuccess: () => {
       resetForm();
 
@@ -214,7 +246,7 @@ const Medication = () => {
         refreshData();
       }
     },
-    onError: (error) => {
+    onError: error => {
       logger.error('medications_form_error', {
         message: 'Form submission error in medications',
         error,
@@ -245,22 +277,12 @@ const Medication = () => {
 
   const resetForm = useCallback(() => {
     setFormData({
-      medication_name: '',
-      alternative_name: '',
-      medication_type: 'prescription',
-      dosage: '',
-      frequency: '',
-      route: '',
-      indication: '',
-      effective_period_start: '',
-      effective_period_end: '',
-      status: 'active',
-      practitioner_id: null,
-      pharmacy_id: null,
-      notes: '',
-      side_effects: '',
-      tags: [],
-      condition_ids: [],
+      ...INITIAL_MEDICATION_FORM_DATA,
+      pending_condition_links: [],
+      pending_visit_links: [],
+      pending_injury_links: [],
+      pending_symptom_links: [],
+      pending_lab_result_links: [],
     });
     setEditingMedication(null);
     setShowAddForm(false);
@@ -268,6 +290,7 @@ const Medication = () => {
 
   const handleAddMedication = () => {
     resetSubmission();
+    setFormError(null);
     setDocumentManagerMethods(null);
     resetForm();
     setShowAddForm(true);
@@ -275,36 +298,56 @@ const Medication = () => {
 
   const handleCloseForm = useCallback(() => {
     if (isBlocking) return;
+    // Files added in the Edit form are attached straight away, so refresh
+    // the card's count even when the form closes without saving
+    if (editingMedication) refreshFileCount(editingMedication.id);
     setShowAddForm(false);
     setEditingMedication(null);
-  }, [isBlocking]);
+    // A new record whose upload failed is saved but not listed yet
+    if (needsRefreshAfterSubmissionRef.current) {
+      needsRefreshAfterSubmissionRef.current = false;
+      refreshData();
+    }
+  }, [isBlocking, editingMedication, refreshFileCount, refreshData]);
 
-  const handleEditMedication = useCallback(medication => {
-    resetSubmission();
-    setFormData({
-      medication_name: medication.medication_name || '',
-      alternative_name: medication.alternative_name || '',
-      medication_type: medication.medication_type || 'prescription',
-      dosage: medication.dosage || '',
-      frequency: medication.frequency || '',
-      route: medication.route || '',
-      indication: medication.indication || '',
-      effective_period_start: medication.effective_period_start || '',
-      effective_period_end: medication.effective_period_end || '',
-      status: medication.status || 'active',
-      practitioner_id: medication.practitioner_id
-        ? String(medication.practitioner_id)
-        : null,
-      pharmacy_id: medication.pharmacy_id
-        ? String(medication.pharmacy_id)
-        : null,
-      notes: medication.notes || '',
-      side_effects: medication.side_effects || '',
-      tags: medication.tags || [],
-    });
-    setEditingMedication(medication);
-    setShowAddForm(true);
-  }, []);
+  const handleEditMedication = useCallback(
+    medication => {
+      resetSubmission();
+      setFormError(null);
+      setFormData({
+        medication_name: medication.medication_name || '',
+        alternative_name: medication.alternative_name || '',
+        medication_type: medication.medication_type || 'prescription',
+        dosage: medication.dosage || '',
+        frequency: medication.frequency || '',
+        route: medication.route || '',
+        indication: medication.indication || '',
+        effective_period_start: medication.effective_period_start || '',
+        effective_period_end: medication.effective_period_end || '',
+        status: medication.status || 'active',
+        practitioner_id: medication.practitioner_id
+          ? String(medication.practitioner_id)
+          : null,
+        pharmacy_id: medication.pharmacy_id
+          ? String(medication.pharmacy_id)
+          : null,
+        notes: medication.notes || '',
+        side_effects: medication.side_effects || '',
+        tags: medication.tags || [],
+        reminder_enabled: Boolean(medication.reminder_enabled),
+        reminder_times: Array.isArray(medication.reminder_times)
+          ? medication.reminder_times
+          : [],
+        reminder_days: Array.isArray(medication.reminder_days)
+          ? medication.reminder_days
+          : null,
+        reminder_message: medication.reminder_message || '',
+      });
+      setEditingMedication(medication);
+      setShowAddForm(true);
+    },
+    [resetSubmission, setFormError]
+  );
 
   const handleDeleteMedication = async medicationId => {
     const success = await deleteItem(medicationId);
@@ -318,19 +361,12 @@ const Medication = () => {
     async e => {
       e.preventDefault();
 
-      if (!currentPatient?.id) {
-        setError('Patient information not available');
-        return;
-      }
-
-      const medicationName = formData.medication_name?.trim() || '';
-      if (!medicationName) {
-        setError('Medication name is required');
-        return;
-      }
-
-      if (medicationName.length < 2) {
-        setError('Medication name must be at least 2 characters long');
+      const validationError = validateMedicationForm(
+        formData,
+        currentPatient?.id
+      );
+      if (validationError) {
+        setFormError(validationError);
         return;
       }
 
@@ -340,37 +376,15 @@ const Medication = () => {
         return;
       }
 
-      const medicationData = {
-        medication_name: medicationName,
-        alternative_name: formData.alternative_name?.trim() || null,
-        medication_type: formData.medication_type || 'prescription',
-        dosage: formData.dosage?.trim() || null,
-        frequency: formData.frequency?.trim() || null,
-        route: formData.route?.trim() || null,
-        indication: formData.indication?.trim() || null,
-        status: formData.status || 'active',
-        patient_id: currentPatient.id,
-        practitioner_id: formData.practitioner_id
-          ? parseInt(formData.practitioner_id)
-          : null,
-        pharmacy_id: formData.pharmacy_id
-          ? parseInt(formData.pharmacy_id)
-          : null,
-        notes: formData.notes?.trim() || null,
-        side_effects: formData.side_effects?.trim() || null,
-        tags: formData.tags || [],
-      };
-
-      if (formData.effective_period_start) {
-        medicationData.effective_period_start = formData.effective_period_start;
-      }
-      if (formData.effective_period_end) {
-        medicationData.effective_period_end = formData.effective_period_end;
-      }
+      const medicationData = buildMedicationPayload(
+        formData,
+        currentPatient.id
+      );
 
       try {
         let success;
         let resultId;
+        let createdMedication = null;
 
         if (editingMedication) {
           success = await updateItem(editingMedication.id, medicationData);
@@ -380,36 +394,50 @@ const Medication = () => {
           success = !!result;
           resultId = result?.id;
           if (success) {
+            createdMedication = result;
             needsRefreshAfterSubmissionRef.current = true;
           }
+        }
+
+        // Link what was chosen in the Add form now that the record exists
+        if (success && resultId && !editingMedication) {
+          await Promise.allSettled([
+            linkPendingRecordLinksOrWarn(
+              'medications',
+              resultId,
+              pendingByKind(formData, RECORD_OWNER_KINDS.medications)
+            ),
+            linkPendingVisitsOrWarn(
+              'medications',
+              resultId,
+              formData.pending_visit_links
+            ),
+            linkPendingLabResultsOrWarn(
+              'medications',
+              resultId,
+              formData.pending_lab_result_links
+            ),
+            linkPendingMedicationConditionsOrWarn(
+              resultId,
+              formData.pending_condition_links
+            ),
+          ]);
         }
 
         completeFormSubmission(success, resultId);
 
         if (success && resultId) {
-          if (!editingMedication && formData.condition_ids.length > 0) {
-            const linkResults = await Promise.allSettled(
-              formData.condition_ids.map(conditionId => {
-                const id = parseInt(conditionId, 10);
-                return apiService.createConditionMedication(id, {
-                  medication_id: resultId,
-                });
-              })
-            );
-            const failures = linkResults.filter(r => r.status === 'rejected');
-            if (failures.length > 0) {
-              logger.warn('medications_condition_link_partial_failure', {
-                message: `Failed to link ${failures.length} of ${formData.condition_ids.length} conditions`,
-                medicationId: resultId,
-                failedCount: failures.length,
-                component: 'Medication',
-              });
-              notifications.show({
-                title: t('medical:medications.form.conditionLinkPartialFailure', { count: failures.length }),
-                message: t('medical:medications.form.conditionLinkFailed'),
-                color: 'yellow',
-              });
-            }
+          // Reminders that can never fire are easy to save by accident
+          // (lapsed effective period, non-active status). Surface it at the
+          // moment of saving, not just inside the Reminders tab.
+          const wontFireWarning = getWontFireWarning(medicationData, t);
+          if (wontFireWarning) {
+            notifications.show({
+              title: wontFireWarning.title,
+              message: wontFireWarning.message,
+              color: 'yellow',
+              autoClose: 10000,
+            });
           }
 
           const hasPendingFiles = documentManagerMethods?.hasPendingFiles?.();
@@ -437,12 +465,12 @@ const Medication = () => {
                 component: 'Medication',
               });
               completeFileUpload(false, 0, pendingCount);
+              // Saved now, so Save again updates it instead of adding a copy
+              if (createdMedication) setEditingMedication(createdMedication);
             }
           } else {
             completeFileUpload(true, 0, 0);
           }
-        } else {
-          handleSubmissionFailure(new Error('Form submission failed'), 'form');
         }
       } catch (error) {
         logger.error('medications_submission_error', {
@@ -457,11 +485,9 @@ const Medication = () => {
       formData,
       currentPatient,
       editingMedication,
-      setError,
+      setFormError,
       updateItem,
       createItem,
-      resetForm,
-      refreshData,
       startSubmission,
       canSubmit,
       completeFormSubmission,
@@ -474,34 +500,47 @@ const Medication = () => {
     ]
   );
 
-  // Get processed data from data management and add practitioner/pharmacy names for sorting
-  const processedMedications = useMemo(() => {
-    return dataManagement.data.map(medication => ({
-      ...medication,
-      // Add practitioner name for sorting
-      practitioner_name: medication.practitioner_id
-        ? practitioners.find(p => p.id === medication.practitioner_id)?.name ||
-          ''
-        : '',
-      // Add pharmacy name for sorting
-      pharmacy_name: medication.pharmacy_id
-        ? pharmacies.find(p => p.id === medication.pharmacy_id)?.name || ''
-        : '',
-    }));
-  }, [dataManagement.data, practitioners, pharmacies]);
+  // dataManagement.data is already filtered, sorted, and name-enriched.
+  const processedMedications = dataManagement.data;
 
   const paginatedMedications = paginateData(processedMedications);
 
-  useEffect(() => { resetPage(); }, [dataManagement.hasActiveFilters, resetPage]);
-  useEffect(() => { clampPage(processedMedications.length); }, [processedMedications.length, clampPage]);
+  // Share sort state between the filter bar's Sort dropdown and the table's
+  // clickable column headers instead of letting the table sort its own
+  // (page-local, disconnected) copy.
+  const tableSortBy =
+    SORT_FIELD_TO_COLUMN[dataManagement.sortBy] ?? dataManagement.sortBy;
 
-  if (loading) {
-    return <MedicalPageLoading message={t('medications.loading', 'Loading medications...')} />;
+  const handleTableSort = useCallback(
+    columnKey => {
+      dataManagement.handleSortChange(
+        COLUMN_TO_SORT_FIELD[columnKey] ?? columnKey
+      );
+    },
+    [dataManagement]
+  );
+
+  useEffect(() => {
+    resetPage();
+  }, [dataManagement.hasActiveFilters, resetPage]);
+  useEffect(() => {
+    clampPage(processedMedications.length);
+  }, [processedMedications.length, clampPage]);
+
+  if (listLoading) {
+    return (
+      <MedicalPageLoading
+        message={t('medications.loading', 'Loading medications...')}
+      />
+    );
   }
 
   return (
     <Container size="xl" py="sm">
-      <PageHeader title={t('shared:categories.medications', 'Medications')} icon="💊" />
+      <PageHeader
+        title={t('shared:categories.medications', 'Medications')}
+        icon="💊"
+      />
 
       <Stack gap="sm" mt="md">
         <MedicalPageAlerts
@@ -516,6 +555,8 @@ const Medication = () => {
             onClick: handleAddMedication,
             leftSection: <IconPlus size={16} />,
             size: 'sm',
+            disabled: isViewOnly,
+            tooltip: viewOnlyTooltip,
           }}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
@@ -653,6 +694,7 @@ const Medication = () => {
 
         {/* Form Modal */}
         <MedicationFormWrapper
+          formError={formError}
           isOpen={showAddForm}
           onClose={handleCloseForm}
           title={editingMedication ? 'Edit Medication' : 'Add New Medication'}
@@ -662,12 +704,12 @@ const Medication = () => {
           practitioners={practitioners}
           pharmacies={pharmacies}
           editingMedication={editingMedication}
-          conditions={conditions}
+          patientId={currentPatient?.id}
           navigate={navigate}
           isLoading={isBlocking}
           statusMessage={statusMessage}
           onDocumentManagerRef={setDocumentManagerMethods}
-          onFileUploadComplete={(success, completedCount, failedCount) => {
+          onFileUploadComplete={(success, _completedCount, _failedCount) => {
             if (success && editingMedication?.id) {
               refreshFileCount(editingMedication.id);
             }
@@ -683,16 +725,25 @@ const Medication = () => {
           {processedMedications.length === 0 ? (
             <EmptyState
               icon={IconAlertTriangle}
-              title={t('medications.noMedications', 'No medications or supplements found')}
+              title={t(
+                'medications.noMedications',
+                'No medications or supplements found'
+              )}
               hasActiveFilters={dataManagement.hasActiveFilters}
-              filteredMessage={t('shared:emptyStates.adjustSearch', 'Try adjusting your search or filter criteria.')}
-              noDataMessage={t('medications.clickToStart', 'Click "Add New Medication" to get started.')}
+              filteredMessage={t(
+                'shared:emptyStates.adjustSearch',
+                'Try adjusting your search or filter criteria.'
+              )}
+              noDataMessage={t(
+                'medications.clickToStart',
+                'Click "Add New Medication" to get started.'
+              )}
             />
           ) : viewMode === 'cards' ? (
             <AnimatedCardGrid
               items={paginatedMedications}
               staggerDelay={0.05}
-              renderCard={(medication) => (
+              renderCard={medication => (
                 <MedicationCard
                   medication={medication}
                   onView={handleViewMedication}
@@ -702,15 +753,22 @@ const Medication = () => {
                   fileCount={fileCounts[medication.id] || 0}
                   fileCountLoading={fileCountsLoading[medication.id] || false}
                   onError={setError}
+                  disableActions={isViewOnly}
+                  disableActionsTooltip={viewOnlyTooltip}
                 />
               )}
             />
           ) : (
             <Paper shadow="sm" radius="md" withBorder>
               <ResponsiveTable
-                persistKey="medications"
                 data={paginatedMedications}
                 pagination={false}
+                sortBy={tableSortBy}
+                sortDirection={dataManagement.sortOrder}
+                onSort={handleTableSort}
+                disableEdit={isViewOnly}
+                disableDelete={isViewOnly}
+                disableActionsTooltip={viewOnlyTooltip}
                 columns={[
                   {
                     header: 'Medication Name',
@@ -792,7 +850,15 @@ const Medication = () => {
             </Paper>
           )}
           {processedMedications.length > 0 && (
-            <PaginationControls page={page} totalPages={totalPages(processedMedications.length)} pageSize={pageSize} totalRecords={processedMedications.length} onPageChange={setPage} onPageSizeChange={handlePageSizeChange} pageSizeOptions={PAGE_SIZE_OPTIONS} />
+            <PaginationControls
+              page={page}
+              totalPages={totalPages(processedMedications.length)}
+              pageSize={pageSize}
+              totalRecords={processedMedications.length}
+              onPageChange={setPage}
+              onPageSizeChange={handlePageSizeChange}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+            />
           )}
         </motion.div>
 
@@ -803,9 +869,9 @@ const Medication = () => {
           medication={viewingMedication}
           onEdit={handleEditMedication}
           navigate={navigate}
-          onError={setError}
           practitioners={practitioners}
-          conditions={conditions}
+          disableEdit={isViewOnly}
+          disableEditTooltip={viewOnlyTooltip}
         />
       </Stack>
     </Container>

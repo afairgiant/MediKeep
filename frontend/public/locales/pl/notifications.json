@@ -1,8 +1,11 @@
 {
+  "categories": {
+    "medical": "Medyczne"
+  },
   "channels": {
     "add": "Dodaj kanał",
     "configTitle": "Konfiguracja {{type}}",
-    "confirmDelete": "Jesteś pewien, że chcesz usunąć ten kanał?",
+    "confirmDelete": "Czy na pewno chcesz usunąć ten kanał?",
     "createError": "Nie udało się utworzyć kanału",
     "createFailed": "Nie udało się utworzyć kanału",
     "createSuccess": "Kanał utworzony pomyślnie",
@@ -11,7 +14,7 @@
     "deleteError": "Nie udało się usunąć kanału",
     "deleteFailed": "Nie udało się usunąć kanału",
     "deleteSuccess": "Kanał usunięty pomyślnie",
-    "description": "Dodaj i zarządzaj kanałami dostarczania powiadomień",
+    "description": "Dodawaj i zarządzaj kanałami dostarczania powiadomień",
     "discord": {
       "avatarUrl": {
         "description": "Niestandardowy awatar dla bota powiadomień",
@@ -25,7 +28,7 @@
       },
       "webhookUrl": {
         "description": "Utwórz webhook w ustawieniach serwera Discord",
-        "label": "URL webhook",
+        "label": "URL webhooka",
         "placeholder": "https://discord.com/api/webhooks/..."
       }
     },
@@ -37,7 +40,7 @@
         "placeholder": "notifications@example.com"
       },
       "smtpHost": {
-        "description": "Serwer SMTP Twojego dostawcy e-mail",
+        "description": "Serwer SMTP Twojego dostawcy poczty e-mail",
         "label": "Serwer SMTP",
         "placeholder": "smtp.gmail.com"
       },
@@ -47,7 +50,7 @@
         "placeholder": "Hasło aplikacji lub hasło e-mail"
       },
       "smtpPort": {
-        "description": "Zwykle 587 (TLS) lub 465 (SSL)",
+        "description": "Zazwyczaj 587 (TLS) lub 465 (SSL)",
         "label": "Port SMTP",
         "placeholder": "587"
       },
@@ -57,7 +60,7 @@
         "placeholder": "twoj-email@gmail.com"
       },
       "toEmail": {
-        "description": "Gdzie wysyłać powiadomienia",
+        "description": "Adres, na który będą wysyłane powiadomienia",
         "label": "Na adres e-mail",
         "placeholder": "twoj-email@example.com"
       },
@@ -67,9 +70,9 @@
       }
     },
     "empty": "Nie skonfigurowano żadnych kanałów powiadomień.",
-    "emptyHint": "Dodaj kanał, aby rozpocząć otrzymywanie powiadomień przez Discord, Email, Gotify lub Webhook.",
+    "emptyHint": "Dodaj kanał, aby rozpocząć otrzymywanie powiadomień przez Discord, e-mail, Gotify, ntfy lub webhook.",
     "errors": {
-      "fieldRequired": "{{field}} jest wymagane",
+      "fieldRequired": "Pole {{field}} jest wymagane",
       "nameRequired": "Nazwa kanału jest wymagana"
     },
     "fields": {
@@ -85,7 +88,7 @@
         "label": "Włącz kanał"
       },
       "name": {
-        "description": "Przyjazna nazwa do identyfikacji tego kanału",
+        "description": "Przyjazna nazwa umożliwiająca identyfikację tego kanału",
         "label": "Nazwa kanału",
         "placeholder": "np. Mój serwer Discord"
       },
@@ -103,7 +106,7 @@
         "placeholder": "Token aplikacji z Gotify"
       },
       "priority": {
-        "description": "Priorytet wiadomości (1-10, domyślnie 5)",
+        "description": "Priorytet wiadomości (1–10, domyślnie 5)",
         "placeholder": "5"
       },
       "serverUrl": {
@@ -116,20 +119,41 @@
     "loadError": "Nie udało się załadować szczegółów kanału",
     "noChannels": "Brak skonfigurowanych kanałów powiadomień",
     "noChannelsHint": "Dodaj kanał, aby rozpocząć otrzymywanie powiadomień",
-    "notificationsSent": "{{count}} powiadomień wysłanych",
-    "sentCount_one": "{{count}} wysłanych",
-    "sentCount_few": "{{count}} sent",
-    "sentCount_many": "{{count}} sent",
-    "sentCount_other": "{{count}} wysłanych",
+    "notificationsSent": "Wysłano {{count}} powiadomień",
+    "ntfy": {
+      "authToken": {
+        "description": "Token Bearer dla chronionych tematów (pozostaw puste dla tematów publicznych)",
+        "label": "Token uwierzytelniania (opcjonalnie)",
+        "placeholder": "tk_..."
+      },
+      "priority": {
+        "description": "Priorytet wiadomości (1=min, 3=domyślnie, 5=maks)",
+        "label": "Priorytet",
+        "placeholder": "3"
+      },
+      "serverUrl": {
+        "description": "Adres URL serwera ntfy (domyślnie: https://ntfy.sh)",
+        "label": "Adres URL serwera",
+        "placeholder": "https://ntfy.sh"
+      },
+      "topic": {
+        "description": "Unikalna nazwa tematu. Subskrybuj ten sam temat na ntfy.sh lub w aplikacji ntfy.",
+        "label": "Temat",
+        "placeholder": "my-alerts"
+      }
+    },
+    "sentCount_one": "Wysłano {{count}}",
+    "sentCount_other": "Wysłano {{count}}",
     "test": "Test",
     "testError": "Nie udało się wysłać powiadomienia testowego",
-    "testFailed": "Powiadomienie testowe nieudane",
+    "testFailed": "Powiadomienie testowe nie powiodło się",
     "testing": "Testowanie...",
     "testSuccess": "Powiadomienie testowe wysłane pomyślnie!",
     "title": "Kanały powiadomień",
     "types": {
       "discord": "Discord",
       "gotify": "Gotify",
+      "ntfy": "ntfy",
       "webhook": "Webhook"
     },
     "updateError": "Nie udało się zaktualizować kanału",
@@ -138,9 +162,9 @@
     "verified": "Zweryfikowany",
     "webhook": {
       "authToken": {
-        "description": "Token autoryzacji dla webhook",
+        "description": "Token autoryzacji dla webhooka",
         "label": "Token uwierzytelniania (opcjonalnie)",
-        "placeholder": "Token nosiciela lub klucz API"
+        "placeholder": "Token Bearer lub klucz API"
       },
       "headers": {
         "description": "Obiekt JSON z niestandardowymi nagłówkami",
@@ -148,12 +172,12 @@
         "placeholder": "{\"Authorization\": \"Bearer token\"}"
       },
       "method": {
-        "description": "Metoda HTTP dla żądania webhook",
+        "description": "Metoda HTTP dla żądania webhooka",
         "label": "Metoda HTTP"
       },
       "url": {
-        "description": "Adres URL do otrzymywania ładunków powiadomień",
-        "label": "Adres URL webhook",
+        "description": "Adres URL do odbierania danych powiadomień",
+        "label": "Adres URL webhooka",
         "placeholder": "https://api.example.com/webhook"
       }
     }
@@ -161,21 +185,25 @@
   "description": "Skonfiguruj sposób otrzymywania powiadomień o ważnych zdarzeniach",
   "error": "Nie udało się załadować ustawień powiadomień",
   "events": {
+    "backup_code_used": {
+      "description": "Gdy kod zapasowy zostanie użyty do zalogowania na Twoje konto",
+      "name": "Użyto kodu zapasowego"
+    },
     "backup_completed": {
-      "description": "Gdy kopia zapasowa zostaje zakończona pomyślnie",
-      "name": "Kopia zapasowa zakończona"
+      "description": "Gdy kopia zapasowa zakończy się pomyślnie",
+      "name": "Kopia zapasowa ukończona"
     },
     "backup_failed": {
-      "description": "Gdy kopia zapasowa nie powiedzie się",
+      "description": "Gdy kopia zapasowa się nie powiedzie",
       "name": "Kopia zapasowa nieudana"
     },
     "immunization_due": {
-      "description": "Gdy szczepienie wkrótce się zbliża",
-      "name": "Szczepienie należne"
+      "description": "Gdy zbliża się termin szczepienia",
+      "name": "Zbliżający się termin szczepienia"
     },
     "immunization_overdue": {
-      "description": "Gdy szczepienie minęło termin",
-      "name": "Szczepienie zaległe"
+      "description": "Gdy termin szczepienia minął",
+      "name": "Szczepienie przeterminowane"
     },
     "invitation_accepted": {
       "description": "Gdy Twoje zaproszenie do udostępniania zostanie zaakceptowane",
@@ -186,28 +214,60 @@
       "name": "Otrzymano zaproszenie"
     },
     "lab_result_abnormal": {
-      "description": "Gdy wyniki badań są poza normą",
-      "name": "Nieprawidłowe wyniki badań"
+      "description": "Gdy wyniki badań laboratoryjnych są poza zakresem normy",
+      "name": "Nieprawidłowe wyniki badań laboratoryjnych"
     },
     "lab_result_available": {
-      "description": "Gdy dodane są nowe wyniki badań",
-      "name": "Wyniki badań dostępne"
+      "description": "Gdy zostaną dodane nowe wyniki badań laboratoryjnych",
+      "name": "Wyniki badań laboratoryjnych dostępne"
     },
     "login_from_new_device": {
-      "description": "Gdy Twoje konto jest dostępne z nowego urządzenia",
+      "description": "Gdy Twoje konto zostanie użyte z nowego urządzenia",
       "name": "Logowanie z nowego urządzenia"
     },
+    "mcp_access_reset": {
+      "description": "Gdy serwer unieważni wszystkie tokeny MCP: MCP wyłączono na serwerze lub przywrócono kopię zapasową",
+      "name": "Unieważniono wszystkie tokeny MCP"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Gdy administrator wyłączy Twój dostęp MCP lub unieważni Twoje tokeny MCP",
+      "name": "Odebrano dostęp AI (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "Gdy dla Twojego konta zostanie utworzony token MCP",
+      "name": "Utworzono token MCP"
+    },
+    "medication_reminder_due": {
+      "description": "Gdy nadejdzie czas przyjęcia zaplanowanego leku",
+      "name": "Przypomnienie o leku"
+    },
     "password_changed": {
-      "description": "Gdy zmieniono Twoje hasło",
+      "description": "Gdy Twoje hasło zostanie zmienione",
       "name": "Hasło zmienione"
     },
+    "sessions_revoked": {
+      "description": "Gdy Twoje inne urządzenia zostaną wylogowane",
+      "name": "Inne urządzenia wylogowane"
+    },
     "share_revoked": {
-      "description": "Gdy dostęp do udostępnionych rekordów zostaje odwołany",
-      "name": "Udostępnianie odwołane"
+      "description": "Gdy dostęp do udostępnionych rekordów zostanie odwołany",
+      "name": "Dostęp do udostępniania odwołany"
     },
     "test_notification": {
       "description": "Ręczne powiadomienie testowe",
       "name": "Powiadomienie testowe"
+    },
+    "two_factor_disabled": {
+      "description": "Gdy weryfikacja dwuetapowa zostanie wyłączona dla Twojego konta",
+      "name": "Weryfikacja dwuetapowa wyłączona"
+    },
+    "two_factor_failures": {
+      "description": "Gdy użyto Twojego hasła, ale zbyt wiele kodów weryfikacji dwuetapowej było błędnych",
+      "name": "Powtarzające się błędne kody"
+    },
+    "visit_reminder_due": {
+      "description": "Przed nadchodzącą wizytą",
+      "name": "Przypomnienie o wizycie"
     }
   },
   "history": {
@@ -216,7 +276,7 @@
       "channel": "Kanał"
     },
     "loading": "Ładowanie historii...",
-    "noHistory": "Brak wysłanych powiadomień",
+    "noHistory": "Nie wysłano jeszcze żadnych powiadomień",
     "noHistoryHint": "Powiadomienia pojawią się tutaj po wysłaniu",
     "page": "Strona {{current}} z {{total}}",
     "showLess": "Pokaż mniej",
@@ -240,7 +300,7 @@
     "comingSoon": "Już wkrótce",
     "description": "Wybierz, które zdarzenia wyzwalają powiadomienia na każdym kanale",
     "loading": "Ładowanie preferencji...",
-    "noChannels": "Dodaj najpierw kanał powiadomień, aby skonfigurować preferencje zdarzeń",
+    "noChannels": "Najpierw dodaj kanał powiadomień, aby skonfigurować preferencje zdarzeń",
     "saveFailed": "Nie udało się zapisać preferencji",
     "saveSuccess": "Preferencja zapisana",
     "title": "Powiadomienia o zdarzeniach",
@@ -249,25 +309,26 @@
   "title": "Ustawienia powiadomień",
   "toasts": {
     "auth": {
-      "accessDeniedAdmin": "Dostęp odmówiony: wymagane są uprawnienia administratora",
-      "accessDeniedRole": "Dostęp odmówiony: wymagana jest rola {{role}}",
-      "accessDeniedRoles": "Dostęp odmówiony: wymagana jest jedna z następujących ról: {{roles}}",
+      "accessDeniedAdmin": "Odmowa dostępu: wymagane uprawnienia administratora",
+      "accessDeniedRole": "Odmowa dostępu: wymagana rola {{role}}",
+      "accessDeniedRoles": "Odmowa dostępu: wymagana jedna z następujących ról: {{roles}}",
       "accountCreatedSuccess": "Konto utworzone pomyślnie! Logowanie...",
-      "loginFailed": "Logowanie nieudane",
+      "loginFailed": "Logowanie nie powiodło się",
       "loginRequired": "Zaloguj się, aby uzyskać dostęp do tej strony",
       "loginSuccess": "Logowanie pomyślne!",
-      "logoutSuccess": "Wylogowano pomyślnie",
+      "logoutIncomplete": "Zostałeś wylogowany na tym urządzeniu, ale serwer tego nie potwierdził. Dla pewności zamknij przeglądarkę.",
+      "logoutSuccess": "Wylogowanie pomyślne",
       "sessionExpired": "Sesja wygasła z powodu braku aktywności",
       "sessionExpiredLogin": "Sesja wygasła. Zaloguj się ponownie.",
-      "ssoFailed": "Nie udało się uruchomić logowania SSO",
+      "ssoFailed": "Nie udało się rozpocząć logowania SSO",
       "userCreatedSuccess": "Konto użytkownika utworzone pomyślnie!",
       "userCreatedWithLinkSuccess": "Użytkownik utworzony i powiązany z istniejącym pacjentem pomyślnie!"
     },
     "documents": {
       "linkFailed": "Nie udało się powiązać dokumentu",
       "linkSuccess": "Dokument powiązany pomyślnie",
-      "unlinkFailed": "Nie udało się rozpowiązać dokumentu",
-      "unlinkSuccess": "Dokument rozpowiązany pomyślnie"
+      "unlinkFailed": "Nie udało się odłączyć dokumentu",
+      "unlinkSuccess": "Dokument odłączony pomyślnie"
     },
     "familySharing": {
       "accessRevoked": "Dostęp odwołany",
@@ -277,18 +338,18 @@
       "revokeFailed": "Nie udało się odwołać dostępu"
     },
     "files": {
-      "downloadFailed": "Pobieranie pliku nieudane"
+      "downloadFailed": "Pobieranie pliku nie powiodło się"
     },
     "generic": {
-      "allOperationsFailed": "Wszystkie {{operation}} nie powiodły się. Spróbuj ponownie.",
-      "allOperationsSuccess": "Wszystkie {{total}} {{operation}} ukończone pomyślnie!",
-      "downloadFailed": "Pobieranie nieudane",
-      "operationFailed": "Operacja nieudana",
-      "operationFailedTitle": "{{operation}} nieudane",
-      "operationPartial": "{{success}}/{{total}} {{operation}} ukończone pomyślnie. {{failed}} nieudanych.",
+      "allOperationsFailed": "Wszystkie operacje {{operation}} się nie powiodły. Spróbuj ponownie.",
+      "allOperationsSuccess": "Wszystkie {{total}} operacje {{operation}} ukończone pomyślnie!",
+      "downloadFailed": "Pobieranie nie powiodło się",
+      "operationFailed": "Operacja nie powiodła się",
+      "operationFailedTitle": "{{operation}} nie powiodło się",
+      "operationPartial": "{{success}}/{{total}} operacje {{operation}} ukończone pomyślnie. {{failed}} nieudanych.",
       "operationPartialTitle": "{{operation}} ukończone z błędami",
       "operationSuccess": "{{operation}} ukończone pomyślnie!",
-      "saveFailed": "Zapisanie nieudane",
+      "saveFailed": "Zapisanie nie powiodło się",
       "success": "Sukces!",
       "warning": "Ostrzeżenie"
     },
@@ -301,47 +362,47 @@
       "cancelled": "Zaproszenie anulowane",
       "cancelledMessage": "Zaproszenie zostało anulowane.",
       "respondFailed": "Nie udało się odpowiedzieć na zaproszenie",
-      "revokeFailed": "Nie udało się odwołać dostęp"
+      "revokeFailed": "Nie udało się odwołać dostępu"
     },
     "labResults": {
-      "addedMessage": "Dodano {{count}} komponentów testowych do wyniku badania.",
+      "addedMessage": "Dodano {{count}} składników badania do wyniku laboratoryjnego.",
       "addedSuccess": "Sukces!",
-      "addFailed": "Nie udało się dodać komponentów testowych",
+      "addFailed": "Nie udało się dodać składników badania",
       "deletedMessage": "{{name}} został usunięty",
-      "deletedSuccess": "Komponent usunięty",
-      "noTextMessage": "Wklej tekst wyników badań w obszar wejściowy.",
+      "deletedSuccess": "Składnik usunięty",
+      "noTextMessage": "Wklej tekst wyników badań w polu wprowadzania.",
       "noTextToParse": "Brak tekstu do analizy",
-      "parsedCount": "Znaleziono {{count}} komponentów testowych. Przejrzyj je na karcie Podgląd.",
-      "parseWarning": "Niektóre wiersze nie mogły być przeanalizowane",
+      "parsedCount": "Znaleziono {{count}} składników badania. Przejrzyj je w zakładce Podgląd.",
+      "parseWarning": "Niektórych wierszy nie udało się przeanalizować",
       "templateApplied": "Szablon zastosowany",
-      "templateAppliedMessage": "Dodano {{count}} komponentów z szablonu \"{{name}}\".",
+      "templateAppliedMessage": "Dodano {{count}} składników z szablonu \"{{name}}\".",
       "textParsed": "Tekst przeanalizowany",
       "trendExportFailed": "Nie udało się wyeksportować wykresu",
       "trendExportSuccess": "Wykres wyeksportowany pomyślnie",
-      "updateFailed": "Nie udało się zaktualizować komponentu"
+      "updateFailed": "Nie udało się zaktualizować składnika"
     },
     "patient": {
-      "createdSuccess": "Utworzono {{name}} pomyślnie",
-      "deletedNoOthers": "Usunięto {{name}} pomyślnie. Brak innych dostępnych pacjentów.",
-      "deletedSuccess": "Usunięto {{name}} pomyślnie",
-      "deletedSwitched": "Usunięto {{name}} pomyślnie. Przełączono na {{fallbackName}}.",
-      "deleteFailed": "Usunięcie nieudane: {{message}}",
-      "deleteOwnOnly": "Możesz usuwać tylko pacjentów, którzy Ci należą",
-      "nowViewing": "Teraz przeglądasz {{name}}",
-      "removeAccessFailed": "Usunięcie dostępu nieudane: {{message}}",
+      "createdSuccess": "Pomyślnie utworzono pacjenta {{name}}",
+      "deletedNoOthers": "Pomyślnie usunięto pacjenta {{name}}. Brak innych dostępnych pacjentów.",
+      "deletedSuccess": "Pomyślnie usunięto pacjenta {{name}}",
+      "deletedSwitched": "Pomyślnie usunięto pacjenta {{name}}. Przełączono na {{fallbackName}}.",
+      "deleteFailed": "Usuwanie nie powiodło się: {{message}}",
+      "deleteOwnOnly": "Możesz usuwać tylko pacjentów, których jesteś właścicielem",
+      "nowViewing": "Teraz przeglądasz: {{name}}",
+      "removeAccessFailed": "Usuwanie dostępu nie powiodło się: {{message}}",
       "removedAccess": "Usunięto dostęp do {{name}}",
-      "removeOwnOnly": "Nie możesz usuwać dostępu do pacjentów, którzy Ci należą",
-      "switchFailed": "Przełączenie nieudane: {{message}}",
-      "updatedSuccess": "Zaktualizowano {{name}} pomyślnie"
+      "removeOwnOnly": "Nie możesz usuwać dostępu do pacjentów, których jesteś właścicielem",
+      "switchFailed": "Przełączenie nie powiodło się: {{message}}",
+      "updatedSuccess": "Pomyślnie zaktualizowano pacjenta {{name}}"
     },
     "photo": {
-      "photoBeingUploaded": "Zdjęcie jest aktualnie przesyłane. Czekaj na jego ukończenie.",
-      "pleaseWait": "Czekaj proszę",
+      "photoBeingUploaded": "Zdjęcie jest obecnie przesyłane. Poczekaj na ukończenie operacji.",
+      "pleaseWait": "Proszę czekać",
       "uploadSuccess": "Zdjęcie przesłane pomyślnie"
     },
     "reports": {
       "noRecordsMessage": "Wybierz co najmniej jeden rekord z poniższych kategorii, aby wygenerować raport.",
-      "noRecordsSelected": "Brak wybranych rekordów",
+      "noRecordsSelected": "Nie wybrano rekordów",
       "templateDeleted": "Szablon usunięty pomyślnie",
       "templateDeleteFailed": "Nie udało się usunąć szablonu",
       "templateLoaded": "Szablon \"{{name}}\" załadowany",
@@ -350,67 +411,121 @@
       "templateSaveFailed": "Nie udało się zapisać szablonu",
       "validationError": "Błąd walidacji"
     },
+    "security": {
+      "backupCodesLow_few": "Pozostały Ci {{count}} kody zapasowe. Wygeneruj nowe w Ustawieniach.",
+      "backupCodesLow_many": "Pozostało Ci {{count}} kodów zapasowych. Wygeneruj nowe w Ustawieniach.",
+      "backupCodesLow_one": "Pozostał Ci {{count}} kod zapasowy. Wygeneruj nowe w Ustawieniach.",
+      "backupCodesLow_other": "Pozostało Ci {{count}} kodów zapasowych. Wygeneruj nowe w Ustawieniach.",
+      "backupCodesRegenerated": "Wygenerowano nowe kody zapasowe. Stare już nie działają.",
+      "lockoutCleared": "{{username}} może ponownie spróbować się zalogować.",
+      "lockoutClearFailed": "Nie udało się zdjąć blokady logowania. Spróbuj ponownie.",
+      "otherSessionsFailed": "Nie udało się wylogować innych urządzeń. Spróbuj ponownie.",
+      "otherSessionsSignedOut": "Inne urządzenia zostały wylogowane.",
+      "printBlocked": "Przeglądarka zablokowała okno drukowania. Zezwól na wyskakujące okna dla tej witryny lub użyj opcji Pobierz.",
+      "trustedDeviceForgetFailed": "Nie udało się zapomnieć urządzenia. Spróbuj ponownie.",
+      "trustedDeviceForgotten": "Ta przeglądarka poprosi o kod przy następnym logowaniu.",
+      "trustedDevicesForgotten": "Wszystkie przeglądarki poproszą o kod przy następnym logowaniu.",
+      "twoFactorDisabled": "Uwierzytelnianie dwuskładnikowe wyłączone.",
+      "twoFactorEnabled": "Uwierzytelnianie dwuskładnikowe włączone. Inne urządzenia zostały wylogowane.",
+      "twoFactorResetByAdmin": "Weryfikacja dwuetapowa wyłączona dla {{username}}.",
+      "twoFactorResetFailed": "Nie udało się zresetować weryfikacji dwuetapowej. Spróbuj ponownie."
+    },
     "settings": {
-      "cleanupComplete": "Czyszczenie zakończone: {{cleaned}} plików wyczyyszczono, {{deleted}} plików usunięto",
-      "cleanupFailed": "Nie udało się oczyścić pliki. Spróbuj ponownie później.",
-      "noOutOfSync": "Brak niezesynchronizowanych plików do oczyszczenia",
-      "sessionTimeoutUpdated": "Limit czasu sesji zaktualizowany na {{minutes}} minut. Twoja sesja została odświeżona."
+      "cleanupComplete": "Czyszczenie ukończone: wyczyszczono {{cleaned}} plików, usunięto {{deleted}} plików",
+      "cleanupFailed": "Nie udało się wyczyścić plików. Spróbuj ponownie później.",
+      "noOutOfSync": "Nie znaleziono niezsynchronizowanych plików do wyczyszczenia",
+      "saved": "Ustawienia zapisane pomyślnie",
+      "saveFailed": "Nie udało się zapisać ustawień",
+      "sessionTimeoutUpdated": "Limit czasu sesji zaktualizowany do {{minutes}} minut. Twoja sesja została odświeżona."
     },
     "sharing": {
-      "accessRevoked": "Dostęp odwołany dla użytkownika {{userId}}",
+      "accessRevoked": "Odwołano dostęp dla użytkownika {{userId}}",
       "cancelFailed": "Nie udało się anulować zaproszenia: {{message}}",
-      "invalidJson": "Nieprawidłowy format JSON w {{fieldName}}. Sprawdź składnię.",
+      "invalidJson": "Nieprawidłowy format JSON w polu {{fieldName}}. Sprawdź składnię.",
       "invitationCancelled": "Zaproszenie anulowane pomyślnie",
-      "invitationFailed": "Zaproszenie nieudane: {{message}}",
+      "invitationFailed": "Wysłanie zaproszenia nie powiodło się: {{message}}",
       "invitationSent": "Zaproszenie wysłane pomyślnie do {{recipient}}",
-      "revokeFailed": "Odwołanie nieudane: {{message}}",
-      "shareUpdated": "Udostępnianie pacjenta zaktualizowane pomyślnie",
-      "updateFailed": "Aktualizacja nieudana: {{message}}"
+      "revokeFailed": "Odwoływanie nie powiodło się: {{message}}",
+      "shareUpdated": "Udostępnianie danych pacjenta zaktualizowane pomyślnie",
+      "updateFailed": "Aktualizacja nie powiodła się: {{message}}"
     },
     "tagSearch": {
       "loadFailed": "Nie udało się załadować popularnych tagów",
       "noTagsSelected": "Wybierz co najmniej jeden tag do wyszukania",
-      "noTagsSelectedTitle": "Brak wybranych tagów",
+      "noTagsSelectedTitle": "Nie wybrano tagów",
       "searchFailed": "Nie udało się przeszukać rekordów według tagów"
     },
     "upload": {
-      "backgroundProcessing": "\"{{fileName}}\" jest przetwarzany w tle. Zostaniesz powiadomiony po zakończeniu.",
-      "completedWithErrors": "Przesyłanie zakończone z błędami",
+      "backgroundProcessing": "Plik \"{{fileName}}\" jest przetwarzany w tle. Zostaniesz powiadomiony po ukończeniu.",
+      "completedWithErrors": "Przesyłanie ukończone z błędami",
       "documentAdded": "Dokument dodany do Paperless",
       "duplicateDocument": "Zduplikowany dokument",
-      "fileUploadedSuccess": "\"{{fileName}}\" przesłano do Paperless pomyślnie!",
-      "fileUploadFailed": "Przesyłanie pliku nieudane",
-      "paperlessUploadFailed": "Przesyłanie do Paperless nieudane",
-      "partialSuccess": "{{completed}}/{{total}} plików przesłanych pomyślnie. {{failed}} nieudanych."
+      "fileUploadedSuccess": "Plik \"{{fileName}}\" przesłany do Paperless pomyślnie!",
+      "fileUploadFailed": "Przesyłanie pliku nie powiodło się",
+      "paperlessUploadFailed": "Przesyłanie do Paperless nie powiodło się",
+      "partialSuccess": "{{completed}}/{{total}} plików przesłano pomyślnie. {{failed}} nieudanych."
     },
     "vitals": {
       "deleteFailed": "Nie udało się usunąć rekordu parametrów życiowych",
       "deleteSuccess": "Rekord parametrów życiowych usunięty pomyślnie",
-      "formErrors": "Proszę popraw błędy formularza",
+      "formErrors": "Popraw błędy w formularzu",
       "savedSuccess": "Parametry życiowe {{action}} pomyślnie!",
       "saveFailed": "Nie udało się {{action}} parametrów życiowych"
+    },
+    "mcp": {
+      "turnedOn": "Włączono dostęp agentów AI.",
+      "turnedOff": "Wyłączono dostęp agentów AI.",
+      "accessSaved": "Zapisano dostęp agentów.",
+      "tokenRevoked": "Token unieważniony.",
+      "saveFailed": "Nie udało się zapisać ustawień MCP. Spróbuj ponownie.",
+      "revokeFailed": "Nie udało się unieważnić tokenu. Spróbuj ponownie."
+    },
+    "adminUsers": {
+      "loadFailed": "Nie udało się wczytać użytkowników. Spróbuj ponownie.",
+      "roleChanged": "Zmieniono rolę użytkownika {{username}}.",
+      "roleChangeFailed": "Nie udało się zmienić roli. Spróbuj ponownie.",
+      "passwordReset": "Zresetowano hasło użytkownika {{username}}.",
+      "passwordResetFailed": "Nie udało się zresetować hasła. Spróbuj ponownie.",
+      "forceChangeFailed": "Hasło zresetowano, ale nie udało się wymusić jego zmiany przy następnym logowaniu.",
+      "activated": "Aktywowano użytkownika {{username}}.",
+      "deactivated": "Dezaktywowano użytkownika {{username}}.",
+      "statusFailed": "Nie udało się zmienić stanu konta. Spróbuj ponownie.",
+      "deleted": "Usunięto użytkownika {{username}}.",
+      "deleteFailed": "Nie udało się usunąć użytkownika. Spróbuj ponownie."
+    },
+    "adminMcp": {
+      "failed": "Nie udało się. Spróbuj ponownie.",
+      "userAllowed": "{{username}} może teraz włączyć dostęp AI.",
+      "userDisallowed": "{{username}} nie może już korzystać z dostępu AI.",
+      "tokenRevoked": "Token unieważniony.",
+      "userTokensRevoked": "Unieważniono wszystkie tokeny użytkownika {{username}}.",
+      "bulk": {
+        "allow": "Zezwolono. Użytkownicy: {{users}}.",
+        "disallow": "Zabroniono. Użytkownicy: {{users}}. Unieważnione tokeny: {{tokens}}.",
+        "revoke": "Unieważnione tokeny: {{tokens}}."
+      }
     }
   },
   "validation": {
     "appTokenRequired": "Token aplikacji jest wymagany",
     "fromEmailInvalid": "Nieprawidłowy format adresu e-mail",
     "fromEmailRequired": "Adres e-mail nadawcy jest wymagany",
-    "headersInvalid": "Nagłówki muszą być prawidłowym JSON",
+    "headersInvalid": "Nagłówki muszą być prawidłowym obiektem JSON",
     "nameRequired": "Nazwa kanału jest wymagana",
     "nameTooLong": "Nazwa nie może przekraczać 100 znaków",
     "serverUrlInvalid": "Nieprawidłowy format adresu URL",
     "serverUrlRequired": "Adres URL serwera jest wymagany",
     "smtpHostRequired": "Serwer SMTP jest wymagany",
     "smtpPasswordRequired": "Hasło SMTP jest wymagane",
-    "smtpPortInvalid": "Port musi być między 1 a 65535",
+    "smtpPortInvalid": "Port musi być wartością z zakresu od 1 do 65535",
     "smtpPortRequired": "Port SMTP jest wymagany",
     "smtpUserRequired": "Nazwa użytkownika SMTP jest wymagana",
     "toEmailInvalid": "Nieprawidłowy format adresu e-mail",
     "toEmailRequired": "Adres e-mail odbiorcy jest wymagany",
     "typeRequired": "Typ kanału jest wymagany",
     "urlInvalid": "Nieprawidłowy format adresu URL",
-    "urlRequired": "Adres URL webhook jest wymagany",
-    "webhookUrlInvalid": "Nieprawidłowy format adresu URL webhook",
-    "webhookUrlRequired": "Adres URL webhook jest wymagany"
+    "urlRequired": "Adres URL webhooka jest wymagany",
+    "webhookUrlInvalid": "Nieprawidłowy format adresu URL webhooka",
+    "webhookUrlRequired": "Adres URL webhooka jest wymagany"
   }
 }

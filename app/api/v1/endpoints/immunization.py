@@ -1,15 +1,11 @@
+from collections import defaultdict
+from datetime import date as date_type
 from typing import Any, List, Optional
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api import deps
-from app.core.http.error_handling import (
-    handle_database_errors
-)
-from app.core.logging.config import get_logger
-from app.core.logging.constants import LogFields
-from app.core.logging.helpers import log_data_access
 from app.api.v1.endpoints.utils import (
     handle_create_with_logging,
     handle_delete_with_logging,
@@ -17,15 +13,21 @@ from app.api.v1.endpoints.utils import (
     handle_update_with_logging,
     verify_patient_ownership,
 )
+from app.core.http.error_handling import handle_database_errors
+from app.core.logging.config import get_logger
+from app.core.logging.helpers import log_data_access
 from app.crud.immunization import immunization
 from app.models.activity_log import EntityType
+from app.models.clinical import Immunization
 from app.models.models import User
 from app.schemas.immunization import (
     ImmunizationCreate,
+    ImmunizationHistoryItem,
+    ImmunizationHistoryResponse,
     ImmunizationResponse,
     ImmunizationUpdate,
-    ImmunizationWithRelations,
 )
+from app.services.vaccine_resolver import build_library_index, resolve_components
 
 router = APIRouter()
 
@@ -40,6 +42,8 @@ def create_immunization(
     request: Request,
     db: Session = Depends(deps.get_db),
     current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
+    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
     """Create new immunization record."""
     return handle_create_with_logging(
@@ -50,6 +54,8 @@ def create_immunization(
         user_id=current_user_id,
         entity_name="Immunization",
         request=request,
+        current_user_patient_id=current_user_patient_id,
+        current_user=current_user,
     )
 
 
@@ -59,10 +65,12 @@ def read_immunizations(
     request: Request,
     db: Session = Depends(deps.get_db),
     skip: int = 0,
-    limit: int = Query(default=100, le=100),
+    limit: int = Query(default=10000, le=10000),
     vaccine_name: Optional[str] = Query(None),
     tags: Optional[List[str]] = Query(None, description="Filter by tags"),
-    tag_match_all: bool = Query(False, description="Match all tags (AND) vs any tag (OR)"),
+    tag_match_all: bool = Query(
+        False, description="Match all tags (AND) vs any tag (OR)"
+    ),
     target_patient_id: int = Depends(deps.get_accessible_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
@@ -81,14 +89,15 @@ def read_immunizations(
                     tag_match_all=tag_match_all,
                     skip=0,
                     limit=1000,  # Get more to filter manually
-                    **filters
+                    **filters,
                 )
                 immunizations = [
-                    imm for imm in all_immunizations
+                    imm
+                    for imm in all_immunizations
                     if vaccine_name.lower() in getattr(imm, "vaccine_name", "").lower()
                 ]
                 # Apply pagination after filtering
-                immunizations = immunizations[skip:skip + limit]
+                immunizations = immunizations[skip : skip + limit]
             else:
                 immunizations = immunization.get_multi_with_tag_filters(
                     db,
@@ -96,7 +105,7 @@ def read_immunizations(
                     tag_match_all=tag_match_all,
                     skip=skip,
                     limit=limit,
-                    **filters
+                    **filters,
                 )
         elif vaccine_name:
             immunizations = immunization.get_by_vaccine(
@@ -114,7 +123,7 @@ def read_immunizations(
             "read",
             "Immunization",
             patient_id=target_patient_id,
-            count=len(immunizations)
+            count=len(immunizations),
         )
 
         return immunizations
@@ -128,6 +137,7 @@ def read_immunization(
     immunization_id: int,
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Get immunization by ID - only allows access to user's own immunizations.
 
@@ -137,7 +147,13 @@ def read_immunization(
     with handle_database_errors(request=request):
         immunization_obj = immunization.get(db=db, id=immunization_id)
         handle_not_found(immunization_obj, "Immunization", request)
-        verify_patient_ownership(immunization_obj, current_user_patient_id, "immunization")
+        verify_patient_ownership(
+            immunization_obj,
+            current_user_patient_id,
+            "immunization",
+            db=db,
+            current_user=current_user,
+        )
 
         log_data_access(
             logger,
@@ -146,7 +162,7 @@ def read_immunization(
             "read",
             "Immunization",
             record_id=immunization_id,
-            patient_id=current_user_patient_id
+            patient_id=current_user_patient_id,
         )
 
         return immunization_obj
@@ -199,6 +215,7 @@ def delete_immunization(
         request=request,
         current_user=current_user,
         current_user_patient_id=current_user_patient_id,
+        file_entity_types=("immunization",),
     )
 
 
@@ -207,7 +224,7 @@ def get_recent_immunizations(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     days: int = Query(default=365, ge=1, le=3650),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
@@ -225,7 +242,7 @@ def get_recent_immunizations(
             "Immunization",
             patient_id=patient_id,
             count=len(immunizations),
-            days=days
+            days=days,
         )
 
         return immunizations
@@ -236,7 +253,7 @@ def check_booster_due(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     vaccine_name: str,
     months_interval: int = Query(default=12, ge=1, le=120),
     current_user_id: int = Depends(deps.get_current_user_id),
@@ -258,7 +275,7 @@ def check_booster_due(
             "Immunization",
             patient_id=patient_id,
             vaccine_name=vaccine_name,
-            booster_due=is_due
+            booster_due=is_due,
         )
 
         return {
@@ -275,9 +292,9 @@ def get_patient_immunizations(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     skip: int = 0,
-    limit: int = Query(default=100, le=100),
+    limit: int = Query(default=10000, le=10000),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """Get all immunizations for a specific patient."""
@@ -293,7 +310,114 @@ def get_patient_immunizations(
             "read",
             "Immunization",
             patient_id=patient_id,
-            count=len(immunizations)
+            count=len(immunizations),
         )
 
         return immunizations
+
+
+@router.get(
+    "/patient/{patient_id}/history",
+    response_model=ImmunizationHistoryResponse,
+)
+def get_immunization_history(
+    *,
+    request: Request,
+    db: Session = Depends(deps.get_db),
+    patient_id: int = Depends(deps.verify_patient_view_access),
+    start_date: Optional[date_type] = Query(None),
+    end_date: Optional[date_type] = Query(None),
+    current_user_id: int = Depends(deps.get_current_user_id),
+) -> Any:
+    """Return immunizations for a patient enriched with disease components.
+
+    Combined vaccines are expanded via the StandardizedVaccine library so the
+    history can be presented either chronologically or grouped by disease. The
+    ``diseases_index`` is pre-aggregated server-side so the client doesn't
+    re-derive it on each render.
+    """
+    with handle_database_errors(request=request):
+        query = db.query(Immunization).filter(Immunization.patient_id == patient_id)
+        if start_date is not None:
+            query = query.filter(Immunization.date_administered >= start_date)
+        if end_date is not None:
+            query = query.filter(Immunization.date_administered <= end_date)
+        records = query.order_by(Immunization.date_administered.desc()).all()
+
+        library_index = build_library_index(db)
+
+        items: list[ImmunizationHistoryItem] = []
+        diseases_index: dict[str, list[int]] = defaultdict(list)
+        unmatched_count = 0
+        backfilled = 0
+
+        for record in records:
+            components, matched, matched_vaccine = resolve_components(
+                record, library_index
+            )
+            is_combined = bool(matched_vaccine and matched_vaccine.is_combined)
+
+            # Opportunistic FK backfill — intentional write inside a GET.
+            #
+            # Why this is safe to do at read time:
+            #   * Idempotent: once ``record.standardized_vaccine_id`` is set,
+            #     this branch is skipped on every subsequent read.
+            #   * Self-healing: v0.67.0's form bug saved bloated display strings
+            #     as ``vaccine_name`` and never set the FK. The four-pass
+            #     ``build_library_index`` now recognises those bloated strings;
+            #     pairing it with this backfill heals affected records on
+            #     first read without a data migration. Issue #864.
+            #   * Scope-limited: only the internal ``standardized_vaccine_id``
+            #     column is touched. ``vaccine_name``, dates, dose numbers, and
+            #     every user-authored field are untouched.
+            #   * Auditable: ``backfilled`` is reported in the data-access log
+            #     line below, so an operator can correlate links to a read.
+            #
+            # If you ever need read-only history endpoints (read replicas,
+            # SELECT-only DB roles), move this assignment into a dedicated
+            # admin action and gate it behind an explicit request flag.
+            if (
+                matched
+                and matched_vaccine is not None
+                and record.standardized_vaccine_id is None
+            ):
+                record.standardized_vaccine_id = matched_vaccine.id
+                backfilled += 1
+
+            base = ImmunizationResponse.model_validate(record).model_dump()
+            items.append(
+                ImmunizationHistoryItem(
+                    **base,
+                    components=components,
+                    is_combined=is_combined,
+                    is_library_matched=matched,
+                )
+            )
+
+            if matched:
+                for disease in components:
+                    diseases_index[disease].append(record.id)
+            else:
+                unmatched_count += 1
+
+        if backfilled:
+            db.commit()
+
+        log_data_access(
+            logger,
+            request,
+            current_user_id,
+            "read",
+            "Immunization",
+            patient_id=patient_id,
+            count=len(items),
+            unmatched_count=unmatched_count,
+            backfilled_count=backfilled,
+            event="immunization_history_read",
+        )
+
+        return ImmunizationHistoryResponse(
+            items=items,
+            diseases_index=dict(diseases_index),
+            unmatched_count=unmatched_count,
+        )

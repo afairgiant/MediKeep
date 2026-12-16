@@ -153,16 +153,54 @@ function FileUploader() {
 }
 ```
 
+### 5. Auth and Account-Security Error Codes
+
+Auth failures carry an `error_code` from `app/core/http/auth_codes.py`. The client renders `auth:errors.<error_code>` and falls back to the server's message for a code it has no key for:
+
+```tsx
+import { authErrorCopy, authErrorText } from '../../utils/authErrorCopy';
+
+const { t: tAuth } = useTranslation('auth');
+
+// From a simpleAuthService result ({ error, errorCode })
+authErrorCopy(tAuth, result.errorCode, result.error);
+
+// From an error thrown by apiService, which carries errorCode
+authErrorText(tAuth, caughtError, t('security.twoFactor.failed'));
+
+// A refusal that leaves one try: auth:lastAttempt.wait or .signInAgain, else null
+lastAttemptWarning(tAuth, result.data /* or caughtError.data */);
+```
+
+A new `AuthErrorCode` needs an `auth:errors` key in all 13 locales. Two-factor sign-in copy is under `auth:login.twoFactor.*`; the Settings copy is under `settings:security.twoFactor.*`, `settings:security.trustedDevices.*` and `settings:security.sessions.*`, and its toasts under `notifications:toasts.security.*`. Browser names built from a user agent ("Firefox on Windows") use `common:device.*` through the `useDeviceName` hook.
+
+The admin side lives in the `admin` namespace: audit-log action names under `auditLog.actions.<action>` (one per `ActionType`), failed sign-in reasons under `auditLog.failureReasons.<reason>`, and the User Management two-factor column, menu items and reset dialog under `users.twoFactor.*`, `users.resetTwoFactor`, `users.clearLockout` and `users.resetTwoFactorModal.*`. A new `ActionType` or `LoginFailureReason` needs its key in all 13 locales; the components fall back to the raw value. Security notification events need `notifications:events.<event_type>.name` and `.description`.
+
 ---
 
 ## Translation Key Structure
 
 ### Available Namespaces
 
+- **admin** - Admin dashboard, backup management, system health
+- **auth** - Login, registration, SSO
 - **common** - Buttons, labels, messages, time, pagination
-- **medical** - All medical form fields (14 forms)
+- **documents** - Document manager, uploads, Paperless integration
 - **errors** - Error, success, and warning messages
+- **imaging** - Imaging Studies page, view and edit forms, the viewer (`imaging:viewer.*`), and the dialog that turns an attachment into a study (`imaging:convert.*`), and the window that finds imaging files among a patient's attachments and imports several at once (`imaging:scan.*`). `imaging:modalities.*` names DICOM modality codes (`CT`, `MR`, ...); a code without an entry is shown as-is, so add new codes here rather than in code
+- **invitations** - Patient sharing invitations
+- **labresults** - Lab result forms, tables, trends
+- **medical** - All medical form fields (14 forms)
 - **navigation** - Menu items, page titles, sections
+- **notifications** - Toasts, notification channels and events
+- **reportPdf** - Generated PDF report text (sections: `categories`, `fields`, `insuranceDetails`, `relationships`, `values`, `report`). Stored enum values (status, severity, type, ...) are translated at render time with `ReportTranslator.value()` from the `values` section; unknown or free-text values are printed unchanged.
+- **reports** - Custom report builder, export page
+- **settings** - User, notification, and Paperless settings
+- **shared** - Field and label definitions reused across namespaces. `shared:notesEditor.*` holds the Markdown notes editor's toolbar, preview and help text, plus the placeholder words it inserts (`boldPlaceholder`, `italicPlaceholder`, `linkPlaceholder`); Markdown syntax itself is never translated
+- **vitals** - Vitals forms, stats, trends
+
+Check **shared** before adding a label or field name; most common ones already
+live there and are translated in all 13 locales.
 
 ### Key Naming Convention
 
@@ -453,14 +491,27 @@ function AllergyCard({ allergy }) {
 }
 ```
 
-### 5. Handle Missing Translations Gracefully
+### 5. Verify Keys Exist Before You Ship Them
 
-i18next will show the key if a translation is missing. In development, check console for warnings.
+`fallbackLng` is `en`, so a key missing from `public/locales/en` has nothing to
+fall back to and i18next renders the raw key into the UI.
 
-```jsx
-// i18next config has debug: true in development
-// Missing keys will log warnings to help you find them
+Adding a language to the UI: add it to `SUPPORTED_LANGUAGES` in
+`app/schemas/user_preferences.py` (also drives PDF reports) and to
+`frontend/src/constants/languages.ts`; `tests/test_supported_languages_sync.py`
+fails if they differ. A locale directory may exist before it is listed.
+Languages needing a non-Latin PDF font also need an entry in `app/services/report_fonts.py`
+and a font package in `docker/Dockerfile`.
+
+```bash
+npm run i18n:check     # parity of the other 12 locales against English
+node scripts/check-exposed-keys.js --locale en   # keys used in code but absent from English
 ```
+
+The two checks cover different gaps: `i18n:check` compares locales to English and
+cannot see a key that English itself is missing. `check-exposed-keys` reads the
+source, resolves each key's namespace, and reports the ones that would surface as
+raw strings. It runs in CI via `src/__tests__/localization/exposedKeys.test.js`.
 
 ---
 
@@ -468,47 +519,47 @@ i18next will show the key if a translation is missing. In development, check con
 
 ### Common Buttons
 ```jsx
-t('common:buttons.save')
-t('common:buttons.cancel')
-t('common:buttons.delete')
-t('common:buttons.edit')
-t('common:buttons.add')
-t('common:buttons.submit')
+t('shared:labels.save')
+t('shared:fields.cancel')
+t('shared:buttons.delete')
+t('shared:buttons.edit')
+t('common:buttons.addNew')
+t('common:buttons.create')
 ```
 
 ### Common Labels
 ```jsx
 t('common:labels.loading')
-t('common:labels.noData')
-t('common:labels.status')
-t('common:labels.active')
-t('common:labels.inactive')
+t('shared:labels.actions')
+t('shared:labels.category')
+t('shared:labels.active')
+t('common:filters.defaults.status.inactive')
 ```
 
 ### Common Messages
 ```jsx
-t('common:messages.saveSuccess')
-t('common:messages.deleteSuccess')
-t('common:messages.confirmDelete')
-t('common:messages.unsavedChanges')
+t('shared:labels.success')
+t('shared:labels.error')
+t('common:messages.updateSuccess')
+t('common:labels.pleaseTryAgain')
 ```
 
-### Shared Medical Fields
+### Shared Fields
 ```jsx
-t('medical:common.fields.notes.label')
-t('medical:common.fields.tags.label')
-t('medical:common.fields.status.label')
-t('medical:common.fields.severity.label')
-t('medical:common.fields.startDate.label')
-t('medical:common.fields.endDate.label')
+t('shared:fields.additionalNotes')
+t('shared:fields.status')
+t('shared:fields.severity')
+t('shared:fields.onsetDate')
+t('shared:labels.name')
+t('shared:labels.description')
 ```
 
 ### Navigation
 ```jsx
-t('navigation:menu.dashboard')
+t('shared:labels.dashboard')
 t('navigation:menu.patients')
-t('navigation:menu.medicalRecords')
-t('navigation:menu.settings')
+t('shared:labels.medicalRecords')
+t('shared:labels.settings')
 ```
 
 ---
@@ -566,7 +617,7 @@ function LabResultRelationships() {
 
       <Modal title={t('common:modals.linkConditionToLabResult')}>
         <Text>{t('common:modals.chooseConditionToLink')}</Text>
-        <Text>{t('medical:labResults.form.linkConditionsDescription')}</Text>
+        <Text>{t('labresults:form.linkConditionsDescription')}</Text>
       </Modal>
     </>
   );
@@ -692,41 +743,41 @@ function SymptomsPage() {
 import { useTranslation } from 'react-i18next';
 
 function LabResultForm() {
-  const { t } = useTranslation('medical');
+  const { t } = useTranslation('labresults');
 
   return (
     <>
       <Select
-        label={t('labResults.testStatus.label')}
+        label={t('testStatus.label')}
         data={[
-          { value: 'ordered', label: t('labResults.status.ordered') },
-          { value: 'inProgress', label: t('labResults.status.inProgress') },
-          { value: 'completed', label: t('labResults.status.completed') },
-          { value: 'cancelled', label: t('labResults.status.cancelled') },
+          { value: 'ordered', label: t('status.ordered') },
+          { value: 'inProgress', label: t('status.inProgress') },
+          { value: 'completed', label: t('status.completed') },
+          { value: 'cancelled', label: t('status.cancelled') },
         ]}
       />
 
       <Select
-        label={t('labResults.testCategory.label')}
+        label={t('testCategory.label')}
         data={[
-          { value: 'bloodWork', label: t('labResults.category.bloodWork') },
-          { value: 'imaging', label: t('labResults.category.imaging') },
-          { value: 'pathology', label: t('labResults.category.pathology') },
+          { value: 'bloodWork', label: t('category.bloodWork') },
+          { value: 'imaging', label: t('category.imaging') },
+          { value: 'pathology', label: t('category.pathology') },
         ]}
       />
 
       <Select
-        label={t('labResults.labResult.label')}
+        label={t('labResult.label')}
         data={[
-          { value: 'normal', label: t('labResults.result.normal') },
-          { value: 'abnormal', label: t('labResults.result.abnormal') },
-          { value: 'critical', label: t('labResults.result.critical') },
+          { value: 'normal', label: t('result.normal') },
+          { value: 'abnormal', label: t('result.abnormal') },
+          { value: 'critical', label: t('result.critical') },
         ]}
       />
 
       {/* Related Conditions Section */}
-      <Divider label={t('labResults.form.relatedConditions')} />
-      <Text>{t('labResults.form.linkConditionsDescription')}</Text>
+      <Divider label={t('form.linkConditionsTitle')} />
+      <Text>{t('labresults:form.linkConditionsDescription')}</Text>
     </>
   );
 }
@@ -1024,6 +1075,26 @@ npm test translationKeys.test.js
 # Run component translation tests
 npm test -- --grep "translations"
 ```
+
+### 5. Translation Consistency Check (blocking in CI)
+
+```bash
+npm run i18n:check                                    # all locales and namespaces
+node scripts/check-translations.js --locale de --ns common
+node scripts/check-translations.js --suggest-allowlist
+```
+
+The check compares every locale in `public/locales` with English and fails on:
+
+- **Missing keys.** Plural keys (`_one`, `_other`) are only required where the locale uses that form, so Thai and Chinese need `_other` only.
+- **Extra keys** that English does not have. Plural forms valid for the locale (for example Polish and Russian `_few` and `_many`) are allowed.
+- **Empty values.**
+- **Placeholder problems:** a `{{placeholder}}` English does not have, or unbalanced braces such as `{{type}`. Dropping a placeholder is rejected by default. The only exceptions are `{{verb}}` (an English grammar slot), which may be dropped on any key, and `{{count}}`, which may be dropped only on the singular plural forms `_one`, `_zero` and `_two` (for example "one file" instead of "{{count}} file").
+- **Values identical to English.** URLs, emails, acronyms and single technical tokens are exempt automatically. Anything else must either be translated or be listed in `frontend/scripts/i18n-identical-allowlist.json`, keyed by locale (`"*"` applies to every locale). Only add a value after confirming the English word is correct in that language, for example "Status" in German.
+
+`npm run i18n:fix` copies missing keys from English as placeholders. Those copies fail the identical-to-English check until they are translated, so replace them before committing.
+
+The rules live in `frontend/scripts/lib/i18nCheck.js` with tests in `frontend/scripts/__tests__/`. Only `_one` and `_other` are required for plural forms; `_few` and `_many` for Polish and Russian are not yet enforced.
 
 ---
 

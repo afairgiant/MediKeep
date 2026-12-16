@@ -4,7 +4,6 @@ import { vi } from 'vitest';
  * Comprehensive tests for InvitationCard component
  * Tests different invitation types, variants, states, and user interactions
  */
-import React from 'react';
 import render, { screen, waitFor } from '../../../test-utils/render';
 import userEvent from '@testing-library/user-event';
 import InvitationCard from '../InvitationCard';
@@ -71,17 +70,19 @@ describe('InvitationCard Component', () => {
   const renderInvitationCard = (invitation, props = {}) => {
     const defaultProps = { ...mockProps, ...props };
 
-    return render(
-      <InvitationCard invitation={invitation} {...defaultProps} />
-    );
+    return render(<InvitationCard invitation={invitation} {...defaultProps} />);
   };
 
   describe('Basic Rendering', () => {
     it('should render invitation card with basic information', () => {
       renderInvitationCard(baseFamilyHistoryInvitation);
 
-      expect(screen.getByText('Family History: Johnson Family Medical Records')).toBeInTheDocument();
-      expect(screen.getByText('Family History Share')).toBeInTheDocument();
+      expect(
+        screen.getByText('Family History: Johnson Family Medical Records')
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('response.familyHistoryShare')
+      ).toBeInTheDocument();
       expect(screen.getByText('pending')).toBeInTheDocument();
       expect(screen.getByText('From: Dr. Sarah Johnson')).toBeInTheDocument();
     });
@@ -89,15 +90,23 @@ describe('InvitationCard Component', () => {
     it('should render different invitation types correctly', () => {
       renderInvitationCard(patientShareInvitation);
 
-      expect(screen.getByText('Patient Record Share: Alice Wilson')).toBeInTheDocument();
-      expect(screen.getByText('Patient Record Share')).toBeInTheDocument();
+      expect(
+        screen.getByText('Patient Record Share: Alice Wilson')
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('response.patientRecordShare')
+      ).toBeInTheDocument();
       expect(screen.getByText('accepted')).toBeInTheDocument();
     });
 
     it('should render invitation message when present', () => {
       renderInvitationCard(baseFamilyHistoryInvitation);
 
-      expect(screen.getByText('"Please review this family medical history for consultation."')).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          '\u201CPlease review this family medical history for consultation.\u201D'
+        )
+      ).toBeInTheDocument();
     });
 
     it('should not render message section when message is absent', () => {
@@ -116,9 +125,8 @@ describe('InvitationCard Component', () => {
       // The date part is rendered in a separate Text element from the label
       // created_at: 2024-01-15 -> 01/15/2024 (with time)
       expect(screen.getByText(/01\/15\/2024/)).toBeInTheDocument();
-      // expires_at label and date are split across elements, check each part separately
-      expect(screen.getByText(/Expires/)).toBeInTheDocument();
-      expect(screen.getByText(/02\/15\/2099/)).toBeInTheDocument();
+      // expires_at uses translation key 'card.expiresDate' (mock returns key as-is, no interpolation since key has no {{date}})
+      expect(screen.getByText('card.expiresDate')).toBeInTheDocument();
     });
   });
 
@@ -140,18 +148,16 @@ describe('InvitationCard Component', () => {
         const statusBadge = screen.getByText(status);
         expect(statusBadge).toBeInTheDocument();
 
-        rerender(
-          <InvitationCard invitation={invitation} {...mockProps} />
-        );
+        rerender(<InvitationCard invitation={invitation} {...mockProps} />);
       });
     });
 
     it('should show expired warning for expired invitations', () => {
       renderInvitationCard(expiredInvitation);
 
-      expect(screen.getByText('This invitation has expired and can no longer be responded to.')).toBeInTheDocument();
-      // The "Expired" label and date are in the same Text element
-      expect(screen.getByText(/Expired.*01\/01\/2024/)).toBeInTheDocument();
+      expect(screen.getByText('card.expiredWarning')).toBeInTheDocument();
+      // The expired date label is rendered via translation key 'card.expiredDate'
+      expect(screen.getByText('card.expiredDate')).toBeInTheDocument();
     });
 
     it('should apply opacity to expired invitations', () => {
@@ -164,47 +170,80 @@ describe('InvitationCard Component', () => {
 
   describe('Variant Display - Received', () => {
     it('should show "From" label for received invitations', () => {
-      renderInvitationCard(baseFamilyHistoryInvitation, { variant: 'received' });
+      renderInvitationCard(baseFamilyHistoryInvitation, {
+        variant: 'received',
+      });
 
       expect(screen.getByText('From: Dr. Sarah Johnson')).toBeInTheDocument();
     });
 
     it('should show action buttons for pending received invitations', () => {
-      renderInvitationCard(baseFamilyHistoryInvitation, { variant: 'received' });
+      renderInvitationCard(baseFamilyHistoryInvitation, {
+        variant: 'received',
+      });
 
-      expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'card.acceptInvitation' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'card.rejectInvitation' })
+      ).toBeInTheDocument();
     });
 
     it('should not show action buttons for non-pending received invitations', () => {
-      const acceptedInvitation = { ...baseFamilyHistoryInvitation, status: 'accepted' };
+      const acceptedInvitation = {
+        ...baseFamilyHistoryInvitation,
+        status: 'accepted',
+      };
       renderInvitationCard(acceptedInvitation, { variant: 'received' });
 
-      expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'card.acceptInvitation' })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'card.rejectInvitation' })
+      ).not.toBeInTheDocument();
     });
 
     it('should not show action buttons for expired received invitations', () => {
       renderInvitationCard(expiredInvitation, { variant: 'received' });
 
-      expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'card.acceptInvitation' })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'card.rejectInvitation' })
+      ).not.toBeInTheDocument();
     });
 
     it('should handle accept button click', async () => {
-      renderInvitationCard(baseFamilyHistoryInvitation, { variant: 'received' });
+      renderInvitationCard(baseFamilyHistoryInvitation, {
+        variant: 'received',
+      });
 
-      await userEvent.click(screen.getByRole('button', { name: 'Accept' }));
+      await userEvent.click(
+        screen.getByRole('button', { name: 'card.acceptInvitation' })
+      );
 
-      expect(mockProps.onRespond).toHaveBeenCalledWith(baseFamilyHistoryInvitation, 'accepted');
+      expect(mockProps.onRespond).toHaveBeenCalledWith(
+        baseFamilyHistoryInvitation,
+        'accepted'
+      );
     });
 
     it('should handle reject button click', async () => {
-      renderInvitationCard(baseFamilyHistoryInvitation, { variant: 'received' });
+      renderInvitationCard(baseFamilyHistoryInvitation, {
+        variant: 'received',
+      });
 
-      await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+      await userEvent.click(
+        screen.getByRole('button', { name: 'card.rejectInvitation' })
+      );
 
-      expect(mockProps.onRespond).toHaveBeenCalledWith(baseFamilyHistoryInvitation, 'rejected');
+      expect(mockProps.onRespond).toHaveBeenCalledWith(
+        baseFamilyHistoryInvitation,
+        'rejected'
+      );
     });
   });
 
@@ -223,27 +262,35 @@ describe('InvitationCard Component', () => {
       await userEvent.click(menuTrigger);
 
       await waitFor(() => {
-        expect(screen.getByText('Cancel')).toBeInTheDocument();
+        expect(screen.getByText('card.cancelInvitation')).toBeInTheDocument();
       });
     });
 
     it('should show menu with revoke option for accepted family history sent invitations', async () => {
-      const acceptedInvitation = { ...baseFamilyHistoryInvitation, status: 'accepted' };
+      const acceptedInvitation = {
+        ...baseFamilyHistoryInvitation,
+        status: 'accepted',
+      };
       renderInvitationCard(acceptedInvitation, { variant: 'sent' });
 
       const menuTrigger = screen.getByRole('button', { name: '' });
       await userEvent.click(menuTrigger);
 
       await waitFor(() => {
-        expect(screen.getByText('Revoke Access')).toBeInTheDocument();
+        expect(screen.getByText('card.revokeAccess')).toBeInTheDocument();
       });
     });
 
     it('should not show menu for rejected or expired sent invitations', () => {
-      const rejectedInvitation = { ...baseFamilyHistoryInvitation, status: 'rejected' };
+      const rejectedInvitation = {
+        ...baseFamilyHistoryInvitation,
+        status: 'rejected',
+      };
       renderInvitationCard(rejectedInvitation, { variant: 'sent' });
 
-      expect(screen.queryByRole('button', { name: '' })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: '' })
+      ).not.toBeInTheDocument();
     });
 
     it('should handle cancel action from menu', async () => {
@@ -253,26 +300,31 @@ describe('InvitationCard Component', () => {
       await userEvent.click(menuTrigger);
 
       await waitFor(() => {
-        expect(screen.getByText('Cancel')).toBeInTheDocument();
+        expect(screen.getByText('card.cancelInvitation')).toBeInTheDocument();
       });
 
-      await userEvent.click(screen.getByText('Cancel'));
+      await userEvent.click(screen.getByText('card.cancelInvitation'));
 
-      expect(mockProps.onCancel).toHaveBeenCalledWith(baseFamilyHistoryInvitation);
+      expect(mockProps.onCancel).toHaveBeenCalledWith(
+        baseFamilyHistoryInvitation
+      );
     });
 
     it('should handle revoke action from menu', async () => {
-      const acceptedInvitation = { ...baseFamilyHistoryInvitation, status: 'accepted' };
+      const acceptedInvitation = {
+        ...baseFamilyHistoryInvitation,
+        status: 'accepted',
+      };
       renderInvitationCard(acceptedInvitation, { variant: 'sent' });
 
       const menuTrigger = screen.getByRole('button', { name: '' });
       await userEvent.click(menuTrigger);
 
       await waitFor(() => {
-        expect(screen.getByText('Revoke Access')).toBeInTheDocument();
+        expect(screen.getByText('card.revokeAccess')).toBeInTheDocument();
       });
 
-      await userEvent.click(screen.getByText('Revoke Access'));
+      await userEvent.click(screen.getByText('card.revokeAccess'));
 
       expect(mockProps.onCancel).toHaveBeenCalledWith(acceptedInvitation);
     });
@@ -282,13 +334,14 @@ describe('InvitationCard Component', () => {
     it('should display single family member context for family history invitations', () => {
       renderInvitationCard(baseFamilyHistoryInvitation);
 
-      expect(screen.getByText('Sharing: John Doe (father)')).toBeInTheDocument();
+      // Component renders t('card.sharing', { details }); mock returns key 'card.sharing' since key has no {{details}}
+      expect(screen.getByText('card.sharing')).toBeInTheDocument();
     });
 
     it('should display bulk family member context for bulk invitations', () => {
       renderInvitationCard(bulkFamilyHistoryInvitation);
 
-      expect(screen.getByText('Sharing: 3 family members')).toBeInTheDocument();
+      expect(screen.getByText('card.sharing')).toBeInTheDocument();
     });
 
     it('should handle bulk invitations with family_members array', () => {
@@ -303,13 +356,13 @@ describe('InvitationCard Component', () => {
 
       renderInvitationCard(bulkWithArray);
 
-      expect(screen.getByText('Sharing: 3 family members')).toBeInTheDocument();
+      expect(screen.getByText('card.sharing')).toBeInTheDocument();
     });
 
     it('should not display context data for non-family-history invitations', () => {
       renderInvitationCard(patientShareInvitation);
 
-      expect(screen.queryByText(/Sharing:/)).not.toBeInTheDocument();
+      expect(screen.queryByText('card.sharing')).not.toBeInTheDocument();
     });
 
     it('should not display context data when context_data is missing', () => {
@@ -318,7 +371,7 @@ describe('InvitationCard Component', () => {
 
       renderInvitationCard(invitationWithoutContext);
 
-      expect(screen.queryByText(/Sharing:/)).not.toBeInTheDocument();
+      expect(screen.queryByText('card.sharing')).not.toBeInTheDocument();
     });
   });
 
@@ -327,30 +380,46 @@ describe('InvitationCard Component', () => {
       renderInvitationCard(baseFamilyHistoryInvitation, { compact: true });
 
       // Should show basic info
-      expect(screen.getByText('Family History: Johnson Family Medical Records')).toBeInTheDocument();
+      expect(
+        screen.getByText('Family History: Johnson Family Medical Records')
+      ).toBeInTheDocument();
       expect(screen.getByText('From: Dr. Sarah Johnson')).toBeInTheDocument();
       expect(screen.getByText('pending')).toBeInTheDocument();
 
       // Should not show detailed info
-      expect(screen.queryByText('Family History Share')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('response.familyHistoryShare')
+      ).not.toBeInTheDocument();
       expect(screen.queryByText(/Please review/)).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'card.acceptInvitation' })
+      ).not.toBeInTheDocument();
     });
 
     it('should show chevron icon when onView is provided in compact mode', () => {
-      renderInvitationCard(baseFamilyHistoryInvitation, { compact: true, onView: mockProps.onView });
+      renderInvitationCard(baseFamilyHistoryInvitation, {
+        compact: true,
+        onView: mockProps.onView,
+      });
 
       // The cursor style is on the Paper element (the outermost wrapper in compact mode)
       // Find the Paper element which has the cursor style applied
-      const titleEl = screen.getByText('Family History: Johnson Family Medical Records');
+      const titleEl = screen.getByText(
+        'Family History: Johnson Family Medical Records'
+      );
       const paperEl = titleEl.closest('[class*="mantine-Paper-root"]');
       expect(paperEl).toHaveStyle('cursor: pointer');
     });
 
     it('should handle click in compact mode when onView is provided', async () => {
-      renderInvitationCard(baseFamilyHistoryInvitation, { compact: true, onView: mockProps.onView });
+      renderInvitationCard(baseFamilyHistoryInvitation, {
+        compact: true,
+        onView: mockProps.onView,
+      });
 
-      const titleEl = screen.getByText('Family History: Johnson Family Medical Records');
+      const titleEl = screen.getByText(
+        'Family History: Johnson Family Medical Records'
+      );
       const paperEl = titleEl.closest('[class*="mantine-Paper-root"]');
       await userEvent.click(paperEl);
 
@@ -359,21 +428,31 @@ describe('InvitationCard Component', () => {
 
     it('should not be clickable in compact mode when onView is not provided', () => {
       // Explicitly set onView to undefined to override the default mockProps.onView
-      renderInvitationCard(baseFamilyHistoryInvitation, { compact: true, onView: undefined });
+      renderInvitationCard(baseFamilyHistoryInvitation, {
+        compact: true,
+        onView: undefined,
+      });
 
-      const titleEl = screen.getByText('Family History: Johnson Family Medical Records');
+      const titleEl = screen.getByText(
+        'Family History: Johnson Family Medical Records'
+      );
       const paperEl = titleEl.closest('[class*="mantine-Paper-root"]');
       expect(paperEl).toHaveStyle('cursor: default');
     });
 
     it('should show correct sender/recipient in compact mode based on variant', () => {
-      renderInvitationCard(baseFamilyHistoryInvitation, { compact: true, variant: 'sent' });
+      renderInvitationCard(baseFamilyHistoryInvitation, {
+        compact: true,
+        variant: 'sent',
+      });
 
       expect(screen.getByText('To: Dr. Michael Brown')).toBeInTheDocument();
     });
 
     it('should apply opacity to expired invitations in compact mode', () => {
-      const { container } = renderInvitationCard(expiredInvitation, { compact: true });
+      const { container } = renderInvitationCard(expiredInvitation, {
+        compact: true,
+      });
 
       const cardElement = container.querySelector('[style*="opacity"]');
       expect(cardElement).toHaveStyle('opacity: 0.6');
@@ -394,11 +473,15 @@ describe('InvitationCard Component', () => {
     it('should display correct type labels', () => {
       // Test family history share
       renderInvitationCard(baseFamilyHistoryInvitation);
-      expect(screen.getByText('Family History Share')).toBeInTheDocument();
+      expect(
+        screen.getByText('response.familyHistoryShare')
+      ).toBeInTheDocument();
 
       // Test patient share
       renderInvitationCard(patientShareInvitation);
-      expect(screen.getByText('Patient Record Share')).toBeInTheDocument();
+      expect(
+        screen.getByText('response.patientRecordShare')
+      ).toBeInTheDocument();
     });
 
     it('should handle unknown invitation types gracefully', () => {
@@ -452,17 +535,24 @@ describe('InvitationCard Component', () => {
       });
 
       // Should render without errors
-      expect(screen.getByText('Family History: Johnson Family Medical Records')).toBeInTheDocument();
+      expect(
+        screen.getByText('Family History: Johnson Family Medical Records')
+      ).toBeInTheDocument();
 
       // Buttons should still be present but not functional
-      expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'card.acceptInvitation' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'card.rejectInvitation' })
+      ).toBeInTheDocument();
     });
 
     it('should handle very long titles with truncation in compact mode', () => {
       const longTitleInvitation = {
         ...baseFamilyHistoryInvitation,
-        title: 'This is a very long invitation title that should be truncated in compact mode to prevent layout issues',
+        title:
+          'This is a very long invitation title that should be truncated in compact mode to prevent layout issues',
       };
 
       renderInvitationCard(longTitleInvitation, { compact: true });
@@ -479,37 +569,52 @@ describe('InvitationCard Component', () => {
       renderInvitationCard(invitationWithInvalidStatus);
 
       // Should render without crashing, default color should be applied
-      expect(screen.getByText('Family History: Johnson Family Medical Records')).toBeInTheDocument();
+      expect(
+        screen.getByText('Family History: Johnson Family Medical Records')
+      ).toBeInTheDocument();
     });
   });
 
   describe('Accessibility', () => {
     it('should have proper button roles and labels', () => {
-      renderInvitationCard(baseFamilyHistoryInvitation, { variant: 'received' });
+      renderInvitationCard(baseFamilyHistoryInvitation, {
+        variant: 'received',
+      });
 
-      const acceptButton = screen.getByRole('button', { name: 'Accept' });
-      const rejectButton = screen.getByRole('button', { name: 'Reject' });
+      const acceptButton = screen.getByRole('button', {
+        name: 'card.acceptInvitation',
+      });
+      const rejectButton = screen.getByRole('button', {
+        name: 'card.rejectInvitation',
+      });
 
       expect(acceptButton).toBeInTheDocument();
       expect(rejectButton).toBeInTheDocument();
     });
 
     it('should support keyboard navigation for interactive elements', async () => {
-      renderInvitationCard(baseFamilyHistoryInvitation, { variant: 'received' });
+      renderInvitationCard(baseFamilyHistoryInvitation, {
+        variant: 'received',
+      });
 
-      const acceptButton = screen.getByRole('button', { name: 'Accept' });
+      const acceptButton = screen.getByRole('button', {
+        name: 'card.acceptInvitation',
+      });
 
       acceptButton.focus();
       expect(acceptButton).toHaveFocus();
 
       await userEvent.keyboard('{Enter}');
-      expect(mockProps.onRespond).toHaveBeenCalledWith(baseFamilyHistoryInvitation, 'accepted');
+      expect(mockProps.onRespond).toHaveBeenCalledWith(
+        baseFamilyHistoryInvitation,
+        'accepted'
+      );
     });
 
     it('should have appropriate ARIA attributes for expired invitations', () => {
       renderInvitationCard(expiredInvitation);
 
-      const expiredAlert = screen.getByText('This invitation has expired and can no longer be responded to.');
+      const expiredAlert = screen.getByText('card.expiredWarning');
       expect(expiredAlert).toBeInTheDocument();
     });
   });

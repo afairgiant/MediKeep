@@ -1,4 +1,24 @@
 {
+  "alert": {
+    "errorCount": "{{count}} Error",
+    "errorCount_one": "{{count}} Error",
+    "errorCount_other": "{{count}} Errors",
+    "formError": "Form Error",
+    "highPriority": "{{count}} high priority",
+    "highPriority_one": "{{count}} high priority",
+    "highPriority_other": "{{count}} high priority",
+    "suggestions": "Suggestions:"
+  },
+  "boundary": {
+    "componentLabel": "Component:",
+    "errorDetails": "Error details",
+    "errorIdLabel": "Error ID:",
+    "errorLogged": "The error has been automatically logged for investigation.",
+    "reloadPage": "Reload Page",
+    "somethingWentWrong": "Something went wrong",
+    "tryAgain": "Try Again",
+    "unexpectedError": "We're sorry, but something unexpected happened in the medical records system."
+  },
   "file": {
     "deleteFailed": "Failed to delete file. Please try again.",
     "downloadFailed": "Failed to download file. Please try again.",
@@ -6,7 +26,6 @@
     "viewFailed": "Failed to open file for viewing. Please try again."
   },
   "form": {
-    "conditionNotSelected": "Please select a condition",
     "entityNotFound": "The requested item could not be found.",
     "equipmentFieldsRequired": "Equipment name and type are required",
     "equipmentNotSelected": "Please select at least one equipment",
@@ -15,11 +34,23 @@
     "invalidPhone": "Please enter a valid phone number.",
     "invalidPhoneDigits": "Please enter a valid phone number",
     "invalidWebsiteUrl": "Please enter a valid website URL",
+    "labResultNotSelected": "Please select at least one lab result",
     "medicationNotSelected": "Please select a medication",
     "mustBeValidNumber": "Must be a valid number",
     "patientNotSelected": "Please select a patient.",
     "requiredFieldMissing": "Please fill in all required fields.",
-    "submissionFailed": "Failed to save form. Please check your input and try again."
+    "submissionFailed": "Failed to save form. Please check your input and try again.",
+    "endBeforeStart": "End date cannot be before start date",
+    "endBeforeOnset": "End date cannot be before onset date",
+    "dateInFuture": "{{field}} ({{date}}) cannot be in the future. Please select a date on or before today ({{today}}).",
+    "requiredForPrescription": "{{field}} is required for prescription insurance",
+    "expirationBeforeEffective": "Expiration date must be after effective date",
+    "invalidFormat": "The format is not valid.",
+    "tooShort": "Use at least {{min}} characters.",
+    "tooLong": "Use no more than {{max}} characters.",
+    "belowMinimum": "Must be at least {{min}}.",
+    "aboveMaximum": "Must be at most {{max}}.",
+    "invalidValue": "This value is not valid."
   },
   "general": {
     "maintenanceMode": "The system is currently under maintenance. Please try again later.",
@@ -57,11 +88,9 @@
   },
   "patientNotAvailable": "Patient information not available",
   "relationships": {
-    "addConditionFailed": "Failed to add condition relationship",
     "addFailed": "Failed to add relationship",
     "addMedicationFailed": "Failed to add medication relationship",
     "deleteFailed": "Failed to delete relationship",
-    "fetchFailed": "Failed to load relationships",
     "updateFailed": "Failed to update relationship"
   },
   "success": {
@@ -88,5 +117,6 @@
     "largeFileWarning": "Large file detected. Upload may take several minutes.",
     "partialSuccess": "Operation completed with some warnings.",
     "slowConnection": "Upload is taking longer than usual due to slow connection."
-  }
+  },
+  "symptomNotAvailable": "Symptom information not available"
 }

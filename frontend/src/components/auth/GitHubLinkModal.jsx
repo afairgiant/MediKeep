@@ -1,31 +1,34 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { authErrorCopy } from '../../utils/authErrorCopy';
 import Modal from '../adapters/Modal';
 import Button from '../adapters/Button';
 import FormInput from '../adapters/FormInput';
 
-const GitHubLinkModal = ({ 
-  isOpen, 
-  onClose, 
-  githubUserInfo, 
-  tempToken, 
+const GitHubLinkModal = ({
+  isOpen,
+  onClose,
+  githubUserInfo,
+  tempToken,
   onLinkComplete,
-  onError 
+  onError,
 }) => {
+  const { t } = useTranslation(['auth', 'shared']);
   const [formData, setFormData] = useState({
     username: '',
-    password: ''
+    password: '',
   });
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async e => {
     e.preventDefault();
     setIsLoading(true);
     setErrors({});
 
     // Basic validation
     if (!formData.username || !formData.password) {
-      setErrors({ general: 'Please enter both username and password' });
+      setErrors({ general: t('github.validationError') });
       setIsLoading(false);
       return;
     }
@@ -39,30 +42,34 @@ const GitHubLinkModal = ({
         body: JSON.stringify({
           temp_token: tempToken,
           username: formData.username,
-          password: formData.password
+          password: formData.password,
         }),
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.detail?.message || 'Failed to link GitHub account');
+        const errorData = await response.json().catch(() => ({}));
+        const linkError = new Error(
+          errorData.message || 'Failed to link GitHub account'
+        );
+        linkError.errorCode = errorData.error_code || null;
+        throw linkError;
       }
 
       const data = await response.json();
       onLinkComplete(data);
     } catch (error) {
-      setErrors({ general: error.message });
+      setErrors({ general: error.message, code: error.errorCode || null });
       onError(error);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleInputChange = (e) => {
+  const handleInputChange = e => {
     const { name, value } = e.target;
     setFormData(prev => ({
       ...prev,
-      [name]: value
+      [name]: value,
     }));
     // Clear errors when user starts typing
     if (errors[name] || errors.general) {
@@ -72,68 +79,76 @@ const GitHubLinkModal = ({
 
   const handleCreateNew = () => {
     // For now, just show a message that this isn't supported yet
-    setErrors({ 
-      general: 'Creating a new account for GitHub users without public email is not yet supported. Please link to an existing account.' 
+    setErrors({
+      general: t('github.createNewNotSupported'),
     });
   };
 
   if (!isOpen) return null;
 
   return (
-    <Modal 
-      isOpen={isOpen} 
+    <Modal
+      isOpen={isOpen}
       onClose={onClose}
-      title="Link GitHub Account"
+      title={t('github.title')}
       className="github-link-modal"
     >
       <div className="github-link-content">
         <div className="github-info-section">
-          <h4>GitHub Account Details</h4>
+          <h4>{t('github.accountDetails')}</h4>
           <div className="github-user-info">
-            <p><strong>GitHub Username:</strong> {githubUserInfo?.github_username}</p>
-            <p><strong>GitHub ID:</strong> {githubUserInfo?.github_id}</p>
+            <p>
+              <strong>{t('github.githubUsername')}</strong>{' '}
+              {githubUserInfo?.github_username}
+            </p>
+            <p>
+              <strong>{t('github.githubId')}</strong>{' '}
+              {githubUserInfo?.github_id}
+            </p>
             {githubUserInfo?.name && (
-              <p><strong>Name:</strong> {githubUserInfo.name}</p>
+              <p>
+                <strong>{t('shared:labels.name')}:</strong>{' '}
+                {githubUserInfo.name}
+              </p>
             )}
           </div>
         </div>
 
         <div className="link-options">
-          <h4>Link to Existing Account</h4>
-          <p>
-            Your GitHub account doesn't have a public email address that we can use to automatically 
-            match with an existing account. Please enter your login credentials to link this GitHub 
-            account to your existing account.
-          </p>
+          <h4>{t('github.linkToExisting')}</h4>
+          <p>{t('github.noPublicEmail')}</p>
 
           <form onSubmit={handleSubmit} className="link-form">
             <FormInput
-              label="Username"
+              label={t('shared:labels.username')}
               name="username"
               type="text"
               value={formData.username}
               onChange={handleInputChange}
-              placeholder="Enter your existing account username"
+              placeholder={t('github.enterExistingUsername')}
               required
               disabled={isLoading}
               error={errors.username}
             />
 
             <FormInput
-              label="Password"
+              label={t('shared:labels.password')}
               name="password"
               type="password"
               value={formData.password}
               onChange={handleInputChange}
-              placeholder="Enter your existing account password"
+              placeholder={t('github.enterExistingPassword')}
               required
               disabled={isLoading}
               error={errors.password}
             />
 
             {errors.general && (
-              <div className="error-message" style={{ color: 'red', marginBottom: '1rem' }}>
-                {errors.general}
+              <div
+                className="error-message"
+                style={{ color: 'red', marginBottom: '1rem' }}
+              >
+                {authErrorCopy(t, errors.code, errors.general)}
               </div>
             )}
 
@@ -144,7 +159,7 @@ const GitHubLinkModal = ({
                 disabled={isLoading}
                 loading={isLoading}
               >
-                {isLoading ? 'Linking...' : 'Link Accounts'}
+                {isLoading ? t('github.linking') : t('github.linkAccounts')}
               </Button>
 
               <Button
@@ -153,7 +168,7 @@ const GitHubLinkModal = ({
                 onClick={handleCreateNew}
                 disabled={isLoading}
               >
-                Create New Account
+                {t('github.createNewAccount')}
               </Button>
 
               <Button
@@ -162,14 +177,14 @@ const GitHubLinkModal = ({
                 onClick={onClose}
                 disabled={isLoading}
               >
-                Cancel
+                {t('shared:fields.cancel')}
               </Button>
             </div>
           </form>
         </div>
       </div>
 
-      <style jsx>{`
+      <style>{`
         .github-link-content {
           padding: 1rem 0;
         }
@@ -232,7 +247,7 @@ const GitHubLinkModal = ({
           .modal-buttons {
             flex-direction: column;
           }
-          
+
           .modal-buttons button {
             width: 100%;
           }

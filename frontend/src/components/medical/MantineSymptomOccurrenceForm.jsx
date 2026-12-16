@@ -1,4 +1,3 @@
-import React from 'react';
 import BaseMedicalForm from './BaseMedicalForm';
 import { symptomOccurrenceFormFields } from '../../utils/medicalFormFields';
 
@@ -15,6 +14,7 @@ const MantineSymptomOccurrenceForm = ({
   onSubmit,
   editingOccurrence = null,
   submitButtonText,
+  formError = null,
 }) => {
   return (
     <BaseMedicalForm
@@ -27,6 +27,7 @@ const MantineSymptomOccurrenceForm = ({
       editingItem={editingOccurrence}
       fields={symptomOccurrenceFormFields}
       submitButtonText={submitButtonText}
+      formError={formError}
     />
   );
 };

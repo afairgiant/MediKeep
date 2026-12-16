@@ -4,8 +4,6 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api import deps
-from app.api.deps import NotFoundException, ForbiddenException, BusinessLogicException
-from app.core.http.error_handling import handle_database_errors
 from app.api.v1.endpoints.utils import (
     handle_create_with_logging,
     handle_delete_with_logging,
@@ -13,8 +11,8 @@ from app.api.v1.endpoints.utils import (
     handle_update_with_logging,
     verify_patient_ownership,
 )
+from app.core.http.error_handling import handle_database_errors
 from app.core.logging.config import get_logger
-from app.core.logging.constants import LogFields
 from app.core.logging.helpers import log_data_access
 from app.crud.allergy import allergy
 from app.models.activity_log import EntityType
@@ -39,6 +37,8 @@ def create_allergy(
     db: Session = Depends(deps.get_db),
     allergy_in: AllergyCreate,
     current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
+    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
     """
     Create new allergy record.
@@ -51,6 +51,8 @@ def create_allergy(
         user_id=current_user_id,
         entity_name="Allergy",
         request=request,
+        current_user_patient_id=current_user_patient_id,
+        current_user=current_user,
     )
 
 
@@ -59,12 +61,14 @@ def read_allergies(
     request: Request,
     db: Session = Depends(deps.get_db),
     skip: int = 0,
-    limit: int = Query(default=100, le=100),
+    limit: int = Query(default=10000, le=10000),
     severity: Optional[str] = Query(None),
     allergen: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     tags: Optional[List[str]] = Query(None, description="Filter by tags"),
-    tag_match_all: bool = Query(False, description="Match all tags (AND) vs any tag (OR)"),
+    tag_match_all: bool = Query(
+        False, description="Match all tags (AND) vs any tag (OR)"
+    ),
     target_patient_id: int = Depends(deps.get_accessible_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
@@ -87,12 +91,13 @@ def read_allergies(
                 tag_match_all=tag_match_all,
                 skip=skip,
                 limit=limit,
-                **filters
+                **filters,
             )
             # Apply allergen filter manually if both tags and allergen are specified
             if allergen:
                 allergies = [
-                    allrg for allrg in allergies
+                    allrg
+                    for allrg in allergies
                     if allergen.lower() in getattr(allrg, "allergen", "").lower()
                 ]
         elif status and status == "active":
@@ -104,7 +109,11 @@ def read_allergies(
             # Combined severity and status filtering
             allergies = allergy.query(
                 db=db,
-                filters={"patient_id": target_patient_id, "severity": severity.lower(), "status": status},
+                filters={
+                    "patient_id": target_patient_id,
+                    "severity": severity.lower(),
+                    "status": status,
+                },
                 order_by="onset_date",
                 order_desc=True,
             )
@@ -145,7 +154,7 @@ def read_allergies(
             "read",
             "Allergy",
             patient_id=target_patient_id,
-            count=len(allergies)
+            count=len(allergies),
         )
 
         return allergies
@@ -159,6 +168,7 @@ def read_allergy(
     allergy_id: int,
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """
     Get allergy by ID with related information - only allows access to user's own allergies.
@@ -169,7 +179,13 @@ def read_allergy(
             db=db, record_id=allergy_id, relations=["patient", "medication"]
         )
         handle_not_found(allergy_obj, "Allergy", request)
-        verify_patient_ownership(allergy_obj, current_user_patient_id, "allergy")
+        verify_patient_ownership(
+            allergy_obj,
+            current_user_patient_id,
+            "allergy",
+            db=db,
+            current_user=current_user,
+        )
 
         log_data_access(
             logger,
@@ -178,7 +194,7 @@ def read_allergy(
             "read",
             "Allergy",
             record_id=allergy_id,
-            patient_id=current_user_patient_id
+            patient_id=current_user_patient_id,
         )
 
         return allergy_obj
@@ -235,6 +251,7 @@ def delete_allergy(
         request=request,
         current_user=current_user,
         current_user_patient_id=current_user_patient_id,
+        file_entity_types=("allergy",),
     )
 
 
@@ -243,7 +260,7 @@ def get_active_allergies(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """
@@ -259,7 +276,7 @@ def get_active_allergies(
             "read",
             "Allergy",
             patient_id=patient_id,
-            count=len(allergies)
+            count=len(allergies),
         )
 
         return allergies
@@ -270,7 +287,7 @@ def get_critical_allergies(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """
@@ -286,7 +303,7 @@ def get_critical_allergies(
             "read",
             "Allergy",
             patient_id=patient_id,
-            count=len(allergies)
+            count=len(allergies),
         )
 
         return allergies
@@ -297,7 +314,7 @@ def check_allergen_conflict(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     allergen: str,
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
@@ -317,10 +334,14 @@ def check_allergen_conflict(
             "Allergy",
             patient_id=patient_id,
             allergen=allergen,
-            has_conflict=has_allergy
+            has_conflict=has_allergy,
         )
 
-        return {"patient_id": patient_id, "allergen": allergen, "has_allergy": has_allergy}
+        return {
+            "patient_id": patient_id,
+            "allergen": allergen,
+            "has_allergy": has_allergy,
+        }
 
 
 @router.get("/patients/{patient_id}/allergies/", response_model=List[AllergyResponse])
@@ -328,9 +349,9 @@ def get_patient_allergies(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     skip: int = 0,
-    limit: int = Query(default=100, le=100),
+    limit: int = Query(default=10000, le=10000),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """
@@ -348,7 +369,7 @@ def get_patient_allergies(
             "read",
             "Allergy",
             patient_id=patient_id,
-            count=len(allergies)
+            count=len(allergies),
         )
 
         return allergies

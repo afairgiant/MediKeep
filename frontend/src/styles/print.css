@@ -5,6 +5,69 @@
 }
 
 @media print {
+  /* Print output is always light-themed so dark mode does not burn ink.
+     Re-declare the light palette with higher specificity than the dark
+     theme selectors ([data-theme='dark'], [data-mantine-color-scheme='dark']). */
+  :root,
+  :root[data-theme='dark'],
+  :root[data-mantine-color-scheme='dark'] {
+    color-scheme: light !important;
+
+    --mantine-color-body: #fff !important;
+    --mantine-color-text: #000 !important;
+    --mantine-color-dimmed: #868e96 !important;
+    --mantine-color-default: #fff !important;
+    --mantine-color-default-hover: #f8f9fa !important;
+    --mantine-color-default-color: #000 !important;
+    --mantine-color-default-border: #ced4da !important;
+    --mantine-color-placeholder: #adb5bd !important;
+
+    --color-bg-primary: #ffffff !important;
+    --color-bg-secondary: #e2e8f0 !important;
+    --color-bg-tertiary: #cbd5e1 !important;
+    --color-text-primary: #000000 !important;
+    --color-text-secondary: #000000 !important;
+    --color-text-muted: #3f4a59 !important;
+    --color-border-light: #94a3b8 !important;
+    --color-border-medium: #6b7280 !important;
+    --color-border-dark: #374151 !important;
+    --color-gray-100: #f8f9fa !important;
+    --color-gray-200: #e9ecef !important;
+    --color-gray-300: #dee2e6 !important;
+    --color-gray-400: #ced4da !important;
+    --color-gray-500: #adb5bd !important;
+    --color-gray-600: #646c74 !important;
+    --color-gray-700: #495057 !important;
+    --color-gray-800: #343a40 !important;
+    --color-gray-900: #212529 !important;
+  }
+
+  html,
+  body,
+  #root,
+  [class*='mantine-AppShell'],
+  [class*='mantine-Paper'],
+  [class*='mantine-Card'],
+  [class*='mantine-Table'] {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  /* Force dark text everywhere, including inline-styled and dimmed text that
+     dark mode renders light. Badges (and their children) are excluded so
+     filled badges keep their own contrast colors. */
+  body
+    :not(
+      [class*='mantine-Badge'],
+      [class*='mantine-Badge'] *,
+      .status-badge,
+      .status-badge *,
+      .status-badge-small,
+      .status-badge-small *
+    ) {
+    color: #000 !important;
+  }
+
   /* Hide all interactive and navigation elements */
   .medical-page-header,
   .medical-page-controls,
@@ -32,13 +95,16 @@
   .header-center,
   nav,
   header,
+  footer,
+  .app-footer,
   .back-button,
   /* Hide any elements with settings or theme in class names */
   [class*="settings"],
   [class*="theme"],
   [class*="logout"],
   [class*="header-action"],
-  [class*="nav-"] {
+  [class*="nav-"],
+  [class*="navigation-toggle"] {
     display: none !important;
   }
 
@@ -61,6 +127,30 @@
     background: white !important;
     padding: 0 !important;
     margin: 0 !important;
+  }
+
+  /* Prevent scrollable table containers from clipping printed content */
+  .lab-components-table-wrapper,
+  [class*='mantine-Paper'] {
+    overflow: visible !important;
+  }
+
+  /* ResponsiveTable caps its screen wrapper at a viewport-relative height and
+     scrolls inside it; on paper that clips every row past the cap (the last
+     rows of a long table). Let the wrapper grow to fit all printed rows. */
+  .responsive-table-scroll,
+  .responsive-table-scroll [class*='mantine-ScrollArea-root'],
+  .responsive-table-scroll [class*='mantine-ScrollArea-viewport'] {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  /* Expanded history rows use a smaller font on screen for visual hierarchy;
+     bump them up for print so they stay legible on paper. */
+  .lab-history-row [class*='mantine-Text-root'],
+  .lab-history-row [class*='mantine-Badge-root'] {
+    font-size: 10px !important;
   }
 
   /* Ensure the main container takes full width */
@@ -145,18 +235,18 @@
   .medical-table thead {
     display: table-header-group;
   }
-  
+
   /* Additional rules for Mantine Table headers in ResponsiveTable component */
   /* These target the specific Mantine Table classes without breaking other elements */
   table.mantine-Table-table {
     width: 100% !important;
     border-collapse: collapse !important;
   }
-  
+
   table.mantine-Table-table thead {
     display: table-header-group !important;
   }
-  
+
   table.mantine-Table-table th {
     background: #f0f0f0 !important;
     color: #333 !important;
@@ -165,25 +255,25 @@
     padding: 0.4rem 0.2rem !important;
     font-weight: bold !important;
   }
-  
+
   table.mantine-Table-table td {
     border: 1px solid #333 !important;
     font-size: 9px !important;
     padding: 0.3rem 0.2rem !important;
   }
-  
+
   /* Show Mantine Group and Text elements ONLY inside table headers */
   table.mantine-Table-table th [class*='mantine-Group'],
   table.mantine-Table-table th [class*='mantine-Text'] {
     display: inline-flex !important;
     align-items: center !important;
   }
-  
+
   /* Hide sort icons in print but keep the text */
   table.mantine-Table-table th [class*='mantine-ActionIcon'] {
     display: none !important;
   }
-  
+
   /* Ensure header text is visible */
   table.mantine-Table-table th [class*='mantine-Text'] {
     display: inline !important;

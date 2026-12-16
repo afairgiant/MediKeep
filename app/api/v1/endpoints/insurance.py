@@ -4,14 +4,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api import deps
-from app.core.http.error_handling import (
-    NotFoundException,
-    BusinessLogicException,
-    handle_database_errors
-)
-from app.core.logging.config import get_logger
-from app.core.logging.constants import LogFields
-from app.core.logging.helpers import log_data_access
+from app.api.activity_logging import log_update
 from app.api.v1.endpoints.utils import (
     handle_create_with_logging,
     handle_delete_with_logging,
@@ -19,7 +12,12 @@ from app.api.v1.endpoints.utils import (
     handle_update_with_logging,
     verify_patient_ownership,
 )
-from app.api.activity_logging import log_update
+from app.core.http.error_handling import (
+    BusinessLogicException,
+    handle_database_errors,
+)
+from app.core.logging.config import get_logger
+from app.core.logging.helpers import log_data_access
 from app.crud.insurance import insurance
 from app.models.activity_log import EntityType
 from app.models.models import User
@@ -43,6 +41,8 @@ def create_insurance(
     request: Request,
     db: Session = Depends(deps.get_db),
     current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
+    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
     """Create new insurance record."""
     insurance_obj = handle_create_with_logging(
@@ -53,6 +53,8 @@ def create_insurance(
         user_id=current_user_id,
         entity_name="Insurance",
         request=request,
+        current_user_patient_id=current_user_patient_id,
+        current_user=current_user,
     )
 
     return insurance_obj
@@ -88,9 +90,7 @@ def get_insurances(
                 db=db, patient_id=target_patient_id, status=status
             )
         else:
-            insurances = insurance.get_by_patient(
-                db=db, patient_id=target_patient_id
-            )
+            insurances = insurance.get_by_patient(db=db, patient_id=target_patient_id)
 
         # Apply pagination
         paginated_insurances = insurances[skip : skip + limit]
@@ -102,7 +102,7 @@ def get_insurances(
             "read",
             "Insurance",
             patient_id=target_patient_id,
-            count=len(paginated_insurances)
+            count=len(paginated_insurances),
         )
 
         return paginated_insurances
@@ -113,7 +113,9 @@ def get_expiring_insurances(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    days: int = Query(30, ge=1, le=365, description="Days ahead to check for expiration"),
+    days: int = Query(
+        30, ge=1, le=365, description="Days ahead to check for expiration"
+    ),
     target_patient_id: int = Depends(deps.get_accessible_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
@@ -131,7 +133,7 @@ def get_expiring_insurances(
             "read",
             "Insurance",
             patient_id=target_patient_id,
-            count=len(expiring_insurances)
+            count=len(expiring_insurances),
         )
 
         return expiring_insurances
@@ -160,7 +162,7 @@ def search_insurances(
             "read",
             "Insurance",
             patient_id=target_patient_id,
-            count=len(search_results)
+            count=len(search_results),
         )
 
         return search_results
@@ -174,6 +176,7 @@ def get_insurance(
     db: Session = Depends(deps.get_db),
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Get insurance record by ID."""
     with handle_database_errors(request=request):
@@ -182,7 +185,11 @@ def get_insurance(
 
         # Verify patient ownership using current user's patient record
         verify_patient_ownership(
-            insurance_obj, current_user_patient_id, "insurance"
+            insurance_obj,
+            current_user_patient_id,
+            "insurance",
+            db=db,
+            current_user=current_user,
         )
 
         log_data_access(
@@ -192,7 +199,7 @@ def get_insurance(
             "read",
             "Insurance",
             record_id=insurance_id,
-            patient_id=current_user_patient_id
+            patient_id=current_user_patient_id,
         )
 
         return insurance_obj
@@ -247,6 +254,7 @@ def delete_insurance(
         request=request,
         current_user=current_user,
         current_user_patient_id=current_user_patient_id,
+        file_entity_types=("insurance",),
     )
 
 
@@ -288,13 +296,20 @@ def set_primary_insurance(
     target_patient_id: int = Depends(deps.get_accessible_patient_id),
 ) -> Any:
     """Set insurance as primary (unsets others of same type)."""
-    
+
     with handle_database_errors(request=request):
         # Verify the insurance exists and belongs to the current patient
         insurance_obj = insurance.get(db=db, id=insurance_id)
         handle_not_found(insurance_obj, "Insurance", request)
 
-        verify_patient_ownership(insurance_obj, target_patient_id, "insurance")
+        verify_patient_ownership(
+            insurance_obj,
+            target_patient_id,
+            "insurance",
+            db=db,
+            current_user=current_user,
+            permission="edit",
+        )
 
         # Set as primary
         updated_insurance = insurance.set_primary(
@@ -303,8 +318,7 @@ def set_primary_insurance(
 
         if not updated_insurance:
             raise BusinessLogicException(
-                message="Failed to set insurance as primary",
-                request=request
+                message="Failed to set insurance as primary", request=request
             )
 
         # Log the activity

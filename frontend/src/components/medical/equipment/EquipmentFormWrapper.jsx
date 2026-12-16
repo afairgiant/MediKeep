@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import {
   Modal,
@@ -7,25 +7,39 @@ import {
   Button,
   Grid,
   TextInput,
-  Textarea,
   Select,
   Tabs,
   Box,
 } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
-import { IconInfoCircle, IconTool, IconCalendar, IconNotes } from '@tabler/icons-react';
+import { DateInput } from '../../adapters/DateInput';
+import {
+  IconInfoCircle,
+  IconTool,
+  IconCalendar,
+  IconFileText,
+  IconNotes,
+} from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import FormLoadingOverlay from '../../shared/FormLoadingOverlay';
 import SubmitButton from '../../shared/SubmitButton';
+import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
 import { useFormHandlers } from '../../../hooks/useFormHandlers';
-import { parseDateInput, formatDateInputChange } from '../../../utils/dateUtils';
-import { TagInput } from '../../common/TagInput';
+import {
+  parseDateInput,
+  formatDateInputChange,
+} from '../../../utils/dateUtils';
+import TagsField from '../../shared/TagsField';
 import {
   EQUIPMENT_TYPE_OPTIONS,
   EQUIPMENT_STATUS_OPTIONS,
 } from '../../../constants/equipmentConstants';
 import logger from '../../../services/logger';
+import { useSubDialog } from '../../../contexts/SubDialogContext';
+import { getRememberedEditTab } from '../../../utils/editTabHandoff';
+import NotesField from '../../shared/NotesField';
+import FormErrorPopup from '../../shared/FormErrorPopup';
+import RecordForm from '../../shared/RecordForm';
 
 const EquipmentFormWrapper = ({
   isOpen,
@@ -39,28 +53,60 @@ const EquipmentFormWrapper = ({
   practitionersLoading = false,
   isLoading = false,
   statusMessage,
+  formError = undefined,
+  onDocumentManagerRef,
+  onFileUploadComplete,
 }) => {
   const { t } = useTranslation(['common', 'medical', 'shared']);
-  const { dateInputFormat } = useDateFormat();
+  const subDialog = useSubDialog();
+  const { dateInputFormat, dateParser } = useDateFormat();
 
   const [activeTab, setActiveTab] = useState('basic');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Reset tab when modal opens/closes
+  // Open on the tab the View dialog had open, if it handed over to this form
   useEffect(() => {
     if (isOpen) {
-      setActiveTab('basic');
+      setActiveTab(
+        subDialog ? 'basic' : getRememberedEditTab('equipment', 'basic')
+      );
     }
     if (!isOpen) {
       setIsSubmitting(false);
     }
-  }, [isOpen]);
+  }, [isOpen, subDialog]);
 
-  const {
-    handleTextInputChange,
-  } = useFormHandlers(onInputChange);
+  const { handleTextInputChange } = useFormHandlers(onInputChange);
 
-  const handleSubmit = async (e) => {
+  const handleDocumentError = error => {
+    logger.error('document_manager_error', {
+      message: `Document manager error in equipment ${editingEquipment ? 'edit' : 'create'}`,
+      equipmentId: editingEquipment?.id,
+      error,
+      component: 'EquipmentFormWrapper',
+    });
+  };
+
+  const handleDocumentUploadComplete = (
+    success,
+    completedCount,
+    failedCount
+  ) => {
+    logger.info('equipment_upload_completed', {
+      message: 'File upload completed in equipment form',
+      equipmentId: editingEquipment?.id,
+      success,
+      completedCount,
+      failedCount,
+      component: 'EquipmentFormWrapper',
+    });
+
+    if (onFileUploadComplete) {
+      onFileUploadComplete(success, completedCount, failedCount);
+    }
+  };
+
+  const handleSubmit = async e => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
@@ -86,22 +132,33 @@ const EquipmentFormWrapper = ({
       title={title}
       size="xl"
       centered
-      zIndex={2000}
+      zIndex={subDialog?.zIndex ?? 2000}
       closeOnClickOutside={!isLoading && !isSubmitting}
       closeOnEscape={!isLoading && !isSubmitting}
+      // The loading overlay covers the body, so it covers the whole form when scrolled
+      styles={{ body: { position: 'relative' } }}
     >
       <FormLoadingOverlay
         visible={isSubmitting || isLoading}
-        message={statusMessage?.title || t('equipment.form.saving', 'Saving equipment...')}
+        message={
+          statusMessage?.title ||
+          t('equipment.form.saving', 'Saving equipment...')
+        }
         submessage={statusMessage?.message}
         type={statusMessage?.type || 'loading'}
       />
 
-      <form onSubmit={handleSubmit}>
+      {/* Mark mandatory fields `required`: RecordForm checks them on every tab */}
+      <RecordForm onSubmit={handleSubmit}>
+        {/* Why a save failed, in a popup over the form (dismissed with OK) */}
+        <FormErrorPopup error={formError} />
         <Stack gap="lg">
           <Tabs value={activeTab} onChange={setActiveTab}>
             <Tabs.List>
-              <Tabs.Tab value="basic" leftSection={<IconInfoCircle size={16} />}>
+              <Tabs.Tab
+                value="basic"
+                leftSection={<IconInfoCircle size={16} />}
+              >
                 {t('shared:tabs.basicInfo', 'Basic Info')}
               </Tabs.Tab>
               <Tabs.Tab value="device" leftSection={<IconTool size={16} />}>
@@ -109,6 +166,14 @@ const EquipmentFormWrapper = ({
               </Tabs.Tab>
               <Tabs.Tab value="dates" leftSection={<IconCalendar size={16} />}>
                 {t('medical:equipment.tabs.serviceDates', 'Service & Dates')}
+              </Tabs.Tab>
+              <Tabs.Tab
+                value="documents"
+                leftSection={<IconFileText size={16} />}
+              >
+                {editingEquipment
+                  ? t('shared:tabs.documents', 'Documents')
+                  : t('shared:tabs.addFiles', 'Add Files')}
               </Tabs.Tab>
               <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
                 {t('shared:tabs.notes', 'Notes')}
@@ -124,7 +189,10 @@ const EquipmentFormWrapper = ({
                       label={t('shared:labels.equipmentName', 'Equipment Name')}
                       value={formData.equipment_name || ''}
                       onChange={handleTextInputChange('equipment_name')}
-                      placeholder={t('equipment.form.namePlaceholder', 'e.g., ResMed AirSense 11')}
+                      placeholder={t(
+                        'equipment.form.namePlaceholder',
+                        'e.g., ResMed AirSense 11'
+                      )}
                       required
                     />
                   </Grid.Col>
@@ -133,8 +201,13 @@ const EquipmentFormWrapper = ({
                       label={t('equipment.form.type', 'Equipment Type')}
                       value={formData.equipment_type || null}
                       data={EQUIPMENT_TYPE_OPTIONS}
-                      onChange={(value) => {
-                        onInputChange({ target: { name: 'equipment_type', value: value || '' } });
+                      onChange={value => {
+                        onInputChange({
+                          target: {
+                            name: 'equipment_type',
+                            value: value || '',
+                          },
+                        });
                       }}
                       placeholder={t('shared:labels.selectType', 'Select type')}
                       searchable
@@ -147,8 +220,10 @@ const EquipmentFormWrapper = ({
                       label={t('shared:fields.status', 'Status')}
                       value={formData.status || 'active'}
                       data={EQUIPMENT_STATUS_OPTIONS}
-                      onChange={(value) => {
-                        onInputChange({ target: { name: 'status', value: value || 'active' } });
+                      onChange={value => {
+                        onInputChange({
+                          target: { name: 'status', value: value || 'active' },
+                        });
                       }}
                       comboboxProps={{ withinPortal: true, zIndex: 3000 }}
                     />
@@ -161,14 +236,33 @@ const EquipmentFormWrapper = ({
                         value: prac.id.toString(),
                         label: `${prac.name}${prac.specialty ? ` - ${prac.specialty}` : ''}`,
                       }))}
-                      onChange={(value) => {
-                        onInputChange({ target: { name: 'practitioner_id', value: value || '' } });
+                      onChange={value => {
+                        onInputChange({
+                          target: {
+                            name: 'practitioner_id',
+                            value: value || '',
+                          },
+                        });
                       }}
-                      placeholder={t('shared:fields.selectPractitioner', 'Select practitioner')}
+                      placeholder={t(
+                        'shared:fields.selectPractitioner',
+                        'Select practitioner'
+                      )}
                       searchable
                       clearable
                       comboboxProps={{ withinPortal: true, zIndex: 3000 }}
                       disabled={practitionersLoading}
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={12}>
+                    <TagsField
+                      value={formData.tags || []}
+                      onChange={tags => {
+                        onInputChange({
+                          target: { name: 'tags', value: tags },
+                        });
+                      }}
+                      placeholder={t('shared:fields.addTags', 'Add tags...')}
                     />
                   </Grid.Col>
                 </Grid>
@@ -184,7 +278,10 @@ const EquipmentFormWrapper = ({
                       label={t('shared:fields.manufacturer', 'Manufacturer')}
                       value={formData.manufacturer || ''}
                       onChange={handleTextInputChange('manufacturer')}
-                      placeholder={t('equipment.form.manufacturerPlaceholder', 'e.g., ResMed, Philips')}
+                      placeholder={t(
+                        'equipment.form.manufacturerPlaceholder',
+                        'e.g., ResMed, Philips'
+                      )}
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 6 }}>
@@ -192,7 +289,10 @@ const EquipmentFormWrapper = ({
                       label={t('equipment.form.modelNumber', 'Model Number')}
                       value={formData.model_number || ''}
                       onChange={handleTextInputChange('model_number')}
-                      placeholder={t('equipment.form.modelPlaceholder', 'e.g., AirSense 11')}
+                      placeholder={t(
+                        'equipment.form.modelPlaceholder',
+                        'e.g., AirSense 11'
+                      )}
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 6 }}>
@@ -200,7 +300,10 @@ const EquipmentFormWrapper = ({
                       label={t('shared:labels.serialNumber', 'Serial Number')}
                       value={formData.serial_number || ''}
                       onChange={handleTextInputChange('serial_number')}
-                      placeholder={t('equipment.form.serialPlaceholder', 'Equipment serial number')}
+                      placeholder={t(
+                        'equipment.form.serialPlaceholder',
+                        'Equipment serial number'
+                      )}
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 6 }}>
@@ -208,7 +311,10 @@ const EquipmentFormWrapper = ({
                       label={t('shared:labels.supplier', 'Supplier')}
                       value={formData.supplier || ''}
                       onChange={handleTextInputChange('supplier')}
-                      placeholder={t('equipment.form.supplierPlaceholder', 'Equipment supplier')}
+                      placeholder={t(
+                        'equipment.form.supplierPlaceholder',
+                        'Equipment supplier'
+                      )}
                     />
                   </Grid.Col>
                 </Grid>
@@ -221,85 +327,124 @@ const EquipmentFormWrapper = ({
                 <Grid>
                   <Grid.Col span={{ base: 12, sm: 4 }}>
                     <DateInput
-                      label={t('equipment.form.prescribedDate', 'Prescribed Date')}
+                      label={t(
+                        'equipment.form.prescribedDate',
+                        'Prescribed Date'
+                      )}
                       value={parseDateInput(formData.prescribed_date)}
-                      onChange={(date) => {
+                      onChange={date => {
                         const formattedDate = formatDateInputChange(date);
-                        onInputChange({ target: { name: 'prescribed_date', value: formattedDate } });
+                        onInputChange({
+                          target: {
+                            name: 'prescribed_date',
+                            value: formattedDate,
+                          },
+                        });
                       }}
                       placeholder={dateInputFormat}
                       valueFormat={dateInputFormat}
+                      dateParser={dateParser}
                       clearable
                       popoverProps={{ withinPortal: true, zIndex: 3000 }}
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 4 }}>
                     <DateInput
-                      label={t('equipment.form.lastService', 'Last Service Date')}
+                      label={t(
+                        'equipment.form.lastService',
+                        'Last Service Date'
+                      )}
                       value={parseDateInput(formData.last_service_date)}
-                      onChange={(date) => {
+                      onChange={date => {
                         const formattedDate = formatDateInputChange(date);
-                        onInputChange({ target: { name: 'last_service_date', value: formattedDate } });
+                        onInputChange({
+                          target: {
+                            name: 'last_service_date',
+                            value: formattedDate,
+                          },
+                        });
                       }}
                       placeholder={dateInputFormat}
                       valueFormat={dateInputFormat}
+                      dateParser={dateParser}
                       clearable
                       popoverProps={{ withinPortal: true, zIndex: 3000 }}
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 4 }}>
                     <DateInput
-                      label={t('equipment.form.nextService', 'Next Service Date')}
+                      label={t(
+                        'equipment.form.nextService',
+                        'Next Service Date'
+                      )}
                       value={parseDateInput(formData.next_service_date)}
-                      onChange={(date) => {
+                      onChange={date => {
                         const formattedDate = formatDateInputChange(date);
-                        onInputChange({ target: { name: 'next_service_date', value: formattedDate } });
+                        onInputChange({
+                          target: {
+                            name: 'next_service_date',
+                            value: formattedDate,
+                          },
+                        });
                       }}
                       placeholder={dateInputFormat}
                       valueFormat={dateInputFormat}
+                      dateParser={dateParser}
                       clearable
-                      minDate={parseDateInput(formData.last_service_date) || undefined}
+                      minDate={
+                        parseDateInput(formData.last_service_date) || undefined
+                      }
                       popoverProps={{ withinPortal: true, zIndex: 3000 }}
                     />
                   </Grid.Col>
                   <Grid.Col span={12}>
-                    <Textarea
-                      label={t('equipment.form.usageInstructions', 'Usage Instructions')}
+                    <NotesField
+                      name="usage_instructions"
+                      label={t(
+                        'equipment.form.usageInstructions',
+                        'Usage Instructions'
+                      )}
                       value={formData.usage_instructions || ''}
                       onChange={handleTextInputChange('usage_instructions')}
-                      placeholder={t('equipment.form.usagePlaceholder', 'How to use this equipment')}
-                      rows={3}
-                      autosize
-                      minRows={2}
+                      placeholder={t(
+                        'equipment.form.usagePlaceholder',
+                        'How to use this equipment'
+                      )}
                     />
                   </Grid.Col>
                 </Grid>
               </Box>
             </Tabs.Panel>
 
-            {/* Tab 4 - Notes */}
+            {/* Tab 4 - Documents */}
+            <Tabs.Panel value="documents">
+              <Box mt="md">
+                <DocumentManagerWithProgress
+                  entityType="medical-equipment"
+                  entityId={editingEquipment?.id || null}
+                  mode={editingEquipment ? 'edit' : 'create'}
+                  onUploadPendingFiles={onDocumentManagerRef}
+                  showProgressModal={true}
+                  onUploadComplete={handleDocumentUploadComplete}
+                  onError={handleDocumentError}
+                />
+              </Box>
+            </Tabs.Panel>
+
+            {/* Tab 5 - Notes */}
             <Tabs.Panel value="notes">
               <Box mt="md">
                 <Grid>
                   <Grid.Col span={12}>
-                    <Textarea
+                    <NotesField
+                      name="notes"
                       label={t('shared:tabs.notes', 'Notes')}
                       value={formData.notes || ''}
                       onChange={handleTextInputChange('notes')}
-                      placeholder={t('equipment.form.notesPlaceholder', 'Additional notes about this equipment')}
-                      rows={3}
-                      autosize
-                      minRows={2}
-                    />
-                  </Grid.Col>
-                  <Grid.Col span={12}>
-                    <TagInput
-                      value={formData.tags || []}
-                      onChange={(tags) => {
-                        onInputChange({ target: { name: 'tags', value: tags } });
-                      }}
-                      label={t('shared:labels.tags', 'Tags')}
-                      placeholder={t('shared:fields.addTags', 'Add tags...')}
+                      placeholder={t(
+                        'equipment.form.notesPlaceholder',
+                        'Additional notes about this equipment'
+                      )}
                     />
                   </Grid.Col>
                 </Grid>
@@ -318,21 +463,23 @@ const EquipmentFormWrapper = ({
             </Button>
             <SubmitButton
               loading={isLoading || isSubmitting}
-              disabled={!formData.equipment_name?.trim() || !formData.equipment_type}
+              disabled={
+                !formData.equipment_name?.trim() || !formData.equipment_type
+              }
             >
               {editingEquipment
                 ? t('equipment.form.update', 'Update Equipment')
-                : t('equipment.form.create', 'Create Equipment')
-              }
+                : t('equipment.form.create', 'Create Equipment')}
             </SubmitButton>
           </Group>
         </Stack>
-      </form>
+      </RecordForm>
     </Modal>
   );
 };
 
 EquipmentFormWrapper.propTypes = {
+  formError: PropTypes.string,
   isOpen: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
   title: PropTypes.string.isRequired,
@@ -385,6 +532,8 @@ EquipmentFormWrapper.propTypes = {
     message: PropTypes.string,
     type: PropTypes.string,
   }),
+  onDocumentManagerRef: PropTypes.func,
+  onFileUploadComplete: PropTypes.func,
 };
 
 export default EquipmentFormWrapper;

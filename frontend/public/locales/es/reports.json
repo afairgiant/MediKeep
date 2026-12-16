@@ -1,0 +1,274 @@
+{
+  "builder": {
+    "buttons": {
+      "addRecords": "Agregar Registros Médicos",
+      "clearSelections": "Limpiar Todas las Selecciones",
+      "generateReportSummary": "Generar Informe ({{summary}})",
+      "selectAll": "Seleccionar Todos los Registros",
+      "selectAllRecordTypes": "Seleccionar todos los tipos de registro"
+    },
+    "configuration": {
+      "description": "Elija qué incluir y seleccione elementos más abajo; después genere su informe. También puede cargar una plantilla guardada o ajustar la configuración del informe aquí.",
+      "title": "Configuración del Informe"
+    },
+    "counts": {
+      "charts_one": "{{count}} gráfico",
+      "charts_other": "{{count}} gráficos"
+    },
+    "flow": {
+      "chartsDescription": "Añada los signos vitales o las pruebas de laboratorio que quiera graficar a lo largo del tiempo.",
+      "chooseDescription": "Alterne entre registros médicos y gráficos de tendencias. Un mismo informe puede incluir ambos.",
+      "chooseTitle": "1. Elija qué incluir",
+      "generateDescription": "Revise su selección y después genere el informe.",
+      "generateTitle": "3. Generar informe",
+      "recordsDescription": "Elija una pestaña de tipo de registro y active los registros que desee, o seleccione todo a la vez.",
+      "selectTitle": "2. Seleccione elementos"
+    },
+    "icon": "📊",
+    "loading": "Cargando generador de informes...",
+    "noData": {
+      "description": "Agregue algunos registros médicos primero para usar el generador de informes.",
+      "title": "No Hay Datos Médicos Disponibles"
+    },
+    "notifications": {
+      "noRecordsFound": "No se encontraron registros",
+      "noRecordsFoundMessage": "No se encontraron registros para el informe.",
+      "templateLoaded": "Plantilla Cargada",
+      "templateLoadedMessage": "La plantilla \"{{name}}\" ha sido cargada."
+    },
+    "progress": {
+      "recordsSelected": "Registros Seleccionados"
+    },
+    "settingsModal": {
+      "includeHeaderFooter": {
+        "description": "Imprimir el nombre del informe arriba y el número de página y la fecha abajo en cada página",
+        "label": "Incluir encabezado y pie de página"
+      },
+      "includePatientInfo": {
+        "description": "Agregar información demográfica y de contacto",
+        "label": "Incluir Información del Paciente"
+      },
+      "includeProfilePicture": {
+        "description": "Agregar foto del paciente al encabezado del informe",
+        "label": "Incluir Foto de Perfil"
+      },
+      "includeSummary": {
+        "description": "Agregar sección de resumen y estadísticas",
+        "label": "Incluir Estadísticas de Resumen"
+      },
+      "reportTitle": {
+        "label": "Título del Informe"
+      },
+      "title": "Configuración del Informe"
+    },
+    "title": "Generador de Informes Personalizado",
+    "trendCharts": {
+      "dateFrom": "Desde",
+      "dateTo": "Hasta",
+      "emptyState": "No hay datos de tendencias disponibles. Agregue signos vitales o resultados de laboratorio para habilitar los gráficos de tendencias.",
+      "labTestCharts": {
+        "description": "Busque y seleccione pruebas de laboratorio para graficar",
+        "resultCount": "{{count}} resultados",
+        "resultCount_one": "{{count}} resultado",
+        "resultCount_other": "{{count}} resultados",
+        "searchPlaceholder": "Buscar pruebas de laboratorio...",
+        "title": "Gráficos de Pruebas de Laboratorio"
+      },
+      "legacyUnitWarning": "Unidad no especificada: los resultados pueden combinar varias unidades. Vuelva a seleccionar esta prueba con una unidad específica.",
+      "maxReached": "Se alcanzó el máximo de 10 gráficos",
+      "recordCount": "{{count}} registros",
+      "recordCount_one": "{{count}} registro",
+      "recordCount_other": "{{count}} registros",
+      "removeChart": "Eliminar gráfico de {{name}}",
+      "selectedCharts": "Gráficos Seleccionados ({{count}})",
+      "selectedCharts_one": "Gráficos Seleccionados ({{count}})",
+      "selectedCharts_other": "Gráficos Seleccionados ({{count}})",
+      "vitalCharts": {
+        "description": "Seleccione signos vitales para graficar",
+        "title": "Gráficos de Signos Vitales"
+      }
+    },
+    "filters": {
+      "title": "Filtros",
+      "description": "Solo se pueden seleccionar abajo los registros que coincidan con estos filtros. Los filtros se guardan con las plantillas.",
+      "startDate": "Fecha de inicio",
+      "endDate": "Fecha de fin",
+      "invalidRange": "La fecha de fin no puede ser anterior a la de inicio",
+      "tags": "Etiquetas",
+      "tagsPlaceholder": "Añada etiquetas para filtrar...",
+      "note": "Un registro coincide si tiene alguna de las etiquetas. Los registros sin fecha se excluyen cuando se define una fecha. Los gráficos de tendencias usan sus propias fechas.",
+      "chips": {
+        "dateBetween": "{{start}} a {{end}}",
+        "dateFrom": "Desde {{date}}",
+        "dateUntil": "Hasta {{date}}",
+        "none": "Sin filtros aplicados",
+        "remove": "Quitar el filtro {{name}}"
+      }
+    },
+    "matchingCount": {
+      "loading": "Contando registros coincidentes...",
+      "none": "Ningún registro coincide con la selección y los filtros actuales. Ajústelos para generar un informe.",
+      "result": "Se incluirán {{count}} registros en el informe",
+      "result_one": "Se incluirá {{count}} registro en el informe",
+      "result_other": "Se incluirán {{count}} registros en el informe"
+    },
+    "recordsPanel": {
+      "title": "Seleccionar registros para el informe",
+      "filtering": "Filtrando datos..."
+    }
+  },
+  "categories": {
+    "clearSelection": "Borrar selección",
+    "hideRecords": "Ocultar registros",
+    "noCategories": "No Hay Categorías Disponibles",
+    "noCategoriesDescription": "No hay categorías de datos médicos disponibles para la generación de informes.",
+    "noRecords": "No hay registros disponibles",
+    "recordCount": "{{count}} registros",
+    "recordCount_one": "{{count}} registro",
+    "recordCount_other": "{{count}} registros",
+    "selected": "{{count}} seleccionados",
+    "selected_one": "{{count}} seleccionado",
+    "selected_other": "{{count}} seleccionados",
+    "showRecords": "Mostrar registros",
+    "showingFirst": "Mostrando los primeros {{count}} registros. Hay más registros disponibles pero no se muestran por rendimiento.",
+    "showingFirst_one": "Mostrando el primer {{count}} registro. Hay más registros disponibles pero no se muestran por rendimiento.",
+    "showingFirst_other": "Mostrando los primeros {{count}} registros. Hay más registros disponibles pero no se muestran por rendimiento.",
+    "totalCount": "{{count}} en total",
+    "totalCount_one": "{{count}} en total",
+    "totalCount_other": "{{count}} en total"
+  },
+  "export": {
+    "availableData": {
+      "moreItems_one": "{{count}} elemento más",
+      "moreItems_other": "{{count}} elementos más",
+      "title": "Datos Disponibles"
+    },
+    "buttons": {
+      "bulkExport": "Exportar {{count}} tipos como ZIP",
+      "bulkExport_one": "Exportar {{count}} tipo como ZIP",
+      "bulkExport_other": "Exportar {{count}} tipos como ZIP",
+      "creatingZip": "Creando ZIP...",
+      "exportAs": "Exportar {{scope}} como {{format}}",
+      "exporting": "Exportando...",
+      "goToDashboard": "Ir al Panel de Control",
+      "refreshPage": "Actualizar Página"
+    },
+    "configuration": {
+      "bulkSelection": {
+        "label": "Seleccionar Tipos de Datos para Exportación Masiva"
+      },
+      "dataToExport": {
+        "label": "Datos a Exportar",
+        "placeholder": "Seleccionar tipo de datos"
+      },
+      "dateRange": {
+        "endDate": "Fecha de Fin (Opcional)",
+        "startDate": "Fecha de Inicio (Opcional)"
+      },
+      "format": {
+        "label": "Formato de Exportación",
+        "placeholder": "Seleccionar formato"
+      },
+      "includeFiles": "Incluir archivos adjuntos (crea un archivo ZIP)",
+      "includeImagingFiles": {
+        "description": "{{count}} estudios de imagen, {{size}} en total",
+        "description_one": "{{count}} estudio de imagen, {{size}} en total",
+        "description_other": "{{count}} estudios de imagen, {{size}} en total",
+        "label": "Incluir archivos de imagen (DICOM, crea un archivo ZIP)",
+        "overLimit": "Todos los estudios de imagen suman {{size}}, por encima del límite de exportación de {{limit}}. Un rango de fechas con menos estudios puede caber; si un solo estudio supera el límite por sí mismo, excluya los archivos de imagen."
+      },
+      "includePatientInfo": {
+        "description": "Desmarque para excluir datos personales del paciente por privacidad",
+        "label": "Incluir información del paciente (nombre, datos demográficos, etc.)"
+      },
+      "title": "Configuración de Exportación"
+    },
+    "description": "Descargue sus datos médicos en varios formatos para respaldo o para compartir con proveedores de salud",
+    "errors": {
+      "bulkExportFailed": "La exportación masiva falló: {{message}}",
+      "bulkInvalidSettings": "Verifique la configuración de exportación masiva. Asegúrese de haber seleccionado al menos un tipo de datos y un formato válido.",
+      "bulkNoDataFound": "No se encontraron datos para los criterios de exportación seleccionados. Intente seleccionar diferentes tipos de datos o ajustar el rango de fechas.",
+      "exportFailed": "La exportación falló: {{message}}",
+      "imagingTooLarge": "Los archivos de imagen superan el tamaño máximo de exportación. Un rango de fechas con menos estudios puede caber; si un solo estudio supera el límite por sí mismo, excluya los archivos de imagen.",
+      "invalidSettings": "Verifique la configuración de exportación. Asegúrese de haber seleccionado un tipo de datos y formato válidos.",
+      "loadFailed": "No se pudieron cargar los datos de exportación: {{message}}",
+      "noActivePatient": "No hay un perfil de paciente seleccionado actualmente. Seleccione un paciente desde el panel de control para usar la función de exportación.",
+      "noDataFound": "No se encontraron datos para los criterios de exportación seleccionados. Intente seleccionar un tipo de datos o rango de fechas diferente.",
+      "noDataType": "Seleccione al menos un tipo de datos para la exportación masiva",
+      "sessionExpired": "Su sesión ha expirado. Actualice la página o inicie sesión nuevamente para acceder a las funciones de exportación.",
+      "validationFailed": "{{errors}}"
+    },
+    "exportMode": {
+      "bulkDescription": "Exportar varios tipos de datos juntos en un archivo ZIP, incluidos sus archivos adjuntos",
+      "bulkExport": "Exportación Masiva",
+      "singleDescription": "Exportar un solo tipo de datos en el formato elegido",
+      "singleExport": "Exportación Individual",
+      "title": "Modo de Exportación"
+    },
+    "icon": "📤",
+    "information": {
+      "bulk": {
+        "description": "Crea un archivo ZIP que contiene varios tipos de datos en el formato elegido para un respaldo completo de datos.",
+        "title": "Exportación Masiva:"
+      },
+      "csv": {
+        "description": "Valores separados por comas, adecuados para aplicaciones de hojas de cálculo como Excel o Google Sheets.",
+        "title": "Formato CSV:"
+      },
+      "fileAttachments": {
+        "description": "Los archivos adjuntos de los registros exportados se añaden a un archivo ZIP: siempre en las exportaciones masivas y, en las individuales, cuando se selecciona la opción de archivos adjuntos.",
+        "title": "Archivos Adjuntos:"
+      },
+      "json": {
+        "description": "Formato de datos estructurados legible por máquina, ideal para importar a otros sistemas o aplicaciones.",
+        "title": "Formato JSON:"
+      },
+      "pdf": {
+        "description": "Formato de documento legible, perfecto para imprimir o compartir con proveedores de salud.",
+        "title": "Formato PDF:"
+      },
+      "title": "Información de Exportación"
+    },
+    "loading": "Cargando opciones de exportación...",
+    "scopes": {
+      "all": "Todos los Registros",
+      "encounters": "Consultas"
+    },
+    "success": {
+      "bulkExportComplete": "La exportación masiva se completó con éxito. Su archivo ZIP con {{count}} tipos de datos ha sido descargado.",
+      "bulkExportComplete_one": "La exportación masiva se completó con éxito. Su archivo ZIP con {{count}} tipo de datos ha sido descargado.",
+      "bulkExportComplete_other": "La exportación masiva se completó con éxito. Su archivo ZIP con {{count}} tipos de datos ha sido descargado.",
+      "exportComplete": "La exportación se completó con éxito. Su archivo {{format}} ha sido descargado."
+    },
+    "title": "Exportar Registros de Salud"
+  },
+  "templates": {
+    "categories": "{{count}} categorías",
+    "categories_one": "{{count}} categoría",
+    "categories_other": "{{count}} categorías",
+    "deleteConfirm": "¿Está seguro de que desea eliminar esta plantilla?",
+    "deletedMessage": "La plantilla \"{{name}}\" se ha eliminado.",
+    "deletedTitle": "Plantilla eliminada",
+    "descriptionPlaceholder": "Descripción opcional",
+    "editTemplate": "Editar Plantilla",
+    "loadTemplate": "Cargar Plantilla",
+    "manageTemplates": "Administrar Plantillas",
+    "moreTemplates": "... y {{count}} plantilla más",
+    "moreTemplates_one": "... y {{count}} plantilla más",
+    "moreTemplates_other": "... y {{count}} plantillas más",
+    "namePlaceholder": "Introduzca el nombre de la plantilla",
+    "nameRequired": "El nombre de la plantilla es obligatorio.",
+    "noSaved": "No hay plantillas guardadas",
+    "noSelectionsMessage": "Seleccione al menos un registro antes de guardar una plantilla.",
+    "noSelectionsTitle": "Sin registros seleccionados",
+    "records": "{{count}} registros",
+    "reportTemplates": "Plantillas de Informes",
+    "saveAsNew": "Guardar como nueva plantilla",
+    "saveAsTemplate": "Guardar como Plantilla",
+    "saveDescription": "Esta plantilla guardará la configuración actual del informe, los registros seleccionados y los gráficos de tendencias seleccionados.",
+    "savedTemplates": "Plantillas Guardadas",
+    "saveModalTitle": "Guardar plantilla de informe",
+    "updateCurrent": "Actualizar \"{{name}}\"",
+    "updateTemplate": "Actualizar Plantilla"
+  }
+}

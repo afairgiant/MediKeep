@@ -1,8 +1,10 @@
 from typing import List, Optional
 
+from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
 from app.crud.base import CRUDBase
+from app.models.base import Base
 from app.models.models import Practitioner as PractitionerModel
 from app.schemas.practitioner import PractitionerCreate, PractitionerUpdate
 
@@ -63,54 +65,27 @@ class CRUDPractitioner(
             limit=limit,
         )
 
-    def get_by_specialty(
-        self, db: Session, *, specialty: str, skip: int = 0, limit: int = 20
+    def get_by_specialty_id(
+        self, db: Session, *, specialty_id: int, skip: int = 0, limit: int = 20
     ) -> List[PractitionerModel]:
         """
-        Retrieve practitioners by specialty.
+        Retrieve practitioners belonging to a specific MedicalSpecialty.
 
         Args:
             db: SQLAlchemy database session
-            specialty: Medical specialty to filter by
+            specialty_id: Primary key of the MedicalSpecialty to filter by
             skip: Number of records to skip
             limit: Maximum number of records to return
 
         Returns:
             List of Practitioner objects with matching specialty
-
-        Example:
-            cardiologists = practitioner_crud.get_by_specialty(db, specialty="Cardiology")
         """
         return self.query(
             db=db,
-            search={"field": "specialty", "term": specialty},
+            filters={"specialty_id": specialty_id},
             skip=skip,
             limit=limit,
         )
-
-    def get_all_specialties(self, db: Session) -> List[str]:
-        """
-        Get a list of all unique specialties in the system.
-
-        Args:
-            db: SQLAlchemy database session
-
-        Returns:
-            List of unique specialty strings
-
-        Example:
-            specialties = practitioner_crud.get_all_specialties(db)
-            # Returns: ["Cardiology", "Dermatology", "Internal Medicine", ...]
-        """
-        from sqlalchemy import distinct
-
-        result = (
-            db.query(distinct(PractitionerModel.specialty))
-            .filter(PractitionerModel.specialty.isnot(None))
-            .all()
-        )
-
-        return sorted([row[0] for row in result if row[0]])
 
     def get_with_medical_records(
         self, db: Session, practitioner_id: int
@@ -187,10 +162,6 @@ class CRUDPractitioner(
 
         Returns:
             New or existing Practitioner object
-
-        Example:
-            practitioner_data = PractitionerCreate(name="Dr. Smith", specialty="Cardiology")
-            practitioner = practitioner_crud.create_if_not_exists(db, practitioner_data=practitioner_data)
         """
         # Check if practitioner already exists
         existing = self.get_by_name(db, name=practitioner_data.name)
@@ -221,31 +192,6 @@ class CRUDPractitioner(
             skip=skip,
             limit=limit,
         )
-
-    def count_by_specialty(self, db: Session) -> dict:
-        """
-        Count practitioners by specialty.
-
-        Args:
-            db: SQLAlchemy database session
-
-        Returns:
-            Dictionary mapping specialty names to counts
-
-        Example:
-            counts = practitioner_crud.count_by_specialty(db)
-            # Returns: {"Cardiology": 15, "Dermatology": 12, ...}
-        """
-        from sqlalchemy import func
-
-        result = (
-            db.query(PractitionerModel.specialty, func.count(PractitionerModel.id))
-            .filter(PractitionerModel.specialty.isnot(None))
-            .group_by(PractitionerModel.specialty)
-            .all()
-        )
-
-        return {specialty: count for specialty, count in result}
 
     def get_most_referenced(
         self, db: Session, *, limit: int = 10
@@ -282,6 +228,21 @@ class CRUDPractitioner(
             .limit(limit)
             .all()
         )
+
+    def is_referenced(self, db: Session, practitioner_id: int) -> bool:
+        """Whether a record links to the practitioner by a key that blocks deletion.
+
+        Links declared ON DELETE SET NULL or CASCADE do not count.
+        """
+        practitioners = PractitionerModel.__table__
+        links = [
+            exists().where(fk.parent == practitioner_id)
+            for table in Base.metadata.tables.values()
+            for fk in table.foreign_keys
+            if fk.column.table is practitioners
+            and (fk.ondelete or "").upper() not in ("SET NULL", "CASCADE")
+        ]
+        return bool(links) and bool(db.scalar(select(or_(*links))))
 
 
 # Create the practitioner CRUD instance

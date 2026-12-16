@@ -1,6 +1,7 @@
 """
 Tests for Treatment CRUD operations.
 """
+
 import pytest
 from datetime import date, timedelta
 from sqlalchemy.orm import Session
@@ -25,7 +26,7 @@ class TestTreatmentCRUD:
             last_name="Doe",
             birth_date=date(1990, 1, 1),
             gender="M",
-            address="123 Main St"
+            address="123 Main St",
         )
         return patient_crud.create_for_user(
             db_session, user_id=test_user.id, patient_data=patient_data
@@ -39,7 +40,7 @@ class TestTreatmentCRUD:
             name="Hypertension",
             diagnosis="Essential hypertension",
             diagnosis_date=date(2023, 1, 1),
-            status="active"
+            status="active",
         )
         return condition_crud.create(db_session, obj_in=condition_data)
 
@@ -53,7 +54,7 @@ class TestTreatmentCRUD:
             start_date=date(2023, 1, 15),
             frequency="Daily",
             status="active",
-            notes="Monitor blood pressure weekly"
+            notes="Monitor blood pressure weekly",
         )
 
         treatment = treatment_crud.create(db_session, obj_in=treatment_data)
@@ -75,7 +76,7 @@ class TestTreatmentCRUD:
                 treatment_name="Treatment 1",
                 treatment_type="medication",
                 start_date=date(2023, 1, 1),
-                status="active"
+                status="active",
             ),
             TreatmentCreate(
                 patient_id=test_patient.id,
@@ -83,15 +84,15 @@ class TestTreatmentCRUD:
                 treatment_name="Treatment 2",
                 treatment_type="therapy",
                 start_date=date(2023, 2, 1),
-                status="active"
+                status="active",
             ),
             TreatmentCreate(
                 patient_id=test_patient.id,
                 treatment_name="Unrelated Treatment",
                 treatment_type="other",
                 start_date=date(2023, 3, 1),
-                status="active"
-            )  # No condition_id
+                status="active",
+            ),  # No condition_id
         ]
 
         for treat_data in treatments_data:
@@ -112,14 +113,14 @@ class TestTreatmentCRUD:
                 treatment_name="Active Treatment 1",
                 treatment_type="medication",
                 start_date=date(2023, 1, 1),
-                status="active"
+                status="active",
             ),
             TreatmentCreate(
                 patient_id=test_patient.id,
                 treatment_name="Active Treatment 2",
                 treatment_type="therapy",
                 start_date=date(2023, 2, 1),
-                status="active"
+                status="active",
             ),
             TreatmentCreate(
                 patient_id=test_patient.id,
@@ -127,8 +128,8 @@ class TestTreatmentCRUD:
                 treatment_type="procedure",
                 start_date=date(2023, 1, 1),
                 end_date=date(2023, 3, 1),
-                status="completed"
-            )
+                status="completed",
+            ),
         ]
 
         for treat_data in treatments_data:
@@ -141,77 +142,6 @@ class TestTreatmentCRUD:
         assert len(active_treatments) == 2
         assert all(t.status == "active" for t in active_treatments)
 
-    def test_get_ongoing_treatments(self, db_session: Session, test_patient):
-        """Test getting ongoing treatments (active with no end date or future end date)."""
-        today = date.today()
-
-        treatments_data = [
-            TreatmentCreate(
-                patient_id=test_patient.id,
-                treatment_name="Ongoing Treatment 1",
-                treatment_type="medication",
-                start_date=date(2023, 1, 1),
-                end_date=None,  # No end date
-                status="active"
-            ),
-            TreatmentCreate(
-                patient_id=test_patient.id,
-                treatment_name="Ongoing Treatment 2",
-                treatment_type="therapy",
-                start_date=date(2023, 2, 1),
-                end_date=today + timedelta(days=30),  # Future end date
-                status="active"
-            ),
-            TreatmentCreate(
-                patient_id=test_patient.id,
-                treatment_name="Ended Treatment",
-                treatment_type="procedure",
-                start_date=date(2023, 1, 1),
-                end_date=today - timedelta(days=10),  # Past end date
-                status="active"
-            )
-        ]
-
-        for treat_data in treatments_data:
-            treatment_crud.create(db_session, obj_in=treat_data)
-
-        ongoing_treatments = treatment_crud.get_ongoing(
-            db_session, patient_id=test_patient.id
-        )
-
-        assert len(ongoing_treatments) == 2
-        treatment_names = [t.treatment_name for t in ongoing_treatments]
-        assert "Ongoing Treatment 1" in treatment_names
-        assert "Ongoing Treatment 2" in treatment_names
-        assert "Ended Treatment" not in treatment_names
-
-    def test_get_ongoing_excludes_inactive(self, db_session: Session, test_patient):
-        """Test that get_ongoing excludes inactive treatments."""
-        treatments_data = [
-            TreatmentCreate(
-                patient_id=test_patient.id,
-                treatment_name="Active Ongoing",
-                treatment_type="medication",
-                start_date=date(2023, 1, 1),
-                status="active"
-            ),
-            TreatmentCreate(
-                patient_id=test_patient.id,
-                treatment_name="Cancelled Treatment",
-                treatment_type="medication",
-                start_date=date(2023, 1, 1),
-                status="cancelled"
-            )
-        ]
-
-        for treat_data in treatments_data:
-            treatment_crud.create(db_session, obj_in=treat_data)
-
-        ongoing = treatment_crud.get_ongoing(db_session, patient_id=test_patient.id)
-
-        assert len(ongoing) == 1
-        assert ongoing[0].treatment_name == "Active Ongoing"
-
     def test_update_treatment(self, db_session: Session, test_patient):
         """Test updating a treatment."""
         treatment_data = TreatmentCreate(
@@ -219,19 +149,17 @@ class TestTreatmentCRUD:
             treatment_name="Original Treatment",
             treatment_type="medication",
             start_date=date(2023, 1, 1),
-            status="active"
+            status="active",
         )
         created = treatment_crud.create(db_session, obj_in=treatment_data)
 
         update_data = TreatmentUpdate(
             treatment_name="Updated Treatment",
             frequency="Twice daily",
-            notes="Dosage adjusted"
+            notes="Dosage adjusted",
         )
 
-        updated = treatment_crud.update(
-            db_session, db_obj=created, obj_in=update_data
-        )
+        updated = treatment_crud.update(db_session, db_obj=created, obj_in=update_data)
 
         assert updated.treatment_name == "Updated Treatment"
         assert updated.frequency == "Twice daily"
@@ -245,7 +173,7 @@ class TestTreatmentCRUD:
             treatment_name="To Delete",
             treatment_type="test",
             start_date=date(2023, 1, 1),
-            status="active"
+            status="active",
         )
         created = treatment_crud.create(db_session, obj_in=treatment_data)
         treatment_id = created.id
@@ -274,7 +202,7 @@ class TestTreatmentCRUD:
             location="Main Hospital",
             dosage="50mg",
             notes="Monitor side effects",
-            status="active"
+            status="active",
         )
 
         treatment = treatment_crud.create(db_session, obj_in=treatment_data)
@@ -285,16 +213,24 @@ class TestTreatmentCRUD:
         assert treatment.location == "Main Hospital"
         assert treatment.dosage == "50mg"
 
-    def test_multiple_patients_isolation(self, db_session: Session, test_user, test_admin_user):
+    def test_multiple_patients_isolation(
+        self, db_session: Session, test_user, test_admin_user
+    ):
         """Test that treatments are properly isolated per patient."""
         # Create two patients (each under a different user)
         patient1_data = PatientCreate(
-            first_name="Patient", last_name="One",
-            birth_date=date(1990, 1, 1), gender="M", address="123 St"
+            first_name="Patient",
+            last_name="One",
+            birth_date=date(1990, 1, 1),
+            gender="M",
+            address="123 St",
         )
         patient2_data = PatientCreate(
-            first_name="Patient", last_name="Two",
-            birth_date=date(1985, 1, 1), gender="F", address="456 Ave"
+            first_name="Patient",
+            last_name="Two",
+            birth_date=date(1985, 1, 1),
+            gender="F",
+            address="456 Ave",
         )
 
         patient1 = patient_crud.create_for_user(
@@ -311,7 +247,7 @@ class TestTreatmentCRUD:
                 treatment_name=f"Patient1 Treatment {i+1}",
                 treatment_type="test",
                 start_date=date(2023, 1, 1),
-                status="active"
+                status="active",
             )
             treatment_crud.create(db_session, obj_in=treatment_data)
 
@@ -321,7 +257,7 @@ class TestTreatmentCRUD:
                 treatment_name=f"Patient2 Treatment {i+1}",
                 treatment_type="test",
                 start_date=date(2023, 1, 1),
-                status="active"
+                status="active",
             )
             treatment_crud.create(db_session, obj_in=treatment_data)
 

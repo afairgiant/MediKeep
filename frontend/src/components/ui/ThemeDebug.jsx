@@ -1,4 +1,4 @@
-import React from 'react';
+/* eslint-disable i18next/no-literal-string -- debug component, not user-facing */
 import { useTheme } from '../../contexts/ThemeContext';
 
 const ThemeDebug = () => {

@@ -1,6 +1,5 @@
-import React from 'react';
 import PropTypes from 'prop-types';
-import { Text, Group } from '@mantine/core';
+import { Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import BaseMedicalCard from '../base/BaseMedicalCard';
 import StatusBadge from '../StatusBadge';
@@ -18,12 +17,14 @@ const EquipmentCard = ({
   onView,
   fileCount = 0,
   fileCountLoading = false,
-  onError
+  disableActions = false,
+  disableActionsTooltip,
+  onError,
 }) => {
   const { t } = useTranslation(['common', 'shared']);
   const { formatLongDate } = useDateFormat();
 
-  const handleError = (error) => {
+  const handleError = error => {
     logger.error('equipment_card_error', {
       message: 'Error in EquipmentCard',
       equipmentId: equipment?.id,
@@ -42,7 +43,7 @@ const EquipmentCard = ({
     if (equipment.equipment_type) {
       badges.push({
         label: getEquipmentTypeLabel(equipment.equipment_type),
-        color: 'blue'
+        color: 'blue',
       });
     }
 
@@ -50,7 +51,7 @@ const EquipmentCard = ({
       badges.push({
         label: equipment.manufacturer,
         color: 'gray',
-        variant: 'outline'
+        variant: 'outline',
       });
     }
 
@@ -58,32 +59,48 @@ const EquipmentCard = ({
       {
         label: t('equipment.fields.modelNumber', 'Model'),
         value: equipment.model_number,
-        render: (value) => value || t('shared:labels.notSpecified', 'Not specified')
+        render: value =>
+          value || t('shared:labels.notSpecified', 'Not specified'),
       },
       {
         label: t('equipment.fields.serialNumber', 'Serial #'),
         value: equipment.serial_number,
-        render: (value) => value || t('shared:labels.notSpecified', 'Not specified')
+        render: value =>
+          value || t('shared:labels.notSpecified', 'Not specified'),
       },
       {
         label: t('equipment.fields.prescribedDate', 'Prescribed'),
         value: equipment.prescribed_date,
-        render: (value) => value ? formatLongDate(value) : t('shared:labels.notSpecified', 'Not specified')
+        render: value =>
+          value
+            ? formatLongDate(value)
+            : t('shared:labels.notSpecified', 'Not specified'),
       },
       {
         label: t('equipment.fields.nextService', 'Next Service'),
         value: equipment.next_service_date,
-        render: (value) => value ? formatLongDate(value) : t('shared:labels.notSpecified', 'Not specified')
+        render: value =>
+          value
+            ? formatLongDate(value)
+            : t('shared:labels.notSpecified', 'Not specified'),
       },
       {
         label: t('shared:labels.supplier', 'Supplier'),
         value: equipment.supplier,
-        render: (value) => value || t('shared:labels.notSpecified', 'Not specified')
+        render: value =>
+          value || t('shared:labels.notSpecified', 'Not specified'),
       },
     ].filter(field => field.value);
 
     const titleContent = (
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', width: '100%' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          width: '100%',
+        }}
+      >
         <Text fw={600} size="lg" style={{ flex: 1 }}>
           {equipment.equipment_name}
         </Text>
@@ -97,16 +114,23 @@ const EquipmentCard = ({
     return (
       <BaseMedicalCard
         title={titleContent}
-        subtitle={equipment.equipment_type ? getEquipmentTypeLabel(equipment.equipment_type) : null}
+        subtitle={
+          equipment.equipment_type
+            ? getEquipmentTypeLabel(equipment.equipment_type)
+            : null
+        }
         badges={badges}
+        tags={equipment.tags || []}
         fields={fields}
         notes={equipment.notes}
-        entityType="medical_equipment"
+        entityType="medical-equipment"
         fileCount={fileCount}
         fileCountLoading={fileCountLoading}
         onView={() => onView(equipment)}
         onEdit={() => onEdit(equipment)}
         onDelete={() => onDelete(equipment.id)}
+        disableActions={disableActions}
+        disableActionsTooltip={disableActionsTooltip}
         onError={handleError}
       />
     );
@@ -129,12 +153,15 @@ EquipmentCard.propTypes = {
     supplier: PropTypes.string,
     status: PropTypes.string,
     notes: PropTypes.string,
+    tags: PropTypes.arrayOf(PropTypes.string),
   }).isRequired,
   onEdit: PropTypes.func.isRequired,
   onDelete: PropTypes.func.isRequired,
   onView: PropTypes.func.isRequired,
   fileCount: PropTypes.number,
   fileCountLoading: PropTypes.bool,
+  disableActions: PropTypes.bool,
+  disableActionsTooltip: PropTypes.string,
   onError: PropTypes.func,
 };
 

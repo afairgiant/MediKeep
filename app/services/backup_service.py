@@ -8,26 +8,99 @@ Simplified version using centralized security validation.
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import tempfile
-import urllib.parse
 import zipfile
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.database.postgres_tools import (
+    PostgresClientError,
+    missing_client_error,
+    pg_dump_binary,
+)
 from app.core.events import get_event_bus
 from app.core.logging.config import get_logger
 from app.core.utils.security import SecurityValidator
 from app.events.backup_events import BackupCompletedEvent, BackupFailedEvent
 from app.models.models import BackupRecord
 from app.services.file_management_service import file_management_service
+from app.services.imaging_storage import IMPORT_STAGING_DIR
 
 logger = get_logger(__name__, "app")
+
+# A restore's in-progress extraction, removed when it ends; a backup walking it can fail.
+RESTORE_STAGING_PREFIX = ".restore-staging-"
+DATABASE_DUMP_SUFFIX = ".dump"
+DATABASE_DUMP_MEMBER = f"database{DATABASE_DUMP_SUFFIX}"
+# Backup history outlives a restore, so dumps leave it out and restores skip it.
+BACKUP_HISTORY_RELATIONS = ("backup_records", "backup_records_id_seq")
+
+
+def backup_excluded_paths(upload_dir: Path) -> List[Path]:
+    """Paths relative to upload_dir that backups leave out and restores leave in place."""
+    excluded = [Path(IMPORT_STAGING_DIR)]
+    try:
+        trash = settings.TRASH_DIR.resolve().relative_to(upload_dir.resolve())
+    except ValueError:
+        return excluded
+    return excluded + [trash] if trash.parts else excluded
+
+
+def is_excluded_from_backup(relative: Path, excluded: List[Path]) -> bool:
+    """True if relative (a path under the uploads directory) is left out of backups.
+
+    excluded is the result of backup_excluded_paths for that uploads directory.
+    Restore staging directories are always excluded.
+    """
+    if relative.parts and relative.parts[0].startswith(RESTORE_STAGING_PREFIX):
+        return True
+    return any(relative.is_relative_to(path) for path in excluded)
+
+
+def _raise_scan_error(error: OSError) -> None:
+    """os.walk onerror hook: an unreadable directory fails the backup, not skips it."""
+    raise error
+
+
+def _record_failure(errors: List[str], message: str, error: Exception) -> None:
+    """Log a failed clean-up step and add a line without the cause to `errors`.
+
+    The clean-up results are returned by the admin API, so `errors` must not carry
+    the cause (an OS or database error, which names server paths).
+    """
+    logger.error(f"{message}: {error}")
+    errors.append(message)
+
+
+# Statuses of a backup that can be restored; verification failures are excluded.
+USABLE_BACKUP_STATUSES = frozenset({"created", "verified", "uploaded"})
+
+
+def retention_cutoff(retention_days: int) -> datetime:
+    """UTC cutoff, aware so it compares with BackupRecord.created_at."""
+    return datetime.now(timezone.utc) - timedelta(days=retention_days)
+
+
+def partition_for_retention(
+    backups: List[BackupRecord], min_count: int, cutoff_date: datetime
+) -> Tuple[List[BackupRecord], List[BackupRecord]]:
+    """Split newest-first backups into (protected, deletable).
+
+    Only backups with a status in USABLE_BACKUP_STATUSES count toward min_count.
+    Any other record (failed, missing, corrupted...) is never protected and is
+    deletable once older than cutoff_date, like any other.
+    """
+    protected = [b for b in backups if b.status in USABLE_BACKUP_STATUSES][:min_count]
+    protected_ids = {id(b) for b in protected}
+    deletable = [
+        b for b in backups if id(b) not in protected_ids and b.created_at < cutoff_date
+    ]
+    return protected, deletable
 
 
 class BackupService:
@@ -36,28 +109,6 @@ class BackupService:
     def __init__(self, db: Session):
         self.db = db
         self.backup_dir = settings.BACKUP_DIR
-
-    def _get_postgres_version(self) -> str:
-        """Get PostgreSQL major version from the database."""
-        try:
-            from sqlalchemy import text
-
-            result = self.db.execute(text("SELECT version()")).fetchone()
-            if result is None:
-                logger.warning(
-                    "PostgreSQL version query returned no results, defaulting to 17"
-                )
-                return "17"
-
-            version_string = result[0]
-            major_version = version_string.split()[1].split(".")[0]
-            logger.info(f"Detected PostgreSQL version: {major_version}")
-            return major_version
-        except Exception as e:
-            logger.warning(
-                f"Could not detect PostgreSQL version: {e}, defaulting to 17"
-            )
-            return "17"
 
     async def create_database_backup(
         self, description: Optional[str] = None
@@ -70,7 +121,7 @@ class BackupService:
         try:
             # Generate backup filename with timestamp
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            backup_filename = f"database_backup_{timestamp}.sql"
+            backup_filename = f"database_backup_{timestamp}{DATABASE_DUMP_SUFFIX}"
             backup_path = self.backup_dir / backup_filename
 
             # Ensure backup directory exists
@@ -83,8 +134,6 @@ class BackupService:
                 settings.DATABASE_URL
             )
 
-            # Use native pg_dump from within container
-            logger.info("Using native pg_dump for database backup")
             await self._create_native_database_dump(backup_path, conn_params)
 
             # Verify backup file was created and has content
@@ -102,6 +151,7 @@ class BackupService:
                 size_bytes=file_size,
                 description=description
                 or f"Database backup created on {datetime.now()}",
+                compression_used=True,
                 checksum=checksum,
             )
 
@@ -145,12 +195,13 @@ class BackupService:
             event = BackupFailedEvent(
                 error=str(e),
                 backup_type="database",
-                partial_file=(
-                    str(backup_path) if "backup_path" in locals() else None
-                ),
+                partial_file=(str(backup_path) if "backup_path" in locals() else None),
             )
             await get_event_bus().publish(event)
 
+            # Its message names the client to upgrade, so callers get it unwrapped.
+            if isinstance(e, PostgresClientError):
+                raise
             raise Exception(error_msg)
 
     async def _create_native_database_dump(
@@ -160,7 +211,8 @@ class BackupService:
         logger.info("Using native pg_dump for database backup")
 
         cmd = [
-            "pg_dump",
+            pg_dump_binary(self.db),
+            "--format=custom",
             "--file",
             str(backup_path),
             "--host",
@@ -175,8 +227,7 @@ class BackupService:
             "--no-password",
             "--no-owner",
             "--no-privileges",
-            "--exclude-table=backup_records",
-            "--exclude-table=backup_records_id_seq",
+            *(f"--exclude-table={name}" for name in BACKUP_HISTORY_RELATIONS),
         ]
 
         env = os.environ.copy()
@@ -191,6 +242,7 @@ class BackupService:
                 stderr=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 text=True,
+                timeout=1800,
             )
 
             if result.stderr:
@@ -206,74 +258,11 @@ class BackupService:
                 error_details += f". Standard output: {e.stdout}"
             logger.error(error_details)
             raise Exception(f"Database dump failed: {error_details}")
-
-    async def _create_docker_database_dump(
-        self, backup_path: Path, conn_params: Dict[str, str]
-    ) -> None:
-        """Create database dump using Docker pg_dump."""
-        logger.info("Using Docker pg_dump for database backup")
-
-        postgres_version = self._get_postgres_version()
-        backup_dir_host = self.backup_dir.resolve()
-        backup_filename = backup_path.name
-
-        cmd = [
-            "docker",
-            "run",
-            *SecurityValidator.get_secure_docker_flags(),
-            "--network",
-            "dev_docker_medical-records-network-dev",  # Use same network as app
-            "-v",
-            f"{backup_dir_host}:/backup",
-            "-e",
-            f"PGPASSWORD={conn_params['password']}",
-            f"postgres:{postgres_version}",
-            "pg_dump",
-            "--file",
-            f"/backup/{backup_filename}",
-            "--host",
-            conn_params["hostname"],
-            "--port",
-            conn_params["port"],
-            "--username",
-            conn_params["username"],
-            "--dbname",
-            conn_params["database"],
-            "--verbose",
-            "--no-password",
-            "--no-owner",
-            "--no-privileges",
-            "--exclude-table=backup_records",
-            "--exclude-table=backup_records_id_seq",
-        ]
-
-        logger.debug("Executing Docker pg_dump command")
-        try:
-            result = subprocess.run(
-                cmd,
-                check=True,
-                stderr=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                text=True,
-                timeout=1800,
-            )
-
-            if result.stderr:
-                logger.info(f"Docker pg_dump messages: {result.stderr}")
-            if result.stdout:
-                logger.debug(f"Docker pg_dump output: {result.stdout}")
-
-        except subprocess.CalledProcessError as e:
-            error_details = f"Docker pg_dump failed with exit code {e.returncode}"
-            if e.stderr:
-                error_details += f". Error output: {e.stderr}"
-            if e.stdout:
-                error_details += f". Standard output: {e.stdout}"
-            logger.error(error_details)
-            raise Exception(f"Database dump failed: {error_details}")
         except subprocess.TimeoutExpired:
-            logger.error("Docker pg_dump timed out after 30 minutes")
+            logger.error("pg_dump timed out after 30 minutes")
             raise Exception("Database dump timed out")
+        except FileNotFoundError as e:
+            raise missing_client_error("pg_dump") from e
 
     async def _record_failed_backup(
         self,
@@ -327,11 +316,16 @@ class BackupService:
             # Create ZIP archive
             with zipfile.ZipFile(backup_path, "w", zipfile.ZIP_DEFLATED) as zipf:
                 # Walk through the uploads directory and add all files
-                for root, dirs, files in os.walk(uploads_dir):
-                    # Skip trash directory
-                    root_path = Path(root)
-                    if "trash" in root_path.parts:
-                        continue
+                excluded = backup_excluded_paths(uploads_dir)
+                for root, dirs, files in os.walk(
+                    uploads_dir, onerror=_raise_scan_error
+                ):
+                    relative_root = Path(root).relative_to(uploads_dir)
+                    dirs[:] = [
+                        d
+                        for d in dirs
+                        if not is_excluded_from_backup(relative_root / d, excluded)
+                    ]
 
                     for file in files:
                         file_path = Path(root) / file
@@ -400,9 +394,7 @@ class BackupService:
             event = BackupFailedEvent(
                 error=str(e),
                 backup_type="files",
-                partial_file=(
-                    str(backup_path) if "backup_path" in locals() else None
-                ),
+                partial_file=(str(backup_path) if "backup_path" in locals() else None),
             )
             await get_event_bus().publish(event)
 
@@ -498,16 +490,18 @@ class BackupService:
 
             # Update status based on verification result
             new_status = None
-            if not verified:
-                if not size_matches and not checksum_matches:
-                    new_status = "corrupted"
-                elif not size_matches:
-                    new_status = "size_mismatch"
-                elif not checksum_matches:
-                    new_status = "checksum_failed"
-                else:
-                    new_status = "failed"
+            if verified:
+                # Clears an earlier failed check; an upload keeps its label, already usable.
+                if backup_record.status not in ("verified", "uploaded"):
+                    new_status = "verified"
+            elif not size_matches and not checksum_matches:
+                new_status = "corrupted"
+            elif not size_matches:
+                new_status = "size_mismatch"
+            else:
+                new_status = "checksum_failed"
 
+            if new_status:
                 setattr(backup_record, "status", new_status)
                 self.db.commit()
 
@@ -589,8 +583,6 @@ class BackupService:
             Dictionary containing cleanup results
         """
         try:
-            from datetime import timedelta
-
             # Get all backups ordered by creation date (newest first)
             all_backups = (
                 self.db.query(BackupRecord)
@@ -600,19 +592,11 @@ class BackupService:
 
             min_count = settings.BACKUP_MIN_COUNT
             retention_days = settings.BACKUP_RETENTION_DAYS
-            cutoff_date = datetime.now() - timedelta(days=retention_days)
+            cutoff_date = retention_cutoff(retention_days)
 
-            # Step 1: Protect the N most recent backups (regardless of age)
-            protected_backups = all_backups[:min_count]
-            protected_ids = {backup.id for backup in protected_backups}
-
-            # Step 2: Apply time-based retention to remaining backups
-            eligible_for_deletion = all_backups[min_count:]
-            old_backups = [
-                backup
-                for backup in eligible_for_deletion
-                if backup.created_at < cutoff_date
-            ]
+            protected_backups, old_backups = partition_for_retention(
+                all_backups, min_count, cutoff_date
+            )
 
             logger.info(
                 f"Retention policy: keeping {min_count} most recent backups, "
@@ -638,7 +622,7 @@ class BackupService:
                     deleted_count += 1
 
                 except Exception as e:
-                    errors.append(f"Failed to delete backup {backup.id}: {str(e)}")
+                    _record_failure(errors, f"Failed to delete backup {backup.id}", e)
 
             self.db.commit()
 
@@ -655,6 +639,7 @@ class BackupService:
                     # Scan backup directory for all backup files
                     backup_patterns = [
                         "*.sql",
+                        "*.dump",
                         "*.zip",
                         "*backup*",
                         "database_*",
@@ -669,7 +654,7 @@ class BackupService:
                                     try:
                                         # Check if file is old enough to be considered orphaned
                                         file_mtime = datetime.fromtimestamp(
-                                            file_path.stat().st_mtime
+                                            file_path.stat().st_mtime, timezone.utc
                                         )
                                         if file_mtime < cutoff_date:
                                             file_path.unlink()
@@ -678,12 +663,14 @@ class BackupService:
                                                 f"Deleted orphaned backup file: {file_path}"
                                             )
                                     except Exception as e:
-                                        errors.append(
-                                            f"Failed to delete orphaned file {file_path}: {str(e)}"
+                                        _record_failure(
+                                            errors,
+                                            f"Failed to delete orphaned file {file_path.name}",
+                                            e,
                                         )
 
                 except Exception as e:
-                    errors.append(f"Error scanning for orphaned files: {str(e)}")
+                    _record_failure(errors, "Error scanning for orphaned files", e)
 
             logger.info(
                 f"Enhanced cleanup completed: deleted {deleted_count} tracked backups and {orphaned_deleted} orphaned files. "
@@ -721,8 +708,6 @@ class BackupService:
             Dictionary containing retention statistics
         """
         try:
-            from datetime import timedelta
-
             # Get all backups ordered by creation date (newest first)
             all_backups = (
                 self.db.query(BackupRecord)
@@ -732,30 +717,17 @@ class BackupService:
 
             min_count = settings.BACKUP_MIN_COUNT
             retention_days = settings.BACKUP_RETENTION_DAYS
-            cutoff_date = datetime.now() - timedelta(days=retention_days)
+            cutoff_date = retention_cutoff(retention_days)
 
-            # Step 1: Identify protected backups (N most recent)
-            protected_backups = all_backups[:min_count]
-
-            # Step 2: Identify backups eligible for deletion
-            eligible_for_deletion = all_backups[min_count:]
-            backups_to_delete = [
-                backup
-                for backup in eligible_for_deletion
-                if backup.created_at < cutoff_date
-            ]
-
-            # Step 3: Calculate protected by time (within retention period but not in min count)
-            protected_by_time = [
-                backup
-                for backup in eligible_for_deletion
-                if backup.created_at >= cutoff_date
-            ]
-
+            protected_backups, backups_to_delete = partition_for_retention(
+                all_backups, min_count, cutoff_date
+            )
             return {
                 "total_backups": len(all_backups),
                 "protected_by_count": len(protected_backups),
-                "protected_by_time": len(protected_by_time),
+                "protected_by_time": len(all_backups)
+                - len(protected_backups)
+                - len(backups_to_delete),
                 "eligible_for_deletion": len(backups_to_delete),
                 "settings": {
                     "backup_min_count": min_count,
@@ -782,6 +754,19 @@ class BackupService:
             logger.error(f"Failed to get retention stats: {str(e)}")
             raise Exception(f"Failed to get retention stats: {str(e)}")
 
+    def latest_full_backup_size(self) -> Optional[int]:
+        """Bytes of the newest usable full backup, the kind a schedule makes; None if none."""
+        record = (
+            self.db.query(BackupRecord)
+            .filter(
+                BackupRecord.backup_type == "full",
+                BackupRecord.status.in_(USABLE_BACKUP_STATUSES),
+            )
+            .order_by(BackupRecord.created_at.desc())
+            .first()
+        )
+        return record.size_bytes if record else None
+
     async def cleanup_orphaned_files(self) -> Dict[str, Any]:
         """
         Clean up orphaned backup files (files that exist but aren't tracked in database).
@@ -805,6 +790,7 @@ class BackupService:
                 # Scan backup directory for all backup files
                 backup_patterns = [
                     "*.sql",
+                    "*.dump",
                     "*.zip",
                     "*backup*",
                     "database_*",
@@ -823,8 +809,10 @@ class BackupService:
                                         f"Deleted orphaned backup file: {file_path}"
                                     )
                                 except Exception as e:
-                                    errors.append(
-                                        f"Failed to delete orphaned file {file_path}: {str(e)}"
+                                    _record_failure(
+                                        errors,
+                                        f"Failed to delete orphaned file {file_path.name}",
+                                        e,
                                     )
 
             logger.info(
@@ -868,17 +856,20 @@ class BackupService:
                 temp_path = Path(temp_dir)
 
                 # Create database backup
-                db_backup_path = temp_path / "database.sql"
+                db_backup_path = temp_path / DATABASE_DUMP_MEMBER
                 await self._create_database_dump(db_backup_path)
 
                 # Create manifest file
                 manifest = {
                     "backup_type": "full",
-                    "created_at": datetime.now().isoformat(),
+                    "created_at": datetime.now(timezone.utc).isoformat(),
                     "description": description
                     or f"Full system backup created on {datetime.now()}",
-                    "components": {"database": "database.sql", "files": "uploads/"},
-                    "version": "1.0",
+                    "components": {
+                        "database": DATABASE_DUMP_MEMBER,
+                        "files": "uploads/",
+                    },
+                    "version": "1.1",
                 }
 
                 manifest_path = temp_path / "backup_manifest.json"
@@ -888,7 +879,12 @@ class BackupService:
                 # Create ZIP archive with all components
                 with zipfile.ZipFile(backup_path, "w", zipfile.ZIP_DEFLATED) as zipf:
                     # Add database dump
-                    zipf.write(db_backup_path, "database.sql")
+                    # Custom-format dumps are already compressed.
+                    zipf.write(
+                        db_backup_path,
+                        DATABASE_DUMP_MEMBER,
+                        compress_type=zipfile.ZIP_STORED,
+                    )
 
                     # Add manifest
                     zipf.write(manifest_path, "backup_manifest.json")
@@ -896,11 +892,18 @@ class BackupService:
                     # Add files from uploads directory
                     uploads_dir = settings.UPLOAD_DIR
                     if uploads_dir.exists():
-                        for root, dirs, files in os.walk(uploads_dir):
-                            # Skip trash directory
-                            root_path = Path(root)
-                            if "trash" in root_path.parts:
-                                continue
+                        excluded = backup_excluded_paths(uploads_dir)
+                        for root, dirs, files in os.walk(
+                            uploads_dir, onerror=_raise_scan_error
+                        ):
+                            relative_root = Path(root).relative_to(uploads_dir)
+                            dirs[:] = [
+                                d
+                                for d in dirs
+                                if not is_excluded_from_backup(
+                                    relative_root / d, excluded
+                                )
+                            ]
 
                             for file in files:
                                 file_path = Path(root) / file
@@ -973,12 +976,13 @@ class BackupService:
             event = BackupFailedEvent(
                 error=str(e),
                 backup_type="full",
-                partial_file=(
-                    str(backup_path) if "backup_path" in locals() else None
-                ),
+                partial_file=(str(backup_path) if "backup_path" in locals() else None),
             )
             await get_event_bus().publish(event)
 
+            # Its message names the client to upgrade, so callers get it unwrapped.
+            if isinstance(e, PostgresClientError):
+                raise
             raise Exception(error_msg)
 
     async def _create_database_dump(self, output_path: Path) -> None:
@@ -988,12 +992,12 @@ class BackupService:
                 settings.DATABASE_URL
             )
 
-            # Use native pg_dump from within container
-            logger.info("Using native pg_dump for database backup")
             await self._create_native_database_dump(output_path, conn_params)
 
             logger.info(f"Database dump created successfully: {output_path}")
 
+        except PostgresClientError:
+            raise
         except Exception as e:
             error_msg = f"Database dump failed: {str(e)}"
             logger.error(error_msg)

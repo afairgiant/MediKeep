@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ActionIcon,
@@ -33,8 +33,13 @@ import {
   IconExternalLink,
 } from '@tabler/icons-react';
 import AdminLayout from '../../components/admin/AdminLayout';
+import AgentLabel, { ACTOR_MCP } from '../../components/shared/AgentLabel';
+import DeviceLabel from '../../components/admin/DeviceLabel';
+import FailedSignInLabel from '../../components/admin/FailedSignInLabel';
+import { lockoutEndText } from '../../components/admin/lockoutEndText';
 import { adminApiService } from '../../services/api/adminApi';
 import { useDateFormat } from '../../hooks/useDateFormat';
+import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { downloadBlob } from '../../utils/downloadUtils';
 import logger from '../../services/logger';
 
@@ -49,6 +54,12 @@ const ACTION_COLORS = {
   downloaded: 'cyan',
   login: 'teal',
   logout: 'orange',
+  two_factor_enabled: 'green',
+  two_factor_disabled: 'orange',
+  two_factor_reset: 'orange',
+  backup_codes_regenerated: 'blue',
+  sessions_revoked: 'orange',
+  sign_in_lockout_cleared: 'blue',
   activated: 'green',
   deactivated: 'red',
   completed: 'green',
@@ -60,12 +71,35 @@ const ACTION_COLORS = {
 
 // Entity types that have admin model views (matches MODEL_REGISTRY keys)
 const LINKABLE_ENTITY_TYPES = new Set([
-  'user', 'patient', 'practitioner', 'pharmacy', 'medication',
-  'lab_result', 'lab_result_file', 'lab_test_component', 'vitals', 'condition', 'allergy',
-  'immunization', 'procedure', 'treatment', 'encounter', 'emergency_contact',
-  'insurance', 'family_member', 'family_condition', 'entity_file',
-  'injury', 'injury_type', 'symptom', 'symptom_occurrence', 'medical_equipment',
-  'patient_share', 'invitation', 'family_history_share',
+  'user',
+  'patient',
+  'practitioner',
+  'pharmacy',
+  'medication',
+  'lab_result',
+  'lab_result_file',
+  'lab_test_component',
+  'vitals',
+  'condition',
+  'allergy',
+  'immunization',
+  'procedure',
+  'treatment',
+  'encounter',
+  'emergency_contact',
+  'insurance',
+  'family_member',
+  'family_condition',
+  'entity_file',
+  'injury',
+  'injury_type',
+  'symptom',
+  'symptom_occurrence',
+  'medical_equipment',
+  'blood_donation',
+  'patient_share',
+  'invitation',
+  'family_history_share',
 ]);
 
 function getEntityLink(entry) {
@@ -83,6 +117,9 @@ const AuditLog = () => {
   const navigate = useNavigate();
   const { t } = useTranslation(['admin', 'common', 'shared']);
   const { formatDateTime } = useDateFormat();
+  const { flags, loading: flagsLoading } = useFeatureFlags();
+  // A link can open the log already filtered (?user=<id>&actor=mcp)
+  const [searchParams] = useSearchParams();
 
   // Pagination
   const [page, setPage] = useState(1);
@@ -94,7 +131,15 @@ const AuditLog = () => {
   const [dateRange, setDateRange] = useState([null, null]);
   const [actionFilter, setActionFilter] = useState(null);
   const [entityTypeFilter, setEntityTypeFilter] = useState(null);
-  const [userFilter, setUserFilter] = useState(null);
+  const [userFilter, setUserFilter] = useState(() => {
+    const requested = searchParams.get('user');
+    return requested && /^[1-9]\d{0,9}$/.test(requested) ? requested : null;
+  });
+  const [actorFilter, setActorFilter] = useState(() =>
+    searchParams.get('actor') === ACTOR_MCP ? ACTOR_MCP : null
+  );
+  // The filter belongs to the feature: it does nothing, and is hidden, without it
+  const activeActor = flags.mcp ? actorFilter : null;
 
   // Data
   const [data, setData] = useState(null);
@@ -124,7 +169,14 @@ const AuditLog = () => {
   // Reset page when filters change
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, actionFilter, entityTypeFilter, userFilter, dateRange]);
+  }, [
+    debouncedSearch,
+    actionFilter,
+    entityTypeFilter,
+    userFilter,
+    activeActor,
+    dateRange,
+  ]);
 
   // Fetch filters on mount
   useEffect(() => {
@@ -148,10 +200,18 @@ const AuditLog = () => {
     if (actionFilter) params.action = actionFilter;
     if (entityTypeFilter) params.entity_type = entityTypeFilter;
     if (userFilter) params.user_id = userFilter;
+    if (activeActor) params.actor_type = activeActor;
     if (dateRange[0]) params.start_date = dateRange[0].toISOString();
     if (dateRange[1]) params.end_date = dateRange[1].toISOString();
     return params;
-  }, [debouncedSearch, actionFilter, entityTypeFilter, userFilter, dateRange]);
+  }, [
+    debouncedSearch,
+    actionFilter,
+    entityTypeFilter,
+    userFilter,
+    activeActor,
+    dateRange,
+  ]);
 
   // Fetch data
   const fetchData = useCallback(async () => {
@@ -173,9 +233,10 @@ const AuditLog = () => {
     }
   }, [page, perPage, buildFilterParams]);
 
+  // Not before the flags are known, or a filtered link would first show everything
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (!flagsLoading) fetchData();
+  }, [fetchData, flagsLoading]);
 
   const handleExport = async () => {
     setExporting(true);
@@ -198,19 +259,33 @@ const AuditLog = () => {
     setActionFilter(null);
     setEntityTypeFilter(null);
     setUserFilter(null);
+    setActorFilter(null);
     setDateRange([null, null]);
     setPage(1);
   };
 
   const hasActiveFilters =
-    debouncedSearch || actionFilter || entityTypeFilter || userFilter || dateRange[0] || dateRange[1];
+    debouncedSearch ||
+    actionFilter ||
+    entityTypeFilter ||
+    userFilter ||
+    activeActor ||
+    dateRange[0] ||
+    dateRange[1];
 
-  const actionOptions = filters?.actions || [];
+  const actionLabel = (action, fallback = action) =>
+    t(`auditLog.actions.${action}`, { defaultValue: fallback });
+  const actionOptions =
+    filters?.actions?.map(a => ({
+      value: a.value,
+      label: actionLabel(a.value, a.label),
+    })) || [];
   const entityTypeOptions = filters?.entity_types || [];
-  const userOptions = filters?.users?.map((u) => ({
-    value: String(u.value),
-    label: u.label,
-  })) || [];
+  const userOptions =
+    filters?.users?.map(u => ({
+      value: String(u.value),
+      label: u.label,
+    })) || [];
 
   return (
     <AdminLayout>
@@ -220,13 +295,23 @@ const AuditLog = () => {
           <Group justify="space-between" align="flex-start">
             <div>
               <Group align="center" mb="xs">
-                <ThemeIcon size="xl" variant="light" color="blue" aria-hidden="true">
+                <ThemeIcon
+                  size="xl"
+                  variant="light"
+                  color="blue"
+                  aria-hidden="true"
+                >
                   <IconFileText size={24} />
                 </ThemeIcon>
-                <Title order={2}>{t('shared:labels.auditLog', 'Audit Log')}</Title>
+                <Title order={2}>
+                  {t('shared:labels.auditLog', 'Audit Log')}
+                </Title>
               </Group>
               <Text c="dimmed" size="md">
-                {t('auditLog.subtitle', 'Complete activity trail for compliance and auditing')}
+                {t(
+                  'auditLog.subtitle',
+                  'Complete activity trail for compliance and auditing'
+                )}
               </Text>
             </div>
             <Group>
@@ -254,11 +339,17 @@ const AuditLog = () => {
           <Stack gap="sm">
             <Group grow align="flex-end">
               <TextInput
-                placeholder={t('auditLog.searchPlaceholder', 'Search descriptions...')}
+                placeholder={t(
+                  'auditLog.searchPlaceholder',
+                  'Search descriptions...'
+                )}
                 leftSection={<IconSearch size={16} />}
                 value={search}
-                onChange={(e) => setSearch(e.currentTarget.value)}
-                aria-label={t('auditLog.searchAriaLabel', 'Search activity log')}
+                onChange={e => setSearch(e.currentTarget.value)}
+                aria-label={t(
+                  'auditLog.searchAriaLabel',
+                  'Search activity log'
+                )}
               />
               <DatePickerInput
                 type="range"
@@ -266,7 +357,10 @@ const AuditLog = () => {
                 value={dateRange}
                 onChange={setDateRange}
                 clearable
-                aria-label={t('auditLog.filterByDateRange', 'Filter by date range')}
+                aria-label={t(
+                  'auditLog.filterByDateRange',
+                  'Filter by date range'
+                )}
               />
             </Group>
             <Group grow align="flex-end">
@@ -286,7 +380,10 @@ const AuditLog = () => {
                 onChange={setEntityTypeFilter}
                 clearable
                 searchable
-                aria-label={t('auditLog.filterByEntityType', 'Filter by entity type')}
+                aria-label={t(
+                  'auditLog.filterByEntityType',
+                  'Filter by entity type'
+                )}
               />
               <Select
                 placeholder={t('shared:labels.user', 'User')}
@@ -297,6 +394,24 @@ const AuditLog = () => {
                 searchable
                 aria-label={t('auditLog.filterByUser', 'Filter by user')}
               />
+              {flags.mcp && (
+                <Select
+                  placeholder={t('auditLog.actorFilter', 'Who acted')}
+                  data={[
+                    {
+                      value: ACTOR_MCP,
+                      label: t('auditLog.actorMcp', 'AI agents only (MCP)'),
+                    },
+                  ]}
+                  value={actorFilter}
+                  onChange={setActorFilter}
+                  clearable
+                  aria-label={t(
+                    'auditLog.filterByActor',
+                    'Filter by who acted'
+                  )}
+                />
+              )}
               {hasActiveFilters && (
                 <Button
                   variant="subtle"
@@ -314,8 +429,13 @@ const AuditLog = () => {
         {/* Results Info */}
         {data && !loading && (
           <Text size="sm" c="dimmed">
-            {t('auditLog.showingResults', 'Showing {{shown}} of {{total}} results', { shown: data.items?.length || 0, total: data.total || 0 })}
-            {data.total_pages > 1 && ` (${t('auditLog.pageInfo', 'page {{page}} of {{totalPages}}', { page: data.page, totalPages: data.total_pages })})`}
+            {t(
+              'auditLog.showingResults',
+              'Showing {{shown}} of {{total}} results',
+              { shown: data.items?.length || 0, total: data.total || 0 }
+            )}
+            {data.total_pages > 1 &&
+              ` (${t('auditLog.pageInfo', 'page {{page}} of {{totalPages}}', { page: data.page, totalPages: data.total_pages })})`}
           </Text>
         )}
 
@@ -338,7 +458,9 @@ const AuditLog = () => {
           <Center py="xl">
             <Stack align="center">
               <Loader size="lg" />
-              <Text c="dimmed">{t('auditLog.loading', 'Loading audit log...')}</Text>
+              <Text c="dimmed">
+                {t('auditLog.loading', 'Loading audit log...')}
+              </Text>
             </Stack>
           </Center>
         )}
@@ -365,75 +487,127 @@ const AuditLog = () => {
               <Table striped highlightOnHover aria-label="Activity log entries">
                 <Table.Thead>
                   <Table.Tr>
-                    <Table.Th>{t('auditLog.tableHeaders.timestamp', 'Timestamp')}</Table.Th>
+                    <Table.Th>
+                      {t('auditLog.tableHeaders.timestamp', 'Timestamp')}
+                    </Table.Th>
                     <Table.Th>{t('shared:labels.user', 'User')}</Table.Th>
-                    <Table.Th>{t('auditLog.tableHeaders.action', 'Action')}</Table.Th>
-                    <Table.Th>{t('auditLog.tableHeaders.entityType', 'Entity Type')}</Table.Th>
-                    <Table.Th>{t('shared:labels.description', 'Description')}</Table.Th>
-                    <Table.Th>{t('auditLog.tableHeaders.recordId', 'Record ID')}</Table.Th>
+                    <Table.Th>
+                      {t('auditLog.tableHeaders.action', 'Action')}
+                    </Table.Th>
+                    <Table.Th>
+                      {t('auditLog.tableHeaders.entityType', 'Entity Type')}
+                    </Table.Th>
+                    <Table.Th>
+                      {t('shared:labels.description', 'Description')}
+                    </Table.Th>
+                    <Table.Th>
+                      {t('auditLog.tableHeaders.device', 'Device')}
+                    </Table.Th>
+                    <Table.Th>
+                      {t('auditLog.tableHeaders.recordId', 'Record ID')}
+                    </Table.Th>
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
                   {data.items?.length > 0 ? (
-                    data.items.map((entry) => {
+                    data.items.map(entry => {
                       const link = getEntityLink(entry);
+                      const description =
+                        lockoutEndText(t, entry) ?? entry.description;
                       return (
                         <Table.Tr
                           key={entry.id}
                           style={link ? { cursor: 'pointer' } : undefined}
                           onClick={link ? () => navigate(link) : undefined}
-                          onKeyDown={link ? (e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              navigate(link);
-                            }
-                          } : undefined}
+                          onKeyDown={
+                            link
+                              ? e => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    navigate(link);
+                                  }
+                                }
+                              : undefined
+                          }
                           tabIndex={link ? 0 : undefined}
                         >
                           <Table.Td style={{ whiteSpace: 'nowrap' }}>
                             <Text size="sm">
-                              {entry.timestamp ? formatDateTime(entry.timestamp) : '-'}
+                              {entry.timestamp
+                                ? formatDateTime(entry.timestamp)
+                                : '-'}
                             </Text>
                           </Table.Td>
-                          <Table.Td>
-                            <Text size="sm">{entry.username || t('auditLog.system', 'System')}</Text>
+                          <Table.Td style={{ maxWidth: 240 }}>
+                            <Text size="sm">
+                              {entry.action === 'login_failed' && !entry.user_id
+                                ? t('auditLog.unknownUser')
+                                : entry.username ||
+                                  t('auditLog.system', 'System')}
+                            </Text>
+                            <AgentLabel entry={entry} />
                           </Table.Td>
                           <Table.Td>
-                            <Badge
-                              variant="light"
-                              color={ACTION_COLORS[entry.action] || 'gray'}
-                              size="sm"
-                            >
-                              {entry.action}
-                            </Badge>
+                            {entry.action === 'login_failed' ? (
+                              <FailedSignInLabel
+                                reason={entry.failure_reason}
+                              />
+                            ) : (
+                              <Badge
+                                variant="light"
+                                color={ACTION_COLORS[entry.action] || 'gray'}
+                                size="sm"
+                              >
+                                {actionLabel(entry.action)}
+                              </Badge>
+                            )}
                           </Table.Td>
                           <Table.Td>
                             <Text size="sm">{entry.entity_type_display}</Text>
                           </Table.Td>
                           <Table.Td style={{ maxWidth: 300 }}>
                             <Tooltip
-                              label={entry.description}
-                              disabled={entry.description.length <= 60}
+                              label={description}
+                              disabled={description.length <= 60}
                               multiline
                               w={300}
                             >
                               <Text size="sm" lineClamp={1}>
-                                {entry.description}
+                                {description}
                               </Text>
                             </Tooltip>
                           </Table.Td>
                           <Table.Td>
+                            <DeviceLabel
+                              userAgent={entry.user_agent}
+                              agent={entry.actor_type === ACTOR_MCP}
+                            />
+                          </Table.Td>
+                          <Table.Td>
                             {link ? (
-                              <Tooltip label={t('auditLog.viewRecord', 'View {{type}} record', { type: entry.entity_type_display })}>
+                              <Tooltip
+                                label={t(
+                                  'auditLog.viewRecord',
+                                  'View {{type}} record',
+                                  { type: entry.entity_type_display }
+                                )}
+                              >
                                 <ActionIcon
                                   variant="subtle"
                                   size="sm"
                                   color="blue"
-                                  onClick={(e) => {
+                                  onClick={e => {
                                     e.stopPropagation();
                                     navigate(link);
                                   }}
-                                  aria-label={t('auditLog.viewRecordAriaLabel', 'View {{type}} #{{id}}', { type: entry.entity_type_display, id: entry.entity_id })}
+                                  aria-label={t(
+                                    'auditLog.viewRecordAriaLabel',
+                                    'View {{type}} #{{id}}',
+                                    {
+                                      type: entry.entity_type_display,
+                                      id: entry.entity_id,
+                                    }
+                                  )}
                                 >
                                   <IconExternalLink size={14} />
                                 </ActionIcon>
@@ -446,10 +620,10 @@ const AuditLog = () => {
                           </Table.Td>
                         </Table.Tr>
                       );
-                    }))
-                  : (
+                    })
+                  ) : (
                     <Table.Tr>
-                      <Table.Td colSpan={6}>
+                      <Table.Td colSpan={7}>
                         <Center py="xl">
                           <Stack align="center">
                             <ThemeIcon size="xl" variant="light" color="gray">

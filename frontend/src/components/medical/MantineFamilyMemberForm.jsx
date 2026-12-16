@@ -11,6 +11,7 @@ const MantineFamilyMemberForm = ({
   onInputChange,
   onSubmit,
   editingMember = null,
+  formError = null,
 }) => {
   const dynamicOptions = {
     // Add any dynamic options for family members if needed
@@ -39,7 +40,7 @@ const MantineFamilyMemberForm = ({
       totalFields: familyMemberFormFields?.length,
       filteredFields: filteredFields?.length,
       component: 'MantineFamilyMemberForm',
-      isDeceased: formData?.is_deceased
+      isDeceased: formData?.is_deceased,
     });
   }, [filteredFields?.length, formData?.is_deceased]);
 
@@ -48,7 +49,7 @@ const MantineFamilyMemberForm = ({
     logger.error('Family member form fields are not properly defined', {
       component: 'MantineFamilyMemberForm',
       fieldsType: typeof familyMemberFormFields,
-      fieldsValue: familyMemberFormFields
+      fieldsValue: familyMemberFormFields,
     });
     return null;
   }
@@ -62,6 +63,7 @@ const MantineFamilyMemberForm = ({
       onInputChange={handleInputChange}
       onSubmit={onSubmit}
       editingItem={editingMember}
+      formError={formError}
       fields={filteredFields}
       dynamicOptions={dynamicOptions}
     />

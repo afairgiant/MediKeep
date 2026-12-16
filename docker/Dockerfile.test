@@ -2,7 +2,7 @@
 # This builds the application with testing dependencies and runs tests
 
 # Stage 1: Build React frontend for testing
-FROM node:18-alpine AS frontend-test
+FROM node:22-alpine AS frontend-test
 
 ENV NODE_ENV=test
 ENV CI=true
@@ -19,7 +19,7 @@ RUN npm ci --include=dev
 COPY frontend/ ./
 
 # Run frontend tests
-RUN npm test -- --coverage --watchAll=false
+RUN npm run test:coverage
 
 # Build the React app for integration testing
 RUN npm run build
@@ -41,10 +41,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # Copy requirements
-COPY requirements.txt .
+COPY requirements.txt requirements-import.txt ./
 
 # Install Python dependencies + testing dependencies
 RUN pip install --no-cache-dir -r requirements.txt && \
+    pip install --no-cache-dir --require-hashes -r requirements-import.txt && \
     pip install --no-cache-dir \
     pytest \
     pytest-asyncio \

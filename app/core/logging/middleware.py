@@ -7,16 +7,18 @@ This middleware logs all API requests with timing, user context, and security in
 import time
 import uuid
 from typing import Callable, Optional
+
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response as StarletteResponse
 
 from app.core.logging.config import (
     get_logger,
-    set_correlation_id,
-    log_security_event,
     log_performance_event,
+    log_security_event,
+    set_correlation_id,
 )
+from app.core.utils.client_ip import get_client_ip
 
 
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
@@ -28,7 +30,9 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self.logger = get_logger(logger_name, "app")
         self.security_logger = get_logger(logger_name, "security")
-        self.performance_logger = get_logger(logger_name, "app")  # Performance logs go to app.log
+        self.performance_logger = get_logger(
+            logger_name, "app"
+        )  # Performance logs go to app.log
 
     async def dispatch(
         self, request: Request, call_next: Callable
@@ -36,9 +40,21 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         # Skip logging for static assets and health checks
         path = request.url.path
         skip_paths = [
-            "/icon-", "/favicon", ".png", ".jpg", ".jpeg", ".gif", ".svg",
-            ".css", ".js", "/static/", "/health", "/manifest.json",
-            "/service-worker.js", "/offline.html", "/frontend-logs"
+            "/icon-",
+            "/favicon",
+            ".png",
+            ".jpg",
+            ".jpeg",
+            ".gif",
+            ".svg",
+            ".css",
+            ".js",
+            "/static/",
+            "/health",
+            "/manifest.json",
+            "/service-worker.js",
+            "/offline.html",
+            "/frontend-logs",
         ]
 
         # Check if we should skip logging for this path
@@ -54,7 +70,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         # Extract request information
         start_time = time.time()
         method = request.method
-        user_ip = self._get_user_ip(request)
+        user_ip = get_client_ip(request)
         user_agent = request.headers.get(
             "user-agent", "Unknown"
         )  # Extract user information if available
@@ -131,24 +147,6 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             )
             # Re-raise the exception
             raise
-
-    def _get_user_ip(self, request: Request) -> str:
-        """Extract the real client IP address from the request."""
-        # Check for forwarded headers (common in production behind proxies)
-        forwarded_for = request.headers.get("x-forwarded-for")
-        if forwarded_for:
-            # Take the first IP in case of multiple proxies
-            return forwarded_for.split(",")[0].strip()
-
-        real_ip = request.headers.get("x-real-ip")
-        if real_ip:
-            return real_ip
-
-        # Fallback to client IP
-        if request.client:
-            return request.client.host
-
-        return "unknown"
 
     def _log_request_start(
         self,

@@ -1,18 +1,18 @@
 from sqlalchemy import (
+    JSON,
     Boolean,
     Column,
     Date,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
-    JSON,
     String,
     Text,
 )
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class InjuryType(Base):
@@ -21,6 +21,7 @@ class InjuryType(Base):
     Users can select existing types or create new ones.
     System types (is_system=True) are seeded defaults and cannot be deleted.
     """
+
     __tablename__ = "injury_types"
 
     id = Column(Integer, primary_key=True)
@@ -29,8 +30,10 @@ class InjuryType(Base):
     is_system = Column(Boolean, default=False, nullable=False)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
-    updated_at = Column(DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
+    updated_at = Column(
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+    )
 
     # Table Relationships
     injuries = orm_relationship("Injury", back_populates="injury_type")
@@ -47,6 +50,7 @@ class Injury(Base):
     Represents a physical injury record for a patient.
     Tracks injuries like sprains, fractures, burns, etc.
     """
+
     __tablename__ = "injuries"
 
     id = Column(Integer, primary_key=True)
@@ -56,15 +60,21 @@ class Injury(Base):
     injury_name = Column(String(300), nullable=False)
     injury_type_id = Column(Integer, ForeignKey("injury_types.id"), nullable=True)
     body_part = Column(String(100), nullable=False)
-    laterality = Column(String(20), nullable=True)  # Use Laterality enum: left, right, bilateral, not_applicable
-    date_of_injury = Column(Date, nullable=True)  # Optional - user may not remember exact date
+    laterality = Column(
+        String(20), nullable=True
+    )  # Use Laterality enum: left, right, bilateral, not_applicable
+    date_of_injury = Column(
+        Date, nullable=True
+    )  # Optional - user may not remember exact date
 
     # How the injury occurred
     mechanism = Column(String(500), nullable=True)
 
     # Severity and status
     severity = Column(String(50), nullable=True)  # Use SeverityLevel enum
-    status = Column(String(50), nullable=False, default="active")  # Use InjuryStatus enum
+    status = Column(
+        String(50), nullable=False, default="active"
+    )  # Use InjuryStatus enum
 
     # Treatment and recovery
     treatment_received = Column(Text, nullable=True)
@@ -78,10 +88,17 @@ class Injury(Base):
     tags = Column(JSON, nullable=True, default=list)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
-    updated_at = Column(DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
+    updated_at = Column(
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+    )
 
     # Table Relationships
+    # Many-to-Many relationship with encounters (visits) through junction table
+    encounter_relationships = orm_relationship(
+        "EncounterInjury", back_populates="injury", cascade="all, delete-orphan"
+    )
+
     patient = orm_relationship("Patient", back_populates="injuries")
     injury_type = orm_relationship("InjuryType", back_populates="injuries")
     practitioner = orm_relationship("Practitioner", back_populates="injuries")

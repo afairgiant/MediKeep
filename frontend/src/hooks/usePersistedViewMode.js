@@ -23,20 +23,22 @@ function readValidMode(key) {
  * page-specific key via useEffect.
  *
  * @param {string} pageKey - Page identifier (e.g. 'medications', 'lab-results').
- * @param {'cards' | 'table' | 'components'} [defaultMode='cards'] - Fallback when nothing is stored.
- * @returns {['cards' | 'table' | 'components', (mode: 'cards' | 'table' | 'components') => void]}
+ * @param {string} [defaultMode='cards'] - Fallback when nothing valid is stored. May be a page-specific mode that is not itself persistable (e.g. 'panels').
+ * @returns {[string, (mode: string) => void]}
  */
 export function usePersistedViewMode(pageKey, defaultMode = 'cards') {
   if (typeof pageKey !== 'string' || pageKey.trim().length === 0) {
-    throw new Error('usePersistedViewMode: "pageKey" must be a non-empty string');
+    throw new Error(
+      'usePersistedViewMode: "pageKey" must be a non-empty string'
+    );
   }
 
   const storageKey = `medikeep_viewmode_${pageKey}`;
 
   const [viewMode, setViewMode] = useState(() => {
-    return readValidMode(storageKey)
-      ?? readValidMode(LEGACY_KEY)
-      ?? defaultMode;
+    return (
+      readValidMode(storageKey) ?? readValidMode(LEGACY_KEY) ?? defaultMode
+    );
   });
 
   useEffect(() => {

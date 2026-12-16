@@ -12,6 +12,10 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import {
+  splitPluralKey,
+  pluralCategoriesFor,
+} from '../../../scripts/lib/i18nCheck';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,7 +44,11 @@ const extractKeys = (obj, prefix = '') => {
   for (const key in obj) {
     const fullKey = prefix ? `${prefix}.${key}` : key;
 
-    if (typeof obj[key] === 'object' && obj[key] !== null && !Array.isArray(obj[key])) {
+    if (
+      typeof obj[key] === 'object' &&
+      obj[key] !== null &&
+      !Array.isArray(obj[key])
+    ) {
       keys = keys.concat(extractKeys(obj[key], fullKey));
     } else {
       keys.push(fullKey);
@@ -57,7 +65,14 @@ const findMissingKeys = (baseKeys, compareKeys) => {
 
 describe('Translation Key Consistency', () => {
   const locales = ['en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'nl', 'pl'];
-  const namespaces = ['common', 'medical', 'errors', 'navigation', 'notifications'];
+  const namespaces = [
+    'common',
+    'medical',
+    'errors',
+    'navigation',
+    'notifications',
+    'imaging',
+  ];
 
   describe('All language files exist', () => {
     locales.forEach(locale => {
@@ -88,17 +103,48 @@ describe('Translation Key Consistency', () => {
           const localeKeys = extractKeys(localeTranslations).sort();
 
           const missing = findMissingKeys(enKeys, localeKeys);
-          const extra = findMissingKeys(localeKeys, enKeys);
+          // A locale with richer CLDR plural rules (e.g. ru/pl _few/_many) may
+          // carry plural forms English doesn't need for the same base key.
+          // That's a legitimate extra, not a drift bug — scripts/check-translations.js
+          // (the CI gate) allows it the same way; mirror that here so this test
+          // doesn't fight the production rule set.
+          const enPluralBases = new Set(
+            enKeys
+              .map(key => splitPluralKey(key))
+              .filter(Boolean)
+              .map(split => split.base)
+          );
+          const localeCategories = pluralCategoriesFor(locale);
+          const extra = findMissingKeys(localeKeys, enKeys).filter(key => {
+            const split = splitPluralKey(key);
+            if (!split) return true;
+            return !(
+              enPluralBases.has(split.base) &&
+              localeCategories.includes(split.suffix)
+            );
+          });
 
           if (missing.length > 0) {
-            console.warn(`⚠️  Missing in ${locale.toUpperCase()} (${namespace}):`, missing);
+            console.warn(
+              `⚠️  Missing in ${locale.toUpperCase()} (${namespace}):`,
+              missing
+            );
           }
           if (extra.length > 0) {
-            console.warn(`⚠️  Extra in ${locale.toUpperCase()} (${namespace}):`, extra);
+            console.warn(
+              `⚠️  Extra in ${locale.toUpperCase()} (${namespace}):`,
+              extra
+            );
           }
 
-          expect(missing, `Missing keys in ${locale.toUpperCase()}/${namespace}.json`).toEqual([]);
-          expect(extra, `Extra keys in ${locale.toUpperCase()}/${namespace}.json`).toEqual([]);
+          expect(
+            missing,
+            `Missing keys in ${locale.toUpperCase()}/${namespace}.json`
+          ).toEqual([]);
+          expect(
+            extra,
+            `Extra keys in ${locale.toUpperCase()}/${namespace}.json`
+          ).toEqual([]);
         });
       });
     });
@@ -115,7 +161,11 @@ describe('Translation Key Consistency', () => {
             for (const key in obj) {
               const currentPath = keyPath ? `${keyPath}.${key}` : key;
 
-              if (typeof obj[key] === 'object' && obj[key] !== null && !Array.isArray(obj[key])) {
+              if (
+                typeof obj[key] === 'object' &&
+                obj[key] !== null &&
+                !Array.isArray(obj[key])
+              ) {
                 checkForEmptyValues(obj[key], currentPath);
               } else if (typeof obj[key] === 'string') {
                 expect(
@@ -166,10 +216,7 @@ describe('Translation Key Consistency', () => {
         const common = loadTranslations(locale, 'common');
 
         expect(common.modals).toBeDefined();
-        expect(common.modals.linkMedicationToCondition).toBeDefined();
-        expect(common.modals.linkConditionToLabResult).toBeDefined();
-        expect(common.modals.selectMedication).toBeDefined();
-        expect(common.modals.selectCondition).toBeDefined();
+        expect(common.modals.linkMedicationsToCondition).toBeDefined();
         expect(common.modals.relevanceNoteOptional).toBeDefined();
       });
     });
@@ -181,8 +228,8 @@ describe('Translation Key Consistency', () => {
         expect(common.patients?.form).toBeDefined();
         expect(common.patients.form.createTitle).toBeDefined();
         expect(common.patients.form.editTitle).toBeDefined();
-        expect(common.patients.form.firstName?.label).toBeDefined();
-        expect(common.patients.form.lastName?.label).toBeDefined();
+        expect(common.patients.form.firstName?.placeholder).toBeDefined();
+        expect(common.patients.form.lastName?.placeholder).toBeDefined();
         expect(common.patients.form.birthDate?.label).toBeDefined();
         expect(common.patients.form.gender?.options).toBeDefined();
       });
@@ -191,25 +238,27 @@ describe('Translation Key Consistency', () => {
     it('should have symptom episode translations', () => {
       locales.forEach(locale => {
         const common = loadTranslations(locale, 'common');
+        const medical = loadTranslations(locale, 'medical');
 
         expect(common.symptoms).toBeDefined();
         expect(common.symptoms.logEpisodeTitle).toBeDefined();
         expect(common.symptoms.editEpisodeTitle).toBeDefined();
         expect(common.symptoms.addSymptomTitle).toBeDefined();
-        expect(common.symptoms.occurrence?.additionalNotes).toBeDefined();
+        expect(medical.symptoms?.occurrence?.additionalNotes).toBeDefined();
       });
     });
 
-    it('should have lab result enhanced translations', () => {
+    it('should have lab result translations', () => {
       locales.forEach(locale => {
+        const common = loadTranslations(locale, 'common');
         const medical = loadTranslations(locale, 'medical');
 
-        expect(medical.labResults).toBeDefined();
-        expect(medical.labResults.status).toBeDefined();
-        expect(medical.labResults.category).toBeDefined();
-        expect(medical.labResults.testType).toBeDefined();
-        expect(medical.labResults.result).toBeDefined();
-        expect(medical.labResults.form?.relatedConditions).toBeDefined();
+        // Lab result UI strings live in common.labResults after the i18n refactor.
+        expect(common.labResults).toBeDefined();
+        expect(common.labResults.labResultCreated).toBeDefined();
+        expect(common.labResults.quickImportModalTitle).toBeDefined();
+        // The medical namespace retains the form-warning strings.
+        expect(medical.labResults?.form).toBeDefined();
       });
     });
 
@@ -235,8 +284,8 @@ describe('Translation Key Consistency', () => {
 
         expect(medical.treatments?.frequency).toBeDefined();
         expect(medical.treatments.frequency.label).toBeDefined();
-        expect(medical.treatments.startDate?.label).toBeDefined();
-        expect(medical.treatments.endDate?.label).toBeDefined();
+        expect(medical.treatments.startDate?.description).toBeDefined();
+        expect(medical.treatments.endDate?.description).toBeDefined();
       });
     });
 
@@ -261,7 +310,6 @@ describe('Translation Key Consistency', () => {
         const errors = loadTranslations(locale, 'errors');
 
         expect(errors.relationships).toBeDefined();
-        expect(errors.relationships.addConditionFailed).toBeDefined();
         expect(errors.relationships.addMedicationFailed).toBeDefined();
       });
     });

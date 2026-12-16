@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import PropTypes from 'prop-types';
 import {
@@ -20,7 +20,7 @@ import {
   Tabs,
   Divider,
 } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
+import { DateInput } from '../../adapters/DateInput';
 import {
   IconDeviceDesktop,
   IconPlus,
@@ -32,7 +32,10 @@ import {
 } from '@tabler/icons-react';
 import { apiService } from '../../../services/api';
 import logger from '../../../services/logger';
-import { parseDateInput, formatDateInputChange } from '../../../utils/dateUtils';
+import {
+  parseDateInput,
+  formatDateInputChange,
+} from '../../../utils/dateUtils';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import {
   EQUIPMENT_TYPE_OPTIONS,
@@ -41,6 +44,8 @@ import {
   getEquipmentStatusColor,
   formatEquipmentLabel,
 } from '../../../constants/equipmentConstants';
+import { useNestedDialog } from '../../../hooks/useNestedDialog';
+import { useTreatmentInlineCreate } from '../../../hooks/useTreatmentInlineCreate';
 
 const INITIAL_RELATIONSHIP_STATE = {
   equipment_ids: [],
@@ -62,13 +67,11 @@ const INITIAL_NEW_EQUIPMENT_STATE = {
   notes: '',
 };
 
-const EDIT_FIELDS = ['usage_frequency', 'specific_settings', 'relevance_note'];
-
 function TreatmentEquipmentRelationships({
   treatmentId,
   patientId,
   equipment,
-  practitioners,
+  practitioners: _practitioners,
   isViewMode = false,
   onRelationshipsChange,
   onEquipmentCreated,
@@ -76,15 +79,16 @@ function TreatmentEquipmentRelationships({
 }) {
   // Ensure equipment is always an array
   const safeEquipment = Array.isArray(equipment) ? equipment : [];
-  const safePractitioners = Array.isArray(practitioners) ? practitioners : [];
   const { t } = useTranslation(['common', 'errors', 'shared']);
-  const { dateInputFormat } = useDateFormat();
+  const { dateInputFormat, dateParser } = useDateFormat();
 
   const [relationships, setRelationships] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingRelationship, setEditingRelationship] = useState(null);
-  const [newRelationship, setNewRelationship] = useState(INITIAL_RELATIONSHIP_STATE);
+  const [newRelationship, setNewRelationship] = useState(
+    INITIAL_RELATIONSHIP_STATE
+  );
   const [error, setError] = useState(null);
 
   // For inline equipment creation
@@ -106,37 +110,46 @@ function TreatmentEquipmentRelationships({
     setError(null);
   }, []);
 
+  // Escape closes this modal only, not the dialog it sits in
+  useNestedDialog(showAddModal, resetAndCloseModal);
+
   // Fetch relationships
-  const fetchRelationships = useCallback(async (signal) => {
-    if (!treatmentId) return;
+  const fetchRelationships = useCallback(
+    async signal => {
+      if (!treatmentId) return;
 
-    setLoading(true);
-    setError(null);
+      setLoading(true);
+      setError(null);
 
-    try {
-      const data = await apiService.getTreatmentEquipment(treatmentId, signal);
+      try {
+        const data = await apiService.getTreatmentEquipment(
+          treatmentId,
+          signal
+        );
 
-      if (signal?.aborted) return;
+        if (signal?.aborted) return;
 
-      setRelationships(data || []);
-      if (onRelationshipsChangeRef.current) {
-        onRelationshipsChangeRef.current(data || []);
+        setRelationships(data || []);
+        if (onRelationshipsChangeRef.current) {
+          onRelationshipsChangeRef.current(data || []);
+        }
+      } catch (err) {
+        if (err.name === 'AbortError' || signal?.aborted) return;
+
+        logger.error('treatment_equipment_fetch_error', {
+          treatmentId,
+          error: err.message,
+          component: 'TreatmentEquipmentRelationships',
+        });
+        setError(err.message || t('treatments.links.loadEquipmentFailed'));
+      } finally {
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
-    } catch (err) {
-      if (err.name === 'AbortError' || signal?.aborted) return;
-
-      logger.error('treatment_equipment_fetch_error', {
-        treatmentId,
-        error: err.message,
-        component: 'TreatmentEquipmentRelationships',
-      });
-      setError(err.message || 'Failed to load equipment relationships');
-    } finally {
-      if (!signal?.aborted) {
-        setLoading(false);
-      }
-    }
-  }, [treatmentId]);
+    },
+    [treatmentId, t]
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -147,10 +160,33 @@ function TreatmentEquipmentRelationships({
     };
   }, [fetchRelationships]);
 
+  const { onCreateNew, createLabel } = useTreatmentInlineCreate({
+    createType: 'equipment',
+    patientId,
+    isViewMode,
+    onCreated: async record => {
+      // Known to the list first: if linking fails, it is still offered in "Link"
+      onEquipmentCreated?.(record);
+      await apiService.linkTreatmentEquipment(treatmentId, {
+        equipment_id: record.id,
+        usage_frequency: null,
+        specific_settings: null,
+        relevance_note: null,
+      });
+      await fetchRelationships();
+      return 'linked';
+    },
+  });
+
   // Create new equipment and link it
   const handleCreateAndLinkEquipment = async () => {
     if (!newEquipment.equipment_name?.trim() || !newEquipment.equipment_type) {
-      setError(t('errors:form.equipmentFieldsRequired', 'Equipment name and type are required'));
+      setError(
+        t(
+          'errors:form.equipmentFieldsRequired',
+          'Equipment name and type are required'
+        )
+      );
       return;
     }
 
@@ -216,7 +252,11 @@ function TreatmentEquipmentRelationships({
         error: err.message,
         component: 'TreatmentEquipmentRelationships',
       });
-      setError(err.response?.data?.detail || err.message || 'Failed to create and link equipment');
+      setError(
+        err.response?.data?.detail ||
+          err.message ||
+          'Failed to create and link equipment'
+      );
     } finally {
       setCreatingEquipment(false);
     }
@@ -228,8 +268,16 @@ function TreatmentEquipmentRelationships({
       return handleCreateAndLinkEquipment();
     }
 
-    if (!newRelationship.equipment_ids || newRelationship.equipment_ids.length === 0) {
-      setError(t('errors:form.equipmentNotSelected', 'Please select at least one equipment'));
+    if (
+      !newRelationship.equipment_ids ||
+      newRelationship.equipment_ids.length === 0
+    ) {
+      setError(
+        t(
+          'errors:form.equipmentNotSelected',
+          'Please select at least one equipment'
+        )
+      );
       return;
     }
 
@@ -260,7 +308,11 @@ function TreatmentEquipmentRelationships({
         error: err.message,
         component: 'TreatmentEquipmentRelationships',
       });
-      setError(err.response?.data?.detail || err.message || 'Failed to add equipment relationship');
+      setError(
+        err.response?.data?.detail ||
+          err.message ||
+          t('treatments.links.addEquipmentFailed')
+      );
     } finally {
       setLoading(false);
     }
@@ -271,7 +323,11 @@ function TreatmentEquipmentRelationships({
     setError(null);
 
     try {
-      await apiService.updateTreatmentEquipment(treatmentId, relationshipId, updates);
+      await apiService.updateTreatmentEquipment(
+        treatmentId,
+        relationshipId,
+        updates
+      );
       await fetchRelationships();
       setEditingRelationship(null);
     } catch (err) {
@@ -281,14 +337,25 @@ function TreatmentEquipmentRelationships({
         error: err.message,
         component: 'TreatmentEquipmentRelationships',
       });
-      setError(err.response?.data?.detail || err.message || 'Failed to update equipment relationship');
+      setError(
+        err.response?.data?.detail ||
+          err.message ||
+          t('treatments.links.updateEquipmentFailed')
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDeleteRelationship = async (relationshipId) => {
-    if (!window.confirm(t('messages.confirmRemoveEquipmentRelationship', 'Are you sure you want to remove this equipment link?'))) {
+  const handleDeleteRelationship = async relationshipId => {
+    if (
+      !window.confirm(
+        t(
+          'messages.confirmRemoveEquipmentRelationship',
+          'Are you sure you want to remove this equipment link?'
+        )
+      )
+    ) {
       return;
     }
 
@@ -305,17 +372,21 @@ function TreatmentEquipmentRelationships({
         error: err.message,
         component: 'TreatmentEquipmentRelationships',
       });
-      setError(err.response?.data?.detail || err.message || 'Failed to delete equipment relationship');
+      setError(
+        err.response?.data?.detail ||
+          err.message ||
+          t('treatments.links.deleteEquipmentFailed')
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const getEquipmentById = (equipmentId) => {
+  const getEquipmentById = equipmentId => {
     return safeEquipment.find(e => e.id === equipmentId);
   };
 
-  const startEditing = (relationship) => {
+  const startEditing = relationship => {
     setEditingRelationship({
       id: relationship.id,
       usage_frequency: relationship.usage_frequency || '',
@@ -330,7 +401,9 @@ function TreatmentEquipmentRelationships({
     label: formatEquipmentLabel(eq),
   }));
 
-  const linkedEquipmentIds = relationships.map(rel => rel.equipment_id.toString());
+  const linkedEquipmentIds = relationships.map(rel =>
+    rel.equipment_id.toString()
+  );
   const availableOptions = equipmentOptions.filter(
     option => !linkedEquipmentIds.includes(option.value)
   );
@@ -339,7 +412,11 @@ function TreatmentEquipmentRelationships({
 
   return (
     <Box pos="relative">
-      <LoadingOverlay visible={loading || creatingEquipment} zIndex={1000} overlayProps={{ radius: "sm", blur: 2 }} />
+      <LoadingOverlay
+        visible={loading || creatingEquipment}
+        zIndex={1000}
+        overlayProps={{ radius: 'sm', blur: 2 }}
+      />
 
       <Stack gap="md">
         {error && (
@@ -358,7 +435,9 @@ function TreatmentEquipmentRelationships({
         {relationships.length > 0 ? (
           <Stack gap="sm">
             {relationships.map(relationship => {
-              const eq = relationship.equipment || getEquipmentById(relationship.equipment_id);
+              const eq =
+                relationship.equipment ||
+                getEquipmentById(relationship.equipment_id);
               const isEditing = editingRelationship?.id === relationship.id;
               const typeLabel = getEquipmentTypeLabel(eq?.equipment_type);
 
@@ -371,10 +450,25 @@ function TreatmentEquipmentRelationships({
                           variant="light"
                           color="orange"
                           leftSection={<IconDeviceDesktop size={12} />}
-                          style={isViewMode && onEntityClick && relationship.equipment_id ? { cursor: 'pointer' } : undefined}
-                          onClick={isViewMode && onEntityClick && relationship.equipment_id ? () => onEntityClick(relationship.equipment_id) : undefined}
+                          style={
+                            isViewMode &&
+                            onEntityClick &&
+                            relationship.equipment_id
+                              ? { cursor: 'pointer' }
+                              : undefined
+                          }
+                          onClick={
+                            isViewMode &&
+                            onEntityClick &&
+                            relationship.equipment_id
+                              ? () => onEntityClick(relationship.equipment_id)
+                              : undefined
+                          }
                         >
-                          {eq?.equipment_name || `Equipment ID: ${relationship.equipment_id}`}
+                          {eq?.equipment_name ||
+                            t('treatments.links.equipmentFallback', {
+                              id: relationship.equipment_id,
+                            })}
                         </Badge>
                         {typeLabel && (
                           <Badge variant="outline" size="sm" color="blue">
@@ -382,7 +476,11 @@ function TreatmentEquipmentRelationships({
                           </Badge>
                         )}
                         {eq?.status && (
-                          <Badge variant="outline" size="sm" color={getEquipmentStatusColor(eq.status)}>
+                          <Badge
+                            variant="outline"
+                            size="sm"
+                            color={getEquipmentStatusColor(eq.status)}
+                          >
                             {eq.status}
                           </Badge>
                         )}
@@ -395,14 +493,17 @@ function TreatmentEquipmentRelationships({
 
                       {eq?.manufacturer && (
                         <Text size="sm" c="dimmed">
-                          <strong>Manufacturer:</strong> {eq.manufacturer}
-                          {eq.model_number && ` | Model: ${eq.model_number}`}
+                          <strong>{t('shared:fields.manufacturer')}:</strong>{' '}
+                          {eq.manufacturer}
+                          {eq.model_number &&
+                            ` | ${t('treatments.links.model')}: ${eq.model_number}`}
                         </Text>
                       )}
 
                       {relationship.specific_settings && (
                         <Text size="sm" c="dimmed">
-                          <strong>Settings:</strong> {relationship.specific_settings}
+                          <strong>{t('shared:labels.settings')}:</strong>{' '}
+                          {relationship.specific_settings}
                         </Text>
                       )}
 
@@ -410,30 +511,40 @@ function TreatmentEquipmentRelationships({
                         <Stack gap="xs">
                           <TextInput
                             size="xs"
-                            placeholder="Usage frequency (e.g., Nightly, As needed)"
+                            placeholder={t(
+                              'treatments.links.usageFrequencyPlaceholder'
+                            )}
                             value={editingRelationship?.usage_frequency || ''}
-                            onChange={(e) => setEditingRelationship(prev => ({
-                              ...prev,
-                              usage_frequency: e.target.value,
-                            }))}
+                            onChange={e =>
+                              setEditingRelationship(prev => ({
+                                ...prev,
+                                usage_frequency: e.target.value,
+                              }))
+                            }
                           />
                           <TextInput
                             size="xs"
-                            placeholder="Specific settings (e.g., Pressure: 10 cmH2O)"
+                            placeholder={t(
+                              'treatments.links.specificSettingsPlaceholder'
+                            )}
                             value={editingRelationship?.specific_settings || ''}
-                            onChange={(e) => setEditingRelationship(prev => ({
-                              ...prev,
-                              specific_settings: e.target.value,
-                            }))}
+                            onChange={e =>
+                              setEditingRelationship(prev => ({
+                                ...prev,
+                                specific_settings: e.target.value,
+                              }))
+                            }
                           />
                           <Textarea
                             size="xs"
-                            placeholder="Relevance note"
+                            placeholder={t('modals.relevanceNoteOptional')}
                             value={editingRelationship?.relevance_note || ''}
-                            onChange={(e) => setEditingRelationship(prev => ({
-                              ...prev,
-                              relevance_note: e.target.value,
-                            }))}
+                            onChange={e =>
+                              setEditingRelationship(prev => ({
+                                ...prev,
+                                relevance_note: e.target.value,
+                              }))
+                            }
                             autosize
                             minRows={2}
                           />
@@ -455,11 +566,18 @@ function TreatmentEquipmentRelationships({
                               variant="light"
                               color="green"
                               size="sm"
-                              onClick={() => handleEditRelationship(relationship.id, {
-                                usage_frequency: editingRelationship?.usage_frequency || null,
-                                specific_settings: editingRelationship?.specific_settings || null,
-                                relevance_note: editingRelationship?.relevance_note || null,
-                              })}
+                              onClick={() =>
+                                handleEditRelationship(relationship.id, {
+                                  usage_frequency:
+                                    editingRelationship?.usage_frequency ||
+                                    null,
+                                  specific_settings:
+                                    editingRelationship?.specific_settings ||
+                                    null,
+                                  relevance_note:
+                                    editingRelationship?.relevance_note || null,
+                                })
+                              }
                               disabled={loading}
                             >
                               <IconCheck size={14} />
@@ -487,7 +605,9 @@ function TreatmentEquipmentRelationships({
                               variant="light"
                               color="red"
                               size="sm"
-                              onClick={() => handleDeleteRelationship(relationship.id)}
+                              onClick={() =>
+                                handleDeleteRelationship(relationship.id)
+                              }
                               disabled={loading}
                             >
                               <IconTrash size={14} />
@@ -503,10 +623,15 @@ function TreatmentEquipmentRelationships({
           </Stack>
         ) : (
           <Paper withBorder p="md" ta="center">
-            <Text c="dimmed">{t('labels.noEquipmentLinked', 'No equipment linked to this treatment')}</Text>
+            <Text c="dimmed">
+              {t(
+                'labels.noEquipmentLinked',
+                'No equipment linked to this treatment'
+              )}
+            </Text>
             {!isViewMode && (
               <Text size="xs" c="dimmed" mt="xs">
-                Link medical equipment like CPAP machines, inhalers, or monitors.
+                {t('treatments.noEquipmentLinkedDescription')}
               </Text>
             )}
           </Paper>
@@ -516,16 +641,30 @@ function TreatmentEquipmentRelationships({
         {!isViewMode && (
           <Group justify="space-between" align="center">
             <Text size="sm" c="dimmed">
-              {availableOptions.length} equipment item{availableOptions.length !== 1 ? 's' : ''} available to link
+              {t('shared:labels.countTotal', {
+                count: availableOptions.length,
+              })}
             </Text>
-            <Button
-              variant="light"
-              leftSection={<IconPlus size={16} />}
-              onClick={() => setShowAddModal(true)}
-              disabled={loading}
-            >
-              {t('buttons.linkEquipment', 'Link Equipment')}
-            </Button>
+            <Group gap="xs">
+              {onCreateNew && (
+                <Button
+                  variant="light"
+                  leftSection={<IconPlus size={16} />}
+                  onClick={onCreateNew}
+                  disabled={loading}
+                >
+                  {createLabel}
+                </Button>
+              )}
+              <Button
+                variant="light"
+                leftSection={<IconPlus size={16} />}
+                onClick={() => setShowAddModal(true)}
+                disabled={loading}
+              >
+                {t('buttons.linkEquipment', 'Link Equipment')}
+              </Button>
+            </Group>
           </Group>
         )}
 
@@ -533,7 +672,7 @@ function TreatmentEquipmentRelationships({
         <Modal
           opened={showAddModal}
           onClose={resetAndCloseModal}
-          title="Link Equipment to Treatment"
+          title={t('treatments.links.equipmentModalTitle')}
           size="lg"
           centered
           zIndex={3000}
@@ -553,8 +692,10 @@ function TreatmentEquipmentRelationships({
 
             <Tabs value={addMode} onChange={setAddMode}>
               <Tabs.List>
-                <Tabs.Tab value="existing">Link Existing</Tabs.Tab>
-                <Tabs.Tab value="new">Create New</Tabs.Tab>
+                <Tabs.Tab value="existing">
+                  {t('treatments.linkExisting')}
+                </Tabs.Tab>
+                <Tabs.Tab value="new">{t('treatments.createNew')}</Tabs.Tab>
               </Tabs.List>
 
               {/* Existing Equipment Tab */}
@@ -563,14 +704,16 @@ function TreatmentEquipmentRelationships({
                   {availableOptions.length > 0 ? (
                     <>
                       <MultiSelect
-                        label="Select Equipment"
-                        placeholder="Choose equipment to link"
+                        label={t('treatments.links.selectEquipment')}
+                        placeholder={t('treatments.links.chooseEquipment')}
                         data={availableOptions}
                         value={newRelationship.equipment_ids}
-                        onChange={(values) => setNewRelationship(prev => ({
-                          ...prev,
-                          equipment_ids: values,
-                        }))}
+                        onChange={values =>
+                          setNewRelationship(prev => ({
+                            ...prev,
+                            equipment_ids: values,
+                          }))
+                        }
                         searchable
                         clearable
                         required
@@ -580,44 +723,62 @@ function TreatmentEquipmentRelationships({
                       {selectedCount === 1 && (
                         <>
                           <TextInput
-                            label="Usage Frequency (Optional)"
-                            placeholder="e.g., Nightly, As needed, 3x daily"
+                            label={t('treatments.links.usageFrequencyOptional')}
+                            placeholder={t(
+                              'treatments.links.usageFrequencyExample'
+                            )}
                             value={newRelationship.usage_frequency}
-                            onChange={(e) => setNewRelationship(prev => ({
-                              ...prev,
-                              usage_frequency: e.target.value,
-                            }))}
-                            description="How often this equipment is used for this treatment"
+                            onChange={e =>
+                              setNewRelationship(prev => ({
+                                ...prev,
+                                usage_frequency: e.target.value,
+                              }))
+                            }
+                            description={t(
+                              'treatments.links.usageFrequencyDescription'
+                            )}
                           />
 
                           <TextInput
-                            label="Specific Settings (Optional)"
-                            placeholder="e.g., Pressure: 10 cmH2O, Flow: 2L/min"
+                            label={t(
+                              'treatments.links.specificSettingsOptional'
+                            )}
+                            placeholder={t(
+                              'treatments.links.specificSettingsExample'
+                            )}
                             value={newRelationship.specific_settings}
-                            onChange={(e) => setNewRelationship(prev => ({
-                              ...prev,
-                              specific_settings: e.target.value,
-                            }))}
-                            description="Treatment-specific equipment settings"
+                            onChange={e =>
+                              setNewRelationship(prev => ({
+                                ...prev,
+                                specific_settings: e.target.value,
+                              }))
+                            }
+                            description={t(
+                              'treatments.links.specificSettingsDescription'
+                            )}
                           />
                         </>
                       )}
 
                       <Textarea
-                        label="Relevance Note (Optional)"
-                        placeholder="Describe how this equipment relates to the treatment"
+                        label={t('modals.relevanceNoteOptional')}
+                        placeholder={t(
+                          'treatments.links.equipmentNotePlaceholder'
+                        )}
                         value={newRelationship.relevance_note}
-                        onChange={(e) => setNewRelationship(prev => ({
-                          ...prev,
-                          relevance_note: e.target.value,
-                        }))}
+                        onChange={e =>
+                          setNewRelationship(prev => ({
+                            ...prev,
+                            relevance_note: e.target.value,
+                          }))
+                        }
                         autosize
                         minRows={2}
                       />
                     </>
                   ) : (
                     <Alert color="blue" variant="light">
-                      No equipment available to link. Use the "Create New" tab to add equipment.
+                      {t('labels.noEquipmentLinked')}
                     </Alert>
                   )}
                 </Stack>
@@ -627,7 +788,7 @@ function TreatmentEquipmentRelationships({
               <Tabs.Panel value="new" pt="md">
                 <Stack gap="md">
                   <Text size="sm" c="dimmed">
-                    Create new equipment and automatically link it to this treatment.
+                    {t('treatments.noEquipmentLinkedDescription')}
                   </Text>
 
                   <Divider label="Equipment Details" labelPosition="center" />
@@ -636,10 +797,12 @@ function TreatmentEquipmentRelationships({
                     label="Equipment Name"
                     placeholder="e.g., ResMed AirSense 11"
                     value={newEquipment.equipment_name}
-                    onChange={(e) => setNewEquipment(prev => ({
-                      ...prev,
-                      equipment_name: e.target.value,
-                    }))}
+                    onChange={e =>
+                      setNewEquipment(prev => ({
+                        ...prev,
+                        equipment_name: e.target.value,
+                      }))
+                    }
                     required
                   />
 
@@ -648,10 +811,12 @@ function TreatmentEquipmentRelationships({
                     placeholder="Select type"
                     data={EQUIPMENT_TYPE_OPTIONS}
                     value={newEquipment.equipment_type}
-                    onChange={(value) => setNewEquipment(prev => ({
-                      ...prev,
-                      equipment_type: value || '',
-                    }))}
+                    onChange={value =>
+                      setNewEquipment(prev => ({
+                        ...prev,
+                        equipment_type: value || '',
+                      }))
+                    }
                     searchable
                     required
                     comboboxProps={{ withinPortal: true, zIndex: 4000 }}
@@ -662,19 +827,23 @@ function TreatmentEquipmentRelationships({
                       label="Manufacturer"
                       placeholder="e.g., ResMed, Philips"
                       value={newEquipment.manufacturer}
-                      onChange={(e) => setNewEquipment(prev => ({
-                        ...prev,
-                        manufacturer: e.target.value,
-                      }))}
+                      onChange={e =>
+                        setNewEquipment(prev => ({
+                          ...prev,
+                          manufacturer: e.target.value,
+                        }))
+                      }
                     />
                     <TextInput
                       label="Model Number"
                       placeholder="e.g., AirSense 11"
                       value={newEquipment.model_number}
-                      onChange={(e) => setNewEquipment(prev => ({
-                        ...prev,
-                        model_number: e.target.value,
-                      }))}
+                      onChange={e =>
+                        setNewEquipment(prev => ({
+                          ...prev,
+                          model_number: e.target.value,
+                        }))
+                      }
                     />
                   </Group>
 
@@ -683,20 +852,25 @@ function TreatmentEquipmentRelationships({
                       label="Serial Number"
                       placeholder="Equipment serial number"
                       value={newEquipment.serial_number}
-                      onChange={(e) => setNewEquipment(prev => ({
-                        ...prev,
-                        serial_number: e.target.value,
-                      }))}
+                      onChange={e =>
+                        setNewEquipment(prev => ({
+                          ...prev,
+                          serial_number: e.target.value,
+                        }))
+                      }
                     />
                     <DateInput
                       label="Prescribed Date"
                       placeholder={dateInputFormat}
                       value={parseDateInput(newEquipment.prescribed_date)}
-                      onChange={(date) => setNewEquipment(prev => ({
-                        ...prev,
-                        prescribed_date: date,
-                      }))}
+                      onChange={date =>
+                        setNewEquipment(prev => ({
+                          ...prev,
+                          prescribed_date: date,
+                        }))
+                      }
                       valueFormat={dateInputFormat}
+                      dateParser={dateParser}
                       clearable
                       popoverProps={{ withinPortal: true, zIndex: 4000 }}
                     />
@@ -707,20 +881,24 @@ function TreatmentEquipmentRelationships({
                       label="Status"
                       data={EQUIPMENT_STATUS_OPTIONS}
                       value={newEquipment.status}
-                      onChange={(value) => setNewEquipment(prev => ({
-                        ...prev,
-                        status: value || 'active',
-                      }))}
+                      onChange={value =>
+                        setNewEquipment(prev => ({
+                          ...prev,
+                          status: value || 'active',
+                        }))
+                      }
                       comboboxProps={{ withinPortal: true, zIndex: 4000 }}
                     />
                     <TextInput
                       label="Supplier"
                       placeholder="Equipment supplier"
                       value={newEquipment.supplier}
-                      onChange={(e) => setNewEquipment(prev => ({
-                        ...prev,
-                        supplier: e.target.value,
-                      }))}
+                      onChange={e =>
+                        setNewEquipment(prev => ({
+                          ...prev,
+                          supplier: e.target.value,
+                        }))
+                      }
                     />
                   </Group>
 
@@ -728,44 +906,55 @@ function TreatmentEquipmentRelationships({
                     label="Usage Instructions"
                     placeholder="How to use this equipment"
                     value={newEquipment.usage_instructions}
-                    onChange={(e) => setNewEquipment(prev => ({
-                      ...prev,
-                      usage_instructions: e.target.value,
-                    }))}
+                    onChange={e =>
+                      setNewEquipment(prev => ({
+                        ...prev,
+                        usage_instructions: e.target.value,
+                      }))
+                    }
                     autosize
                     minRows={2}
                   />
 
-                  <Divider label="Link Settings" labelPosition="center" />
-
-                  <TextInput
-                    label="Usage Frequency (Optional)"
-                    placeholder="e.g., Nightly, As needed"
-                    value={newRelationship.usage_frequency}
-                    onChange={(e) => setNewRelationship(prev => ({
-                      ...prev,
-                      usage_frequency: e.target.value,
-                    }))}
+                  <Divider
+                    label={t('treatments.links.linkSettings')}
+                    labelPosition="center"
                   />
 
                   <TextInput
-                    label="Specific Settings (Optional)"
-                    placeholder="e.g., Pressure: 10 cmH2O"
+                    label={t('treatments.links.usageFrequencyOptional')}
+                    placeholder={t('treatments.links.usageFrequencyExample')}
+                    value={newRelationship.usage_frequency}
+                    onChange={e =>
+                      setNewRelationship(prev => ({
+                        ...prev,
+                        usage_frequency: e.target.value,
+                      }))
+                    }
+                  />
+
+                  <TextInput
+                    label={t('treatments.links.specificSettingsOptional')}
+                    placeholder={t('treatments.links.specificSettingsExample')}
                     value={newRelationship.specific_settings}
-                    onChange={(e) => setNewRelationship(prev => ({
-                      ...prev,
-                      specific_settings: e.target.value,
-                    }))}
+                    onChange={e =>
+                      setNewRelationship(prev => ({
+                        ...prev,
+                        specific_settings: e.target.value,
+                      }))
+                    }
                   />
 
                   <Textarea
-                    label="Relevance Note (Optional)"
-                    placeholder="How this equipment relates to the treatment"
+                    label={t('modals.relevanceNoteOptional')}
+                    placeholder={t('treatments.links.equipmentNotePlaceholder')}
                     value={newRelationship.relevance_note}
-                    onChange={(e) => setNewRelationship(prev => ({
-                      ...prev,
-                      relevance_note: e.target.value,
-                    }))}
+                    onChange={e =>
+                      setNewRelationship(prev => ({
+                        ...prev,
+                        relevance_note: e.target.value,
+                      }))
+                    }
                     autosize
                     minRows={2}
                   />
@@ -783,14 +972,17 @@ function TreatmentEquipmentRelationships({
                 disabled={
                   addMode === 'existing'
                     ? selectedCount === 0
-                    : !newEquipment.equipment_name?.trim() || !newEquipment.equipment_type
+                    : !newEquipment.equipment_name?.trim() ||
+                      !newEquipment.equipment_type
                 }
               >
                 {addMode === 'new'
-                  ? 'Create & Link Equipment'
+                  ? t('treatments.links.createAndLinkEquipment')
                   : selectedCount > 1
-                    ? `Link ${selectedCount} Equipment`
-                    : 'Link Equipment'}
+                    ? t('treatments.links.linkSelectedCount', {
+                        count: selectedCount,
+                      })
+                    : t('buttons.linkEquipment', 'Link Equipment')}
               </Button>
             </Group>
           </Stack>
