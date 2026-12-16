@@ -74,24 +74,31 @@ export function useReleaseNotes(): UseReleaseNotesReturn {
         setCurrentVersion(version);
         setReleases(allReleases);
 
+        if (releaseData.whats_new_popup_enabled === false) {
+          // Mark as seen so turning the pop-up back on later doesn't show a backlog.
+          if (version) setLastSeenVersion(user.id, version);
+          setUnseenReleases([]);
+          return;
+        }
+
         const lastSeen = getLastSeenVersion(user.id);
 
         let unseen: Release[];
         if (!lastSeen) {
           // First-time user: show only the current release
           unseen = allReleases.filter(
-            (r) => compareVersions(r.tag_name, version) === 0
+            r => compareVersions(r.tag_name, version) === 0
           );
           if (unseen.length === 0 && allReleases.length > 0) {
             const atOrBelow = allReleases
-              .filter((r) => compareVersions(r.tag_name, version) <= 0)
+              .filter(r => compareVersions(r.tag_name, version) <= 0)
               .sort((a, b) => compareVersions(b.tag_name, a.tag_name));
             unseen = atOrBelow.length > 0 ? [atOrBelow[0]] : [];
           }
         } else {
           // Returning user: show releases between lastSeen and currentVersion
           unseen = allReleases.filter(
-            (r) =>
+            r =>
               compareVersions(r.tag_name, lastSeen) > 0 &&
               compareVersions(r.tag_name, version) <= 0
           );
@@ -107,7 +114,9 @@ export function useReleaseNotes(): UseReleaseNotesReturn {
         }
       } catch (err) {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Failed to fetch release notes');
+        setError(
+          err instanceof Error ? err.message : 'Failed to fetch release notes'
+        );
       } finally {
         if (!cancelled) {
           setLoading(false);

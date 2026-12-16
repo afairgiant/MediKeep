@@ -1,9 +1,35 @@
+import math
 from datetime import date, datetime
-from typing import List, Optional
+from typing import ClassVar, List, Optional
 
 from pydantic import BaseModel, field_validator, model_validator
 
-from app.schemas.base_tags import TaggedEntityMixin
+from app.core.constants import LAB_TEST_COMPONENT_LIMITS
+from app.schemas.base_tags import (
+    TaggedEntityMixin,
+    TaggedEntityResponseMixin,
+    TaggedEntityUpdateMixin,
+)
+from app.schemas.merged_rules import MergedRule, ordered_check
+from app.schemas.validators import validate_lab_result_link_purpose
+from app.schemas.read_model import read_model
+
+
+check_completed_after_ordered = ordered_check(
+    "Completed date cannot be before ordered date"
+)
+
+
+check_ref_range_order = ordered_check(
+    "Reference range maximum must be greater than minimum", strict=True
+)
+
+
+def _validate_relevance_note(v):
+    """Validate relevance note shared by lab result relationship schemas"""
+    if v and len(v.strip()) > 500:
+        raise ValueError("Relevance note must be less than 500 characters")
+    return v.strip() if v else None
 
 
 class LabResultBase(TaggedEntityMixin):
@@ -21,6 +47,14 @@ class LabResultBase(TaggedEntityMixin):
     notes: Optional[str] = None
     patient_id: int
     practitioner_id: Optional[int] = None
+    is_panel: bool = False
+
+    # Numeric result fields (optional — for quantitative tests and trending)
+    value: Optional[float] = None
+    unit: Optional[str] = None
+    ref_range_min: Optional[float] = None
+    ref_range_max: Optional[float] = None
+    ref_range_text: Optional[str] = None
 
     @field_validator("test_name")
     @classmethod
@@ -137,9 +171,8 @@ class LabResultBase(TaggedEntityMixin):
                     # Handle ISO format with time (e.g., "2024-01-15T00:00:00")
                     dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
                     return dt.date()
-                else:
-                    # Handle date-only format (e.g., "2024-01-15")
-                    return datetime.strptime(v, "%Y-%m-%d").date()
+                # Handle date-only format (e.g., "2024-01-15")
+                return datetime.strptime(v, "%Y-%m-%d").date()
             except ValueError:
                 raise ValueError(
                     "Invalid date format for ordered_date. Use YYYY-MM-DD format."
@@ -168,9 +201,8 @@ class LabResultBase(TaggedEntityMixin):
                     # Handle ISO format with time (e.g., "2024-01-15T00:00:00")
                     dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
                     return dt.date()
-                else:
-                    # Handle date-only format (e.g., "2024-01-15")
-                    return datetime.strptime(v, "%Y-%m-%d").date()
+                # Handle date-only format (e.g., "2024-01-15")
+                return datetime.strptime(v, "%Y-%m-%d").date()
             except ValueError:
                 raise ValueError(
                     "Invalid date format for completed_date. Use YYYY-MM-DD format."
@@ -178,12 +210,62 @@ class LabResultBase(TaggedEntityMixin):
 
         raise ValueError("completed_date must be a date string or date object")
 
+    @field_validator("value")
+    @classmethod
+    def validate_value(cls, v):
+        if v is not None:
+            if not math.isfinite(v):
+                raise ValueError("Value must be a finite number")
+            if abs(v) > 1e15:
+                raise ValueError("Value is out of reasonable range (must be ≤ 1e15)")
+        return v
+
+    @field_validator("ref_range_min")
+    @classmethod
+    def validate_ref_range_min(cls, v):
+        if v is not None:
+            if not math.isfinite(v):
+                raise ValueError("Reference range minimum must be a finite number")
+        return v
+
+    @field_validator("ref_range_max")
+    @classmethod
+    def validate_ref_range_max(cls, v):
+        if v is not None:
+            if not math.isfinite(v):
+                raise ValueError("Reference range maximum must be a finite number")
+        return v
+
+    @field_validator("unit")
+    @classmethod
+    def validate_unit(cls, v):
+        if v is not None:
+            v = v.strip()
+            if len(v) > 50:
+                raise ValueError("Unit must be 50 characters or fewer")
+            return v if v else None
+        return v
+
+    @field_validator("ref_range_text")
+    @classmethod
+    def validate_ref_range_text(cls, v):
+        """Normalize only — length is enforced on the input schemas (Create/Update)
+        so the response can serialize any stored value without crashing (#894)."""
+        if v is None:
+            return None
+        stripped = v.strip()
+        return stripped if stripped else None
+
     @model_validator(mode="after")
     def validate_date_order(self):
         """Validate that completed date is not before ordered date"""
-        if self.completed_date and self.ordered_date:
-            if self.completed_date < self.ordered_date:
-                raise ValueError("Completed date cannot be before ordered date")
+        check_completed_after_ordered(self.ordered_date, self.completed_date)
+        return self
+
+    @model_validator(mode="after")
+    def validate_ref_range_order(self):
+        """Validate that ref_range_max is greater than ref_range_min"""
+        check_ref_range_order(self.ref_range_min, self.ref_range_max)
         return self
 
 
@@ -201,6 +283,20 @@ class LabResultCreate(LabResultBase):
             raise ValueError("Notes must be 5000 characters or fewer")
         return v.strip() if v else None
 
+    @field_validator("ref_range_text")
+    @classmethod
+    def validate_ref_range_text(cls, v):
+        """Validate reference range text length on creation (#894)."""
+        if v is None:
+            return None
+        stripped = v.strip()
+        max_len = LAB_TEST_COMPONENT_LIMITS["MAX_REF_RANGE_TEXT_LENGTH"]
+        if len(stripped) > max_len:
+            raise ValueError(
+                f"Reference range text must be {max_len} characters or fewer"
+            )
+        return stripped if stripped else None
+
     @field_validator("patient_id")
     @classmethod
     def validate_patient_id(cls, v):
@@ -210,7 +306,7 @@ class LabResultCreate(LabResultBase):
         return v
 
 
-class LabResultUpdate(BaseModel):
+class LabResultUpdate(TaggedEntityUpdateMixin):
     """Schema for updating an existing lab result"""
 
     test_name: Optional[str] = None
@@ -224,7 +320,16 @@ class LabResultUpdate(BaseModel):
     completed_date: Optional[date] = None
     notes: Optional[str] = None
     practitioner_id: Optional[int] = None
-    tags: Optional[List[str]] = None
+    value: Optional[float] = None
+    unit: Optional[str] = None
+    ref_range_min: Optional[float] = None
+    ref_range_max: Optional[float] = None
+    ref_range_text: Optional[str] = None
+
+    MERGED_RULES: ClassVar[tuple[MergedRule, ...]] = (
+        MergedRule(("ordered_date", "completed_date"), check_completed_after_ordered),
+        MergedRule(("ref_range_min", "ref_range_max"), check_ref_range_order),
+    )
 
     @field_validator("test_name")
     @classmethod
@@ -307,9 +412,8 @@ class LabResultUpdate(BaseModel):
                     # Handle ISO format with time (e.g., "2024-01-15T00:00:00")
                     dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
                     return dt.date()
-                else:
-                    # Handle date-only format (e.g., "2024-01-15")
-                    return datetime.strptime(v, "%Y-%m-%d").date()
+                # Handle date-only format (e.g., "2024-01-15")
+                return datetime.strptime(v, "%Y-%m-%d").date()
             except ValueError:
                 raise ValueError(
                     "Invalid date format for ordered_date. Use YYYY-MM-DD format."
@@ -338,9 +442,8 @@ class LabResultUpdate(BaseModel):
                     # Handle ISO format with time (e.g., "2024-01-15T00:00:00")
                     dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
                     return dt.date()
-                else:
-                    # Handle date-only format (e.g., "2024-01-15")
-                    return datetime.strptime(v, "%Y-%m-%d").date()
+                # Handle date-only format (e.g., "2024-01-15")
+                return datetime.strptime(v, "%Y-%m-%d").date()
             except ValueError:
                 raise ValueError(
                     "Invalid date format for completed_date. Use YYYY-MM-DD format."
@@ -348,16 +451,57 @@ class LabResultUpdate(BaseModel):
 
         raise ValueError("completed_date must be a date string or date object")
 
-    @model_validator(mode="after")
-    def validate_date_order(self):
-        """Validate that completed date is not before ordered date"""
-        if self.completed_date and self.ordered_date:
-            if self.completed_date < self.ordered_date:
-                raise ValueError("Completed date cannot be before ordered date")
-        return self
+    @field_validator("value")
+    @classmethod
+    def validate_value(cls, v):
+        if v is not None:
+            if not math.isfinite(v):
+                raise ValueError("Value must be a finite number")
+            if abs(v) > 1e15:
+                raise ValueError("Value is out of reasonable range (must be ≤ 1e15)")
+        return v
+
+    @field_validator("ref_range_min")
+    @classmethod
+    def validate_ref_range_min(cls, v):
+        if v is not None:
+            if not math.isfinite(v):
+                raise ValueError("Reference range minimum must be a finite number")
+        return v
+
+    @field_validator("ref_range_max")
+    @classmethod
+    def validate_ref_range_max(cls, v):
+        if v is not None:
+            if not math.isfinite(v):
+                raise ValueError("Reference range maximum must be a finite number")
+        return v
+
+    @field_validator("unit")
+    @classmethod
+    def validate_unit(cls, v):
+        if v is not None:
+            v = v.strip()
+            if len(v) > 50:
+                raise ValueError("Unit must be 50 characters or fewer")
+            return v if v else None
+        return v
+
+    @field_validator("ref_range_text")
+    @classmethod
+    def validate_ref_range_text(cls, v):
+        if v is not None:
+            v = v.strip()
+            max_len = LAB_TEST_COMPONENT_LIMITS["MAX_REF_RANGE_TEXT_LENGTH"]
+            if len(v) > max_len:
+                raise ValueError(
+                    f"Reference range text must be {max_len} characters or fewer"
+                )
+            return v if v else None
+        return v
 
 
-class LabResultResponse(LabResultBase):
+class LabResultResponse(TaggedEntityResponseMixin, read_model(LabResultBase)):
     """Schema for lab result response"""
 
     id: int
@@ -379,46 +523,122 @@ class LabResultWithRelations(LabResultResponse):
     model_config = {"from_attributes": True}
 
 
-# Lab Result - Condition Relationship Schemas
+# Record-side lab result links (shown on a medication, procedure or condition)
 
-class LabResultConditionBase(BaseModel):
-    """Base schema for lab result condition relationship"""
-    
+
+class RecordLabResultLinkCreate(BaseModel):
+    """Link an existing lab result to the record in the URL path"""
+
     lab_result_id: int
-    condition_id: int
+    # Conditions and procedures only; medication links have no purpose
+    purpose: Optional[str] = None
     relevance_note: Optional[str] = None
+
+    @field_validator("purpose")
+    @classmethod
+    def validate_purpose(cls, v):
+        return validate_lab_result_link_purpose(v)
 
     @field_validator("relevance_note")
     @classmethod
     def validate_relevance_note(cls, v):
-        """Validate relevance note"""
-        if v and len(v.strip()) > 500:
-            raise ValueError("Relevance note must be less than 500 characters")
-        return v.strip() if v else None
+        return _validate_relevance_note(v)
+
+
+class RecordLabResultLinkUpdate(BaseModel):
+    """Update the purpose and note of a record-side lab result link"""
+
+    # Conditions and procedures only; medication links have no purpose
+    purpose: Optional[str] = None
+    relevance_note: Optional[str] = None
+
+    @field_validator("purpose")
+    @classmethod
+    def validate_purpose(cls, v):
+        return validate_lab_result_link_purpose(v)
+
+    @field_validator("relevance_note")
+    @classmethod
+    def validate_relevance_note(cls, v):
+        return _validate_relevance_note(v)
+
+
+class RecordLabResultSummary(BaseModel):
+    """The lab result fields shown in a record's linked lab results list"""
+
+    id: int
+    test_name: str
+    test_category: Optional[str] = None
+    status: Optional[str] = None
+    labs_result: Optional[str] = None
+    completed_date: Optional[date] = None
+
+    model_config = {"from_attributes": True}
+
+
+class RecordLabResultLinkResponse(BaseModel):
+    """A lab result link as seen from the medication, procedure or condition"""
+
+    id: int
+    lab_result_id: int
+    medication_id: Optional[int] = None
+    procedure_id: Optional[int] = None
+    condition_id: Optional[int] = None
+    purpose: Optional[str] = None
+    relevance_note: Optional[str] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    lab_result: Optional[RecordLabResultSummary] = None
+
+    model_config = {"from_attributes": True}
+
+
+# Lab Result - Condition Relationship Schemas
+
+
+class LabResultConditionBase(BaseModel):
+    """Base schema for lab result condition relationship"""
+
+    lab_result_id: int
+    condition_id: int
+    purpose: Optional[str] = None
+    relevance_note: Optional[str] = None
+
+    @field_validator("purpose")
+    @classmethod
+    def validate_purpose(cls, v):
+        return validate_lab_result_link_purpose(v)
+
+    @field_validator("relevance_note")
+    @classmethod
+    def validate_relevance_note(cls, v):
+        return _validate_relevance_note(v)
 
 
 class LabResultConditionCreate(LabResultConditionBase):
     """Schema for creating a lab result condition relationship"""
-    pass
 
 
 class LabResultConditionUpdate(BaseModel):
     """Schema for updating a lab result condition relationship"""
-    
+
+    purpose: Optional[str] = None
     relevance_note: Optional[str] = None
+
+    @field_validator("purpose")
+    @classmethod
+    def validate_purpose(cls, v):
+        return validate_lab_result_link_purpose(v)
 
     @field_validator("relevance_note")
     @classmethod
     def validate_relevance_note(cls, v):
-        """Validate relevance note"""
-        if v and len(v.strip()) > 500:
-            raise ValueError("Relevance note must be less than 500 characters")
-        return v.strip() if v else None
+        return _validate_relevance_note(v)
 
 
-class LabResultConditionResponse(LabResultConditionBase):
+class LabResultConditionResponse(read_model(LabResultConditionBase)):
     """Schema for lab result condition relationship response"""
-    
+
     id: int
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
@@ -434,17 +654,127 @@ class LabResultConditionWithDetails(LabResultConditionResponse):
     model_config = {"from_attributes": True}
 
 
-# OCR/PDF Extraction Schemas
+# Lab Result - Medication Relationship Schemas
 
-# Valid extraction methods - centralized for maintainability
-EXTRACTION_METHODS_BASE = ["native", "ocr", "failed"]
-EXTRACTION_METHODS_PARSERS = ["labcorp_parser", "quest_parser"]
-EXTRACTION_METHODS_ALL = EXTRACTION_METHODS_BASE + EXTRACTION_METHODS_PARSERS
+
+class LabResultMedicationBase(BaseModel):
+    """Base schema for lab result medication relationship"""
+
+    lab_result_id: int
+    medication_id: int
+    relevance_note: Optional[str] = None
+
+    @field_validator("relevance_note")
+    @classmethod
+    def validate_relevance_note(cls, v):
+        return _validate_relevance_note(v)
+
+
+class LabResultMedicationCreate(LabResultMedicationBase):
+    """Schema for creating a lab result medication relationship"""
+
+    lab_result_id: Optional[int] = None  # Will be set from URL path parameter
+
+
+class LabResultMedicationUpdate(BaseModel):
+    """Schema for updating a lab result medication relationship"""
+
+    relevance_note: Optional[str] = None
+
+    @field_validator("relevance_note")
+    @classmethod
+    def validate_relevance_note(cls, v):
+        return _validate_relevance_note(v)
+
+
+class LabResultMedicationResponse(read_model(LabResultMedicationBase)):
+    """Schema for lab result medication relationship response"""
+
+    id: int
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+    model_config = {"from_attributes": True}
+
+
+class LabResultMedicationWithDetails(LabResultMedicationResponse):
+    """Schema for lab result medication relationship with medication details"""
+
+    medication: Optional[dict] = None  # Will contain medication details
+
+    model_config = {"from_attributes": True}
+
+
+# Lab Result - Procedure Relationship Schemas
+
+
+class LabResultProcedureBase(BaseModel):
+    """Base schema for lab result procedure relationship"""
+
+    lab_result_id: int
+    procedure_id: int
+    purpose: Optional[str] = None
+    relevance_note: Optional[str] = None
+
+    @field_validator("purpose")
+    @classmethod
+    def validate_purpose(cls, v):
+        return validate_lab_result_link_purpose(v)
+
+    @field_validator("relevance_note")
+    @classmethod
+    def validate_relevance_note(cls, v):
+        return _validate_relevance_note(v)
+
+
+class LabResultProcedureCreate(LabResultProcedureBase):
+    """Schema for creating a lab result procedure relationship"""
+
+    lab_result_id: Optional[int] = None  # Will be set from URL path parameter
+
+
+class LabResultProcedureUpdate(BaseModel):
+    """Schema for updating a lab result procedure relationship"""
+
+    purpose: Optional[str] = None
+    relevance_note: Optional[str] = None
+
+    @field_validator("purpose")
+    @classmethod
+    def validate_purpose(cls, v):
+        return validate_lab_result_link_purpose(v)
+
+    @field_validator("relevance_note")
+    @classmethod
+    def validate_relevance_note(cls, v):
+        return _validate_relevance_note(v)
+
+
+class LabResultProcedureResponse(read_model(LabResultProcedureBase)):
+    """Schema for lab result procedure relationship response"""
+
+    id: int
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+    model_config = {"from_attributes": True}
+
+
+class LabResultProcedureWithDetails(LabResultProcedureResponse):
+    """Schema for lab result procedure relationship with procedure details"""
+
+    procedure: Optional[dict] = None  # Will contain procedure details
+
+    model_config = {"from_attributes": True}
+
+
+# OCR/PDF Extraction Schemas
 
 
 class PDFExtractionMetadata(BaseModel):
     """Metadata about PDF text extraction"""
 
+    # Server-generated, not validated: each registered parser adds its own method name
     method: str  # "native", "ocr", "labcorp_parser", etc.
     confidence: float  # 0.0 to 1.0
     page_count: int
@@ -455,23 +785,6 @@ class PDFExtractionMetadata(BaseModel):
     test_date: Optional[str] = None  # Extracted test date in YYYY-MM-DD format
     fallback_triggered: Optional[bool] = False  # Indicates OCR fallback was used
     native_test_count: Optional[int] = None  # Original test count before fallback
-
-    @field_validator("method")
-    @classmethod
-    def validate_method(cls, v):
-        """Validate extraction method"""
-        # Allow OCR variants (e.g., "labcorp_parser_ocr", "quest_parser_ocr")
-        if v.endswith("_ocr"):
-            base_method = v[:-4]  # Remove "_ocr" suffix
-            if base_method in EXTRACTION_METHODS_PARSERS:
-                return v
-
-        if v not in EXTRACTION_METHODS_ALL:
-            raise ValueError(
-                f"Method must be one of: {', '.join(EXTRACTION_METHODS_ALL)} "
-                f"or parser_ocr variants ({', '.join(p + '_ocr' for p in EXTRACTION_METHODS_PARSERS)})"
-            )
-        return v
 
     @field_validator("confidence")
     @classmethod

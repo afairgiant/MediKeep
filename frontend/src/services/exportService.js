@@ -9,12 +9,12 @@ export const exportService = {
     try {
       logger.debug('Fetching export summary', {
         category: 'export_service',
-        endpoint: '/export/summary'
+        endpoint: '/export/summary',
       });
       const response = await apiClient.get('/export/summary');
       logger.debug('Export summary received', {
         category: 'export_service',
-        hasData: !!response.data
+        hasData: !!response.data,
       });
       return response.data;
     } catch (error) {
@@ -22,7 +22,7 @@ export const exportService = {
         category: 'export_error',
         error: error.message,
         status: error.status,
-        endpoint: '/export/summary'
+        endpoint: '/export/summary',
       });
       throw error;
     }
@@ -40,7 +40,7 @@ export const exportService = {
         category: 'export_error',
         error: error.message,
         status: error.status,
-        endpoint: '/export/formats'
+        endpoint: '/export/formats',
       });
       throw error;
     }
@@ -56,18 +56,10 @@ export const exportService = {
         responseType: 'blob',
       });
 
-      // Get filename from Content-Disposition header or generate one
-      const contentDisposition = response.headers['content-disposition'];
-      let filename = this._generateDefaultFilename(params);
-
-      if (contentDisposition) {
-        const filenameMatch = contentDisposition.match(
-          /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/
-        );
-        if (filenameMatch) {
-          filename = filenameMatch[1].replace(/"/g, '');
-        }
-      }
+      const filename = this._filenameFrom(
+        response,
+        this._generateDefaultFilename(params)
+      );
 
       // Validate response
       if (!response.data || response.data.size === 0) {
@@ -84,7 +76,7 @@ export const exportService = {
         error: error.message,
         status: error.status,
         endpoint: '/export/data',
-        params: params
+        params: params,
       });
       throw error;
     }
@@ -99,18 +91,10 @@ export const exportService = {
         responseType: 'blob',
       });
 
-      // Get filename from Content-Disposition header or use default
-      const contentDisposition = response.headers['content-disposition'];
-      let filename = 'medical_records_bulk_export.zip';
-
-      if (contentDisposition) {
-        const filenameMatch = contentDisposition.match(
-          /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/
-        );
-        if (filenameMatch) {
-          filename = filenameMatch[1].replace(/"/g, '');
-        }
-      }
+      const filename = this._filenameFrom(
+        response,
+        `medical_records_bulk_${this._timestamp()}.zip`
+      );
 
       // Validate response
       if (!response.data || response.data.size === 0) {
@@ -127,7 +111,7 @@ export const exportService = {
         error: error.message,
         status: error.status,
         endpoint: '/export/bulk',
-        data_keys: data ? Object.keys(data) : []
+        data_keys: data ? Object.keys(data) : [],
       });
       throw error;
     }
@@ -163,21 +147,41 @@ export const exportService = {
   },
 
   /**
-   * Generate default filename for export
+   * Timestamp for filenames, like 20260115_083012
    */
-  _generateDefaultFilename(params) {
-    const timestamp = new Date()
+  _timestamp() {
+    return new Date()
       .toISOString()
       .slice(0, 19)
       .replace(/[-:]/g, '')
       .replace('T', '_');
+  },
+
+  /**
+   * The server's filename from Content-Disposition, else `fallback`.
+   * Only the server knows whether files were added, and so whether it sent a ZIP.
+   */
+  _filenameFrom(response, fallback) {
+    const contentDisposition = response.headers?.get('content-disposition');
+    const match = contentDisposition?.match(
+      /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/
+    );
+    return match ? match[1].replace(/"/g, '') : fallback;
+  },
+
+  /**
+   * Generate default filename for export
+   */
+  _generateDefaultFilename(params) {
+    const timestamp = this._timestamp();
 
     const scope = params.scope || 'export';
     const format = params.format || 'json';
 
     // Check if this should be a ZIP file
-    const isZipFile =
-      params.include_files === true || params.include_files === 'true';
+    const isZipFile = [params.include_files, params.include_imaging_files].some(
+      value => value === true || value === 'true'
+    );
 
     if (isZipFile) {
       return `medical_records_${scope}_with_files_${timestamp}.zip`;

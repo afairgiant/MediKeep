@@ -34,6 +34,10 @@ export const symptomOccurrenceFormFields = [
     gridColumn: 6,
     options: [
       {
+        value: 'none',
+        labelKey: 'common:severity.none',
+      },
+      {
         value: 'mild',
         labelKey: 'common:severity.mild',
       },
@@ -89,11 +93,26 @@ export const symptomOccurrenceFormFields = [
     gridColumn: 12,
     clearable: true,
     options: [
-      { value: 'no_impact', labelKey: 'medical:symptoms.occurrence.impactLevelOptions.noImpact' },
-      { value: 'mild', labelKey: 'medical:symptoms.occurrence.impactLevelOptions.mild' },
-      { value: 'moderate', labelKey: 'medical:symptoms.occurrence.impactLevelOptions.moderate' },
-      { value: 'severe', labelKey: 'medical:symptoms.occurrence.impactLevelOptions.severe' },
-      { value: 'debilitating', labelKey: 'medical:symptoms.occurrence.impactLevelOptions.debilitating' },
+      {
+        value: 'no_impact',
+        labelKey: 'medical:symptoms.occurrence.impactLevelOptions.noImpact',
+      },
+      {
+        value: 'mild',
+        labelKey: 'medical:symptoms.occurrence.impactLevelOptions.mild',
+      },
+      {
+        value: 'moderate',
+        labelKey: 'medical:symptoms.occurrence.impactLevelOptions.moderate',
+      },
+      {
+        value: 'severe',
+        labelKey: 'medical:symptoms.occurrence.impactLevelOptions.severe',
+      },
+      {
+        value: 'debilitating',
+        labelKey: 'medical:symptoms.occurrence.impactLevelOptions.debilitating',
+      },
     ],
   },
   {
@@ -116,8 +135,10 @@ export const symptomOccurrenceFormFields = [
     name: 'associated_symptoms',
     type: 'text',
     labelKey: 'medical:symptoms.occurrence.associatedSymptoms.label',
-    placeholderKey: 'medical:symptoms.occurrence.associatedSymptoms.placeholder',
-    descriptionKey: 'medical:symptoms.occurrence.associatedSymptoms.description',
+    placeholderKey:
+      'medical:symptoms.occurrence.associatedSymptoms.placeholder',
+    descriptionKey:
+      'medical:symptoms.occurrence.associatedSymptoms.description',
     gridColumn: 12,
   },
   {
@@ -139,24 +160,30 @@ export const symptomOccurrenceFormFields = [
   },
   {
     name: 'resolution_notes',
-    type: 'textarea',
+    type: 'markdown',
     labelKey: 'medical:symptoms.occurrence.resolutionNotes.label',
     placeholderKey: 'medical:symptoms.occurrence.resolutionNotes.placeholder',
     descriptionKey: 'medical:symptoms.occurrence.resolutionNotes.description',
     gridColumn: 12,
-    minRows: 2,
-    maxRows: 4,
     maxLength: 2000,
   },
   {
     name: 'notes',
-    type: 'textarea',
+    type: 'markdown',
     labelKey: 'shared:fields.additionalNotes',
     placeholderKey: 'medical:symptoms.occurrence.additionalNotes.placeholder',
     descriptionKey: 'medical:symptoms.occurrence.additionalNotes.description',
     gridColumn: 12,
-    minRows: 3,
-    maxRows: 6,
     maxLength: 2000,
   },
 ];
+
+const optionLabelKeys = fieldName =>
+  Object.fromEntries(
+    symptomOccurrenceFormFields
+      .find(field => field.name === fieldName)
+      .options.map(option => [option.value, option.labelKey])
+  );
+
+export const OCCURRENCE_SEVERITY_LABEL_KEYS = optionLabelKeys('severity');
+export const OCCURRENCE_IMPACT_LABEL_KEYS = optionLabelKeys('impact_level');

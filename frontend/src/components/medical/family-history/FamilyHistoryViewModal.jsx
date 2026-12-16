@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   Modal,
   Stack,
@@ -12,15 +11,14 @@ import {
   Title,
   Paper,
 } from '@mantine/core';
-import {
-  IconEdit,
-  IconStethoscope,
-} from '@tabler/icons-react';
+import { IconEdit, IconStethoscope } from '@tabler/icons-react';
 import { useMantineColorScheme } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import StatusBadge from '../StatusBadge';
 import logger from '../../../services/logger';
 import { useDateFormat } from '../../../hooks/useDateFormat';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
 
 // Style constants matching the main component
 const CARD_STYLES = {
@@ -47,7 +45,9 @@ const FamilyHistoryViewModal = ({
   onAddCondition,
   onEditCondition,
   onDeleteCondition,
-  onError
+  onError,
+  disableEdit = false,
+  disableEditTooltip,
 }) => {
   const { t } = useTranslation(['common', 'shared']);
   const { colorScheme } = useMantineColorScheme();
@@ -66,7 +66,7 @@ const FamilyHistoryViewModal = ({
     }
   };
 
-  const getSeverityColor = (severity) => {
+  const getSeverityColor = severity => {
     switch (severity?.toLowerCase()) {
       case 'mild':
         return 'green';
@@ -81,7 +81,7 @@ const FamilyHistoryViewModal = ({
     }
   };
 
-  const getConditionTypeColor = (type) => {
+  const getConditionTypeColor = type => {
     switch (type?.toLowerCase()) {
       case 'cardiovascular':
         return 'red';
@@ -108,11 +108,16 @@ const FamilyHistoryViewModal = ({
 
   const handleEdit = () => {
     try {
-      if (member.is_shared) {
-        logger.warn('Attempted to edit shared family member from view modal', {
-          memberId: member.id,
-          component: 'FamilyHistoryViewModal'
-        });
+      if (isReadOnly) {
+        logger.warn(
+          'Attempted to edit read-only family member from view modal',
+          {
+            memberId: member.id,
+            isShared: member.is_shared,
+            disableEdit,
+            component: 'FamilyHistoryViewModal',
+          }
+        );
         return;
       }
       onEdit(member);
@@ -124,7 +129,7 @@ const FamilyHistoryViewModal = ({
 
   const handleAddCondition = () => {
     try {
-      if (member.is_shared) {
+      if (isReadOnly) {
         return;
       }
       onAddCondition();
@@ -133,9 +138,9 @@ const FamilyHistoryViewModal = ({
     }
   };
 
-  const handleEditCondition = (condition) => {
+  const handleEditCondition = condition => {
     try {
-      if (member.is_shared) {
+      if (isReadOnly) {
         return;
       }
       onEditCondition(condition);
@@ -144,9 +149,9 @@ const FamilyHistoryViewModal = ({
     }
   };
 
-  const handleDeleteCondition = (conditionId) => {
+  const handleDeleteCondition = conditionId => {
     try {
-      if (member.is_shared) {
+      if (isReadOnly) {
         return;
       }
       onDeleteCondition(member.id, conditionId);
@@ -154,6 +159,8 @@ const FamilyHistoryViewModal = ({
       handleError(error, 'delete_condition');
     }
   };
+
+  const isReadOnly = disableEdit || member?.is_shared;
 
   if (!isOpen || !member) {
     return null;
@@ -171,19 +178,28 @@ const FamilyHistoryViewModal = ({
         styles={{
           body: {
             maxHeight: 'calc(100vh - 200px)',
-            overflowY: 'auto'
-          }
+            overflowY: 'auto',
+          },
         }}
-        title={t('familyHistory.viewModal.modalTitle', 'Family Medical History')}
+        title={t(
+          'familyHistory.viewModal.modalTitle',
+          'Family Medical History'
+        )}
         size="lg"
         withinPortal
       >
         <Stack gap="md">
           {/* Header Card */}
-          <Paper withBorder p="md" style={{ backgroundColor: 'var(--color-bg-secondary)' }}>
+          <Paper
+            withBorder
+            p="md"
+            style={{ backgroundColor: 'var(--color-bg-secondary)' }}
+          >
             <Group justify="space-between" align="center">
               <div>
-                <Title order={3} mb="xs">{member.name}</Title>
+                <Title order={3} mb="xs">
+                  {member.name}
+                </Title>
                 <Group gap="xs">
                   <Badge variant="light" color="gray" size="sm">
                     {member.relationship?.replace('_', ' ')}
@@ -195,11 +211,13 @@ const FamilyHistoryViewModal = ({
                   )}
                 </Group>
               </div>
-              {member.family_conditions && member.family_conditions.length > 0 && (
-                <Badge variant="filled" color="orange" size="lg">
-                  {member.family_conditions.length} {t('familyHistory.card.conditions', 'conditions')}
-                </Badge>
-              )}
+              {member.family_conditions &&
+                member.family_conditions.length > 0 && (
+                  <Badge variant="filled" color="orange" size="lg">
+                    {member.family_conditions.length}{' '}
+                    {t('familyHistory.card.conditions', 'conditions')}
+                  </Badge>
+                )}
             </Group>
           </Paper>
 
@@ -213,22 +231,30 @@ const FamilyHistoryViewModal = ({
                 <ActionIcon
                   variant="light"
                   onClick={handleEdit}
-                  disabled={member.is_shared}
+                  disabled={isReadOnly}
                   title={
-                    member.is_shared
-                      ? t('familyHistory.viewModal.cannotEditShared', 'Cannot edit shared family member')
-                      : t('familyHistory.viewModal.editMember', 'Edit family member')
+                    isReadOnly
+                      ? t(
+                          'familyHistory.viewModal.cannotEditShared',
+                          'Cannot edit shared family member'
+                        )
+                      : t(
+                          'familyHistory.viewModal.editMember',
+                          'Edit family member'
+                        )
                   }
                   aria-label={
-                    member.is_shared
-                      ? t('familyHistory.viewModal.cannotEditShared', 'Cannot edit shared family member')
-                      : t('familyHistory.viewModal.editMember', 'Edit family member')
+                    isReadOnly
+                      ? t(
+                          'familyHistory.viewModal.cannotEditShared',
+                          'Cannot edit shared family member'
+                        )
+                      : t(
+                          'familyHistory.viewModal.editMember',
+                          'Edit family member'
+                        )
                   }
-                  style={
-                    member.is_shared
-                      ? CARD_STYLES.disabledAction
-                      : {}
-                  }
+                  style={isReadOnly ? CARD_STYLES.disabledAction : {}}
                 >
                   <IconEdit size={16} />
                 </ActionIcon>
@@ -238,39 +264,59 @@ const FamilyHistoryViewModal = ({
             <Stack gap="xs">
               {member.gender && (
                 <Text size="sm">
-                  <strong>{t('shared:fields.gender', 'Gender')}:</strong> {member.gender}
+                  <strong>{t('shared:fields.gender', 'Gender')}:</strong>{' '}
+                  {member.gender}
                 </Text>
               )}
               {member.birth_year && (
                 <Text size="sm">
-                  <strong>{t('familyHistory.card.birthYear', 'Birth Year')}:</strong> {member.birth_year}
+                  <strong>
+                    {t('familyHistory.card.birthYear', 'Birth Year')}:
+                  </strong>{' '}
+                  {member.birth_year}
                   {age && ` (${t('familyHistory.card.age', 'Age')} ${age})`}
                 </Text>
               )}
               {member.is_deceased && member.death_year && (
                 <Text size="sm">
-                  <strong>{t('familyHistory.card.deathYear', 'Death Year')}:</strong> {member.death_year}
+                  <strong>
+                    {t('familyHistory.card.deathYear', 'Death Year')}:
+                  </strong>{' '}
+                  {member.death_year}
                 </Text>
               )}
               {member.is_shared && member.shared_by && (
                 <Text size="sm">
-                  <strong>{t('familyHistory.card.sharedBy', 'Shared By')}:</strong> {member.shared_by.name || t('shared:labels.unknown', 'Unknown')}
+                  <strong>
+                    {t('familyHistory.card.sharedBy', 'Shared By')}:
+                  </strong>{' '}
+                  {member.shared_by.name ||
+                    t('shared:labels.unknown', 'Unknown')}
                 </Text>
               )}
               {member.is_shared && member.shared_at && (
                 <Text size="sm">
-                  <strong>{t('familyHistory.viewModal.sharedAt', 'Shared At')}:</strong> {formatDate(member.shared_at)}
+                  <strong>
+                    {t('familyHistory.viewModal.sharedAt', 'Shared At')}:
+                  </strong>{' '}
+                  {formatDate(member.shared_at)}
                 </Text>
               )}
               {member.is_shared && member.sharing_note && (
                 <Text size="sm">
-                  <strong>{t('familyHistory.viewModal.sharingNote', 'Sharing Note')}:</strong> {member.sharing_note}
+                  <strong>
+                    {t('familyHistory.viewModal.sharingNote', 'Sharing Note')}:
+                  </strong>{' '}
+                  {member.sharing_note}
                 </Text>
               )}
               {member.notes && (
-                <Text size="sm">
-                  <strong>{t('shared:tabs.notes', 'Notes')}:</strong> {member.notes}
-                </Text>
+                <div>
+                  <Text size="sm" fw={700}>
+                    {t('shared:tabs.notes', 'Notes')}:
+                  </Text>
+                  <NotesView value={member.notes} />
+                </div>
               )}
             </Stack>
           </Card>
@@ -286,34 +332,46 @@ const FamilyHistoryViewModal = ({
                 variant="filled"
                 leftSection={<IconStethoscope size={16} />}
                 onClick={handleAddCondition}
-                disabled={member.is_shared}
+                disabled={isReadOnly}
                 title={
-                  member.is_shared
-                    ? t('familyHistory.viewModal.cannotAddConditionsShared', 'Cannot add conditions to shared family member')
-                    : t('familyHistory.viewModal.addCondition', 'Add medical condition')
+                  isReadOnly
+                    ? t(
+                        'familyHistory.viewModal.cannotAddConditionsShared',
+                        'Cannot add conditions to shared family member'
+                      )
+                    : t(
+                        'familyHistory.viewModal.addCondition',
+                        'Add medical condition'
+                      )
                 }
                 aria-label={
-                  member.is_shared
-                    ? t('familyHistory.viewModal.cannotAddConditionsShared', 'Cannot add conditions to shared family member')
-                    : t('familyHistory.viewModal.addCondition', 'Add medical condition')
+                  isReadOnly
+                    ? t(
+                        'familyHistory.viewModal.cannotAddConditionsShared',
+                        'Cannot add conditions to shared family member'
+                      )
+                    : t(
+                        'familyHistory.viewModal.addCondition',
+                        'Add medical condition'
+                      )
                 }
-                style={
-                  member.is_shared
-                    ? CARD_STYLES.disabledAction
-                    : {}
-                }
+                style={isReadOnly ? CARD_STYLES.disabledAction : {}}
               >
                 {t('familyHistory.card.addCondition', 'Add Condition')}
               </Button>
             </Group>
 
-            {!member.family_conditions || member.family_conditions.length === 0 ? (
+            {!member.family_conditions ||
+            member.family_conditions.length === 0 ? (
               <Text
                 size="sm"
                 c="dimmed"
                 style={{ textAlign: 'center', padding: '2rem 0' }}
               >
-                {t('familyHistory.card.noConditionsRecorded', 'No medical conditions recorded')}
+                {t(
+                  'familyHistory.card.noConditionsRecorded',
+                  'No medical conditions recorded'
+                )}
               </Text>
             ) : (
               <Stack gap="md">
@@ -341,7 +399,9 @@ const FamilyHistoryViewModal = ({
                         {condition.condition_type && (
                           <Badge
                             variant="outline"
-                            color={getConditionTypeColor(condition.condition_type)}
+                            color={getConditionTypeColor(
+                              condition.condition_type
+                            )}
                           >
                             {condition.condition_type.replace('_', ' ')}
                           </Badge>
@@ -353,22 +413,30 @@ const FamilyHistoryViewModal = ({
                           size="xs"
                           variant="filled"
                           onClick={() => handleEditCondition(condition)}
-                          disabled={member.is_shared}
+                          disabled={isReadOnly}
                           title={
-                            member.is_shared
-                              ? t('familyHistory.viewModal.cannotEditConditionsShared', 'Cannot edit conditions of shared family member')
-                              : t('familyHistory.viewModal.editCondition', 'Edit condition')
+                            isReadOnly
+                              ? t(
+                                  'familyHistory.viewModal.cannotEditConditionsShared',
+                                  'Cannot edit conditions of shared family member'
+                                )
+                              : t(
+                                  'familyHistory.viewModal.editCondition',
+                                  'Edit condition'
+                                )
                           }
                           aria-label={
-                            member.is_shared
-                              ? t('familyHistory.viewModal.cannotEditConditionsShared', 'Cannot edit conditions of shared family member')
-                              : t('familyHistory.viewModal.editCondition', 'Edit condition')
+                            isReadOnly
+                              ? t(
+                                  'familyHistory.viewModal.cannotEditConditionsShared',
+                                  'Cannot edit conditions of shared family member'
+                                )
+                              : t(
+                                  'familyHistory.viewModal.editCondition',
+                                  'Edit condition'
+                                )
                           }
-                          style={
-                            member.is_shared
-                              ? CARD_STYLES.disabledAction
-                              : {}
-                          }
+                          style={isReadOnly ? CARD_STYLES.disabledAction : {}}
                         >
                           {t('shared:labels.edit', 'Edit')}
                         </Button>
@@ -377,22 +445,30 @@ const FamilyHistoryViewModal = ({
                           variant="filled"
                           color="red"
                           onClick={() => handleDeleteCondition(condition.id)}
-                          disabled={member.is_shared}
+                          disabled={isReadOnly}
                           title={
-                            member.is_shared
-                              ? t('familyHistory.viewModal.cannotDeleteConditionsShared', 'Cannot delete conditions of shared family member')
-                              : t('familyHistory.viewModal.deleteCondition', 'Delete condition')
+                            isReadOnly
+                              ? t(
+                                  'familyHistory.viewModal.cannotDeleteConditionsShared',
+                                  'Cannot delete conditions of shared family member'
+                                )
+                              : t(
+                                  'familyHistory.viewModal.deleteCondition',
+                                  'Delete condition'
+                                )
                           }
                           aria-label={
-                            member.is_shared
-                              ? t('familyHistory.viewModal.cannotDeleteConditionsShared', 'Cannot delete conditions of shared family member')
-                              : t('familyHistory.viewModal.deleteCondition', 'Delete condition')
+                            isReadOnly
+                              ? t(
+                                  'familyHistory.viewModal.cannotDeleteConditionsShared',
+                                  'Cannot delete conditions of shared family member'
+                                )
+                              : t(
+                                  'familyHistory.viewModal.deleteCondition',
+                                  'Delete condition'
+                                )
                           }
-                          style={
-                            member.is_shared
-                              ? CARD_STYLES.disabledAction
-                              : {}
-                          }
+                          style={isReadOnly ? CARD_STYLES.disabledAction : {}}
                         >
                           {t('buttons.delete', 'Delete')}
                         </Button>
@@ -401,20 +477,23 @@ const FamilyHistoryViewModal = ({
 
                     {condition.diagnosis_age && (
                       <Text size="sm" c="dimmed" mb="xs">
-                        {t('familyHistory.card.diagnosedAtAge', 'Diagnosed at age {{age}}', { age: condition.diagnosis_age })}
+                        {t(
+                          'familyHistory.card.diagnosedAtAge',
+                          'Diagnosed at age {{age}}',
+                          { age: condition.diagnosis_age }
+                        )}
                       </Text>
                     )}
 
                     {condition.icd10_code && (
                       <Text size="sm" c="dimmed" mb="xs">
-                        <strong>ICD-10:</strong> {condition.icd10_code}
+                        {/* eslint-disable-next-line i18next/no-literal-string -- medical coding standard name */}
+                        <strong>{'ICD-10:'}</strong> {condition.icd10_code}
                       </Text>
                     )}
 
                     {condition.notes && (
-                      <Text size="sm" c="dimmed">
-                        {condition.notes}
-                      </Text>
+                      <NotesView value={condition.notes} c="dimmed" />
                     )}
                   </Box>
                 ))}
@@ -422,21 +501,16 @@ const FamilyHistoryViewModal = ({
             )}
           </Card>
 
-          {/* Action Buttons */}
-          <Group justify="flex-end" gap="sm">
-            <Button variant="default" onClick={onClose}>
-              {t('shared:labels.close', 'Close')}
-            </Button>
-            {!member.is_shared && (
-              <Button
-                variant="filled"
-                onClick={handleEdit}
-                leftSection={<IconEdit size={16} />}
-              >
-                {t('familyHistory.viewModal.editFamilyMember', 'Edit Family Member')}
-              </Button>
+          <ViewModalFooter
+            onClose={onClose}
+            onEdit={isReadOnly ? undefined : handleEdit}
+            editLabel={t(
+              'familyHistory.viewModal.editFamilyMember',
+              'Edit Family Member'
             )}
-          </Group>
+            disableEdit={disableEdit}
+            disableEditTooltip={disableEditTooltip}
+          />
         </Stack>
       </Modal>
     );

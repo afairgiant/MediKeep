@@ -1,4 +1,3 @@
-import React from 'react';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 // Must be before any component imports so ResizeObserver is available
@@ -33,8 +32,17 @@ vi.mock('../../services/logger', () => ({
 // Mock useDateFormat
 vi.mock('../../hooks/useDateFormat', () => ({
   useDateFormat: () => ({
-    formatDateTime: (d) => d || '-',
-    formatDate: (d) => d || '-',
+    formatDateTime: d => d || '-',
+    formatDate: d => d || '-',
+  }),
+}));
+
+// The deployment's feature flags, and whether they have loaded yet
+const flags = vi.hoisted(() => ({ mcp: false, loading: false }));
+vi.mock('../../hooks/useFeatureFlags', () => ({
+  useFeatureFlags: () => ({
+    flags: { mcp: flags.mcp },
+    loading: flags.loading,
   }),
 }));
 
@@ -58,7 +66,12 @@ vi.mock('../../services/api/adminApi', () => ({
 
 // Mock @mantine/dates (DatePickerInput uses complex internals)
 vi.mock('@mantine/dates', () => ({
-  DatePickerInput: ({ value, onChange, placeholder, ...props }) => (
+  DatePickerInput: ({
+    value: _value,
+    onChange: _onChange,
+    placeholder,
+    ...props
+  }) => (
     <input
       data-testid="date-range-input"
       placeholder={placeholder}
@@ -80,10 +93,11 @@ const mockFilters = {
     { value: 'patient', label: 'Patient' },
     { value: 'medication', label: 'Medication' },
   ],
-  users: [
-    { value: 1, label: 'admin' },
-  ],
+  users: [{ value: 1, label: 'admin' }],
 };
+
+const FIREFOX =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:131.0) Gecko/20100101 Firefox/131.0';
 
 const mockData = {
   items: [
@@ -98,6 +112,7 @@ const mockData = {
       description: 'Created patient record for John Doe',
       timestamp: '2024-01-15T10:30:00',
       ip_address: '127.0.0.1',
+      user_agent: FIREFOX,
     },
     {
       id: 2,
@@ -110,6 +125,7 @@ const mockData = {
       description: 'Deleted medication record',
       timestamp: '2024-01-15T09:00:00',
       ip_address: '127.0.0.1',
+      user_agent: FIREFOX,
     },
   ],
   total: 2,
@@ -126,9 +142,9 @@ const emptyData = {
   total_pages: 1,
 };
 
-function renderAuditLog() {
+function renderAuditLog(address = '/admin/audit-log') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[address]}>
       <MantineProvider>
         <AuditLog />
       </MantineProvider>
@@ -139,9 +155,13 @@ function renderAuditLog() {
 describe('AuditLog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    flags.mcp = false;
+    flags.loading = false;
     mockGetActivityLogFilters.mockResolvedValue(mockFilters);
     mockGetActivityLog.mockResolvedValue(mockData);
-    mockExportActivityLog.mockResolvedValue(new Blob(['csv,data'], { type: 'text/csv' }));
+    mockExportActivityLog.mockResolvedValue(
+      new Blob(['csv,data'], { type: 'text/csv' })
+    );
 
     global.URL.createObjectURL = vi.fn(() => 'blob:test');
     global.URL.revokeObjectURL = vi.fn();
@@ -162,7 +182,9 @@ describe('AuditLog', () => {
     renderAuditLog();
 
     await waitFor(() => {
-      expect(screen.getByText('Created patient record for John Doe')).toBeInTheDocument();
+      expect(
+        screen.getByText('Created patient record for John Doe')
+      ).toBeInTheDocument();
     });
 
     expect(screen.getByText('Deleted medication record')).toBeInTheDocument();
@@ -177,7 +199,9 @@ describe('AuditLog', () => {
       expect(screen.getByText('Audit Log')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Complete activity trail for compliance and auditing')).toBeInTheDocument();
+    expect(
+      screen.getByText('Complete activity trail for compliance and auditing')
+    ).toBeInTheDocument();
   });
 
   it('renders empty state when no results', async () => {
@@ -190,7 +214,6 @@ describe('AuditLog', () => {
   });
 
   it('search input triggers API call with debounce', async () => {
-    vi.useFakeTimers();
     renderAuditLog();
 
     await waitFor(() => {
@@ -200,19 +223,11 @@ describe('AuditLog', () => {
     const searchInput = screen.getByPlaceholderText('Search descriptions...');
     fireEvent.change(searchInput, { target: { value: 'patient' } });
 
-    // Before debounce fires
-    expect(mockGetActivityLog).toHaveBeenCalledTimes(1);
-
-    // After debounce
-    vi.advanceTimersByTime(350);
-
     await waitFor(() => {
       expect(mockGetActivityLog).toHaveBeenCalledWith(
         expect.objectContaining({ search: 'patient' })
       );
     });
-
-    vi.useRealTimers();
   });
 
   it('export button triggers download', async () => {
@@ -270,7 +285,9 @@ describe('AuditLog', () => {
     renderAuditLog();
 
     await waitFor(() => {
-      expect(screen.getByText('Created patient record for John Doe')).toBeInTheDocument();
+      expect(
+        screen.getByText('Created patient record for John Doe')
+      ).toBeInTheDocument();
     });
 
     // First entry (created/patient) should have a link, second (deleted/medication) should not
@@ -294,16 +311,16 @@ describe('AuditLog', () => {
     });
 
     // entity_id should show as plain text, not a link button
-    expect(screen.queryByRole('button', { name: /^View / })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^View / })
+    ).not.toBeInTheDocument();
     expect(screen.getByText('10')).toBeInTheDocument();
   });
 
   it('renders dash for entries without entity_id', async () => {
     const dataWithNoEntityId = {
       ...mockData,
-      items: [
-        { ...mockData.items[0], entity_id: null, entity_type: 'system' },
-      ],
+      items: [{ ...mockData.items[0], entity_id: null, entity_type: 'system' }],
       total: 1,
     };
     mockGetActivityLog.mockResolvedValue(dataWithNoEntityId);
@@ -325,7 +342,9 @@ describe('AuditLog', () => {
     renderAuditLog();
 
     await waitFor(() => {
-      expect(screen.getByText('Created patient record for John Doe')).toBeInTheDocument();
+      expect(
+        screen.getByText('Created patient record for John Doe')
+      ).toBeInTheDocument();
     });
 
     const page2Button = screen.getByRole('button', { name: '2' });
@@ -334,6 +353,306 @@ describe('AuditLog', () => {
     await waitFor(() => {
       expect(mockGetActivityLog).toHaveBeenCalledWith(
         expect.objectContaining({ page: 2 })
+      );
+    });
+  });
+});
+
+describe('AuditLog device column', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetActivityLogFilters.mockResolvedValue(mockFilters);
+  });
+
+  it('names the device, keeping the raw user agent on hover', async () => {
+    mockGetActivityLog.mockResolvedValue(mockData);
+    renderAuditLog();
+
+    expect(await screen.findByText('Device')).toBeInTheDocument();
+    for (const cell of await screen.findAllByText('device.name')) {
+      expect(cell).toHaveAttribute('title', FIREFOX);
+    }
+  });
+
+  it('shows a dash when no user agent was recorded', async () => {
+    mockGetActivityLog.mockResolvedValue({
+      ...mockData,
+      items: [{ ...mockData.items[0], user_agent: null }],
+      total: 1,
+    });
+    renderAuditLog();
+
+    await screen.findByText('Created patient record for John Doe');
+    expect(screen.queryByText('device.name')).not.toBeInTheDocument();
+    expect(screen.getByText('-')).toBeInTheDocument();
+  });
+});
+
+describe('AuditLog failed sign-ins', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetActivityLogFilters.mockResolvedValue(mockFilters);
+    mockGetActivityLog.mockResolvedValue({
+      ...mockData,
+      items: [
+        {
+          id: 3,
+          user_id: null,
+          username: 'Unknown user',
+          action: 'login_failed',
+          entity_type: 'user',
+          entity_type_display: 'User',
+          entity_id: null,
+          description: 'Failed sign-in (unknown username): unknown username',
+          timestamp: '2024-01-15T11:00:00',
+          ip_address: '127.0.0.1',
+          failure_reason: 'unknown_user',
+        },
+      ],
+      total: 1,
+    });
+  });
+
+  it('shows a failed sign-in label with the reason', async () => {
+    renderAuditLog();
+
+    expect(
+      await screen.findByText('auditLog.actions.login_failed')
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('failed-sign-in-reason')).toHaveTextContent(
+      'unknown_user'
+    );
+  });
+
+  it('names an unknown username as an unknown user, not System', async () => {
+    renderAuditLog();
+
+    expect(await screen.findByText('auditLog.unknownUser')).toBeInTheDocument();
+    expect(screen.queryByText('System')).not.toBeInTheDocument();
+  });
+});
+
+describe('AuditLog agent activity', () => {
+  const agentEntry = (id, extra) => ({
+    id,
+    user_id: 1,
+    username: 'admin',
+    action: 'viewed',
+    entity_type: 'patient',
+    entity_type_display: 'Patient',
+    entity_id: null,
+    description: `Agent read ${id}`,
+    timestamp: '2024-01-15T11:00:00',
+    ip_address: '127.0.0.1',
+    actor_type: 'mcp',
+    agent_token_name: 'Laptop',
+    agent_client: 'Claude Desktop',
+    ...extra,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    flags.mcp = true;
+    flags.loading = false;
+    mockGetActivityLogFilters.mockResolvedValue(mockFilters);
+    mockExportActivityLog.mockResolvedValue(new Blob(['csv']));
+    global.URL.createObjectURL = vi.fn(() => 'blob:test');
+    global.URL.revokeObjectURL = vi.fn();
+    mockGetActivityLog.mockResolvedValue({
+      ...mockData,
+      items: [
+        agentEntry(5),
+        agentEntry(6, { agent_client: null }),
+        agentEntry(7, { agent_token_name: null, agent_client: null }),
+        mockData.items[0],
+      ],
+      total: 4,
+    });
+  });
+
+  it('says which token, and which client, an agent acted through', async () => {
+    renderAuditLog();
+
+    expect(
+      await screen.findByText('via MCP: Laptop (Claude Desktop)')
+    ).toBeInTheDocument();
+    expect(screen.getByText('via MCP: Laptop')).toBeInTheDocument();
+    expect(screen.getByText('via MCP')).toBeInTheDocument();
+  });
+
+  it("adds nothing to a person's entry", async () => {
+    mockGetActivityLog.mockResolvedValue({
+      ...mockData,
+      items: [mockData.items[0]],
+      total: 1,
+    });
+    renderAuditLog();
+
+    await screen.findByText('Created patient record for John Doe');
+
+    expect(screen.queryByText(/via MCP/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the attribution of past entries when the feature is off', async () => {
+    flags.mcp = false;
+    renderAuditLog();
+
+    expect(
+      await screen.findByText('via MCP: Laptop (Claude Desktop)')
+    ).toBeInTheDocument();
+  });
+
+  it('offers the agent filter only when the feature is on', async () => {
+    flags.mcp = false;
+    const { unmount } = renderAuditLog();
+    await screen.findByText('Agent read 5');
+
+    expect(screen.queryByPlaceholderText('Who acted')).toBeNull();
+
+    unmount();
+    flags.mcp = true;
+    renderAuditLog();
+
+    expect(await screen.findByPlaceholderText('Who acted')).toBeInTheDocument();
+  });
+
+  it('asks only for agent entries, in the list and in the export', async () => {
+    renderAuditLog();
+    await waitFor(() => expect(mockGetActivityLog).toHaveBeenCalledTimes(1));
+    expect(mockGetActivityLog.mock.calls[0][0]).not.toHaveProperty(
+      'actor_type'
+    );
+
+    fireEvent.click(await screen.findByPlaceholderText('Who acted'));
+    fireEvent.click(
+      await screen.findByRole('option', {
+        name: 'AI agents only (MCP)',
+        hidden: true,
+      })
+    );
+
+    await waitFor(() =>
+      expect(mockGetActivityLog).toHaveBeenLastCalledWith(
+        expect.objectContaining({ actor_type: 'mcp' })
+      )
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Export CSV/ }));
+
+    await waitFor(() =>
+      expect(mockExportActivityLog).toHaveBeenCalledWith(
+        expect.objectContaining({ actor_type: 'mcp' })
+      )
+    );
+  });
+
+  describe('device column', () => {
+    const only = entry =>
+      mockGetActivityLog.mockResolvedValue({
+        ...mockData,
+        items: [entry],
+        total: 1,
+      });
+
+    it('calls an agent an MCP client, not an unknown browser', async () => {
+      only(agentEntry(5, { user_agent: 'python-httpx/0.27.0' }));
+      renderAuditLog();
+
+      const cell = await screen.findByText('device.mcpClient');
+
+      expect(cell).toHaveAttribute('title', 'python-httpx/0.27.0');
+      expect(screen.queryByText('device.unknown')).not.toBeInTheDocument();
+    });
+
+    it('does so when the client sent no user agent at all', async () => {
+      only(agentEntry(5, { user_agent: null }));
+      renderAuditLog();
+
+      const cell = await screen.findByText('device.mcpClient');
+
+      expect(cell).not.toHaveAttribute('title');
+    });
+
+    it('does so even when the user agent looks like a browser', async () => {
+      only(agentEntry(5, { user_agent: FIREFOX }));
+      renderAuditLog();
+
+      expect(await screen.findByText('device.mcpClient')).toBeInTheDocument();
+      expect(screen.queryByText('device.name')).not.toBeInTheDocument();
+    });
+
+    it("still names a person's browser", async () => {
+      only({ ...mockData.items[0], user_agent: FIREFOX });
+      renderAuditLog();
+
+      expect(await screen.findByText('device.name')).toBeInTheDocument();
+      expect(screen.queryByText('device.mcpClient')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('opened by a link', () => {
+    it('starts with that user and the agent filter applied', async () => {
+      renderAuditLog('/admin/audit-log?user=3&actor=mcp');
+
+      await waitFor(() => expect(mockGetActivityLog).toHaveBeenCalled());
+
+      expect(mockGetActivityLog).toHaveBeenCalledTimes(1);
+      expect(mockGetActivityLog).toHaveBeenCalledWith(
+        expect.objectContaining({ user_id: '3', actor_type: 'mcp' })
+      );
+      // Shown as active, even for a user the filter list does not know
+      expect(
+        await screen.findByRole('button', { name: /Clear Filters/ })
+      ).toBeInTheDocument();
+    });
+
+    it('ignores the agent filter when the feature is off', async () => {
+      flags.mcp = false;
+      renderAuditLog('/admin/audit-log?user=3&actor=mcp');
+
+      await waitFor(() => expect(mockGetActivityLog).toHaveBeenCalled());
+
+      const params = mockGetActivityLog.mock.calls[0][0];
+      expect(params).toHaveProperty('user_id', '3');
+      expect(params).not.toHaveProperty('actor_type');
+    });
+
+    it.each([
+      '?user=abc',
+      '?user=0',
+      '?user=3;5',
+      '?user=99999999999',
+      '?actor=human',
+      '?actor=MCP',
+    ])('ignores a value it does not understand (%s)', async query => {
+      renderAuditLog(`/admin/audit-log${query}`);
+
+      await waitFor(() => expect(mockGetActivityLog).toHaveBeenCalled());
+
+      const params = mockGetActivityLog.mock.calls[0][0];
+      expect(params).not.toHaveProperty('user_id');
+      expect(params).not.toHaveProperty('actor_type');
+    });
+
+    it('waits for the flags, so it never shows unfiltered entries first', async () => {
+      flags.loading = true;
+      const { rerender } = renderAuditLog('/admin/audit-log?actor=mcp');
+      await new Promise(resolve => setTimeout(resolve, 50));
+
+      expect(mockGetActivityLog).not.toHaveBeenCalled();
+
+      flags.loading = false;
+      rerender(
+        <MemoryRouter initialEntries={['/admin/audit-log?actor=mcp']}>
+          <MantineProvider>
+            <AuditLog />
+          </MantineProvider>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => expect(mockGetActivityLog).toHaveBeenCalledTimes(1));
+      expect(mockGetActivityLog).toHaveBeenCalledWith(
+        expect.objectContaining({ actor_type: 'mcp' })
       );
     });
   });

@@ -2,6 +2,8 @@ import logger from '../logger.js';
 import { ENTITY_TYPES } from '../../utils/entityRelationships';
 import { extractErrorMessage } from '../../utils/errorUtils';
 import { getApiUrl, isDevelopment } from '../../config/env';
+import { handleUnauthorized } from '../../utils/loginRedirect';
+import { parseContentDispositionFilename } from '../../utils/contentDisposition';
 
 // Map entity types to their API endpoint paths
 const ENTITY_TO_API_PATH = {
@@ -24,6 +26,8 @@ const ENTITY_TO_API_PATH = {
   [ENTITY_TYPES.INJURY]: 'injuries',
   [ENTITY_TYPES.MEDICAL_EQUIPMENT]: 'medical-equipment',
   [ENTITY_TYPES.PRACTICE]: 'practices',
+  [ENTITY_TYPES.BLOOD_DONATION]: 'blood-donations',
+  [ENTITY_TYPES.IMAGING_STUDY]: 'imaging-studies',
 };
 
 // Streamlined API service with proper logging integration
@@ -54,46 +58,74 @@ class ApiService {
     // Fallback URLs for better Docker compatibility
     // Use same environment variable for fallback, defaulting to relative path
     this.fallbackURL = isDevelopment()
-      ? baseURL  // In development, use same URL for fallback
+      ? baseURL // In development, use same URL for fallback
       : '/api/v1'; // In production, use relative path
+    this.reachableBaseURL = baseURL;
   }
 
   getAuthHeaders() {
     return { 'Content-Type': 'application/json' };
   }
-  async handleResponse(response, method, url) {
-    if (!response.ok) {
-      const errorData = await response.text();
-      let errorMessage;
-      let fullErrorData;
+  /**
+   * The Error for a failed response, with status, errorCode and data set.
+   * Logs it and sends an expired session to the login page.
+   */
+  buildHttpError(status, statusText, errorData, method, url, background) {
+    let errorMessage;
+    let fullErrorData;
 
-      try {
-        fullErrorData = JSON.parse(errorData);
+    try {
+      fullErrorData = JSON.parse(errorData);
 
-        // Log validation errors for debugging
-        if (response.status === 422) {
-          logger.error('Validation Error Details:', fullErrorData);
-        }
-
-        // Log authentication errors with more detail
-        if (response.status === 401 || response.status === 403) {
-          logger.error('Authentication Error:', {
-            status: response.status,
-            url: url,
-            error: fullErrorData,
-          });
-        }
-
-        // Use the error utility to extract a user-friendly message
-        errorMessage = extractErrorMessage(fullErrorData, response.status);
-      } catch {
-        errorMessage =
-          errorData ||
-          `HTTP error! status: ${response.status} - ${response.statusText}`;
+      // Log validation errors for debugging
+      if (status === 422) {
+        logger.error('Validation Error Details:', fullErrorData);
       }
 
-      logger.apiError('API Error', method, url, response.status, errorMessage);
-      throw new Error(errorMessage);
+      // Log authentication errors with more detail
+      if (status === 401 || status === 403) {
+        logger.error('Authentication Error:', {
+          status,
+          url: url,
+          error: fullErrorData,
+        });
+      }
+
+      // Use the error utility to extract a user-friendly message
+      errorMessage = extractErrorMessage(fullErrorData, status);
+    } catch {
+      errorMessage =
+        errorData || `HTTP error! status: ${status} - ${statusText}`;
+    }
+
+    // Outside the JSON parse, deliberately: an expired session is just as
+    // expired when the body is not JSON, and this used to be the one client
+    // that did nothing at all with a 401 beyond logging it. It carries most of
+    // the app's traffic, so an expired session surfaced as a generic error
+    // toast on whatever screen the user happened to be on, indistinguishable
+    // from a server fault. Same rule as every other client now.
+    if (status === 401) {
+      handleUnauthorized(url, { background });
+    }
+
+    logger.apiError('API Error', method, url, status, errorMessage);
+    const err = new Error(errorMessage);
+    err.status = status;
+    err.errorCode = fullErrorData?.error_code || null;
+    err.data = fullErrorData?.data ?? null;
+    return err;
+  }
+
+  async handleResponse(response, method, url, background = false) {
+    if (!response.ok) {
+      throw this.buildHttpError(
+        response.status,
+        response.statusText,
+        await response.text(),
+        method,
+        url,
+        background
+      );
     }
 
     // logger.debug('API request successful', {
@@ -126,6 +158,8 @@ class ApiService {
       headers: customHeaders = {},
       responseType,
       params,
+      background = false,
+      singleAttempt = false,
     } = options;
 
     // Handle query parameters
@@ -163,13 +197,16 @@ class ApiService {
       config.body = data;
     } else if (data instanceof URLSearchParams) {
       config.headers['Content-Type'] = 'application/x-www-form-urlencoded';
-      config.body = data;
+      config.body = data.toString();
     } else if (data) {
       config.body = JSON.stringify(data);
     }
 
-    // Try multiple URLs for Docker compatibility
-    const urls = [this.baseURL + url, this.fallbackURL + url];
+    // Try multiple URLs for Docker compatibility; a request that must not repeat gets one try
+    const bases = singleAttempt
+      ? [this.reachableBaseURL]
+      : [this.baseURL, this.fallbackURL];
+    const urls = bases.map(base => base + url);
     let lastError = null;
 
     for (let i = 0; i < urls.length; i++) {
@@ -184,13 +221,14 @@ class ApiService {
         );
 
         const response = await fetch(fullUrl, config);
+        this.reachableBaseURL = bases[i];
 
         // Handle blob responses specially
         if (responseType === 'blob' && response.ok) {
           return response.blob();
         }
 
-        return this.handleResponse(response, method, fullUrl);
+        return this.handleResponse(response, method, fullUrl, background);
       } catch (error) {
         logger.warn(`Failed to connect to ${fullUrl}:`, error.message);
         lastError = error;
@@ -280,22 +318,18 @@ class ApiService {
     return this.put('/patients/me', patientData, { signal });
   }
 
-  async getRecentActivity(patientId = null, signal) {
+  async getRecentActivity(patientId = null, signal, { background } = {}) {
     // Always send patient_id parameter if we have one, even if it's 0
     const params =
       patientId !== null && patientId !== undefined
         ? { patient_id: patientId }
         : {};
 
-    try {
-      const result = await this.get('/patients/recent-activity/', {
-        params,
-        signal,
-      });
-      return result;
-    } catch (error) {
-      throw error;
-    }
+    return this.get('/patients/recent-activity/', {
+      params,
+      signal,
+      background,
+    });
   }
 
   getDashboardStats(patientId, signal) {
@@ -437,7 +471,7 @@ class ApiService {
   }
 
   // Get all files for an entity
-  getEntityFiles(entityType, entityId, signal) {
+  getEntityFiles(entityType, entityId, signal, { background } = {}) {
     try {
       const endpoint = this.getFileEndpoint(entityType, entityId);
 
@@ -450,6 +484,7 @@ class ApiService {
 
       return this.get(endpoint, {
         signal,
+        background,
         headers: {
           'Cache-Control': 'no-cache, no-store, must-revalidate',
           Pragma: 'no-cache',
@@ -642,11 +677,15 @@ class ApiService {
               withCloseButton: true,
             });
           })
-          .catch((err) => {
-            logger.warn('background_notification_import_failed', 'Failed to import Mantine notifications for background upload', {
-              error: err.message,
-              component: 'apiService'
-            });
+          .catch(err => {
+            logger.warn(
+              'background_notification_import_failed',
+              'Failed to import Mantine notifications for background upload',
+              {
+                error: err.message,
+                component: 'apiService',
+              }
+            );
           });
 
         logger.info(
@@ -718,33 +757,49 @@ class ApiService {
           sync_status: 'processing',
         });
 
-        // Start background resolution immediately (don't await - let it run in background)
-        const { resolveBackgroundTask } = await import('./paperlessApi.jsx');
-        resolveBackgroundTask(
-          taskResult.task_uuid,
-          entityType,
-          entityId,
-          file.name
-        ).catch(error => {
-          logger.error(
-            'api_upload_background_resolution_error',
-            'Background task resolution failed',
-            {
-              entityType,
-              entityId,
-              fileName: file.name,
-              taskUuid: taskResult.task_uuid,
-              error: error.message,
-              component: 'ApiService',
-            }
+        let progressMessage =
+          'Document processing in background, you will be notified when complete';
+        if (taskResult.taskPermissionDenied) {
+          // The task cannot be read, so a background poll would only fail; the server-side lookup links it
+          const [{ notifyWarning }, { default: i18n }] = await Promise.all([
+            import('../../utils/notifyTranslated'),
+            import('../../i18n/config'),
+          ]);
+          notifyWarning('documents:paperlessStatus.taskPermissionDenied', {
+            title: 'documents:paperlessStatus.taskPermissionDeniedTitle',
+            autoClose: false,
+          });
+          progressMessage = i18n.t(
+            'documents:paperlessStatus.taskPermissionDeniedTitle'
           );
-        });
+        } else {
+          // Start background resolution immediately (don't await - let it run in background)
+          const { resolveBackgroundTask } = await import('./paperlessApi.jsx');
+          resolveBackgroundTask(
+            taskResult.task_uuid,
+            entityType,
+            entityId,
+            file.name
+          ).catch(error => {
+            logger.error(
+              'api_upload_background_resolution_error',
+              'Background task resolution failed',
+              {
+                entityType,
+                entityId,
+                fileName: file.name,
+                taskUuid: taskResult.task_uuid,
+                error: error.message,
+                component: 'ApiService',
+              }
+            );
+          });
+        }
 
         if (onProgress) {
           onProgress({
             status: 'processing',
-            message:
-              'Document processing in background, you will be notified when complete',
+            message: progressMessage,
             isBackground: true,
           });
         }
@@ -779,8 +834,6 @@ class ApiService {
       // Get user-friendly error message based on error type
       const getUserFriendlyErrorMessage = (taskResult, fileName) => {
         const errorType = taskResult?.error_type;
-        const originalError = taskResult?.result || 'Upload failed';
-
         switch (errorType) {
           case 'duplicate':
             return `"${fileName}" already exists in Paperless. This document appears to be a duplicate.`;
@@ -838,9 +891,8 @@ class ApiService {
 
           try {
             // Import and call fallback search
-            const { searchDocumentByFilenameAndTime } = await import(
-              './paperlessApi'
-            );
+            const { searchDocumentByFilenameAndTime } =
+              await import('./paperlessApi');
             const fallbackDocumentId = await searchDocumentByFilenameAndTime(
               file.name
             );
@@ -947,7 +999,7 @@ class ApiService {
   }
 
   // View file in new tab (generic - file ID is enough)
-  async viewEntityFile(fileId, fileName, signal) {
+  async viewEntityFile(fileId, fileName, _signal) {
     try {
       logger.info('api_view_entity_file', 'Opening entity file for viewing', {
         fileId,
@@ -1029,21 +1081,13 @@ class ApiService {
         );
       }
 
-      // Extract filename from Content-Disposition header
-      const contentDisposition = response.headers.get('content-disposition');
-      let correctedFileName = fileName || `file_${fileId}`;
-
-      if (contentDisposition) {
-        const fileNameMatch = contentDisposition.match(
-          /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/
-        );
-        if (fileNameMatch && fileNameMatch[1]) {
-          correctedFileName = fileNameMatch[1].replace(/['"]/g, '');
-          logger.info(
-            `Using server-provided filename: ${correctedFileName} (original: ${fileName})`
-          );
-        }
-      }
+      // Server may correct the extension (e.g. Paperless converts images to PDF)
+      const correctedFileName =
+        parseContentDispositionFilename(
+          response.headers.get('content-disposition')
+        ) ||
+        fileName ||
+        `file_${fileId}`;
 
       const blob = await response.blob();
 
@@ -1142,7 +1186,7 @@ class ApiService {
   }
 
   // Check Paperless document sync status
-  async checkPaperlessSyncStatus(signal) {
+  async checkPaperlessSyncStatus(signal, { background } = {}) {
     // Create a timeout signal to prevent hanging requests
     let timeoutId;
     const timeoutSignal = new AbortController();
@@ -1170,6 +1214,7 @@ class ApiService {
         {},
         {
           signal: finalSignal,
+          background,
           headers: {
             'Cache-Control': 'no-cache, no-store, must-revalidate',
             Pragma: 'no-cache',
@@ -1255,7 +1300,7 @@ class ApiService {
   }
 
   // Check Papra document sync status
-  async checkPapraSyncStatus(signal) {
+  async checkPapraSyncStatus(signal, { background } = {}) {
     let timeoutId;
     const timeoutSignal = new AbortController();
 
@@ -1273,6 +1318,7 @@ class ApiService {
         {},
         {
           signal: finalSignal,
+          background,
           headers: {
             'Cache-Control': 'no-cache, no-store, must-revalidate',
             Pragma: 'no-cache',
@@ -1305,7 +1351,7 @@ class ApiService {
   }
 
   // Update processing files status by checking Paperless task completion
-  updateProcessingFiles(signal) {
+  updateProcessingFiles(signal, { background } = {}) {
     try {
       logger.info(
         'api_update_processing_files',
@@ -1320,6 +1366,7 @@ class ApiService {
         {},
         {
           signal,
+          background,
           headers: {
             'Cache-Control': 'no-cache, no-store, must-revalidate',
             Pragma: 'no-cache',
@@ -1409,7 +1456,9 @@ class ApiService {
     return this.get(`/encounters/${encounterId}/lab-results`, { signal });
   }
   linkEncounterLabResult(encounterId, data, signal) {
-    return this.post(`/encounters/${encounterId}/lab-results`, data, { signal });
+    return this.post(`/encounters/${encounterId}/lab-results`, data, {
+      signal,
+    });
   }
   linkEncounterLabResultsBulk(encounterId, data, signal) {
     return this.post(`/encounters/${encounterId}/lab-results/bulk`, data, {
@@ -1426,6 +1475,141 @@ class ApiService {
   unlinkEncounterLabResult(encounterId, relationshipId, signal) {
     return this.delete(
       `/encounters/${encounterId}/lab-results/${relationshipId}`,
+      { signal }
+    );
+  }
+
+  // Encounter - generic link methods (visit side). linkType is the URL segment:
+  // procedures, symptoms, injuries, medications, conditions, treatments, lab-results
+  getEncounterLinks(encounterId, linkType, signal) {
+    return this.get(`/encounters/${encounterId}/${linkType}`, { signal });
+  }
+  createEncounterLinksBulk(encounterId, linkType, data, signal) {
+    return this.post(`/encounters/${encounterId}/${linkType}/bulk`, data, {
+      signal,
+    });
+  }
+  updateEncounterLink(encounterId, linkType, relationshipId, data, signal) {
+    return this.put(
+      `/encounters/${encounterId}/${linkType}/${relationshipId}`,
+      data,
+      { signal }
+    );
+  }
+  deleteEncounterLink(encounterId, linkType, relationshipId, signal) {
+    return this.delete(
+      `/encounters/${encounterId}/${linkType}/${relationshipId}`,
+      { signal }
+    );
+  }
+
+  // Generic link methods (record side). recordPath is the record's URL segment:
+  // procedures, symptoms, injuries, medications, conditions, imaging-studies
+  getRecordEncounterLinks(recordPath, recordId, signal) {
+    return this.get(`/${recordPath}/${recordId}/encounters`, { signal });
+  }
+  createRecordEncounterLinksBulk(recordPath, recordId, data, signal) {
+    return this.post(`/${recordPath}/${recordId}/encounters/bulk`, data, {
+      signal,
+    });
+  }
+  updateRecordEncounterLink(
+    recordPath,
+    recordId,
+    relationshipId,
+    data,
+    signal
+  ) {
+    return this.put(
+      `/${recordPath}/${recordId}/encounters/${relationshipId}`,
+      data,
+      { signal }
+    );
+  }
+  deleteRecordEncounterLink(recordPath, recordId, relationshipId, signal) {
+    return this.delete(
+      `/${recordPath}/${recordId}/encounters/${relationshipId}`,
+      { signal }
+    );
+  }
+
+  // Lab result links (record side). recordPath is medications, procedures or conditions
+  getRecordLabResultLinks(recordPath, recordId, signal) {
+    return this.get(`/${recordPath}/${recordId}/lab-results`, { signal });
+  }
+  createRecordLabResultLink(recordPath, recordId, data, signal) {
+    return this.post(`/${recordPath}/${recordId}/lab-results`, data, {
+      signal,
+    });
+  }
+  updateRecordLabResultLink(
+    recordPath,
+    recordId,
+    relationshipId,
+    data,
+    signal
+  ) {
+    return this.put(
+      `/${recordPath}/${recordId}/lab-results/${relationshipId}`,
+      data,
+      { signal }
+    );
+  }
+  deleteRecordLabResultLink(recordPath, recordId, relationshipId, signal) {
+    return this.delete(
+      `/${recordPath}/${recordId}/lab-results/${relationshipId}`,
+      { signal }
+    );
+  }
+
+  // Imaging study links (record side). recordPath is procedures or conditions
+  getRecordImagingStudyLinks(recordPath, recordId, signal) {
+    return this.get(`/${recordPath}/${recordId}/imaging-studies`, { signal });
+  }
+  createRecordImagingStudyLinksBulk(recordPath, recordId, data, signal) {
+    return this.post(`/${recordPath}/${recordId}/imaging-studies/bulk`, data, {
+      signal,
+    });
+  }
+  updateRecordImagingStudyLink(
+    recordPath,
+    recordId,
+    relationshipId,
+    data,
+    signal
+  ) {
+    return this.put(
+      `/${recordPath}/${recordId}/imaging-studies/${relationshipId}`,
+      data,
+      { signal }
+    );
+  }
+  deleteRecordImagingStudyLink(recordPath, recordId, relationshipId, signal) {
+    return this.delete(
+      `/${recordPath}/${recordId}/imaging-studies/${relationshipId}`,
+      { signal }
+    );
+  }
+
+  // Imaging study links (study side). linkType is procedures or conditions
+  getImagingStudyLinks(studyId, linkType, signal) {
+    return this.get(`/imaging-studies/${studyId}/${linkType}`, { signal });
+  }
+  createImagingStudyLinksBulk(studyId, linkType, data, signal) {
+    return this.post(`/imaging-studies/${studyId}/${linkType}/bulk`, data, {
+      signal,
+    });
+  }
+  updateImagingStudyLink(studyId, linkType, relationshipId, data, signal) {
+    return this.put(
+      `/imaging-studies/${studyId}/${linkType}/${relationshipId}`,
+      data,
+      { signal }
+    );
+  }
+  deleteImagingStudyLink(studyId, linkType, relationshipId, signal) {
+    return this.delete(
+      `/imaging-studies/${studyId}/${linkType}/${relationshipId}`,
       { signal }
     );
   }
@@ -1454,6 +1638,75 @@ class ApiService {
   deleteLabResultEncounter(labResultId, relationshipId, signal) {
     return this.delete(
       `/lab-results/${labResultId}/encounters/${relationshipId}`,
+      { signal }
+    );
+  }
+
+  // Lab Result - Medication Relationship methods (lab result side)
+  getLabResultMedications(labResultId, signal) {
+    return this.get(`/lab-results/${labResultId}/medications`, { signal });
+  }
+  createLabResultMedication(labResultId, data, signal) {
+    return this.post(`/lab-results/${labResultId}/medications`, data, {
+      signal,
+    });
+  }
+  updateLabResultMedication(labResultId, relationshipId, data, signal) {
+    return this.put(
+      `/lab-results/${labResultId}/medications/${relationshipId}`,
+      data,
+      { signal }
+    );
+  }
+  deleteLabResultMedication(labResultId, relationshipId, signal) {
+    return this.delete(
+      `/lab-results/${labResultId}/medications/${relationshipId}`,
+      { signal }
+    );
+  }
+
+  // Lab Result - Procedure Relationship methods (lab result side)
+  getLabResultProcedures(labResultId, signal) {
+    return this.get(`/lab-results/${labResultId}/procedures`, { signal });
+  }
+  createLabResultProcedure(labResultId, data, signal) {
+    return this.post(`/lab-results/${labResultId}/procedures`, data, {
+      signal,
+    });
+  }
+  updateLabResultProcedure(labResultId, relationshipId, data, signal) {
+    return this.put(
+      `/lab-results/${labResultId}/procedures/${relationshipId}`,
+      data,
+      { signal }
+    );
+  }
+  deleteLabResultProcedure(labResultId, relationshipId, signal) {
+    return this.delete(
+      `/lab-results/${labResultId}/procedures/${relationshipId}`,
+      { signal }
+    );
+  }
+
+  // Lab Result - Treatment Relationship methods (lab result side)
+  getLabResultTreatments(labResultId, signal) {
+    return this.get(`/lab-results/${labResultId}/treatments`, { signal });
+  }
+  createLabResultTreatment(labResultId, data, signal) {
+    return this.post(`/lab-results/${labResultId}/treatments`, data, {
+      signal,
+    });
+  }
+  updateLabResultTreatment(labResultId, relationshipId, data, signal) {
+    return this.put(
+      `/lab-results/${labResultId}/treatments/${relationshipId}`,
+      data,
+      { signal }
+    );
+  }
+  deleteLabResultTreatment(labResultId, relationshipId, signal) {
+    return this.delete(
+      `/lab-results/${labResultId}/treatments/${relationshipId}`,
       { signal }
     );
   }
@@ -1501,6 +1754,18 @@ class ApiService {
 
   deleteMedication(medicationId, signal) {
     return this.deleteEntity(ENTITY_TYPES.MEDICATION, medicationId, signal);
+  }
+
+  sendMedicationTestReminder(medicationId, signal) {
+    return this.post(`/medications/${medicationId}/reminders/test`, null, {
+      signal,
+    });
+  }
+
+  sendVisitTestReminder(encounterId, signal) {
+    return this.post(`/encounters/${encounterId}/reminders/test`, null, {
+      signal,
+    });
   }
 
   // Insurance methods
@@ -1584,6 +1849,16 @@ class ApiService {
       filters,
       signal
     );
+  }
+
+  getImmunizationHistory(patientId, params = {}, signal) {
+    const queryParams = {};
+    if (params.startDate != null) queryParams.start_date = params.startDate;
+    if (params.endDate != null) queryParams.end_date = params.endDate;
+    return this.get(`/immunizations/patient/${patientId}/history`, {
+      params: queryParams,
+      signal,
+    });
   }
 
   createImmunization(immunizationData, signal) {
@@ -1787,68 +2062,30 @@ class ApiService {
     return this.deleteEntity(ENTITY_TYPES.INJURY, injuryId, signal);
   }
 
-  // Injury-Medication relationship methods
-  getInjuryMedications(injuryId, signal) {
-    return this.get(`/injuries/${injuryId}/medications`, { signal });
+  // An injury's links to conditions, medications, procedures and treatments.
+  // `kind` is the route segment; a link is addressed by the linked record's id.
+  getInjuryLinks(injuryId, kind, signal) {
+    return this.get(`/injuries/${injuryId}/${kind}`, { signal });
   }
 
-  linkInjuryMedication(injuryId, medicationId, relevanceNote = null, signal) {
-    return this.post(`/injuries/${injuryId}/medications`, {
-      medication_id: medicationId,
-      relevance_note: relevanceNote,
-    }, { signal });
+  createInjuryLink(injuryId, kind, data, signal) {
+    return this.post(`/injuries/${injuryId}/${kind}`, data, { signal });
   }
 
-  unlinkInjuryMedication(injuryId, medicationId, signal) {
-    return this.delete(`/injuries/${injuryId}/medications/${medicationId}`, { signal });
+  updateInjuryLink(injuryId, kind, targetId, data, signal) {
+    return this.put(`/injuries/${injuryId}/${kind}/${targetId}`, data, {
+      signal,
+    });
   }
 
-  // Injury-Condition relationship methods
-  getInjuryConditions(injuryId, signal) {
-    return this.get(`/injuries/${injuryId}/conditions`, { signal });
+  deleteInjuryLink(injuryId, kind, targetId, signal) {
+    return this.delete(`/injuries/${injuryId}/${kind}/${targetId}`, { signal });
   }
 
-  linkInjuryCondition(injuryId, conditionId, relevanceNote = null, signal) {
-    return this.post(`/injuries/${injuryId}/conditions`, {
-      condition_id: conditionId,
-      relevance_note: relevanceNote,
-    }, { signal });
-  }
-
-  unlinkInjuryCondition(injuryId, conditionId, signal) {
-    return this.delete(`/injuries/${injuryId}/conditions/${conditionId}`, { signal });
-  }
-
-  // Injury-Treatment relationship methods
-  getInjuryTreatments(injuryId, signal) {
-    return this.get(`/injuries/${injuryId}/treatments`, { signal });
-  }
-
-  linkInjuryTreatment(injuryId, treatmentId, relevanceNote = null, signal) {
-    return this.post(`/injuries/${injuryId}/treatments`, {
-      treatment_id: treatmentId,
-      relevance_note: relevanceNote,
-    }, { signal });
-  }
-
-  unlinkInjuryTreatment(injuryId, treatmentId, signal) {
-    return this.delete(`/injuries/${injuryId}/treatments/${treatmentId}`, { signal });
-  }
-
-  // Injury-Procedure relationship methods
-  getInjuryProcedures(injuryId, signal) {
-    return this.get(`/injuries/${injuryId}/procedures`, { signal });
-  }
-
-  linkInjuryProcedure(injuryId, procedureId, relevanceNote = null, signal) {
-    return this.post(`/injuries/${injuryId}/procedures`, {
-      procedure_id: procedureId,
-      relevance_note: relevanceNote,
-    }, { signal });
-  }
-
-  unlinkInjuryProcedure(injuryId, procedureId, signal) {
-    return this.delete(`/injuries/${injuryId}/procedures/${procedureId}`, { signal });
+  // The injuries or symptoms linked to a condition, medication, procedure or
+  // treatment. They are changed on the injury's or symptom's routes.
+  getRecordLinks(recordPath, recordId, ownerPath, signal) {
+    return this.get(`/${recordPath}/${recordId}/${ownerPath}`, { signal });
   }
 
   // Symptom methods - DEPRECATED
@@ -1900,22 +2137,40 @@ class ApiService {
   }
 
   linkTreatmentMedication(treatmentId, data, signal) {
-    return this.post(`/treatments/${treatmentId}/medications`, data, { signal });
+    return this.post(`/treatments/${treatmentId}/medications`, data, {
+      signal,
+    });
   }
 
-  linkTreatmentMedicationsBulk(treatmentId, medicationIds, relevanceNote = null, signal) {
-    return this.post(`/treatments/${treatmentId}/medications/bulk`, {
-      medication_ids: medicationIds,
-      relevance_note: relevanceNote,
-    }, { signal });
+  linkTreatmentMedicationsBulk(
+    treatmentId,
+    medicationIds,
+    relevanceNote = null,
+    signal
+  ) {
+    return this.post(
+      `/treatments/${treatmentId}/medications/bulk`,
+      {
+        medication_ids: medicationIds,
+        relevance_note: relevanceNote,
+      },
+      { signal }
+    );
   }
 
   updateTreatmentMedication(treatmentId, relationshipId, data, signal) {
-    return this.put(`/treatments/${treatmentId}/medications/${relationshipId}`, data, { signal });
+    return this.put(
+      `/treatments/${treatmentId}/medications/${relationshipId}`,
+      data,
+      { signal }
+    );
   }
 
   unlinkTreatmentMedication(treatmentId, relationshipId, signal) {
-    return this.delete(`/treatments/${treatmentId}/medications/${relationshipId}`, { signal });
+    return this.delete(
+      `/treatments/${treatmentId}/medications/${relationshipId}`,
+      { signal }
+    );
   }
 
   // Treatment-Encounter relationship methods
@@ -1927,19 +2182,35 @@ class ApiService {
     return this.post(`/treatments/${treatmentId}/encounters`, data, { signal });
   }
 
-  linkTreatmentEncountersBulk(treatmentId, encounterIds, relevanceNote = null, signal) {
-    return this.post(`/treatments/${treatmentId}/encounters/bulk`, {
-      encounter_ids: encounterIds,
-      relevance_note: relevanceNote,
-    }, { signal });
+  linkTreatmentEncountersBulk(
+    treatmentId,
+    encounterIds,
+    relevanceNote = null,
+    signal
+  ) {
+    return this.post(
+      `/treatments/${treatmentId}/encounters/bulk`,
+      {
+        encounter_ids: encounterIds,
+        relevance_note: relevanceNote,
+      },
+      { signal }
+    );
   }
 
   updateTreatmentEncounter(treatmentId, relationshipId, data, signal) {
-    return this.put(`/treatments/${treatmentId}/encounters/${relationshipId}`, data, { signal });
+    return this.put(
+      `/treatments/${treatmentId}/encounters/${relationshipId}`,
+      data,
+      { signal }
+    );
   }
 
   unlinkTreatmentEncounter(treatmentId, relationshipId, signal) {
-    return this.delete(`/treatments/${treatmentId}/encounters/${relationshipId}`, { signal });
+    return this.delete(
+      `/treatments/${treatmentId}/encounters/${relationshipId}`,
+      { signal }
+    );
   }
 
   // Treatment-LabResult relationship methods
@@ -1948,23 +2219,42 @@ class ApiService {
   }
 
   linkTreatmentLabResult(treatmentId, data, signal) {
-    return this.post(`/treatments/${treatmentId}/lab-results`, data, { signal });
+    return this.post(`/treatments/${treatmentId}/lab-results`, data, {
+      signal,
+    });
   }
 
-  linkTreatmentLabResultsBulk(treatmentId, labResultIds, purpose = null, relevanceNote = null, signal) {
-    return this.post(`/treatments/${treatmentId}/lab-results/bulk`, {
-      lab_result_ids: labResultIds,
-      purpose: purpose,
-      relevance_note: relevanceNote,
-    }, { signal });
+  linkTreatmentLabResultsBulk(
+    treatmentId,
+    labResultIds,
+    purpose = null,
+    relevanceNote = null,
+    signal
+  ) {
+    return this.post(
+      `/treatments/${treatmentId}/lab-results/bulk`,
+      {
+        lab_result_ids: labResultIds,
+        purpose: purpose,
+        relevance_note: relevanceNote,
+      },
+      { signal }
+    );
   }
 
   updateTreatmentLabResult(treatmentId, relationshipId, data, signal) {
-    return this.put(`/treatments/${treatmentId}/lab-results/${relationshipId}`, data, { signal });
+    return this.put(
+      `/treatments/${treatmentId}/lab-results/${relationshipId}`,
+      data,
+      { signal }
+    );
   }
 
   unlinkTreatmentLabResult(treatmentId, relationshipId, signal) {
-    return this.delete(`/treatments/${treatmentId}/lab-results/${relationshipId}`, { signal });
+    return this.delete(
+      `/treatments/${treatmentId}/lab-results/${relationshipId}`,
+      { signal }
+    );
   }
 
   // Treatment-Equipment relationship methods
@@ -1976,19 +2266,35 @@ class ApiService {
     return this.post(`/treatments/${treatmentId}/equipment`, data, { signal });
   }
 
-  linkTreatmentEquipmentBulk(treatmentId, equipmentIds, relevanceNote = null, signal) {
-    return this.post(`/treatments/${treatmentId}/equipment/bulk`, {
-      equipment_ids: equipmentIds,
-      relevance_note: relevanceNote,
-    }, { signal });
+  linkTreatmentEquipmentBulk(
+    treatmentId,
+    equipmentIds,
+    relevanceNote = null,
+    signal
+  ) {
+    return this.post(
+      `/treatments/${treatmentId}/equipment/bulk`,
+      {
+        equipment_ids: equipmentIds,
+        relevance_note: relevanceNote,
+      },
+      { signal }
+    );
   }
 
   updateTreatmentEquipment(treatmentId, relationshipId, data, signal) {
-    return this.put(`/treatments/${treatmentId}/equipment/${relationshipId}`, data, { signal });
+    return this.put(
+      `/treatments/${treatmentId}/equipment/${relationshipId}`,
+      data,
+      { signal }
+    );
   }
 
   unlinkTreatmentEquipment(treatmentId, relationshipId, signal) {
-    return this.delete(`/treatments/${treatmentId}/equipment/${relationshipId}`, { signal });
+    return this.delete(
+      `/treatments/${treatmentId}/equipment/${relationshipId}`,
+      { signal }
+    );
   }
 
   // Medical Equipment methods
@@ -2013,11 +2319,243 @@ class ApiService {
   }
 
   updateMedicalEquipment(equipmentId, equipmentData, signal) {
-    return this.put(`/medical-equipment/${equipmentId}`, equipmentData, { signal });
+    return this.put(`/medical-equipment/${equipmentId}`, equipmentData, {
+      signal,
+    });
   }
 
   deleteMedicalEquipment(equipmentId, signal) {
     return this.delete(`/medical-equipment/${equipmentId}`, { signal });
+  }
+
+  // Blood donation methods
+  getBloodDonations(signal) {
+    return this.getEntities(ENTITY_TYPES.BLOOD_DONATION, signal);
+  }
+
+  getPatientBloodDonations(patientId, signal) {
+    return this.getPatientEntities(
+      ENTITY_TYPES.BLOOD_DONATION,
+      patientId,
+      signal
+    );
+  }
+
+  createBloodDonation(donationData, signal) {
+    return this.createEntity(ENTITY_TYPES.BLOOD_DONATION, donationData, signal);
+  }
+
+  updateBloodDonation(donationId, donationData, signal) {
+    return this.updateEntity(
+      ENTITY_TYPES.BLOOD_DONATION,
+      donationId,
+      donationData,
+      signal
+    );
+  }
+
+  deleteBloodDonation(donationId, signal) {
+    return this.deleteEntity(ENTITY_TYPES.BLOOD_DONATION, donationId, signal);
+  }
+
+  getBloodDonationEligibility(patientId, signal) {
+    const params =
+      patientId !== null && patientId !== undefined
+        ? { patient_id: patientId }
+        : {};
+    return this.get('/blood-donations/eligibility', { params, signal });
+  }
+
+  // Imaging study methods; studies are created only by import
+  getImagingStudies(signal) {
+    return this.getEntities(ENTITY_TYPES.IMAGING_STUDY, signal);
+  }
+
+  getPatientImagingStudies(patientId, signal) {
+    return this.getPatientEntities(
+      ENTITY_TYPES.IMAGING_STUDY,
+      patientId,
+      signal
+    );
+  }
+
+  getImagingStudy(studyId, signal) {
+    return this.get(`/imaging-studies/${studyId}`, { signal });
+  }
+
+  getImagingStudySeries(studyId, signal) {
+    return this.get(`/imaging-studies/${studyId}/series`, { signal });
+  }
+
+  getImagingInstanceTags(studyId, instanceId, signal) {
+    return this.get(
+      `/imaging-studies/${studyId}/instances/${instanceId}/tags`,
+      { signal }
+    );
+  }
+
+  /**
+   * URL of one image's DICOM bytes, on whichever API base last answered a request.
+   * The request must carry the session cookie.
+   */
+  getImagingInstanceFileUrl(studyId, instanceId) {
+    return `${this.reachableBaseURL}/imaging-studies/${studyId}/instances/${instanceId}/file`;
+  }
+
+  /**
+   * Upload a .dcm or .zip as the raw request body and queue its import.
+   * onProgress receives (loadedBytes, totalBytes); resolves to the import job.
+   * Rejects with an AbortError when signal aborts, and with status 0 when no
+   * server could be reached.
+   */
+  async importImagingFile(file, patientId, { onProgress, signal } = {}) {
+    const params = new URLSearchParams({ filename: file.name });
+    if (patientId) params.append('patient_id', String(patientId));
+    const path = `/imaging-studies/import?${params}`;
+    const bases = [...new Set([this.baseURL, this.fallbackURL])];
+
+    for (let i = 0; i < bases.length; i++) {
+      try {
+        return await this.sendImagingUpload(
+          `${bases[i]}${path}`,
+          file,
+          onProgress,
+          signal
+        );
+      } catch (error) {
+        // Only an upload that never reached a server is retried on the fallback URL
+        const unreachable = error.status === 0 && !error.bytesSent;
+        logger.warn('imaging_upload_network_error', {
+          message: 'Imaging upload could not reach the server',
+          attempt: i + 1,
+          bytesSent: error.bytesSent ?? null,
+          component: 'ApiService',
+        });
+        if (!unreachable || i === bases.length - 1) throw error;
+      }
+    }
+    throw new Error('No API URL to upload to');
+  }
+
+  // XHR rather than fetch: fetch reports no upload progress
+  sendImagingUpload(url, file, onProgress, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(new DOMException('Upload aborted', 'AbortError'));
+        return;
+      }
+      const xhr = new XMLHttpRequest();
+      let bytesSent = 0;
+      const onAbort = () => xhr.abort();
+      const settle = (fn, value) => {
+        signal?.removeEventListener('abort', onAbort);
+        fn(value);
+      };
+
+      xhr.open('POST', url);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.setRequestHeader('Accept', 'application/json');
+      xhr.upload.onprogress = event => {
+        bytesSent = event.loaded;
+        if (onProgress && event.lengthComputable) {
+          onProgress(event.loaded, event.total);
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status < 200 || xhr.status >= 300) {
+          settle(
+            reject,
+            this.buildHttpError(
+              xhr.status,
+              xhr.statusText,
+              xhr.responseText,
+              'POST',
+              url,
+              false
+            )
+          );
+          return;
+        }
+        let body = null;
+        try {
+          body = JSON.parse(xhr.responseText);
+        } catch {
+          // Not JSON, e.g. a proxy's HTML page; rejected below
+        }
+        if (
+          typeof body?.job_id !== 'string' ||
+          typeof body?.status !== 'string'
+        ) {
+          const error = new Error('The import response had no job');
+          error.status = xhr.status;
+          error.malformed = true;
+          logger.apiError('API Error', 'POST', url, xhr.status, error.message);
+          settle(reject, error);
+          return;
+        }
+        settle(resolve, body);
+      };
+      xhr.onerror = () => {
+        const error = new Error('Network error during upload');
+        error.status = 0;
+        error.bytesSent = bytesSent;
+        settle(reject, error);
+      };
+      xhr.onabort = () =>
+        settle(reject, new DOMException('Upload aborted', 'AbortError'));
+      signal?.addEventListener('abort', onAbort, { once: true });
+      xhr.send(file);
+    });
+  }
+
+  // One try: a request lost after the server queued it would otherwise import twice
+  importImagingAttachment(fileId, signal, runId) {
+    return this.post(`/imaging-studies/from-attachment/${fileId}`, null, {
+      params: runId ? { run_id: runId } : undefined,
+      signal,
+      singleAttempt: true,
+    });
+  }
+
+  getImagingAttachmentCandidates(patientId, signal) {
+    return this.get('/imaging-studies/attachment-candidates', {
+      params: patientId ? { patient_id: patientId } : undefined,
+      signal,
+    });
+  }
+
+  startImagingAttachmentRun(fileIds, signal) {
+    return this.post(
+      '/imaging-studies/attachment-runs',
+      { file_ids: fileIds },
+      { signal, singleAttempt: true }
+    );
+  }
+
+  getImagingImportJob(jobId, signal) {
+    return this.get(`/imaging-studies/import/${jobId}`, { signal });
+  }
+
+  moveImagingStudy(studyId, targetPatientId, signal) {
+    return this.post(
+      `/imaging-studies/${studyId}/move`,
+      { target_patient_id: targetPatientId },
+      { signal }
+    );
+  }
+
+  updateImagingStudy(studyId, studyData, signal) {
+    return this.updateEntity(
+      ENTITY_TYPES.IMAGING_STUDY,
+      studyId,
+      studyData,
+      signal
+    );
+  }
+
+  deleteImagingStudy(studyId, signal) {
+    return this.deleteEntity(ENTITY_TYPES.IMAGING_STUDY, studyId, signal);
   }
 
   // Procedure methods
@@ -2087,10 +2625,9 @@ class ApiService {
   }
 
   // Condition - Medication Relationship methods
-  getConditionMedications(conditionId, signal) {
-    return this.get(`/conditions/condition-medications/${conditionId}`, {
-      signal,
-    });
+  // The medications linked to a condition, with the medication details
+  getConditionMedicationLinks(conditionId, signal) {
+    return this.get(`/conditions/${conditionId}/medications`, { signal });
   }
   createConditionMedication(conditionId, medicationData, signal) {
     return this.post(`/conditions/${conditionId}/medications`, medicationData, {
@@ -2320,7 +2857,7 @@ class ApiService {
    * Get summary of all medical data available for custom report generation.
    * Returns counts and basic info for each category to support UI selection.
    */
-  getCustomReportSummary(signal) {
+  getCustomReportSummary(signal, filters = {}) {
     try {
       logger.debug(
         'api_custom_report_summary',
@@ -2330,7 +2867,16 @@ class ApiService {
         }
       );
 
-      return this.get('/custom-reports/data-summary', { signal });
+      const params = new URLSearchParams();
+      if (filters.start_date) params.append('start_date', filters.start_date);
+      if (filters.end_date) params.append('end_date', filters.end_date);
+      (filters.tags || []).forEach(tag => params.append('tags', tag));
+      const query = params.toString();
+
+      return this.get(
+        `/custom-reports/data-summary${query ? `?${query}` : ''}`,
+        { signal }
+      );
     } catch (error) {
       logger.error(
         'api_custom_report_summary_error',
@@ -2386,7 +2932,9 @@ class ApiService {
         }
       );
 
-      return this.post('/custom-reports/trend-chart-counts', chartSelection, { signal });
+      return this.post('/custom-reports/trend-chart-counts', chartSelection, {
+        signal,
+      });
     } catch (error) {
       logger.error(
         'api_trend_chart_counts_error',
@@ -2398,6 +2946,15 @@ class ApiService {
       );
       throw error;
     }
+  }
+
+  /**
+   * Count how many selected records match the report's date/tag filters.
+   */
+  getReportRecordCount(countRequest, signal) {
+    return this.request('POST', '/custom-reports/preview-count', countRequest, {
+      signal,
+    });
   }
 
   /**

@@ -1,4 +1,3 @@
-import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Modal,
@@ -6,8 +5,6 @@ import {
   Group,
   Text,
   Badge,
-  Button,
-  Divider,
   Grid,
   Paper,
   ActionIcon,
@@ -16,7 +13,6 @@ import {
   Box,
 } from '@mantine/core';
 import {
-  IconEdit,
   IconCalendar,
   IconHeart,
   IconActivity,
@@ -33,10 +29,17 @@ import {
 } from '@tabler/icons-react';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import { useUserPreferences } from '../../../contexts/UserPreferencesContext';
-import { convertForDisplay, unitLabels, convertHeight } from '../../../utils/unitConversion';
+import {
+  convertForDisplay,
+  unitLabels,
+  convertHeight,
+} from '../../../utils/unitConversion';
 import { navigateToEntity } from '../../../utils/linkNavigation';
 import StatusBadge from '../StatusBadge';
-import logger from '../../../services/logger';
+import BloodDonationSource from '../vitals/BloodDonationSource';
+import { formatBloodPressure } from '../../../utils/formatBloodPressure';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
 
 // BMI conversion factor for imperial units (pounds and inches)
 const BMI_IMPERIAL_CONVERSION_FACTOR = 703;
@@ -48,6 +51,8 @@ const VitalViewModal = ({
   onEdit,
   practitioners = [],
   navigate,
+  disableEdit = false,
+  disableEditTooltip,
 }) => {
   const { t } = useTranslation(['common', 'shared']);
   const { formatDate, formatDateTime } = useDateFormat();
@@ -57,16 +62,16 @@ const VitalViewModal = ({
 
   const handleEdit = () => {
     onEdit(vital);
-    onClose();
+    // A reading from a blood donation opens that donation, so this page is left
+    // behind; closing the modal here would navigate back to it
+    if (!vital.blood_donation_id) onClose();
   };
 
   const practitioner = practitioners.find(p => p.id === vital.practitioner_id);
 
   // Helper functions from VitalsList
-  const getBPDisplay = (systolic, diastolic) => {
-    if (!systolic || !diastolic) return t('labels.notAvailable', 'N/A');
-    return `${systolic}/${diastolic}`;
-  };
+  const getBPDisplay = (systolic, diastolic) =>
+    formatBloodPressure(systolic, diastolic, t('labels.notAvailable', 'N/A'));
 
   const getBMIDisplay = (weight, height) => {
     if (!weight || !height) return t('labels.notAvailable', 'N/A');
@@ -88,12 +93,15 @@ const VitalViewModal = ({
         },
         {
           label: t('shared:labels.location', 'Location'),
-          value: vital.location || t('shared:labels.notSpecified', 'Not specified'),
+          value:
+            vital.location || t('shared:labels.notSpecified', 'Not specified'),
           icon: IconMapPin,
         },
         {
-          label: t('vitals.modal.deviceUsed', 'Device Used'),
-          value: vital.device_used || t('shared:labels.notSpecified', 'Not specified'),
+          label: t('vitals:modal.deviceUsed', 'Device Used'),
+          value:
+            vital.device_used ||
+            t('shared:labels.notSpecified', 'Not specified'),
           icon: IconDevices,
         },
       ],
@@ -103,33 +111,37 @@ const VitalViewModal = ({
       icon: IconHeart,
       items: [
         {
-          label: t('vitals.stats.bloodPressure', 'Blood Pressure'),
+          label: t('vitals:stats.bloodPressure', 'Blood Pressure'),
           value: getBPDisplay(vital.systolic_bp, vital.diastolic_bp),
           icon: IconHeart,
-          unit: t('vitals.units.mmHg', 'mmHg'),
+          unit: t('vitals:units.mmHg', 'mmHg'),
         },
         {
-          label: t('vitals.stats.heartRate', 'Heart Rate'),
+          label: t('vitals:stats.heartRate', 'Heart Rate'),
           value: vital.heart_rate || t('labels.notAvailable', 'N/A'),
           icon: IconActivity,
-          unit: vital.heart_rate ? t('vitals.units.bpm', 'BPM') : '',
+          unit: vital.heart_rate ? t('vitals:units.bpm', 'BPM') : '',
         },
         {
-          label: t('vitals.stats.temperature', 'Temperature'),
+          label: t('vitals:stats.temperature', 'Temperature'),
           value: vital.temperature
-            ? (convertForDisplay(vital.temperature, 'temperature', unitSystem)?.toFixed(1) ?? vital.temperature)
+            ? (convertForDisplay(
+                vital.temperature,
+                'temperature',
+                unitSystem
+              )?.toFixed(1) ?? vital.temperature)
             : t('labels.notAvailable', 'N/A'),
           icon: IconThermometer,
           unit: vital.temperature ? unitLabels[unitSystem].temperature : '',
         },
         {
-          label: t('vitals.modal.respiratoryRate', 'Respiratory Rate'),
+          label: t('vitals:modal.respiratoryRate', 'Respiratory Rate'),
           value: vital.respiratory_rate || t('labels.notAvailable', 'N/A'),
           icon: IconLungs,
-          unit: vital.respiratory_rate ? t('vitals.units.perMin', '/min') : '',
+          unit: vital.respiratory_rate ? t('vitals:units.perMin', '/min') : '',
         },
         {
-          label: t('vitals.card.oxygenSaturation', 'Oxygen Saturation'),
+          label: t('vitals:card.oxygenSaturation', 'Oxygen Saturation'),
           value: vital.oxygen_saturation || t('labels.notAvailable', 'N/A'),
           icon: IconDroplet,
           unit: vital.oxygen_saturation ? '%' : '',
@@ -137,13 +149,15 @@ const VitalViewModal = ({
       ],
     },
     {
-      title: t('vitals.modal.physicalMeasurements', 'Physical Measurements'),
+      title: t('vitals:modal.physicalMeasurements', 'Physical Measurements'),
       icon: IconWeight,
       items: [
         {
-          label: t('vitals.stats.weight', 'Weight'),
+          label: t('vitals:stats.weight', 'Weight'),
           value: vital.weight
-            ? (convertForDisplay(vital.weight, 'weight', unitSystem)?.toFixed(1) ?? vital.weight)
+            ? (convertForDisplay(vital.weight, 'weight', unitSystem)?.toFixed(
+                1
+              ) ?? vital.weight)
             : t('labels.notAvailable', 'N/A'),
           icon: IconWeight,
           unit: vital.weight ? unitLabels[unitSystem].weight : '',
@@ -153,45 +167,64 @@ const VitalViewModal = ({
           value: vital.height
             ? ((unitSystem === 'imperial'
                 ? convertHeight.inchesToFeetInches(vital.height)
-                : convertForDisplay(vital.height, 'height', unitSystem)?.toFixed(1)
-              ) ?? vital.height)
+                : convertForDisplay(
+                    vital.height,
+                    'height',
+                    unitSystem
+                  )?.toFixed(1)) ?? vital.height)
             : t('labels.notAvailable', 'N/A'),
           icon: IconTrendingUp,
-          unit: vital.height && unitSystem === 'metric' ? unitLabels[unitSystem].height : '',
+          unit:
+            vital.height && unitSystem === 'metric'
+              ? unitLabels[unitSystem].height
+              : '',
         },
         {
-          label: t('vitals.stats.bmi', 'BMI'),
+          label: t('vitals:stats.bmi', 'BMI'),
           value: getBMIDisplay(vital.weight, vital.height),
           icon: IconTrendingUp,
         },
       ],
     },
     {
-      title: t('vitals.modal.additionalMeasurements', 'Additional Measurements'),
+      title: t(
+        'vitals:modal.additionalMeasurements',
+        'Additional Measurements'
+      ),
       icon: IconDroplet,
       items: [
         {
-          label: t('vitals.modal.bloodGlucose', 'Blood Glucose'),
+          label: t('vitals:modal.bloodGlucose', 'Blood Glucose'),
           value: vital.blood_glucose || t('labels.notAvailable', 'N/A'),
           icon: IconDroplet,
-          unit: vital.blood_glucose ? t('vitals.units.mgdl', 'mg/dL') : '',
+          unit: vital.blood_glucose ? t('vitals:units.mgdl', 'mg/dL') : '',
         },
-        ...(vital.blood_glucose ? [{
-          label: t('vitals.modal.glucoseContext', 'Measurement Type'),
-          value: vital.glucose_context
-            ? t(`vitals.glucoseContext.${vital.glucose_context}`, vital.glucose_context)
-            : t('shared:labels.notSpecified', 'Not specified'),
-          icon: IconDroplet,
-        }] : []),
+        ...(vital.blood_glucose
+          ? [
+              {
+                label: t('vitals:modal.glucoseContext', 'Measurement Type'),
+                value: vital.glucose_context
+                  ? t(
+                      `vitals.glucoseContext.${vital.glucose_context}`,
+                      vital.glucose_context
+                    )
+                  : t('shared:labels.notSpecified', 'Not specified'),
+                icon: IconDroplet,
+              },
+            ]
+          : []),
         {
-          label: t('vitals.modal.a1c', 'A1C'),
+          label: t('vitals:modal.a1c', 'A1C'),
           value: vital.a1c || t('labels.notAvailable', 'N/A'),
           icon: IconDroplet,
           unit: vital.a1c ? '%' : '',
         },
         {
-          label: t('vitals.modal.painScale', 'Pain Scale'),
-          value: vital.pain_scale !== null ? `${vital.pain_scale}/10` : t('labels.notAvailable', 'N/A'),
+          label: t('vitals:modal.painScale', 'Pain Scale'),
+          value:
+            vital.pain_scale !== null
+              ? `${vital.pain_scale}/10`
+              : t('labels.notAvailable', 'N/A'),
           icon: IconMoodSad,
         },
       ],
@@ -202,23 +235,29 @@ const VitalViewModal = ({
     <Modal
       opened={isOpen}
       onClose={onClose}
-      title={t('vitals.modal.title', 'Vital Signs Details')}
+      title={t('vitals:modal.title', 'Vital Signs Details')}
       size="xl"
       centered
       zIndex={2000}
       styles={{
         body: {
           maxHeight: 'calc(100vh - 200px)',
-          overflowY: 'auto'
-        }
+          overflowY: 'auto',
+        },
       }}
     >
       <Stack gap="lg">
         {/* Header Card */}
-        <Paper withBorder p="md" style={{ backgroundColor: 'var(--color-bg-secondary)' }}>
+        <Paper
+          withBorder
+          p="md"
+          style={{ backgroundColor: 'var(--color-bg-secondary)' }}
+        >
           <Group justify="space-between" align="center">
             <div>
-              <Title order={3} mb="xs">{t('shared:categories.vital_signs', 'Vital Signs')}</Title>
+              <Title order={3} mb="xs">
+                {t('shared:categories.vital_signs', 'Vital Signs')}
+              </Title>
               <Group gap="xs">
                 {vital.recorded_date && (
                   <Badge variant="light" color="blue" size="sm">
@@ -231,11 +270,23 @@ const VitalViewModal = ({
                   </Badge>
                 )}
                 {vital.status && <StatusBadge status={vital.status} />}
+                {vital.blood_donation_id && (
+                  <BloodDonationSource donationId={vital.blood_donation_id} />
+                )}
               </Group>
+              {vital.blood_donation_id && (
+                <Text size="sm" c="dimmed" mt="xs">
+                  {t(
+                    'vitals:fromBloodDonation.notice',
+                    'This reading comes from a blood donation. To change it, edit the donation.'
+                  )}
+                </Text>
+              )}
             </div>
-            {vital.systolic_bp && vital.diastolic_bp && (
+            {(vital.systolic_bp != null || vital.diastolic_bp != null) && (
               <Badge variant="filled" color="red" size="lg">
-                {getBPDisplay(vital.systolic_bp, vital.diastolic_bp)} mmHg
+                {getBPDisplay(vital.systolic_bp, vital.diastolic_bp)}{' '}
+                {t('vitals:units.mmHg')}
               </Badge>
             )}
           </Group>
@@ -298,9 +349,7 @@ const VitalViewModal = ({
               </ActionIcon>
               <Title order={4}>{t('shared:tabs.notes', 'Notes')}</Title>
             </Group>
-            <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-              {vital.notes}
-            </Text>
+            <NotesView value={vital.notes} />
           </Paper>
         )}
 
@@ -311,7 +360,9 @@ const VitalViewModal = ({
               <ActionIcon variant="light" size="md" radius="md">
                 <IconUser size={18} />
               </ActionIcon>
-              <Title order={4}>{t('shared:labels.recordedBy', 'Recorded By')}</Title>
+              <Title order={4}>
+                {t('shared:labels.recordedBy', 'Recorded By')}
+              </Title>
             </Group>
             <Card shadow="xs" p="sm" radius="md" withBorder>
               {practitioner ? (
@@ -321,7 +372,13 @@ const VitalViewModal = ({
                     fw={600}
                     c="blue"
                     style={{ cursor: 'pointer', textDecoration: 'underline' }}
-                    onClick={() => navigateToEntity('practitioner', vital.practitioner_id, navigate)}
+                    onClick={() =>
+                      navigateToEntity(
+                        'practitioner',
+                        vital.practitioner_id,
+                        navigate
+                      )
+                    }
                   >
                     {practitioner.name}
                   </Text>
@@ -332,22 +389,20 @@ const VitalViewModal = ({
                 </>
               ) : (
                 <Text size="sm" c="dimmed">
-                  {t('vitals.modal.practitionerId', 'Practitioner ID')}: {vital.practitioner_id}
+                  {t('vitals:modal.practitionerId', 'Practitioner ID')}:{' '}
+                  {vital.practitioner_id}
                 </Text>
               )}
             </Card>
           </Paper>
         )}
 
-        {/* Action Buttons */}
-        <Group justify="flex-end" gap="sm">
-          <Button variant="default" onClick={onClose}>
-            {t('shared:labels.close', 'Close')}
-          </Button>
-          <Button variant="filled" onClick={handleEdit} leftSection={<IconEdit size={16} />}>
-            {t('shared:labels.edit', 'Edit')}
-          </Button>
-        </Group>
+        <ViewModalFooter
+          onClose={onClose}
+          onEdit={handleEdit}
+          disableEdit={disableEdit}
+          disableEditTooltip={disableEditTooltip}
+        />
       </Stack>
     </Modal>
   );

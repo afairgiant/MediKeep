@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Modal,
@@ -52,12 +52,17 @@ const LabResultQuickImportModal = ({
 
     // Validate required fields
     if (!patientId) {
-      setError(t('labResults.patientIdRequired', 'Patient ID is required. Please select a patient first.'));
+      setError(
+        t(
+          'labresults:patientIdRequired',
+          'Patient ID is required. Please select a patient first.'
+        )
+      );
       return;
     }
 
     if (!testName.trim()) {
-      setError(t('labResults.testNameRequired', 'Test name is required'));
+      setError(t('labresults:testNameRequired', 'Test name is required'));
       return;
     }
 
@@ -68,18 +73,26 @@ const LabResultQuickImportModal = ({
     // Validate sanitized value (after removing dangerous characters)
     if (sanitizedTestName.length < MIN_TEST_NAME_LENGTH) {
       setError(
-        t('labResults.testNameTooShort', 'Test name must be at least {{minLength}} characters', {
-          minLength: MIN_TEST_NAME_LENGTH,
-        })
+        t(
+          'labresults:testNameTooShort',
+          'Test name must be at least {{minLength}} characters',
+          {
+            minLength: MIN_TEST_NAME_LENGTH,
+          }
+        )
       );
       return;
     }
 
     if (sanitizedTestName.length > MAX_TEST_NAME_LENGTH) {
       setError(
-        t('labResults.testNameTooLong', 'Test name cannot exceed {{maxLength}} characters', {
-          maxLength: MAX_TEST_NAME_LENGTH,
-        })
+        t(
+          'labresults:testNameTooLong',
+          'Test name cannot exceed {{maxLength}} characters',
+          {
+            maxLength: MAX_TEST_NAME_LENGTH,
+          }
+        )
       );
       return;
     }
@@ -93,8 +106,8 @@ const LabResultQuickImportModal = ({
       const labResultData = {
         patient_id: patientId,
         test_name: sanitizedTestName,
-        status: 'completed',  // We have results, so it's completed
-        ordered_date: null,   // Will be set from PDF or defaulted
+        status: 'completed', // We have results, so it's completed
+        ordered_date: null, // Will be set from PDF or defaulted
         completed_date: null, // Will be set from PDF
         facility: null,
         practitioner_id: null,
@@ -149,9 +162,10 @@ const LabResultQuickImportModal = ({
             const message = error.msg || error.message || 'Invalid value';
 
             // Map field names to user-friendly names
-            const fieldName = field === 'test_name'
-              ? t('labResults.testNameLabel', 'Test name')
-              : field.replace(/_/g, ' ');
+            const fieldName =
+              field === 'test_name'
+                ? t('labresults:testNameLabel', 'Test name')
+                : field.replace(/_/g, ' ');
 
             return `${fieldName}: ${message}`;
           });
@@ -165,18 +179,43 @@ const LabResultQuickImportModal = ({
       }
       // Detect network errors for better user messaging
       else if (err instanceof TypeError && !navigator.onLine) {
-        errorMessage = t('labResults.networkError', 'Network error. Please check your connection and try again.');
-      } else if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT' || err.message?.toLowerCase().includes('timeout')) {
-        errorMessage = t('labResults.timeoutError', 'Request timed out. Please try again.');
-      } else if (err instanceof TypeError || err.code === 'ECONNREFUSED' || err.code === 'ECONNRESET') {
-        errorMessage = t('labResults.networkError', 'Network error. Please check your connection and try again.');
+        errorMessage = t(
+          'labresults:networkError',
+          'Network error. Please check your connection and try again.'
+        );
+      } else if (
+        err.code === 'ECONNABORTED' ||
+        err.code === 'ETIMEDOUT' ||
+        err.message?.toLowerCase().includes('timeout')
+      ) {
+        errorMessage = t(
+          'labresults:timeoutError',
+          'Request timed out. Please try again.'
+        );
+      } else if (
+        err instanceof TypeError ||
+        err.code === 'ECONNREFUSED' ||
+        err.code === 'ECONNRESET'
+      ) {
+        errorMessage = t(
+          'labresults:networkError',
+          'Network error. Please check your connection and try again.'
+        );
       }
 
-      setError(errorMessage || t('labResults.createFailedTryAgain', 'Failed to create lab result. Please try again.'));
+      setError(
+        errorMessage ||
+          t(
+            'labresults:createFailedTryAgain',
+            'Failed to create lab result. Please try again.'
+          )
+      );
 
       notifications.show({
         title: t('shared:labels.error', 'Error'),
-        message: errorMessage || t('labResults.createFailed', 'Failed to create lab result'),
+        message:
+          errorMessage ||
+          t('labresults:createFailed', 'Failed to create lab result'),
         color: 'red',
         autoClose: 5000,
       });
@@ -246,6 +285,9 @@ const LabResultQuickImportModal = ({
 
   // Handle modal close - check if we need to cleanup
   const handleClose = useCallback(() => {
+    // The header close button stays clickable while the lab result is created;
+    // closing then would leave the new record behind without the cleanup prompt
+    if (isCreating) return;
     // Priority 1: If components are parsed but not added, warn about data loss
     if (parsedComponentCount > 0 && !componentsAdded) {
       setShowDataLossWarning(true);
@@ -258,7 +300,14 @@ const LabResultQuickImportModal = ({
       resetState();
       onClose();
     }
-  }, [createdLabResultId, componentsAdded, parsedComponentCount, onClose, resetState]);
+  }, [
+    isCreating,
+    createdLabResultId,
+    componentsAdded,
+    parsedComponentCount,
+    onClose,
+    resetState,
+  ]);
 
   // Handle delete confirmation
   const handleConfirmDelete = useCallback(async () => {
@@ -276,7 +325,7 @@ const LabResultQuickImportModal = ({
 
       notifications.show({
         title: t('shared:labels.success', 'Success'),
-        message: t('labResults.labResultDeleted', 'Lab result deleted'),
+        message: t('labresults:labResultDeleted', 'Lab result deleted'),
         color: 'green',
       });
     } catch (err) {
@@ -289,7 +338,7 @@ const LabResultQuickImportModal = ({
 
       notifications.show({
         title: t('shared:labels.error', 'Error'),
-        message: t('labResults.deleteFailed', 'Failed to delete lab result'),
+        message: t('labresults:deleteFailed', 'Failed to delete lab result'),
         color: 'red',
       });
     } finally {
@@ -344,17 +393,31 @@ const LabResultQuickImportModal = ({
         zIndex={3000}
         closeOnClickOutside={false}
         closeOnEscape={false}
+        // The loading overlay covers the body, so it covers the whole form when scrolled
+        styles={{ body: { position: 'relative' } }}
       >
         <Stack gap="md">
           {/* Stepper */}
           <Stepper active={activeStep} size="sm">
             <Stepper.Step
-              label={t('labResults.stepperLabels.labResultInfo', 'Lab Result Info')}
-              description={t('labResults.stepperLabels.enterTestName', 'Enter test name')}
+              label={t(
+                'labresults:stepperLabels.labResultInfo',
+                'Lab Result Info'
+              )}
+              description={t(
+                'labresults:stepperLabels.enterTestName',
+                'Enter test name'
+              )}
             />
             <Stepper.Step
-              label={t('labResults.stepperLabels.uploadParse', 'Upload & Parse')}
-              description={t('labResults.stepperLabels.importFromPdf', 'Import from PDF')}
+              label={t(
+                'labresults:stepperLabels.uploadParse',
+                'Upload & Parse'
+              )}
+              description={t(
+                'labresults:stepperLabels.importFromPdf',
+                'Import from PDF'
+              )}
             />
           </Stepper>
 
@@ -397,7 +460,7 @@ const LabResultQuickImportModal = ({
               )}
 
               <TextInput
-                label={t('labResults.testNameLabel', 'Lab Test Name')}
+                label={t('labresults:testNameLabel', 'Lab Test Name')}
                 placeholder={t(
                   'labResults.testNamePlaceholder',
                   'Endocrine Bloodwork etc.'
@@ -407,6 +470,7 @@ const LabResultQuickImportModal = ({
                   'This is the only required field - you can add more details later'
                 )}
                 value={testName}
+                disabled={isCreating}
                 onChange={e => {
                   setTestName(e.target.value);
                   // Clear error when user starts typing
@@ -416,13 +480,15 @@ const LabResultQuickImportModal = ({
                 autoFocus
                 error={
                   error && !testName.trim()
-                    ? t('labResults.testNameRequired', 'Test name is required')
+                    ? t('labresults:testNameRequired', 'Test name is required')
                     : null
                 }
               />
 
               <Group justify="flex-end" mt="md">
-                <Button variant="subtle" onClick={onClose}>
+                {/* The overlay stops clicks, not the keyboard, so Cancel
+                    goes through the same guard as the header close button */}
+                <Button variant="subtle" onClick={handleClose}>
                   {t('shared:fields.cancel', 'Cancel')}
                 </Button>
                 <Button
@@ -431,13 +497,16 @@ const LabResultQuickImportModal = ({
                   loading={isCreating}
                   disabled={!testName.trim()}
                 >
-                  {t('labResults.createAndContinue', 'Create & Upload PDF')}
+                  {t('labresults:createAndContinue', 'Create & Upload PDF')}
                 </Button>
               </Group>
 
               <FormLoadingOverlay
                 visible={isCreating}
-                message={t('labResults.creatingLabResult', 'Creating lab result...')}
+                message={t(
+                  'labresults:creatingLabResult',
+                  'Creating lab result...'
+                )}
               />
             </Stack>
           )}
@@ -473,7 +542,9 @@ const LabResultQuickImportModal = ({
 
                   notifications.show({
                     title: t('shared:labels.error', 'Error'),
-                    message: error.message || t('labResults.errorOccurred', 'An error occurred'),
+                    message:
+                      error.message ||
+                      t('labresults:errorOccurred', 'An error occurred'),
                     color: 'red',
                   });
                 }}
@@ -487,10 +558,7 @@ const LabResultQuickImportModal = ({
       <Modal
         opened={showDataLossWarning}
         onClose={handleCancelDataLoss}
-        title={t(
-          'labResults.unsavedDataWarning',
-          'Unsaved Parsed Data'
-        )}
+        title={t('labResults.unsavedDataWarning', 'Unsaved Parsed Data')}
         size="md"
         centered
         zIndex={3002}
@@ -498,11 +566,15 @@ const LabResultQuickImportModal = ({
         aria-describedby="data-loss-warning-description"
       >
         <Stack gap="md">
-          <Alert icon={<IconAlertCircle size={16} />} color="orange" role="alert">
+          <Alert
+            icon={<IconAlertCircle size={16} />}
+            color="orange"
+            role="alert"
+          >
             <Text size="sm" id="data-loss-warning-description">
               {t(
                 'labResults.unsavedDataMessage',
-                'You have {{count}} parsed test component(s) that haven\'t been added yet. If you close now, you\'ll lose this parsed data.',
+                "You have {{count}} parsed test component(s) that haven't been added yet. If you close now, you'll lose this parsed data.",
                 { count: parsedComponentCount }
               )}
             </Text>
@@ -517,10 +589,10 @@ const LabResultQuickImportModal = ({
 
           <Group justify="flex-end" mt="md">
             <Button variant="subtle" onClick={handleCancelDataLoss}>
-              {t('labResults.continueEditing', 'Continue Editing')}
+              {t('labresults:continueEditing', 'Continue Editing')}
             </Button>
             <Button color="orange" onClick={handleConfirmDataLoss}>
-              {t('labResults.discardParsedData', 'Discard Parsed Data')}
+              {t('labresults:discardParsedData', 'Discard Parsed Data')}
             </Button>
           </Group>
         </Stack>
@@ -554,7 +626,7 @@ const LabResultQuickImportModal = ({
               onClick={handleCancelDelete}
               disabled={isDeleting}
             >
-              {t('labResults.keepEmptyLabResult', 'Keep Lab Result')}
+              {t('labresults:keepEmptyLabResult', 'Keep Lab Result')}
             </Button>
             <Button
               color="red"
@@ -562,7 +634,7 @@ const LabResultQuickImportModal = ({
               loading={isDeleting}
               disabled={isDeleting}
             >
-              {t('labResults.deleteEmptyLabResult', 'Delete Lab Result')}
+              {t('labresults:deleteEmptyLabResult', 'Delete Lab Result')}
             </Button>
           </Group>
         </Stack>

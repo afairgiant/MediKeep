@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Stack,
   Group,
@@ -19,6 +19,13 @@ import { IconChartLine, IconX, IconInfoCircle } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { apiService } from '../../services/api/index.js';
 import logger from '../../services/logger';
+import { timezoneService } from '../../services/timezoneService';
+import { useTimezoneReady } from '../../hooks/useTimezoneReady';
+import {
+  decodeLabChartValue,
+  encodeLabChartValue,
+  labChartKey,
+} from '../../utils/labChartKey';
 
 interface ChartCounts {
   vital_counts: Record<string, number>;
@@ -27,15 +34,33 @@ interface ChartCounts {
 
 interface TrendChartSelectorProps {
   trendCharts: {
-    vital_charts: Array<{ vital_type: string; date_from: string | null; date_to: string | null }>;
-    lab_test_charts: Array<{ test_name: string; date_from: string | null; date_to: string | null }>;
+    vital_charts: Array<{
+      vital_type: string;
+      date_from: string | null;
+      date_to: string | null;
+    }>;
+    lab_test_charts: Array<{
+      test_name: string;
+      unit: string | null;
+      date_from: string | null;
+      date_to: string | null;
+    }>;
   };
-  addVitalChart: (vitalType: string) => void;
-  removeVitalChart: (vitalType: string) => void;
-  updateVitalChartDates: (vitalType: string, dateFrom: string | null, dateTo: string | null) => void;
-  addLabTestChart: (testName: string) => void;
-  removeLabTestChart: (testName: string) => void;
-  updateLabTestChartDates: (testName: string, dateFrom: string | null, dateTo: string | null) => void;
+  addVitalChart: (_vitalType: string) => void;
+  removeVitalChart: (_vitalType: string) => void;
+  updateVitalChartDates: (
+    _vitalType: string,
+    _dateFrom: string | null,
+    _dateTo: string | null
+  ) => void;
+  addLabTestChart: (_testName: string, _unit: string | null) => void;
+  removeLabTestChart: (_testName: string, _unit: string | null) => void;
+  updateLabTestChartDates: (
+    _testName: string,
+    _unit: string | null,
+    _dateFrom: string | null,
+    _dateTo: string | null
+  ) => void;
   trendChartCount: number;
 }
 
@@ -62,13 +87,22 @@ const TrendChartSelector: React.FC<TrendChartSelectorProps> = ({
   updateLabTestChartDates,
   trendChartCount,
 }) => {
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['reports', 'common']);
   const [loading, setLoading] = useState(true);
-  const today = new Date().toISOString().slice(0, 10);
+  // Today in the server's timezone, so work it out again once that is known
+  useTimezoneReady();
+  const today = timezoneService.getTodayKey();
 
-  const [availableVitals, setAvailableVitals] = useState<AvailableVitalType[]>([]);
-  const [availableLabTests, setAvailableLabTests] = useState<AvailableLabTest[]>([]);
-  const [chartCounts, setChartCounts] = useState<ChartCounts>({ vital_counts: {}, lab_test_counts: {} });
+  const [availableVitals, setAvailableVitals] = useState<AvailableVitalType[]>(
+    []
+  );
+  const [availableLabTests, setAvailableLabTests] = useState<
+    AvailableLabTest[]
+  >([]);
+  const [chartCounts, setChartCounts] = useState<ChartCounts>({
+    vital_counts: {},
+    lab_test_counts: {},
+  });
   const countsAbortRef = useRef<AbortController | null>(null);
 
   const maxReached = trendChartCount >= 10;
@@ -76,24 +110,33 @@ const TrendChartSelector: React.FC<TrendChartSelectorProps> = ({
   // Fetch available data on mount
   useEffect(() => {
     const controller = new AbortController();
-    apiService.getAvailableTrendData(controller.signal)
-      .then((result) => {
+    apiService
+      .getAvailableTrendData(controller.signal)
+      .then(result => {
         if (!controller.signal.aborted && result) {
           setAvailableVitals(result.vital_types || []);
           setAvailableLabTests(result.lab_test_names || []);
-          logger.debug('trend_chart_available_data_loaded', 'Available trend data loaded', {
-            vitalTypeCount: result.vital_types?.length || 0,
-            labTestCount: result.lab_test_names?.length || 0,
-            component: 'TrendChartSelector',
-          });
+          logger.debug(
+            'trend_chart_available_data_loaded',
+            'Available trend data loaded',
+            {
+              vitalTypeCount: result.vital_types?.length || 0,
+              labTestCount: result.lab_test_names?.length || 0,
+              component: 'TrendChartSelector',
+            }
+          );
         }
       })
       .catch((err: Error) => {
         if (err.name !== 'AbortError') {
-          logger.debug('trend_chart_available_data_error', 'Failed to fetch available trend data', {
-            error: err.message,
-            component: 'TrendChartSelector',
-          });
+          logger.debug(
+            'trend_chart_available_data_error',
+            'Failed to fetch available trend data',
+            {
+              error: err.message,
+              component: 'TrendChartSelector',
+            }
+          );
         }
       })
       .finally(() => {
@@ -119,7 +162,8 @@ const TrendChartSelector: React.FC<TrendChartSelectorProps> = ({
       const controller = new AbortController();
       countsAbortRef.current = controller;
 
-      apiService.getTrendChartCounts(trendCharts, controller.signal)
+      apiService
+        .getTrendChartCounts(trendCharts, controller.signal)
         .then((result: ChartCounts) => {
           if (!controller.signal.aborted) {
             setChartCounts(result);
@@ -127,10 +171,14 @@ const TrendChartSelector: React.FC<TrendChartSelectorProps> = ({
         })
         .catch((err: Error) => {
           if (err.name !== 'AbortError') {
-            logger.debug('trend_chart_counts_error', 'Failed to fetch chart counts', {
-              error: err.message,
-              component: 'TrendChartSelector',
-            });
+            logger.debug(
+              'trend_chart_counts_error',
+              'Failed to fetch chart counts',
+              {
+                error: err.message,
+                component: 'TrendChartSelector',
+              }
+            );
           }
         });
     }, 300);
@@ -145,22 +193,37 @@ const TrendChartSelector: React.FC<TrendChartSelectorProps> = ({
 
   const emptyCounts: ChartCounts = { vital_counts: {}, lab_test_counts: {} };
   const effectiveCounts = trendChartCount === 0 ? emptyCounts : chartCounts;
-  const selectedVitalTypes = new Set(trendCharts.vital_charts.map(c => c.vital_type));
-  const selectedLabTestNames = trendCharts.lab_test_charts.map(c => c.test_name);
 
-  // Deduplicate lab tests by test_name (API may return same name with different units)
-  const seenLabTestNames = new Set<string>();
-  const labTestSelectData = availableLabTests
-    .filter(lt => {
-      const key = lt.test_name.toLowerCase();
-      if (seenLabTestNames.has(key)) return false;
-      seenLabTestNames.add(key);
-      return true;
-    })
-    .map(lt => ({
-      value: lt.test_name,
-      label: `${lt.test_name}${lt.unit ? ` (${lt.unit})` : ''} - ${lt.count} results`,
-    }));
+  const selectedVitalTypes = useMemo(
+    () => new Set(trendCharts.vital_charts.map(c => c.vital_type)),
+    [trendCharts.vital_charts]
+  );
+
+  const selectedLabTestKeys = useMemo(
+    () =>
+      trendCharts.lab_test_charts.map(c => labChartKey(c.test_name, c.unit)),
+    [trendCharts.lab_test_charts]
+  );
+
+  const selectedLabSelectValues = useMemo(
+    () =>
+      trendCharts.lab_test_charts.map(c =>
+        encodeLabChartValue(c.test_name, c.unit)
+      ),
+    [trendCharts.lab_test_charts]
+  );
+
+  const labTestSelectData = useMemo(
+    () =>
+      availableLabTests.map(lt => ({
+        value: encodeLabChartValue(lt.test_name, lt.unit),
+        label: `${lt.test_name}${lt.unit ? ` (${lt.unit})` : ''} - ${t(
+          'builder.trendCharts.labTestCharts.resultCount',
+          { count: lt.count }
+        )}`,
+      })),
+    [availableLabTests, t]
+  );
 
   const handleVitalToggle = (vitalType: string, checked: boolean) => {
     if (checked) {
@@ -171,18 +234,21 @@ const TrendChartSelector: React.FC<TrendChartSelectorProps> = ({
   };
 
   const handleLabTestChange = (selectedValues: string[]) => {
-    // Find added items
-    const currentNames = new Set(selectedLabTestNames.map(n => n.toLowerCase()));
-    for (const name of selectedValues) {
-      if (!currentNames.has(name.toLowerCase())) {
-        addLabTestChart(name);
+    const decoded = selectedValues.map(v => {
+      const { testName, unit } = decodeLabChartValue(v);
+      return { testName, unit, key: labChartKey(testName, unit) };
+    });
+    const currentKeys = new Set(selectedLabTestKeys);
+    const nextKeys = new Set(decoded.map(d => d.key));
+
+    for (const { testName, unit, key } of decoded) {
+      if (!currentKeys.has(key)) {
+        addLabTestChart(testName, unit);
       }
     }
-    // Find removed items
-    const newNames = new Set(selectedValues.map(n => n.toLowerCase()));
-    for (const name of selectedLabTestNames) {
-      if (!newNames.has(name.toLowerCase())) {
-        removeLabTestChart(name);
+    for (const chart of trendCharts.lab_test_charts) {
+      if (!nextKeys.has(labChartKey(chart.test_name, chart.unit))) {
+        removeLabTestChart(chart.test_name, chart.unit);
       }
     }
   };
@@ -195,16 +261,21 @@ const TrendChartSelector: React.FC<TrendChartSelectorProps> = ({
     );
   }
 
-  const noDataAvailable = availableVitals.length === 0 && availableLabTests.length === 0;
+  const noDataAvailable =
+    availableVitals.length === 0 && availableLabTests.length === 0;
 
   if (noDataAvailable) {
     return (
       <Paper p="xl">
         <Center py="xl">
           <Stack align="center" gap="md">
-            <IconChartLine size={48} stroke={1} color="var(--mantine-color-gray-5)" />
+            <IconChartLine
+              size={48}
+              stroke={1}
+              color="var(--mantine-color-gray-5)"
+            />
             <Text c="dimmed" ta="center">
-              {t('reportBuilder.trendCharts.emptyState')}
+              {t('builder.trendCharts.emptyState')}
             </Text>
           </Stack>
         </Center>
@@ -216,16 +287,16 @@ const TrendChartSelector: React.FC<TrendChartSelectorProps> = ({
     <Stack gap="lg" p="md">
       {maxReached && (
         <Alert color="yellow" icon={<IconInfoCircle size={16} />}>
-          {t('reportBuilder.trendCharts.maxReached')}
+          {t('builder.trendCharts.maxReached')}
         </Alert>
       )}
 
       {/* Vital Sign Charts */}
       {availableVitals.length > 0 && (
         <Stack gap="sm">
-          <Title order={5}>{t('reportBuilder.trendCharts.vitalCharts.title')}</Title>
+          <Title order={5}>{t('builder.trendCharts.vitalCharts.title')}</Title>
           <Text size="sm" c="dimmed">
-            {t('reportBuilder.trendCharts.vitalCharts.description')}
+            {t('builder.trendCharts.vitalCharts.description')}
           </Text>
           <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="xs">
             {availableVitals.map(vital => (
@@ -233,8 +304,12 @@ const TrendChartSelector: React.FC<TrendChartSelectorProps> = ({
                 key={vital.vital_type}
                 label={`${vital.display_name} (${vital.count})`}
                 checked={selectedVitalTypes.has(vital.vital_type)}
-                onChange={(e) => handleVitalToggle(vital.vital_type, e.currentTarget.checked)}
-                disabled={maxReached && !selectedVitalTypes.has(vital.vital_type)}
+                onChange={e =>
+                  handleVitalToggle(vital.vital_type, e.currentTarget.checked)
+                }
+                disabled={
+                  maxReached && !selectedVitalTypes.has(vital.vital_type)
+                }
               />
             ))}
           </SimpleGrid>
@@ -244,18 +319,22 @@ const TrendChartSelector: React.FC<TrendChartSelectorProps> = ({
       {/* Lab Test Charts */}
       {availableLabTests.length > 0 && (
         <Stack gap="sm">
-          <Title order={5}>{t('reportBuilder.trendCharts.labTestCharts.title')}</Title>
+          <Title order={5}>
+            {t('builder.trendCharts.labTestCharts.title')}
+          </Title>
           <Text size="sm" c="dimmed">
-            {t('reportBuilder.trendCharts.labTestCharts.description')}
+            {t('builder.trendCharts.labTestCharts.description')}
           </Text>
           <MultiSelect
             data={labTestSelectData}
-            value={selectedLabTestNames}
+            value={selectedLabSelectValues}
             onChange={handleLabTestChange}
             searchable
-            placeholder={t('reportBuilder.trendCharts.labTestCharts.searchPlaceholder')}
+            placeholder={t(
+              'builder.trendCharts.labTestCharts.searchPlaceholder'
+            )}
             maxDropdownHeight={200}
-            disabled={maxReached && selectedLabTestNames.length === 0}
+            disabled={maxReached && selectedLabSelectValues.length === 0}
             clearable
           />
         </Stack>
@@ -265,36 +344,53 @@ const TrendChartSelector: React.FC<TrendChartSelectorProps> = ({
       {trendChartCount > 0 && (
         <Stack gap="sm">
           <Title order={5}>
-            {t('reportBuilder.trendCharts.selectedCharts', { count: trendChartCount })}
+            {t('builder.trendCharts.selectedCharts', {
+              count: trendChartCount,
+            })}
           </Title>
 
           {/* Vital chart rows */}
           {trendCharts.vital_charts.map(chart => {
-            const vitalInfo = availableVitals.find(v => v.vital_type === chart.vital_type);
+            const vitalInfo = availableVitals.find(
+              v => v.vital_type === chart.vital_type
+            );
             const count = effectiveCounts.vital_counts[chart.vital_type];
             return (
               <Group key={chart.vital_type} gap="sm" wrap="nowrap">
-                <Badge variant="light" color="blue" size="lg" style={{ flex: '0 0 auto' }}>
+                <Badge
+                  variant="light"
+                  color="blue"
+                  size="lg"
+                  style={{ flex: '0 0 auto' }}
+                >
                   {vitalInfo?.display_name || chart.vital_type}
                 </Badge>
                 <DatePickerInput
                   value={chart.date_from}
-                  onChange={(val) => updateVitalChartDates(chart.vital_type, val, chart.date_to)}
+                  onChange={val =>
+                    updateVitalChartDates(chart.vital_type, val, chart.date_to)
+                  }
                   size="xs"
                   style={{ width: 130 }}
-                  placeholder={t('reportBuilder.trendCharts.dateFrom')}
-                  aria-label={t('reportBuilder.trendCharts.dateFrom')}
+                  placeholder={t('builder.trendCharts.dateFrom')}
+                  aria-label={t('builder.trendCharts.dateFrom')}
                   clearable
                   maxDate={chart.date_to || undefined}
                   popoverProps={{ withinPortal: true }}
                 />
                 <DatePickerInput
                   value={chart.date_to}
-                  onChange={(val) => updateVitalChartDates(chart.vital_type, chart.date_from, val)}
+                  onChange={val =>
+                    updateVitalChartDates(
+                      chart.vital_type,
+                      chart.date_from,
+                      val
+                    )
+                  }
                   size="xs"
                   style={{ width: 130 }}
-                  placeholder={t('reportBuilder.trendCharts.dateTo')}
-                  aria-label={t('reportBuilder.trendCharts.dateTo')}
+                  placeholder={t('builder.trendCharts.dateTo')}
+                  aria-label={t('builder.trendCharts.dateTo')}
                   clearable
                   minDate={chart.date_from || undefined}
                   maxDate={today}
@@ -302,7 +398,7 @@ const TrendChartSelector: React.FC<TrendChartSelectorProps> = ({
                 />
                 {count !== undefined && (
                   <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
-                    {t('reportBuilder.trendCharts.recordCount', { count })}
+                    {t('builder.trendCharts.recordCount', { count })}
                   </Text>
                 )}
                 <ActionIcon
@@ -310,7 +406,9 @@ const TrendChartSelector: React.FC<TrendChartSelectorProps> = ({
                   color="red"
                   size="sm"
                   onClick={() => removeVitalChart(chart.vital_type)}
-                  aria-label={t('reportBuilder.trendCharts.removeChart', { name: vitalInfo?.display_name || chart.vital_type })}
+                  aria-label={t('builder.trendCharts.removeChart', {
+                    name: vitalInfo?.display_name || chart.vital_type,
+                  })}
                 >
                   <IconX size={14} />
                 </ActionIcon>
@@ -320,50 +418,91 @@ const TrendChartSelector: React.FC<TrendChartSelectorProps> = ({
 
           {/* Lab test chart rows */}
           {trendCharts.lab_test_charts.map(chart => {
-            const count = effectiveCounts.lab_test_counts[chart.test_name];
+            const countKey = encodeLabChartValue(chart.test_name, chart.unit);
+            const count = effectiveCounts.lab_test_counts[countKey];
+            const rowKey = labChartKey(chart.test_name, chart.unit);
+            const isLegacy = chart.unit == null;
             return (
-              <Group key={chart.test_name} gap="sm" wrap="nowrap">
-                <Badge variant="light" color="teal" size="lg" style={{ flex: '0 0 auto' }}>
-                  {chart.test_name}
-                </Badge>
-                <DatePickerInput
-                  value={chart.date_from}
-                  onChange={(val) => updateLabTestChartDates(chart.test_name, val, chart.date_to)}
-                  size="xs"
-                  style={{ width: 130 }}
-                  placeholder={t('reportBuilder.trendCharts.dateFrom')}
-                  aria-label={t('reportBuilder.trendCharts.dateFrom')}
-                  clearable
-                  maxDate={chart.date_to || undefined}
-                  popoverProps={{ withinPortal: true }}
-                />
-                <DatePickerInput
-                  value={chart.date_to}
-                  onChange={(val) => updateLabTestChartDates(chart.test_name, chart.date_from, val)}
-                  size="xs"
-                  style={{ width: 130 }}
-                  placeholder={t('reportBuilder.trendCharts.dateTo')}
-                  aria-label={t('reportBuilder.trendCharts.dateTo')}
-                  clearable
-                  minDate={chart.date_from || undefined}
-                  maxDate={today}
-                  popoverProps={{ withinPortal: true }}
-                />
-                {count !== undefined && (
-                  <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
-                    {t('reportBuilder.trendCharts.recordCount', { count })}
-                  </Text>
+              <React.Fragment key={rowKey}>
+                <Group gap="sm" wrap="nowrap">
+                  <Badge
+                    variant="light"
+                    color="teal"
+                    size="lg"
+                    style={{ flex: '0 0 auto' }}
+                  >
+                    {chart.test_name}
+                    {chart.unit ? ` (${chart.unit})` : ''}
+                  </Badge>
+                  <DatePickerInput
+                    value={chart.date_from}
+                    onChange={val =>
+                      updateLabTestChartDates(
+                        chart.test_name,
+                        chart.unit,
+                        val,
+                        chart.date_to
+                      )
+                    }
+                    size="xs"
+                    style={{ width: 130 }}
+                    placeholder={t('builder.trendCharts.dateFrom')}
+                    aria-label={t('builder.trendCharts.dateFrom')}
+                    clearable
+                    maxDate={chart.date_to || undefined}
+                    popoverProps={{ withinPortal: true }}
+                  />
+                  <DatePickerInput
+                    value={chart.date_to}
+                    onChange={val =>
+                      updateLabTestChartDates(
+                        chart.test_name,
+                        chart.unit,
+                        chart.date_from,
+                        val
+                      )
+                    }
+                    size="xs"
+                    style={{ width: 130 }}
+                    placeholder={t('builder.trendCharts.dateTo')}
+                    aria-label={t('builder.trendCharts.dateTo')}
+                    clearable
+                    minDate={chart.date_from || undefined}
+                    maxDate={today}
+                    popoverProps={{ withinPortal: true }}
+                  />
+                  {count !== undefined && (
+                    <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
+                      {t('builder.trendCharts.recordCount', { count })}
+                    </Text>
+                  )}
+                  <ActionIcon
+                    variant="subtle"
+                    color="red"
+                    size="sm"
+                    onClick={() =>
+                      removeLabTestChart(chart.test_name, chart.unit)
+                    }
+                    aria-label={t('builder.trendCharts.removeChart', {
+                      name: chart.test_name,
+                    })}
+                  >
+                    <IconX size={14} />
+                  </ActionIcon>
+                </Group>
+                {isLegacy && (
+                  <Alert
+                    color="yellow"
+                    variant="light"
+                    icon={<IconInfoCircle size={14} />}
+                    p="xs"
+                  >
+                    <Text size="xs">
+                      {t('builder.trendCharts.legacyUnitWarning')}
+                    </Text>
+                  </Alert>
                 )}
-                <ActionIcon
-                  variant="subtle"
-                  color="red"
-                  size="sm"
-                  onClick={() => removeLabTestChart(chart.test_name)}
-                  aria-label={t('reportBuilder.trendCharts.removeChart', { name: chart.test_name })}
-                >
-                  <IconX size={14} />
-                </ActionIcon>
-              </Group>
+              </React.Fragment>
             );
           })}
         </Stack>

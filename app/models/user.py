@@ -1,22 +1,24 @@
 from sqlalchemy import (
+    JSON,
     Boolean,
     Column,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
-    JSON,
     String,
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class User(Base):
     """Represents an application user with authentication and patient access controls."""
+
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True)
@@ -35,9 +37,9 @@ class User(Base):
     )  # SSO provider user ID
     sso_provider = Column(String(50), nullable=True)  # 'google', 'github', 'oidc', etc.
     sso_metadata = Column(JSON, nullable=True)  # Additional SSO data
-    last_sso_login = Column(DateTime, nullable=True)  # Last SSO login timestamp
+    last_sso_login = Column(UtcDateTime, nullable=True)  # Last SSO login timestamp
     account_linked_at = Column(
-        DateTime, nullable=True
+        UtcDateTime, nullable=True
     )  # When account was linked to SSO
     sso_linking_preference = Column(
         String(20), nullable=True
@@ -48,16 +50,25 @@ class User(Base):
 
     # Account status
     is_active = Column(Boolean, default=True, nullable=False)
-    last_login_at = Column(DateTime, nullable=True)
+    last_login_at = Column(UtcDateTime, nullable=True)
+
+    # Carried in each JWT as "sv"; raising it ends every session issued before
+    session_version = Column(Integer, default=0, server_default="0", nullable=False)
 
     # Timestamps
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # V1: Current patient context - which patient they're managing
-    active_patient_id = Column(Integer, ForeignKey("patients.id"), nullable=True)
+    active_patient_id = Column(
+        Integer,
+        ForeignKey(
+            "patients.id", name="fk_users_active_patient_id", ondelete="SET NULL"
+        ),
+        nullable=True,
+    )
 
     # Original relationship (specify foreign key to avoid ambiguity)
     patient = orm_relationship(
@@ -94,17 +105,29 @@ class User(Base):
 
     # Notification channels relationship with cascade delete
     notification_channels = orm_relationship(
-        "NotificationChannel",
-        back_populates="user",
-        cascade="all, delete-orphan"
+        "NotificationChannel", back_populates="user", cascade="all, delete-orphan"
     )
 
     # Indexes for performance
     __table_args__ = (Index("idx_users_email", "email"),)
 
+    @hybrid_property
+    def has_usable_password(self) -> bool:
+        """False for accounts whose password_hash is a discarded random token.
+
+        SSO-created accounts (crud/user.py create_from_sso) are given a random
+        password that is never revealed to anyone, so password-based flows
+        (forced change, local login) cannot be satisfied. password_hash is
+        nullable=False, so there is no "no password" state to check directly -
+        auth_method is the only signal. Admin password reset promotes 'sso' to
+        'hybrid' precisely so this stays true.
+        """
+        return self.auth_method != "sso"
+
 
 class UserPreferences(Base):
     """Stores per-user settings including units, language, session timeout, and integrations."""
+
     __tablename__ = "user_preferences"
 
     id = Column(Integer, primary_key=True)
@@ -116,11 +139,19 @@ class UserPreferences(Base):
     # Session timeout in minutes (default 120 minutes)
     session_timeout_minutes = Column(Integer, default=120, nullable=False)
 
-    # Language preference (ISO 639-1 code, e.g., 'en', 'es', 'fr')
-    language = Column(String(10), default="en", nullable=False)
+    # Language preference (ISO 639-1 code); NULL means the user never chose one,
+    # so browser detection applies instead of an assumed English
+    language = Column(String(10), nullable=True)
 
     # Date format preference: 'mdy' (US), 'dmy' (European), 'ymd' (ISO)
     date_format = Column(String(10), default="mdy", nullable=False)
+
+    # Blood donation minimum intervals in days per donation type, e.g.
+    # {"whole_blood": 56}. NULL or missing keys fall back to defaults.
+    blood_donation_intervals = Column(JSON, nullable=True)
+
+    # Unit hemoglobin is entered and shown in (HemoglobinUnit value). NULL means g/dL.
+    hemoglobin_unit = Column(String(10), nullable=True)
 
     # Paperless-ngx integration fields
     paperless_enabled = Column(Boolean, default=False, nullable=False)
@@ -128,24 +159,31 @@ class UserPreferences(Base):
     paperless_api_token_encrypted = Column(Text, nullable=True)  # Encrypted API token
     paperless_username_encrypted = Column(Text, nullable=True)  # Encrypted username
     paperless_password_encrypted = Column(Text, nullable=True)  # Encrypted password
+    # Chosen authentication method (see app.services.paperless_auth_methods).
+    # NULL means never chosen: the first method with saved credentials is used.
+    paperless_auth_method = Column(String(32), nullable=True)
     default_storage_backend = Column(
         String(20), default="local", nullable=False
     )  # 'local', 'paperless', or 'papra'
     paperless_auto_sync = Column(Boolean, default=False, nullable=False)
     paperless_sync_tags = Column(Boolean, default=True, nullable=False)
     paperless_connection_verified = Column(Boolean, default=False, nullable=False)
+    paperless_verified_url = Column(String(500), nullable=True)
 
     # Papra integration fields
     papra_enabled = Column(Boolean, default=False, nullable=False)
     papra_url = Column(String(500), nullable=True)
     papra_api_token_encrypted = Column(Text, nullable=True)  # Encrypted API token
-    papra_organization_id = Column(String(255), nullable=True)  # Default organization ID
+    papra_organization_id = Column(
+        String(255), nullable=True
+    )  # Default organization ID
     papra_connection_verified = Column(Boolean, default=False, nullable=False)
+    papra_verified_url = Column(String(500), nullable=True)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Relationships
@@ -161,7 +199,7 @@ class UserTag(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     tag = Column(String(100), nullable=False)
     color = Column(String(7), nullable=True)  # Hex color e.g. #228be6, NULL = default
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
 
     # Relationships
     user = orm_relationship("User")
@@ -186,11 +224,14 @@ class SystemSetting(Base):
     - canonical_name_migration_complete: "true"
     - last_sync_timestamp: "2026-01-31T12:00:00Z"
     """
+
     __tablename__ = "system_settings"
 
     key = Column(String(100), primary_key=True)
     value = Column(Text, nullable=True)
 
     # Timestamps
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
-    updated_at = Column(DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
+    updated_at = Column(
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+    )

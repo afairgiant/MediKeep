@@ -1,127 +1,110 @@
 {
-  "auth": {
-    "login": {
-      "continueWith": "Continuer avec {{provider}}",
-      "createAccount": "Créer un nouveau compte",
-      "hidePassword": "Masquer le mot de passe",
-      "or": "ou",
-      "passwordPlaceholder": "Entrez votre mot de passe",
-      "registrationDisabled": "L'inscription de nouveaux utilisateurs est actuellement désactivée.",
-      "showPassword": "Afficher le mot de passe",
-      "submit": "Se connecter",
-      "submitting": "Connexion en cours...",
-      "title": "CONNEXION À VOTRE COMPTE",
-      "usernamePlaceholder": "Entrez votre nom d'utilisateur"
-    },
-    "userCreation": {
-      "accountCreated": "Compte créé avec succès ! Veuillez vous connecter avec vos identifiants.",
-      "backToLogin": "Retour à la connexion",
-      "cardSubtitle": "Remplissez le formulaire ci-dessous pour créer votre nouveau compte",
-      "cardTitle": "Détails du compte",
-      "nextSteps": {
-        "autoRecord": "Votre dossier patient sera automatiquement créé",
-        "dataSecure": "Toutes vos données sont sécurisées et confidentielles",
-        "loggedIn": "Vous serez connecté immédiatement après la création du compte",
-        "startManaging": "Vous pouvez commencer à gérer vos informations médicales immédiatement"
-      },
-      "pageSubtitle": "Rejoignez MediKeep aujourd'hui et gérez vos dossiers de santé en toute sécurité",
-      "pageTitle": "Créez votre compte",
-      "welcomeMessage": "Bienvenue {{name}} ! Votre compte a été créé avec succès.",
-      "whatHappensNext": "Que se passe-t-il ensuite ?"
+  "actions": {
+    "delete": "Supprimer",
+    "view": "Afficher"
+  },
+  "allergies": {
+    "messages": {
+      "loading": "Chargement des allergies..."
     }
   },
   "buttons": {
-    "addNew": "Ajouter",
+    "addNew": "Ajouter nouveau",
     "back": "Retour",
     "cancelSelection": "Annuler la sélection",
+    "clear": "Effacer",
     "create": "Créer",
     "delete": "Supprimer",
-    "done": "Terminé",
-    "link": "Lier",
-    "linkCondition": "Lier une pathologie",
-    "linkConditions": "Lier des pathologies",
-    "linkEquipment": "Lier un équipement",
-    "linkLabResult": "Lier un résultat de laboratoire",
-    "linkMedication": "Lier un médicament",
-    "linkVisit": "Lier une consultation",
+    "done": "Fait",
+    "link": "Connecter",
+    "linkEquipment": "Connecter équipement",
+    "linkLabResult": "Connecter résultat d'analyse",
+    "linkMedication": "Connecter médicament",
+    "linkMedications": "Connecter médicaments",
+    "linkVisit": "Connecter visite",
+    "openCalendar": "Ouvrir le calendrier",
     "print": "Imprimer",
-    "refresh": "Actualiser",
+    "refresh": "Rafraîchir",
     "restore": "Restaurer",
-    "save": "Enregistrer",
-    "saveChanges": "Enregistrer les modifications",
+    "save": "Sauvegarder",
+    "saveChanges": "Sauvegarder changements",
     "search": "Rechercher",
     "share": "Partager",
     "showLess": "Afficher moins",
     "showMore": "Afficher plus",
     "tryAgain": "Réessayer",
     "update": "Mettre à jour",
-    "view": "Voir"
+    "view": "Afficher"
   },
   "conditions": {
-    "addNew": "Ajouter une nouvelle pathologie",
-    "addTitle": "Ajouter une nouvelle pathologie",
+    "addNew": "Ajouter une nouvelle condition",
+    "addTitle": "Ajouter une nouvelle condition",
     "card": {
       "durationEnded": "{{duration}} (terminée)",
       "durationOngoing": "{{duration}} (en cours)"
     },
-    "editTitle": "Modifier la pathologie",
+    "editTitle": "Editer la condition",
     "form": {
-      "createCondition": "Créer une pathologie",
+      "createCondition": "Créer une condition",
       "descriptions": {
-        "codeDescription": "Description lisible des codes médicaux",
+        "codeDescription": "Description des codes lisible par un humain",
         "conditionName": "Nom alternatif optionnel",
-        "diagnosis": "Diagnostic principal ou pathologie",
-        "endDate": "Date de fin de la pathologie (le cas échéant)",
+        "diagnosis": "Diagnostic ou condition primaire",
+        "endDate": "Quand la condition a pris fin (si applicable)",
         "icd10Code": "Code de la Classification internationale des maladies",
-        "notes": "Informations complémentaires sur cette pathologie",
-        "onsetDate": "Date de début de la pathologie",
+        "notes": "Informations supplémentaires sur cette condition",
+        "onsetDate": "Quand la condition s'est déclarée",
         "practitioner": "Professionnel de santé associé",
-        "snomedCode": "Code SNOMED CT",
-        "tags": "Ajouter des étiquettes pour classer et organiser les pathologies"
+        "snomedCode": "Code de terminologie clinique SNOMED",
+        "tags": "Ajoutez des étiquettes pour catégoriser et organiser les conditions"
       },
-      "medicationsDescription": "Lier les médicaments utilisés pour traiter ou gérer cette pathologie.",
       "placeholders": {
         "codeDescription": "Description du code médical",
-        "conditionName": "Saisir le nom de la pathologie",
-        "diagnosis": "Saisir le diagnostic",
-        "icd10Code": "e.g., E11.9",
-        "notes": "Saisir les notes cliniques, observations ou informations supplémentaires",
-        "severity": "Sélectionner la sévérité",
-        "snomedCode": "e.g., 44054006"
+        "conditionName": "Saisissez le nom de la condition",
+        "diagnosis": "Saisissez le diagnostic",
+        "icd10Code": "ex : E11.9",
+        "notes": "Saisissez les notes cliniques, observations, ou autres détails supplémentaires",
+        "severity": "Sélectionnez la sévérité",
+        "snomedCode": "ex : 44054006"
       },
-      "saving": "Enregistrement de la pathologie...",
+      "saving": "Sauvegarde de la condition...",
       "severity": {
-        "critical": "Critique",
-        "mild": "Légère",
+        "lifeThreatening": "Danger mortel",
+        "mild": "Bénigne",
         "moderate": "Modérée",
         "severe": "Sévère"
       },
       "status": {
         "chronic": "Chronique"
       },
-      "updateCondition": "Mettre à jour la pathologie"
+      "updateCondition": "Mettre à jour la condition"
     },
-    "getStarted": "Cliquez sur « Ajouter une nouvelle pathologie » pour commencer.",
-    "loading": "Chargement des pathologies...",
+    "getStarted": "Cliquez sur \"Ajouter une nouvelle condition\" pour commencer.",
+    "loading": "Chargement des conditions...",
     "modal": {
       "labels": {
-        "endDate": "End Date",
-        "onsetDate": "Onset Date"
+        "endDate": "Fin",
+        "onsetDate": "Survenue"
       },
       "noNotesAvailable": "Aucune note clinique disponible",
       "sections": {
         "medicalCodes": "Codes médicaux"
       },
-      "title": "Détails de la pathologie"
+      "title": "Détails de la condition"
     },
-    "noResults": "Aucune pathologie médicale trouvée",
+    "noResults": "Aucune condition médicale trouvée",
     "notifications": {
-      "medicationLinkFailed": "La pathologie a été créée, mais certains médicaments n'ont pas pu être liés. Vous pouvez les lier manuellement en modifiant la pathologie.",
-      "medicationLinkWarning": "Problème de liaison de médicament"
+      "medicationLinkFailed": "La condition a été créée, mais certains médicaments n'ont pas pu être connectés. Vous pouvez les connecter manuellement en éditant cette condition.",
+      "medicationLinkWarning": "Problème de connexion de médicament"
     },
     "table": {
-      "icd10": "ICD-10"
+      "icd10": "CIM-10"
     }
+  },
+  "device": {
+    "name": "{{browser}} sur {{os}}",
+    "unknown": "Navigateur inconnu",
+    "mcpClient": "Client MCP"
   },
   "emergencyContacts": {
     "actions": {
@@ -129,16 +112,16 @@
     },
     "card": {
       "address": "Adresse :",
-      "email": "E-mail :",
+      "email": "Email :",
       "notes": "📝 Notes",
       "phone": "Téléphone :",
-      "primary": "PRINCIPAL",
-      "relationship": "Relation :",
+      "primary": "PRIMAIRE",
+      "relationship": "Lien de parenté :",
       "secondaryPhone": "Téléphone secondaire :"
     },
     "form": {
       "addTitle": "Ajouter un contact d'urgence",
-      "editTitle": "Modifier le contact d'urgence"
+      "editTitle": "Editer un contact d'urgence"
     },
     "page": {
       "loading": "Chargement des contacts d'urgence...",
@@ -146,45 +129,44 @@
       "noContactsDescription": "Il est important d'avoir des contacts d'urgence disponibles en cas d'urgence médicale."
     },
     "table": {
-      "primary": "Principal"
+      "primary": "Primaire"
     },
     "viewModal": {
-      "contactInfo": "📞 Coordonnées",
-      "editContact": "Modifier le contact",
+      "contactInfo": "📞 Informations de contact",
       "icon": "🚨",
       "notes": "📝 Notes",
-      "primaryPhone": "Téléphone principal",
+      "primaryPhone": "Téléphone primaire",
       "secondaryPhone": "Téléphone secondaire",
       "title": "Détails du contact d'urgence"
     }
   },
   "equipment": {
-    "addEquipment": "Ajouter un équipement",
+    "addEquipment": "Ajouter de l'équipement",
     "addFirstEquipment": "Ajouter votre premier équipement",
-    "editEquipment": "Modifier l'équipement",
+    "editEquipment": "Editer un équipement",
     "fields": {
       "modelNumber": "Modèle",
-      "nextService": "Prochain entretien",
-      "prescribedDate": "Prescrit le",
-      "serialNumber": "N° de série"
+      "nextService": "Prochain service",
+      "prescribedDate": "Prescrit",
+      "serialNumber": "Numéro de série"
     },
     "form": {
-      "create": "Créer l'équipement",
-      "lastService": "Date du dernier entretien",
-      "manufacturerPlaceholder": "e.g., ResMed, Philips",
+      "create": "Créer un équipement",
+      "lastService": "Dernière date de service",
+      "manufacturerPlaceholder": "ex : ResMed, Philips",
       "modelNumber": "Numéro de modèle",
-      "modelPlaceholder": "e.g., AirSense 11",
-      "namePlaceholder": "e.g., ResMed AirSense 11",
-      "nextService": "Date du prochain entretien",
+      "modelPlaceholder": "ex : AirSense 11",
+      "namePlaceholder": "ex : ResMed AirSense 11",
+      "nextService": "Prochaine date de service",
       "notesPlaceholder": "Notes supplémentaires sur cet équipement",
       "practitioner": "Prescrit par",
       "prescribedDate": "Date de prescription",
-      "saving": "Enregistrement de l'équipement...",
+      "saving": "Sauvegarde de l'équipement...",
       "serialPlaceholder": "Numéro de série de l'équipement",
       "supplierPlaceholder": "Fournisseur de l'équipement",
       "type": "Type d'équipement",
       "update": "Mettre à jour l'équipement",
-      "usageInstructions": "Instructions d'utilisation",
+      "usageInstructions": "Instructions d'usage",
       "usagePlaceholder": "Comment utiliser cet équipement"
     },
     "loading": "Chargement de l'équipement...",
@@ -192,186 +174,82 @@
     "startAdding": "Commencez par ajouter votre premier équipement médical.",
     "viewModal": {
       "dates": "Dates importantes",
-      "lastService": "Dernier entretien",
+      "lastService": "Dernier service",
       "manufacturerDetails": "Détails du fabricant",
       "modelNumber": "Numéro de modèle",
-      "nextService": "Prochain entretien",
+      "nextService": "Prochain service",
       "prescribedBy": "Prescrit par",
       "prescribedDate": "Date de prescription",
       "title": "Détails de l'équipement",
       "type": "Type d'équipement",
-      "usageInstructions": "Instructions d'utilisation"
+      "usageInstructions": "Instructions d'usage"
     }
   },
   "errors": {
     "invalidPhone": "Veuillez saisir un numéro de téléphone valide",
-    "loadFailed": "Échec du chargement"
-  },
-  "exportPage": {
-    "availableData": {
-      "moreItems_one": "{{count}} more item",
-      "moreItems_many": "{{count}} more items",
-      "moreItems_other": "{{count}} more items",
-      "title": "Données disponibles"
-    },
-    "buttons": {
-      "bulkExport_one": "Bulk Export {{count}} type as ZIP",
-      "bulkExport_many": "Bulk Export {{count}} types as ZIP",
-      "bulkExport_other": "Bulk Export {{count}} types as ZIP",
-      "creatingZip": "Création du ZIP...",
-      "exportAs": "Exporter {{scope}} en {{format}}",
-      "exporting": "Exportation en cours...",
-      "goToDashboard": "Accéder au tableau de bord",
-      "refreshPage": "Actualiser la page",
-      "bulkExport": "Exportation groupée de {{count}} types en ZIP"
-    },
-    "configuration": {
-      "bulkSelection": {
-        "label": "Sélectionner les types de données pour l'exportation groupée"
-      },
-      "dataToExport": {
-        "label": "Données à exporter",
-        "placeholder": "Sélectionner le type de données"
-      },
-      "dateRange": {
-        "endDate": "Date de fin (optionnelle)",
-        "startDate": "Date de début (optionnelle)"
-      },
-      "format": {
-        "label": "Format d'exportation",
-        "placeholder": "Sélectionner le format"
-      },
-      "includeFiles": "Inclure les pièces jointes (crée un fichier ZIP)",
-      "includePatientInfo": {
-        "description": "Décochez pour exclure les informations personnelles du patient pour des raisons de confidentialité",
-        "label": "Inclure les informations du patient (nom, données démographiques, etc.)"
-      },
-      "title": "Configuration de l'exportation"
-    },
-    "description": "Téléchargez vos données médicales dans différents formats pour la sauvegarde ou le partage avec des professionnels de santé",
-    "errors": {
-      "bulkExportFailed": "L'exportation groupée a échoué : {{message}}",
-      "bulkInvalidSettings": "Veuillez vérifier vos paramètres d'exportation groupée. Assurez-vous d'avoir sélectionné au moins un type de données et un format valide.",
-      "bulkNoDataFound": "Aucune donnée trouvée pour les critères d'exportation sélectionnés. Essayez de sélectionner d'autres types de données ou d'ajuster la plage de dates.",
-      "exportFailed": "L'exportation a échoué : {{message}}",
-      "invalidSettings": "Veuillez vérifier vos paramètres d'exportation. Assurez-vous d'avoir sélectionné un type de données et un format valides.",
-      "loadFailed": "Échec du chargement des données d'exportation : {{message}}",
-      "noActivePatient": "Aucun profil patient n'est actuellement sélectionné. Veuillez sélectionner un patient depuis le tableau de bord pour utiliser la fonction d'exportation.",
-      "noDataFound": "Aucune donnée trouvée pour les critères d'exportation sélectionnés. Essayez de sélectionner un autre type de données ou une autre plage de dates.",
-      "noDataType": "Veuillez sélectionner au moins un type de données pour l'exportation groupée",
-      "sessionExpired": "Votre session a expiré. Veuillez actualiser la page ou vous reconnecter pour accéder aux fonctions d'exportation.",
-      "validationFailed": "{{errors}}"
-    },
-    "exportMode": {
-      "bulkDescription": "Exporter plusieurs types de données ensemble dans un fichier ZIP",
-      "bulkExport": "Exportation groupée",
-      "singleDescription": "Exporter un seul type de données dans le format de votre choix",
-      "singleExport": "Exportation simple",
-      "title": "Mode d'exportation"
-    },
-    "icon": "📤",
-    "information": {
-      "bulk": {
-        "description": "Crée un fichier ZIP contenant plusieurs types de données dans le format de votre choix pour une sauvegarde complète des données.",
-        "title": "Exportation groupée :"
-      },
-      "csv": {
-        "description": "Valeurs séparées par des virgules, adaptées aux tableurs comme Excel ou Google Sheets.",
-        "title": "Format CSV :"
-      },
-      "fileAttachments": {
-        "description": "Lorsque disponible pour les exportations PDF, les fichiers de résultats de laboratoire peuvent être inclus dans une archive ZIP.",
-        "title": "Pièces jointes :"
-      },
-      "json": {
-        "description": "Format de données structurées lisible par machine, idéal pour l'importation dans d'autres systèmes ou applications.",
-        "title": "Format JSON :"
-      },
-      "pdf": {
-        "description": "Format de document lisible par l'homme, idéal pour l'impression ou le partage avec des professionnels de santé.",
-        "title": "Format PDF :"
-      },
-      "title": "Informations sur l'exportation"
-    },
-    "loading": "Chargement des options d'exportation...",
-    "success": {
-      "bulkExportComplete_one": "Bulk export completed successfully! Your ZIP file containing {{count}} data type has been downloaded.",
-      "bulkExportComplete_many": "Bulk export completed successfully! Your ZIP file containing {{count}} data types has been downloaded.",
-      "bulkExportComplete_other": "Bulk export completed successfully! Your ZIP file containing {{count}} data types has been downloaded.",
-      "exportComplete": "Exportation terminée avec succès ! Votre fichier {{format}} a été téléchargé.",
-      "bulkExportComplete": "Exportation groupée terminée avec succès ! Votre fichier ZIP contenant {{count}} types de données a été téléchargé."
-    },
-    "title": "Exporter les dossiers de santé",
-    "scopes": {
-      "all": "Tous les enregistrements",
-      "encounters": "Consultations"
-    }
+    "loadFailed": "Echec du chargement"
   },
   "familyHistory": {
     "addFamilyMember": "Ajouter un membre de la famille",
     "card": {
-      "addCondition": "Ajouter une pathologie",
+      "addCondition": "Ajouter une condition",
       "age": "Âge",
       "birthYear": "Année de naissance",
-      "cannotEditSharedMember": "Impossible de modifier un membre partagé",
-      "conditionCount_many": "{{count}} Condition(s)",
-      "conditions": "pathologies",
+      "cannotEditSharedMember": "Impossible d'éditer un membre partagé",
+      "conditions": "conditions",
       "deathYear": "Année de décès",
       "deceased": "Décédé(e)",
-      "diagnosedAtAge": "Diagnostiqué(e) à l'âge de {{age}} ans",
-      "noConditionsRecorded": "Aucune pathologie médicale enregistrée",
+      "diagnosedAtAge": "Diagnostiqué(e) à {{age}} ans",
+      "noConditionsRecorded": "Aucune condition médicale enregistrée",
       "notSelectable": "Non sélectionnable",
       "selected": "Sélectionné(e)",
-      "sharedBy": "Partagé par",
+      "sharedBy": "Partagé(e)",
       "subtitle": "Membre de la famille",
       "years": "ans"
     },
-    "clickToSelectForSharing_many": "Click on family member cards to select them for sharing. {{count}} selected.",
-    "conditionCountAcrossMembers": "{{conditionCount}} pathologie(s) pour {{memberCount}} membre(s) de la famille",
+    "conditionCountAcrossMembers": "{{conditionCount}} condition(s) parmi {{memberCount}} membre(s) de la famille",
     "confirmations": {
-      "deleteCondition": "Êtes-vous sûr de vouloir supprimer cette pathologie ?",
-      "deleteMember": "Êtes-vous sûr de vouloir supprimer ce membre de la famille ?"
+      "deleteCondition": "Voulez-vous vraiment supprimer cette condition ?",
+      "deleteMember": "Voulez-vous vraiment supprimer ce membre de la famille ?"
     },
     "emptyState": {
       "addFirstMember": "Ajouter votre premier membre de la famille",
       "noFamilyMembers": "Aucun membre de la famille pour l'instant",
-      "startBuilding": "Commencez à construire votre historique médical familial en ajoutant votre premier membre de la famille."
+      "startBuilding": "Commencez à établir vos antécédents médicaux familiaux en ajoutant votre premier membre de la famille."
     },
-    "endSharingMode": "Terminer le mode de partage",
+    "endSharingMode": "Quitter le mode de partage",
     "errors": {
-      "createdButFailedRefresh": "Membre de la famille créé avec succès, mais échec de la mise à jour de la liste. Veuillez recharger la page pour voir les modifications.",
-      "failedToDeleteCondition": "Échec de la suppression de la pathologie",
-      "failedToSaveCondition": "Échec de l'enregistrement de la pathologie",
-      "familyMemberNotAvailable": "Informations sur le membre de la famille non disponibles",
-      "updatedButFailedRefresh": "Membre de la famille mis à jour avec succès, mais échec de la mise à jour de la liste. Veuillez recharger la page pour voir les modifications."
+      "createdButFailedRefresh": "Membre de la famille créé avec succès, mais échec du rafraîchissement de la liste. Veuillez recharger la page pour voir les changements.",
+      "failedToDeleteCondition": "Echec de suppression de la condition",
+      "failedToSaveCondition": "Echec de sauvegarde de la condition",
+      "familyMemberNotAvailable": "Informations du membre de la famille non disponibles",
+      "updatedButFailedRefresh": "Membre de la famille mis à jour avec succès, mais échec du rafraîchissement de la liste. Veuillez recharger la page pour voir les changements."
     },
     "form": {
-      "addConditionForMember": "Ajouter une pathologie pour {{name}}",
+      "addConditionForMember": "Ajouter une condition pour {{name}}",
       "addMemberTitle": "Ajouter un membre de la famille",
-      "editConditionForMember": "Modifier la pathologie de {{name}}",
-      "editMemberTitle": "Modifier le membre de la famille"
+      "editConditionForMember": "Editer une condition pour {{name}}",
+      "editMemberTitle": "Editer un membre de la famille"
     },
-    "loadingFamilyHistory": "Chargement de l'historique familial...",
+    "loadingFamilyHistory": "Chargement des antécédents familiaux...",
     "manageInvitations": "Gérer les invitations",
-    "memberCountRecorded_many": "{{count}} family member(s) recorded",
     "notifications": {
-      "cannotDelete": "Impossible de supprimer",
-      "cannotDeleteShared": "Vous ne pouvez pas supprimer les antécédents familiaux partagés",
-      "cannotEdit": "Impossible de modifier",
-      "cannotEditShared": "Vous ne pouvez pas modifier les antécédents familiaux partagés"
+      "cannotDelete": "Suppression impossible",
+      "cannotDeleteShared": "Vous ne pouvez pas supprimer les données d'antécédents familiaux partagées",
+      "cannotEdit": "Edition impossible",
+      "cannotEditShared": "Vous ne pouvez pas éditer les données d'antécédents familiaux partagées"
     },
     "pageTitle": "Antécédents médicaux familiaux",
-    "sharedConditionCountAcrossMembers": "{{conditionCount}} pathologie(s) pour {{memberCount}} membre(s) de la famille partagé(s)",
+    "sharedConditionCountAcrossMembers": "{{conditionCount}} condition(s) parmi {{memberCount}} membre(s) de la famille partagés",
     "sharedMemberCount": "{{filteredCount}} sur {{totalCount}} membre(s) de la famille partagé(s) avec vous",
-    "sharedMembersCannotBeSelected": "Les membres de la famille partagés ne peuvent pas être sélectionnés pour un partage supplémentaire.",
+    "sharedMembersCannotBeSelected": "Les membres de la famille partagés ne peuvent être sélectionnés pour effectuer un partage.",
     "sharedTableName": "Antécédents familiaux partagés",
-    "shareSelected_many": "Share Selected ({{count}})",
     "sharingMode": "Mode de partage",
-    "sharingModeActive": "Mode de partage actif",
+    "sharingModeActive": "Mode de partage activé",
     "table": {
-      "diagnosisAge": "Âge au diagnostic",
+      "diagnosisAge": "Age de diagnostic",
       "familyMember": "Membre de la famille",
-      "noConditions": "Aucune pathologie",
+      "noConditions": "Aucune condition",
       "sharedBy": "Partagé par",
       "yearsOld": "{{age}} ans"
     },
@@ -380,15 +258,15 @@
       "sharedWithMe": "Partagé avec moi"
     },
     "viewModal": {
-      "addCondition": "Ajouter une pathologie médicale",
-      "cannotAddConditionsShared": "Impossible d'ajouter des pathologies à un membre de la famille partagé",
-      "cannotDeleteConditionsShared": "Impossible de supprimer les pathologies d'un membre de la famille partagé",
-      "cannotEditConditionsShared": "Impossible de modifier les pathologies d'un membre de la famille partagé",
-      "cannotEditShared": "Impossible de modifier un membre de la famille partagé",
-      "deleteCondition": "Supprimer la pathologie",
-      "editCondition": "Modifier la pathologie",
-      "editFamilyMember": "Modifier le membre de la famille",
-      "editMember": "Modifier le membre de la famille",
+      "addCondition": "Ajouter une condition médicale",
+      "cannotAddConditionsShared": "Impossible d'ajouter des conditions à un membre de la famille partagé",
+      "cannotDeleteConditionsShared": "Impossible de supprimer les conditions d'un membre de la famille partagé",
+      "cannotEditConditionsShared": "Impossible d'éditer les conditions d'un membre de la famille partagé",
+      "cannotEditShared": "Impossible d'éditer un membre de la famille partagé",
+      "deleteCondition": "Supprimer la condition",
+      "editCondition": "Editer les conditions",
+      "editFamilyMember": "Editer le membre de la famille",
+      "editMember": "Editer le membre de la famille",
       "memberDetails": "Détails du membre",
       "modalTitle": "Antécédents médicaux familiaux",
       "sharedAt": "Partagé le",
@@ -396,155 +274,235 @@
     }
   },
   "fields": {
-    "notes": {
-      "description": "Toute information ou note supplémentaire",
-      "placeholder": "Informations complémentaires..."
+    "endDate": {
+      "description": "Quand cela s'est terminé (si applicable)",
+      "label": "Date de fin",
+      "placeholder": "Sélectionnez la date de fin"
     },
-    "tags": {
-      "description": "Add tags to help organize and search",
-      "placeholder": "Add tags to organize..."
+    "notes": {
+      "description": "Tout détail ou note supplémentaire",
+      "placeholder": "Informations supplémentaires..."
     },
     "startDate": {
+      "description": "Quand cela a commencé",
       "label": "Date de début",
-      "description": "Date de début",
-      "placeholder": "Sélectionner la date de début"
-    },
-    "endDate": {
-      "label": "Date de fin",
-      "description": "Date de fin (le cas échéant)",
-      "placeholder": "Sélectionner la date de fin"
+      "placeholder": "Sélectionnez la date de début"
     },
     "status": {
       "description": "Statut actuel"
+    },
+    "tags": {
+      "description": "Ajoutez des étiquettes pour vous aider à organiser et rechercher cette entrée ultérieurement",
+      "placeholder": "Ajoutez des étiquettes pour organiser et trouver cette entrée"
     }
   },
   "filters": {
     "clear": "Effacer",
-    "itemCount": "{{filtered}} sur {{total}} éléments",
-    "moreFilters_many": "{{count}} more filters",
-    "title": "Filtres et recherche"
+    "itemCount": "{{filtered}} sur {{total}} objets",
+    "title": "Filtres et recherche",
+    "toggle": "Activer les filtres",
+    "placeholders": {
+      "status": "Statut",
+      "medicationType": "Type de médicament",
+      "category": "Catégorie",
+      "prescriber": "Médecin prescrivant",
+      "pharmacy": "Pharmacie",
+      "dateRange": "Plage temporelle",
+      "orderedDate": "Date de prescription",
+      "completedDate": "Date de complétion",
+      "results": "Résultats",
+      "priority": "Priorité",
+      "files": "Fichiers",
+      "sortBy": "Trier par"
+    },
+    "sortAscending": "A-Z",
+    "sortDescending": "Z-A",
+    "defaults": {
+      "all": "Tout",
+      "status": {
+        "all": "Tous les status",
+        "active": "Actif",
+        "inactive": "Inactif"
+      },
+      "dateRange": {
+        "all": "Depuis toujours",
+        "today": "Aujourd'hui",
+        "week": "Cette semaine",
+        "month": "Ce mois",
+        "year": "Cette année",
+        "pastYear": "Les 12 derniers mois",
+        "lastYear": "L'an dernier"
+      },
+      "result": {
+        "all": "Tous les résultats"
+      },
+      "type": {
+        "all": "Tous les types"
+      },
+      "files": {
+        "all": "Toutes les entrées"
+      },
+      "medicationType": {
+        "all": "Tous les types"
+      },
+      "orderedDate": {
+        "all": "Toutes les dates de prescription"
+      },
+      "completedDate": {
+        "all": "Toutes les dates de complétion"
+      }
+    }
   },
   "immunizations": {
-    "addImmunization": "Ajouter une nouvelle vaccination",
-    "addNewImmunization": "Ajouter une nouvelle vaccination",
+    "addImmunization": "Ajouter une nouvelle immunisation",
+    "addNewImmunization": "Ajouter une nouvelle immunisation",
     "card": {
       "practitionerId": "ID : {{id}}"
     },
-    "clickToGetStarted": "Cliquez sur « Ajouter une nouvelle vaccination » pour commencer.",
-    "editImmunization": "Modifier la vaccination",
+    "clickToGetStarted": "Cliquez sur \"Ajouter une nouvelle immunisation\" pour commencer.",
+    "editImmunization": "Editer une immunisation",
     "form": {
       "adminRoute": "Voie d'administration",
       "adminRouteDesc": "Méthode d'administration",
-      "adminRoutePlaceholder": "Sélectionner la voie d'administration",
-      "adminSiteDesc": "Lieu d'administration du vaccin",
-      "adminSitePlaceholder": "Sélectionner le site d'administration",
-      "clinicalNotesDesc": "Informations supplémentaires sur cette vaccination",
-      "clinicalNotesPlaceholder": "Saisir les notes cliniques, réactions ou informations supplémentaires",
-      "createImmunization": "Créer une vaccination",
-      "dateAdministeredDesc": "Date d'administration du vaccin",
-      "doseNumberDesc": "Numéro de dose dans la série",
-      "doseNumberPlaceholder": "Saisir le numéro de dose",
-      "expirationDateDesc": "Date d'expiration du vaccin",
-      "location": "Lieu/Établissement",
-      "locationDesc": "Lieu d'administration du vaccin",
-      "locationPlaceholder": "e.g., CVS Pharmacy, Hospital, Clinic",
+      "adminRoutePlaceholder": "Sélectionnez la voie d'administration",
+      "adminSiteDesc": "A quel endroit le vaccin a été administré",
+      "adminSitePlaceholder": "Sélectionnez le site d'administration",
+      "clinicalNotesDesc": "Informations supplémentaires sur cette immunisation",
+      "clinicalNotesPlaceholder": "Saisissez les notes cliniques, réactions, ou détails supplémentaires",
+      "createImmunization": "Créer une immunisation",
+      "dateAdministeredDesc": "Quand le vaccin a été administré",
+      "doseNumberDesc": "Quelle dose dans la série",
+      "doseNumberPlaceholder": "Saisissez le numéro de dose",
+      "expirationDateDesc": "Quand le vaccin expire",
+      "location": "Lieu/Etablissement",
+      "locationDesc": "En quel lieu le vaccin a été administré",
+      "locationPlaceholder": "ex : Pharmacie, hôpital, clinique",
       "lotNumberDesc": "Numéro de lot du vaccin",
-      "lotNumberPlaceholder": "Saisir le numéro de lot",
+      "lotNumberPlaceholder": "Saisissez le numéro de lot",
       "manufacturerDesc": "Fabricant du vaccin",
-      "manufacturerPlaceholder": "Saisir le fabricant",
-      "ndcNumberDesc": "Code national du médicament",
-      "ndcNumberPlaceholder": "e.g., 12345-6789-01",
+      "manufacturerPlaceholder": "Saisissez le fabricant",
+      "ndcNumberDesc": "Numéro du National Drug Code américain",
+      "ndcNumberPlaceholder": "ex : 12345-6789-01",
       "practitionerDesc": "Professionnel de santé ayant administré le vaccin",
-      "practitionerPlaceholder": "Sélectionner le praticien administrateur",
+      "practitionerPlaceholder": "Sélectionnez le médecin ayant administré",
       "routeID": "Intradermique (ID)",
       "routeIM": "Intramusculaire (IM)",
-      "routeIV": "Intraveineux (IV)",
+      "routeIV": "Intraveineuse (IV)",
       "routeSC": "Sous-cutané (SC)",
-      "savingImmunization": "Enregistrement de la vaccination...",
+      "savingImmunization": "Sauvegarde de l'immunisation...",
       "siteLeftArm": "Bras gauche",
       "siteLeftDeltoid": "Deltoïde gauche",
       "siteLeftThigh": "Cuisse gauche",
       "siteRightArm": "Bras droit",
       "siteRightDeltoid": "Deltoïde droit",
       "siteRightThigh": "Cuisse droite",
-      "tagsDesc": "Ajouter des étiquettes pour classer et organiser les vaccinations",
-      "tradeName": "Nom commercial/officiel",
-      "tradeNameDesc": "Nom officiel complet figurant dans la documentation du vaccin",
-      "tradeNamePlaceholder": "e.g., Flublok TRIV 2025-2026 PFS",
-      "updateImmunization": "Mettre à jour la vaccination",
-      "vaccineNameDesc": "Nom courant du vaccin",
-      "vaccineNamePlaceholder": "e.g., Flu Shot, COVID-19, Tdap"
+      "tagsDesc": "Ajoutez des étiquettes pour catégoriser et organiser les immunisations",
+      "tradeName": "Nom formel/commercial",
+      "tradeNameDesc": "Nom formel complet de la documentation du vaccin",
+      "tradeNamePlaceholder": "ex : INFLUVAC INJ SRG0,5ML A/AIG 1",
+      "updateImmunization": "Mettre à jour l'immunisation",
+      "vaccineNameDesc": "Nom commun pour le vaccin",
+      "vaccineNamePlaceholder": "ex : vaccin contre la grippe, COVID-19, DTP"
     },
-    "loadingImmunizations": "Chargement des vaccinations...",
-    "noImmunizationsFound": "Aucune vaccination trouvée",
+    "history": {
+      "noPatient": "Sélectionnez un patient pour voir son historique."
+    },
+    "loadingImmunizations": "Chargement des immunisations...",
+    "noImmunizationsFound": "Aucune immunisation trouvée",
     "table": {
       "site": "Site"
+    },
+    "tabs": {
+      "history": "Historique",
+      "records": "Données"
     },
     "viewModal": {
       "adminDetails": "Détails d'administration",
       "doseHash": "Dose n°{{number}}",
-      "locationFacility": "Lieu/Établissement",
-      "title": "Détails de la vaccination",
+      "locationFacility": "Lieu/Etablissement",
+      "title": "Détails de l'immunisation",
       "tradeName": "Nom commercial",
       "vaccineInfo": "Informations sur le vaccin"
     }
   },
+  "inlineCreate": {
+    "add": {
+      "condition": "Ajouter condition",
+      "injury": "Ajouter blessure",
+      "medication": "Ajouter médicament",
+      "treatment": "Ajouter traitement",
+      "labResult": "Ajouter résultat d'analyse",
+      "equipment": "Ajouter équipement",
+      "procedure": "Ajouter procédure",
+      "symptom": "Ajouter symptôme",
+      "visit": "Ajouter visite"
+    },
+    "createError": "Création impossible. Veuillez réessayer.",
+    "created": "Création réussie.",
+    "createdLinked": "Création et connexion réussies.",
+    "createdPending": "Création réussie. La connexion sera effectuée au moment de la sauvegarde.",
+    "linkFailed": "Création réussie, mais connexion impossible. Celle-ci peut être réalisée depuis la liste.",
+    "loadError": "Impossible d'ouvrir ce formulaire. Rien dans le dialogue en arrière-plan n'a été modifié. Veuillez réessayer.",
+    "uploadFailed": "Création réussie, mais certains fichiers n'ont pas pu être téléversés. Vous pouvez les ajouter en éditant l'entrée."
+  },
   "insurance": {
     "actions": {
-      "addNew": "+ Ajouter une nouvelle assurance"
+      "addNew": "+ Ajouter une assurance"
     },
     "card": {
-      "annualMax": "Plafond annuel",
-      "basic": "De base",
-      "bin": "BIN",
+      "annualMax": "Maximum annuel",
+      "basic": "Basique",
+      "bin": "BIN (numéro américain)",
       "deductible": "Franchise",
-      "effective": "En vigueur",
-      "examCopay": "Participation examen",
-      "expires": "Expire",
-      "frameAllowance": "Allocation montures",
+      "effective": "Effectif dès",
+      "examCopay": "Ticket modérateur pour examens",
+      "expires": "Expire le",
+      "frameAllowance": "Allocation de monture",
       "group": "Groupe",
-      "holder": "Titulaire",
-      "member": "Adhérent",
-      "memberId": "N° d'adhérent",
-      "pcn": "PCN",
-      "pcpCopay": "Participation médecin traitant",
-      "plan": "Régime",
+      "holder": "Détenteur",
+      "member": "Membre",
+      "memberId": "ID de membre",
+      "pcn": "PCN (numéro américain)",
+      "pcpCopay": "Ticket modérateur pour soins médicaux",
+      "plan": "Formule",
       "preventive": "Préventif",
-      "primary": "Principal",
-      "specialistCopay": "Participation spécialiste"
+      "primary": "Primaire",
+      "specialistCopay": "Ticket modérateur pour soins spécialisés"
     },
-    "description": "Gérez vos informations d'assurance et vos cartes numériques",
+    "description": "Gérez les informations de vos assurances et vos cartes digitales",
     "empty": {
       "addFirst": "Ajouter votre première assurance",
       "noData": "Commencez par ajouter votre première assurance.",
       "title": "Aucune assurance trouvée"
     },
     "form": {
-      "addTitle": "Ajouter une nouvelle assurance",
-      "editTitle": "Modifier l'assurance"
+      "addTitle": "Ajouter une assurance",
+      "editTitle": "Editer l'assurance"
     },
-    "loading": "Chargement des dossiers d'assurance...",
+    "loading": "Chargement des données d'assurances...",
     "viewModal": {
-      "additionalDetails": "Détails supplémentaires de la couverture",
-      "claimsAddress": "Adresse pour les demandes de remboursement",
-      "claimsPhone": "Téléphone pour les demandes de remboursement",
+      "additionalDetails": "Détails de couverture supplémentaires",
+      "attachedDocuments": "Pièces jointes",
+      "claimsAddress": "Adresse de demandes",
+      "claimsPhone": "Téléphone de demandes",
       "coinsurance": "Coassurance",
       "copay": "Ticket modérateur",
+      "coverageDetails": "Détails de la couverture",
       "coveragePeriod": "Période de couverture",
-      "customerServicePhone": "Téléphone du service clientèle",
+      "customerServicePhone": "Téléphone du service client",
       "deductible": "Franchise",
       "dentalCoverage": "Couverture dentaire",
-      "effectiveDate": "Date d'entrée en vigueur",
-      "employerGroup": "Employeur / Parrain du groupe",
+      "effectiveDate": "Date d'effectivité",
+      "employerGroup": "Employeur/Sponsor de groupe",
       "memberInfo": "Informations du membre",
       "memberName": "Nom du membre",
-      "mentalHealthCoverage": "Couverture en santé mentale",
-      "outOfPocketMax": "Plafond des frais à la charge de l'assuré",
-      "pharmacyNetworkInfo": "Informations sur le réseau de pharmacies",
-      "policyHolder": "Titulaire de la police",
-      "prescriptionCoverage": "Couverture des ordonnances",
+      "mentalHealthCoverage": "Couverture de santé mentale",
+      "outOfPocketMax": "Déboursé maximum",
+      "pharmacyNetworkInfo": "Informations du réseau de pharmacie",
+      "policyHolder": "Assuré",
+      "prescriptionCoverage": "Couverture de prescription",
       "printCard": "Imprimer la carte",
-      "sameAsMember": "Identique au membre",
+      "sameAsMember": "Même que le membre",
       "tabs": {
         "contact": "Contact",
         "coverage": "Couverture"
@@ -553,758 +511,624 @@
       "visionCoverage": "Couverture optique"
     }
   },
+  "invitations": {
+    "from": "De"
+  },
   "key": "Par défaut {{var}}",
   "labels": {
     "addCustom": "+ Ajouter \"{{value}}\"",
-    "linkedMedications": "Médicaments associés",
+    "conditionsAvailableToLink": "{{count}} conditions pouvant être connectées",
+    "expectedFrequency": "Fréquence attendue",
+    "labResultsAvailableToLink_one": "{{count}} résultat d'analyse pouvant être connecté",
+    "labResultsAvailableToLink_other": "{{count}} résultats d'analyse pouvant être connectés",
     "loading": "Chargement...",
-    "loadingOption": "Chargement de {{option}}...",
-    "loadingRelatedConditions": "Chargement des pathologies associées...",
+    "verifyingAuthentication": "Vérification de l'authentification...",
+    "loadingOption": "Chargement : {{option}}...",
+    "medicationsAvailableToLink": "{{count}} médicaments pouvant être connectés",
     "new": "Nouveau",
     "no": "Non",
-    "noConditionsLinked": "Aucune pathologie liée à ce résultat d'analyse",
-    "noEncountersLinked": "Aucune consultation liée à ce traitement",
-    "noEquipmentLinked": "Aucun équipement lié à ce traitement",
-    "noLabResultsLinked": "Aucun résultat d'analyse lié à cette consultation",
-    "noMedicationsLinked": "No medications linked to this treatment",
-    "none": "—",
-    "noRating": "Aucune évaluation",
-    "notAvailable": "N/D",
-    "notCompleted": "Non terminé",
-    "noVisitsLinked": "Aucune consultation liée à ce résultat d'analyse",
+    "noConditionsLinkedToMedication": "Aucune condition connectée à ce médicament",
+    "noDate": "Aucune date",
+    "noEncountersLinked": "Aucune visite connectée à ce traitement",
+    "noEquipmentLinked": "Aucun équipement connecté à ce traitement",
+    "noLabResultsLinked": "Aucun résultat d'analyse connecté à cette visite",
+    "noMedicationsLinked": "Aucun médicament connecté à cette condition",
+    "none": "Aucun",
+    "noRating": "Aucun avis",
+    "notAvailable": "N/A",
+    "notCompleted": "Non complété(e)",
+    "opensInNewTab": "(s'ouvre dans un nouvel onglet)",
     "ordered": "Prescrit",
-    "ratingStars_one": "{{count}}/5 star",
-    "ratingStars_many": "{{count}}/5 stars",
-    "ratingStars_other": "{{count}}/5 stars",
-    "selectPurpose": "Sélectionner l'objet",
-    "viewDetails": "View Details",
-    "viewPharmacyDetails": "Voir les détails de la pharmacie",
-    "visitDate": "Date de la consultation",
-    "visitWebsite": "Visiter le site web ↗",
-    "yes": "Oui",
+    "phoneNumber": "Numéro de téléphone",
+    "pleaseTryAgain": "Veuillez réessayer.",
     "ratingStars": "{{count}}/5 étoiles",
-    "phoneNumber": "Numéro de téléphone"
+    "ratingStars_one": "{{count}}/5 étoile",
+    "ratingStars_other": "{{count}}/5 étoiles",
+    "viewDetails": "Voir les détails",
+    "viewPharmacyDetails": "Voir les détails de la pharmacie",
+    "visitWebsite": "Visiter le site web ↗",
+    "yes": "Oui"
   },
   "labResults": {
-    "addFirst": "Add Your First Lab Result",
-    "addNew": "+ Ajouter un nouveau résultat d'analyse",
-    "addTitle": "Ajouter un nouveau résultat d'analyse",
-    "continueEditing": "Continuer la modification",
-    "createAndContinue": "Créer et télécharger le PDF",
-    "createFailed": "Échec de la création du résultat d'analyse",
-    "createFailedTryAgain": "Échec de la création du résultat d'analyse. Veuillez réessayer.",
-    "creatingLabResult": "Création du résultat d'analyse...",
-    "deleteEmptyLabResult": "Supprimer le résultat d'analyse",
-    "deleteFailed": "Échec de la suppression du résultat d'analyse",
-    "discardParsedData": "Ignorer les données analysées",
-    "editTitle": "Modifier le résultat d'analyse",
-    "errorOccurred": "Une erreur s'est produite",
-    "form": {
-      "linkedVisits": "Consultations associées",
-      "linkVisitsDescription": "Associez ce résultat d'analyse aux consultations lors desquelles il a été prescrit ou examiné.",
-      "linkVisitsTitle": "Lier aux consultations"
-    },
-    "keepEmptyLabResult": "Conserver le résultat d'analyse",
-    "labResultDeleted": "Résultat d'analyse supprimé",
-    "loading": "Chargement des résultats d'analyses...",
-    "loadingHint": "If this takes too long, please refresh the page",
-    "modal": {
-      "editLabResult": "Modifier le résultat d'analyse",
-      "labels": {
-        "testType": "Type d'examen"
-      },
-      "sections": {
-        "associatedFiles": "Documents associés",
-        "testInfo": "Informations sur l'examen",
-        "testResults": "Résultats de l'examen"
-      },
-      "tabs": {
-        "testComponents": "Composantes de l'examen"
-      },
-      "title": "Détails du résultat d'analyse"
-    },
-    "networkError": "Erreur réseau. Veuillez vérifier votre connexion et réessayer.",
-    "noResults": "No Lab Results Found",
-    "patientIdRequired": "L'identifiant du patient est requis. Veuillez d'abord sélectionner un patient.",
-    "quickPdfImport": "Importation rapide de PDF",
-    "startAdding": "Start by adding your first lab result.",
-    "stepperLabels": {
-      "enterTestName": "Saisir le nom de l'examen",
-      "importFromPdf": "Importer depuis un PDF",
-      "labResultInfo": "Informations sur le résultat d'analyse",
-      "uploadParse": "Télécharger et analyser"
-    },
-    "testNameLabel": "Nom de l'examen de laboratoire",
-    "testNameRequired": "Le nom de l'examen est requis",
-    "testNameTooLong": "Le nom de l'examen ne peut pas dépasser {{maxLength}} caractères",
-    "testNameTooShort": "Le nom de l'examen doit comporter au moins {{minLength}} caractères",
-    "timeoutError": "La demande a expiré. Veuillez réessayer.",
-    "unsavedDataMessage_one": "Vous avez {{count}} composante(s) d'examen analysée(s) qui n'ont pas encore été ajoutées. Si vous fermez maintenant, vous perdrez ces données analysées.",
-    "unsavedDataMessage_many": "You have {{count}} parsed test component(s) that haven't been added yet. If you close now, you'll lose this parsed data.",
-    "unsavedDataMessage_other": "Vous avez {{count}} composante(s) d'examen analysée(s) qui n'ont pas encore été ajoutées. Si vous fermez maintenant, vous perdrez ces données analysées."
+    "emptyLabResultMessage": "Vous avez créé un résultat d'analyse, mais sans y ajouter de composants d'analyse. Souhaitez-vous supprimer ce résultat d'analyse ?",
+    "emptyLabResultWarning": "Résultat d'analyse créé, mais vide",
+    "labResultCreated": "Le résultat d'analyse \"{{testName}}\" a été créé. Vous pouvez désormais télécharger et analyser votre PDF.",
+    "quickFormInstructions": "Saisissez un nom pour ce résultat d'analyse, puis vous pourrez téléverser et analyser votre PDF.",
+    "quickImportModalTitle": "Importation PDF rapide - Etape {{step}} sur 2",
+    "quickImportSuccess": "Résultat et composants d'analyse importés avec succès",
+    "testNameDescription": "Ceci est le seul champ requis ; vous pouvez ajouter plus de détails plus tard",
+    "testNamePlaceholder": "ex : Analyse des hormones sanguines, etc.",
+    "unsavedDataInstructions": "Cliquez sur \"Ajouter des composants\" dans l'onglet d'aperçu pour sauvegarder vos données analysées avant la fermeture du menu.",
+    "unsavedDataMessage_one": "Vous avez {{count}} composant d'analyse analysé non encore ajouté. Si vous quittez le menu maintenant, vous perdrez ces données analysées.",
+    "unsavedDataMessage_other": "Vous avez {{count}} composants d'analyse analysés non encore ajoutés. Si vous quittez le menu maintenant, vous perdrez ces données analysées.",
+    "unsavedDataWarning": "Données analysées non sauvegardées"
   },
   "medications": {
     "addNew": "Ajouter un nouveau médicament",
     "allTypes": "Tous les types",
-    "clickToStart": "Cliquez sur « Ajouter un nouveau médicament » pour commencer.",
+    "clickToStart": "Cliquez sur \"Ajouter un nouveau médicament\" pour commencer.",
     "fields": {
-      "noIndication": "Aucune indication spécifiée",
-      "prescriber": "Prescripteur"
+      "noIndication": "Aucun indication spécifiée",
+      "prescriber": "Médecin prescrivant"
     },
     "loading": "Chargement des médicaments...",
     "modal": {
-      "editMedication": "Modifier le médicament",
       "labels": {
         "alternativeName": "Nom alternatif",
         "form": "Forme",
-        "purposeIndication": "Objet / Indication"
+        "purposeIndication": "But/Indication"
       },
       "noSideEffects": "Aucun effet secondaire signalé",
       "sections": {
-        "dosageInfo": "Informations sur la posologie",
-        "prescriberPharmacy": "Prescripteur et pharmacie",
-        "usedInTreatments": "Utilisé dans les traitements"
+        "dosageInfo": "Informations de dosage",
+        "prescriberPharmacy": "Médecin prescrivant & Pharmacie",
+        "usedInTreatments": "Utilisé dans le cadre de traitements"
       },
       "tabs": {
-        "dosageRefills": "Posologie et renouvellements"
+        "dosageRefills": "Dosage et recharges"
       }
     },
-    "noMedications": "Aucun médicament ni supplément trouvé",
+    "noMedications": "Aucun médicament ou supplément trouvé",
     "quickFilter": "Filtre rapide",
     "treatments": {
-      "empty": "Ce médicament n'est utilisé dans aucun traitement.",
-      "loadError": "Échec du chargement des traitements",
-      "loading": "Chargement des traitements...",
-      "overrideFrequency": "Fréq."
+      "empty": "Ce médicament n'est utilisé dans le cadre d'aucun traitement.",
+      "loadError": "Echec du chargement des traitements",
+      "loading": "Chargement des traitemenst...",
+      "overrideFrequency": "Fréq"
     },
     "types": {
-      "herbal": "Plante / Naturel",
+      "herbal": "A base de plantes/Naturel",
       "otc": "Sans ordonnance",
-      "prescription": "Sur ordonnance",
-      "supplement": "Supplément / Vitamine"
+      "prescription": "Prescription",
+      "supplement": "Supplément/Vitamines"
     }
   },
   "messages": {
-    "confirmRemoveConditionRelationship": "Êtes-vous sûr de vouloir supprimer cette relation de pathologie ?",
-    "confirmRemoveEquipmentRelationship": "Êtes-vous sûr de vouloir supprimer ce lien d'équipement ?",
-    "confirmRemoveLabResultLink": "Supprimer ce lien vers le résultat d'analyse ?",
-    "confirmRemoveVisitLink": "Supprimer ce lien vers la consultation ?",
-    "displayError": "Impossible d'afficher cet élément. Veuillez essayer d'actualiser la page.",
-    "failedToLinkLabResult": "Échec de l'association du résultat d'analyse",
-    "failedToLinkVisit": "Échec de l'association de la consultation",
-    "failedToUnlinkLabResult": "Échec de la dissociation du résultat d'analyse",
-    "failedToUnlinkVisit": "Échec de la dissociation de la consultation",
-    "failedToUpdateRelationship": "Échec de la mise à jour de la relation",
+    "checkBackSoon": "Revenez bientôt pour des mises à jour !",
+    "clearAll": "Tout effacer",
+    "confirmDeleteEntity": "Voulez-vous vraiment supprimer cette entrée de type : {{entity}} ?",
+    "entityCreated": "{{entity}} créé(e) avec succès !",
+    "entityUpdated": "{{entity}} mis(e) à jour avec succès !",
+    "entityDeleted": "{{entity}} supprimé(e) avec succès !",
+    "confirmRemoveEquipmentRelationship": "Voulez-vous vraiment supprimer cette connexion à un équipement ?",
+    "confirmRemoveLabResultLink": "Supprimer cette connexion à un résultat d'analyse ?",
+    "confirmRemoveLabResultRelationship": "Supprimer cette connexion à un résultat d'analyse ?",
+    "confirmRemoveMedicationRelationship": "Voulez-vous vraiment supprimer cette connexion à un médicament ?",
+    "displayError": "Impossible d'afficher cet objet. Veuillez rafraîchir la page.",
+    "doNotClose": "Veuillez ne pas fermer ni quitter cette fenêtre",
+    "failedToLinkLabResult": "Echec de la connexion au résultat d'analyse",
+    "failedToUnlinkLabResult": "Echec de la déconnexion du résultat d'analyse",
     "processing": "Traitement en cours...",
     "selectLabResult": "Veuillez sélectionner un résultat d'analyse",
-    "selectVisit": "Veuillez sélectionner une consultation",
-    "updateSuccess": "Success"
+    "underDevelopment": "Cette section est actuellement en cours de développement.",
+    "updateSuccess": "Mise à jour réussie"
   },
   "modals": {
-    "chooseConditionsToLink": "Choisir les pathologies à associer",
-    "chooseConditionToLink": "Choisir une pathologie à associer",
-    "chooseLabResultToLink": "Choisir un résultat d'analyse à associer",
-    "chooseMedicationToLink": "Choisir les médicaments à associer",
-    "chooseVisitToLink": "Choisir une consultation à associer",
-    "describeConditionRelevance": "Décrire le lien entre cette pathologie et le résultat d'analyse (facultatif)",
-    "describeLabResultRelevance": "Décrire le lien entre ce résultat d'analyse et cette consultation",
-    "describeVisitRelevance": "Décrire le lien entre cette consultation et ce résultat d'analyse",
-    "linkConditionToLabResult": "Lier la pathologie au résultat d'analyse",
-    "linkLabResultToVisit": "Lier le résultat d'analyse à la consultation",
-    "linkVisitToLabResult": "Lier la consultation au résultat d'analyse",
+    "chooseLabResultToLink": "Choisissez un résultat d'analyse à connecter",
+    "describeConditionRelevanceMedication": "Décrivez quel rapport cette condition a avec le médicament",
+    "describeMedicationRelevance": "Décrivez quel rapport ce médicament a avec cette condition",
+    "linkConditionsToMedication": "Connecter des conditions à un médicament",
+    "linkLabResultToVisit": "Connecter un résultat d'analyse à une visite",
+    "linkMedicationsToCondition": "Connecter des médicaments à une condition",
     "noRelevanceNoteProvided": "Aucune note de pertinence fournie",
-    "purpose": "Objet",
     "relevanceNote": "Note de pertinence",
-    "relevanceNoteOptional": "Note de pertinence (facultatif)",
-    "selectCondition": "Sélectionner une pathologie",
-    "selectLabResult": "Sélectionner un résultat d'analyse",
-    "selectMedications": "Sélectionner des médicaments",
-    "selectPurpose": "Sélectionner l'objet",
-    "selectVisit": "Sélectionner une consultation"
+    "relevanceNoteOptional": "Note de pertinence (optionnelle)",
+    "selectConditions": "Sélectionnez des conditions",
+    "selectLabResult": "Sélectionnez un résultat d'analyse"
   },
-  "noResults": "Aucun praticien trouvé",
+  "noResults": "Aucun médecin trouvé",
   "pagination": {
-    "itemsPerPage": "Éléments par page",
+    "itemsPerPage": "Objets par page",
     "next": "Suivant",
     "pageOf": "Page {{page}} sur {{total}}",
     "previous": "Précédent",
-    "showingRange": "Affichage de {{start}} à {{end}} sur {{total}} résultats"
+    "showingRange": "Affichage : {{start}} à {{end}} sur {{total}} résultats"
   },
   "patientInfo": {
-    "createProfile": "Créer un profil",
-    "createPrompt": "Veuillez créer votre profil patient pour commencer.",
-    "createTitle": "Créer un profil patient",
-    "editProfile": "Modifier le profil",
-    "editTitle": "Modifier les informations du patient",
+    "createProfile": "Créer le profil",
+    "createPrompt": "Veuillez créer votre profil de patient pour commencer.",
+    "createTitle": "Créer le profil du patient",
+    "editProfile": "Editer le profil",
+    "editTitle": "Editer les informations du patient",
     "fields": {
       "birthDate": "Date de naissance",
-      "patientId": "Identifiant du patient",
-      "physician": "Primary Care Physician"
+      "patientId": "ID du patient",
+      "physician": "Médecin traitant"
     },
     "loading": "Chargement des informations du patient...",
-    "noProfile": "No Patient Profile Found",
-    "notAssigned": "Non attribué",
-    "notProvided": "Non renseigné",
+    "noProfile": "Aucun profil de patient trouvé",
+    "notAssigned": "Non assigné(e)",
+    "notProvided": "Non fourni(e)",
     "personalInfo": "Informations personnelles",
     "welcome": {
-      "message": "Your account has been created successfully. Please complete your patient profile below to get started with managing your medical records.",
-      "title": "Bienvenue sur MediKeep !"
+      "message": "Votre compte a été créé avec succès. Veuillez compléter votre profil de patient ci-dessous pour commencer à gérer vos données médicales.",
+      "title": "Bienvenue dans MediKeep !"
     }
   },
   "patients": {
     "form": {
       "address": {
-        "placeholder": "Saisir l'adresse"
+        "label": "Adresse",
+        "placeholder": "Saisissez l'adresse"
       },
       "birthDate": {
         "label": "Date de naissance"
       },
       "bloodType": {
-        "placeholder": "Sélectionner le groupe sanguin"
+        "placeholder": "Sélectionnez le groupe sanguin"
       },
       "buttons": {
-        "createPatient": "Créer le patient",
-        "saveChanges": "Enregistrer les modifications"
+        "createPatient": "Créer un patient",
+        "saveChanges": "Sauvegarder les changements",
+        "updatePatient": "Mettre à jour le patient"
       },
+      "createTitle": "Créer un nouveau patient",
+      "editTitle": "Editer le patient",
       "firstName": {
-        "placeholder": "Saisir le prénom"
+        "placeholder": "Saisissez le prénom"
       },
       "gender": {
         "options": {
-          "preferNotToSay": "Préférer ne pas répondre"
+          "preferNotToSay": "Ne se prononce pas"
+        }
+      },
+      "height": {
+        "placeholder": {
+          "imperial": "ex : 70",
+          "metric": "ex : 175"
         }
       },
       "lastName": {
-        "placeholder": "Saisir le nom de famille"
+        "placeholder": "Saisissez le nom de famille"
       },
       "messages": {
-        "createSuccess": "{{firstName}} {{lastName}} créé(e) avec succès",
-        "updateSuccess": "{{firstName}} {{lastName}} mis(e) à jour avec succès"
+        "createSuccess": "Création réussie : {{firstName}} {{lastName}}",
+        "updateSuccess": "Mise à jour réussie : {{firstName}} {{lastName}}"
       },
       "physician": {
         "label": "Médecin traitant",
-        "placeholder": "Sélectionner un médecin (facultatif)"
+        "placeholder": "Sélectionnez un médecin (optionnel)"
       },
       "relationship": {
-        "description": "Quel est votre lien avec cette personne ?",
-        "label": "Lien avec vous",
+        "description": "Quel est votre lien de parenté avec cette personne ?",
+        "label": "Lien de parenté",
         "options": {
           "brother": "Frère",
           "child": "Enfant",
           "daughter": "Fille",
           "father": "Père",
-          "friend": "Ami(e)",
+          "friend": "Ami",
           "grandchild": "Petit-enfant",
           "grandparent": "Grand-parent",
           "mother": "Mère",
           "otherFamily": "Autre membre de la famille",
           "parent": "Parent",
           "partner": "Partenaire",
-          "select": "Sélectionner le lien (facultatif)",
-          "sibling": "Frère / Sœur",
-          "sister": "Sœur",
+          "select": "Sélectionnez le lien de parenté (optionnel)",
+          "sibling": "Adelphe",
+          "sister": "Soeur",
           "son": "Fils",
-          "spouse": "Conjoint(e)"
+          "spouse": "Conjoint"
         },
-        "placeholder": "Sélectionner le lien (facultatif)"
+        "placeholder": "Sélectionnez le lien de parenté (optionnel)"
       },
-      "saveFirstMessage": "Enregistrez d'abord les informations du patient, puis vous pourrez ajouter une photo",
+      "saveFirstMessage": "Sauvegardez d'abord les informations du patient et vous pourrez ajouter une photo",
       "selfRecord": {
-        "description": "Cochez cette case si vous créez un dossier pour vous-même",
-        "label": "Il s'agit de mon propre dossier médical"
+        "description": "Cochez ceci si vous créez un dossier pour vous-même",
+        "label": "Ceci est mon dossier médical"
+      },
+      "weight": {
+        "placeholder": {
+          "imperial": "ex : 150",
+          "metric": "ex : 70"
+        }
       }
-    }
+    },
+    "photoFormat": "JPEG, PNG, GIF, ou BMP -- Max 15Mb",
+    "removePhoto": "Supprimer la photo"
   },
   "patientSelector": {
     "buttons": {
       "addNew": "Ajouter un nouveau patient",
       "deletePatient": "Supprimer le patient",
-      "editPatient": "Modifier le patient",
-      "removeAccess": "Retirer l'accès",
+      "editPatient": "Editer le patient",
+      "removeAccess": "Supprimer l'accès",
       "sharePatient": "Partager le patient"
     },
     "errors": {
-      "loadFailed": "Échec du chargement des patients",
+      "loadFailed": "Echec du chargement des patients",
       "noPatients": "Aucun patient trouvé"
     },
     "labels": {
-      "born": "Né(e) le",
-      "currentlyViewing": "En cours de consultation :",
-      "patientActions": "Actions sur le patient",
+      "born": "Né(e) en",
+      "currentlyViewing": "Visionnage actuel :",
+      "patientActions": "Actions de patient",
       "switching": "Changement de patient...",
-      "switchTo": "Passer à un autre patient :"
+      "switchTo": "Afficher un autre patient :"
     },
     "messages": {
-      "noAccess": "Vous n'avez encore accès à aucun patient. Créez un nouveau patient pour commencer."
+      "noAccess": "Vous n'avez accès à aucun patient pour l'instant. Créez un nouveau patient pour commencer."
     },
     "modals": {
       "createTitle": "Créer un nouveau patient",
-      "editTitle": "Modifier le patient"
+      "editTitle": "Editer le patient"
     },
     "placeholders": {
       "loading": "Chargement...",
-      "select": "Sélectionner un patient pour basculer..."
+      "select": "Sélectionnez un autre patient à afficher..."
     },
     "stats": {
-      "owned": "Mes dossiers",
+      "owned": "Propriétaire",
       "total": "Total"
     },
     "title": "Sélecteur de patient",
     "tooltips": {
       "addNew": "Ajouter un nouveau patient",
-      "expand": "Développer le sélecteur de patient",
+      "expand": "Etendre le sélecteur de patient",
       "minimize": "Réduire à une ligne",
-      "refresh": "Actualiser les patients",
+      "refresh": "Rafraîchir les patients",
       "switchPatient": "Changer de patient"
     }
   },
   "pharmacies": {
     "actions": {
-      "addNew": "Ajouter une nouvelle pharmacie"
+      "addNew": "Ajouter une pharmacie"
     },
     "card": {
-      "storeNumber": "Numéro de magasin"
+      "storeNumber": "Numéro de la pharmacie"
     },
     "empty": {
-      "noData": "Cliquez sur « Ajouter une nouvelle pharmacie » pour commencer.",
+      "noData": "Cliquez sur \"Ajouter une pharmacie\" pour commencer.",
       "title": "Aucune pharmacie trouvée"
     },
     "errors": {
-      "loadFailed": "Échec du chargement des pharmacies. Veuillez réessayer."
+      "loadFailed": "Echec du chargement des pharmacies. Veuillez réessayer."
     },
     "form": {
-      "addTitle": "Ajouter une nouvelle pharmacie",
-      "editTitle": "Modifier la pharmacie"
+      "addTitle": "Ajouter une pharmacie",
+      "editTitle": "Editer la pharmacie"
     },
     "loading": "Chargement des pharmacies...",
     "viewModal": {
-      "contact": "COORDONNÉES",
-      "editButton": "Modifier la pharmacie",
-      "location": "ADRESSE",
-      "storeNumber": "Magasin n°",
+      "contact": "INFORMATIONS DE CONTACT",
+      "location": "EMPLACEMENT",
+      "storeNumber": "Numéro du magasin",
       "title": "Détails de la pharmacie"
     }
   },
   "practitioners": {
     "actions": {
-      "addNew": "Ajouter un nouveau praticien"
+      "addNew": "Ajouter un médecin"
     },
     "card": {
-      "subtitle": "Professionnel de santé"
+      "subtitle": "Médecin"
     },
-    "createPracticeError": "Échec de la création du cabinet. Veuillez réessayer.",
-    "editPracticeError": "Échec du chargement du cabinet pour modification",
+    "createInline": {
+      "buttonTooltip": "Nouveau médecin",
+      "createError": "Echec de la création du médecin. Veuillez réessayer.",
+      "nameRequired": "Le nom est requis",
+      "specialtyRequired": "La spécialité médicale est requise",
+      "successMessage": "Médecin créé et sélectionné"
+    },
+    "createPracticeError": "Echec de la création de l'établissement. Veuillez réessayer.",
+    "editPracticeError": "Echec du chargement de l'établissement pour l'éditer",
     "empty": {
-      "noData": "Cliquez sur « Ajouter un nouveau praticien » pour commencer.",
-      "title": "Aucun professionnel de santé trouvé"
+      "noData": "Cliquez sur \"Ajouter un médecin\" pour commencer.",
+      "title": "Aucun médecin trouvé"
     },
     "errors": {
-      "generic": "Une erreur s'est produite. Veuillez réessayer.",
-      "loadFailed": "Échec du chargement des praticiens. Veuillez réessayer."
+      "generic": "Une erreur est survenue. Veuillez réessayer.",
+      "loadFailed": "Echec du chargement des médecins. Veuillez réessayer."
     },
     "form": {
-      "addTitle": "Ajouter un nouveau praticien",
-      "editTitle": "Modifier le praticien"
+      "addTitle": "Ajouter un médecin",
+      "editTitle": "Editer le médecin"
     },
-    "groupByPractice": "Regrouper par cabinet",
-    "loading": "Chargement des praticiens...",
+    "groupByPractice": "Regrouper par établissement",
+    "loading": "Chargement des médecins...",
     "practices": {
-      "addNew": "Ajouter un cabinet",
-      "cannotDelete": "Impossible de supprimer - des praticiens sont rattachés",
-      "createSuccess": "Cabinet créé avec succès",
-      "createTitle": "Ajouter un cabinet",
-      "deleteConfirm": "Êtes-vous sûr de vouloir supprimer « {{name}} » ? Cette action est irréversible.",
-      "deleteError": "Échec de la suppression du cabinet",
-      "deleteSuccess": "Cabinet supprimé avec succès",
-      "emptyNoData": "Cliquez sur « Ajouter un cabinet » pour en créer un, ou ils sont créés automatiquement lors de l'ajout de praticiens.",
-      "emptyTitle": "Aucun cabinet trouvé",
-      "searchPlaceholder": "Rechercher des cabinets...",
-      "totalCount_one": "{{count}} practice total",
-      "totalCount_many": "{{count}} practices total",
-      "totalCount_other": "{{count}} practices total",
-      "unusedCount_one": "{{count}} unused",
-      "unusedCount_many": "{{count}} unused",
-      "unusedCount_other": "{{count}} unused",
-      "totalCount": "{{count}} cabinets au total",
-      "unusedCount": "{{count}} non utilisé(s)"
+      "addNew": "Ajouter un établissement",
+      "cannotDelete": "Suppression impossible - médecins associés",
+      "createSuccess": "Etablissement créé avec succès",
+      "createTitle": "Ajouter un établissement",
+      "deleteConfirm": "Souhaitez-vous vraiment supprimer \"{{name}}\" ? Cette action est définitive.",
+      "deleteError": "Echec de la suppression de l'établissement",
+      "deleteSuccess": "Etablissement supprimé avec succès",
+      "emptyNoData": "Cliquez sur \"Ajouter un établissement\" pour en créer un. Sinon, ils sont automatiquement créés quand vous ajoutez des médecins.",
+      "emptyTitle": "Aucun établissement trouvé",
+      "searchPlaceholder": "Rechercher dans les établissements...",
+      "totalCount": "{{count}} établissement(s) au total",
+      "totalCount_one": "{{count}} établissement au total",
+      "totalCount_other": "{{count}} établissements au total",
+      "unusedCount": "{{count}} inutilisé(s)",
+      "unusedCount_one": "{{count}} inutilisé",
+      "unusedCount_other": "{{count}} inutilisés"
     },
     "tabs": {
-      "practices": "Cabinets"
+      "practices": "Etablissements"
     },
-    "ungroupedTitle": "Praticiens indépendants",
+    "ungroupedTitle": "Médecins indépendants",
     "viewModal": {
-      "editButton": "Modifier le praticien",
-      "editPractice": "Modifier le cabinet",
-      "practiceDetails": "DÉTAILS DU CABINET",
+      "editButton": "Editer le médecin",
+      "editPractice": "Editer l'établissement",
+      "practiceDetails": "DETAILS DE L'ETABLISSEMENT",
       "practiceFax": "Fax",
-      "practiceLoadError": "Échec du chargement des détails du cabinet",
-      "practiceLocations": "Adresses",
-      "practicePortal": "Portail patient",
-      "practiceUpdateError": "Échec de la mise à jour du cabinet",
-      "practiceUpdateSuccess": "Cabinet mis à jour avec succès",
-      "practitionerContact": "CONTACT DU PRATICIEN",
-      "savePractice": "Enregistrer le cabinet",
-      "title": "Détails du praticien"
+      "practiceLoadError": "Echec du chargement des détails de l'établissement",
+      "practiceLocations": "Emplacements",
+      "practicePortal": "Portail de patient",
+      "practiceUpdateError": "Echec de la mise à jour de l'établissement",
+      "practiceUpdateSuccess": "Etablissement mis à jour avec succès",
+      "practitionerContact": "INFORMATIONS DE CONTACT",
+      "savePractice": "Sauvegarder l'établissement",
+      "title": "Détails du médecin"
     }
   },
   "procedures": {
-    "addFirstProcedure": "Ajouter votre premier acte médical",
-    "addNewProcedure": "Ajouter un nouvel acte médical",
-    "addProcedure": "+ Ajouter un acte médical",
-    "editProcedure": "Modifier l'acte médical",
+    "addFirstProcedure": "Ajoutez votre première procédure",
+    "addNewProcedure": "Ajouter une nouvelle procédure",
+    "addProcedure": "+ Ajouter une procédure",
+    "editProcedure": "Editer la procédure",
     "form": {
-      "anesthesiaNotesDesc": "Informations complémentaires sur l'anesthésie",
-      "anesthesiaNotesPlaceholder": "Saisir les détails et les notes sur l'anesthésie",
+      "anesthesiaNotesDesc": "Informations supplémentaires sur l'anesthésie",
+      "anesthesiaNotesPlaceholder": "Saisissez les détails et notes sur l'anesthésie",
       "anesthesiaTypeDesc": "Type d'anesthésie utilisé",
-      "anesthesiaTypePlaceholder": "e.g., General, Local, Regional",
-      "clinicalNotesDesc": "Informations complémentaires sur cet acte médical",
-      "clinicalNotesPlaceholder": "Saisir les notes cliniques, observations ou informations supplémentaires",
-      "complicationsDesc": "Tout problème ou complication survenu",
-      "complicationsPlaceholder": "Documenter les éventuelles complications",
-      "createProcedure": "Créer l'acte médical",
-      "descriptionDesc": "Brève description de l'acte médical",
-      "descriptionPlaceholder": "Décrire l'acte médical",
-      "durationDesc": "Durée de l'acte médical",
-      "durationPlaceholder": "Saisir la durée",
-      "facilityDesc": "Établissement médical",
-      "facilityPlaceholder": "e.g., Hospital name",
+      "anesthesiaTypePlaceholder": "ex : générale, locale, régionale",
+      "clinicalNotesDesc": "Informations supplémentaires sur cette procédure",
+      "clinicalNotesPlaceholder": "Saisissez les notes cliniques, observations, ou détails supplémentaires",
+      "complicationsDesc": "Tout problème ou complication s'étant manifesté",
+      "complicationsPlaceholder": "Documentez toute complication",
+      "createProcedure": "Créer une procédure",
+      "descriptionDesc": "Brève description de la procédure",
+      "descriptionPlaceholder": "Décrivez la procédure",
+      "durationDesc": "Combien de temps a duré la procédure",
+      "durationPlaceholder": "Saisissez la durée",
+      "facilityDesc": "Etablissement médical",
+      "facilityPlaceholder": "ex : Nom de l'hôpital",
       "outcomeAbnormal": "Anormal",
-      "outcomeDesc": "Résultat ou issue de l'acte médical",
+      "outcomeDesc": "Résultat de la procédure",
       "outcomeInconclusive": "Non concluant",
-      "outcomePlaceholder": "Sélectionner l'issue",
-      "outcomeSuccessful": "Réussi",
-      "practitionerDesc": "Professionnel de santé réalisant l'acte",
+      "outcomePlaceholder": "Sélectionnez le résultat",
+      "outcomeSuccessful": "Succès",
+      "practitionerDesc": "Professionnel de santé effectuant la procédure",
       "procedureCodeDesc": "Code de facturation médicale",
-      "procedureCodePlaceholder": "e.g., CPT code",
-      "procedureDate": "Date de l'acte médical",
-      "procedureDateDesc": "When the procedure is scheduled or was performed",
-      "procedureNameDesc": "Nom de l'acte médical",
-      "procedureNamePlaceholder": "Saisir le nom de l'acte médical",
-      "procedureTypeDesc": "Type ou catégorie de l'acte médical",
-      "procedureTypePlaceholder": "e.g., Surgical, Diagnostic",
-      "savingProcedure": "Enregistrement de l'acte médical...",
-      "settingDesc": "Lieu de réalisation de l'acte médical",
-      "settingPlaceholder": "e.g., Inpatient, Outpatient",
-      "statusDesc": "Statut actuel de l'acte médical",
+      "procedureCodePlaceholder": "ex : code CCAM",
+      "procedureDate": "Date de la procédure",
+      "procedureDateDesc": "Quand la procédure a été réalisée",
+      "procedureNameDesc": "Nom de la procédure",
+      "procedureNamePlaceholder": "Saisissez le nom de la procédure",
+      "procedureTypeDesc": "Type ou catégorie de procédure",
+      "procedureTypePlaceholder": "ex : chirurgicale, diagnostique",
+      "savingProcedure": "Sauvegarde de la procédure...",
+      "settingDesc": "Dans quel contexte la procédure a été réalisée",
+      "settingPlaceholder": "ex : consultation externe, hospitalisation",
+      "statusDesc": "Statut actuel de la procédure",
       "statusInProgress": "En cours",
-      "statusPostponed": "Reporté",
-      "statusScheduled": "Planifié",
-      "tagsDesc": "Ajouter des étiquettes pour catégoriser et organiser les actes médicaux",
-      "updateProcedure": "Mettre à jour l'acte médical"
+      "statusPostponed": "Reportée",
+      "statusScheduled": "Programmée",
+      "tagsDesc": "Ajoutez des étiquettes pour catégoriser et organiser les procédures",
+      "updateProcedure": "Mettre à jour la procédure"
     },
-    "loadingProcedures": "Chargement des actes médicaux...",
-    "noProceduresFound": "Aucun acte médical trouvé",
+    "loadingProcedures": "Chargement des procédures...",
+    "noProceduresFound": "Aucune procédure trouvée",
     "processing": "Traitement en cours...",
-    "startAdding": "Commencez par ajouter votre premier acte médical.",
+    "startAdding": "Commencez par ajouter votre première procédure.",
     "table": {
       "code": "Code"
     },
     "viewModal": {
       "anesthesiaInfo": "Informations sur l'anesthésie",
       "noAnesthesiaNotes": "Aucune note sur l'anesthésie disponible",
-      "noClinicalNotes": "Aucune note clinique disponible",
+      "noClinicalNotes": "Aucune note cliniques disponible",
       "noComplications": "Aucune complication signalée",
       "noDescription": "Aucune description disponible",
-      "title": "Détails de l'acte médical"
+      "title": "Détails de la procédure"
     }
   },
-  "reportBuilder": {
-    "buttons": {
-      "addRecords": "Ajouter des dossiers médicaux",
-      "clearSelections": "Effacer toutes les sélections",
-      "generateReport_one": "Generate Report ({{count}} record)",
-      "generateReport_many": "Generate Report ({{count}} records)",
-      "generateReport_other": "Generate Report ({{count}} records)",
-      "generateReportChartsOnly": "Générer le rapport ({{chartCount}} graphiques)",
-      "generateReportWithCharts": "Générer le rapport ({{recordCount}} dossiers, {{chartCount}} graphiques)",
-      "selectAll": "Sélectionner tous les dossiers",
-      "generateReport": "Générer le rapport ({{count}} dossiers)"
+  "linkPanels": {
+    "addRelated": "Ajoutez {{items}} qui concernent {{record}}.",
+    "items": {
+      "medications": "des médicaments",
+      "labResults": "des résultats d'analyse",
+      "visits": "des visites",
+      "procedures": "des procédures",
+      "treatments": "des traitements",
+      "injuries": "des blessures",
+      "symptoms": "des symptômes",
+      "conditions": "des conditions",
+      "equipment": "des équipements médicaux",
+      "imagingStudies": "des examens d'imagerie"
     },
-    "configuration": {
-      "description": "Sélectionner les dossiers médicaux à inclure dans votre rapport personnalisé",
-      "title": "Configuration du rapport"
-    },
-    "icon": "📊",
-    "loading": "Loading reports...",
-    "noData": {
-      "description": "Ajoutez d'abord des dossiers médicaux pour utiliser le générateur de rapports.",
-      "title": "Aucune donnée médicale disponible"
-    },
-    "notifications": {
-      "templateLoaded": "Modèle chargé",
-      "templateLoadedMessage": "Le modèle « {{name}} » a été chargé."
-    },
-    "progress": {
-      "recordsSelected": "Dossiers sélectionnés"
-    },
-    "settingsModal": {
-      "includePatientInfo": {
-        "description": "Ajouter les informations démographiques et de contact",
-        "label": "Inclure les informations du patient"
-      },
-      "includeProfilePicture": {
-        "description": "Ajouter la photo du patient à l'en-tête du rapport",
-        "label": "Inclure la photo de profil"
-      },
-      "includeSummary": {
-        "description": "Ajouter une section de synthèse et de statistiques",
-        "label": "Inclure les statistiques récapitulatives"
-      },
-      "reportTitle": {
-        "label": "Titre du rapport"
-      },
-      "title": "Paramètres du rapport"
-    },
-    "title": "Générateur de rapports personnalisés",
-    "trendCharts": {
-      "dateFrom": "Du",
-      "dateTo": "Au",
-      "emptyState": "Aucune donnée de tendance disponible. Ajoutez des signes vitaux ou des résultats de laboratoire pour activer les graphiques de tendances.",
-      "labTestCharts": {
-        "description": "Rechercher et sélectionner des tests de laboratoire à représenter graphiquement",
-        "searchPlaceholder": "Rechercher des tests de laboratoire...",
-        "title": "Graphiques des tests de laboratoire"
-      },
-      "maxReached": "Maximum de 10 graphiques atteint",
-      "recordCount_one": "{{count}} record",
-      "recordCount_many": "{{count}} records",
-      "recordCount_other": "{{count}} records",
-      "removeChart": "Supprimer le graphique {{name}}",
-      "selectedCharts_one": "Selected Charts ({{count}})",
-      "selectedCharts_many": "Selected Charts ({{count}})",
-      "selectedCharts_other": "Selected Charts ({{count}})",
-      "vitalCharts": {
-        "description": "Sélectionner les signes vitaux à représenter graphiquement",
-        "title": "Graphiques des signes vitaux"
-      },
-      "recordCount": "{{count}} enregistrements",
-      "selectedCharts": "Graphiques sélectionnés ({{count}})"
+    "records": {
+      "visit": "cette visite",
+      "labResult": "ce résultat d'analyse",
+      "medication": "ce médicament",
+      "procedure": "cette procédure",
+      "condition": "cette condition",
+      "treatment": "ce traitement",
+      "injury": "cette blessure",
+      "symptom": "ce symptôme",
+      "imagingStudy": "cet examen d'imagerie"
     }
+  },
+  "recordRelationships": {
+    "linkFailed": "L'entrée a été créée, mais certains liens de visite n'ont pas pu être sauvegardés. Vous pouvez les ajouter en éditant l'entrée.",
+    "labResultLinkFailed": "L'entrée a été créée, mais certains liens vers des résultats d'analyse n'ont pas pu être sauvegardés. Vous pouvez les ajouter en éditant l'entrée.",
+    "imagingStudyLinkFailed": "L'entrée a été créée, mais certains liens vers des examens d'imagerie n'ont pas pu être sauvegardés. Vous pouvez les ajouter en éditant l'entrée.",
+    "recordLinkFailed": "L'entrée a été créée, mais certains liens n'ont pas pu être sauvegardés. Vous pouvez les ajouter en éditant l'entrée."
   },
   "search": {
-    "activeFilterCount_one": "{{count}} active filter",
-    "activeFilterCount_many": "{{count}} active filters",
-    "activeFilterCount_other": "{{count}} active filters",
+    "activeFilterCount": "{{count}} filtre(s) actif(s)",
+    "activeFilterCount_one": "{{count}} filtre actif",
+    "activeFilterCount_other": "{{count}} filtres actifs",
     "activeFilters": "Filtres actifs",
     "addMoreTags": "Ajouter plus d'étiquettes",
+    "advancedFilters": "Filtres avancés",
     "allTags": "Toutes les étiquettes",
-    "allTime": "Toute la période",
+    "allTime": "Toutes périodes",
     "anyTag": "N'importe quelle étiquette",
     "collapseFilters": "Réduire les filtres",
-    "columnType": "Type",
+    "columnType": "Type de données",
     "dateLabels": {
-      "diagnosed": "Diagnostiqué",
-      "given": "Administré",
-      "identified": "Identifié",
-      "performed": "Réalisé",
-      "recorded": "Enregistré",
-      "started": "Commencé",
-      "tested": "Testé",
-      "visited": "Consulté"
+      "diagnosed": "Diagnostiqué(e)",
+      "donated": "Donné le",
+      "given": "Donné(e)",
+      "identified": "Identifié(e)",
+      "injured": "Blessé(e)",
+      "performed": "Accompli(e)",
+      "prescribed": "Prescrit(e)",
+      "recorded": "Enregistré(e)",
+      "started": "Débuté(e)",
+      "tested": "Analysé(e)",
+      "visited": "Visité(e)"
     },
-    "datePresets": "Présélections rapides",
-    "dateRange": "Plage de dates",
-    "dateRangePlaceholder": "Sélectionner une plage de dates...",
+    "datePresets": "Préréglages rapides",
+    "dateRange": "Plage temporelle",
+    "dateRangePlaceholder": "Sélectionnez une plage temporelle...",
     "expandFilters": "Développer les filtres",
     "fallbacks": {
       "allergy": "Allergie",
-      "encounter": "Consultation",
+      "donation": "Don",
+      "encounter": "Visite",
+      "equipment": "Équipement",
       "immunization": "Immunisation",
+      "injury": "Blessure",
       "medication": "Médicament",
       "procedure": "Procédure",
-      "record": "Enregistrement"
+      "record": "Entrée",
+      "symptom": "Symptôme"
     },
-    "filterByTag": "Filtrer par étiquette : {{tag}}",
+    "filterByTag": "Filtrer par l'étiquette : {{tag}}",
     "filtered": "(filtré)",
     "filters": "Filtres",
-    "last30Days": "30 derniers jours",
-    "last6Months": "6 derniers mois",
-    "last7Days": "7 derniers jours",
-    "lastYear": "Dernière année",
+    "forQuery": "pour \"{{query}}\"",
+    "last30Days": "Les 30 derniers jours",
+    "last6Months": "Les 6 derniers mois",
+    "last7Days": "Les 7 derniers jours",
+    "lastYear": "L'an passé",
     "loadingTags": "Chargement des étiquettes...",
-    "matchAll": "Tout correspondre",
-    "noPatientMessage": "Veuillez sélectionner un patient depuis le tableau de bord pour rechercher des dossiers médicaux.",
+    "matchAll": "Faire tout correspondre",
+    "matchAllDesc": "Affichez les objets qui possèdent toutes les étiquettes sélectionnées",
+    "matchAny": "Faire correspondre n'importe quelle étiquette sélectionné",
+    "matchAnyDesc": "Affichez les objets qui possèdent au moins une des étiquettes sélectionnées",
+    "noPatientMessage": "Veuillez sélectionner un patient dans le tableau de bord pour effectuer des recherches dans ses données médicales.",
     "noPatientTitle": "Aucun patient sélectionné",
     "noResults": "Aucun résultat trouvé",
-    "noResultsFiltered": "Essayez d'ajuster vos filtres, étiquettes ou termes de recherche",
-    "noResultsGeneral": "Essayez d'autres termes de recherche ou vérifiez l'orthographe",
-    "openFullRecord": "Ouvrir le dossier complet",
+    "noResultsFiltered": "Essayez d'ajuster vos filtres, étiquettes, ou termes de recherche",
+    "noResultsGeneral": "Essayez d'autres termes de recherche ou vérifiez votre orthographe",
+    "openFullRecord": "Ouvrir la donnée complète",
     "page": "page",
-    "perPage": "Éléments par page",
-    "placeholder": "Rechercher dans les dossiers médicaux...",
-    "popularTags": "Étiquettes populaires",
-    "previewRecord": "Aperçu du dossier",
-    "recordTypes": "Types d'enregistrements",
-    "removeTypeFilter": "Supprimer le filtre {{type}}",
-    "resultCount_one": "{{count}} resultat",
-    "resultCount_many": "{{count}} resultats",
-    "resultCount_other": "{{count}} resultats",
-    "searchFailed": "La recherche a échoué. Veuillez réessayer.",
+    "perPage": "Objets par page",
+    "placeholder": "Rechercher dans les données de santé...",
+    "popularTags": "Etiquettes populaires",
+    "previewRecord": "Aperçu de la donnée",
+    "recordTypes": "Types de données",
+    "removeTypeFilter": "Retirer le filtre : {{type}}",
+    "resultCount": "{{count}} résultat(s)",
+    "resultCount_one": "{{count}} résultat",
+    "resultCount_other": "{{count}} résultats",
+    "resultsFound": "{{count}} résultat(s) trouvé(s)",
+    "resultsFound_one": "{{count}} résultat trouvé",
+    "resultsFound_other": "{{count}} résultats trouvés",
+    "searchFailed": "Echec de la recherche. Veuillez réessayer.",
     "searching": "Recherche en cours...",
-    "selectTags": "Sélectionner des étiquettes...",
+    "seeAll": "Tout voir",
+    "selectTags": "Sélectionnez des étiquettes...",
     "sortBy": "Trier par",
-    "sortDateNewest": "Date (plus récent en premier)",
-    "sortDateOldest": "Date (plus ancien en premier)",
+    "sortDateNewest": "Date (plus récent d'abord)",
+    "sortDateOldest": "Date (plus ancien d'abord)",
     "sortRelevance": "Pertinence",
-    "sortTitle": "Titre",
-    "subtitle": "Rechercher dans tous les dossiers médicaux",
+    "subtitle": "Recherchez dans toutes les données de santé",
     "subtitles": {
       "result": "Résultat : {{value}}"
     },
-    "tagSearchFailed": "La recherche par étiquette a échoué. Veuillez réessayer.",
-    "title": "Résultats de recherche",
-    "viewCards": "Vue en cartes",
-    "viewTable": "Vue en tableau",
-    "resultCount": "{{count}} resultats",
-    "activeFilterCount": "{{count}} filtres actifs",
     "tagResultCount_other": "{{count}} résultats d'étiquettes",
+    "tagSearchFailed": "Echec de la recherche par étiquette. Veuillez réessayer.",
     "textResultCount_other": "{{count}} résultats textuels",
+    "title": "Résultats de recherche",
     "types": {
-      "encounters": "Consultations",
+      "encounters": "Visites",
       "vitals": "Signes vitaux"
-    }
+    },
+    "viewCards": "Affichage en cartes",
+    "viewTable": "Affichage en tableau"
   },
-  "settings": {
-    "account": {
-      "deleteAccount": {
-        "button": "Supprimer le compte",
-        "description": "Supprimez définitivement votre compte et toutes les données médicales associées. Cette action est irréversible.",
-        "title": "Supprimer le compte"
-      }
-    },
-    "actions": {
-      "reset": "Réinitialiser les modifications",
-      "save": "Enregistrer toutes les modifications",
-      "unsavedChanges": "Vous avez des modifications non enregistrées"
-    },
-    "documents": {
-      "cleanup": {
-        "button": "Nettoyer les fichiers",
-        "cleaning": "Nettoyage en cours...",
-        "description": "Nettoyez les fichiers désynchronisés et résolvez les incohérences de stockage des documents. Cela réinitialisera les téléchargements échoués, effacera les tâches orphelines et corrigera les problèmes de synchronisation de la base de données.",
-        "title": "Nettoyage des fichiers"
-      },
-      "paperlessDescription": "Configurer l'intégration de la gestion documentaire Paperless-ngx"
-    },
-    "help": {
-      "documentation": {
-        "description": "Consultez le wiki pour des guides, des instructions de configuration et la documentation des fonctionnalités.",
-        "title": "Documentation"
-      },
-      "issues": {
-        "description": "Vous avez trouvé un bogue ou avez une demande de fonctionnalité ? Ouvrez un ticket sur GitHub.",
-        "title": "Signaler un problème"
-      }
-    },
-    "papra": {
-      "apiTokenPlaceholder": "Saisissez votre jeton API Papra",
-      "connectionFailed": "Échec de la connexion",
-      "connectionSuccess": "Connexion réussie",
-      "description": "Connectez-vous à votre instance Papra pour la gestion documentaire",
-      "organization": "Organisation",
-      "organizationPlaceholder": "Sélectionner une organisation",
-      "urlPlaceholder": "https://your-papra-instance.com"
-    },
-    "preferences": {
-      "dateFormat": {
-        "description": "Choisissez comment les dates sont affichées dans l'application",
-        "dmy": "JJ/MM/AAAA (Européen)",
-        "mdy": "MM/JJ/AAAA (Américain)",
-        "title": "Format de date",
-        "ymd": "AAAA-MM-JJ (ISO)"
-      },
-      "sessionTimeout": {
-        "description": "Définissez la durée d'inactivité avant l'expiration de votre session (en minutes)",
-        "range": "minutes (5-1440)",
-        "title": "Délai d'expiration de la session"
-      },
-      "unitSystem": {
-        "description": "Choisissez d'afficher les mesures en unités impériales (livres, pieds, °F) ou métriques (kilogrammes, centimètres, °C)",
-        "imperial": "Impérial (lbs, pieds, °F)",
-        "metric": "Métrique (kg, cm, °C)",
-        "title": "Système d'unités"
-      }
-    },
-    "releaseNotes": {
-      "currentVersion": "Actuel",
-      "dismiss": "Compris",
-      "empty": "Aucune note de version disponible",
-      "error": "Impossible de charger les notes de version",
-      "publishedOn": "Publié le {{date}}",
-      "retry": "Réessayer",
-      "showAll": "Afficher plus de versions",
-      "showLess": "Afficher moins",
-      "viewOnGithub": "Voir sur GitHub",
-      "whatsNewTitle": "Nouveautés"
-    },
-    "sections": {
-      "accountManagement": "Gestion du compte",
-      "gettingHelp": "Obtenir de l'aide",
-      "preferences": "Préférences de l'application",
-      "releaseNotes": "Notes de version",
-      "security": "Sécurité",
-      "supportMediKeep": "Soutenir MediKeep",
-      "systemInfo": "Informations système"
-    },
-    "security": {
-      "password": {
-        "button": "Changer le mot de passe",
-        "confirmPassword": "Confirmer le nouveau mot de passe",
-        "currentPassword": "Mot de passe actuel",
-        "description": "Changez le mot de passe de votre compte pour le sécuriser",
-        "forceChange": {
-          "errors": {
-            "allFieldsRequired": "Tous les champs sont obligatoires.",
-            "changeFailed": "Échec du changement de mot de passe. Veuillez réessayer.",
-            "passwordComplexity": "Le nouveau mot de passe doit contenir au moins une lettre et un chiffre.",
-            "passwordMustDiffer": "Le nouveau mot de passe doit être différent de votre mot de passe actuel.",
-            "passwordsMustMatch": "Les nouveaux mots de passe ne correspondent pas.",
-            "passwordTooShort": "Le nouveau mot de passe doit comporter au moins 6 caractères."
-          },
-          "submit": "Définir le nouveau mot de passe",
-          "submitting": "Changement du mot de passe...",
-          "subtitle": "Votre compte nécessite un changement de mot de passe avant de pouvoir continuer. Veuillez définir un nouveau mot de passe ci-dessous.",
-          "title": "Changement de mot de passe requis"
-        },
-        "newPassword": "Nouveau mot de passe",
-        "passwordHelp": "Au moins 6 caractères, doit inclure une lettre et un chiffre."
-      }
-    },
-    "sponsor": {
-      "button": "Parrainer sur GitHub",
-      "description": "MediKeep est gratuit et open source. Si vous le trouvez utile, envisagez de parrainer le projet pour contribuer au financement du développement et à sa pérennité."
-    },
-    "system": {
-      "timezone": {
-        "title": "Fuseau horaire"
-      },
-      "version": {
-        "loading": "Chargement des informations de version...",
-        "title": "Version de l'application",
-        "unavailable": "Informations de version non disponibles",
-        "unknownApp": "Application inconnue",
-        "unknownVersion": "Version inconnue"
-      }
-    }
+  "searchPlaceholders": {
+    "allergies": "Rechercher parmi les allergies, réactions, étiquettes...",
+    "conditions": "Rechercher parmi les conditions, notes, étiquettes...",
+    "emergencyContacts": "Rechercher parmi les contacts, liens de parenté, numéros de téléphone, adresses email...",
+    "equipment": "Rechercher équipements...",
+    "familyHistory": "Rechercher parmi les membres de la famille, conditions, notes...",
+    "generic": "Rechercher...",
+    "immunizations": "Rechercher parmi les immunisations, vaccins, étiquettes...",
+    "injuries": "Rechercher parmi les blessures, parties du corps, notes, étiquettes...",
+    "insurance": "Rechercher parmi les compagnies d'assurances, noms de membres...",
+    "labResults": "Rechercher parmi les résultats d'analyse, codes, établissements, médecins, étiquettes...",
+    "medications": "Rechercher parmi les médicaments, indications, dosages, étiquettes...",
+    "pharmacies": "Rechercher parmi les pharmacies...",
+    "practitioners": "Rechercher parmi les médecins...",
+    "procedures": "Rechercher parmi les procédures, notes, étiquettes...",
+    "symptoms": "Rechercher parmi les symptômes, descriptions, étiquettes...",
+    "treatments": "Rechercher parmi les traitements, notes, étiquettes...",
+    "visits": "Rechercher parmi les visites, raisons, notes, étiquettes...",
+    "vitals": "Rechercher parmi les signes vitaux, notes..."
   },
   "severity": {
-    "lifeThreatening": "Life-threatening",
-    "mild": "Mild",
-    "moderate": "Moderate",
-    "severe": "Severe",
-    "critical": "Critique - Risque vital",
-    "mildImpact": "Léger - Impact mineur",
-    "moderateImpact": "Modéré - Impact notable",
+    "critical": "Critique - Danger de mort",
+    "lifeThreatening": "Dangereux - Risque de choc anaphylactique",
+    "mild": "Bénigne - Gêne mineure",
+    "mildImpact": "Bénigne - Impact mineur",
+    "moderate": "Modérée - Symptômes notables",
+    "moderateImpact": "Modérée - Impact notable",
+    "none": "Aucun - Pas d'inconfort",
+    "severe": "Sévère - Réaction significative",
     "severeImpact": "Sévère - Impact significatif"
+  },
+  "status": {
+    "completed": "Complété",
+    "expired": "Expiré",
+    "onHold": "En suspens",
+    "planned": "Planifié",
+    "stopped": "Arrêté"
+  },
+  "statusDescriptions": {
+    "activeAllergic": "Actif - Actuellement allergique",
+    "activeCondition": "Actif - Condition en cours",
+    "activeExperiencing": "Actif - En cours",
+    "chronicCondition": "Chronique - Condition à long terme",
+    "inactiveAllergic": "Inactif - N'est plus allergique",
+    "recurring": "Récurrent - Va et vient",
+    "resolvedAllergy": "Résolu - Allergie dépassée",
+    "resolvedCondition": "Résolu - N'est plus présente",
+    "resolvedExperiencing": "Résolu - Terminé"
   },
   "symptoms": {
     "addSymptom": "Ajouter un symptôme",
     "addSymptomTitle": "Ajouter un nouveau symptôme",
     "calendar": {
-      "episodesOn": "Épisodes de symptômes du {{date}}",
-      "noEpisodes": "Aucun épisode de symptôme enregistré ce mois-ci",
+      "episodesOn": "Crises symptomatiques le {{date}}",
+      "noEpisodes": "Aucune crise symptomatique enregistrée ce mois-ci",
       "noOccurrences": "Aucune occurrence trouvée pour cette date",
-      "occurrenceId": "ID d'occurrence",
+      "occurrenceId": "ID de l'occurrence",
       "pain": "Douleur",
       "title": "Calendrier des symptômes",
       "viewSymptom": "Voir le symptôme",
@@ -1319,22 +1143,21 @@
       }
     },
     "chronic": "Chronique",
-    "commonTriggers": "Déclencheurs courants",
-    "confirmDeleteSymptom": "Êtes-vous sûr de vouloir supprimer ce symptôme et toutes ses occurrences ?",
-    "editEpisodeTitle": "Modifier l'épisode",
-    "editSymptomTitle": "Modifier le symptôme",
-    "episode": "épisode",
-    "episodes": "épisodes",
-    "first": "Premier",
-    "last": "Dernier",
+    "commonTriggers": "Déclencheurs communs",
+    "confirmDeleteSymptom": "Voulez-vous vraiment supprimer ce symptôme et toutes ses occurrences ?",
+    "editEpisodeTitle": "Editer la crise",
+    "editSymptomTitle": "Editer le symptôme",
+    "episode": "crise",
+    "episodes": "crises",
+    "first": "Première",
+    "last": "Dernière",
     "loading": "Chargement des symptômes...",
-    "logEpisode": "Enregistrer un épisode",
-    "logEpisodeTitle": "Enregistrer un épisode",
-    "moreCount_many": "+{{count}} more",
+    "logEpisode": "Enregistrer une crise",
+    "logEpisodeTitle": "Enregistrer une crise",
     "noPatientSelected": "Aucun patient sélectionné",
     "noRecords": "Aucun symptôme enregistré pour l'instant",
-    "noRecordsPrompt": "Cliquez sur « Ajouter un symptôme » pour commencer à suivre un nouveau symptôme",
-    "selectPatientPrompt": "Veuillez sélectionner ou créer un patient pour suivre les symptômes.",
+    "noRecordsPrompt": "Cliquez sur \"Ajouter un symptôme\" pour commencer à suivre un nouveau symptôme",
+    "selectPatientPrompt": "Veuillez sélectionner ou créer un patient pour suivre des symptômes.",
     "tabs": {
       "calendar": "Calendrier",
       "list": "Liste"
@@ -1342,68 +1165,64 @@
     "timeline": {
       "filters": {
         "allDates": "Toutes les dates",
-        "last3Months": "3 derniers mois",
-        "lastMonth": "Mois dernier",
-        "lastWeek": "Semaine dernière",
-        "lastYear": "Année dernière"
+        "last3Months": "Les 3 derniers mois",
+        "lastMonth": "Le mois dernier",
+        "lastWeek": "La semaine dernière",
+        "lastYear": "L'an passé"
       },
-      "noEpisodes": "Aucun épisode de symptôme enregistré durant cette période",
-      "recorded": "enregistré",
+      "noEpisodes": "Aucune crise symptomatique enregistrée durant cette période",
+      "recorded": "enregistrée",
       "title": "Chronologie des symptômes"
     },
+    "title": "Symptômes",
     "viewModal": {
       "acute": "Aigu",
-      "confirmDeleteEpisode": "Êtes-vous sûr de vouloir supprimer cet épisode ?",
-      "deleteSymptom": "Supprimer le symptôme",
-      "editSymptom": "Modifier le symptôme",
-      "episodeHistory": "Historique des épisodes",
+      "confirmDeleteEpisode": "Voulez-vous vraiment supprimer cette crise ?",
+      "editSymptom": "Editer le symptôme",
+      "episodeHistory": "Historique des crises",
       "generalNotes": "Notes générales",
       "impact": "Impact",
-      "logFirstEpisode": "Enregistrer le premier épisode",
-      "logNewEpisode": "Enregistrer un nouvel épisode",
-      "noEpisodesLogged": "Aucun épisode enregistré",
-      "noEpisodesYet": "Aucun épisode enregistré pour l'instant",
+      "logFirstEpisode": "Enregistrer une première crise",
+      "logNewEpisode": "Enregistrer une nouvelle crise",
+      "noEpisodesLogged": "Aucune crise enregistrée",
+      "noEpisodesYet": "Aucune crise enregistrée pour l'instant",
       "noNotesProvided": "Aucune note fournie",
       "relief": "Soulagement",
-      "tabs": {
-        "episodes_many": "Episodes ({{count}})"
-      },
       "title": "{{name}} - Détails",
-      "totalEpisodes": "Total des épisodes",
+      "totalEpisodes": "Crises totales",
       "triggers": "Déclencheurs"
     }
   },
   "tagManagement": {
     "allTags": "Toutes les étiquettes",
     "createModal": {
-      "placeholder": "Saisir le nom de l'étiquette...",
-      "submit": "Créer l'étiquette",
+      "placeholder": "Saisissez le nom de l'étiquette...",
+      "submit": "Créer une étiquette",
       "title": "Créer une nouvelle étiquette"
     },
     "createTag": "Créer une étiquette",
     "deleteModal": {
-      "description_one": "This will remove the tag from {{count}} record. This action cannot be undone.",
-      "description_many": "This will remove the tag from all {{count}} records. This action cannot be undone.",
-      "description_other": "This will remove the tag from all {{count}} records. This action cannot be undone.",
-      "message": "Êtes-vous sûr de vouloir supprimer l'étiquette « {{tag}} » ?",
-      "description": "Cela supprimera l'étiquette de tous les {{count}} enregistrements. Cette action est irréversible."
+      "description": "Ceci supprimera l'étiquette des {{count}} entrée(s) où elle est appliquée. Cette action est définitive.",
+      "description_one": "Ceci supprimera l'étiquette de l'entrée où elle est appliquée. Cette action est définitive.",
+      "description_other": "Ceci supprimera l'étiquette des {{count}} entrées où elle est appliquée. Cette action est définitive.",
+      "message": "Voulez-vous vraiment supprimer l'étiquette \"{{tag}}\" ?"
     },
     "editModal": {
       "colorLabel": "Couleur de l'étiquette",
-      "description_one": "This will rename the tag across {{count}} record.",
-      "description_many": "This will rename the tag across all {{count}} records.",
-      "description_other": "This will rename the tag across all {{count}} records.",
-      "placeholder": "Saisir le nouveau nom de l'étiquette...",
-      "submit": "Enregistrer",
-      "title": "Modifier l'étiquette",
-      "description": "Cela renommera l'étiquette dans tous les {{count}} enregistrements."
+      "description": "Ceci renommera l'étiquette sur les {{count}} entrée(s) où elle est appliquée.",
+      "description_one": "Ceci renommera l'étiquette sur l'entrée où elle est appliquée.",
+      "description_other": "Ceci renommera l'étiquette sur les {{count}} entrées où elle est appliquée.",
+      "placeholder": "Saisissez le nouveau nom de l'étiquette...",
+      "submit": "Sauvegarder",
+      "title": "Editer l'étiquette"
     },
     "errors": {
-      "createFailed": "Échec de la création de l'étiquette",
-      "deleteFailed": "Échec de la suppression de l'étiquette",
-      "editFailed": "Échec de la mise à jour de l'étiquette",
-      "loadFailed": "Échec du chargement des étiquettes",
-      "replaceFailed": "Échec du remplacement de l'étiquette"
+      "createFailed": "Echec de la création de l'étiquette",
+      "deleteFailed": "Echec de la suppression de l'étiquette",
+      "editFailed": "Echec de la mise à jour de l'étiquette",
+      "invalidCharacters": "Les étiquettes ne peuvent contenir que des lettres, des chiffres, et les symboles suivants : . - :",
+      "loadFailed": "Echec du chargement des étiquettes",
+      "replaceFailed": "Echec du remplacement de l'étiquette"
     },
     "icon": "🏷️",
     "loading": "Chargement des étiquettes...",
@@ -1411,102 +1230,31 @@
       "replace": "Remplacer par..."
     },
     "noTags": "Aucune étiquette trouvée",
-    "noTagsDescription": "Commencez à utiliser des étiquettes dans vos dossiers médicaux pour les voir ici.",
+    "noTagsDescription": "Commencez à utiliser des étiquettes dans votre dossier médical pour les voir ici.",
     "noTagsSearch": "Aucune étiquette ne correspond à votre recherche.",
+    "pressEnterToAdd": "Appuyez sur Entrée pour ajouter une étiquette",
     "replaceModal": {
-      "description_one": "This will replace \"{{oldTag}}\" with \"{{newTag}}\" across {{count}} record.",
-      "description_many": "This will replace \"{{oldTag}}\" with \"{{newTag}}\" across all {{count}} records.",
-      "description_other": "This will replace \"{{oldTag}}\" with \"{{newTag}}\" across all {{count}} records.",
+      "description": "Ceci remplacera \"{{oldTag}}\" par \"{{newTag}}\" sur {{count}} entrée(s).",
+      "description_one": "Ceci remplacera \"{{oldTag}}\" par \"{{newTag}}\" sur {{count}} entrée.",
+      "description_other": "Ceci remplacera \"{{oldTag}}\" par \"{{newTag}}\" sur {{count}} entrées.",
       "label": "Remplacer par",
-      "placeholder": "Saisir le nom de l'étiquette de remplacement...",
+      "placeholder": "Saisissez le nom de l'étiquette de remplacement...",
       "submit": "Remplacer l'étiquette",
-      "title": "Remplacer l'étiquette",
-      "description": "Cela remplacera « {{oldTag}} » par « {{newTag}} » dans tous les {{count}} enregistrements."
+      "title": "Remplacer l'étiquette"
     },
-    "searchPlaceholder": "Rechercher des étiquettes...",
+    "searchPlaceholder": "Rechercher dans les étiquettes...",
     "success": {
-      "created": "Étiquette « {{tag}} » créée avec succès",
-      "deleted": "Étiquette « {{tag}} » supprimée avec succès",
-      "renamed": "« {{oldTag}} » renommée en « {{newTag}} » avec succès",
-      "replaced": "« {{oldTag}} » remplacée par « {{newTag}} » avec succès",
-      "updated": "Étiquette « {{tag}} » mise à jour avec succès"
+      "created": "Succès de la création de l'étiquette \"{{tag}}\"",
+      "deleted": "Succès de la suppression de l'étiquette \"{{tag}}\"",
+      "renamed": "Succès du renommage de l'étiquette \"{{oldTag}}\" vers \"{{newTag}}\"",
+      "replaced": "Succès du remplacement de l'étiquette \"{{oldTag}}\" par \"{{newTag}}\"",
+      "updated": "Succès de la mise à jour de l'étiquette \"{{tag}}\""
     },
     "table": {
       "usageCount": "Nombre d'utilisations",
       "usedIn": "Utilisée dans"
     },
     "title": "Gestion des étiquettes"
-  },
-  "testComponents": {
-    "addTestComponents": "Ajouter des composants de test",
-    "addTests": "Ajouter des tests",
-    "categories": {
-      "cardiology": "Cardiologie - Cœur et marqueurs cardiaques",
-      "chemistry": "Chimie - Électrolytes et minéraux",
-      "endocrinology": "Endocrinologie - Hormones et diabète",
-      "genetics": "Génétique - Tests génétiques",
-      "hematology": "Hématologie - Numération sanguine et fer",
-      "hepatology": "Hépatologie - Enzymes et fonctions hépatiques",
-      "immunology": "Immunologie - Système immunitaire et anticorps",
-      "lipids": "Lipides - Cholestérol et triglycérides",
-      "microbiology": "Microbiologie - Infections et cultures",
-      "molecular": "Moléculaire - Tests ADN",
-      "other": "Autres tests",
-      "pathology": "Pathologie - Analyse des tissus et biopsies",
-      "toxicology": "Toxicologie - Dépistage des médicaments et toxines"
-    },
-    "editModal": {
-      "descriptions": {
-        "linkedTest": "Associez ce test à un nom de test standard pour le suivi des tendances entre différentes variantes de nommage des laboratoires"
-      },
-      "editing": "Modification en cours",
-      "fields": {
-        "abbreviation": "Abréviation",
-        "linkedTest": "Associer à un test standard",
-        "maximum": "Maximum",
-        "minimum": "Minimum",
-        "rangeText": "Texte de plage (alternative)",
-        "referenceRange": "Plage de référence",
-        "result": "Résultat",
-        "status": "Statut (calculé automatiquement)",
-        "unit": "Unité"
-      },
-      "linkedInfo": "Ce test sera regroupé avec les autres tests « {{testName}} » dans les graphiques de tendances.",
-      "notDetermined": "Non déterminé",
-      "placeholders": {
-        "abbreviation": "e.g., HGB",
-        "linkedTest": "Sélectionner un test standard à associer...",
-        "maxValue": "Max value",
-        "minValue": "Min value",
-        "notes": "Notes supplémentaires sur ce résultat de test",
-        "rangeText": "e.g., 'Negative' or 'Male: 13.5-17.5, Female: 12.0-15.5'",
-        "result": "Sélectionner le résultat",
-        "testCode": "e.g., 718-7",
-        "testName": "e.g., Hemoglobin",
-        "unit": "e.g., g/dL",
-        "value": "Saisir la valeur du test"
-      },
-      "title": "Modifier le composant de test",
-      "trendLinking": "Association de tendances",
-      "updating": "Mise à jour du composant de test..."
-    },
-    "emptyState": {
-      "description": "Les modèles fournissent des panels de laboratoire courants (NFS, BMP, etc.) où vous pouvez saisir des valeurs et des plages. L'importation en masse vous permet de copier/coller les résultats des rapports de laboratoire pour une analyse automatique."
-    },
-    "errorLoading": "Erreur lors du chargement des composants de test",
-    "noComponents": "Aucun composant de test",
-    "noComponentsDescription": "This lab result doesn't have any individual test components added yet.",
-    "notifications": {
-      "componentDeleted": "Component Deleted",
-      "hasBeenDeleted": "{{name}} a été supprimé"
-    },
-    "refreshComponents": "Actualiser les composants",
-    "tabs": {
-      "statistics": "Statistiques",
-      "testResults": "Résultats des tests"
-    },
-    "testCount_many": "{{count}} test",
-    "title": "Composants de test"
   },
   "time": {
     "day": "jour",
@@ -1515,87 +1263,182 @@
     "month": "mois",
     "months": "mois",
     "ongoing": "en cours",
-    "year": "an",
-    "years": "ans"
+    "year": "année",
+    "years": "années"
+  },
+  "trash": {
+    "fileCount_one": "{{count}} fichier"
   },
   "treatments": {
-    "addFirstTreatment": "Ajouter votre premier traitement",
+    "addFirstTreatment": "Ajoutez votre premier traitement",
     "addTreatment": "+ Ajouter un traitement",
     "card": {
-      "conditionId": "Pathologie n°{{id}}"
+      "conditionId": "Condition n°{{id}}"
     },
-    "conditionsLoadingError": "Erreur de chargement des pathologies",
+    "clickToExpand": "Cliquez pour développer et ajouter des détails (optionnel)",
+    "conditionsLoadingError": "Erreur de chargement des conditions",
+    "createNew": "Créer nouveau",
     "form": {
       "createTreatment": "Créer un traitement",
-      "createWithLinks": "Creating treatment plan and linking items...",
-      "creatingWithLinks": "Création du traitement et liaison des éléments...",
+      "creatingWithLinks": "Création du traitement et connexion des objets...",
       "descriptionDesc": "Brève description du traitement",
-      "descriptionPlaceholder": "Décrire le traitement",
+      "descriptionPlaceholder": "Décrivez le traitement",
       "dosageAmount": "Dosage/Quantité",
       "dosageDesc": "Quantité ou dosage par traitement",
-      "dosagePlaceholder": "e.g., 10mg, 1 session",
-      "endDateDesc": "Date de fin du traitement (si applicable)",
-      "enterTreatmentName": "Saisir le nom du traitement",
+      "dosagePlaceholder": "ex : 10mg, 1 session",
+      "endDateDesc": "Quand se termine le traitement (si applicable)",
+      "enterTreatmentName": "Saisissez le nom du traitement",
       "frequencyDesc": "Fréquence d'administration du traitement",
-      "frequencyPlaceholder": "e.g., Daily, Twice weekly",
-      "linkingPartialFailure": "Certains éléments n'ont pas pu être liés",
+      "frequencyPlaceholder": "ex : Une fois par jour, deux fois par semaine",
+      "linkingPartialFailure": "Certains objets n'ont pas pu être connectés",
+      "linkingPartialFailureMessage": "Le traitement a été créé, mais certains objets n'ont pas pu être connectés. Vous pouvez les connecter manuellement en éditant le traitement.",
       "notesDesc": "Informations supplémentaires sur ce traitement",
-      "notesPlaceholder": "Saisir des notes, observations ou détails supplémentaires sur le traitement",
-      "practitionerDesc": "Professionnel de santé administrant le traitement",
-      "relatedConditionDesc": "Lier ce traitement à une pathologie",
-      "savingTreatment": "Enregistrement du traitement...",
-      "selectCondition": "Sélectionner une pathologie",
-      "startDateDesc": "When treatment is planned to begin or began",
+      "notesPlaceholder": "Saisissez les notes, observations ou autres détails supplémentaires sur le traitement",
+      "practitionerDesc": "Professionel de santé administrant le traitement",
+      "relatedConditionDesc": "Connectez ce traitement à une condition",
+      "savingTreatment": "Sauvegarde du traitement...",
+      "selectCondition": "Sélectionnez une condition",
+      "startDateDesc": "Quand commence le traitement",
       "statusDesc": "Statut actuel du traitement",
-      "statusOnHold": "En attente",
+      "statusOnHold": "En suspens",
       "statusPlanned": "Planifié",
       "tabs": {
-        "scheduleDosage": "Calendrier et posologie"
+        "scheduleDosage": "Horaires & Dosage"
       },
-      "tagsDesc": "Ajouter des étiquettes pour classer et organiser les traitements",
+      "tagsDesc": "Ajoutez des étiquettes pour catégoriser et organiser les traitements",
       "treatmentNameDesc": "Nom du traitement",
-      "treatmentNotes": "Notes sur le traitement",
-      "treatmentTypeDesc": "Select a category or type your own",
-      "treatmentTypePlaceholder": "Select or type category",
+      "treatmentNotes": "Notes du traitement",
+      "treatmentTypeDesc": "Type ou catégorie de traitement",
+      "treatmentTypePlaceholder": "ex : Physiothérapie, chirurgie",
       "updateTreatment": "Mettre à jour le traitement"
+    },
+    "linkExisting": "Connecter existant",
+    "links": {
+      "addEquipmentFailed": "Impossible de connecter l'équipement",
+      "chooseEquipment": "Choisir les équipements à connecter",
+      "chooseLabResults": "Choisir les résultats d'analyse à connecter",
+      "chooseMedications": "Choisir les médicaments à connecter",
+      "chooseVisits": "Choisir les visites à connecter",
+      "createAndLinkEquipment": "Créer et connecter l'équipement",
+      "deleteEquipmentFailed": "Impossible de supprimer la connexion de l'équipement",
+      "durationExample": "ex. : 2 semaines, jusqu'à disparition des symptômes",
+      "durationOptional": "Durée (optionnelle)",
+      "durationPlaceholder": "Durée (ex. : 2 semaines)",
+      "equipmentFallback": "ID de l'équipement : {{id}}",
+      "equipmentModalTitle": "Connecter des équipements au traitement",
+      "equipmentNotePlaceholder": "Décrivez le lien entre cet équipement et le traitement",
+      "expectedFrequencyDescription": "À quelle fréquence ce test doit être réalisé",
+      "expectedFrequencyExample": "ex. : mensuelle, hebdomadaire, au besoin",
+      "expectedFrequencyOptional": "Fréquence attendue (optionnelle)",
+      "expectedFrequencyPlaceholder": "Fréquence attendue (ex. : mensuelle)",
+      "labResultFallback": "ID du résultat d'analyse : {{id}}",
+      "labResultNotePlaceholder": "Décrivez le lien entre ce résultat d'analyse et le traitement",
+      "labResultsEmpty": "Connectez des résultats d'analyse pour suivre les tests de référence, de surveillance et d'évolution.",
+      "labResultsModalTitle": "Connecter des résultats d'analyse au traitement",
+      "linkSelectedCount": "Connecter la sélection ({{count}})",
+      "linkSettings": "Paramètres de connexion",
+      "loadEquipmentFailed": "Impossible de charger les connexions d'équipement",
+      "medicationFallback": "ID du médicament : {{id}}",
+      "medicationNotePlaceholder": "Décrivez le lien entre ce médicament et le traitement",
+      "medicationsEmpty": "Connectez des médicaments pour suivre ce qui est prescrit dans ce plan de traitement.",
+      "medicationsModalTitle": "Connecter des médicaments au traitement",
+      "model": "Modèle",
+      "overridePharmacy": "Remplacer la pharmacie",
+      "overridePrescriber": "Remplacer le prescripteur",
+      "pharmacy": "Pharmacie du traitement",
+      "pharmacyFallback": "Pharmacie n° {{id}}",
+      "prescriber": "Prescripteur du traitement",
+      "purposeDescription": "Pourquoi cette analyse fait partie du plan de traitement",
+      "purposeOptional": "But (optionnel)",
+      "result": "Résultat",
+      "selectEquipment": "Sélectionner des équipements",
+      "selectLabResults": "Sélectionner des résultats d'analyse",
+      "selectMedications": "Sélectionner des médicaments",
+      "selectPurpose": "Sélectionner un but",
+      "selectVisitType": "Sélectionner le type de visite",
+      "selectVisits": "Sélectionner des visites",
+      "specificDosageDescription": "Remplace la posologie par défaut du médicament pour ce traitement",
+      "specificDosageExample": "ex. : 400 mg 3 fois par jour pendant les repas",
+      "specificDosageOptional": "Posologie spécifique (optionnelle)",
+      "specificDosagePlaceholder": "Posologie spécifique (ex. : 400 mg 3 fois par jour)",
+      "specificFrequencyPlaceholder": "Fréquence (ex. : toutes les 8 heures)",
+      "specificSettingsDescription": "Réglages de l'équipement propres au traitement",
+      "specificSettingsExample": "ex. : Pression : 10 cmH2O, Débit : 2 l/min",
+      "specificSettingsOptional": "Réglages spécifiques (optionnels)",
+      "specificSettingsPlaceholder": "Réglages spécifiques (ex. : Pression : 10 cmH2O)",
+      "timingExample": "ex. : prendre 30 min avant la séance de kiné",
+      "timingOptional": "Instructions de prise (optionnelles)",
+      "timingPlaceholder": "Instructions de prise",
+      "updateEquipmentFailed": "Impossible de mettre à jour la connexion de l'équipement",
+      "usageFrequencyDescription": "À quelle fréquence cet équipement est utilisé pour ce traitement",
+      "usageFrequencyExample": "ex. : chaque nuit, au besoin, 3 fois par jour",
+      "usageFrequencyOptional": "Fréquence d'utilisation (optionnelle)",
+      "usageFrequencyPlaceholder": "Fréquence d'utilisation (ex. : chaque nuit, au besoin)",
+      "visitFallback": "Visite",
+      "visitLabel": "Libellé de la visite",
+      "visitLabelDescription": "Classez cette visite dans le plan de traitement",
+      "visitLabelOptional": "Libellé de la visite (optionnel)",
+      "visitLabels": {
+        "final": "Visite finale",
+        "followUp": "Suivi",
+        "initial": "Visite initiale",
+        "review": "Bilan"
+      },
+      "visitNotePlaceholder": "Décrivez le lien entre cette visite et le traitement",
+      "visitSequenceDescription": "Ordre de cette visite dans le plan de traitement",
+      "visitSequenceExample": "ex. : 1, 2, 3...",
+      "visitSequenceOptional": "Ordre de la visite (optionnel)",
+      "visitSequencePlaceholder": "Ordre de la visite (1, 2, 3...)",
+      "visitsEmpty": "Connectez des visites pour suivre les rendez-vous liés à ce plan de traitement.",
+      "visitsModalTitle": "Connecter des visites au traitement"
     },
     "loadingTreatments": "Chargement des traitements...",
     "medications": {
-      "default": "(depuis le médicament)",
-      "empty": "Aucun médicament lié à ce plan de traitement.",
-      "loadError": "Échec du chargement des médicaments",
+      "default": "(depuis médicament)",
+      "empty": "Aucun médicament connecté à ce plan de traitement.",
+      "loadError": "Echec du chargement des médicaments",
       "loading": "Chargement des médicaments...",
-      "prescriber": "Prescripteur",
-      "timing": "Horaire"
+      "prescriber": "Médecin prescrivant",
+      "timing": "Horaires"
     },
     "mode": {
-      "advancedDescription": "Plan centré sur les médicaments avec substitutions par médicament",
+      "advancedDescription": "Plan centré sur les médicaments, avec des remplacements spécifiques à chaque médicament",
+      "confirmSimpleDropsMedications": "Le mode Simple ne connecte pas de médicaments. Passer en mode Simple et retirer les médicaments sélectionnés ?",
+      "label": "Mode de traitement",
       "simple": "Simple",
-      "simpleDescription": "Suivi de base avec calendrier et posologie"
+      "simpleBlockedByMedications": "Un plan de traitement enregistré ne peut pas passer en mode Simple tant que des médicaments y sont liés. Supprimez d'abord les liens dans l'onglet Médicaments.",
+      "simpleDescription": "Suivi simple avec horaires et dosages"
     },
+    "noEquipmentLinkedDescription": "Cherchez et connectez de l'équipement médical utilisé dans le cadre de ce traitement.",
     "noTreatmentsFound": "Aucun traitement trouvé",
     "startAdding": "Commencez par ajouter votre premier traitement.",
+    "timingLabel": "Horaires :",
     "viewModal": {
-      "amountDosage": "Quantité/Posologie",
-      "conditionId": "Pathologie n°{{id}}",
-      "conditionStatus": "Statut de la pathologie",
-      "dosageFrequency": "Posologie et fréquence",
-      "noConditionLinked": "Aucune pathologie liée",
-      "practitionerId": "Praticien n°{{id}}",
-      "schedule": "Calendrier",
+      "amountDosage": "Quantité/Dosage",
+      "conditionId": "Condition n°{{id}}",
+      "conditionStatus": "Statut de la condition",
+      "dosageFrequency": "Dosage & Fréquence",
+      "noConditionLinked": "Aucune condition connectée",
+      "practitionerId": "Médecin n°{{id}}",
+      "schedule": "Horaires",
       "tabs": {
         "equipment": "Équipement",
-        "labs": "Analyses",
-        "schedule": "Calendrier et posologie"
+        "labs": "Résultats d'analyse",
+        "schedule": "Horaires & Dosage"
       },
       "title": "Détails du traitement",
-      "treatmentNotes": "Notes sur le traitement"
+      "treatmentNotes": "Notes du traitement"
     }
   },
+  "validation": {
+    "fieldRequired": "Le champ {{field}} est requis",
+    "noPatientSelected": "Aucun patient sélectionné. Veuillez d'abord sélectionner un patient."
+  },
   "viewToggle": {
-    "label": "Mode d'affichage",
     "cards": "Cartes",
     "components": "Composants",
+    "label": "Mode d'affichage",
+    "labwork": "Résultats d'analyse",
     "table": "Tableau"
   },
   "visits": {
@@ -1604,274 +1447,94 @@
     "card": {
       "generalVisit": "Visite générale"
     },
-    "clickToGetStarted": "Cliquez sur « Ajouter une nouvelle visite » pour commencer.",
-    "editVisit": "Modifier la visite",
+    "clickToGetStarted": "Cliquez sur \"Ajouter une nouvelle visite\" pour commencer.",
+    "editVisit": "Editer la visite",
     "form": {
       "addVisit": "Ajouter une visite",
-      "savingVisit": "Enregistrement de la visite...",
+      "savingVisit": "Sauvegarde de la visite...",
       "tabs": {
-        "clinical": "Clinique",
+        "clinical": "Données cliniques",
         "visitInfo": "Informations sur la visite"
       },
       "updateVisit": "Mettre à jour la visite"
     },
     "loadingVisits": "Chargement des visites...",
-    "noVisitsFound": "Aucune consultation médicale trouvée",
-    "table": {
-      "visitDate": "Date de la visite"
+    "notifications": {
+      "relationshipLinkFailed": "La visite a été créée, mais certaines relations n'ont pas pu être sauvegardées. Vous pouvez les ajouter en éditant la visite.",
+      "relationshipLinkWarning": "Erreur de connexion des relations"
     },
-    "title": "Consultations médicales",
+    "noVisitsFound": "Aucune visite médicale trouvée",
+    "table": {
+      "visitDate": "Date de la visite",
+      "visitType": "Type de visite"
+    },
+    "title": "Visites médicales",
     "viewModal": {
+      "chiefComplaint": "Affection principale",
       "clinicalInformation": "Informations cliniques",
-      "editVisit": "Modifier la visite",
+      "followUpInstructions": "Instructions de suivi",
       "generalVisit": "Visite générale",
+      "location": "Lieu",
+      "priority": "Priorité",
       "tabs": {
-        "clinical": "Clinique",
+        "clinical": "Données cliniques",
         "visitInfo": "Informations sur la visite"
       },
       "title": "Visite - {{date}}",
+      "treatmentPlan": "Plan de traitement",
       "visitInformation": "Informations sur la visite"
+    },
+    "relationships": {
+      "availableToLink": "{{count}} pouvant être connectés",
+      "confirmRemove": "Supprimer cette connexion ?",
+      "editLink": "Editer note de connexion",
+      "linkSelected": "Connecter la sélection",
+      "modalTitle": "Connecter {{section}}",
+      "none": "Rien de connecté pour l'instant.",
+      "purpose": "But",
+      "removeLink": "Supprimer la connexion",
+      "selectPlaceholder": "Choisissez les entrées à connecter"
     }
   },
   "vitals": {
-    "addNew": "Ajouter de nouveaux signes vitaux",
-    "addTitle": "Add New Vital Signs",
-    "card": {
-      "notRecorded": "Non enregistré",
-      "oxygenSaturation": "Saturation en oxygène",
-      "title": "Enregistrement des signes vitaux"
-    },
-    "categories": {
-      "high": "Élevé",
-      "low": "Bas",
-      "normal": "Normal",
-      "diabetes": "Diabète",
-      "prediabetes": "Prédiabète"
-    },
-    "diastolic": "Diastolique",
-    "editTitle": "Modifier les signes vitaux",
     "form": {
-      "deviceUsed": "Appareil/Équipement utilisé",
-      "diastolicBP": "PA diastolique",
-      "healthAlerts": "Alertes de santé",
-      "locations": {
-        "ambulatory": "Soins ambulatoires",
-        "clinic": "Clinique",
-        "home": "Domicile",
-        "hospital": "Hôpital",
-        "urgentCare": "Soins urgents"
-      },
-      "measurementLocation": "Lieu de mesure",
-      "openCalendar": "Ouvrir le calendrier",
-      "painScaleUnit": "(0-10)",
-      "recordedDateTime": "Date et heure de mesure",
-      "saveVitals": "Enregistrer les signes vitaux",
-      "systolicBP": "PA systolique",
-      "updateVitals": "Mettre à jour les signes vitaux",
+      "dateTimePlaceholder": "Sélectionnez la date et l'heure",
+      "devicePlaceholder": "ex : tensiomètre digital, modèle de thermomètre...",
+      "heightNotSet": "Taille non définie dans le profil du patient - calcul de l'IMC non disponible",
+      "locationPlaceholder": "En quel lieu ces mesures ont-elles été faites ?",
+      "lockedByImport": "Géré par l'importation système",
+      "missingPatientInfo": "Informations sur le patient manquantes",
+      "notesPlaceholder": "Notes supplémentaires sur les mesures des signes vitaux...",
+      "pasteDateTimeDescription": "Saisissez ou collez la date/l'heure, ou cliquez sur le calendrier pour la sélectionner",
+      "patientHeight": "Taille du patient : {{height}} pouces (d'après le profil)",
       "validation": {
-        "a1cMax": "L'HbA1c ne peut pas dépasser 20 %",
-        "a1cMin": "L'HbA1c doit être d'au moins 0 %",
-        "bloodGlucoseMax": "La glycémie ne peut pas dépasser 800 mg/dL",
-        "bloodGlucoseMin": "La glycémie doit être d'au moins 20 mg/dL",
-        "dateInFuture": "La date ne peut pas être dans le futur",
-        "dateRequired": "Measurement date and time is required",
+        "a1cMax": "L'A1C ne peut pas dépasser 20 %",
+        "a1cMin": "L'A1C doit valoir au moins 0 %",
+        "bloodGlucoseMax": "Le taux de glucose dans le sang ne peut pas dépasser 800 mg/dL",
+        "bloodGlucoseMin": "Le taux de glucose dans le sang doit valoir au moins 20 mg/dL",
+        "dateInFuture": "La date ne peut pas se situer dans le futur",
+        "dateRequired": "La date et l'heure de la mesure sont requises",
         "deviceMaxLength": "Le nom de l'appareil ne peut pas dépasser 100 caractères",
-        "diastolicMax": "La PA diastolique ne peut pas dépasser 200 mmHg",
-        "diastolicMin": "La PA diastolique doit être d'au moins 30 mmHg",
+        "diastolicMax": "La PAD ne peut pas dépasser 200 mmHg",
+        "diastolicMin": "La PAD doit valoir au moins 30 mmHg",
         "heartRateMax": "La fréquence cardiaque ne peut pas dépasser 250 BPM",
-        "heartRateMin": "La fréquence cardiaque doit être d'au moins 30 BPM",
-        "notesMaxLength": "Notes cannot exceed 5000 characters",
+        "heartRateMin": "La fréquence cardiaque doit valoir au moins 30 BPM",
+        "notesMaxLength": "Les notes ne peuvent pas dépasser 5 000 caractères",
         "oxygenMax": "La saturation en oxygène ne peut pas dépasser 100 %",
-        "oxygenMin": "La saturation en oxygène doit être d'au moins 50 %",
-        "painScaleMax": "L'échelle de douleur ne peut pas dépasser 10",
-        "painScaleMin": "L'échelle de douleur doit être d'au moins 0",
+        "oxygenMin": "La saturation en oxygène doit valoir au moins 50 %",
+        "painScaleMax": "L'échelle de la douleur ne peut pas dépasser 10",
+        "painScaleMin": "L'échelle de la douleur doit valoir au moins 0",
         "respiratoryRateMax": "La fréquence respiratoire ne peut pas dépasser 100/min",
-        "respiratoryRateMin": "La fréquence respiratoire doit être d'au moins 5/min",
-        "systolicMax": "La PA systolique ne peut pas dépasser 300 mmHg",
-        "systolicMin": "La PA systolique doit être d'au moins 50 mmHg",
+        "respiratoryRateMin": "La fréquence respiratoire doit valoir au moins 5/min",
+        "systolicMax": "La PAS ne peut pas dépasser 300 mmHg",
+        "systolicMin": "La PAS doit valoir au moins 50 mmHg",
         "temperatureMax": "La température ne peut pas dépasser {{max}}{{unit}}",
-        "temperatureMin": "La température doit être d'au moins {{min}}{{unit}}",
+        "temperatureMin": "La température doit valoir au moins {{min}}{{unit}}",
+        "timeInFuture": "L'heure sélectionnée ne peut pas se situer dans le futur",
         "weightMax": "Le poids ne peut pas dépasser {{max}} {{unit}}",
-        "weightMin": "Le poids doit être d'au moins {{min}} {{unit}}",
-        "firstNameRequired": "Veuillez saisir votre prénom",
-        "lastNameRequired": "Veuillez saisir votre nom de famille",
-        "passwordLength": "Le mot de passe doit contenir au moins 6 caractères",
-        "passwordRequirements": "Le mot de passe doit contenir au moins une lettre et un chiffre",
-        "timeInFuture": "L'heure sélectionnée ne peut pas être dans le futur",
-        "usernameLength": "Le nom d'utilisateur doit contenir au moins 3 caractères"
+        "weightMin": "Le poids doit valoir au moins {{min}} {{unit}}"
       }
-    },
-    "glucoseContext": {
-      "after_meal": "Après le repas",
-      "before_meal": "Avant le repas",
-      "fasting": "À jeun",
-      "random": "Aléatoire"
-    },
-    "healthSummary": "Bilan de santé",
-    "import": {
-      "back": "Retour",
-      "dateRange": "Plage de dates",
-      "duplicate": "Doublon",
-      "duplicatesFound": "Doublons trouvés",
-      "duplicateWarning_many": "{{count}} readings already exist in this date range. Check the box above to skip them.",
-      "importButton": "Importer",
-      "importing": "Importation des signes vitaux...",
-      "newReadings": "Nouvelles mesures",
-      "noDevice": "Veuillez sélectionner un appareil",
-      "noFile": "Veuillez sélectionner un fichier CSV",
-      "parsingFailed": "Échec de l'analyse du fichier CSV",
-      "preview": "Aperçu",
-      "previewTitle": "Aperçu de l'importation",
-      "selectDevice": "Sélectionner un appareil",
-      "selectDevicePlaceholder": "Choisir votre appareil...",
-      "skipDuplicates": "Ignorer les mesures en double",
-      "success_many": "Successfully imported {{count}} readings",
-      "successWithSkipped": "{{imported}} mesures importées ({{skipped}} doublons ignorés)",
-      "title": "Importer les signes vitaux",
-      "totalReadings": "Total des mesures",
-      "uploadFile": "Téléverser un fichier CSV"
-    },
-    "loading": "Chargement des signes vitaux...",
-    "loadingStats": "Loading statistics...",
-    "modal": {
-      "a1c": "HbA1c",
-      "additionalMeasurements": "Mesures supplémentaires",
-      "bloodGlucose": "Glycémie",
-      "deviceUsed": "Appareil utilisé",
-      "glucoseContext": "Type de mesure",
-      "glucoseContextPlaceholder": "Facultatif",
-      "painScale": "Échelle de douleur",
-      "physicalMeasurements": "Mesures physiques",
-      "practitionerId": "ID du praticien",
-      "respiratoryRate": "Fréquence respiratoire",
-      "title": "Détails des signes vitaux"
-    },
-    "noDataAvailable": "No Data Available",
-    "noPatientSelected": "Aucun patient sélectionné",
-    "recordVitalsPrompt": "Record some vitals to see statistics here",
-    "secondary": "Secondaire",
-    "selectPatientPrompt": "Veuillez sélectionner un patient pour afficher et gérer les signes vitaux.",
-    "stats": {
-      "a1cDesc": "Click to view trend analysis",
-      "bloodGlucoseDesc": "Click to view trend analysis",
-      "bloodPressure": "Tension artérielle",
-      "bloodPressureDesc": "Click to view trend analysis",
-      "bmi": "BMI",
-      "bmiDesc": "Click to view trend analysis",
-      "heartRate": "Fréquence cardiaque",
-      "heartRateDesc": "Click to view trend analysis",
-      "temperature": "Latest Temperature",
-      "temperatureDesc": "Click to view trend analysis",
-      "weight": "Latest Weight",
-      "weightDesc": "Click to view trend analysis"
-    },
-    "statsLoadError": "Failed to load statistics",
-    "summary": {
-      "avgGlucose": "Moy",
-      "confirmDeleteDay_many": "Delete all {{count}} imported readings for this day?",
-      "deleteDay": "Supprimer le jour",
-      "glucoseTrend": "Tendance glycémique"
-    },
-    "summaryDescription": "Latest readings and averages - Click any card to view trend analysis",
-    "systolic": "Systolique",
-    "table": {
-      "errorLoading": "Error Loading Vitals",
-      "noRecords": "No vitals records found",
-      "noRecordsDesc": "Vital signs will appear here once recorded",
-      "oxygenSat": "SpO2"
-    },
-    "tabs": {
-      "context": "Contexte",
-      "dateTime": "Date et heure"
-    },
-    "trends": {
-      "allContexts": "Tous les types",
-      "allDates": "Toutes les dates",
-      "average": "Moyenne",
-      "chart": "Graphique",
-      "chooseTimeRange": "Choisir une plage de temps",
-      "dataPoints": "points de données",
-      "dataTable": "Tableau de données",
-      "exportCsv": "Exporter en CSV",
-      "exportError": "Échec de l'exportation des données. Veuillez réessayer.",
-      "exportSuccess": "Data exported successfully",
-      "glucoseContextFilter": "Type de glycémie",
-      "latest": "Dernier",
-      "noData": "Aucune donnée de tendance disponible",
-      "noDataDesc": "Il n'y a aucun point de données historique pour ce signe vital.",
-      "noDataPoints": "Aucun point de données à afficher",
-      "noHeightForBMI": "La taille du patient est requise pour calculer les tendances de l'IMC. Veuillez mettre à jour le profil du patient avec sa taille.",
-      "past2Years": "2 dernières années",
-      "past3Months": "3 derniers mois",
-      "past5Years": "5 dernières années",
-      "past6Months": "6 derniers mois",
-      "pastYear": "Année passée",
-      "range": "Plage",
-      "readings": "mesures",
-      "selectTimeRange": "Sélectionner une plage de temps",
-      "showing": "Affichage",
-      "stdDev": "Écart type",
-      "summaryStatistics": "Statistiques récapitulatives",
-      "timeRange": "Plage de temps",
-      "title": "Analyse des tendances"
-    },
-    "units": {
-      "bpm": "BPM",
-      "mgdl": "mg/dL",
-      "mmHg": "mmHg",
-      "perMin": "/min",
-      "celsius": "°C",
-      "cm": "cm",
-      "fahrenheit": "°F",
-      "inches": "pouces",
-      "kg": "kg",
-      "lbs": "lbs"
     }
   },
-  "warning": "Avertissement",
-  "allergies": {
-    "messages": {
-      "loading": "Chargement des allergies..."
-    }
-  },
-  "trash": {
-    "fileCount_one": "{{count}} fichier"
-  },
-  "searchPlaceholders": {
-    "allergies": "Rechercher allergies, réactions, étiquettes...",
-    "conditions": "Rechercher pathologies, notes, étiquettes...",
-    "emergencyContacts": "Rechercher contacts, relations, téléphone, e-mail...",
-    "familyHistory": "Rechercher membres de la famille, pathologies, notes...",
-    "generic": "Rechercher...",
-    "immunizations": "Rechercher immunisations, vaccins, étiquettes...",
-    "injuries": "Rechercher blessures, parties du corps, notes, étiquettes...",
-    "insurance": "Rechercher compagnies d'assurance, noms des assurés...",
-    "labResults": "Rechercher résultats de laboratoire, codes de tests, établissements, praticiens, étiquettes...",
-    "medications": "Rechercher médicaments, indications, dosages, étiquettes...",
-    "pharmacies": "Rechercher pharmacies...",
-    "practitioners": "Rechercher praticiens...",
-    "procedures": "Rechercher procédures, notes, étiquettes...",
-    "symptoms": "Rechercher symptômes, descriptions, étiquettes...",
-    "treatments": "Rechercher traitements, notes, étiquettes...",
-    "visits": "Rechercher visites, motifs, notes, étiquettes...",
-    "vitals": "Rechercher notes sur les signes vitaux..."
-  },
-  "status": {
-    "expired": "Expiré",
-    "onHold": "En attente",
-    "planned": "Planifié",
-    "stopped": "Arrêté",
-    "completed": "Terminé"
-  },
-  "statusDescriptions": {
-    "activeAllergic": "Actif - Allergique actuellement",
-    "activeCondition": "Actif - Pathologie en cours",
-    "activeExperiencing": "Actif - Ressenti actuellement",
-    "chronicCondition": "Chronique - Pathologie à long terme",
-    "inactiveAllergic": "Inactif - Plus allergique",
-    "recurring": "Récurrent - Intermittent",
-    "resolvedAllergy": "Résolu - Allergie dépassée",
-    "resolvedCondition": "Résolu - Plus présent",
-    "resolvedExperiencing": "Résolu - Plus ressenti"
-  }
+  "warning": "Avertissement"
 }

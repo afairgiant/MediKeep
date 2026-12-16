@@ -25,8 +25,8 @@ By the end of this guide, you'll have:
 Ensure you have installed:
 
 - **Python 3.12+** - [Download](https://www.python.org/downloads/)
-- **Node.js 18+** - [Download](https://nodejs.org/)
-- **PostgreSQL 15+** OR **Docker** - [PostgreSQL Download](https://www.postgresql.org/download/) | [Docker Download](https://docs.docker.com/get-docker/)
+- **Node.js 20.19+** - [Download](https://nodejs.org/)
+- **PostgreSQL 15-18** OR **Docker** - [PostgreSQL Download](https://www.postgresql.org/download/) | [Docker Download](https://docs.docker.com/get-docker/)
 - **Git** - [Download](https://git-scm.com/downloads)
 
 **Verify installations:**
@@ -76,6 +76,7 @@ source .venv/bin/activate
 ```bash
 pip install --upgrade pip
 pip install -r requirements.txt
+pip install -r requirements-import.txt  # optional: C-CDA / MyChart import
 ```
 
 #### 2.3 Configure Environment
@@ -251,7 +252,7 @@ docker compose up -d --build
 # Health check
 curl http://localhost:8000/health
 
-# Should return: {"status":"healthy"}
+# Should return: {"status":"ok","app":"MediKeep","version":"<version>"}
 ```
 
 ```bash
@@ -335,7 +336,12 @@ pytest --cov=app --cov-report=html
 
 # Specific test
 pytest tests/api/test_medications.py -v
+
+# Full suite in 6 parallel shards (a few minutes instead of 10+)
+python scripts/run_backend_tests_sharded.py
 ```
+
+See [Development Guide - Backend Tests](05-contributing.md#backend-tests) for the sharded runner's options.
 
 **Frontend (Vitest):**
 
@@ -486,6 +492,7 @@ python run.py                            # Start backend with auto-reload
 alembic revision --autogenerate -m ""    # Create migration
 alembic upgrade head                     # Apply migrations
 pytest -v                                # Run tests (verbose)
+python scripts/run_backend_tests_sharded.py   # Full suite in parallel shards
 
 # Frontend (Vite + Vitest)
 npm start                                # Start dev server (Vite)

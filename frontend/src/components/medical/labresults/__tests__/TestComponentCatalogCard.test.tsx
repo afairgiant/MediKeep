@@ -12,7 +12,11 @@ vi.mock('@mantine/core', () => ({
   Group: ({ children, ...props }: any) => <div {...props}>{children}</div>,
   Stack: ({ children, ...props }: any) => <div {...props}>{children}</div>,
   Text: ({ children, ...props }: any) => <span {...props}>{children}</span>,
-  Badge: ({ children, ...props }: any) => <span data-testid="badge" {...props}>{children}</span>,
+  Badge: ({ children, ...props }: any) => (
+    <span data-testid="badge" {...props}>
+      {children}
+    </span>
+  ),
 }));
 
 // Mock tabler icons
@@ -120,7 +124,11 @@ describe('TestComponentCatalogCard', () => {
 
   it('renders status badge for high status', () => {
     const onClick = vi.fn();
-    const highEntry = { ...quantEntry, status: 'high' as const, latest_value: 110 };
+    const highEntry = {
+      ...quantEntry,
+      status: 'high' as const,
+      latest_value: 110,
+    };
 
     render(<TestComponentCatalogCard entry={highEntry} onClick={onClick} />);
 
@@ -129,9 +137,15 @@ describe('TestComponentCatalogCard', () => {
 
   it('renders status badge for critical status', () => {
     const onClick = vi.fn();
-    const criticalEntry = { ...quantEntry, status: 'critical' as const, latest_value: 250 };
+    const criticalEntry = {
+      ...quantEntry,
+      status: 'critical' as const,
+      latest_value: 250,
+    };
 
-    render(<TestComponentCatalogCard entry={criticalEntry} onClick={onClick} />);
+    render(
+      <TestComponentCatalogCard entry={criticalEntry} onClick={onClick} />
+    );
 
     expect(screen.getByText('Critical')).toBeInTheDocument();
   });
@@ -145,19 +159,41 @@ describe('TestComponentCatalogCard', () => {
     expect(screen.getByText('{{count}} readings')).toBeInTheDocument();
   });
 
-  it('calls onClick with trend_test_name when card is clicked', () => {
+  it('calls onClick with trend_test_name and unit when card is clicked', () => {
     const onClick = vi.fn();
     const entry = {
       ...quantEntry,
       test_name: 'Glucose (Fasting)',
       trend_test_name: 'Glucose',
+      unit: 'mg/dL',
     };
 
     render(<TestComponentCatalogCard entry={entry} onClick={onClick} />);
 
     fireEvent.click(screen.getByTestId('catalog-card'));
     expect(onClick).toHaveBeenCalledTimes(1);
-    expect(onClick).toHaveBeenCalledWith('Glucose');
+    expect(onClick).toHaveBeenCalledWith('Glucose', 'mg/dL');
+  });
+
+  it('passes an empty-string unit (not null) when the catalog entry has no unit (#1025 follow-up)', () => {
+    // Regression: null told the /trends endpoint "no unit filter, merge every
+    // unit", which for a card with no unit (e.g. a status_only legacy test)
+    // silently pulled in real quantitative readings of the same test name
+    // that do have a unit. '' explicitly scopes the trend to unitless rows,
+    // matching how this card's own catalog grouping already keeps entries
+    // with different units (including no unit) separate.
+    const onClick = vi.fn();
+    const entry = {
+      ...quantEntry,
+      test_name: 'HIV Screen',
+      trend_test_name: 'HIV Screen',
+      unit: null,
+    };
+
+    render(<TestComponentCatalogCard entry={entry} onClick={onClick} />);
+
+    fireEvent.click(screen.getByTestId('catalog-card'));
+    expect(onClick).toHaveBeenCalledWith('HIV Screen', '');
   });
 
   it('handles missing abbreviation gracefully', () => {

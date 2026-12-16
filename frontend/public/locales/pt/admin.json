@@ -2,7 +2,7 @@
   "admin": {
     "createUser": {
       "linkPatient": {
-        "hint": "Em vez de criar um novo registro de paciente, vincule o novo usuário a um paciente existente (por exemplo, um filho que agora precisa do seu próprio acesso).",
+        "hint": "Em vez de criar um novo registro de paciente, vincule o novo usuário a um paciente existente (por exemplo, uma criança que agora precisa do seu próprio acesso).",
         "selfRecordBadge": "Registro Próprio",
         "selfRecordWarning": "Este é o registro próprio do proprietário atual. Um novo registro próprio será criado para o proprietário original com seus dados demográficos copiados. O proprietário original receberá acesso de edição a este paciente."
       },
@@ -27,28 +27,66 @@
     },
     "customDateRange": "Período personalizado",
     "dailyAverage": "Média Diária",
-    "days_many": "{{count}} days",
     "filterByDays": "Filtrar pelos últimos {{days}} dias",
     "loading": "Carregando análises...",
     "period": "Período",
     "recordsDistribution": "Distribuição de Registros",
     "subtitle": "Tendências de atividade, comparações e distribuição de registros",
     "title": "Análises",
-    "total_many": "{{count}} total",
     "totalActivities": "Total de Atividades",
     "userInteractions": "Interações de usuários",
     "vsPreviousPeriod": "vs. período anterior"
   },
   "auditLog": {
     "actionFilter": "Ação",
+    "actions": {
+      "activated": "Ativado",
+      "backup_codes_regenerated": "Códigos de recuperação regenerados",
+      "backup_created": "Cópia de segurança criada",
+      "cancelled": "Cancelado",
+      "completed": "Concluído",
+      "created": "Criado",
+      "deactivated": "Desativado",
+      "deleted": "Eliminado",
+      "downloaded": "Transferido",
+      "login": "Início de sessão",
+      "login_failed": "Início de sessão falhado",
+      "logout": "Fim de sessão",
+      "maintenance_completed": "Manutenção concluída",
+      "maintenance_started": "Manutenção iniciada",
+      "sessions_revoked": "Outros dispositivos desligados",
+      "sign_in_lockout_cleared": "Bloqueio de início de sessão removido",
+      "two_factor_disabled": "Autenticação de dois fatores desativada",
+      "two_factor_enabled": "Autenticação de dois fatores ativada",
+      "two_factor_reset": "Autenticação de dois fatores reposta",
+      "updated": "Atualizado",
+      "uploaded": "Carregado",
+      "viewed": "Visualizado"
+    },
+    "actorFilter": "Quem agiu",
+    "actorMcp": "Somente agentes de IA (MCP)",
     "dateRange": "Período",
     "entityTypeFilter": "Tipo de Entidade",
     "errorLoading": "Erro ao carregar log de auditoria",
+    "failureReasons": {
+      "code_reused": "Código já utilizado",
+      "deactivated": "Conta desativada",
+      "locked": "Demasiadas falhas, bloqueado",
+      "unknown_user": "Nome de utilizador desconhecido",
+      "wrong_code": "Código errado",
+      "wrong_password": "Palavra-passe errada"
+    },
     "filterByAction": "Filtrar por ação",
+    "filterByActor": "Filtrar por quem agiu",
     "filterByDateRange": "Filtrar por período",
     "filterByEntityType": "Filtrar por tipo de entidade",
     "filterByUser": "Filtrar por usuário",
     "loading": "Carregando log de auditoria...",
+    "lockoutEnded": {
+      "admin": "Bloqueio de início de sessão removido por um administrador: {{username}}",
+      "expired": "O bloqueio de início de sessão terminou automaticamente: {{username}}",
+      "restart": "O bloqueio de início de sessão terminou com o reinício do servidor: {{username}}"
+    },
     "noLogs": "Nenhum registro de atividade encontrado",
     "pageInfo": "página {{page}} de {{totalPages}}",
     "searchAriaLabel": "Pesquisar log de atividades",
@@ -58,17 +96,18 @@
     "system": "Sistema",
     "tableHeaders": {
       "action": "Ação",
+      "device": "Dispositivo",
       "entityType": "Tipo de Entidade",
       "recordId": "ID do Registro",
       "timestamp": "Data/Hora"
     },
+    "unknownUser": "Utilizador desconhecido",
     "viewRecord": "Visualizar registro de {{type}}",
     "viewRecordAriaLabel": "Visualizar {{type}} #{{id}}"
   },
   "backup": {
     "existingBackups": {
       "count_one": "{{count}} backup",
-      "count_many": "{{count}} backups",
       "count_other": "{{count}} backups",
       "download": "Baixar",
       "noBackups": "Nenhum backup encontrado",
@@ -81,7 +120,7 @@
       "title": "Backups Existentes",
       "verify": "Verificar"
     },
-    "loading": "Carregando gestão de backups...",
+    "loading": "Carregando gerenciamento de backups...",
     "modals": {
       "analyzingBackup": "Analisando conteúdo do backup...",
       "cannotBeUndone": "Esta ação não pode ser desfeita.",
@@ -94,7 +133,6 @@
       "completeCleanup": "Limpeza Completa do Sistema",
       "deleteBackup": "Excluir Backup",
       "deleteConfirm": "Tem certeza de que deseja excluir o backup \"{{filename}}\"?",
-      "discardChanges": "Descartar Alterações",
       "executeCleanup": "Executar Limpeza",
       "proceedWithRestore": "Prosseguir com a Restauração",
       "restoreFromBackup": "Restaurar a partir do Backup",
@@ -102,10 +140,7 @@
       "restorePreview": "Pré-visualização da Restauração",
       "restoreSafetyNote": "Um backup de segurança será criado automaticamente antes do processo de restauração começar.",
       "restoreWarning": "Isso restaurará a partir do backup e SUBSTITUIRÁ os dados atuais!",
-      "stayOnSettings": "Permanecer nas Configurações",
-      "typeCleanupToConfirm": "Digite <strong>CLEANUP</strong> para confirmar",
-      "unsavedChanges": "Alterações Não Salvas",
-      "unsavedWarning": "Você tem alterações não salvas nas configurações de retenção. Sair desta aba descartará suas alterações."
+      "typeCleanupToConfirm": "Digite <strong>CLEANUP</strong> para confirmar"
     },
     "operations": {
       "advancedOptions": "Opções Avançadas",
@@ -120,16 +155,15 @@
       "fullBackup": "Backup Completo do Sistema",
       "fullBackupDesc": "Backup completo (banco de dados + arquivos)",
       "invalidFileType": "Tipo de Arquivo Inválido",
-      "invalidFileTypeDesc": "Por favor, selecione um arquivo de backup .sql ou .zip.",
+      "invalidFileTypeDesc": "Por favor, selecione um arquivo de backup .dump, .sql ou .zip.",
       "moreOptions": "Mais Opções",
       "title": "Operações de Backup",
       "uploadBackup": "Enviar Backup",
-      "uploadBackupDesc": "Enviar um arquivo de backup externo (.sql ou .zip)"
+      "uploadBackupDesc": "Enviar um arquivo de backup externo (.dump, .sql ou .zip)"
     },
     "preview": {
       "affectedData": "Dados Afetados",
       "analysisNotAvailable": "Análise do backup não disponível",
-      "andMore_many": "...and {{count}} more",
       "backupContent": "Conteúdo do Backup",
       "backupDetails": "Detalhes do Backup",
       "backupFiles": "Arquivos do Backup",
@@ -137,69 +171,55 @@
       "createdAt": "Criado em: {{date}}",
       "currentDatabase": "Banco de Dados Atual",
       "currentFiles": "Arquivos Atuais",
-      "filesCount_many": "{{count}} files ({{size}})",
-      "filesOnly_many": "{{count}} files",
       "manifest": "Manifesto",
       "noAffectedData": "Nenhuma informação de dados afetados disponível",
       "noStatistics": "Nenhuma estatística disponível",
       "restoreMethod": "Método de Restauração",
-      "sqlStatements_many": "{{count}} SQL statements",
-      "totalRecords_many": "{{count}} total records",
       "unknownType": "Tipo de backup desconhecido"
     },
-    "retention": {
-      "backupsUnit": "backups",
-      "countProtection_many": "<strong>Count Protection:</strong> Always keep the {{count}} most recent backups",
-      "currentStatus_one": "<strong>Status Atual:</strong> {{count}} backup armazenado (máx: {{max}})",
-      "currentStatus_many": "<strong>Current Status:</strong> {{count}} backups stored (max: {{max}})",
-      "currentStatus_other": "<strong>Status Atual:</strong> {{count}} backups armazenados (máx: {{max}})",
-      "daysUnit": "dias",
-      "maximumCount": "Contagem Máxima de Backups",
-      "maximumCountDesc": "Alertar quando a contagem de backups exceder este limite (opcional)",
-      "minimumCount": "Contagem Mínima de Backups",
-      "minimumCountDesc": "Sempre manter pelo menos esta quantidade de backups (independentemente da idade)",
-      "priority": "<strong>Prioridade:</strong> A contagem mínima sempre tem precedência sobre os limites de tempo",
-      "retentionDays": "Retenção de Backup (Dias)",
-      "retentionDaysDesc": "Excluir backups com mais dias do que este valor (além da contagem mínima)",
-      "retentionLogic": "Lógica de Retenção",
-      "saveRetention": "Salvar Configurações de Retenção",
-      "timeBasedCleanup": "<strong>Limpeza por Tempo:</strong> Excluir backups com mais de {{days}} dias (além da contagem mínima)",
-      "title": "Configurações de Retenção de Backups"
-    },
     "schedule": {
+      "changeInSettings": "Alterar agendamento e retenção",
       "completedSuccessfully": "Concluído com sucesso",
-      "dayOfWeek": "Dia da Semana",
-      "dayOfWeekDesc": "Em qual dia o backup semanal deve ser executado?",
-      "days": {
-        "fri": "Sexta-feira",
-        "mon": "Segunda-feira",
-        "sat": "Sábado",
-        "sun": "Domingo",
-        "thu": "Quinta-feira",
-        "tue": "Terça-feira",
-        "wed": "Quarta-feira"
-      },
+      "dayOfMonth": "Dia do mês",
+      "dayOfMonthDesc": "Até o dia 28, para que o backup seja feito todo mês.",
+      "daysOfWeek": "Dias da semana",
+      "daysOfWeekDesc": "Em quais dias o backup deve ser executado?",
       "failed": "Falhou: {{error}}",
       "frequency": "Frequência do Backup",
       "frequencyDesc": "Agendar backups completos automáticos (banco de dados + arquivos)",
+      "intervalHours": "Executar a cada",
+      "intervalHoursDesc": "Horas entre backups, até uma semana.",
       "lastBackup": "Último backup:",
       "nextScheduledRun": "Próxima Execução Agendada",
+      "noDays": "Escolha pelo menos um dia.",
       "presets": {
         "daily": "Diário",
-        "every12Hours": "A cada 12 horas",
-        "every6Hours": "A cada 6 horas"
+        "interval": "A cada N horas",
+        "monthly": "Mensal"
       },
-      "saveSchedule": "Salvar Agendamento",
+      "preview": {
+        "cleanupOff": "A limpeza automática está desativada, então eles se acumulam até você limpar manualmente.",
+        "estimate_one": "A limpeza mantém cerca de {{count}} backup agendado, aproximadamente {{size}}.",
+        "estimate_other": "A limpeza mantém cerca de {{count}} backups agendados, aproximadamente {{size}}.",
+        "failed": "Não foi possível carregar a pré-visualização.",
+        "loading": "Atualizando pré-visualização",
+        "nextRuns": "Próximas execuções: {{runs}}"
+      },
+      "summary": {
+        "daily": "Diariamente às {{time}}",
+        "hourly": "A cada hora",
+        "interval_one": "A cada {{count}} horas",
+        "interval_other": "A cada {{count}} horas",
+        "monthly": "Mensalmente no dia {{day}} às {{time}}",
+        "weekly": "{{days}} às {{time}}"
+      },
       "timeOfDay": "Horário do Dia",
       "timeOfDayDesc": "Quando o backup deve ser executado? (formato 24 horas)",
+      "timeZone": "Fuso horário: {{zone}}",
       "title": "Agendamento de Backup Automático",
       "unknownError": "Erro desconhecido"
     },
-    "subtitle": "Criar e gerenciar backups do sistema",
-    "tabs": {
-      "backups": "Backups"
-    },
-    "unsavedBadge": "Não salvo"
+    "subtitle": "Criar e gerenciar backups do sistema"
   },
   "createUser": {
     "autoFeatures": {
@@ -222,15 +242,15 @@
     "lastNamePlaceholder": "Insira o sobrenome",
     "linkPatient": {
       "checkbox": "Vincular a um registro de paciente existente",
-      "currentOwner": "Responsável atual",
+      "currentOwner": "Proprietário Atual",
       "dob": "Data de nascimento",
       "hint": "Em vez de criar um novo registro de paciente, vincule o novo usuário a um paciente existente (por exemplo, uma criança que agora precisa do próprio login).",
       "loading": "Carregando pacientes...",
-      "owner": "Responsável",
+      "owner": "Proprietário",
       "patientId": "ID",
       "selectPlaceholder": "Selecione um paciente...",
-      "selfRecordBadge": "Auto-registro",
-      "selfRecordWarning": "Este é o auto-registro do responsável atual. Um novo auto-registro será criado para o responsável original com seus dados demográficos copiados. O responsável original receberá acesso de edição a este paciente."
+      "selfRecordBadge": "Registro Próprio",
+      "selfRecordWarning": "Este é o registro próprio do proprietário atual. Um novo registro próprio será criado para o proprietário original com seus dados demográficos copiados. O proprietário original receberá acesso de edição a este paciente."
     },
     "noteText": "Um registro de paciente será criado automaticamente para este usuário com a função padrão \"usuário\".",
     "pageSubtitle": "Criar uma nova conta de usuário com perfil de paciente",
@@ -241,7 +261,7 @@
       "hasNumber": "Contém pelo menos um número",
       "minLength": "Pelo menos 6 caracteres"
     },
-    "submitButton": "Criar conta",
+    "submitButton": "Criar Conta",
     "successRedirect": "Usuário \"{{username}}\" criado com sucesso!",
     "usernamePlaceholder": "Insira o nome de usuário",
     "validation": {
@@ -253,11 +273,11 @@
     }
   },
   "dashboard": {
-    "loading": "Carregando painel abrangente...",
+    "loading": "Carregando painel completo...",
     "quickActions": {
       "auditLogDesc": "Visualizar log de atividades do sistema",
       "backups": "Backups",
-      "backupsDesc": "Gestão de backups",
+      "backupsDesc": "Gerenciamento de backups",
       "createUser": "Criar Novo Usuário",
       "createUserDesc": "Criar conta de usuário com perfil de paciente",
       "dataModelsDesc": "Visualizar e gerenciar tabelas do banco de dados",
@@ -271,7 +291,6 @@
       "trashDesc": "Recuperar arquivos excluídos"
     },
     "recentActivity": {
-      "count_many": "{{count}} activities",
       "errorLoading": "Erro ao carregar atividade",
       "noActivity": "Nenhuma atividade recente para exibir",
       "subtitle": "Últimos eventos do sistema",
@@ -281,11 +300,9 @@
     "refreshAll": "Atualizar Tudo",
     "stats": {
       "activePatients": "Pacientes Ativos",
-      "activePrescriptions_many": "{{count}} active prescriptions",
-      "recentRegistrations_many": "+{{count}} this week",
       "totalUsers": "Total de Usuários"
     },
-    "subtitle": "Visão geral abrangente do sistema e gestão",
+    "subtitle": "Visão geral completa do sistema e gerenciamento",
     "systemHealth": {
       "databaseStatus": "Status do Banco de Dados",
       "errorLoading": "Erro ao carregar saúde do sistema",
@@ -298,7 +315,7 @@
   "dataModels": {
     "categories": {
       "coreMedical": "Médico Principal",
-      "fileManagement": "Gestão de Arquivos",
+      "fileManagement": "Gerenciamento de Arquivos",
       "healthcareDirectory": "Diretório de Saúde",
       "patientSupport": "Suporte ao Paciente",
       "sharingAccess": "Compartilhamento e Acesso",
@@ -307,6 +324,7 @@
     "clearFilter": "Limpar filtro",
     "descriptions": {
       "allergy": "Alergias e reações do paciente",
+      "blood_donation": "Doações de sangue, plasma e plaquetas com valores de triagem",
       "condition": "Condições médicas e diagnósticos",
       "emergency_contact": "Informações de contato de emergência dos pacientes",
       "encounter": "Consultas e atendimentos do paciente",
@@ -322,10 +340,12 @@
       "lab_result": "Resultados de exames laboratoriais e valores",
       "lab_result_file": "Documentos e anexos de resultados laboratoriais",
       "medical_equipment": "Dispositivos e equipamentos médicos prescritos para pacientes",
+      "medical_specialty": "Especialidades médicas (p. ex., Cardiologia) atribuídas aos profissionais",
       "medication": "Medicamentos prescritos e dosagens",
       "patient": "Informações demográficas e de contato do paciente",
       "patient_share": "Relacionamentos de compartilhamento de dados do paciente entre usuários",
       "pharmacy": "Localizações e informações de contato de farmácias",
+      "practice": "Consultórios médicos — dados de contato e várias localizações",
       "practitioner": "Profissionais de saúde e especialistas",
       "procedure": "Procedimentos médicos e cirurgias",
       "symptom": "Definições e acompanhamento de sintomas",
@@ -333,6 +353,22 @@
       "treatment": "Planos de tratamento e terapias",
       "user": "Usuários e administradores do sistema",
       "vitals": "Pressão arterial, frequência cardíaca, temperatura"
+    },
+    "displayNames": {
+      "encounter": "Consultas",
+      "entity_file": "Arquivos anexos",
+      "family_condition": "Condições familiares",
+      "family_history_share": "Compartilhamentos de histórico familiar",
+      "family_member": "Familiares",
+      "injury_type": "Tipos de lesão",
+      "invitation": "Convites",
+      "lab_result_file": "Arquivos de laboratório",
+      "medical_specialty": "Especialidades médicas",
+      "patient": "Pacientes",
+      "patient_share": "Compartilhamentos de pacientes",
+      "practice": "Consultórios",
+      "symptom_occurrence": "Ocorrências de sintomas",
+      "user": "Usuários"
     },
     "fallbackWarning": "Não foi possível carregar modelos do servidor. Exibindo lista de modelos integrada.",
     "filterAriaLabel": "Filtrar modelos de dados",
@@ -348,6 +384,7 @@
   "fieldRenderer": {
     "autoGenerated": "Gerado automaticamente",
     "autoPopulated": "Preenchido automaticamente a partir do usuário atual",
+    "computedField": "Calculado a partir do registro relacionado (somente leitura)",
     "enterField": "Insira {{field}}...",
     "enterPassword": "Insira a senha para novo usuário...",
     "notApplicable": "Não aplicável",
@@ -402,11 +439,6 @@
       "title": "Desempenho da Aplicação"
     },
     "scheduled": "Agendado: {{schedule}}",
-    "schedulePresets": {
-      "daily": "Diário",
-      "every_12_hours": "A cada 12 horas",
-      "every_6_hours": "A cada 6 horas"
-    },
     "services": {
       "adminInterface": "Interface de Administração",
       "apiStatus": "Status da API",
@@ -426,20 +458,111 @@
     "storage": {
       "appStorage": "Armazenamento da Aplicação",
       "diskUsage": "Uso do Disco",
-      "filesAcross_many": "across {{count}} files",
       "freeOf": "{{free}} GB livres de {{total}} GB",
       "title": "Saúde do Armazenamento"
     },
     "subtitle": "Status do sistema em tempo real e métricas de desempenho",
     "title": "Monitor de Saúde do Sistema"
   },
+  "mcp": {
+    "instance": {
+      "description": "Quando desativado, toda solicitação MCP é recusada. Os tokens e as configurações dos usuários são mantidos e voltam a funcionar quando for reativado.",
+      "label": "Permitir o acesso de IA (MCP) nesta instância",
+      "turnedOff": "MCP desativado para esta instância",
+      "turnedOn": "MCP ativado para esta instância"
+    },
+    "loadFailed": "Não foi possível carregar as configurações do acesso de IA (MCP)",
+    "preview": "Pré-visualização",
+    "subtitle": "Acesso aos registros médicos para agentes de IA, por meio do Model Context Protocol",
+    "title": "Acesso de IA (MCP)",
+    "tokenLifetime": {
+      "label": "Validade máxima dos tokens (dias)",
+      "description": "De 1 a {{limit}} dias. Também se aplica aos tokens existentes, pelo que ao baixá-lo alguns podem expirar de imediato. Um token expirado não pode ser recuperado.",
+      "save": "Guardar validade",
+      "saved": "Validade máxima dos tokens guardada."
+    },
+    "users": {
+      "title": "Usuários",
+      "search": "Pesquisar por nome, usuário ou e-mail",
+      "statusFilter": {
+        "label": "Filtrar por estado",
+        "all": "Qualquer estado",
+        "allowed": "Permitido",
+        "not_allowed": "Não permitido",
+        "with_tokens": "Com tokens ativos"
+      },
+      "badge": {
+        "notAllowed": "Não permitido",
+        "off": "Permitido, desligado",
+        "on_one": "Ligado, {{count}} token",
+        "on_other": "Ligado, {{count}} tokens",
+        "offWithTokens_one": "Permitido, desligado, {{count}} token",
+        "offWithTokens_other": "Permitido, desligado, {{count}} tokens"
+      },
+      "selectPage": "Selecionar todos nesta página",
+      "selectUser": "Selecionar {{username}}",
+      "allUsersMenu": "Todos os usuários",
+      "actions": {
+        "allow": "Permitir",
+        "disallow": "Não permitir",
+        "revoke": "Revogar tokens"
+      },
+      "allActions": {
+        "allow": "Permitir todos",
+        "disallow": "Não permitir nenhum",
+        "revoke": "Revogar todos os tokens"
+      },
+      "confirm": {
+        "allowAll": "Todos os usuários que existem agora poderão ativar o acesso de IA, inclusive os que a pesquisa ou o filtro não mostram. Usuários adicionados depois começam sem permissão.",
+        "disallowAll": "Isso vale para todos os usuários, inclusive os que a pesquisa ou o filtro não mostram. Os tokens são revogados e o acesso de IA é desligado. Eles recebem uma notificação se tiverem esse evento ativado.",
+        "revokeAll": "Todos os tokens de todos os usuários são revogados, inclusive dos que a pesquisa ou o filtro não mostram. Os agentes perdem o acesso imediatamente. Eles recebem uma notificação se tiverem esse evento ativado.",
+        "disallow_one": "Não permitir {{count}} usuário? Os tokens são revogados e o acesso de IA é desligado. Haverá uma notificação se esse evento estiver ativado.",
+        "disallow_other": "Não permitir {{count}} usuários? Os tokens são revogados e o acesso de IA é desligado. Eles recebem uma notificação se tiverem esse evento ativado.",
+        "revoke_one": "Revogar todos os tokens de {{count}} usuário? Os agentes perdem o acesso imediatamente. Haverá uma notificação se esse evento estiver ativado.",
+        "revoke_other": "Revogar todos os tokens de {{count}} usuários? Os agentes perdem o acesso imediatamente. Eles recebem uma notificação se tiverem esse evento ativado."
+      },
+      "empty": "Nenhum usuário corresponde.",
+      "loadFailed": "Não foi possível carregar os usuários.",
+      "selected_one": "{{count}} selecionado",
+      "selected_other": "{{count}} selecionados"
+    },
+    "userSection": {
+      "allowedLabel": "Pode usar o MCP",
+      "changedBy": "Última alteração por {{admin}} em {{date}}",
+      "changedOn": "Última alteração em {{date}}",
+      "disallowTitle": "Não permitir o acesso de IA?",
+      "disallowBody": "Os tokens de {{username}} são revogados e o acesso de IA é desligado. As configurações de acesso são mantidas. Haverá uma notificação se esse evento estiver ativado.",
+      "userSwitch": "Ligado pelo usuário",
+      "on": "Sim",
+      "off": "Não",
+      "tokens": "Tokens ativos",
+      "noTokens": "Nenhum",
+      "revoke": "Revogar",
+      "revokeNamed": "Revogar {{name}}",
+      "created": "Criado",
+      "expires": "Expira",
+      "lastUsed": "Último uso",
+      "neverUsed": "Nunca",
+      "client": "Cliente",
+      "clientUnknown": "Não informado",
+      "revokeTitle": "Revogar o token?",
+      "revokeBody": "O agente que usa “{{name}}” perde o acesso imediatamente. {{username}} recebe uma notificação se esse evento estiver ativado.",
+      "revokeAllBody": "Todos os agentes que usam tokens de {{username}} perdem o acesso imediatamente. Haverá uma notificação se esse evento estiver ativado.",
+      "loadFailed": "Não foi possível carregar o acesso de IA deste usuário.",
+      "auditLink": "Ver a atividade dos agentes no Log de Auditoria"
+    }
+  },
+  "medicalSpecialty": {
+    "description": "Descrição",
+    "name": "Nome"
+  },
   "models": {
     "backToDataModels": "Voltar para Modelos de Dados",
     "backToModel": "Voltar para {{modelName}}",
     "bulkDeleteAssociated": "Todos os dados associados (incluindo {{types}}) também serão excluídos.",
     "bulkDeleteFailed": "Falha na exclusão em massa",
+    "bulkDeleteWarning": "Você está prestes a excluir permanentemente {{count}} registros de {{modelName}}.",
     "bulkDeleteWarning_one": "Você está prestes a excluir permanentemente {{count}} registro de {{modelName}}.",
-    "bulkDeleteWarning_many": "Você está prestes a excluir permanentemente {{count}} registros de {{modelName}}.",
     "bulkDeleteWarning_other": "Você está prestes a excluir permanentemente {{count}} registros de {{modelName}}.",
     "changeRole": "Alterar Função",
     "changesSaved": "Alterações salvas",
@@ -452,9 +575,8 @@
     "createRecord": "Criar Registro",
     "deleteFailed": "Falha na exclusão",
     "deleteRecords": "Excluir {{count}} Registros",
-    "deleteRecords_one": "Excluir {{count}} registro",
-    "deleteRecords_many": "Delete {{count}} Records",
-    "deleteRecords_other": "Excluir {{count}} registros",
+    "deleteRecords_one": "Excluir {{count}} Registro",
+    "deleteRecords_other": "Excluir {{count}} Registros",
     "deleteSelected": "Excluir Selecionados",
     "deleteWarning": "Isso excluirá permanentemente este registro de {{modelName}} e todos os dados associados:",
     "editRecord": "Editar {{modelName}}",
@@ -474,7 +596,6 @@
     "noRecordsFound": "Nenhum registro encontrado",
     "perPage": "{{count}} por página",
     "perPage_one": "{{count}} por página",
-    "perPage_many": "{{count}} per page",
     "perPage_other": "{{count}} por página",
     "rawDataJson": "Dados Brutos (JSON)",
     "recordDeleted": "Registro excluído",
@@ -483,7 +604,6 @@
     "recordsDeleted": "Registros excluídos",
     "recordsDeletedMessage": "{{count}} registros excluídos com sucesso",
     "recordsDeletedMessage_one": "{{count}} registro excluído com sucesso",
-    "recordsDeletedMessage_many": "Successfully deleted {{count}} records",
     "recordsDeletedMessage_other": "{{count}} registros excluídos com sucesso",
     "recordUpdated": "Registro atualizado com sucesso",
     "resetToDefault": "Restaurar padrão",
@@ -493,15 +613,13 @@
     "saveFailed": "Falha ao salvar",
     "searchPlaceholder": "Pesquisar {{modelName}}...",
     "searchRecords": "Pesquisar registros",
+    "searchResult": "{{count}} resultados para \"{{query}}\"",
     "searchResult_one": "{{count}} resultado para \"{{query}}\"",
-    "searchResult_many": "{{count}} resultados para \"{{query}}\"",
     "searchResult_other": "{{count}} resultados para \"{{query}}\"",
     "selected": "{{count}} selecionados",
     "selected_one": "{{count}} selecionado",
-    "selected_many": "{{count}} selected",
     "selected_other": "{{count}} selecionados",
     "toggleColumnVisibility": "Alternar visibilidade de colunas",
-    "totalRecords_many": "{{count}} total records",
     "typeDeleteToConfirm": "Digite <strong>DELETE</strong> para confirmar",
     "usernameChangeLogout": "Isso fará logout imediato e você precisará fazer login novamente com o novo nome de usuário.",
     "usernameChangeText": "Você está prestes a alterar seu próprio nome de usuário de <strong>\"{{oldUsername}}\"</strong> para <strong>\"{{newUsername}}\"</strong>.",
@@ -509,32 +627,124 @@
     "usernameUpdated": "Nome de usuário atualizado",
     "usernameUpdatedMessage": "Seu nome de usuário foi alterado. Faça login com seu novo nome de usuário: \"{{username}}\"",
     "viewRecord": "Visualizar {{modelName}}",
-    "visibleColumns": "Colunas visíveis",
-    "searchResult": "{{count}} resultados para \"{{query}}\"",
-    "bulkDeleteWarning": "Você está prestes a excluir permanentemente {{count}} registros de {{modelName}}."
+    "visibleColumns": "Colunas visíveis"
+  },
+  "practices": {
+    "locations": {
+      "add": "Adicionar localização",
+      "empty": "Ainda não há localizações.",
+      "labelField": "Rótulo",
+      "labelPlaceholder": "Consultório principal",
+      "locationNumber": "Localização {{num}}",
+      "moveDown": "Mover para baixo",
+      "moveUp": "Mover para cima",
+      "title": "Localizações"
+    },
+    "subtitle": "Gerencie consultórios médicos — dados de contato, localizações e mais.",
+    "title": "Consultórios"
+  },
+  "practitioner": {
+    "quickAddSpecialty": "+ Adicionar nova especialidade…",
+    "specialtyPlaceholder": "Selecione uma especialidade",
+    "specialtySaved": "Especialidade pronta para uso"
   },
   "settings": {
+    "backups": {
+      "autoCleanup": "Excluir backups antigos automaticamente",
+      "autoCleanupDesc": "Após cada backup agendado, exclui os backups mais antigos que o limite abaixo, incluindo os criados manualmente.",
+      "maxCount": "Máximo esperado",
+      "maxCountDesc": "Apenas para referência. Cópias acima deste número não são excluídas nem bloqueadas.",
+      "minCount": "Manter sempre pelo menos",
+      "minCountDesc": "As cópias bem-sucedidas mais recentes são mantidas independentemente da idade. Tentativas falhadas não contam.",
+      "operationsLink": "Crie, baixe e restaure cópias de segurança na página Gerenciamento de backups",
+      "retentionDays": "Excluir cópias de segurança com mais de",
+      "retentionDaysDesc": "A limpeza nunca fica abaixo da quantidade mínima.",
+      "scheduleUnavailable": "Não foi possível carregar o agendamento das cópias de segurança."
+    },
     "dataRetention": {
-      "title": "Retenção de Dados",
-      "trashRetention": "Retenção da Lixeira",
-      "trashRetentionDesc": "Número de dias para manter arquivos excluídos na lixeira antes da exclusão permanente"
+      "trashRetention": "Manter arquivos excluídos na lixeira por",
+      "trashRetentionDesc": "Depois disso, os arquivos da lixeira são excluídos definitivamente.",
+      "keepForever": "Manter para sempre",
+      "activityLogRetention": "Manter o histórico de atividades por",
+      "activityLogRetentionDesc": "Quando há um limite definido, as entradas mais antigas, incluindo logins e seus endereços IP, são excluídas uma vez por dia. Elas também somem do registro de auditoria e da atividade recente.",
+      "notificationHistoryRetention": "Manter o histórico de notificações por",
+      "notificationHistoryRetentionDesc": "Quando há um limite definido, as notificações enviadas mais antigas são excluídas uma vez por dia, inclusive do histórico de notificações de cada usuário nas configurações dele."
+    },
+    "deployment": {
+      "autoRedirectDesc": "Mantido fora do aplicativo pelo mesmo motivo do modo somente SSO.",
+      "logLevel": "Nível de log",
+      "logLevelDesc": "Quanto detalhe o servidor grava em seus logs.",
+      "privateUrls": "Endereços de integração privados",
+      "privateUrlsDesc": "Se o Paperless e o Papra podem usar endereços de LAN, loopback ou Docker.",
+      "ssoOnlyDesc": "Mantido fora do aplicativo para que um provedor de identidade com falha sempre possa ser desfeito editando o arquivo compose."
+    },
+    "errors": {
+      "minAboveMax": "Não pode ser maior que a quantidade máxima de cópias de segurança.",
+      "outOfRange": "Insira um número inteiro de {{min}} a {{max}}.",
+      "scheduleNotSaved": "Suas outras alterações foram salvas, mas o agendamento das cópias de segurança não: {{error}}"
+    },
+    "groups": {
+      "accounts": "Contas",
+      "backupCleanup": "Limpeza de cópias de segurança",
+      "deployment": "Altere-os em docker-compose.yml ou .env e reinicie",
+      "retention": "Retenção",
+      "updates": "Atualizações"
     },
     "loading": "Carregando configurações...",
-    "resetAll": "Redefinir Tudo",
-    "saveAllChanges": "Salvar Todas as Alterações",
+    "saveBar": {
+      "discard": "Descartar",
+      "region": "Alterações não salvas",
+      "save": "Salvar alterações",
+      "saved": "Configurações salvas",
+      "unsaved_one": "{{count}} alteração não salva",
+      "unsaved_other": "{{count}} alterações não salvas"
+    },
+    "sections": {
+      "backups": "Cópias de segurança",
+      "data": "Dados e armazenamento",
+      "deployment": "Definido pela implantação",
+      "general": "Geral",
+      "users": "Usuários e acesso"
+    },
+    "source": {
+      "composeOverridden": "O compose define {{value}}; o valor salvo é usado no lugar.",
+      "default": "Padrão",
+      "env": "Do compose",
+      "reset": "Restaurar padrão",
+      "saved": "Salvo aqui"
+    },
     "sso": {
+      "autoRedirect": "Redirecionamento automático para o provedor",
+      "envOnly": "Estas configurações são definidas por variáveis de ambiente e não podem ser alteradas aqui.",
+      "howToEnable": "Como ativá-lo",
+      "off": "O login único está desativado",
       "ssoDisabledInfo": "O SSO está desativado atualmente. Para ativar o SSO, configure as seguintes variáveis de ambiente e reinicie a aplicação:",
+      "ssoOnly": "Modo apenas SSO",
       "ssoRegistration": "Registro SSO",
-      "testConnection": "Testar Conexão",
-      "testConnectionDesc": "Testar a conexão e configuração do provedor SSO",
+      "testFailed": "Falha no teste de conexão",
       "testSsoConnection": "Testar Conexão SSO",
       "title": "Autenticação Única (SSO)"
     },
-    "subtitle": "Configurar definições do sistema e políticas de retenção",
-    "title": "Configurações do Admin",
+    "subtitle": "Configurações de todo o sistema para esta instância do MediKeep",
+    "title": "Configurações",
+    "units": {
+      "backups": "cópias",
+      "days": "dias",
+      "hours": "horas"
+    },
+    "updates": {
+      "releaseCheck": "Procurar atualizações",
+      "releaseCheckDesc": "Mostra aos usuários conectados, no rodapé e ao lado do número da versão nas configurações, quando há uma versão mais recente do MediKeep.",
+      "whatsNewPopup": "Mostrar notas de versão após uma atualização",
+      "whatsNewPopupDesc": "Mostra as notas da nova versão uma vez para cada usuário, na primeira vez que ele fizer login após uma atualização."
+    },
     "userManagement": {
-      "allowRegistration": "Permitir Registro de Novos Usuários",
-      "allowRegistrationDesc": "Ativar ou desativar a capacidade de novos usuários criarem contas a partir da página de login"
+      "allowRegistration": "Permitir novas contas pela página de login",
+      "allowRegistrationDesc": "Quando desativado, apenas um administrador pode criar contas.",
+      "sealedPreview": "O modo somente SSO está ativado, então com isto desativado ninguém pode criar a própria conta. Um administrador terá que criar cada conta."
+    },
+    "warnings": {
+      "sso_only_no_registration_route": "O modo apenas SSO está ativado e o registo de utilizadores está agora desativado. Nenhuma conta nova pode ser criada por autosserviço - um administrador tem de as criar. Se não era essa a intenção, reative o registo ou desative o modo apenas SSO."
     }
   },
   "shared": {
@@ -549,27 +759,25 @@
     "items": {
       "analytics": "Análises",
       "maintenance": "Manutenção",
+      "mcp": "Acesso de IA (MCP)",
       "trash": "Lixeira"
     },
     "sections": {
-      "dataManagement": "Gestão de Dados",
+      "dataManagement": "Gerenciamento de Dados",
       "monitoring": "Monitoramento",
       "tools": "Ferramentas"
     },
     "toggleSidebar": "Alternar barra lateral"
   },
   "tools": {
-    "subtitle": "Ferramentas administrativas para manutenção do sistema e gestão de dados",
+    "subtitle": "Ferramentas administrativas para manutenção do sistema e gerenciamento de dados",
     "testLibrary": {
       "categories": "Categorias",
-      "categoriesUpdated_many": "Categories Updated: {{count}}",
       "forceSyncAll": "Forçar Sincronização de Todos",
       "forceSyncAllDesc": "<strong>Forçar Sincronização de Todos:</strong> Reatribui todos os componentes (categorias e nomes canônicos)",
       "libraryReloaded": "Biblioteca Recarregada",
       "libraryVersion": "Versão da Biblioteca",
-      "namesUpdated_many": "Names Updated: {{count}}",
       "operational": "Operacional",
-      "processed_many": "Processed: {{count}}",
       "reloadDesc": "<strong>Recarregar Biblioteca:</strong> Atualiza a biblioteca de testes a partir do disco (use após atualizar test_library.json)",
       "reloadLibrary": "Recarregar Biblioteca",
       "syncComplete": "Sincronização Concluída",
@@ -581,6 +789,7 @@
     "title": "Ferramentas e Manutenção"
   },
   "trash": {
+    "clearFilters": "Limpar Filtros",
     "deleteConfirm": "Tem certeza de que deseja excluir permanentemente <strong>{{filename}}</strong>?",
     "deletedDateRange": "Período de exclusão",
     "deleteFailed": "Falha na exclusão",
@@ -588,11 +797,12 @@
     "deleteWarning": "Esta ação não pode ser desfeita. O arquivo será removido permanentemente do sistema.",
     "errorLoading": "Erro ao carregar lixeira",
     "fileCount_one": "{{count}} arquivo",
-    "fileCount_many": "{{count}} files",
+    "fileCount_other": "{{count}} arquivos",
     "fileDeleted": "Arquivo excluído",
     "fileDeletedMessage": "{{filename}} excluído permanentemente",
     "fileRestored": "Arquivo restaurado",
-    "fileRestoredMessage": "{{filename}} restaurado para o local original",
+    "fileRestoredReattached": "{{filename}} foi restaurado e anexado novamente ao seu registro",
+    "fileRestoredFileOnly": "{{filename}} foi restaurado, mas não está anexado a nenhum registro",
     "fileType": "Tipo de arquivo",
     "filterByDeletedDate": "Filtrar por período de exclusão",
     "filterByFileType": "Filtrar por tipo de arquivo",
@@ -604,38 +814,40 @@
     "permanentlyDelete": "Excluir permanentemente",
     "permanentlyDeleteFile": "Excluir Arquivo Permanentemente",
     "purgedDirectories_one": "em {{count}} diretório",
-    "purgedDirectories_many": "across {{count}} directories",
     "purgedDirectories_other": "em {{count}} diretórios",
-    "purgeDescription_many": "Files that have exceeded the retention period will be removed. Currently there {{verb}} <strong>{{count}} {{files}}</strong> in the trash totalling <strong>{{size}}</strong>.",
+    "purgeDescription_one": "Arquivos que excederam o período de retenção serão removidos. Atualmente há <strong>{{count}} {{files}}</strong> na lixeira totalizando <strong>{{size}}</strong>.",
+    "purgeDescription_other": "Arquivos que excederam o período de retenção serão removidos. Atualmente há <strong>{{count}} {{files}}</strong> na lixeira totalizando <strong>{{size}}</strong>.",
     "purgedMessage_one": "{{count}} arquivo expirado excluído permanentemente",
-    "purgedMessage_many": "{{count}} expired files permanently deleted",
     "purgedMessage_other": "{{count}} arquivos expirados excluídos permanentemente",
     "purgeExpired": "Purgar Expirados",
     "purgeExpiredButton": "Purgar Expirados",
     "purgeExpiredFiles": "Purgar Arquivos Expirados",
     "purgeFailed": "Falha na purga",
     "purgeWarning": "Isso excluirá permanentemente todos os arquivos expirados da lixeira. Esta ação não pode ser desfeita.",
-    "restoreConfirm": "Tem certeza de que deseja restaurar <strong>{{filename}}</strong>",
+    "restoreConfirmReattach": "Restaurar {{filename}} e anexá-lo novamente ao registro de onde foi excluído?",
+    "restoreConfirmFileOnly": "Restaurar {{filename}}? Ele não será anexado a nenhum registro.",
     "restoreFailed": "Falha na restauração",
     "restoreFile": "Restaurar Arquivo",
-    "restoreTo": "para",
+    "restoreDestination": "Restaura em: {{path}}",
     "restoreToOriginal": "Restaurar para o local original",
+    "recordDeleted": "O registro deste arquivo foi excluído, portanto ele não pode ser restaurado",
     "searchAriaLabel": "Pesquisar arquivos na lixeira",
     "searchPlaceholder": "Pesquisar por nome de arquivo ou caminho...",
     "showingFiltered": "Exibindo {{shown}} de {{total}} {{files}}",
-    "subtitle": "Gerencie arquivos excluídos enviados. Restaure arquivos para o local original ou remova-os permanentemente para liberar espaço.",
+    "subtitle": "Gerencie arquivos enviados excluídos. Restaure arquivos para o local original ou remova-os permanentemente para liberar espaço.",
     "tableHeaders": {
+      "actions": "Ações",
       "deleted": "Excluído em",
       "filename": "Nome do Arquivo",
-      "originalLocation": "Local Original"
+      "originalLocation": "Local Original",
+      "reason": "Motivo",
+      "size": "Tamanho"
     },
-    "title": "Gestão da Lixeira",
+    "title": "Gerenciamento da Lixeira",
     "totalSize": "{{size}} no total",
-    "trashPurged": "Lixeira purgada",
-    "fileCount_other": "{{count}} arquivos"
+    "trashPurged": "Lixeira purgada"
   },
   "users": {
-    "actionsFor": "Ações para {{username}}",
     "activate": "Ativar",
     "authFilter": {
       "all": "Todos os Métodos de Autenticação",
@@ -645,49 +857,73 @@
     },
     "changeRole": "Alterar Função",
     "clear": "Limpar",
-    "daysAgo_many": "{{count}}d ago",
+    "clearLockout": "Remover bloqueio de início de sessão",
+    "dangerZone": "Zona de perigo",
     "deactivate": "Desativar",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Não é possível excluir o último administrador.",
       "cannotDeleteSelf": "Você não pode excluir sua própria conta.",
       "title": "Excluir Usuário",
       "typeUsername": "Digite \"{{username}}\" para confirmar",
       "warning": "Esta ação não pode ser desfeita. Todos os dados associados a este usuário serão excluídos permanentemente."
     },
     "deleteUser": "Excluir Usuário",
-    "hoursAgo_many": "{{count}}h ago",
-    "justNow": "Agora mesmo",
+    "detailsDialog": {
+      "loadFailed": "Não foi possível carregar este usuário. Ele pode ter sido excluído.",
+      "title": "Usuário"
+    },
+    "lockout": {
+      "label": "Bloqueio de início de sessão",
+      "none": "Sem bloqueio"
+    },
     "loginHistory": "Histórico de Login",
     "loginHistoryModal": {
       "dateTime": "Data e Hora",
+      "device": "Dispositivo",
       "ipAddress": "Endereço IP",
+      "loadFailed": "Não foi possível carregar o histórico de login.",
       "noHistory": "Nenhum histórico de login encontrado",
-      "notAvailable": "N/D",
-      "title": "Histórico de Login: {{username}}"
+      "notAvailable": "N/D"
     },
-    "minutesAgo_many": "{{count}}m ago",
+    "manage": "Gerenciar",
+    "manageUser": "Gerenciar {{username}}",
     "never": "Nunca",
     "noUsersFound": "Nenhum usuário encontrado",
     "noUsersInSystem": "Nenhum usuário no sistema.",
     "noUsersMatchFilters": "Nenhum usuário corresponde aos seus filtros. Tente ajustar ou limpar os filtros.",
     "passwordModal": {
+      "bothFieldsRequired": "Ambos os campos de senha são obrigatórios",
+      "confirmPlaceholder": "Confirme a nova senha",
+      "enterNewPassword": "Digite a nova senha",
       "forceChange": "Forçar alteração de senha no próximo login",
+      "immediateReset": "Isso redefinirá imediatamente a senha do usuário. Ele precisará usar a nova senha para fazer login.",
       "newPassword": "Nova Senha",
       "passwordDescription": "Mín. 6 caracteres, pelo menos 1 letra e 1 número",
-      "resettingFor": "Redefinir senha para <strong>{{username}}</strong>",
-      "ssoWarning": "Este usuário se autentica via SSO ({{provider}}). Definir uma senha local permitirá autenticação híbrida."
+      "passwordsDoNotMatch": "As senhas não coincidem",
+      "resetFailed": "Falha ao redefinir senha. Por favor, tente novamente.",
+      "resetSuccess": "Senha redefinida com sucesso para {{username}}!",
+      "ssoWarning": "Este usuário se autentica via SSO ({{provider}}). Definir uma senha local permitirá autenticação híbrida.",
+      "title": "Redefinir Senha para {{username}}",
+      "userInfo": "Usuário: {{username}} (ID: {{userId}})"
+    },
+    "resetTwoFactor": "Repor dois fatores",
+    "resetTwoFactorModal": {
+      "body": "Desativar a autenticação de dois fatores de {{username}}? A aplicação de autenticação e os códigos de recuperação deixam de funcionar, e todas as sessões são terminadas.",
+      "hint": "A palavra-passe não muda. Pode iniciar sessão com ela e ativar novamente os dois fatores nas Definições.",
+      "title": "Repor a autenticação de dois fatores",
+      "revokeMcp": "Revogar também os tokens de acesso de IA (MCP)"
     },
     "roleFilter": {
       "all": "Todas as Funções"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Não é possível remover a última função de administrador.",
-      "changingRole": "Alterando função para <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "Você não pode remover sua própria função de administrador.",
       "grantAdmin": "Isso concederá privilégios completos de administrador.",
       "revokeAdmin": "Isso revogará os privilégios de administrador.",
       "title": "Alterar Função do Usuário"
     },
     "searchPlaceholder": "Pesquisar usuários...",
+    "securityLoadFailed": "Não foi possível carregar o estado da autenticação de dois fatores e do bloqueio.",
+    "signInMethod": "Método de login",
     "statusFilter": {
       "all": "Todos os Status"
     },
@@ -695,17 +931,27 @@
       "auth": "Autenticação",
       "lastLogin": "Último Login"
     },
+    "tabs": {
+      "general": "Geral",
+      "security": "Segurança"
+    },
     "toggleActiveModal": {
       "activateConfirm": "Ativar \"{{username}}\"? Ele poderá fazer login novamente.",
       "activateTitle": "Ativar Usuário",
-      "cannotDeactivateLastAdmin": "Não é possível desativar o último administrador.",
       "cannotDeactivateSelf": "Você não pode desativar sua própria conta.",
       "deactivateConfirm": "Desativar \"{{username}}\"? Ele não poderá fazer login até ser reativado.",
       "deactivateTitle": "Desativar Usuário"
     },
+    "twoFactor": {
+      "codesLeft": "Códigos de recuperação restantes: {{count}}",
+      "label": "Autenticação de dois fatores",
+      "locked": "Bloqueado",
+      "off": "Desativada",
+      "on": "Ativa"
+    },
+    "userCount": "{{count}} usuários",
     "userCount_one": "{{count}} usuário",
-    "userCount_many": "{{count}} users",
     "userCount_other": "{{count}} usuários",
-    "userCount": "{{count}} usuários"
+    "mcpTokensRevoked": "Os tokens de acesso de IA (MCP) serão revogados."
   }
 }

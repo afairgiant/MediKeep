@@ -17,6 +17,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote, urlencode, urlparse
 
 from cryptography.fernet import Fernet
 from sqlalchemy import and_, desc
@@ -24,6 +25,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.logging.config import get_logger
+from app.core.logging.constants import LogFields
+from app.core.utils.url_security import validate_integration_url
 from app.models.models import (
     NotificationChannel,
     NotificationHistory,
@@ -32,9 +35,23 @@ from app.models.models import (
 from app.schemas.notifications import (
     ChannelType,
     NotificationStatus,
+    channel_destination_url,
+    validate_channel_config,
 )
+from app.services.notification_delivery import DestinationPin, notify_pinned
 
 logger = get_logger(__name__, "app")
+security_logger = get_logger(__name__, "security")
+
+TEST_ERROR_MESSAGE = "Failed to send test notification"
+
+
+class ChannelSendError(ValueError):
+    """A send that failed for a reason safe to show the user."""
+
+
+class BlockedDestinationError(ChannelSendError):
+    """A channel's destination is not an allowed address."""
 
 
 def _derive_encryption_key() -> bytes:
@@ -48,6 +65,7 @@ def _derive_encryption_key() -> bytes:
 # ============================================================================
 # Channel URL Builders - Registry Pattern
 # ============================================================================
+
 
 def _build_discord_url(config: Dict) -> str:
     """Build Apprise URL for Discord webhook."""
@@ -72,40 +90,91 @@ def _build_email_url(config: Dict) -> str:
 
     # Apprise format: mailtos://user:password@host:port?from=sender&to=recipient
     protocol = "mailtos" if use_tls else "mailto"
-    return f"{protocol}://{smtp_user}:{smtp_password}@{smtp_host}:{smtp_port}?from={from_email}&to={to_email}"
+    # Usernames and passwords often contain @ : / which would otherwise split userinfo from host
+    return (
+        f"{protocol}://{quote(smtp_user, safe='')}:{quote(smtp_password, safe='')}"
+        f"@{smtp_host}:{smtp_port}"
+        f"?from={quote(from_email, safe='')}&to={quote(to_email, safe='')}"
+    )
+
+
+def _split_protocol(url: str) -> Tuple[str, str]:
+    """Split a URL into (host_path, tls_suffix) for Apprise URL assembly.
+
+    Returns host_path stripped of scheme and trailing slash, plus 's' for HTTPS
+    or '' for HTTP. Apprise schemes append this suffix to pick TLS (e.g.,
+    'gotify' + 's' -> 'gotifys').
+    """
+    url = url.rstrip("/")
+    if url.startswith("https://"):
+        return url[len("https://") :], "s"
+    if url.startswith("http://"):
+        return url[len("http://") :], ""
+    return url, ""
 
 
 def _build_gotify_url(config: Dict) -> str:
     """Build Apprise URL for Gotify."""
-    server_url = config.get("server_url", "").rstrip("/")
+    host, tls = _split_protocol(config.get("server_url", ""))
     app_token = config.get("app_token", "")
     priority = config.get("priority", 5)
 
-    # Strip protocol from server URL for Apprise format
-    host = server_url.replace("https://", "").replace("http://", "")
-    protocol = "gotifys" if "https://" in config.get("server_url", "") else "gotify"
+    # Extended timeout for services behind CDNs (rto=read timeout, cto=connect timeout)
+    return f"gotify{tls}://{host}/{app_token}?priority={priority}&rto=15&cto=15"
 
-    # Add extended timeout for services behind CDNs (rto=read timeout, cto=connect timeout)
-    return f"{protocol}://{host}/{app_token}?priority={priority}&rto=15&cto=15"
+
+def _build_ntfy_url(config: Dict) -> str:
+    """Build Apprise URL for ntfy."""
+    host, tls = _split_protocol(config.get("server_url", "https://ntfy.sh"))
+    topic = config.get("topic", "")
+    auth_token = config.get("auth_token")
+    priority = config.get("priority")
+
+    apprise_url = f"ntfy{tls}://{host}/{topic}"
+
+    params = {}
+    if auth_token:
+        params["token"] = auth_token
+    if priority is not None:
+        params["priority"] = priority
+    if params:
+        apprise_url += "?" + urlencode(params)
+
+    return apprise_url
 
 
 def _build_webhook_url(config: Dict) -> str:
     """Build Apprise URL for generic webhook."""
-    url = config.get("url", "")
+    # method is stored in config but Apprise JSON plugin uses POST by default
+    host_path, tls = _split_protocol(config.get("url", ""))
     auth_token = config.get("auth_token")
-    # Note: method is stored in config but Apprise JSON plugin uses POST by default
 
-    # Strip protocol for Apprise format
-    host_path = url.replace("https://", "").replace("http://", "")
-    protocol = "jsons" if "https://" in url else "json"
+    apprise_url = f"json{tls}://{host_path}"
 
-    apprise_url = f"{protocol}://{host_path}"
-
-    # Add auth header if provided
     if auth_token:
         apprise_url += f"?+Authorization=Bearer {auth_token}"
 
     return apprise_url
+
+
+def _mask_token(value: str) -> str:
+    """Mask a token, showing first 4 and last 4 characters if long enough."""
+    str_value = str(value)
+    if len(str_value) > 12:
+        return f"{str_value[:4]}...{str_value[-4:]}"
+    if len(str_value) > 6:
+        return f"{str_value[:2]}...{str_value[-2:]}"
+    return "****"
+
+
+def _mask_value(key: str, value: Any) -> Any:
+    if not value:
+        return value
+    if key == "smtp_password":
+        return "****"
+    if key in {"app_token", "auth_token"}:
+        return _mask_token(value)
+    return value
 
 
 # Registry of channel URL builders
@@ -113,6 +182,7 @@ CHANNEL_BUILDERS = {
     ChannelType.DISCORD.value: _build_discord_url,
     ChannelType.EMAIL.value: _build_email_url,
     ChannelType.GOTIFY.value: _build_gotify_url,
+    ChannelType.NTFY.value: _build_ntfy_url,
     ChannelType.WEBHOOK.value: _build_webhook_url,
 }
 
@@ -120,6 +190,7 @@ CHANNEL_BUILDERS = {
 # ============================================================================
 # Notification Service
 # ============================================================================
+
 
 class NotificationService:
     """
@@ -159,12 +230,16 @@ class NotificationService:
             ValueError: If channel name already exists for user
         """
         # Check for duplicate name
-        existing = self.db.query(NotificationChannel).filter(
-            and_(
-                NotificationChannel.user_id == user_id,
-                NotificationChannel.name == name
+        existing = (
+            self.db.query(NotificationChannel)
+            .filter(
+                and_(
+                    NotificationChannel.user_id == user_id,
+                    NotificationChannel.name == name,
+                )
             )
-        ).first()
+            .first()
+        )
 
         if existing:
             raise ValueError(f"A channel named '{name}' already exists")
@@ -192,25 +267,34 @@ class NotificationService:
                 "channel_id": channel.id,
                 "channel_type": channel_type,
                 "channel_name": name,
-            }
+            },
         )
 
         return channel
 
     def get_user_channels(self, user_id: int) -> List[NotificationChannel]:
         """Get all notification channels for a user."""
-        return self.db.query(NotificationChannel).filter(
-            NotificationChannel.user_id == user_id
-        ).order_by(NotificationChannel.created_at.desc()).all()
+        return (
+            self.db.query(NotificationChannel)
+            .filter(NotificationChannel.user_id == user_id)
+            .order_by(NotificationChannel.created_at.desc())
+            .all()
+        )
 
-    def get_channel(self, user_id: int, channel_id: int) -> Optional[NotificationChannel]:
+    def get_channel(
+        self, user_id: int, channel_id: int
+    ) -> Optional[NotificationChannel]:
         """Get a specific channel for a user."""
-        return self.db.query(NotificationChannel).filter(
-            and_(
-                NotificationChannel.id == channel_id,
-                NotificationChannel.user_id == user_id
+        return (
+            self.db.query(NotificationChannel)
+            .filter(
+                and_(
+                    NotificationChannel.id == channel_id,
+                    NotificationChannel.user_id == user_id,
+                )
             )
-        ).first()
+            .first()
+        )
 
     def is_channel_config_valid(self, channel: NotificationChannel) -> tuple[bool, str]:
         """
@@ -247,19 +331,25 @@ class NotificationService:
 
         if name is not None and name != channel.name:
             # Check for duplicate name
-            existing = self.db.query(NotificationChannel).filter(
-                and_(
-                    NotificationChannel.user_id == user_id,
-                    NotificationChannel.name == name,
-                    NotificationChannel.id != channel_id
+            existing = (
+                self.db.query(NotificationChannel)
+                .filter(
+                    and_(
+                        NotificationChannel.user_id == user_id,
+                        NotificationChannel.name == name,
+                        NotificationChannel.id != channel_id,
+                    )
                 )
-            ).first()
+                .first()
+            )
             if existing:
                 raise ValueError(f"A channel named '{name}' already exists")
             channel.name = name
 
         if config is not None:
-            channel.config_encrypted = self._encrypt_config(config)
+            merged = self._merge_config(channel, config)
+            validate_channel_config(channel.channel_type, merged)
+            channel.config_encrypted = self._encrypt_config(merged)
             # Reset verification when config changes
             channel.is_verified = False
 
@@ -274,7 +364,7 @@ class NotificationService:
             extra={
                 "user_id": user_id,
                 "channel_id": channel_id,
-            }
+            },
         )
 
         return channel
@@ -298,7 +388,7 @@ class NotificationService:
             extra={
                 "user_id": user_id,
                 "channel_id": channel_id,
-            }
+            },
         )
 
         return True
@@ -310,34 +400,84 @@ class NotificationService:
     def get_masked_config(self, channel: NotificationChannel) -> Dict[str, Any]:
         """Get channel config with sensitive fields masked for display."""
         config = self._decrypt_config(channel.config_encrypted)
+        return {key: _mask_value(key, value) for key, value in config.items()}
 
-        masked = {}
-        for key, value in config.items():
-            if not value:
-                masked[key] = value
-            elif key == "smtp_password":
-                masked[key] = "****"  # Never show passwords
-            elif key in {"app_token", "auth_token"}:
-                masked[key] = self._mask_token(value)
-            else:
-                # Show webhook_url and other fields in full for identification
-                masked[key] = value
+    def _merge_config(
+        self, channel: NotificationChannel, changes: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """Stored config overlaid with changes; a value still showing its mask is ignored."""
+        try:
+            stored = self._decrypt_config(channel.config_encrypted)
+        except ValueError:
+            stored = {}
+        merged = dict(stored)
+        for key, value in changes.items():
+            if key in stored and value == _mask_value(key, stored[key]) != stored[key]:
+                continue
+            merged[key] = value
+        return merged
 
-        return masked
+    def _check_destination(
+        self, channel: NotificationChannel, config: Dict[str, Any]
+    ) -> Optional[DestinationPin]:
+        """The address pin for a send, or None for fixed-host channels.
 
-    @staticmethod
-    def _mask_token(value: str) -> str:
-        """Mask a token, showing first 4 and last 4 characters if long enough."""
-        str_value = str(value)
-        if len(str_value) > 12:
-            return f"{str_value[:4]}...{str_value[-4:]}"
-        elif len(str_value) > 6:
-            return f"{str_value[:2]}...{str_value[-2:]}"
-        return "****"
+        Raises BlockedDestinationError unless the channel may connect to its address.
+        """
+        url = channel_destination_url(channel.channel_type, config)
+        if url is None:
+            return None
+        try:
+            ips = validate_integration_url(
+                url, allow_private=settings.ALLOW_PRIVATE_INTEGRATION_URLS
+            )
+        except ValueError as exc:
+            security_logger.warning(
+                "Blocked a notification to a disallowed address",
+                extra={
+                    LogFields.CATEGORY: "security",
+                    LogFields.EVENT: "notification_destination_blocked",
+                    LogFields.USER_ID: channel.user_id,
+                    LogFields.RECORD_ID: channel.id,
+                    "channel_type": channel.channel_type,
+                },
+            )
+            raise BlockedDestinationError(str(exc)) from exc
+        return urlparse(url).hostname, ips
 
     # =========================================================================
     # Notification Sending
     # =========================================================================
+
+    def has_enabled_route(self, user_id: int, event_type: str) -> bool:
+        """
+        Check whether a notification for (user_id, event_type) sent now would
+        have at least one deliverable route.
+
+        Mirrors the gating applied by send_notification/_send_to_preferences:
+        notifications globally enabled, an enabled preference for the event
+        type, and that preference's channel enabled.
+        """
+        if not settings.NOTIFICATIONS_ENABLED:
+            return False
+
+        return (
+            self.db.query(NotificationPreference.id)
+            .join(
+                NotificationChannel,
+                NotificationChannel.id == NotificationPreference.channel_id,
+            )
+            .filter(
+                and_(
+                    NotificationPreference.user_id == user_id,
+                    NotificationPreference.event_type == event_type,
+                    NotificationPreference.is_enabled.is_(True),
+                    NotificationChannel.is_enabled.is_(True),
+                )
+            )
+            .first()
+            is not None
+        )
 
     async def send_notification(
         self,
@@ -371,13 +511,17 @@ class NotificationService:
             return []
 
         # Find enabled preferences for this event type (user-specific)
-        preferences = self.db.query(NotificationPreference).filter(
-            and_(
-                NotificationPreference.user_id == user_id,
-                NotificationPreference.event_type == event_type,
-                NotificationPreference.is_enabled == True
+        preferences = (
+            self.db.query(NotificationPreference)
+            .filter(
+                and_(
+                    NotificationPreference.user_id == user_id,
+                    NotificationPreference.event_type == event_type,
+                    NotificationPreference.is_enabled.is_(True),
+                )
             )
-        ).all()
+            .all()
+        )
 
         return await self._send_to_preferences(
             preferences=preferences,
@@ -415,12 +559,16 @@ class NotificationService:
             return []
 
         # Find ALL enabled preferences for this event type (across all users)
-        preferences = self.db.query(NotificationPreference).filter(
-            and_(
-                NotificationPreference.event_type == event_type,
-                NotificationPreference.is_enabled == True
+        preferences = (
+            self.db.query(NotificationPreference)
+            .filter(
+                and_(
+                    NotificationPreference.event_type == event_type,
+                    NotificationPreference.is_enabled.is_(True),
+                )
             )
-        ).all()
+            .all()
+        )
 
         history_records = await self._send_to_preferences(
             preferences=preferences,
@@ -436,7 +584,7 @@ class NotificationService:
                 extra={
                     "event_type": event_type,
                     "recipients_count": len(history_records),
-                }
+                },
             )
 
         return history_records
@@ -471,12 +619,16 @@ class NotificationService:
 
         # Get unique enabled channels
         channel_ids = list({p.channel_id for p in preferences})
-        channels = self.db.query(NotificationChannel).filter(
-            and_(
-                NotificationChannel.id.in_(channel_ids),
-                NotificationChannel.is_enabled == True
+        channels = (
+            self.db.query(NotificationChannel)
+            .filter(
+                and_(
+                    NotificationChannel.id.in_(channel_ids),
+                    NotificationChannel.is_enabled.is_(True),
+                )
             )
-        ).all()
+            .all()
+        )
 
         if not channels:
             logger.debug(f"No enabled channels for event {event_type}")
@@ -521,8 +673,6 @@ class NotificationService:
     ) -> None:
         """Send notification to a single channel and update history."""
         try:
-            import apprise
-
             # Build Apprise URL
             config = self._decrypt_config(channel.config_encrypted)
             builder = CHANNEL_BUILDERS.get(channel.channel_type)
@@ -530,18 +680,17 @@ class NotificationService:
             if not builder:
                 raise ValueError(f"Unknown channel type: {channel.channel_type}")
 
+            pin = await asyncio.get_event_loop().run_in_executor(
+                None, self._check_destination, channel, config
+            )
             apprise_url = builder(config)
             if not apprise_url:
-                raise ValueError(f"Failed to build URL for channel type: {channel.channel_type}")
+                raise ValueError(
+                    f"Failed to build URL for channel type: {channel.channel_type}"
+                )
 
-            # Create Apprise instance and add URL
-            apobj = apprise.Apprise()
-            apobj.add(apprise_url)
-
-            # Send notification
             result = await asyncio.get_event_loop().run_in_executor(
-                None,
-                lambda: apobj.notify(title=title, body=message)
+                None, notify_pinned, apprise_url, pin, title, message
             )
 
             if result:
@@ -556,7 +705,7 @@ class NotificationService:
                         "channel_id": channel.id,
                         "channel_type": channel.channel_type,
                         "event_type": history.event_type,
-                    }
+                    },
                 )
             else:
                 history.status = NotificationStatus.FAILED.value
@@ -569,7 +718,7 @@ class NotificationService:
                         "channel_type": channel.channel_type,
                         "event_type": history.event_type,
                         "error": "Apprise returned failure",
-                    }
+                    },
                 )
 
         except Exception as e:
@@ -583,7 +732,7 @@ class NotificationService:
                     "channel_type": channel.channel_type,
                     "event_type": history.event_type,
                     "error": str(e),
-                }
+                },
             )
 
         finally:
@@ -622,30 +771,21 @@ class NotificationService:
         self.db.commit()
 
         try:
-            import apprise
-
             config = self._decrypt_config(channel.config_encrypted)
             builder = CHANNEL_BUILDERS.get(channel.channel_type)
 
             if not builder:
-                history.status = NotificationStatus.FAILED.value
-                history.error_message = f"Unknown channel type: {channel.channel_type}"
-                self.db.commit()
-                return False, f"Unknown channel type: {channel.channel_type}"
+                raise ChannelSendError(f"Unknown channel type: {channel.channel_type}")
 
+            pin = await asyncio.get_event_loop().run_in_executor(
+                None, self._check_destination, channel, config
+            )
             apprise_url = builder(config)
             if not apprise_url:
-                history.status = NotificationStatus.FAILED.value
-                history.error_message = "Failed to build notification URL"
-                self.db.commit()
-                return False, "Failed to build notification URL"
-
-            apobj = apprise.Apprise()
-            apobj.add(apprise_url)
+                raise ChannelSendError("Failed to build notification URL")
 
             result = await asyncio.get_event_loop().run_in_executor(
-                None,
-                lambda: apobj.notify(title=test_title, body=test_message)
+                None, notify_pinned, apprise_url, pin, test_title, test_message
             )
 
             # Update channel test status
@@ -661,28 +801,39 @@ class NotificationService:
 
                 logger.info(
                     "notification_test_success",
-                    extra={"channel_id": channel_id, "user_id": user_id}
+                    extra={"channel_id": channel_id, "user_id": user_id},
                 )
                 return True, "Test notification sent successfully"
-            else:
-                channel.last_test_status = "failed"
-                history.status = NotificationStatus.FAILED.value
-                history.error_message = "Apprise returned failure"
-                self.db.commit()
-                return False, "Failed to send test notification"
+
+            channel.last_test_status = "failed"
+            history.status = NotificationStatus.FAILED.value
+            history.error_message = "Apprise returned failure"
+            self.db.commit()
+            return False, TEST_ERROR_MESSAGE
+
+        except ChannelSendError as e:
+            return self._record_test_error(channel, history, str(e))
 
         except Exception as e:
-            channel.last_test_at = datetime.now(timezone.utc)
-            channel.last_test_status = "error"
-            history.status = NotificationStatus.FAILED.value
-            history.error_message = str(e)[:500]
-            self.db.commit()
-
             logger.error(
                 "notification_test_error",
-                extra={"channel_id": channel_id, "user_id": user_id, "error": str(e)}
+                extra={"channel_id": channel_id, "user_id": user_id, "error": str(e)},
             )
-            return False, f"Error: {str(e)}"
+            # Connection details would tell the caller what is listening at the address
+            return self._record_test_error(channel, history, TEST_ERROR_MESSAGE)
+
+    def _record_test_error(
+        self,
+        channel: NotificationChannel,
+        history: NotificationHistory,
+        message: str,
+    ) -> Tuple[bool, str]:
+        channel.last_test_at = datetime.now(timezone.utc)
+        channel.last_test_status = "error"
+        history.status = NotificationStatus.FAILED.value
+        history.error_message = message[:500]
+        self.db.commit()
+        return False, message
 
     # =========================================================================
     # Preference Management
@@ -690,9 +841,11 @@ class NotificationService:
 
     def get_user_preferences(self, user_id: int) -> List[NotificationPreference]:
         """Get all notification preferences for a user."""
-        return self.db.query(NotificationPreference).filter(
-            NotificationPreference.user_id == user_id
-        ).all()
+        return (
+            self.db.query(NotificationPreference)
+            .filter(NotificationPreference.user_id == user_id)
+            .all()
+        )
 
     def set_preference(
         self,
@@ -713,13 +866,17 @@ class NotificationService:
             raise ValueError("Channel not found")
 
         # Find or create preference
-        preference = self.db.query(NotificationPreference).filter(
-            and_(
-                NotificationPreference.user_id == user_id,
-                NotificationPreference.channel_id == channel_id,
-                NotificationPreference.event_type == event_type
+        preference = (
+            self.db.query(NotificationPreference)
+            .filter(
+                and_(
+                    NotificationPreference.user_id == user_id,
+                    NotificationPreference.channel_id == channel_id,
+                    NotificationPreference.event_type == event_type,
+                )
             )
-        ).first()
+            .first()
+        )
 
         if preference:
             preference.is_enabled = is_enabled
@@ -745,7 +902,7 @@ class NotificationService:
                 "channel_id": channel_id,
                 "event_type": event_type,
                 "is_enabled": is_enabled,
-            }
+            },
         )
 
         return preference
@@ -757,13 +914,17 @@ class NotificationService:
         event_type: str,
     ) -> bool:
         """Delete a notification preference."""
-        preference = self.db.query(NotificationPreference).filter(
-            and_(
-                NotificationPreference.user_id == user_id,
-                NotificationPreference.channel_id == channel_id,
-                NotificationPreference.event_type == event_type
+        preference = (
+            self.db.query(NotificationPreference)
+            .filter(
+                and_(
+                    NotificationPreference.user_id == user_id,
+                    NotificationPreference.channel_id == channel_id,
+                    NotificationPreference.event_type == event_type,
+                )
             )
-        ).first()
+            .first()
+        )
 
         if preference:
             self.db.delete(preference)
@@ -802,9 +963,12 @@ class NotificationService:
 
         total = query.count()
 
-        items = query.order_by(desc(NotificationHistory.created_at)).offset(
-            (page - 1) * page_size
-        ).limit(page_size).all()
+        items = (
+            query.order_by(desc(NotificationHistory.created_at))
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+            .all()
+        )
 
         return items, total
 
@@ -825,9 +989,9 @@ class NotificationService:
         try:
             decrypted = self._fernet.decrypt(encrypted_config.encode())
             return json.loads(decrypted.decode())
-        except InvalidToken:
+        except InvalidToken as exc:
             raise ValueError(
                 "Channel configuration is corrupted or was encrypted with a different key. "
                 "This usually happens when SECRET_KEY or NOTIFICATION_ENCRYPTION_SALT has changed. "
                 "Please delete and re-create this channel."
-            )
+            ) from exc

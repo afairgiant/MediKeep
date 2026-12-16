@@ -1,12 +1,13 @@
 import logger from '../services/logger';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';
 import {
   Container,
   Paper,
+  SimpleGrid,
   Stack,
   Text,
   Title,
@@ -17,32 +18,38 @@ import {
   Checkbox,
   Alert,
   Loader,
-  Grid,
-  Card,
-  Badge,
   Divider,
-  ActionIcon,
   Box,
-  Collapse,
+  Input,
 } from '@mantine/core';
 import MedicalPageLoading from '../components/shared/MedicalPageLoading';
 import {
   IconDownload,
-  IconChartBar,
   IconSettings,
   IconInfoCircle,
   IconAlertTriangle,
   IconCheck,
   IconArchive,
-  IconChevronDown,
-  IconChevronUp,
 } from '@tabler/icons-react';
 import { PageHeader } from '../components';
 import { exportService } from '../services/exportService';
+import { formatFileSize } from '../utils/helpers';
+
+// The backend's export scope value doesn't always match the shared:categories
+// locale key for that data type; list the exceptions here.
+const SCOPE_CATEGORY_KEY_OVERRIDES = {
+  encounters: 'visit_history',
+};
+
+const getScopeLabel = (t, scope) =>
+  t(
+    `shared:categories.${SCOPE_CATEGORY_KEY_OVERRIDES[scope.value] || scope.value}`,
+    scope.label
+  );
 
 const ExportPage = () => {
   const navigate = useNavigate();
-  const { t } = useTranslation(['common', 'shared']);
+  const { t, i18n } = useTranslation(['reports', 'common', 'shared']);
   const { unitSystem } = useUserPreferences();
 
   // State management
@@ -52,7 +59,6 @@ const ExportPage = () => {
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
-  const [summaryExpanded, setSummaryExpanded] = useState(false);
 
   // Export configuration
   const [exportConfig, setExportConfig] = useState({
@@ -61,6 +67,7 @@ const ExportPage = () => {
     startDate: '',
     endDate: '',
     includeFiles: false,
+    includeImagingFiles: false,
     includePatientInfo: true,
   });
 
@@ -70,6 +77,7 @@ const ExportPage = () => {
 
   useEffect(() => {
     loadInitialData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount; loadInitialData is stable in component scope
   }, []);
 
   const loadInitialData = async (retryCount = 0) => {
@@ -92,13 +100,20 @@ const ExportPage = () => {
           setTimeout(() => loadInitialData(retryCount + 1), 1000);
           return;
         }
-        setError(t('exportPage.errors.sessionExpired'));
-      } else if (error.status === 400 && error.message?.includes('No active patient')) {
+        setError(t('export.errors.sessionExpired'));
+      } else if (
+        error.status === 400 &&
+        error.message?.includes('No active patient')
+      ) {
         // Handle missing active patient error
-        setError(t('exportPage.errors.noActivePatient'));
+        setError(t('export.errors.noActivePatient'));
       } else {
         setError(
-          t('exportPage.errors.loadFailed', { message: error.message || t('labels.pleaseTryAgain', 'Please try again.') })
+          t('export.errors.loadFailed', {
+            message:
+              error.message ||
+              t('common:labels.pleaseTryAgain', 'Please try again.'),
+          })
         );
       }
       logger.error('Export data loading failed:', error);
@@ -115,7 +130,11 @@ const ExportPage = () => {
       // Validate parameters
       const validation = exportService.validateExportParams(exportConfig);
       if (!validation.isValid) {
-        setError(t('exportPage.errors.validationFailed', { errors: validation.errors.join(', ') }));
+        setError(
+          t('export.errors.validationFailed', {
+            errors: validation.errors.join(', '),
+          })
+        );
         return;
       }
 
@@ -123,6 +142,7 @@ const ExportPage = () => {
         format: exportConfig.format,
         scope: exportConfig.scope,
         include_files: exportConfig.includeFiles.toString(),
+        include_imaging_files: exportConfig.includeImagingFiles.toString(),
         include_patient_info: exportConfig.includePatientInfo.toString(),
         unit_system: unitSystem,
       };
@@ -136,23 +156,38 @@ const ExportPage = () => {
 
       await exportService.downloadExport(params);
       setSuccess(
-        t('exportPage.success.exportComplete', { format: exportConfig.format.toUpperCase() })
+        t('export.success.exportComplete', {
+          format: exportConfig.format.toUpperCase(),
+        })
       );
 
       // Clear success message after 5 seconds
       setTimeout(() => setSuccess(null), 5000);
     } catch (error) {
-      if (error.status === 400 && error.message?.includes('No active patient')) {
-        setError(t('exportPage.errors.noActivePatient'));
+      if (
+        error.status === 400 &&
+        error.message?.includes('No active patient')
+      ) {
+        setError(t('export.errors.noActivePatient'));
+      } else if (error.status === 413) {
+        setError(t('export.errors.imagingTooLarge'));
       } else if (error.status === 422) {
-        setError(t('exportPage.errors.invalidSettings'));
+        setError(t('export.errors.invalidSettings'));
       } else if (error.status === 404) {
-        setError(t('exportPage.errors.noDataFound'));
+        setError(t('export.errors.noDataFound'));
       } else if (error.data && error.data.detail) {
         // Use the detailed error message from the backend if available
-        setError(t('exportPage.errors.exportFailed', { message: error.data.detail }));
+        setError(
+          t('export.errors.exportFailed', { message: error.data.detail })
+        );
       } else {
-        setError(t('exportPage.errors.exportFailed', { message: error.message || t('labels.pleaseTryAgain', 'Please try again.') }));
+        setError(
+          t('export.errors.exportFailed', {
+            message:
+              error.message ||
+              t('common:labels.pleaseTryAgain', 'Please try again.'),
+          })
+        );
       }
     } finally {
       setLoading(false);
@@ -166,7 +201,7 @@ const ExportPage = () => {
 
       const scopes = selectedScopes.filter(scope => scope !== 'all');
       if (scopes.length === 0) {
-        setError(t('exportPage.errors.noDataType'));
+        setError(t('export.errors.noDataType'));
         return;
       }
 
@@ -176,28 +211,42 @@ const ExportPage = () => {
         start_date: exportConfig.startDate || undefined,
         end_date: exportConfig.endDate || undefined,
         include_patient_info: exportConfig.includePatientInfo,
+        include_imaging_files: exportConfig.includeImagingFiles,
         unit_system: unitSystem,
       };
 
       await exportService.downloadBulkExport(requestData);
       setSuccess(
-        t('exportPage.success.bulkExportComplete', { count: scopes.length })
+        t('export.success.bulkExportComplete', { count: scopes.length })
       );
 
       // Clear success message after 5 seconds
       setTimeout(() => setSuccess(null), 5000);
     } catch (error) {
-      if (error.status === 400 && error.message?.includes('No active patient')) {
-        setError(t('exportPage.errors.noActivePatient'));
+      if (
+        error.status === 400 &&
+        error.message?.includes('No active patient')
+      ) {
+        setError(t('export.errors.noActivePatient'));
+      } else if (error.status === 413) {
+        setError(t('export.errors.imagingTooLarge'));
       } else if (error.status === 422) {
-        setError(t('exportPage.errors.bulkInvalidSettings'));
+        setError(t('export.errors.bulkInvalidSettings'));
       } else if (error.status === 404) {
-        setError(t('exportPage.errors.bulkNoDataFound'));
+        setError(t('export.errors.bulkNoDataFound'));
       } else if (error.data && error.data.detail) {
         // Use the detailed error message from the backend if available
-        setError(t('exportPage.errors.bulkExportFailed', { message: error.data.detail }));
+        setError(
+          t('export.errors.bulkExportFailed', { message: error.data.detail })
+        );
       } else {
-        setError(t('exportPage.errors.bulkExportFailed', { message: error.message || t('labels.pleaseTryAgain', 'Please try again.') }));
+        setError(
+          t('export.errors.bulkExportFailed', {
+            message:
+              error.message ||
+              t('common:labels.pleaseTryAgain', 'Please try again.'),
+          })
+        );
       }
     } finally {
       setLoading(false);
@@ -220,17 +269,37 @@ const ExportPage = () => {
     }
   };
 
+  const handleSelectAllScopes = () => {
+    const allScopeValues = (formats.scopes || [])
+      .filter(scope => scope.value !== 'all')
+      .map(scope => scope.value);
+    setSelectedScopes(allScopeValues);
+  };
+
+  const handleClearScopeSelections = () => {
+    setSelectedScopes([]);
+  };
+
+  const imagingFiles = summary?.imaging_files;
+  const exportsImaging = bulkMode
+    ? selectedScopes.includes('imaging_studies')
+    : ['all', 'imaging_studies'].includes(exportConfig.scope);
+
   const getRecordCount = scopeValue => {
     if (!summary || !summary.counts) return 0;
     return summary.counts[scopeValue] || 0;
   };
 
-  // Translate scope labels from backend
-  const translateScopeLabel = (scopeValue) => {
-    // Try to get translation, fallback to original label if translation doesn't exist
-    const translationKey = `exportPage.scopes.${scopeValue}`;
-    return t(translationKey);
-  };
+  // The backend lists scopes in English order; re-sort by the translated label
+  // so the list is alphabetical in the user's language.
+  const sortedScopes = useMemo(
+    () =>
+      (formats.scopes || [])
+        .filter(scope => scope.value !== 'all')
+        .map(scope => ({ value: scope.value, label: getScopeLabel(t, scope) }))
+        .sort((a, b) => a.label.localeCompare(b.label, i18n.language)),
+    [formats.scopes, t, i18n.language]
+  );
 
   const clearAlerts = () => {
     setError(null);
@@ -238,16 +307,20 @@ const ExportPage = () => {
   };
 
   if (summaryLoading) {
-    return <MedicalPageLoading message={t('exportPage.loading', 'Loading export options...')} />;
+    return (
+      <MedicalPageLoading
+        message={t('export.loading', 'Loading export options...')}
+      />
+    );
   }
 
   return (
     <Container size="xl" py="md">
-      <PageHeader title={t('exportPage.title')} icon={t('exportPage.icon')} />
+      <PageHeader title={t('export.title')} icon={t('export.icon')} />
 
       <Stack gap="lg">
         <Text size="lg" c="dimmed">
-          {t('exportPage.description')}
+          {t('export.description')}
         </Text>
 
         {/* Alerts */}
@@ -269,7 +342,7 @@ const ExportPage = () => {
                     variant="light"
                     onClick={() => window.location.reload()}
                   >
-                    {t('exportPage.buttons.refreshPage')}
+                    {t('export.buttons.refreshPage')}
                   </Button>
                   <Button
                     size="xs"
@@ -287,7 +360,7 @@ const ExportPage = () => {
                     variant="light"
                     onClick={() => navigate('/dashboard')}
                   >
-                    {t('exportPage.buttons.goToDashboard')}
+                    {t('export.buttons.goToDashboard')}
                   </Button>
                   <Button
                     size="xs"
@@ -315,103 +388,11 @@ const ExportPage = () => {
           </Alert>
         )}
 
-        {/* Data Summary - Compact Version */}
-        <Paper shadow="sm" p={{ base: 'md', sm: 'xl' }} radius="md" withBorder>
-          <Group justify="space-between" mb={{ base: 'xs', sm: 'lg' }}>
-            <Group gap="xs">
-              <IconChartBar size={20} />
-              <Title order={{ base: 3, sm: 2 }}>{t('exportPage.availableData.title')}</Title>
-            </Group>
-            <ActionIcon
-              variant="subtle"
-              onClick={() => setSummaryExpanded(!summaryExpanded)}
-              size={{ base: 'sm', sm: 'md' }}
-            >
-              {summaryExpanded ? <IconChevronUp size={18} /> : <IconChevronDown size={18} />}
-            </ActionIcon>
-          </Group>
-          
-          {/* Mobile: Show compact inline summary */}
-          <Box hiddenFrom="sm">
-            <Group gap="xs" wrap="wrap">
-              {formats.scopes
-                ?.filter(scope => scope.value !== 'all')
-                .slice(0, summaryExpanded ? undefined : 3)
-                .map(scope => (
-                  <Badge
-                    key={scope.value}
-                    size="lg"
-                    variant="light"
-                    leftSection={
-                      <Text size="sm" fw={700}>
-                        {getRecordCount(scope.value)}
-                      </Text>
-                    }
-                  >
-                    {translateScopeLabel(scope.value)}
-                  </Badge>
-                ))}
-              {!summaryExpanded && formats.scopes?.filter(scope => scope.value !== 'all').length > 3 && (
-                <Text size="xs" c="dimmed">
-                  {t('shared:labels.countMore', { count: formats.scopes.filter(scope => scope.value !== 'all').length - 3 })}
-                </Text>
-              )}
-            </Group>
-          </Box>
-
-          {/* Desktop: Show full grid or collapsed summary */}
-          <Box visibleFrom="sm">
-            <Collapse in={summaryExpanded}>
-              <Grid>
-                {formats.scopes
-                  ?.filter(scope => scope.value !== 'all')
-                  .map(scope => (
-                    <Grid.Col
-                      key={scope.value}
-                      span={{ base: 12, xs: 6, sm: 4, md: 3 }}
-                    >
-                      <Card withBorder p="md" radius="md">
-                        <Stack align="center" gap="xs">
-                          <Text size="xl" fw={700} c="primary">
-                            {getRecordCount(scope.value)}
-                          </Text>
-                          <Text size="sm" ta="center" c="dimmed">
-                            {translateScopeLabel(scope.value)}
-                          </Text>
-                        </Stack>
-                      </Card>
-                    </Grid.Col>
-                  ))}
-              </Grid>
-            </Collapse>
-            {!summaryExpanded && (
-              <Group gap="sm" wrap="wrap">
-                {formats.scopes
-                  ?.filter(scope => scope.value !== 'all')
-                  .map(scope => (
-                    <Badge
-                      key={scope.value}
-                      size="lg"
-                      variant="light"
-                      leftSection={
-                        <Text size="sm" fw={700}>
-                          {getRecordCount(scope.value)}
-                        </Text>
-                      }
-                    >
-                      {translateScopeLabel(scope.value)}
-                    </Badge>
-                  ))}
-              </Group>
-            )}
-          </Box>
-        </Paper>
-
         {/* Export Mode Toggle */}
         <Paper shadow="sm" p="xl" radius="md" withBorder>
           <Group mb="lg">
             <IconSettings size={20} />
-            <Title order={2}>{t('exportPage.exportMode.title')}</Title>
+            <Title order={2}>{t('export.exportMode.title')}</Title>
           </Group>
           <Group gap="xs" mb="md">
             <Button
@@ -419,20 +400,20 @@ const ExportPage = () => {
               onClick={() => setBulkMode(false)}
               leftSection={<IconDownload size={16} />}
             >
-              {t('exportPage.exportMode.singleExport')}
+              {t('export.exportMode.singleExport')}
             </Button>
             <Button
               variant={bulkMode ? 'filled' : 'outline'}
               onClick={() => setBulkMode(true)}
               leftSection={<IconArchive size={16} />}
             >
-              {t('exportPage.exportMode.bulkExport')}
+              {t('export.exportMode.bulkExport')}
             </Button>
           </Group>
           <Text size="sm" c="dimmed">
             {!bulkMode
-              ? t('exportPage.exportMode.singleDescription')
-              : t('exportPage.exportMode.bulkDescription')}
+              ? t('export.exportMode.singleDescription')
+              : t('export.exportMode.bulkDescription')}
           </Text>
         </Paper>
 
@@ -440,14 +421,14 @@ const ExportPage = () => {
         <Paper shadow="sm" p="xl" radius="md" withBorder>
           <Group mb="lg">
             <IconSettings size={20} />
-            <Title order={2}>{t('exportPage.configuration.title')}</Title>
+            <Title order={2}>{t('export.configuration.title')}</Title>
           </Group>
 
           <Stack gap="lg">
             {/* Format Selection */}
             <Select
-              label={t('exportPage.configuration.format.label')}
-              placeholder={t('exportPage.configuration.format.placeholder')}
+              label={t('export.configuration.format.label')}
+              placeholder={t('export.configuration.format.placeholder')}
               value={exportConfig.format}
               onChange={value =>
                 setExportConfig(prev => ({ ...prev, format: value }))
@@ -463,38 +444,62 @@ const ExportPage = () => {
             {/* Scope Selection */}
             {!bulkMode ? (
               <Select
-                label={t('exportPage.configuration.dataToExport.label')}
-                placeholder={t('exportPage.configuration.dataToExport.placeholder')}
+                label={t('export.configuration.dataToExport.label')}
+                placeholder={t('export.configuration.dataToExport.placeholder')}
                 value={exportConfig.scope}
                 onChange={value =>
                   setExportConfig(prev => ({ ...prev, scope: value }))
                 }
-                data={
-                  formats.scopes
-                    ?.filter(scope => scope.value !== 'all')
-                    .map(scope => ({
-                      value: scope.value,
-                      label: `${translateScopeLabel(scope.value)} (${getRecordCount(scope.value)} records)`,
-                    })) || []
-                }
+                data={sortedScopes.map(scope => ({
+                  value: scope.value,
+                  label: `${scope.label} (${t('categories.recordCount', { count: getRecordCount(scope.value) })})`,
+                }))}
               />
             ) : (
-              <Box>
-                <Text fw={500} size="sm" mb="xs">
-                  {t('exportPage.configuration.bulkSelection.label')}
-                </Text>
-                <Stack gap="xs">
-                  {formats.scopes
-                    ?.filter(scope => scope.value !== 'all')
-                    .map(scope => (
-                      <Checkbox
-                        key={scope.value}
-                        label={`${translateScopeLabel(scope.value)} (${getRecordCount(scope.value)})`}
-                        checked={selectedScopes.includes(scope.value)}
-                        onChange={() => handleScopeToggle(scope.value)}
-                      />
-                    ))}
-                </Stack>
+              <Box data-testid="bulk-scope-selection">
+                <Input.Label
+                  mb="xs"
+                  style={{ color: 'var(--color-text-primary)', fontWeight: 600 }}
+                >
+                  {t('export.configuration.bulkSelection.label')}
+                </Input.Label>
+                <Group gap="xs" mb="xs">
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    onClick={handleSelectAllScopes}
+                    disabled={
+                      !formats.scopes?.length ||
+                      formats.scopes
+                        .filter(scope => scope.value !== 'all')
+                        .every(scope => selectedScopes.includes(scope.value))
+                    }
+                  >
+                    {t('builder.buttons.selectAll')}
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    color="red"
+                    onClick={handleClearScopeSelections}
+                    disabled={
+                      selectedScopes.filter(scope => scope !== 'all')
+                        .length === 0
+                    }
+                  >
+                    {t('builder.buttons.clearSelections')}
+                  </Button>
+                </Group>
+                <SimpleGrid cols={{ base: 1, sm: 2, md: 3, lg: 4 }} spacing="xs">
+                  {sortedScopes.map(scope => (
+                    <Checkbox
+                      key={scope.value}
+                      label={`${scope.label} (${t('categories.recordCount', { count: getRecordCount(scope.value) })})`}
+                      checked={selectedScopes.includes(scope.value)}
+                      onChange={() => handleScopeToggle(scope.value)}
+                    />
+                  ))}
+                </SimpleGrid>
               </Box>
             )}
 
@@ -502,7 +507,7 @@ const ExportPage = () => {
             <Group grow>
               <TextInput
                 type="date"
-                label={t('exportPage.configuration.dateRange.startDate')}
+                label={t('export.configuration.dateRange.startDate')}
                 value={exportConfig.startDate}
                 onChange={e =>
                   setExportConfig(prev => ({
@@ -513,7 +518,7 @@ const ExportPage = () => {
               />
               <TextInput
                 type="date"
-                label={t('exportPage.configuration.dateRange.endDate')}
+                label={t('export.configuration.dateRange.endDate')}
                 value={exportConfig.endDate}
                 onChange={e =>
                   setExportConfig(prev => ({
@@ -524,10 +529,10 @@ const ExportPage = () => {
               />
             </Group>
 
-            {/* Include Files Option (PDF only) */}
-            {exportConfig.format === 'pdf' && !bulkMode && (
+            {/* Include Files Option (single export; bulk exports always include files) */}
+            {!bulkMode && (
               <Checkbox
-                label={t('exportPage.configuration.includeFiles')}
+                label={t('export.configuration.includeFiles')}
                 checked={exportConfig.includeFiles}
                 onChange={e =>
                   setExportConfig(prev => ({
@@ -538,11 +543,40 @@ const ExportPage = () => {
               />
             )}
 
+            {exportsImaging && imagingFiles?.studies > 0 && (
+              <Checkbox
+                label={t('export.configuration.includeImagingFiles.label')}
+                description={
+                  imagingFiles.total_bytes > imagingFiles.max_bytes
+                    ? t('export.configuration.includeImagingFiles.overLimit', {
+                        size: formatFileSize(imagingFiles.total_bytes),
+                        limit: formatFileSize(imagingFiles.max_bytes),
+                      })
+                    : t(
+                        'export.configuration.includeImagingFiles.description',
+                        {
+                          count: imagingFiles.studies,
+                          size: formatFileSize(imagingFiles.total_bytes),
+                        }
+                      )
+                }
+                checked={exportConfig.includeImagingFiles}
+                onChange={e =>
+                  setExportConfig(prev => ({
+                    ...prev,
+                    includeImagingFiles: e.target.checked,
+                  }))
+                }
+              />
+            )}
+
             {/* Include Patient Info Option (PDF only) */}
             {exportConfig.format === 'pdf' && !bulkMode && (
               <Checkbox
-                label={t('exportPage.configuration.includePatientInfo.label')}
-                description={t('exportPage.configuration.includePatientInfo.description')}
+                label={t('export.configuration.includePatientInfo.label')}
+                description={t(
+                  'export.configuration.includePatientInfo.description'
+                )}
                 checked={exportConfig.includePatientInfo}
                 onChange={e =>
                   setExportConfig(prev => ({
@@ -566,8 +600,19 @@ const ExportPage = () => {
                   loading={loading}
                 >
                   {loading
-                    ? t('exportPage.buttons.exporting')
-                    : t('exportPage.buttons.exportAs', { scope: exportConfig.scope, format: exportConfig.format.toUpperCase() })}
+                    ? t('export.buttons.exporting')
+                    : t('export.buttons.exportAs', {
+                        scope: getScopeLabel(
+                          t,
+                          formats.scopes?.find(
+                            scope => scope.value === exportConfig.scope
+                          ) || {
+                            value: exportConfig.scope,
+                            label: exportConfig.scope,
+                          }
+                        ),
+                        format: exportConfig.format.toUpperCase(),
+                      })}
                 </Button>
               ) : (
                 <Button
@@ -580,8 +625,10 @@ const ExportPage = () => {
                   loading={loading}
                 >
                   {loading
-                    ? t('exportPage.buttons.creatingZip')
-                    : t('exportPage.buttons.bulkExport', { count: selectedScopes.length })}
+                    ? t('export.buttons.creatingZip')
+                    : t('export.buttons.bulkExport', {
+                        count: selectedScopes.length,
+                      })}
                 </Button>
               )}
             </Group>
@@ -592,47 +639,47 @@ const ExportPage = () => {
         <Paper shadow="sm" p="xl" radius="md" withBorder variant="outline">
           <Group mb="lg">
             <IconInfoCircle size={20} />
-            <Title order={2}>{t('exportPage.information.title')}</Title>
+            <Title order={2}>{t('export.information.title')}</Title>
           </Group>
           <Stack gap="md">
             <Box>
               <Text fw={500} mb="xs">
-                {t('exportPage.information.json.title')}
+                {t('export.information.json.title')}
               </Text>
               <Text size="sm" c="dimmed">
-                {t('exportPage.information.json.description')}
+                {t('export.information.json.description')}
               </Text>
             </Box>
             <Box>
               <Text fw={500} mb="xs">
-                {t('exportPage.information.csv.title')}
+                {t('export.information.csv.title')}
               </Text>
               <Text size="sm" c="dimmed">
-                {t('exportPage.information.csv.description')}
+                {t('export.information.csv.description')}
               </Text>
             </Box>
             <Box>
               <Text fw={500} mb="xs">
-                {t('exportPage.information.pdf.title')}
+                {t('export.information.pdf.title')}
               </Text>
               <Text size="sm" c="dimmed">
-                {t('exportPage.information.pdf.description')}
+                {t('export.information.pdf.description')}
               </Text>
             </Box>
             <Box>
               <Text fw={500} mb="xs">
-                {t('exportPage.information.bulk.title')}
+                {t('export.information.bulk.title')}
               </Text>
               <Text size="sm" c="dimmed">
-                {t('exportPage.information.bulk.description')}
+                {t('export.information.bulk.description')}
               </Text>
             </Box>
             <Box>
               <Text fw={500} mb="xs">
-                {t('exportPage.information.fileAttachments.title')}
+                {t('export.information.fileAttachments.title')}
               </Text>
               <Text size="sm" c="dimmed">
-                {t('exportPage.information.fileAttachments.description')}
+                {t('export.information.fileAttachments.description')}
               </Text>
             </Box>
             <Divider />

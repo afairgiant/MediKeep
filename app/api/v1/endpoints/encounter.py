@@ -1,25 +1,29 @@
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.api import deps
-from app.core.http.error_handling import (
-    handle_database_errors,
-    BusinessLogicException,
-)
-from app.core.logging.config import get_logger
-from app.core.logging.constants import LogFields
-from app.core.logging.helpers import log_data_access
+from app.api.v1.endpoints.encounter_links import register_encounter_link_routes
 from app.api.v1.endpoints.utils import (
+    ensure_reminder_can_send,
     handle_create_with_logging,
     handle_delete_with_logging,
     handle_not_found,
     handle_update_with_logging,
     verify_patient_ownership,
 )
+from app.core.events.bus import publish_from_thread
+from app.core.http.error_handling import (
+    BusinessLogicException,
+    handle_database_errors,
+)
+from app.core.logging.config import get_logger
+from app.core.logging.constants import LogFields
+from app.core.logging.helpers import log_data_access
 from app.crud.encounter import encounter, encounter_lab_result
 from app.crud.lab_result import lab_result
+from app.events.visit_events import VisitReminderDueEvent
 from app.models.activity_log import EntityType
 from app.models.models import User
 from app.schemas.encounter import (
@@ -33,6 +37,7 @@ from app.schemas.encounter import (
     EncounterUpdate,
     EncounterWithRelations,
 )
+from app.services.visit_reminder_scheduler import EVENT_TYPE as VISIT_REMINDER_EVENT
 
 router = APIRouter()
 
@@ -47,6 +52,8 @@ def create_encounter(
     request: Request,
     db: Session = Depends(deps.get_db),
     current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
+    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
     """Create new encounter."""
     return handle_create_with_logging(
@@ -57,6 +64,8 @@ def create_encounter(
         user_id=current_user_id,
         entity_name="Encounter",
         request=request,
+        current_user_patient_id=current_user_patient_id,
+        current_user=current_user,
     )
 
 
@@ -66,10 +75,12 @@ def read_encounters(
     request: Request,
     db: Session = Depends(deps.get_db),
     skip: int = 0,
-    limit: int = Query(default=100, le=100),
+    limit: int = Query(default=10000, le=10000),
     practitioner_id: Optional[int] = Query(None),
     tags: Optional[List[str]] = Query(None, description="Filter by tags"),
-    tag_match_all: bool = Query(False, description="Match all tags (AND) vs any tag (OR)"),
+    tag_match_all: bool = Query(
+        False, description="Match all tags (AND) vs any tag (OR)"
+    ),
     target_patient_id: int = Depends(deps.get_accessible_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
@@ -88,7 +99,7 @@ def read_encounters(
                 tag_match_all=tag_match_all,
                 skip=skip,
                 limit=limit,
-                **filters
+                **filters,
             )
         elif practitioner_id:
             encounters = encounter.get_by_practitioner(
@@ -110,7 +121,7 @@ def read_encounters(
             "read",
             "Encounter",
             patient_id=target_patient_id,
-            count=len(encounters)
+            count=len(encounters),
         )
 
         return encounters
@@ -124,14 +135,23 @@ def read_encounter(
     encounter_id: int,
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Get encounter by ID with related information - only allows access to user's own encounters."""
     with handle_database_errors(request=request):
         encounter_obj = encounter.get_with_relations(
-            db=db, record_id=encounter_id, relations=["patient", "practitioner", "condition"]
+            db=db,
+            record_id=encounter_id,
+            relations=["patient", "practitioner"],
         )
         handle_not_found(encounter_obj, "Encounter", request)
-        verify_patient_ownership(encounter_obj, current_user_patient_id, "encounter")
+        verify_patient_ownership(
+            encounter_obj,
+            current_user_patient_id,
+            "encounter",
+            db=db,
+            current_user=current_user,
+        )
 
         log_data_access(
             logger,
@@ -140,7 +160,7 @@ def read_encounter(
             "read",
             "Encounter",
             record_id=encounter_id,
-            patient_id=current_user_patient_id
+            patient_id=current_user_patient_id,
         )
 
         return encounter_obj
@@ -157,7 +177,11 @@ def update_encounter(
     current_user: User = Depends(deps.get_current_user),
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
-    """Update an encounter."""
+    """Update an encounter.
+
+    Raises 422 when the saved and sent start time and reminder offsets together
+    give an all-day visit an hour-based reminder.
+    """
     return handle_update_with_logging(
         db=db,
         crud_obj=encounter,
@@ -170,6 +194,64 @@ def update_encounter(
         current_user=current_user,
         current_user_patient_id=current_user_patient_id,
     )
+
+
+@router.post("/{encounter_id}/reminders/test", status_code=status.HTTP_204_NO_CONTENT)
+def send_test_visit_reminder(
+    *,
+    request: Request,
+    db: Session = Depends(deps.get_db),
+    encounter_id: int,
+    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
+    current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
+) -> None:
+    """Send a one-shot test reminder for this visit to the patient owner's channels.
+
+    Needs edit access. Raises 400 when the visit's reminders are off, 422 when no
+    channel is enabled for visit reminders.
+    """
+    with handle_database_errors(request=request):
+        encounter_obj = encounter.get(db, id=encounter_id)
+        handle_not_found(encounter_obj, "Encounter", request)
+        verify_patient_ownership(
+            encounter_obj,
+            current_user_patient_id,
+            "encounter",
+            db=db,
+            current_user=current_user,
+            permission="edit",
+        )
+
+        owner_user_id = ensure_reminder_can_send(
+            db, encounter_obj, VISIT_REMINDER_EVENT, "visit"
+        )
+
+        practitioner = encounter_obj.practitioner
+        publish_from_thread(
+            VisitReminderDueEvent.for_visit(
+                owner_user_id=owner_user_id,
+                patient_id=encounter_obj.patient_id,
+                encounter_id=encounter_obj.id,
+                reason=encounter_obj.reason,
+                visit_date=encounter_obj.date,
+                visit_time=encounter_obj.visit_time,
+                include_details=encounter_obj.reminder_include_details,
+                practitioner_name=practitioner.name if practitioner else None,
+                location=encounter_obj.location,
+                is_test=True,
+            )
+        )
+
+        logger.info(
+            "Visit reminder test triggered",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "visit_reminder_test_triggered",
+                LogFields.RECORD_ID: encounter_obj.id,
+                LogFields.USER_ID: current_user_id,
+            },
+        )
 
 
 @router.delete("/{encounter_id}")
@@ -193,6 +275,7 @@ def delete_encounter(
         request=request,
         current_user=current_user,
         current_user_patient_id=current_user_patient_id,
+        file_entity_types=("visit", "encounter"),
     )
 
 
@@ -201,7 +284,7 @@ def get_recent_encounters(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     days: int = Query(default=30, ge=1, le=365),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
@@ -217,7 +300,7 @@ def get_recent_encounters(
             "Encounter",
             patient_id=patient_id,
             count=len(encounters),
-            days=days
+            days=days,
         )
 
         return encounters
@@ -230,9 +313,9 @@ def get_patient_encounters(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     skip: int = 0,
-    limit: int = Query(default=100, le=100),
+    limit: int = Query(default=10000, le=10000),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """Get all encounters for a specific patient."""
@@ -248,7 +331,7 @@ def get_patient_encounters(
             "read",
             "Encounter",
             patient_id=patient_id,
-            count=len(encounters)
+            count=len(encounters),
         )
 
         return encounters
@@ -267,12 +350,19 @@ def get_encounter_lab_results(
     encounter_id: int,
     db: Session = Depends(deps.get_db),
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Get all lab result relationships for a specific encounter."""
     with handle_database_errors(request=request):
         db_encounter = encounter.get(db, id=encounter_id)
         handle_not_found(db_encounter, "Encounter", request)
-        verify_patient_ownership(db_encounter, current_user_patient_id, "encounter")
+        verify_patient_ownership(
+            db_encounter,
+            current_user_patient_id,
+            "encounter",
+            db=db,
+            current_user=current_user,
+        )
 
         results = encounter_lab_result.get_by_encounter_with_details(
             db, encounter_id=encounter_id
@@ -280,20 +370,22 @@ def get_encounter_lab_results(
 
         enhanced = []
         for rel, lab in results:
-            enhanced.append({
-                "id": rel.id,
-                "encounter_id": rel.encounter_id,
-                "lab_result_id": rel.lab_result_id,
-                "purpose": rel.purpose,
-                "relevance_note": rel.relevance_note,
-                "created_at": rel.created_at,
-                "updated_at": rel.updated_at,
-                "lab_result_name": lab.test_name,
-                "lab_result_date": lab.ordered_date,
-                "lab_result_status": lab.status,
-                "encounter_reason": db_encounter.reason,
-                "encounter_date": db_encounter.date,
-            })
+            enhanced.append(
+                {
+                    "id": rel.id,
+                    "encounter_id": rel.encounter_id,
+                    "lab_result_id": rel.lab_result_id,
+                    "purpose": rel.purpose,
+                    "relevance_note": rel.relevance_note,
+                    "created_at": rel.created_at,
+                    "updated_at": rel.updated_at,
+                    "lab_result_name": lab.test_name,
+                    "lab_result_date": lab.ordered_date,
+                    "lab_result_status": lab.status,
+                    "encounter_reason": db_encounter.reason,
+                    "encounter_date": db_encounter.date,
+                }
+            )
         return enhanced
 
 
@@ -308,17 +400,25 @@ def create_encounter_lab_result(
     link_in: EncounterLabResultCreate,
     db: Session = Depends(deps.get_db),
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Link a lab result to an encounter."""
     with handle_database_errors(request=request):
         db_encounter = encounter.get(db, id=encounter_id)
         handle_not_found(db_encounter, "Encounter", request)
-        verify_patient_ownership(db_encounter, current_user_patient_id, "encounter")
+        verify_patient_ownership(
+            db_encounter,
+            current_user_patient_id,
+            "encounter",
+            db=db,
+            current_user=current_user,
+            permission="edit",
+        )
 
         db_lab = lab_result.get(db, id=link_in.lab_result_id)
         handle_not_found(db_lab, "Lab result", request)
 
-        if db_lab.patient_id != current_user_patient_id:
+        if db_lab.patient_id != db_encounter.patient_id:
             raise BusinessLogicException(
                 message="Cannot link lab result that doesn't belong to the same patient",
                 request=request,
@@ -334,6 +434,7 @@ def create_encounter_lab_result(
             )
 
         from app.models.models import EncounterLabResult as ELRModel
+
         obj = ELRModel(
             encounter_id=encounter_id,
             lab_result_id=link_in.lab_result_id,
@@ -357,17 +458,25 @@ def bulk_create_encounter_lab_results(
     bulk_in: EncounterLabResultBulkCreate,
     db: Session = Depends(deps.get_db),
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Bulk link lab results to an encounter."""
     with handle_database_errors(request=request):
         db_encounter = encounter.get(db, id=encounter_id)
         handle_not_found(db_encounter, "Encounter", request)
-        verify_patient_ownership(db_encounter, current_user_patient_id, "encounter")
+        verify_patient_ownership(
+            db_encounter,
+            current_user_patient_id,
+            "encounter",
+            db=db,
+            current_user=current_user,
+            permission="edit",
+        )
 
         for lr_id in bulk_in.lab_result_ids:
             db_lab = lab_result.get(db, id=lr_id)
             handle_not_found(db_lab, "Lab result", request)
-            if db_lab.patient_id != current_user_patient_id:
+            if db_lab.patient_id != db_encounter.patient_id:
                 raise BusinessLogicException(
                     message=f"Lab result {lr_id} doesn't belong to the same patient",
                     request=request,
@@ -395,12 +504,20 @@ def update_encounter_lab_result(
     link_in: EncounterLabResultUpdate,
     db: Session = Depends(deps.get_db),
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Update an encounter-lab result relationship."""
     with handle_database_errors(request=request):
         db_encounter = encounter.get(db, id=encounter_id)
         handle_not_found(db_encounter, "Encounter", request)
-        verify_patient_ownership(db_encounter, current_user_patient_id, "encounter")
+        verify_patient_ownership(
+            db_encounter,
+            current_user_patient_id,
+            "encounter",
+            db=db,
+            current_user=current_user,
+            permission="edit",
+        )
 
         relationship = encounter_lab_result.get(db, id=relationship_id)
         handle_not_found(relationship, "Encounter lab result relationship", request)
@@ -423,12 +540,20 @@ def delete_encounter_lab_result(
     relationship_id: int,
     db: Session = Depends(deps.get_db),
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Unlink a lab result from an encounter."""
     with handle_database_errors(request=request):
         db_encounter = encounter.get(db, id=encounter_id)
         handle_not_found(db_encounter, "Encounter", request)
-        verify_patient_ownership(db_encounter, current_user_patient_id, "encounter")
+        verify_patient_ownership(
+            db_encounter,
+            current_user_patient_id,
+            "encounter",
+            db=db,
+            current_user=current_user,
+            permission="edit",
+        )
 
         relationship = encounter_lab_result.get(db, id=relationship_id)
         handle_not_found(relationship, "Encounter lab result relationship", request)
@@ -441,3 +566,6 @@ def delete_encounter_lab_result(
 
         encounter_lab_result.delete(db, id=relationship_id)
         return {"message": "Encounter lab result relationship deleted successfully"}
+
+
+register_encounter_link_routes(router)

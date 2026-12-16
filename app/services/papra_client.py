@@ -6,27 +6,44 @@ Unlike Paperless, Papra uploads are synchronous - no task polling needed.
 """
 
 from typing import Optional, Tuple
+
 import aiohttp
 
+from app.core.http.integration_errors import (
+    PAPRA_AUTH_FAILED_MESSAGE,
+    PAPRA_DELETE_PERMISSION_MESSAGE,
+    IntegrationErrorCode,
+    IntegrationFailureInfo,
+)
 from app.core.logging.config import get_logger
 from app.services.papra_auth import PapraAuth
 
 logger = get_logger(__name__)
 
 
-class PapraClientError(Exception):
+class PapraClientError(IntegrationFailureInfo, Exception):
     """Base exception for Papra client errors."""
-    pass
 
 
 class PapraConnectionError(PapraClientError):
     """Connection-related errors."""
-    pass
 
 
 class PapraUploadError(PapraClientError):
     """Upload-related errors."""
-    pass
+
+
+class PapraClientAuthError(PapraClientError):
+    """Papra rejected the configured API token (HTTP 401/403)."""
+
+    integration_message = PAPRA_AUTH_FAILED_MESSAGE
+    integration_code = IntegrationErrorCode.AUTH_FAILED
+
+
+def _raise_if_token_rejected(status: int) -> None:
+    """Papra answers 401/403 when the API token is wrong or lacks permission."""
+    if status in (401, 403):
+        raise PapraClientAuthError(f"Papra rejected the API token (HTTP {status})")
 
 
 class PapraClient:
@@ -55,20 +72,11 @@ class PapraClient:
     async def _ensure_session(self):
         """Ensure HTTP session is created."""
         if not self._session:
-            headers = self.auth.get_headers()
-
-            connector = aiohttp.TCPConnector(
-                limit=10,
-                limit_per_host=5,
-                ttl_dns_cache=300
-            )
-
             from app.core.config import settings
-            timeout_seconds = getattr(settings, 'PAPRA_REQUEST_TIMEOUT', 30)
 
-            self._session = aiohttp.ClientSession(
-                headers=headers,
-                connector=connector,
+            timeout_seconds = getattr(settings, "PAPRA_REQUEST_TIMEOUT", 30)
+
+            self._session = self.auth.make_session(
                 timeout=aiohttp.ClientTimeout(total=timeout_seconds)
             )
 
@@ -82,9 +90,13 @@ class PapraClient:
         """Test connection to Papra."""
         return await self.auth.test_connection()
 
-    async def upload_document(self, file_data: bytes, filename: str,
-                              title: Optional[str] = None,
-                              content_type: Optional[str] = None) -> dict:
+    async def upload_document(
+        self,
+        file_data: bytes,
+        filename: str,
+        title: Optional[str] = None,
+        content_type: Optional[str] = None,
+    ) -> dict:
         """
         Upload a document to Papra. Returns document info synchronously.
 
@@ -105,32 +117,43 @@ class PapraClient:
         try:
             form_data = aiohttp.FormData()
             form_data.add_field(
-                'file',
+                "file",
                 file_data,
                 filename=filename,
-                content_type=content_type or 'application/octet-stream'
+                content_type=content_type or "application/octet-stream",
             )
 
             if title:
-                form_data.add_field('title', title)
+                form_data.add_field("title", title)
 
             logger.debug(f"Uploading document to Papra: {filename}")
 
             from app.core.config import settings
-            upload_timeout_seconds = getattr(settings, 'PAPRA_UPLOAD_TIMEOUT', 300)
+
+            upload_timeout_seconds = getattr(settings, "PAPRA_UPLOAD_TIMEOUT", 300)
             upload_timeout = aiohttp.ClientTimeout(total=upload_timeout_seconds)
 
             url = self._org_url("/documents")
-            async with self._session.post(url, data=form_data, timeout=upload_timeout) as response:
+            async with self._session.post(
+                url, data=form_data, timeout=upload_timeout
+            ) as response:
+                _raise_if_token_rejected(response.status)
                 if response.status not in [200, 201]:
                     error_text = await response.text()
-                    logger.error(f"Papra upload failed: {response.status} - {error_text}")
-                    raise PapraUploadError(f"Upload failed with status {response.status}: {error_text}")
+                    logger.error(
+                        f"Papra upload failed: {response.status} - {error_text}"
+                    )
+                    raise PapraUploadError(
+                        f"Upload failed with status {response.status}: {error_text}",
+                        upstream_status=response.status,
+                    )
 
                 result = await response.json()
 
                 # Papra returns {"document": {"id": "doc_xxx", ...}}
-                doc_data = result.get("document", {}) if isinstance(result, dict) else {}
+                doc_data = (
+                    result.get("document", {}) if isinstance(result, dict) else {}
+                )
                 doc_id = (
                     doc_data.get("id")
                     or result.get("id")
@@ -147,7 +170,7 @@ class PapraClient:
         except aiohttp.ClientError as e:
             logger.error(f"Papra upload connection error: {e}")
             raise PapraConnectionError(f"Connection error during upload: {e}")
-        except PapraUploadError:
+        except (PapraUploadError, PapraClientAuthError):
             raise
         except Exception as e:
             logger.error(f"Unexpected Papra upload error: {e}")
@@ -174,13 +197,17 @@ class PapraClient:
             async with self._session.get(url) as response:
                 if response.status == 404:
                     raise PapraClientError(f"Document {document_id} not found")
-                elif response.status == 403:
+                if response.status == 403:
                     raise PapraClientError(f"Access denied to document {document_id}")
-                elif response.status != 200:
-                    raise PapraClientError(f"Download failed with status {response.status}")
+                if response.status != 200:
+                    raise PapraClientError(
+                        f"Download failed with status {response.status}"
+                    )
 
                 content = await response.read()
-                logger.debug(f"Downloaded Papra document {document_id}: {len(content)} bytes")
+                logger.debug(
+                    f"Downloaded Papra document {document_id}: {len(content)} bytes"
+                )
                 return content
 
         except aiohttp.ClientError as e:
@@ -207,19 +234,34 @@ class PapraClient:
 
             async with self._session.delete(url) as response:
                 if response.status == 404:
-                    logger.warning(f"Papra document {document_id} not found for deletion")
+                    logger.warning(
+                        f"Papra document {document_id} not found for deletion"
+                    )
                     return True  # Already gone
-                elif response.status not in [200, 204]:
-                    raise PapraClientError(f"Delete failed with status {response.status}")
+                if response.status == 403:
+                    raise PapraClientError(
+                        "Papra refused the delete (HTTP 403)",
+                        integration_message=PAPRA_DELETE_PERMISSION_MESSAGE,
+                        integration_code=IntegrationErrorCode.DELETE_PERMISSION_DENIED,
+                        upstream_status=403,
+                    )
+                _raise_if_token_rejected(response.status)
+                if response.status not in [200, 204]:
+                    raise PapraClientError(
+                        f"Delete failed with status {response.status}",
+                        upstream_status=response.status,
+                    )
 
                 logger.info(f"Papra document {document_id} deleted successfully")
                 return True
 
         except aiohttp.ClientError as e:
             logger.error(f"Papra delete connection error: {e}")
-            raise PapraConnectionError(f"Connection error during delete: {e}")
+            raise PapraConnectionError(f"Connection error during delete: {e}") from e
 
-    async def search_documents(self, query: str = "", page: int = 0, page_size: int = 20) -> dict:
+    async def search_documents(
+        self, query: str = "", page: int = 0, page_size: int = 20
+    ) -> dict:
         """
         Search or list documents in the organization.
 
@@ -246,13 +288,17 @@ class PapraClient:
                 params["searchQuery"] = query
 
             url = self._org_url("/documents")
-            logger.debug(f"Searching Papra documents: query={query!r} page={page} page_size={page_size}")
+            logger.debug(
+                f"Searching Papra documents: query={query!r} page={page} page_size={page_size}"
+            )
 
             async with self._session.get(url, params=params) as response:
+                _raise_if_token_rejected(response.status)
                 if response.status != 200:
                     error_text = await response.text()
                     raise PapraClientError(
-                        f"Document search failed with status {response.status}: {error_text}"
+                        f"Document search failed with status {response.status}: {error_text}",
+                        upstream_status=response.status,
                     )
 
                 data = await response.json()
@@ -293,8 +339,12 @@ class PapraClient:
             async with self._session.get(url) as response:
                 if response.status == 404:
                     return None
-                elif response.status != 200:
-                    raise PapraClientError(f"Get info failed with status {response.status}")
+                _raise_if_token_rejected(response.status)
+                if response.status != 200:
+                    raise PapraClientError(
+                        f"Get info failed with status {response.status}",
+                        upstream_status=response.status,
+                    )
 
                 data = await response.json()
                 # Papra returns {"document": {...}}
@@ -307,9 +357,9 @@ class PapraClient:
             raise PapraConnectionError(f"Connection error getting document info: {e}")
 
 
-def create_papra_client(url: str, encrypted_token: str,
-                        organization_id: str,
-                        user_id: int = None) -> PapraClient:
+def create_papra_client(
+    url: str, encrypted_token: str, organization_id: str, user_id: int = None
+) -> PapraClient:
     """
     Factory function to create a PapraClient from encrypted credentials.
 
@@ -328,7 +378,7 @@ def create_papra_client(url: str, encrypted_token: str,
         url=url,
         encrypted_token=encrypted_token,
         organization_id=organization_id,
-        user_id=user_id
+        user_id=user_id,
     )
 
     return PapraClient(auth)

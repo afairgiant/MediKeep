@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import {
@@ -10,29 +11,42 @@ import {
   Button,
   Grid,
   TextInput,
-  Textarea,
   Select,
-  Text,
-  MultiSelect,
 } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
+import { DateInput } from '../../adapters/DateInput';
 import {
   IconInfoCircle,
   IconStethoscope,
   IconFileText,
   IconNotes,
-  IconPill,
 } from '@tabler/icons-react';
 import FormLoadingOverlay from '../../shared/FormLoadingOverlay';
 import SubmitButton from '../../shared/SubmitButton';
 import { useFormHandlers } from '../../../hooks/useFormHandlers';
 import { parseDateInput, getTodayEndOfDay } from '../../../utils/dateUtils';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
-import { TagInput } from '../../common/TagInput';
-import MedicationRelationships from '../MedicationRelationships';
+import TagsField from '../../shared/TagsField';
+import RecordLinkCard from '../../shared/RecordLinkCard';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { RECORD_OWNER_KINDS } from '../../../constants/injurySymptomLinks';
+import {
+  PENDING_LINK_FIELDS,
+  pendingByKind,
+} from '../../../utils/pendingRecordLinks';
+import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
 import logger from '../../../services/logger';
+import PractitionerSelectWithCreate from '../practitioners/PractitionerSelectWithCreate';
+import RecordVisitsTab from '../../shared/RecordVisitsTab';
+import { getRememberedEditTab } from '../../../utils/editTabHandoff';
+import { useSubDialog } from '../../../contexts/SubDialogContext';
+import { useLinkPanelDescription } from '../../../hooks/useLinkPanelDescription';
+import NotesField from '../../shared/NotesField';
+import FormErrorPopup from '../../shared/FormErrorPopup';
+import RecordForm from '../../shared/RecordForm';
 
 const ConditionFormWrapper = ({
+  formError,
+  patientId,
   isOpen,
   onClose,
   title,
@@ -45,50 +59,46 @@ const ConditionFormWrapper = ({
   statusMessage,
   onDocumentManagerRef,
   onFileUploadComplete,
-  onError,
-  // Medication relationship props (only used when editing)
-  medications = [],
-  conditionMedications = {},
-  fetchConditionMedications,
   navigate,
+  onPractitionerCreated = undefined,
 }) => {
   const { t } = useTranslation(['common', 'shared']);
-  const { dateInputFormat } = useDateFormat();
+  const linkPanelDescription = useLinkPanelDescription();
+  // Set when this dialog was opened from inside another one (inline create)
+  const subDialog = useSubDialog();
+  const { dateInputFormat, dateParser } = useDateFormat();
 
   // Tab state management
   const [activeTab, setActiveTab] = useState('basic');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Use the standardized form handlers hook
-  const {
-    handleTextInputChange,
-    handleSelectChange,
-    handleDateChange,
-  } = useFormHandlers(onInputChange);
+  const { handleTextInputChange, handleSelectChange, handleDateChange } =
+    useFormHandlers(onInputChange);
 
   // Get today's date for date picker constraints
   const today = getTodayEndOfDay();
 
-  const handleDocumentManagerRef = (methods) => {
+  const handleDocumentManagerRef = methods => {
     if (onDocumentManagerRef) {
       onDocumentManagerRef(methods);
     }
   };
 
-  const handleDocumentError = (error) => {
+  const handleDocumentError = error => {
     logger.error('document_manager_error', {
       message: `Document manager error in conditions ${editingCondition ? 'edit' : 'create'}`,
       conditionId: editingCondition?.id,
       error: error,
       component: 'ConditionFormWrapper',
     });
-
-    if (onError) {
-      onError(error);
-    }
   };
 
-  const handleDocumentUploadComplete = (success, completedCount, failedCount) => {
+  const handleDocumentUploadComplete = (
+    success,
+    completedCount,
+    failedCount
+  ) => {
     logger.info('conditions_upload_completed', {
       message: 'File upload completed in conditions form',
       conditionId: editingCondition?.id,
@@ -106,20 +116,16 @@ const ConditionFormWrapper = ({
   // Reset state when modal opens/closes
   useEffect(() => {
     if (isOpen) {
-      setActiveTab('basic');
+      setActiveTab(
+        subDialog ? 'basic' : getRememberedEditTab('conditions', 'basic')
+      );
     } else {
       setIsSubmitting(false);
     }
-  }, [isOpen]);
-
-  // Convert practitioners to options
-  const practitionerOptions = practitioners.map(prac => ({
-    value: prac.id.toString(),
-    label: prac.name || `Dr. ${prac.first_name || ''} ${prac.last_name || ''}`.trim() || `Practitioner #${prac.id}`,
-  }));
+  }, [isOpen, subDialog]);
 
   // Handle form submission
-  const handleSubmit = async (e) => {
+  const handleSubmit = async e => {
     e.preventDefault();
     setIsSubmitting(true);
 
@@ -139,38 +145,67 @@ const ConditionFormWrapper = ({
       title={title}
       size="xl"
       centered
-      zIndex={2000}
+      zIndex={subDialog?.zIndex ?? 2000}
       closeOnClickOutside={!isLoading}
       closeOnEscape={!isLoading}
+      // The loading overlay covers the body, so it covers the whole form when scrolled
+      styles={{ body: { position: 'relative' } }}
     >
       <FormLoadingOverlay
         visible={isSubmitting || isLoading}
-        message={statusMessage?.title || t('conditions.form.saving', 'Saving condition...')}
+        message={
+          statusMessage?.title ||
+          t('conditions.form.saving', 'Saving condition...')
+        }
         submessage={statusMessage?.message}
         type={statusMessage?.type || 'loading'}
       />
 
-      <form onSubmit={handleSubmit}>
+      {/* Mark mandatory fields `required`: RecordForm checks them on every tab */}
+      <RecordForm onSubmit={handleSubmit}>
+        {/* Why a save failed, in a popup over the form (dismissed with OK) */}
+        <FormErrorPopup error={formError} />
         <Stack gap="lg">
           {/* Tabbed Content */}
           <Tabs value={activeTab} onChange={setActiveTab}>
             <Tabs.List>
-              <Tabs.Tab value="basic" leftSection={<IconInfoCircle size={16} />}>
+              <Tabs.Tab
+                value="basic"
+                leftSection={<IconInfoCircle size={16} />}
+              >
                 {t('shared:labels.basicInformation', 'Basic Info')}
               </Tabs.Tab>
-              <Tabs.Tab value="clinical" leftSection={<IconStethoscope size={16} />}>
+              <Tabs.Tab
+                value="clinical"
+                leftSection={<IconStethoscope size={16} />}
+              >
                 {t('shared:tabs.clinicalDetails', 'Clinical Details')}
               </Tabs.Tab>
-              <Tabs.Tab value="medications" leftSection={<IconPill size={16} />}>
-                {t('shared:categories.medications', 'Medications')}
-              </Tabs.Tab>
-              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
-                {t('shared:tabs.notes', 'Notes')}
-              </Tabs.Tab>
-              <Tabs.Tab value="documents" leftSection={<IconFileText size={16} />}>
+              {!subDialog && (
+                <RecordLinkTabButtons
+                  recordPath="conditions"
+                  recordId={editingCondition?.id}
+                  pendingLinks={{
+                    visits: formData.pending_visit_links,
+                    labResults: formData.pending_lab_result_links,
+                    imagingStudies: formData.pending_imaging_study_links,
+                    medications: formData.pending_medication_links,
+                    ...pendingByKind(formData, RECORD_OWNER_KINDS.conditions),
+                  }}
+                  activeTab={activeTab}
+                  onSelectTab={setActiveTab}
+                />
+              )}
+              <Tabs.Tab
+                value="documents"
+                leftSection={<IconFileText size={16} />}
+              >
                 {editingCondition
                   ? t('shared:tabs.documents', 'Documents')
                   : t('shared:tabs.addFiles', 'Add Files')}
+              </Tabs.Tab>
+              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
+                {t('shared:tabs.notes', 'Notes')}
               </Tabs.Tab>
             </Tabs.List>
 
@@ -183,9 +218,15 @@ const ConditionFormWrapper = ({
                       label={t('shared:labels.diagnosis', 'Diagnosis')}
                       value={formData.diagnosis || ''}
                       onChange={handleTextInputChange('diagnosis')}
-                      placeholder={t('conditions.form.placeholders.diagnosis', 'Enter diagnosis')}
+                      placeholder={t(
+                        'conditions.form.placeholders.diagnosis',
+                        'Enter diagnosis'
+                      )}
                       required
-                      description={t('conditions.form.descriptions.diagnosis', 'Primary diagnosis or condition')}
+                      description={t(
+                        'conditions.form.descriptions.diagnosis',
+                        'Primary diagnosis or condition'
+                      )}
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 6 }}>
@@ -193,8 +234,14 @@ const ConditionFormWrapper = ({
                       label={t('shared:fields.conditionName', 'Condition Name')}
                       value={formData.condition_name || ''}
                       onChange={handleTextInputChange('condition_name')}
-                      placeholder={t('conditions.form.placeholders.conditionName', 'Enter condition name')}
-                      description={t('conditions.form.descriptions.conditionName', 'Optional alternative name')}
+                      placeholder={t(
+                        'conditions.form.placeholders.conditionName',
+                        'Enter condition name'
+                      )}
+                      description={t(
+                        'conditions.form.descriptions.conditionName',
+                        'Optional alternative name'
+                      )}
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 6 }}>
@@ -202,13 +249,41 @@ const ConditionFormWrapper = ({
                       label={t('shared:fields.severity', 'Severity')}
                       value={formData.severity || null}
                       data={[
-                        { value: 'mild', label: t('conditions.form.severity.mild', 'Mild') },
-                        { value: 'moderate', label: t('conditions.form.severity.moderate', 'Moderate') },
-                        { value: 'severe', label: t('conditions.form.severity.severe', 'Severe') },
-                        { value: 'critical', label: t('conditions.form.severity.critical', 'Critical') },
+                        {
+                          value: 'none',
+                          label: t(
+                            'conditions.form.severity.none',
+                            'None - No discomfort'
+                          ),
+                        },
+                        {
+                          value: 'mild',
+                          label: t('conditions.form.severity.mild', 'Mild'),
+                        },
+                        {
+                          value: 'moderate',
+                          label: t(
+                            'conditions.form.severity.moderate',
+                            'Moderate'
+                          ),
+                        },
+                        {
+                          value: 'severe',
+                          label: t('conditions.form.severity.severe', 'Severe'),
+                        },
+                        {
+                          value: 'life-threatening',
+                          label: t(
+                            'conditions.form.severity.lifeThreatening',
+                            'Life-threatening'
+                          ),
+                        },
                       ]}
                       onChange={handleSelectChange('severity')}
-                      placeholder={t('conditions.form.placeholders.severity', 'Select severity')}
+                      placeholder={t(
+                        'conditions.form.placeholders.severity',
+                        'Select severity'
+                      )}
                       clearable
                       comboboxProps={{ withinPortal: true, zIndex: 3000 }}
                     />
@@ -218,13 +293,28 @@ const ConditionFormWrapper = ({
                       label={t('shared:fields.status', 'Status')}
                       value={formData.status || null}
                       data={[
-                        { value: 'active', label: t('shared:labels.active', 'Active') },
-                        { value: 'inactive', label: t('shared:labels.inactive', 'Inactive') },
-                        { value: 'resolved', label: t('shared:labels.resolved', 'Resolved') },
-                        { value: 'chronic', label: t('conditions.form.status.chronic', 'Chronic') },
+                        {
+                          value: 'active',
+                          label: t('shared:labels.active', 'Active'),
+                        },
+                        {
+                          value: 'inactive',
+                          label: t('shared:labels.inactive', 'Inactive'),
+                        },
+                        {
+                          value: 'resolved',
+                          label: t('shared:labels.resolved', 'Resolved'),
+                        },
+                        {
+                          value: 'chronic',
+                          label: t('conditions.form.status.chronic', 'Chronic'),
+                        },
                       ]}
                       onChange={handleSelectChange('status')}
-                      placeholder={t('shared:fields.selectStatus', 'Select status')}
+                      placeholder={t(
+                        'shared:fields.selectStatus',
+                        'Select status'
+                      )}
                       clearable
                       comboboxProps={{ withinPortal: true, zIndex: 3000 }}
                     />
@@ -236,7 +326,11 @@ const ConditionFormWrapper = ({
                       onChange={handleDateChange('onset_date')}
                       placeholder={dateInputFormat}
                       valueFormat={dateInputFormat}
-                      description={t('conditions.form.descriptions.onsetDate', 'When the condition started')}
+                      dateParser={dateParser}
+                      description={t(
+                        'conditions.form.descriptions.onsetDate',
+                        'When the condition started'
+                      )}
                       clearable
                       firstDayOfWeek={0}
                       maxDate={today}
@@ -250,7 +344,11 @@ const ConditionFormWrapper = ({
                       onChange={handleDateChange('end_date')}
                       placeholder={dateInputFormat}
                       valueFormat={dateInputFormat}
-                      description={t('conditions.form.descriptions.endDate', 'When the condition ended (if applicable)')}
+                      dateParser={dateParser}
+                      description={t(
+                        'conditions.form.descriptions.endDate',
+                        'When the condition ended (if applicable)'
+                      )}
                       clearable
                       firstDayOfWeek={0}
                       minDate={parseDateInput(formData.onset_date) || undefined}
@@ -259,34 +357,47 @@ const ConditionFormWrapper = ({
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 6 }}>
-                    <Select
+                    <PractitionerSelectWithCreate
+                      value={
+                        formData.practitioner_id
+                          ? String(formData.practitioner_id)
+                          : null
+                      }
+                      onChange={value =>
+                        onInputChange({
+                          target: {
+                            name: 'practitioner_id',
+                            value: value || '',
+                          },
+                        })
+                      }
+                      practitioners={practitioners}
                       label={t('shared:fields.practitioner', 'Practitioner')}
-                      value={formData.practitioner_id || null}
-                      data={practitionerOptions}
-                      onChange={handleSelectChange('practitioner_id')}
-                      placeholder={t('shared:fields.selectPractitioner', 'Select practitioner')}
-                      description={t('conditions.form.descriptions.practitioner', 'Associated healthcare provider')}
-                      searchable
-                      clearable
-                      comboboxProps={{ withinPortal: true, zIndex: 3000 }}
+                      placeholder={t(
+                        'shared:fields.selectPractitioner',
+                        'Select practitioner'
+                      )}
+                      description={t(
+                        'conditions.form.descriptions.practitioner',
+                        'Associated healthcare provider'
+                      )}
+                      onPractitionerCreated={onPractitionerCreated}
                     />
                   </Grid.Col>
                   <Grid.Col span={12}>
-                    <Box>
-                      <Text size="sm" fw={500} mb="xs">
-                        {t('shared:labels.tags', 'Tags')}
-                      </Text>
-                      <Text size="xs" c="dimmed" mb="xs">
-                        {t('conditions.form.descriptions.tags', 'Add tags to categorize and organize conditions')}
-                      </Text>
-                      <TagInput
-                        value={formData.tags || []}
-                        onChange={(tags) => {
-                          onInputChange({ target: { name: 'tags', value: tags } });
-                        }}
-                        placeholder={t('shared:fields.addTags', 'Add tags...')}
-                      />
-                    </Box>
+                    <TagsField
+                      value={formData.tags || []}
+                      onChange={tags => {
+                        onInputChange({
+                          target: { name: 'tags', value: tags },
+                        });
+                      }}
+                      description={t(
+                        'conditions.form.descriptions.tags',
+                        'Add tags to categorize and organize conditions'
+                      )}
+                      placeholder={t('shared:fields.addTags', 'Add tags...')}
+                    />
                   </Grid.Col>
                 </Grid>
               </Box>
@@ -301,8 +412,14 @@ const ConditionFormWrapper = ({
                       label={t('shared:fields.icd10Code', 'ICD-10 Code')}
                       value={formData.icd10_code || ''}
                       onChange={handleTextInputChange('icd10_code')}
-                      placeholder={t('conditions.form.placeholders.icd10Code', 'e.g., E11.9')}
-                      description={t('conditions.form.descriptions.icd10Code', 'International Classification of Diseases code')}
+                      placeholder={t(
+                        'conditions.form.placeholders.icd10Code',
+                        'e.g., E11.9'
+                      )}
+                      description={t(
+                        'conditions.form.descriptions.icd10Code',
+                        'International Classification of Diseases code'
+                      )}
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 6 }}>
@@ -310,70 +427,189 @@ const ConditionFormWrapper = ({
                       label={t('shared:fields.snomedCode', 'SNOMED Code')}
                       value={formData.snomed_code || ''}
                       onChange={handleTextInputChange('snomed_code')}
-                      placeholder={t('conditions.form.placeholders.snomedCode', 'e.g., 44054006')}
-                      description={t('conditions.form.descriptions.snomedCode', 'SNOMED CT code')}
+                      placeholder={t(
+                        'conditions.form.placeholders.snomedCode',
+                        'e.g., 44054006'
+                      )}
+                      description={t(
+                        'conditions.form.descriptions.snomedCode',
+                        'SNOMED CT code'
+                      )}
                     />
                   </Grid.Col>
                   <Grid.Col span={12}>
                     <TextInput
-                      label={t('shared:fields.codeDescription', 'Code Description')}
+                      label={t(
+                        'shared:fields.codeDescription',
+                        'Code Description'
+                      )}
                       value={formData.code_description || ''}
                       onChange={handleTextInputChange('code_description')}
-                      placeholder={t('conditions.form.placeholders.codeDescription', 'Description of the medical code')}
-                      description={t('conditions.form.descriptions.codeDescription', 'Human-readable description of the medical codes')}
+                      placeholder={t(
+                        'conditions.form.placeholders.codeDescription',
+                        'Description of the medical code'
+                      )}
+                      description={t(
+                        'conditions.form.descriptions.codeDescription',
+                        'Human-readable description of the medical codes'
+                      )}
                     />
                   </Grid.Col>
                 </Grid>
               </Box>
             </Tabs.Panel>
 
-            {/* Medications Tab */}
-            <Tabs.Panel value="medications">
-              <Box mt="md">
-                <Text size="sm" c="dimmed" mb="md">
-                  {t('conditions.form.medicationsDescription', 'Link medications used to treat or manage this condition.')}
-                </Text>
-                {editingCondition ? (
-                  <MedicationRelationships
-                    conditionId={editingCondition.id}
-                    conditionMedications={conditionMedications}
-                    medications={medications}
-                    fetchConditionMedications={fetchConditionMedications}
-                    navigate={navigate}
-                    isViewMode={false}
-                  />
-                ) : (
-                  <MultiSelect
-                    label={t('modals.selectMedications', 'Select Medications')}
-                    placeholder={t('modals.chooseMedicationToLink', 'Choose medications to link')}
-                    data={medications.map(med => ({
-                      value: med.id.toString(),
-                      label: `${med.medication_name}${med.dosage ? ` (${med.dosage})` : ''}${med.status ? ` - ${med.status}` : ''}`,
-                    }))}
-                    value={formData.pending_medication_ids || []}
-                    onChange={(values) => {
-                      onInputChange({ target: { name: 'pending_medication_ids', value: values } });
-                    }}
-                    searchable
-                    clearable
-                    comboboxProps={{ withinPortal: true, zIndex: 3000 }}
-                  />
+            {/* Medications Tab (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <Tabs.Panel value="medications">
+                <Box mt="md">
+                  {activeTab === 'medications' && (
+                    <RecordLinkCard
+                      kind="medications"
+                      recordPath="conditions"
+                      recordId={editingCondition?.id}
+                      description={linkPanelDescription(
+                        'medications',
+                        'condition'
+                      )}
+                      patientId={patientId}
+                      pendingLinks={formData.pending_medication_links}
+                      onPendingChange={next =>
+                        onInputChange({
+                          target: {
+                            name: 'pending_medication_links',
+                            value: next,
+                          },
+                        })
+                      }
+                      navigate={navigate}
+                    />
+                  )}
+                </Box>
+              </Tabs.Panel>
+            )}
+
+            {/* Lab Results Tab */}
+            {!subDialog && (
+              <Tabs.Panel value="labResults">
+                <Box mt="md">
+                  {activeTab === 'labResults' && (
+                    <RecordLinkCard
+                      kind="labResults"
+                      recordPath="conditions"
+                      recordId={editingCondition?.id}
+                      description={linkPanelDescription(
+                        'labResults',
+                        'condition'
+                      )}
+                      patientId={patientId}
+                      pendingLinks={formData.pending_lab_result_links}
+                      onPendingChange={next =>
+                        onInputChange({
+                          target: {
+                            name: 'pending_lab_result_links',
+                            value: next,
+                          },
+                        })
+                      }
+                      navigate={navigate}
+                    />
+                  )}
+                </Box>
+              </Tabs.Panel>
+            )}
+
+            {/* Visits Tab */}
+            {!subDialog && (
+              <Tabs.Panel value="visits">
+                <Box mt="md">
+                  {activeTab === 'visits' && (
+                    <RecordVisitsTab
+                      recordType="conditions"
+                      recordId={editingCondition?.id}
+                      description={linkPanelDescription('visits', 'condition')}
+                      patientId={patientId}
+                      pendingLinks={formData.pending_visit_links}
+                      onPendingChange={next =>
+                        onInputChange({
+                          target: { name: 'pending_visit_links', value: next },
+                        })
+                      }
+                      navigate={navigate}
+                    />
+                  )}
+                </Box>
+              </Tabs.Panel>
+            )}
+
+            {/* Imaging Studies Tab (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <Tabs.Panel value="imagingStudies">
+                <Box mt="md">
+                  {activeTab === 'imagingStudies' && (
+                    <RecordLinkCard
+                      kind="imagingStudies"
+                      recordPath="conditions"
+                      recordId={editingCondition?.id}
+                      description={linkPanelDescription(
+                        'imagingStudies',
+                        'condition'
+                      )}
+                      patientId={patientId}
+                      pendingLinks={formData.pending_imaging_study_links}
+                      onPendingChange={next =>
+                        onInputChange({
+                          target: {
+                            name: 'pending_imaging_study_links',
+                            value: next,
+                          },
+                        })
+                      }
+                      navigate={navigate}
+                    />
+                  )}
+                </Box>
+              </Tabs.Panel>
+            )}
+
+            {/* Injuries and Symptoms Tabs (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <RecordLinkPanels
+                kinds={RECORD_OWNER_KINDS.conditions}
+                recordPath="conditions"
+                record="condition"
+                recordId={editingCondition?.id}
+                activeTab={activeTab}
+                patientId={patientId}
+                pendingLinks={pendingByKind(
+                  formData,
+                  RECORD_OWNER_KINDS.conditions
                 )}
-              </Box>
-            </Tabs.Panel>
+                onPendingChange={(kind, next) =>
+                  onInputChange({
+                    target: { name: PENDING_LINK_FIELDS[kind], value: next },
+                  })
+                }
+                navigate={navigate}
+              />
+            )}
 
             {/* Notes Tab */}
             <Tabs.Panel value="notes">
               <Box mt="md">
-                <Textarea
+                <NotesField
+                  name="notes"
                   label={t('shared:labels.clinicalNotes', 'Clinical Notes')}
                   value={formData.notes || ''}
                   onChange={handleTextInputChange('notes')}
-                  placeholder={t('conditions.form.placeholders.notes', 'Enter clinical notes, observations, or additional details')}
-                  description={t('conditions.form.descriptions.notes', 'Additional information about this condition')}
-                  rows={5}
-                  minRows={3}
-                  autosize
+                  placeholder={t(
+                    'conditions.form.placeholders.notes',
+                    'Enter clinical notes, observations, or additional details'
+                  )}
+                  description={t(
+                    'conditions.form.descriptions.notes',
+                    'Additional information about this condition'
+                  )}
                 />
               </Box>
             </Tabs.Panel>
@@ -396,20 +632,31 @@ const ConditionFormWrapper = ({
 
           {/* Form Actions */}
           <Group justify="flex-end" gap="sm">
-            <Button variant="default" onClick={onClose} disabled={isLoading || isSubmitting}>
+            <Button
+              variant="default"
+              onClick={onClose}
+              disabled={isLoading || isSubmitting}
+            >
               {t('shared:fields.cancel', 'Cancel')}
             </Button>
             <SubmitButton
               loading={isLoading || isSubmitting}
               disabled={!formData.diagnosis?.trim()}
             >
-              {editingCondition ? t('conditions.form.updateCondition', 'Update Condition') : t('conditions.form.createCondition', 'Create Condition')}
+              {editingCondition
+                ? t('conditions.form.updateCondition', 'Update Condition')
+                : t('conditions.form.createCondition', 'Create Condition')}
             </SubmitButton>
           </Group>
         </Stack>
-      </form>
+      </RecordForm>
     </Modal>
   );
+};
+
+ConditionFormWrapper.propTypes = {
+  formError: PropTypes.string,
+  patientId: PropTypes.number,
 };
 
 export default ConditionFormWrapper;

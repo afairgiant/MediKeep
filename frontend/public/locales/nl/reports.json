@@ -1,0 +1,274 @@
+{
+  "builder": {
+    "buttons": {
+      "addRecords": "Medische dossiers toevoegen",
+      "clearSelections": "Alle selecties wissen",
+      "generateReportSummary": "Rapport genereren ({{summary}})",
+      "selectAll": "Alle dossiers selecteren",
+      "selectAllRecordTypes": "Alle recordtypen selecteren"
+    },
+    "configuration": {
+      "description": "Kies hieronder wat u wilt opnemen en selecteer items, en genereer vervolgens uw rapport. U kunt hier ook een opgeslagen sjabloon laden of de rapportinstellingen aanpassen.",
+      "title": "Rapportconfiguratie"
+    },
+    "counts": {
+      "charts_one": "{{count}} grafiek",
+      "charts_other": "{{count}} grafieken"
+    },
+    "flow": {
+      "chartsDescription": "Voeg de vitale waarden of labtests toe die u in de tijd wilt weergeven.",
+      "chooseDescription": "Schakel tussen medische dossiers en trendgrafieken. Eén rapport kan beide bevatten.",
+      "chooseTitle": "1. Kies wat u wilt opnemen",
+      "generateDescription": "Controleer uw selectie en genereer vervolgens het rapport.",
+      "generateTitle": "3. Rapport genereren",
+      "recordsDescription": "Kies een tabblad met een recordtype en zet de gewenste records aan, of selecteer alles in één keer.",
+      "selectTitle": "2. Selecteer items"
+    },
+    "icon": "📊",
+    "loading": "Rapportbouwer laden...",
+    "noData": {
+      "description": "Voeg eerst medische dossiers toe om de rapportbouwer te gebruiken.",
+      "title": "Geen medische gegevens beschikbaar"
+    },
+    "notifications": {
+      "noRecordsFound": "Geen records gevonden",
+      "noRecordsFoundMessage": "Er zijn geen records gevonden voor het rapport.",
+      "templateLoaded": "Sjabloon geladen",
+      "templateLoadedMessage": "Sjabloon \"{{name}}\" is geladen."
+    },
+    "progress": {
+      "recordsSelected": "Dossiers geselecteerd"
+    },
+    "settingsModal": {
+      "includeHeaderFooter": {
+        "description": "Print de rapportnaam bovenaan en het paginanummer en de datum onderaan elke pagina",
+        "label": "Kop- en voettekst opnemen"
+      },
+      "includePatientInfo": {
+        "description": "Demografische en contactgegevens toevoegen",
+        "label": "Patiëntinformatie opnemen"
+      },
+      "includeProfilePicture": {
+        "description": "Patiëntfoto toevoegen aan de rapportkop",
+        "label": "Profielfoto opnemen"
+      },
+      "includeSummary": {
+        "description": "Overzichts- en statistiekensectie toevoegen",
+        "label": "Samenvattende statistieken opnemen"
+      },
+      "reportTitle": {
+        "label": "Rapporttitel"
+      },
+      "title": "Rapportinstellingen"
+    },
+    "title": "Aangepaste rapportbouwer",
+    "trendCharts": {
+      "dateFrom": "Van",
+      "dateTo": "Tot",
+      "emptyState": "Geen trendgegevens beschikbaar. Voeg vitale functies of laboratoriumresultaten toe om trendgrafieken in te schakelen.",
+      "labTestCharts": {
+        "description": "Zoek en selecteer laboratoriumtests om in grafiek weer te geven",
+        "resultCount": "{{count}} resultaten",
+        "resultCount_one": "{{count}} resultaat",
+        "resultCount_other": "{{count}} resultaten",
+        "searchPlaceholder": "Laboratoriumtests zoeken...",
+        "title": "Laboratoriumtestgrafieken"
+      },
+      "legacyUnitWarning": "Eenheid niet opgegeven — resultaten kunnen meerdere eenheden combineren. Selecteer deze test opnieuw met een specifieke eenheid.",
+      "maxReached": "Maximum van 10 grafieken bereikt",
+      "recordCount": "{{count}} dossiers",
+      "recordCount_one": "{{count}} dossier",
+      "recordCount_other": "{{count}} dossiers",
+      "removeChart": "Grafiek {{name}} verwijderen",
+      "selectedCharts": "Geselecteerde grafieken ({{count}})",
+      "selectedCharts_one": "Geselecteerde grafieken ({{count}})",
+      "selectedCharts_other": "Geselecteerde grafieken ({{count}})",
+      "vitalCharts": {
+        "description": "Selecteer vitale functies om in grafiek weer te geven",
+        "title": "Grafieken vitale functies"
+      }
+    },
+    "filters": {
+      "title": "Filters",
+      "description": "Hieronder kunnen alleen records worden geselecteerd die aan deze filters voldoen. Filters worden opgeslagen met sjablonen.",
+      "startDate": "Startdatum",
+      "endDate": "Einddatum",
+      "invalidRange": "De einddatum mag niet voor de startdatum liggen",
+      "tags": "Labels",
+      "tagsPlaceholder": "Voeg tags toe om op te filteren...",
+      "note": "Een record komt overeen als het een van de tags heeft. Records zonder datum worden uitgesloten wanneer een datum is ingesteld. Trendgrafieken gebruiken eigen datums.",
+      "chips": {
+        "dateBetween": "{{start}} tot {{end}}",
+        "dateFrom": "Vanaf {{date}}",
+        "dateUntil": "Tot {{date}}",
+        "none": "Geen filters toegepast",
+        "remove": "Filter {{name}} verwijderen"
+      }
+    },
+    "matchingCount": {
+      "loading": "Overeenkomende records tellen...",
+      "none": "Geen records komen overeen met de huidige selectie en filters. Pas ze aan om een rapport te genereren.",
+      "result": "{{count}} records worden in het rapport opgenomen",
+      "result_one": "{{count}} record wordt in het rapport opgenomen",
+      "result_other": "{{count}} records worden in het rapport opgenomen"
+    },
+    "recordsPanel": {
+      "title": "Records voor het rapport selecteren",
+      "filtering": "Gegevens filteren..."
+    }
+  },
+  "categories": {
+    "clearSelection": "Selectie wissen",
+    "hideRecords": "Records verbergen",
+    "noCategories": "Geen categorieën beschikbaar",
+    "noCategoriesDescription": "Er zijn geen medische gegevenscategorieën beschikbaar voor het genereren van rapporten.",
+    "noRecords": "Geen dossiers beschikbaar",
+    "recordCount": "{{count}} dossiers",
+    "recordCount_one": "{{count}} dossier",
+    "recordCount_other": "{{count}} dossiers",
+    "selected": "{{count}} geselecteerd",
+    "selected_one": "{{count}} geselecteerd",
+    "selected_other": "{{count}} geselecteerd",
+    "showRecords": "Records tonen",
+    "showingFirst": "De eerste {{count}} dossiers worden weergegeven. Meer dossiers zijn beschikbaar maar worden om prestatieredenen niet getoond.",
+    "showingFirst_one": "Het eerste {{count}} dossier wordt weergegeven. Meer dossiers zijn beschikbaar maar worden om prestatieredenen niet getoond.",
+    "showingFirst_other": "De eerste {{count}} dossiers worden weergegeven. Meer dossiers zijn beschikbaar maar worden om prestatieredenen niet getoond.",
+    "totalCount": "{{count}} totaal",
+    "totalCount_one": "{{count}} totaal",
+    "totalCount_other": "{{count}} totaal"
+  },
+  "export": {
+    "availableData": {
+      "moreItems_one": "{{count}} extra item",
+      "moreItems_other": "{{count}} extra items",
+      "title": "Beschikbare gegevens"
+    },
+    "buttons": {
+      "bulkExport": "Bulkexport {{count}} typen als ZIP",
+      "bulkExport_one": "Bulkexport {{count}} type als ZIP",
+      "bulkExport_other": "Bulkexport {{count}} typen als ZIP",
+      "creatingZip": "ZIP aanmaken...",
+      "exportAs": "{{scope}} exporteren als {{format}}",
+      "exporting": "Exporteren...",
+      "goToDashboard": "Naar dashboard",
+      "refreshPage": "Pagina vernieuwen"
+    },
+    "configuration": {
+      "bulkSelection": {
+        "label": "Selecteer gegevenstypen voor bulkexport"
+      },
+      "dataToExport": {
+        "label": "Te exporteren gegevens",
+        "placeholder": "Selecteer gegevenstype"
+      },
+      "dateRange": {
+        "endDate": "Einddatum (optioneel)",
+        "startDate": "Startdatum (optioneel)"
+      },
+      "format": {
+        "label": "Exportformaat",
+        "placeholder": "Selecteer formaat"
+      },
+      "includeFiles": "Bestandsbijlagen opnemen (maakt een ZIP-bestand aan)",
+      "includeImagingFiles": {
+        "description": "{{count}} beeldvormingsonderzoeken, in totaal {{size}}",
+        "description_one": "{{count}} beeldvormingsonderzoek, in totaal {{size}}",
+        "description_other": "{{count}} beeldvormingsonderzoeken, in totaal {{size}}",
+        "label": "Beeldbestanden opnemen (DICOM, maakt ZIP-bestand)",
+        "overLimit": "Alle beeldvormingsonderzoeken samen zijn {{size}}, boven de exportlimiet van {{limit}}. Een datumbereik met minder onderzoeken past misschien; is één onderzoek op zichzelf al groter dan de limiet, laat de beeldbestanden dan weg."
+      },
+      "includePatientInfo": {
+        "description": "Schakel dit uit om persoonlijke patiëntgegevens voor privacy uit te sluiten",
+        "label": "Patiëntinformatie opnemen (naam, demografische gegevens, enz.)"
+      },
+      "title": "Exportconfiguratie"
+    },
+    "description": "Download uw medische gegevens in verschillende formaten voor back-up of om te delen met zorgverleners",
+    "errors": {
+      "bulkExportFailed": "Bulkexport mislukt: {{message}}",
+      "bulkInvalidSettings": "Controleer uw bulkexportinstellingen. Zorg ervoor dat u ten minste één gegevenstype en een geldig formaat heeft geselecteerd.",
+      "bulkNoDataFound": "Geen gegevens gevonden voor de geselecteerde exportcriteria. Probeer andere gegevenstypen te selecteren of het datumbereik aan te passen.",
+      "exportFailed": "Export mislukt: {{message}}",
+      "imagingTooLarge": "De beeldbestanden overschrijden de maximale exportgrootte. Een datumbereik met minder onderzoeken past misschien; is één onderzoek op zichzelf al groter dan de limiet, laat de beeldbestanden dan weg.",
+      "invalidSettings": "Controleer uw exportinstellingen. Zorg ervoor dat u een geldig gegevenstype en formaat heeft geselecteerd.",
+      "loadFailed": "Exportgegevens laden mislukt: {{message}}",
+      "noActivePatient": "Er is momenteel geen patiëntprofiel geselecteerd. Selecteer een patiënt vanuit het dashboard om de exportfunctie te gebruiken.",
+      "noDataFound": "Geen gegevens gevonden voor de geselecteerde exportcriteria. Probeer een ander gegevenstype of datumbereik te selecteren.",
+      "noDataType": "Selecteer ten minste één gegevenstype voor bulkexport",
+      "sessionExpired": "Uw sessie is verlopen. Vernieuw de pagina of log opnieuw in om toegang te krijgen tot exportfuncties.",
+      "validationFailed": "{{errors}}"
+    },
+    "exportMode": {
+      "bulkDescription": "Exporteer meerdere gegevenstypen samen in een ZIP-bestand, inclusief hun bijlagen",
+      "bulkExport": "Bulkexport",
+      "singleDescription": "Exporteer een enkel gegevenstype in het door u gekozen formaat",
+      "singleExport": "Enkelvoudige export",
+      "title": "Exportmodus"
+    },
+    "icon": "📤",
+    "information": {
+      "bulk": {
+        "description": "Maakt een ZIP-bestand met meerdere gegevenstypen in het door u gekozen formaat voor een uitgebreide gegevensback-up.",
+        "title": "Bulkexport:"
+      },
+      "csv": {
+        "description": "Kommagescheiden waarden geschikt voor spreadsheetapplicaties zoals Excel of Google Sheets.",
+        "title": "CSV-formaat:"
+      },
+      "fileAttachments": {
+        "description": "Bijlagen bij de geëxporteerde gegevens worden toegevoegd aan een ZIP-archief: altijd bij bulkexports en bij enkelvoudige exports wanneer de optie voor bestandsbijlagen is geselecteerd.",
+        "title": "Bestandsbijlagen:"
+      },
+      "json": {
+        "description": "Machineleesbaar gestructureerd gegevensformaat, ideaal voor het importeren in andere systemen of applicaties.",
+        "title": "JSON-formaat:"
+      },
+      "pdf": {
+        "description": "Leesbaar documentformaat, perfect voor afdrukken of delen met zorgverleners.",
+        "title": "PDF-formaat:"
+      },
+      "title": "Exportinformatie"
+    },
+    "loading": "Exportopties laden...",
+    "scopes": {
+      "all": "Alle dossiers",
+      "encounters": "Consulten"
+    },
+    "success": {
+      "bulkExportComplete": "Bulkexport succesvol voltooid! Uw ZIP-bestand met {{count}} gegevenstypen is gedownload.",
+      "bulkExportComplete_one": "Bulkexport succesvol voltooid! Uw ZIP-bestand met {{count}} gegevenstype is gedownload.",
+      "bulkExportComplete_other": "Bulkexport succesvol voltooid! Uw ZIP-bestand met {{count}} gegevenstypen is gedownload.",
+      "exportComplete": "Export succesvol voltooid! Uw {{format}}-bestand is gedownload."
+    },
+    "title": "Gezondheidsdossiers exporteren"
+  },
+  "templates": {
+    "categories": "{{count}} categorieën",
+    "categories_one": "{{count}} categorie",
+    "categories_other": "{{count}} categorieën",
+    "deleteConfirm": "Weet u zeker dat u dit sjabloon wilt verwijderen?",
+    "deletedMessage": "Sjabloon \"{{name}}\" is verwijderd.",
+    "deletedTitle": "Sjabloon verwijderd",
+    "descriptionPlaceholder": "Optionele beschrijving",
+    "editTemplate": "Sjabloon bewerken",
+    "loadTemplate": "Sjabloon laden",
+    "manageTemplates": "Sjablonen beheren",
+    "moreTemplates": "... en {{count}} sjablonen meer",
+    "moreTemplates_one": "... en {{count}} sjabloon meer",
+    "moreTemplates_other": "... en {{count}} sjablonen meer",
+    "namePlaceholder": "Voer sjabloonnaam in",
+    "nameRequired": "Sjabloonnaam is vereist.",
+    "noSaved": "Geen opgeslagen sjablonen",
+    "noSelectionsMessage": "Selecteer ten minste één dossier voordat u een sjabloon opslaat.",
+    "noSelectionsTitle": "Geen dossiers geselecteerd",
+    "records": "{{count}} dossiers",
+    "reportTemplates": "Rapportsjablonen",
+    "saveAsNew": "Opslaan als nieuw sjabloon",
+    "saveAsTemplate": "Opslaan als sjabloon",
+    "saveDescription": "Dit sjabloon slaat uw huidige rapportinstellingen, geselecteerde dossiers en geselecteerde trendgrafieken op.",
+    "savedTemplates": "Opgeslagen sjablonen",
+    "saveModalTitle": "Rapportsjabloon opslaan",
+    "updateCurrent": "\"{{name}}\" bijwerken",
+    "updateTemplate": "Sjabloon bijwerken"
+  }
+}

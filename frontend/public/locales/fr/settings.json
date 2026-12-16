@@ -1,0 +1,467 @@
+{
+  "account": {
+    "deleteAccount": {
+      "title": "Supprimer le compte",
+      "description": "Supprime de façon permanente votre compte et toutes les données médicales associées. Cette action est irréversible.",
+      "button": "Supprimer le compte"
+    }
+  },
+  "actions": {
+    "reset": "Réinitialiser les changements",
+    "save": "Sauvegarder les changements",
+    "unsavedChanges": "Changements non sauvegardés"
+  },
+  "documents": {
+    "cleanup": {
+      "button": "Nettoyer les fichiers",
+      "cleaning": "Nettoyage...",
+      "description": "Nettoie les fichiers désynchronisés et résout les incohérences de stockage de documents. Cette action réinitialisera les téléversements en échec, nettoiera les tâches orphelines, et corrigera les problèmes de synchronisation de la base de données.",
+      "title": "Nettoyage des fichiers"
+    },
+    "paperlessDescription": "Configurez l'intégration au gestionnaire de documents Paperless-ngx"
+  },
+  "help": {
+    "documentation": {
+      "description": "Visitez le wiki pour avoir accès à des guides, des instructions d'installation, et de la documentation sur les fonctionnalités de l'application.",
+      "title": "Documentation"
+    },
+    "issues": {
+      "description": "Vous avez trouvé un bug ou souhaitez demander l'intégration d'une fonctionnalité ? Ouvrez un problème sur GitHub.",
+      "title": "Signaler un problème"
+    }
+  },
+  "integration": {
+    "enable": "Activer l'intégration {{name}}",
+    "serverUrl": "URL du serveur",
+    "defaultUrlDescription": "HTTP est autorisé pour les adresses locales, HTTPS est requis pour les URL externes",
+    "urlRequired": "L'URL est requise",
+    "urlInvalid": "Format d'URL invalide",
+    "urlBadScheme": "L'URL doit commencer par http:// ou https://",
+    "apiToken": "Jeton d'API",
+    "tokenPlaceholder": "Saisissez votre jeton d'API",
+    "tokenSavedPlaceholder": "Jeton enregistré - laissez vide pour conserver l'actuel",
+    "tokenTooShort": "Le jeton semble trop court",
+    "tokenRequired": "Le jeton d'API est requis",
+    "testConnection": "Tester la connexion",
+    "testing": "Test en cours...",
+    "connectedTo": "Connexion à {{name}} réussie",
+    "connectionFailedTo": "Connexion à {{name}} impossible. Veuillez vérifier votre URL et vos identifiants.",
+    "statusConnected": "Connecté"
+  },
+  "paperlessConnection": {
+    "apiTokenHelp": "Votre jeton d'API Paperless-ngx. Vous pouvez le trouver dans l'onglet d'administration de Paperless, sous Paramètres.",
+    "apiTokenLabel": "Jeton d'API",
+    "apiTokenRecommended": "Jeton d'API (recommandé)",
+    "authMethod": "Méthode d'authentification",
+    "connected": "Connecté à Paperless-ngx",
+    "connectionError": "Connexion impossible. Veuillez vérifier votre URL et vos identifiants.",
+    "methodInfo": "Les jetons d'API sont la méthode d'authentification recommandée pour assurer une meilleure sécurité.",
+    "privateUrlNote": "Les adresses privées et internes (localhost, 192.168.x.x, 10.x.x.x) sont supportées pour les systèmes auto-hébergés. Les adresses de type métadonnées du cloud ou link-local (169.254.x.x) sont toujours bloquées pour des raisons de sécurité. Si votre administrateur a restreint l'intégration aux adresses publiques, les URLs privées seront rejetées.",
+    "passwordHelp": "Votre mot de passe pour Paperless-ngx.",
+    "passwordLabel": "Mot de passe",
+    "sessionStorage": "Utilisation du stockage de session pour le jeton",
+    "title": "Connexion à Paperless-ngx",
+    "urlHelp": "L'URL de votre instance de Paperless-ngx (ex : https://paperless.exemple.com)",
+    "urlLabel": "URL du serveur",
+    "usernameHelp": "Votre nom d'utilisateur pour Paperless-ngx.",
+    "usernameLabel": "Nom d'utilisateur",
+    "usernamePassword": "Nom d'utilisateur et mot de passe",
+    "authMethodDescription": "Les jetons d'API sont plus sécurisés. Générez-en un dans le panneau d'administration de Paperless-ngx.",
+    "noSavedCredentials": "Aucun identifiant enregistré pour cette méthode. Saisissez-les ci-dessous pour l'utiliser.",
+    "usernamePlaceholder": "Saisissez votre nom d'utilisateur",
+    "passwordPlaceholder": "Saisissez votre mot de passe",
+    "passwordSavedPlaceholder": "Mot de passe enregistré - laissez vide pour conserver l'actuel",
+    "autoSyncLabel": "Activer la vérification automatique de l'état de synchronisation",
+    "autoSyncDescription": "Vérifie automatiquement si les documents existent toujours dans Paperless au chargement des pages",
+    "syncTagsLabel": "Synchroniser les étiquettes et catégories des documents",
+    "syncTagsDescription": "Garder les métadonnées des documents synchronisées avec Paperless (bientôt disponible)",
+    "loadingSettings": "Chargement des paramètres...",
+    "credentialsIncomplete": "Saisissez votre nom d'utilisateur et votre mot de passe pour tester la connexion.",
+    "taskPermissionMissing": "Connecté, mais ce compte Paperless ne peut pas lire les tâches d'envoi : MediKeep doit donc rechercher les nouveaux envois par nom de fichier. Dans Paperless, accordez au compte l'autorisation Afficher sur PaperlessTask (Paramètres > Utilisateurs et groupes > modifier l'utilisateur > Autorisations)."
+  },
+  "papra": {
+    "apiTokenPlaceholder": "Saisissez votre jeton d'API Papra",
+    "connectionFailed": "Echec de la connexion",
+    "connectionSuccess": "Connexion réussie",
+    "description": "Connectez-vous à votre instance de Papra pour la gestion des documents",
+    "privateUrlNote": "Les adresses privées et internes (localhost, 192.168.x.x, 10.x.x.x) sont supportées pour les systèmes auto-hébergés. Les adresses de type métadonnées du cloud ou link-local (169.254.x.x) sont toujours bloquées pour des raisons de sécurité. Si votre administrateur a restreint l'intégration aux adresses publiques, les URLs privées seront rejetées.",
+    "urlDescription": "HTTP est permis pour les adresses locales ; HTTPS est requis pour les URLs externes. Les adresses de type métadonnées du cloud ou link-local sont toujours bloquées.",
+    "organization": "Organisation",
+    "organizationPlaceholder": "Sélectionnez une organisation",
+    "urlPlaceholder": "https://votre-instance-papra.com"
+  },
+  "preferences": {
+    "hemoglobinUnit": {
+      "description": "Unité utilisée pour saisir et afficher les valeurs d'hémoglobine des dons de sang. Les valeurs enregistrées ne sont pas modifiées.",
+      "title": "Unité d'hémoglobine"
+    },
+    "bloodDonationIntervals": {
+      "days": "jours",
+      "description": "Nombre minimum de jours après un don avant de pouvoir donner à nouveau. Ajustez ces valeurs selon les directives de votre service de don du sang.",
+      "reset": "Rétablir les valeurs par défaut",
+      "title": "Intervalles de don de sang"
+    },
+    "dateFormat": {
+      "description": "Choisissez comment les dates sont affichées dans l'application",
+      "dmy": "JJ/MM/AAAA (Royaume-Uni/International)",
+      "dmy_dot": "JJ.MM.AAAA (Europe)",
+      "mdy": "MM/JJ/AAAA (USA)",
+      "title": "Format des dates",
+      "ymd": "AAAA-MM-JJ (ISO)"
+    },
+    "language": {
+      "saveError": "Le langage a été appliqué, mais n'a pas pu être sauvegardé. Il pourrait être réinitialisé lors de la prochaine connexion."
+    },
+    "sessionTimeout": {
+      "description": "Définissez la période d'inactivité devant s'écouler avant l'expiration de votre session (en minutes)",
+      "range": "minutes (5-1440)",
+      "title": "Durée de session"
+    },
+    "unitSystem": {
+      "description": "Choisissez si les mesures doivent être affichées en unités impériales (livres, pieds, degrés Fahrenheit) ou métriques (kilogrammes, centimètres, degrés Celsius)",
+      "imperial": "Impérial (livres, pieds, °F)",
+      "metric": "Métrique (kg, cm, °C)",
+      "title": "Système de mesure"
+    }
+  },
+  "profile": {
+    "description": "Mettez à jour l'identité de votre compte. Modifier votre nom d'utilisateur vous déconnectera ; vous devrez vous reconnecter avec le nouveau nom.",
+    "errors": {
+      "emailInvalid": "Veuillez saisir une adresse email valide",
+      "nameRequired": "Ce champ ne peut pas être vide",
+      "nameTooLong": "Doit valoir {{max}} caractères ou moins",
+      "updateFailed": "Echec de la mise à jour du profil. Veuillez réessayer.",
+      "usernameChars": "Le nom d'utilisateur peut seulement contenir des lettres, des chiffres, des tirets bas, et des tirets.",
+      "usernameLength": "Le nom d'utilisateur doit faire entre 3 et 50 caractères"
+    },
+    "fields": {
+      "email": "Email",
+      "firstName": "Prénom",
+      "fullName": "Nom complet",
+      "lastName": "Nom de famille",
+      "username": "Nom d'utilisateur"
+    },
+    "save": "Sauvegarder le profil",
+    "title": "Informations de profil",
+    "updateSuccess": "Profil mis à jour",
+    "usernameChangedLogoutWarning": "Sauvegarder vous déconnectera pour que le nouveau nom d'utilisateur soit appliqué. Vous devrez vous reconnecter avec le nouveau nom d'utilisateur.",
+    "usernameChangedNotice": "Nom d'utilisateur modifié. Veuillez vous reconnecter avec votre nouveau nom d'utilisateur."
+  },
+  "releaseNotes": {
+    "currentVersion": "Actuelle",
+    "dismiss": "Compris",
+    "empty": "Aucune note de nouvelle version disponible",
+    "error": "Impossible de charger les notes de nouvelle version",
+    "publishedOn": "Publiée le : {{date}}",
+    "retry": "Réessayer",
+    "showAll": "Afficher plus de versions",
+    "showLess": "Afficher moins",
+    "viewOnGithub": "Voir sur GitHub",
+    "whatsNewTitle": "Quoi de neuf ?"
+  },
+  "sections": {
+    "accountManagement": "Gestion des comptes",
+    "gettingHelp": "Obtenir de l'aide",
+    "preferences": "Préférences d'application",
+    "releaseNotes": "Notes de nouvelle version",
+    "security": "Sécurité",
+    "supportMediKeep": "Soutenir MediKeep",
+    "systemInfo": "Informations système"
+  },
+  "security": {
+    "password": {
+      "button": "Changer de mot de passe",
+      "confirmPassword": "Confirmer le nouveau mot de passe",
+      "currentPassword": "Mot de passe actuel",
+      "description": "Changez le mot de passe de votre compte pour en préserver la sécurité",
+      "forceChange": {
+        "errors": {
+          "allFieldsRequired": "Tous les champs sont requis.",
+          "changeFailed": "Echec du changement de mot de passe. Veuillez réessayer.",
+          "passwordComplexity": "Le nouveau mot de passe doit contenir au moins une lettre et un chiffre.",
+          "passwordMustDiffer": "Le nouveau mot de passe doit être différent de votre mot de passe actuel.",
+          "passwordsMustMatch": "Les nouveaux mots de passe ne correspondent pas.",
+          "passwordTooShort": "Le nouveau mot de passe doit contenir au moins 6 caractères."
+        },
+        "submit": "Définir le nouveau mot de passe",
+        "submitting": "Changement de mot de passe...",
+        "subtitle": "Votre compte requiert un changement de mot de passe avant de pouvoir continuer. Veuillez définir un nouveau mot de passe ci-dessous.",
+        "title": "Changement de mot de passe requis"
+      },
+      "newPassword": "Nouveau mot de passe",
+      "passwordHelp": "Le mot de passe doit contenir au moins 6 caractères et au moins une lettre et un chiffre.",
+      "revokeMcpTokens": "Révoquer aussi les jetons MCP (les agents IA perdent leur accès)"
+    },
+    "sessions": {
+      "button": "Déconnecter les autres appareils",
+      "confirmBody": "Tous les autres navigateurs et appareils connectés à votre compte seront déconnectés, et les navigateurs mémorisés demanderont de nouveau un code. Vous restez connecté ici.",
+      "confirmBodyMcp": "Vos jetons MCP sont également révoqués : les agents IA qui les utilisent perdent leur accès.",
+      "confirmTitle": "Déconnecter les autres appareils ?",
+      "description": "Se déconnecter de MediKeep partout sauf dans ce navigateur.",
+      "title": "Autres appareils"
+    },
+    "trustedDevices": {
+      "added": "Mémorisé le {{date}}",
+      "count_one": "{{count}} navigateur se connecte sans code.",
+      "count_other": "{{count}} navigateurs se connectent sans code.",
+      "expires": "Mémorisé jusqu'au {{date}}",
+      "forget": "Oublier",
+      "forgetAll": "Tout oublier",
+      "forgetLabel": "Oublier {{name}}",
+      "intro": "Ces navigateurs peuvent se connecter avec votre seul mot de passe jusqu'à la date indiquée. Si vous en oubliez un, il demandera un code à sa prochaine connexion. Changer votre mot de passe ou déconnecter les autres appareils les oublie tous.",
+      "lastUsed": "Dernière utilisation : {{date}}",
+      "loadFailed": "Impossible de charger vos appareils mémorisés.",
+      "manage": "Gérer",
+      "none": "Aucun navigateur ne saute l'étape du code.",
+      "title": "Appareils mémorisés"
+    },
+    "twoFactor": {
+      "backupCodes": {
+        "acknowledge": "J'ai enregistré ces codes en lieu sûr",
+        "copied": "Copié",
+        "copy": "Copier",
+        "description": "Utilisez un code de secours pour vous connecter si vous perdez l'accès à votre application d'authentification. Chaque code ne fonctionne qu'une fois.",
+        "done": "Terminé",
+        "download": "Télécharger",
+        "fileHeader": "Codes de secours MediKeep. Chaque code ne fonctionne qu'une fois.",
+        "listLabel": "Codes de secours",
+        "onlyOnce": "Ces codes ne seront plus affichés. Enregistrez-les avant de fermer cette fenêtre.",
+        "print": "Imprimer",
+        "title": "Vos codes de secours"
+      },
+      "blocked": {
+        "disabled_by_operator": "L'authentification à deux facteurs est désactivée sur ce serveur par l'administrateur.",
+        "secret_key_not_configured": "L'authentification à deux facteurs nécessite une SECRET_KEY permanente sur ce serveur. Demandez à votre administrateur d'en définir une.",
+        "sso_account": "Votre compte se connecte via votre fournisseur d'identité. Configurez l'authentification à deux facteurs chez celui-ci.",
+        "sso_only_mode": "Ce serveur n'autorise que la connexion via votre fournisseur d'identité. Configurez l'authentification à deux facteurs chez celui-ci.",
+        "unknown": "L'authentification à deux facteurs ne peut pas être activée pour ce compte."
+      },
+      "cancel": "Annuler",
+      "codesRemaining_one": "{{count}} code de secours restant.",
+      "codesRemaining_other": "{{count}} codes de secours restants.",
+      "confirmIdentity": {
+        "codeHelp": "Un code à 6 chiffres de votre application d'authentification, ou l'un de vos codes de secours.",
+        "codeLabel": "Code d'authentification"
+      },
+      "description": "Demander un code d'une application d'authentification à chaque connexion avec votre mot de passe.",
+      "disable": "Désactiver",
+      "disableModal": {
+        "description": "La connexion ne demandera plus que votre mot de passe. Toutes vos autres sessions seront déconnectées.",
+        "title": "Désactiver l'authentification à deux facteurs"
+      },
+      "enable": "Activer",
+      "enabledDescription": "La connexion avec votre mot de passe demande aussi un code de votre application d'authentification.",
+      "failed": "Une erreur s'est produite. Veuillez réessayer.",
+      "loadFailed": "Impossible de charger l'état de l'authentification à deux facteurs.",
+      "lowCodes_one": "Il ne reste que {{count}} code de secours. Générez-en de nouveaux pour ne pas perdre l'accès.",
+      "lowCodes_other": "Il ne reste que {{count}} codes de secours. Générez-en de nouveaux pour ne pas perdre l'accès.",
+      "regenerate": "Nouveaux codes de secours",
+      "regenerateModal": {
+        "description": "Vos codes de secours actuels cesseront de fonctionner et vous recevrez une nouvelle série.",
+        "title": "Générer de nouveaux codes de secours"
+      },
+      "retry": "Réessayer",
+      "setup": {
+        "codeStep": "Saisissez le code à 6 chiffres affiché par l'application pour terminer.",
+        "confirm": "Activer",
+        "continue": "Continuer",
+        "manualKey": "Impossible de scanner le code ? Saisissez plutôt cette clé dans l'application :",
+        "passwordStep": "Saisissez votre mot de passe actuel pour commencer.",
+        "qrLabel": "Code QR pour votre application d'authentification",
+        "scanStep": "Scannez ce code QR avec une application d'authentification telle que Google Authenticator, Microsoft Authenticator, Aegis ou 1Password.",
+        "title": "Configurer l'authentification à deux facteurs"
+      },
+      "statusOff": "Désactivée",
+      "statusOn": "Activée",
+      "title": "Authentification à deux facteurs"
+    }
+  },
+  "settings": {
+    "releaseNotes": {
+      "noChanges": "Aucun changement listé pour cette version",
+      "whatsNewSubtitle": "Voici ce qui a changé depuis votre dernière mise à jour"
+    },
+    "tabs": {
+      "mcp": "Accès IA (MCP)"
+    }
+  },
+  "sponsor": {
+    "button": "Parrainer sur GitHub",
+    "buttonShort": "Parrainer",
+    "description": "MediKeep est gratuit et open source. Si vous trouvez l'application utile, envisagez de parrainer le projet pour aider à financer son développement."
+  },
+  "storage": {
+    "connectionRequired": "Connexion requise",
+    "defaultLocation": "Emplacement de stockage par défaut",
+    "filesCount": "{{count}} fichier(s)",
+    "filesCount_one": "{{count}} fichier",
+    "filesCount_other": "{{count}} fichiers",
+    "localDescription": "Les fichiers sont stockés directement sur ce serveur. Convient pour des installations simples sans services externes.",
+    "localStorage": "Stockage local",
+    "noUsageData": "Aucune donnée d'utilisation de stockage disponible",
+    "paperless": "Paperless-ngx",
+    "paperlessDescription": "Les fichiers sont téléversés vers votre serveur Paperless-ngx. Fournit de l'OCR, des étiquettes, et une gestion avancée des documents.",
+    "papra": "Papra",
+    "papraDescription": "Les fichiers sont stockés dans votre instance de Papra. Fournit une gestion organisée des documents avec un système d'organisations.",
+    "title": "Préférences de stockage",
+    "usageLabel": "Utilisation du stockage"
+  },
+  "system": {
+    "timezone": {
+      "title": "Fuseau horaire"
+    },
+    "version": {
+      "loading": "Chargement des informations de version...",
+      "title": "Version de l'application",
+      "unavailable": "Informations de version indisponibles",
+      "unknownApp": "Application inconnue",
+      "unknownVersion": "Version inconnue",
+      "updateAvailable": "(mise à jour disponible : {{version}})"
+    }
+  },
+  "mcp": {
+    "preview": "Aperçu",
+    "insecure": "Cette page n'utilise pas HTTPS. Les jetons et les dossiers circuleraient sans chiffrement.",
+    "saveFailed": "Impossible d'enregistrer la modification. Veuillez réessayer.",
+    "categories": {
+      "patient": "Informations du patient",
+      "imaging_studies": "Examens d'imagerie",
+      "documents": "Documents",
+      "directory": "Médecins et pharmacies"
+    },
+    "groups": {
+      "patient": "Patient",
+      "records": "Dossiers médicaux",
+      "other": "Assurance, documents et annuaire"
+    },
+    "levels": {
+      "none": "Aucun",
+      "read": "Lecture",
+      "write": "Lecture et écriture",
+      "delete": "Complet"
+    },
+    "status": {
+      "title": "Accès des agents IA (MCP)",
+      "switchLabel": "Autoriser les agents IA à utiliser mes dossiers",
+      "switchDescription": "La désactivation bloque immédiatement tous les jetons.",
+      "instanceOff": "L'accès IA (MCP) est désactivé sur ce serveur. Un administrateur peut l'activer.",
+      "notAllowed": "Un administrateur n'a pas autorisé l'accès IA (MCP) pour votre compte."
+    },
+    "notice": {
+      "admin_disallowed": "Un administrateur a désactivé l'accès IA (MCP) pour votre compte le {{date}}. Vos jetons MCP ont été révoqués.",
+      "admin_revoked": "Un administrateur a révoqué un ou plusieurs de vos jetons MCP le {{date}}.",
+      "feature_disabled": "L'accès IA (MCP) a été désactivé sur ce serveur le {{date}} : vos jetons MCP ont été révoqués.",
+      "restore": "Ce serveur a été restauré à partir d'une sauvegarde le {{date}} : vos jetons MCP ont été révoqués."
+    },
+    "matrix": {
+      "title": "Ce à quoi les agents peuvent accéder",
+      "description": "Définissez l'accès le plus élevé de n'importe lequel de vos jetons MCP",
+      "setAll": "Tout définir :",
+      "readOnly": "Lecture seule",
+      "notAvailable": "Pas encore disponible",
+      "save": "Enregistrer les accès",
+      "discard": "Annuler les modifications",
+      "warnTitle": "Certains jetons ne fonctionneront plus",
+      "warnBody": "Ces jetons concernent plusieurs patients et doivent accéder à leurs informations pour les distinguer :",
+      "saveAnyway": "Enregistrer quand même"
+    },
+    "reauth": {
+      "title": "Confirmez votre identité",
+      "accessDescription": "Accorder plus d'accès aux agents nécessite une confirmation.",
+      "recentSignIn": "Votre compte se connecte sans mot de passe : une connexion de moins de 10 minutes est nécessaire.",
+      "signInAgain": "Se reconnecter"
+    },
+    "tokens": {
+      "title": "Jetons d'accès",
+      "description": "Un jeton permet à un agent IA de se connecter en votre nom. Donnez un jeton distinct à chaque agent IA.",
+      "empty": "Vous n'avez aucun jeton actif.",
+      "create": "Créer un jeton",
+      "needsInstance": "Des jetons pourront être créés quand MCP sera activé sur ce serveur.",
+      "needsAllowed": "Des jetons MCP pourront être créés quand un administrateur vous autorisera l'accès IA (MCP).",
+      "needsEnabled": "Activez ci-dessus l'accès des agents IA pour créer des jetons.",
+      "needsAccess": "Choisissez d'abord ce à quoi les agents peuvent accéder.",
+      "accessSame": "Identique à vos accès",
+      "accessNothing": "Rien : vos réglages d'accès le bloquent",
+      "unknownPatient": "Patient inconnu",
+      "expires": "Expire le {{date}}",
+      "neverUsed": "Jamais utilisé",
+      "lastUsed": "Dernière utilisation {{date}}",
+      "lastUsedBy": "Dernière utilisation {{date}} par {{client}}",
+      "revoke": "Révoquer",
+      "revokeNamed": "Révoquer {{name}}",
+      "revokeTitle": "Révoquer le jeton ?",
+      "revokeBody": "Les applications utilisant « {{name}} » perdent immédiatement l'accès.",
+      "expired": "A expiré le {{date}}",
+      "details": "Détails",
+      "detailsNamed": "Détails de {{name}}",
+      "accessRestricted": "Restreint : {{count}} types sur {{total}}",
+      "patientCount": "{{count}} patient(s)",
+      "patientCount_one": "{{count}} patient",
+      "patientCount_other": "{{count}} patients"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "Aperçu",
+        "access": "Accès"
+      },
+      "fields": {
+        "token": "Jeton",
+        "created": "Créé",
+        "expires": "Expire",
+        "lastUsed": "Dernière utilisation",
+        "client": "Client",
+        "patients": "Patients"
+      },
+      "clientNote": "Indiqué par l'application elle-même, donc non vérifié.",
+      "intro": {
+        "restricted": "Ce jeton a été limité à sa création. Il n'atteint que les types de dossiers ci-dessous.",
+        "nothing": "Vos réglages d'accès actuels bloquent tout ce qui a été donné à ce jeton, il ne peut donc rien lire."
+      },
+      "noAccess": "Aucun accès",
+      "blocked": "Bloqué par vos réglages d'accès",
+      "blockedNote": "Donné à ce jeton, mais vos réglages d'accès sont maintenant plus bas. Les relever rétablit l'accès, dans la limite de ce qui a été donné au jeton."
+    },
+    "wizard": {
+      "title": "Créer un jeton d'accès",
+      "steps": {
+        "name": "Nom",
+        "patients": "Patients",
+        "access": "Accès",
+        "confirm": "Confirmer",
+        "token": "Jeton"
+      },
+      "name": "Nom du jeton",
+      "nameHelp": "Pour vous y retrouver, p. ex. « Assistant sur mon portable »",
+      "days": "Expire après (jours)",
+      "daysHelp": "{{max}} jours au maximum",
+      "patients": "Patients",
+      "patientsHelp": "Uniquement vos propres patients",
+      "noPatients": "Vous n'avez aucun patient à vous auquel donner accès.",
+      "patientRequired": "Requis pour plusieurs patients",
+      "accessIntro": "Par défaut, un jeton reprend les accès actuels. Sélectionnez « Restreindre ce jeton » pour modifier cela.",
+      "restrict": "Restreindre ce jeton",
+      "summary": "Jeton « {{name}} ». Patients : {{names}}. Jours de validité : {{days}}.",
+      "next": "Suivant",
+      "back": "Retour",
+      "create": "Créer le jeton",
+      "noAccess": "Choisissez d'abord l'accès sous « Ce à quoi les agents peuvent accéder ».",
+      "created": "Le jeton d'accès a été créé.",
+      "secretOnce": "Copiez ce jeton maintenant. Il ne sera plus affiché.",
+      "done": "Terminé"
+    },
+    "errors": {
+      "mcp_instance_off": "L'accès IA (MCP) est désactivé sur ce serveur.",
+      "mcp_not_allowed": "Un administrateur n'a pas autorisé l'accès IA (MCP) pour votre compte.",
+      "mcp_off": "Activez l'accès des agents IA avant de créer un jeton.",
+      "invalid_scopes": "Ce niveau d'accès n'est pas disponible.",
+      "no_access": "Un jeton doit avoir accès à au moins un type de dossier.",
+      "scopes_exceed_access": "Un jeton ne peut pas avoir plus d'accès que vos réglages ne le permettent.",
+      "patient_not_found": "Un ou plusieurs patients sont introuvables.",
+      "patient_read_required": "Pour choisir plusieurs patients, donnez d'abord aux agents la lecture des informations patient.",
+      "token_limit": "Vous avez trop de jetons actifs. Révoquez-en un inutilisé.",
+      "invalid_expiry": "Choisissez une durée plus courte pour le jeton.",
+      "invalid_token_name": "Saisissez un nom sans caractères de contrôle.",
+      "no_patients": "Choisissez au moins un patient."
+    }
+  }
+}

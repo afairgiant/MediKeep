@@ -8,6 +8,7 @@ import logger from './logger';
 import { createRaceSafeWrapper } from '../utils/throttleUtils';
 import secureActivityLogger from '../utils/secureActivityLogger';
 import { getApiUrl } from '../config/env';
+import { handleUnauthorized } from '../utils/loginRedirect';
 
 class APIClient {
   constructor() {
@@ -34,9 +35,9 @@ class APIClient {
       if (this.safeActivityTracker && this.safeActivityTracker.cleanup) {
         this.safeActivityTracker.cleanup();
       }
-      
+
       this.activityTracker = activityTracker;
-      
+
       // Create race-safe wrapper if tracker is provided
       if (activityTracker) {
         this.safeActivityTracker = createRaceSafeWrapper(
@@ -49,9 +50,9 @@ class APIClient {
     } catch (error) {
       secureActivityLogger.logActivityError(error, {
         component: 'APIClient',
-        action: 'setActivityTracker'
+        action: 'setActivityTracker',
       });
-      
+
       // Fallback to unsafe tracker to maintain functionality
       this.activityTracker = activityTracker;
       this.safeActivityTracker = null;
@@ -70,27 +71,23 @@ class APIClient {
 
   // Error interceptor - handles auth errors
   async errorInterceptor(error, originalConfig) {
-    if (error.status === 401 && !originalConfig._retry) {
-      originalConfig._retry = true;
-
-      // Check if this is a critical endpoint that requires immediate redirect
-      const criticalEndpoints = ['/auth/', '/login', '/users/me'];
-      const isCriticalEndpoint = criticalEndpoints.some(endpoint =>
-        originalConfig.url.includes(endpoint)
-      );
-
-      if (isCriticalEndpoint) {
-        notifyError('notifications:toasts.auth.sessionExpiredLogin');
-        window.location.href = '/login';
-      } else {
-        logger.warn('Authentication failed for non-critical endpoint', {
-          category: 'api_client_warning',
-          endpoint: originalConfig.url,
-          message: 'Session expired or invalid (401)'
-        });
-      }
-
-      throw error;
+    // One shared rule across every HTTP client, rather than this client's own
+    // "critical endpoints" allowlist. That list named /auth/, /login and
+    // /users/me, which are not the requests that need protecting - none of the
+    // app's background polls goes through this client at all, so the swallow it
+    // implemented protected nothing and the redirect it skipped mattered
+    // everywhere else.
+    //
+    // The explanation is no longer raised here as a toast: this ends in a full
+    // page load, which discarded the toast before it could render. It travels in
+    // the login URL and is shown by the login page instead.
+    //
+    // No per-request re-entry guard is needed: request() builds a fresh config
+    // per call and invokes this once, and redirectToLogin carries a global one.
+    if (error.status === 401) {
+      handleUnauthorized(originalConfig.url, {
+        background: originalConfig.background,
+      });
     }
 
     throw error;
@@ -119,7 +116,7 @@ class APIClient {
           category: 'api_request_debug',
           url: url,
           method: processedConfig.method || 'GET',
-          has_params: !!processedConfig.params
+          has_params: !!processedConfig.params,
         });
       }
 
@@ -189,9 +186,9 @@ class APIClient {
             component: 'APIClient',
             action: 'trackActivity',
             method: processedConfig.method || 'GET',
-            status: response.status
+            status: response.status,
           });
-          
+
           // Fallback to direct tracker if race-safe wrapper fails
           if (this.activityTracker) {
             try {
@@ -203,7 +200,7 @@ class APIClient {
               // Log but don't throw - activity tracking failure shouldn't break API calls
               secureActivityLogger.logActivityError(fallbackError, {
                 component: 'APIClient',
-                action: 'trackActivity_fallback'
+                action: 'trackActivity_fallback',
               });
             }
           }
@@ -218,7 +215,7 @@ class APIClient {
         } catch (error) {
           secureActivityLogger.logActivityError(error, {
             component: 'APIClient',
-            action: 'trackActivity_direct'
+            action: 'trackActivity_direct',
           });
         }
       }
@@ -235,7 +232,7 @@ class APIClient {
         error: error.message,
         status: error.status,
         url: processedConfig.url,
-        method: processedConfig.method || 'GET'
+        method: processedConfig.method || 'GET',
       });
       throw error;
     }

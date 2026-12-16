@@ -1,13 +1,12 @@
 from sqlalchemy import (
+    JSON,
     Boolean,
     Column,
     Date,
-    DateTime,
     Float,
     ForeignKey,
     Index,
     Integer,
-    JSON,
     String,
     Text,
     UniqueConstraint,
@@ -15,10 +14,12 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class Patient(Base):
     """Represents a patient record with demographics, ownership, and sharing controls."""
+
     __tablename__ = "patients"
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
@@ -55,9 +56,9 @@ class Patient(Base):
     address = Column(String, nullable=True)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
@@ -93,6 +94,15 @@ class Patient(Base):
     vitals = orm_relationship(
         "Vitals", back_populates="patient", cascade="all, delete-orphan"
     )
+    blood_donations = orm_relationship(
+        "BloodDonation", back_populates="patient", cascade="all, delete-orphan"
+    )
+    imaging_studies = orm_relationship(
+        "ImagingStudy",
+        back_populates="patient",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
     symptoms = orm_relationship(
         "Symptom", back_populates="patient", cascade="all, delete-orphan"
     )
@@ -125,7 +135,7 @@ class Patient(Base):
         "PatientPhoto",
         back_populates="patient",
         cascade="all, delete-orphan",
-        uselist=False
+        uselist=False,
     )
 
     # Indexes for performance
@@ -137,10 +147,16 @@ class PatientPhoto(Base):
     Standalone table for patient profile photos.
     One photo per patient with automatic cleanup on replacement.
     """
+
     __tablename__ = "patient_photos"
 
     id = Column(Integer, primary_key=True)
-    patient_id = Column(Integer, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False, unique=True)
+    patient_id = Column(
+        Integer,
+        ForeignKey("patients.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
     file_name = Column(String(255), nullable=False)
     file_path = Column(String(500), nullable=False)
     file_size = Column(Integer, nullable=True)
@@ -149,8 +165,10 @@ class PatientPhoto(Base):
     width = Column(Integer, nullable=True)
     height = Column(Integer, nullable=True)
     uploaded_by = Column(Integer, ForeignKey("users.id"), nullable=True)
-    uploaded_at = Column(DateTime, default=get_utc_now, nullable=False)
-    updated_at = Column(DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False)
+    uploaded_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
+    updated_at = Column(
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+    )
 
     # Relationships
     patient = orm_relationship("Patient", back_populates="photo")
@@ -165,6 +183,7 @@ class PatientPhoto(Base):
 
 class EmergencyContact(Base):
     """Represents an emergency contact for a patient."""
+
     __tablename__ = "emergency_contacts"
     id = Column(Integer, primary_key=True)
     patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False)
@@ -191,9 +210,9 @@ class EmergencyContact(Base):
     )  # Additional notes (e.g., "Available weekdays only")
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
@@ -209,6 +228,9 @@ class Insurance(Base):
     __tablename__ = "insurances"
     id = Column(Integer, primary_key=True)
     patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False)
+    practitioner_id = Column(
+        Integer, ForeignKey("practitioners.id", ondelete="SET NULL"), nullable=True
+    )  # Primary care physician
 
     # Insurance type and basic info
     insurance_type = Column(
@@ -250,11 +272,16 @@ class Insurance(Base):
     # General notes
     notes = Column(Text, nullable=True)
 
+    # Tagging system
+    tags = Column(JSON, nullable=True, default=list)
+
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
     patient = orm_relationship("Patient", back_populates="insurances")
+
+    __table_args__ = (Index("idx_insurances_practitioner_id", "practitioner_id"),)

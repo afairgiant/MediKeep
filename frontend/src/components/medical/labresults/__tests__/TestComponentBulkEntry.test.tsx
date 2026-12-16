@@ -9,7 +9,12 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { REGEX_PATTERNS } from '../TestComponentBulkEntry';
+import {
+  REGEX_PATTERNS,
+  QUALITATIVE_PATTERN,
+  TEXTUAL_PATTERN,
+  textualFieldsFromMatch,
+} from '../TestComponentBulkEntry';
 
 /**
  * Helper to parse a line using the same logic as TestComponentBulkEntry.
@@ -70,7 +75,10 @@ function parseLine(line: string) {
 
     // Auto-calculate status
     if (result.value !== null) {
-      if (typeof result.ref_range_min === 'number' && typeof result.ref_range_max === 'number') {
+      if (
+        typeof result.ref_range_min === 'number' &&
+        typeof result.ref_range_max === 'number'
+      ) {
         if (result.value > result.ref_range_max) result.status = 'high';
         else if (result.value < result.ref_range_min) result.status = 'low';
         else result.status = 'normal';
@@ -341,5 +349,125 @@ describe('TestComponentBulkEntry Parser', () => {
       expect(result).not.toBeNull();
       expect(result!.status).toBe('normal');
     });
+  });
+});
+
+describe('UNIT_PATTERN: units with a decimal', () => {
+  it.each([
+    ['Estimated GFR: 99 mL/min/1.73m2 (>60)', 'mL/min/1.73m2'],
+    ['eGFR: 88 mL/min/1.73 (>59)', 'mL/min/1.73'],
+    ['eGFR: 88 mL/min/1.73m² (>59)', 'mL/min/1.73m²'],
+  ])('keeps the whole unit and the range of "%s"', (line, unit) => {
+    const match = line.match(REGEX_PATTERNS.FULL_PATTERN);
+    expect(match).not.toBeNull();
+    expect(match![3]).toBe(unit);
+    expect(match![6]).toMatch(/^>\d+$/);
+  });
+
+  it.each([
+    ['WBC: 7.5 x10E3/uL (4.0-11.0)', 'x10E3/uL'],
+    ['Glucose: 91 mg/dL (60-100)', 'mg/dL'],
+    ['Hematocrit: 42.8 % (39.5-50.5)', '%'],
+  ])('leaves the unit of "%s" as it was', (line, unit) => {
+    const match = line.match(REGEX_PATTERNS.FULL_PATTERN);
+    expect(match![3]).toBe(unit);
+    expect(match![4]).not.toBeUndefined();
+    expect(match![5]).not.toBeUndefined();
+  });
+
+  it('keeps the range of a tabular line with a decimal unit', () => {
+    const match = 'eGFR 88 mL/min/1.73m2 60-120'.match(
+      REGEX_PATTERNS.TABULAR_PATTERN
+    );
+    expect(match![3]).toBe('mL/min/1.73m2');
+    expect([match![4], match![5]]).toEqual(['60', '120']);
+  });
+});
+
+/**
+ * Textual / semi-quantitative results (Epic MyChart urinalysis, GFR, etc.).
+ * These are emitted by the backend Epic MyChart card parser as bare
+ * "Name: token" lines and stored as free-text results.
+ */
+describe('TEXTUAL_PATTERN: semi-quantitative results', () => {
+  const cases: Array<[string, string, string]> = [
+    ['Ketones, UA: Trace', 'Ketones, UA', 'Trace'],
+    ['Squamous Epi (lpf), UA: Few', 'Squamous Epi (lpf), UA', 'Few'],
+    ['WBC, UA: None seen', 'WBC, UA', 'None seen'],
+    ['Bacteria, UA: None', 'Bacteria, UA', 'None'],
+    ['GFR Calculation: >60', 'GFR Calculation', '>60'],
+    ['Epithelial Cells (non renal): 0-10', 'Epithelial Cells (non renal)', '0-10'],
+    ['Glucose, UA: 3+', 'Glucose, UA', '3+'],
+  ];
+
+  it.each(cases)('parses "%s"', (line, expectedName, expectedValue) => {
+    const match = line.match(TEXTUAL_PATTERN);
+    expect(match).not.toBeNull();
+    expect(match![1].trim()).toBe(expectedName);
+    expect(match![2].trim()).toBe(expectedValue);
+  });
+
+  it.each([
+    [
+      'C-Reactive Protein: >60 mg/L (<5) [High]',
+      'C-Reactive Protein',
+      { textual_value: '>60 mg/L (<5)', status: 'high' },
+    ],
+    [
+      'C-Reactive Protein: <0.15 mg/dL (<0.50)',
+      'C-Reactive Protein',
+      { textual_value: '<0.15 mg/dL (<0.50)' },
+    ],
+    [
+      'Estimated GFR: >90 mL/min/1.73m2 (>60)',
+      'Estimated GFR',
+      { textual_value: '>90 mL/min/1.73m2 (>60)' },
+    ],
+    [
+      'GFR Calculation: >60 mL/min (>=60)',
+      'GFR Calculation',
+      { textual_value: '>60 mL/min (>=60)' },
+    ],
+    [
+      'HDL Cholesterol: >90 mg/dL (progn.günstig: > 60; Risiko erhöht: < 40)',
+      'HDL Cholesterol',
+      {
+        textual_value:
+          '>90 mg/dL (progn.günstig: > 60; Risiko erhöht: < 40)',
+      },
+    ],
+    [
+      'Thyroid Stimulating Hormone: <0.01 mIU/L (0.27 - 4.2 (Erw.)) [Low]',
+      'Thyroid Stimulating Hormone',
+      { textual_value: '<0.01 mIU/L (0.27 - 4.2 (Erw.))', status: 'low' },
+    ],
+    ['GFR Calculation: >60', 'GFR Calculation', { textual_value: '>60' }],
+    ['Glucose, UA: 3+', 'Glucose, UA', { textual_value: '3+' }],
+  ])('keeps the unit, range and flag of "%s"', (line, name, fields) => {
+    const match = line.match(TEXTUAL_PATTERN);
+    expect(match).not.toBeNull();
+    expect(match![1].trim()).toBe(name);
+    expect(textualFieldsFromMatch(match!)).toEqual(fields);
+  });
+
+  it('does not match numeric results with unit and range', () => {
+    expect('WBC: 14.2 x10E3/uL (3.4 - 10.8)'.match(TEXTUAL_PATTERN)).toBeNull();
+  });
+
+  it('does not match a bare decimal value', () => {
+    expect('Anion Gap: 10.0'.match(TEXTUAL_PATTERN)).toBeNull();
+  });
+
+  it('does not match standard qualitative values (handled elsewhere)', () => {
+    expect('Protein, UA: Negative'.match(TEXTUAL_PATTERN)).toBeNull();
+  });
+});
+
+describe('QUALITATIVE_PATTERN precedence', () => {
+  it('matches standard qualitative value', () => {
+    const match = 'Protein, UA: Negative'.match(QUALITATIVE_PATTERN);
+    expect(match).not.toBeNull();
+    expect(match![1].trim()).toBe('Protein, UA');
+    expect(match![2].toLowerCase()).toBe('negative');
   });
 });

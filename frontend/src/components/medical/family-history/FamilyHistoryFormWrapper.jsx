@@ -1,7 +1,4 @@
-import React from 'react';
-import {
-  Modal,
-} from '@mantine/core';
+import { Modal } from '@mantine/core';
 import MantineFamilyMemberForm from '../MantineFamilyMemberForm';
 import MantineFamilyConditionForm from '../MantineFamilyConditionForm';
 import logger from '../../../services/logger';
@@ -16,7 +13,7 @@ const FamilyHistoryFormWrapper = ({
   onMemberInputChange,
   onMemberSubmit,
   memberFormLoading,
-  
+
   // Family Condition Form Props
   conditionFormOpen,
   onConditionFormClose,
@@ -27,6 +24,9 @@ const FamilyHistoryFormWrapper = ({
   onConditionSubmit,
   conditionFormLoading,
   selectedFamilyMember,
+
+  // Why the open form could not be saved
+  formError = null,
 }) => {
   const handleError = (error, formType) => {
     logger.error('family_history_form_wrapper_error', {
@@ -38,7 +38,7 @@ const FamilyHistoryFormWrapper = ({
     });
   };
 
-  const handleMemberFormSubmit = async (e) => {
+  const handleMemberFormSubmit = async e => {
     try {
       await onMemberSubmit(e);
     } catch (error) {
@@ -47,7 +47,7 @@ const FamilyHistoryFormWrapper = ({
     }
   };
 
-  const handleConditionFormSubmit = async (e) => {
+  const handleConditionFormSubmit = async e => {
     try {
       await onConditionSubmit(e);
     } catch (error) {
@@ -93,6 +93,7 @@ const FamilyHistoryFormWrapper = ({
             onInputChange={onMemberInputChange}
             onSubmit={handleMemberFormSubmit}
             editingMember={editingMember}
+            formError={formError}
           />
         </Modal>
       )}
@@ -116,6 +117,7 @@ const FamilyHistoryFormWrapper = ({
             onInputChange={onConditionInputChange}
             onSubmit={handleConditionFormSubmit}
             editingCondition={editingCondition}
+            formError={formError}
           />
         </Modal>
       )}

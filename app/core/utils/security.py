@@ -1,16 +1,27 @@
 import re
-import urllib.parse
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, Optional
 
 import bcrypt
-from jose import jwt
+import jwt
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 
 from app.core.config import settings
 from app.core.logging.config import get_logger
 
 logger = get_logger(__name__, "app")
+
+# The "typ" claim of a login session; any other typ must never authenticate a request
+ACCESS_TOKEN_TYPE = "access"
+
+_BCRYPT_MAX_BYTES = 72
+
+
+def _bcrypt_input(password: str) -> bytes:
+    # bcrypt 4 hashed only the first 72 bytes; bcrypt 5 raises past them instead
+    return password.encode("utf-8")[:_BCRYPT_MAX_BYTES]
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -25,7 +36,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         True if password matches, False otherwise
     """
     return bcrypt.checkpw(
-        plain_password.encode("utf-8"), hashed_password.encode("utf-8")
+        _bcrypt_input(plain_password), hashed_password.encode("utf-8")
     )
 
 
@@ -39,9 +50,7 @@ def get_password_hash(password: str) -> str:
     Returns:
         The hashed password
     """
-    return bcrypt.hashpw(
-        password.encode("utf-8"), bcrypt.gensalt()
-    ).decode("utf-8")
+    return bcrypt.hashpw(_bcrypt_input(password), bcrypt.gensalt()).decode("utf-8")
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
@@ -70,6 +79,38 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     return encoded_jwt
 
 
+def decode_access_token(token: str) -> dict:
+    """Verify and decode an access token.
+
+    Raises:
+        jwt.PyJWTError: signature, algorithm, expiry or claim validation failed.
+    """
+    return jwt.decode(
+        token,
+        settings.SECRET_KEY,
+        algorithms=[settings.ALGORITHM],
+        options={
+            # a backward clock step must not end live sessions
+            "verify_iat": False,
+            "require": ["exp"],
+        },
+    )
+
+
+def redact_database_url(database_url: str) -> str:
+    """DATABASE_URL with the password masked, safe to log or print."""
+    try:
+        url = make_url(database_url)
+        # libpq also accepts the password as a query parameter
+        query = {
+            key: "***" if key.lower() == "password" else value
+            for key, value in url.query.items()
+        }
+        return url.set(query=query).render_as_string(hide_password=True)
+    except (ArgumentError, ValueError):
+        return "<unparseable DATABASE_URL>"
+
+
 class SecurityValidator:
     """Centralized security validation for backup/restore operations."""
 
@@ -79,13 +120,14 @@ class SecurityValidator:
         if not database_url:
             raise ValueError("DATABASE_URL not configured")
 
+        # Parse as the engine does so client tools receive the decoded credentials
         try:
-            parsed = urllib.parse.urlparse(database_url)
-        except Exception as e:
+            parsed = make_url(database_url)
+        except (ArgumentError, ValueError) as e:
             raise ValueError(f"Invalid DATABASE_URL format: {str(e)}")
 
         # Extract and validate components
-        hostname = parsed.hostname or "localhost"
+        hostname = parsed.host or "localhost"
         if not SecurityValidator._is_safe_hostname(hostname):
             raise ValueError(f"Unsafe hostname: {hostname}")
 
@@ -93,7 +135,7 @@ class SecurityValidator:
         if not SecurityValidator._is_safe_identifier(username):
             raise ValueError(f"Unsafe username: {username}")
 
-        database = parsed.path[1:] if parsed.path else "postgres"
+        database = parsed.database or "postgres"
         if not SecurityValidator._is_safe_identifier(database):
             raise ValueError(f"Unsafe database name: {database}")
 
@@ -116,7 +158,6 @@ class SecurityValidator:
             "username": username,
             "password": parsed.password or "",
             "database": database,
-            "url": database_url,
         }
 
     @staticmethod
@@ -154,23 +195,6 @@ class SecurityValidator:
         except Exception as e:
             logger.error(f"Path validation error: {str(e)}")
             return False
-
-    @staticmethod
-    def get_secure_docker_flags():
-        """Get standard Docker security flags."""
-        import os
-
-        flags = [
-            "--rm",
-            "--security-opt",
-            "no-new-privileges",
-        ]
-
-        # Add user mapping if available (Unix systems)
-        if hasattr(os, "getuid"):
-            flags.extend(["--user", f"{os.getuid()}:{os.getgid()}"])
-
-        return flags
 
     @staticmethod
     def _is_safe_hostname(hostname: str) -> bool:

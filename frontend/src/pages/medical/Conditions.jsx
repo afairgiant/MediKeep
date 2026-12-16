@@ -1,30 +1,21 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
+import { Container, Paper, Stack } from '@mantine/core';
+import { IconPlus, IconShieldCheck } from '@tabler/icons-react';
 import {
-  Container,
-  Paper,
-  Stack,
-} from '@mantine/core';
-import { notifications } from '@mantine/notifications';
-import {
-  IconPlus,
-  IconShieldCheck,
-} from '@tabler/icons-react';
-import { useMedicalData, useDataManagement, useEntityFileCounts, useViewModalNavigation } from '../../hooks';
+  useMedicalData,
+  useDataManagement,
+  useEntityFileCounts,
+  useViewModalNavigation,
+} from '../../hooks';
 import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
 import { usePagination } from '../../hooks/usePagination';
 import { apiService } from '../../services/api';
 import { useDateFormat } from '../../hooks/useDateFormat';
 import { getMedicalPageConfig } from '../../utils/medicalPageConfigs';
 import { getEntityFormatters } from '../../utils/tableFormatters';
-import {
-  formatDateForAPI,
-  getTodayString,
-  isDateInFuture,
-  isEndDateBeforeStartDate
-} from '../../utils/dateUtils';
 import { PageHeader } from '../../components';
 import { ResponsiveTable } from '../../components/adapters';
 import MedicalPageFilters from '../../components/shared/MedicalPageFilters';
@@ -38,33 +29,55 @@ import { withResponsive } from '../../hoc/withResponsive';
 import { useResponsive } from '../../hooks/useResponsive';
 import logger from '../../services/logger';
 import { useFormSubmissionWithUploads } from '../../hooks/useFormSubmissionWithUploads';
+import { linkPendingVisitsOrWarn } from '../../utils/recordVisitLinks';
+import {
+  linkPendingRecordLinksOrWarn,
+  pendingByKind,
+} from '../../utils/pendingRecordLinks';
+import { RECORD_OWNER_KINDS } from '../../constants/injurySymptomLinks';
+import { linkPendingLabResultsOrWarn } from '../../utils/recordLabResultLinks';
+import { linkPendingImagingStudiesOrWarn } from '../../utils/recordImagingStudyLinks';
+import { linkPendingConditionMedicationsOrWarn } from '../../utils/conditionMedicationLinks';
 import {
   ConditionCard,
   ConditionViewModal,
   ConditionFormWrapper,
 } from '../../components/medical/conditions';
+import { usePatientPermissions } from '../../hooks/usePatientPermissions';
+import {
+  INITIAL_CONDITION_FORM_DATA,
+  buildConditionPayload,
+  validateConditionForm,
+} from '../../utils/conditionFormUtils';
 
 const Conditions = () => {
   const { t } = useTranslation(['common', 'shared']);
+  const { isViewOnly, viewOnlyTooltip } = usePatientPermissions();
   const { formatDate } = useDateFormat();
   const navigate = useNavigate();
   const responsive = useResponsive();
   const [viewMode, setViewMode] = usePersistedViewMode('conditions');
-  const { page, setPage, pageSize, handlePageSizeChange, paginateData, totalPages, resetPage, clampPage, PAGE_SIZE_OPTIONS } = usePagination();
+  const {
+    page,
+    setPage,
+    pageSize,
+    handlePageSizeChange,
+    paginateData,
+    totalPages,
+    resetPage,
+    clampPage,
+    PAGE_SIZE_OPTIONS,
+  } = usePagination();
 
-  // Load medications and practitioners for linking dropdowns
-  const [medications, setMedications] = useState([]);
+  // Practitioners for the practitioner dropdown
   const [practitioners, setPractitioners] = useState([]);
-
-  // Condition-medication relationships (for the junction table)
-  const [conditionMedications, setConditionMedications] = useState({});
-  
 
   // Standardized data management
   const {
     items: conditions,
     currentPatient,
     loading,
+    listLoading,
     error,
     successMessage,
     createItem,
@@ -72,10 +85,11 @@ const Conditions = () => {
     deleteItem,
     refreshData,
     clearError,
-    setSuccessMessage,
-    setError,
+    formError,
+    setFormError,
   } = useMedicalData({
     entityName: 'condition',
+    entityLabel: t('medical:entityNames.condition'),
     apiMethodsConfig: {
       getAll: signal => apiService.getConditions(signal),
       getByPatient: (patientId, signal) =>
@@ -93,7 +107,8 @@ const Conditions = () => {
   const dataManagement = useDataManagement(conditions, config);
 
   // File count management for cards
-  const { fileCounts, fileCountsLoading, cleanupFileCount, refreshFileCount } = useEntityFileCounts('condition', conditions);
+  const { fileCounts, fileCountsLoading, cleanupFileCount, refreshFileCount } =
+    useEntityFileCounts('condition', conditions);
 
   // View modal navigation with URL deep linking
   const {
@@ -107,25 +122,25 @@ const Conditions = () => {
   });
 
   // Get standardized formatters for conditions
-  const conditionsFormatters = getEntityFormatters('conditions', [], navigate, null, formatDate);
+  const conditionsFormatters = getEntityFormatters(
+    'conditions',
+    [],
+    navigate,
+    null,
+    formatDate
+  );
 
   // Form and UI state
   const [showModal, setShowModal] = useState(false);
   const [editingCondition, setEditingCondition] = useState(null);
   const [formData, setFormData] = useState({
-    condition_name: '',
-    diagnosis: '',
-    notes: '',
-    status: 'active',
-    severity: '',
-    practitioner_id: '',
-    icd10_code: '',
-    snomed_code: '',
-    code_description: '',
-    onset_date: '', // Form field name
-    end_date: '', // Form field name
-    tags: [],
-    pending_medication_ids: [], // For linking medications during creation
+    ...INITIAL_CONDITION_FORM_DATA,
+    pending_medication_links: [], // Linked once the condition is created
+    pending_lab_result_links: [],
+    pending_visit_links: [],
+    pending_injury_links: [],
+    pending_symptom_links: [],
+    pending_imaging_study_links: [],
   });
 
   // Document management state
@@ -146,6 +161,7 @@ const Conditions = () => {
     statusMessage,
   } = useFormSubmissionWithUploads({
     entityType: 'condition',
+    onFormError: setFormError,
     onSuccess: () => {
       setShowModal(false);
       setEditingCondition(null);
@@ -162,7 +178,12 @@ const Conditions = () => {
         onset_date: '',
         end_date: '',
         tags: [],
-        pending_medication_ids: [],
+        pending_medication_links: [],
+        pending_lab_result_links: [],
+        pending_visit_links: [],
+        pending_injury_links: [],
+        pending_symptom_links: [],
+        pending_imaging_study_links: [],
       });
       setDocumentManagerMethods(null);
 
@@ -171,7 +192,7 @@ const Conditions = () => {
         refreshData();
       }
     },
-    onError: (error) => {
+    onError: error => {
       logger.error('conditions_form_error', {
         message: 'Form submission error in conditions',
         error,
@@ -183,41 +204,26 @@ const Conditions = () => {
 
   const handleAddCondition = () => {
     resetSubmission();
+    setFormError(null);
     setDocumentManagerMethods(null);
     setEditingCondition(null);
     setFormData({
-      condition_name: '',
-      diagnosis: '',
-      notes: '',
-      status: 'active',
-      severity: '',
-      practitioner_id: '',
-      icd10_code: '',
-      snomed_code: '',
-      code_description: '',
-      onset_date: '',
-      end_date: '',
-      tags: [],
-      pending_medication_ids: [],
+      ...INITIAL_CONDITION_FORM_DATA,
+      pending_medication_links: [],
+      pending_lab_result_links: [],
+      pending_visit_links: [],
+      pending_injury_links: [],
+      pending_symptom_links: [],
+      pending_imaging_study_links: [],
     });
     setShowModal(true);
   };
 
-  // Load medications and practitioners for linking dropdowns
+  // Load practitioners for the dropdown
   useEffect(() => {
     if (currentPatient?.id) {
-      // Load medications
-      apiService.getPatientMedications(currentPatient.id)
-        .then(response => {
-          setMedications(response || []);
-        })
-        .catch(error => {
-          logger.error('Failed to fetch medications:', error);
-          setMedications([]);
-        });
-
-      // Load practitioners
-      apiService.getPractitioners()
+      apiService
+        .getPractitioners()
         .then(response => {
           setPractitioners(response || []);
         })
@@ -228,23 +234,9 @@ const Conditions = () => {
     }
   }, [currentPatient?.id]);
 
-  // Function to fetch condition-medication relationships
-  const fetchConditionMedications = async (conditionId) => {
-    try {
-      const relationships = await apiService.getConditionMedications(conditionId);
-      setConditionMedications(prev => ({
-        ...prev,
-        [conditionId]: relationships || []
-      }));
-      return relationships;
-    } catch (error) {
-      logger.error('Failed to fetch condition medications:', error);
-      return [];
-    }
-  };
-
   const handleEditCondition = condition => {
     resetSubmission();
+    setFormError(null);
     setEditingCondition(condition);
     // Apply default status early if condition doesn't have one
     setFormData({
@@ -253,7 +245,9 @@ const Conditions = () => {
       notes: condition.notes || '',
       status: condition.status || 'active', // Default status applied early for consistency
       severity: condition.severity || '',
-      practitioner_id: condition.practitioner_id ? condition.practitioner_id.toString() : '',
+      practitioner_id: condition.practitioner_id
+        ? condition.practitioner_id.toString()
+        : '',
       icd10_code: condition.icd10_code || '',
       snomed_code: condition.snomed_code || '',
       code_description: condition.code_description || '',
@@ -262,7 +256,12 @@ const Conditions = () => {
         : '',
       end_date: condition.end_date ? condition.end_date.split('T')[0] : '',
       tags: condition.tags || [],
-      pending_medication_ids: [], // Not used during edit, but keeps formData shape consistent
+      pending_medication_links: [], // Not used during edit, but keeps formData shape consistent
+      pending_lab_result_links: [],
+      pending_visit_links: [],
+      pending_injury_links: [],
+      pending_symptom_links: [],
+      pending_imaging_study_links: [],
     });
     setShowModal(true);
   };
@@ -275,43 +274,16 @@ const Conditions = () => {
     }
   };
 
-  const handlePractitionerClick = (practitionerId) => {
+  const handlePractitionerClick = practitionerId => {
     navigate(`/practitioners?view=${practitionerId}`);
   };
 
   const handleSubmit = async e => {
     e.preventDefault();
 
-    if (!currentPatient?.id) {
-      setError('Patient information not available');
-      return;
-    }
-
-    // Existing validation
-    const todayString = getTodayString();
-
-    if (isDateInFuture(formData.onset_date)) {
-      setError(`Onset date (${formData.onset_date}) cannot be in the future. Please select a date on or before today (${todayString}).`);
-      return;
-    }
-
-    if (isDateInFuture(formData.end_date)) {
-      setError(`End date (${formData.end_date}) cannot be in the future. Please select a date on or before today (${todayString}).`);
-      return;
-    }
-
-    if (isEndDateBeforeStartDate(formData.onset_date, formData.end_date)) {
-      setError('End date cannot be before onset date');
-      return;
-    }
-
-    if (!formData.status) {
-      setError('Status is required. Please select a status.');
-      return;
-    }
-
-    if (!formData.diagnosis) {
-      setError('Diagnosis is required.');
+    const validationError = validateConditionForm(formData, currentPatient?.id);
+    if (validationError) {
+      setFormError(validationError);
       return;
     }
 
@@ -321,27 +293,12 @@ const Conditions = () => {
       return;
     }
 
-    const conditionData = {
-      condition_name: formData.condition_name || null,
-      diagnosis: formData.diagnosis,
-      notes: formData.notes || null,
-      status: formData.status || 'active',
-      severity: formData.severity || null,
-      practitioner_id: formData.practitioner_id ? parseInt(formData.practitioner_id) : null,
-      icd10_code: formData.icd10_code || null,
-      snomed_code: formData.snomed_code || null,
-      code_description: formData.code_description || null,
-      onset_date: formatDateForAPI(formData.onset_date),
-      end_date: formatDateForAPI(formData.end_date),
-      tags: formData.tags || [],
-      patient_id: currentPatient.id,
-    };
-
-    const pendingMedications = formData.pending_medication_ids || [];
+    const conditionData = buildConditionPayload(formData, currentPatient.id);
 
     try {
       let success;
       let resultId;
+      let createdCondition = null;
 
       if (editingCondition) {
         const result = await updateItem(editingCondition.id, conditionData);
@@ -352,31 +309,44 @@ const Conditions = () => {
         success = !!result;
         resultId = result?.id;
         if (success) {
+          createdCondition = result;
           needsRefreshAfterSubmissionRef.current = true;
         }
+      }
+
+      // Link what was chosen in the Add form now that the record exists
+      if (success && resultId && !editingCondition) {
+        await Promise.allSettled([
+          linkPendingRecordLinksOrWarn(
+            'conditions',
+            resultId,
+            pendingByKind(formData, RECORD_OWNER_KINDS.conditions)
+          ),
+          linkPendingVisitsOrWarn(
+            'conditions',
+            resultId,
+            formData.pending_visit_links
+          ),
+          linkPendingLabResultsOrWarn(
+            'conditions',
+            resultId,
+            formData.pending_lab_result_links
+          ),
+          linkPendingConditionMedicationsOrWarn(
+            resultId,
+            formData.pending_medication_links
+          ),
+          linkPendingImagingStudiesOrWarn(
+            'conditions',
+            resultId,
+            formData.pending_imaging_study_links
+          ),
+        ]);
       }
 
       completeFormSubmission(success, resultId);
 
       if (success && resultId) {
-        // Link pending medications for new conditions
-        if (!editingCondition && pendingMedications.length > 0) {
-          try {
-            await apiService.createConditionMedicationsBulk(resultId, {
-              medication_ids: pendingMedications.map(id => parseInt(id)),
-              relevance_note: null,
-            });
-            await fetchConditionMedications(resultId);
-          } catch (err) {
-            logger.error('Failed to link medications to new condition:', err);
-            notifications.show({
-              title: t('conditions.notifications.medicationLinkWarning', 'Medication Linking Issue'),
-              message: t('conditions.notifications.medicationLinkFailed', 'Condition was created, but some medications could not be linked. You can link them manually by editing the condition.'),
-              color: 'yellow',
-            });
-          }
-        }
-
         const hasPendingFiles = documentManagerMethods?.hasPendingFiles?.();
 
         if (hasPendingFiles) {
@@ -402,12 +372,12 @@ const Conditions = () => {
               component: 'Conditions',
             });
             completeFileUpload(false, 0, pendingCount);
+            // Saved now, so Save again updates it instead of adding a copy
+            if (createdCondition) setEditingCondition(createdCondition);
           }
         } else {
           completeFileUpload(true, 0, 0);
         }
-      } else {
-        handleSubmissionFailure(new Error('Form submission failed'), 'form');
       }
     } catch (error) {
       logger.error('conditions_submission_error', {
@@ -430,16 +400,27 @@ const Conditions = () => {
   const filteredConditions = dataManagement.data;
   const paginatedConditions = paginateData(filteredConditions);
 
-  useEffect(() => { resetPage(); }, [dataManagement.hasActiveFilters, resetPage]);
-  useEffect(() => { clampPage(filteredConditions.length); }, [filteredConditions.length, clampPage]);
+  useEffect(() => {
+    resetPage();
+  }, [dataManagement.hasActiveFilters, resetPage]);
+  useEffect(() => {
+    clampPage(filteredConditions.length);
+  }, [filteredConditions.length, clampPage]);
 
-  if (loading) {
-    return <MedicalPageLoading message={t('conditions.loading', 'Loading conditions...')} />;
+  if (listLoading) {
+    return (
+      <MedicalPageLoading
+        message={t('conditions.loading', 'Loading conditions...')}
+      />
+    );
   }
 
   return (
     <Container size="xl" py="sm">
-      <PageHeader title={t('shared:labels.medicalConditions', 'Medical Conditions')} icon="🩺" />
+      <PageHeader
+        title={t('shared:labels.medicalConditions', 'Medical Conditions')}
+        icon="🩺"
+      />
 
       <Stack gap="sm" mt="md">
         <MedicalPageAlerts
@@ -454,6 +435,8 @@ const Conditions = () => {
             onClick: handleAddCondition,
             leftSection: <IconPlus size={16} />,
             size: 'sm',
+            disabled: isViewOnly,
+            tooltip: viewOnlyTooltip,
           }}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
@@ -466,25 +449,40 @@ const Conditions = () => {
 
         {/* Form Modal */}
         <ConditionFormWrapper
+          formError={formError}
           isOpen={showModal}
-          onClose={() => !isBlocking && setShowModal(false)}
-          title={editingCondition ? t('conditions.editTitle', 'Edit Condition') : t('conditions.addTitle', 'Add New Condition')}
+          patientId={currentPatient?.id}
+          onClose={() => {
+            if (isBlocking) return;
+            // Files added in the Edit form are attached straight away, so refresh
+            // the card's count even when the form closes without saving
+            if (editingCondition) refreshFileCount(editingCondition.id);
+            setShowModal(false);
+            // A new record whose upload failed is saved but not listed yet
+            if (needsRefreshAfterSubmissionRef.current) {
+              needsRefreshAfterSubmissionRef.current = false;
+              refreshData();
+            }
+          }}
+          title={
+            editingCondition
+              ? t('conditions.editTitle', 'Edit Condition')
+              : t('conditions.addTitle', 'Add New Condition')
+          }
           formData={formData}
           onInputChange={handleInputChange}
           onSubmit={handleSubmit}
           editingCondition={editingCondition}
           practitioners={practitioners}
+          onPractitionerCreated={p => setPractitioners(prev => [...prev, p])}
           isLoading={isBlocking}
           statusMessage={statusMessage}
           onDocumentManagerRef={setDocumentManagerMethods}
-          onFileUploadComplete={(success, completedCount, failedCount) => {
+          onFileUploadComplete={(success, _completedCount, _failedCount) => {
             if (success && editingCondition?.id) {
               refreshFileCount(editingCondition.id);
             }
           }}
-          medications={medications}
-          conditionMedications={conditionMedications}
-          fetchConditionMedications={fetchConditionMedications}
           navigate={navigate}
         />
 
@@ -499,13 +497,19 @@ const Conditions = () => {
               icon={IconShieldCheck}
               title={t('conditions.noResults', 'No medical conditions found')}
               hasActiveFilters={dataManagement.hasActiveFilters}
-              filteredMessage={t('shared:emptyStates.adjustSearch', 'Try adjusting your search or filter criteria.')}
-              noDataMessage={t('conditions.getStarted', 'Click "Add New Condition" to get started.')}
+              filteredMessage={t(
+                'shared:emptyStates.adjustSearch',
+                'Try adjusting your search or filter criteria.'
+              )}
+              noDataMessage={t(
+                'conditions.getStarted',
+                'Click "Add New Condition" to get started.'
+              )}
             />
           ) : viewMode === 'cards' ? (
             <AnimatedCardGrid
               items={paginatedConditions}
-              renderCard={(condition) => (
+              renderCard={condition => (
                 <ConditionCard
                   condition={condition}
                   onView={handleViewCondition}
@@ -514,23 +518,65 @@ const Conditions = () => {
                   navigate={navigate}
                   fileCount={fileCounts[condition.id] || 0}
                   fileCountLoading={fileCountsLoading[condition.id] || false}
+                  disableActions={isViewOnly}
+                  disableActionsTooltip={viewOnlyTooltip}
                 />
               )}
             />
           ) : (
             <Paper shadow="sm" radius="md" withBorder>
               <ResponsiveTable
-                persistKey="conditions"
                 data={paginatedConditions}
                 pagination={false}
+                sortBy={dataManagement.sortBy}
+                sortDirection={dataManagement.sortOrder}
+                onSort={dataManagement.handleSortChange}
+                disableEdit={isViewOnly}
+                disableDelete={isViewOnly}
+                disableActionsTooltip={viewOnlyTooltip}
                 columns={[
-                  { header: t('shared:labels.condition', 'Condition'), accessor: 'diagnosis', priority: 'high', width: 200 },
-                  { header: t('shared:fields.severity', 'Severity'), accessor: 'severity', priority: 'high', width: 120 },
-                  { header: t('shared:fields.onsetDate', 'Onset Date'), accessor: 'onset_date', priority: 'medium', width: 130 },
-                  { header: t('shared:labels.endDate', 'End Date'), accessor: 'end_date', priority: 'low', width: 130 },
-                  { header: t('shared:fields.status', 'Status'), accessor: 'status', priority: 'high', width: 100 },
-                  { header: t('conditions.table.icd10', 'ICD-10'), accessor: 'icd10_code', priority: 'low', width: 100 },
-                  { header: t('shared:tabs.notes', 'Notes'), accessor: 'notes', priority: 'low', width: 200 },
+                  {
+                    header: t('shared:labels.condition', 'Condition'),
+                    accessor: 'diagnosis',
+                    priority: 'high',
+                    width: 200,
+                  },
+                  {
+                    header: t('shared:fields.severity', 'Severity'),
+                    accessor: 'severity',
+                    priority: 'high',
+                    width: 120,
+                  },
+                  {
+                    header: t('shared:fields.onsetDate', 'Onset Date'),
+                    accessor: 'onset_date',
+                    priority: 'medium',
+                    width: 130,
+                  },
+                  {
+                    header: t('shared:labels.endDate', 'End Date'),
+                    accessor: 'end_date',
+                    priority: 'low',
+                    width: 130,
+                  },
+                  {
+                    header: t('shared:fields.status', 'Status'),
+                    accessor: 'status',
+                    priority: 'high',
+                    width: 100,
+                  },
+                  {
+                    header: t('conditions.table.icd10', 'ICD-10'),
+                    accessor: 'icd10_code',
+                    priority: 'low',
+                    width: 100,
+                  },
+                  {
+                    header: t('shared:tabs.notes', 'Notes'),
+                    accessor: 'notes',
+                    priority: 'low',
+                    width: 200,
+                  },
                 ]}
                 patientData={currentPatient}
                 tableName={t('shared:labels.medicalConditions', 'Conditions')}
@@ -552,7 +598,15 @@ const Conditions = () => {
             </Paper>
           )}
           {filteredConditions.length > 0 && (
-            <PaginationControls page={page} totalPages={totalPages(filteredConditions.length)} pageSize={pageSize} totalRecords={filteredConditions.length} onPageChange={setPage} onPageSizeChange={handlePageSizeChange} pageSizeOptions={PAGE_SIZE_OPTIONS} />
+            <PaginationControls
+              page={page}
+              totalPages={totalPages(filteredConditions.length)}
+              pageSize={pageSize}
+              totalRecords={filteredConditions.length}
+              onPageChange={setPage}
+              onPageSizeChange={handlePageSizeChange}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+            />
           )}
         </motion.div>
 
@@ -562,12 +616,11 @@ const Conditions = () => {
           onClose={handleCloseViewModal}
           condition={viewingCondition}
           onEdit={handleEditCondition}
-          medications={medications}
           practitioners={practitioners}
           onPractitionerClick={handlePractitionerClick}
-          conditionMedications={conditionMedications}
-          fetchConditionMedications={fetchConditionMedications}
           navigate={navigate}
+          disableEdit={isViewOnly}
+          disableEditTooltip={viewOnlyTooltip}
         />
       </Stack>
     </Container>
@@ -577,5 +630,5 @@ const Conditions = () => {
 // Wrap with responsive HOC for enhanced responsive capabilities
 export default withResponsive(Conditions, {
   injectResponsive: true,
-  displayName: 'ResponsiveConditions'
+  displayName: 'ResponsiveConditions',
 });

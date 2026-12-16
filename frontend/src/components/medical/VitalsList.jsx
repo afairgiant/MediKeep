@@ -3,6 +3,7 @@
  * Displays a list of patient vital signs with options to edit/delete/view details
  */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { notifySuccess, notifyError } from '../../utils/notifyTranslated';
 import {
@@ -26,6 +27,7 @@ import {
   Select,
   Pagination,
   Badge,
+  Tooltip as MantineTooltip,
 } from '@mantine/core';
 import {
   IconEdit,
@@ -70,8 +72,15 @@ import {
   unitLabels,
 } from '../../utils/unitConversion';
 import logger from '../../services/logger';
+import NotesView from '../shared/NotesView';
+import BloodDonationSource from './vitals/BloodDonationSource';
+import { formatBloodPressure } from '../../utils/formatBloodPressure';
 import { timezoneService } from '../../services/timezoneService';
-import { GLUCOSE_CONTEXT_MANTINE_COLORS, GLUCOSE_DEFAULT_MANTINE_COLOR } from './vitals/types';
+import { useTimezoneReady } from '../../hooks/useTimezoneReady';
+import {
+  GLUCOSE_CONTEXT_MANTINE_COLORS,
+  GLUCOSE_DEFAULT_MANTINE_COLOR,
+} from './vitals/types';
 
 const PAGE_SIZE_OPTIONS = [
   { value: '10', label: '10' },
@@ -88,6 +97,9 @@ function normalizePageSize(value) {
   );
 }
 
+// A reading kept in step with a blood donation is changed only through the donation
+const isDonationReading = vital => Boolean(vital.blood_donation_id);
+
 const VitalsList = ({
   patientId,
   onEdit,
@@ -98,11 +110,27 @@ const VitalsList = ({
   loading,
   error,
   showActions = true,
+  disableActions = false,
+  disableActionsTooltip,
   limit = 10,
 }) => {
   const { t } = useTranslation(['common', 'shared']);
+
+  // lockedReason explains an action that is unavailable for this row alone
+  const withActionsTooltip = (actionIcon, lockedReason) => {
+    const label = disableActions ? disableActionsTooltip : lockedReason;
+    return (
+      <MantineTooltip label={label} disabled={!label}>
+        {actionIcon}
+      </MantineTooltip>
+    );
+  };
   const { unitSystem } = useUserPreferences();
   const { formatDate, formatDateTime } = useDateFormat();
+  // Imported readings are grouped, and deleted, by the server's day
+  const timezoneReady = useTimezoneReady();
+  // Until the timezone is known the row's day may not be the server's
+  const deleteDayDisabled = disableActions || !timezoneReady;
   // Use passed data if available, otherwise load internally
   const [internalVitals, setInternalVitals] = useState([]);
   const [internalLoading, setInternalLoading] = useState(true);
@@ -145,10 +173,13 @@ const VitalsList = ({
 
       // Use the new paginated endpoint for server-side pagination
       if (patientId) {
-        const response = await vitalsService.getPatientVitalsPaginated(patientId, {
-          skip,
-          limit: pageSize,
-        });
+        const response = await vitalsService.getPatientVitalsPaginated(
+          patientId,
+          {
+            skip,
+            limit: pageSize,
+          }
+        );
 
         // Extract data from paginated response (expects { items, total, skip, limit })
         // Handle both direct response and wrapped response formats
@@ -160,7 +191,10 @@ const VitalsList = ({
         setTotalRecords(total);
       } else {
         // Fallback to non-paginated endpoint if no patientId
-        const response = await vitalsService.getVitals({ skip, limit: pageSize });
+        const response = await vitalsService.getVitals({
+          skip,
+          limit: pageSize,
+        });
         const data = response?.data || response;
         setInternalVitals(Array.isArray(data) ? data : []);
         setTotalRecords(Array.isArray(data) ? data.length : 0);
@@ -185,7 +219,7 @@ const VitalsList = ({
   }, [onRefresh, loadVitals, vitalsData]);
 
   // Reset to page 1 when pageSize changes
-  const handlePageSizeChange = (newSize) => {
+  const handlePageSizeChange = newSize => {
     if (newSize === null || newSize === undefined) return;
     const numericValue = Number(newSize);
     if (!Number.isFinite(numericValue) || numericValue <= 0) return;
@@ -198,12 +232,17 @@ const VitalsList = ({
   const isLoading = loading !== undefined ? loading : internalLoading;
   const currentError = error !== undefined ? error : internalError;
   // For external data, use array length; for internal, use tracked total
-  const actualTotalRecords = vitalsData !== undefined ? vitalsData.length : totalRecords;
+  const actualTotalRecords =
+    vitalsData !== undefined ? vitalsData.length : totalRecords;
 
   const handleDelete = async (vitalsId, skipConfirm = false) => {
     if (
       !skipConfirm &&
-      !window.confirm('Are you sure you want to delete this vitals record?')
+      !window.confirm(
+        t('messages.confirmDeleteEntity', {
+          entity: t('medical:entityNames.vitals'),
+        })
+      )
     ) {
       return;
     }
@@ -241,10 +280,8 @@ const VitalsList = ({
     }
   };
 
-  const getBPDisplay = (systolic, diastolic) => {
-    if (!systolic || !diastolic) return 'N/A';
-    return `${systolic}/${diastolic}`;
-  };
+  const getBPDisplay = (systolic, diastolic) =>
+    formatBloodPressure(systolic, diastolic, 'N/A');
 
   const getBMIDisplay = (weight, height) => {
     if (!weight || !height) return 'N/A';
@@ -388,7 +425,11 @@ const VitalsList = ({
             label: 'Temperature',
             value: selectedVital.temperature
               ? formatMeasurement(
-                  convertForDisplay(selectedVital.temperature, 'temperature', unitSystem),
+                  convertForDisplay(
+                    selectedVital.temperature,
+                    'temperature',
+                    unitSystem
+                  ),
                   'temperature',
                   unitSystem,
                   false
@@ -428,9 +469,7 @@ const VitalsList = ({
                 )
               : 'N/A',
             icon: IconWeight,
-            unit: selectedVital.weight
-              ? unitLabels[unitSystem].weight
-              : '',
+            unit: selectedVital.weight ? unitLabels[unitSystem].weight : '',
           },
           {
             label: 'Height',
@@ -529,11 +568,9 @@ const VitalsList = ({
               <ActionIcon variant="light" size="md" radius="md">
                 <IconNotes size={18} />
               </ActionIcon>
-              <Title order={4}>Notes</Title>
+              <Title order={4}>{t('shared:tabs.notes')}</Title>
             </Group>
-            <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-              {selectedVital.notes}
-            </Text>
+            <NotesView value={selectedVital.notes} />
           </Paper>
         )}
 
@@ -544,7 +581,7 @@ const VitalsList = ({
               <ActionIcon variant="light" size="md" radius="md">
                 <IconUser size={18} />
               </ActionIcon>
-              <Title order={4}>Recorded By</Title>
+              <Title order={4}>{t('shared:labels.recordedBy')}</Title>
             </Group>
             <Card shadow="xs" p="sm" radius="md" withBorder>
               {selectedVital.practitioner ? (
@@ -554,12 +591,16 @@ const VitalsList = ({
                   </Text>
                   <Text size="xs" c="dimmed">
                     {selectedVital.practitioner.specialty}
-                    {selectedVital.practitioner.practice ? ` • ${selectedVital.practitioner.practice}` : ''}
+                    {selectedVital.practitioner.practice
+                      ? ` • ${selectedVital.practitioner.practice}`
+                      : ''}
                   </Text>
                 </>
               ) : (
                 <Text size="sm" c="dimmed">
-                  Practitioner ID: {selectedVital.practitioner_id}
+                  {t('shared:labels.practitionerId', {
+                    id: selectedVital.practitioner_id,
+                  })}
                 </Text>
               )}
             </Card>
@@ -575,7 +616,7 @@ const VitalsList = ({
   const [expandedPage, setExpandedPage] = useState(1);
   const EXPANDED_PAGE_SIZE = 20;
 
-  const toggleGroup = (groupKey) => {
+  const toggleGroup = groupKey => {
     setExpandedGroup(prev => {
       if (prev === groupKey) return null;
       setExpandedPage(1); // Reset sub-pagination when switching groups
@@ -597,8 +638,8 @@ const VitalsList = ({
       if (!vital.import_source) {
         manualRecords.push({ type: 'individual', record: vital });
       } else {
-        const d = new Date(vital.recorded_date);
-        const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        // The server's day, which "delete this day" removes by
+        const dateKey = timezoneService.getDateKey(vital.recorded_date);
         const groupKey = `${dateKey}|${vital.import_source}`;
         if (!importGroups[groupKey]) {
           importGroups[groupKey] = [];
@@ -608,34 +649,40 @@ const VitalsList = ({
     }
 
     // Build summary rows for import groups
-    const summaryRows = Object.entries(importGroups).map(([groupKey, readings]) => {
-      const glucoseValues = readings
-        .map(r => r.blood_glucose)
-        .filter(v => v != null);
+    const summaryRows = Object.entries(importGroups).map(
+      ([groupKey, readings]) => {
+        const glucoseValues = readings
+          .map(r => r.blood_glucose)
+          .filter(v => v != null);
 
-      const stats = glucoseValues.length > 0
-        ? {
-            avg: Math.round(glucoseValues.reduce((a, b) => a + b, 0) / glucoseValues.length),
-            min: Math.round(Math.min(...glucoseValues)),
-            max: Math.round(Math.max(...glucoseValues)),
-          }
-        : null;
+        const stats =
+          glucoseValues.length > 0
+            ? {
+                avg: Math.round(
+                  glucoseValues.reduce((a, b) => a + b, 0) /
+                    glucoseValues.length
+                ),
+                min: Math.round(Math.min(...glucoseValues)),
+                max: Math.round(Math.max(...glucoseValues)),
+              }
+            : null;
 
-      return {
-        type: 'summary',
-        groupKey,
-        date: readings[0].recorded_date,
-        source: readings[0].import_source,
-        deviceUsed: readings[0].device_used,
-        readings,
-        count: readings.length,
-        stats,
-      };
-    });
+        return {
+          type: 'summary',
+          groupKey,
+          date: readings[0].recorded_date,
+          source: readings[0].import_source,
+          deviceUsed: readings[0].device_used,
+          readings,
+          count: readings.length,
+          stats,
+        };
+      }
+    );
 
     // Merge and sort by date
     const allItems = [...manualRecords, ...summaryRows];
-    const getItemDate = (item) =>
+    const getItemDate = item =>
       new Date(item.type === 'summary' ? item.date : item.record.recorded_date);
 
     allItems.sort((a, b) => {
@@ -644,15 +691,16 @@ const VitalsList = ({
     });
 
     return allItems;
-  }, [sortedVitals, sortConfig.direction]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- timezoneReady is not read here: timezoneService is, and this redoes the result once its zone loads
+  }, [sortedVitals, sortConfig.direction, timezoneReady]);
 
   // For server-side pagination: data is already paginated, just sort it
   // For client-side (when vitalsData is provided): slice after sorting
   const isServerSidePagination = vitalsData === undefined && patientId;
 
   // Determine if we have imported data that needs grouping
-  const hasImportedData = vitalsData !== undefined &&
-    sortedVitals.some(v => v.import_source);
+  const hasImportedData =
+    vitalsData !== undefined && sortedVitals.some(v => v.import_source);
 
   // When grouping is active, pagination counts grouped items (1 row per day),
   // not the raw record count
@@ -693,7 +741,7 @@ const VitalsList = ({
       <Center py="xl">
         <Stack align="center" gap="md">
           <Loader size="lg" />
-          <Text>{t('vitals.loading', 'Loading vitals...')}</Text>
+          <Text>{t('vitals:loading', 'Loading vitals...')}</Text>
         </Stack>
       </Center>
     );
@@ -705,7 +753,7 @@ const VitalsList = ({
         variant="light"
         color="red"
         icon={<IconAlertTriangle size={16} />}
-        title={t('vitals.table.errorLoading', 'Error Loading Vitals')}
+        title={t('vitals:table.errorLoading', 'Error Loading Vitals')}
       >
         <Group justify="space-between" align="center">
           <Text size="sm">{currentError}</Text>
@@ -732,9 +780,14 @@ const VitalsList = ({
             color="var(--mantine-color-gray-5)"
           />
           <Stack align="center" gap="xs">
-            <Text fw={500}>{t('vitals.table.noRecords', 'No vitals records found')}</Text>
+            <Text fw={500}>
+              {t('vitals:table.noRecords', 'No vitals records found')}
+            </Text>
             <Text c="dimmed" ta="center" size="sm">
-              {t('vitals.table.noRecordsDesc', 'Vital signs will appear here once recorded')}
+              {t(
+                'vitals:table.noRecordsDesc',
+                'Vital signs will appear here once recorded'
+              )}
             </Text>
           </Stack>
         </Stack>
@@ -742,41 +795,36 @@ const VitalsList = ({
     );
   }
 
-  // Reusable N/A cell for summary rows where columns are not applicable
-  const naCell = <Table.Td><Text size="sm" c="dimmed">N/A</Text></Table.Td>;
-
-  // Render a single vital row (used for both individual records and expanded group readings)
-  const renderVitalRow = (vital, isNested = false) => (
-    <Table.Tr key={vital.id} style={isNested ? { backgroundColor: 'var(--color-bg-secondary)' } : undefined}>
+  // Render the eight value columns (Blood Pressure -> O2 Sat) for a reading.
+  // Shared by individual rows, expanded group readings, and summary rows (which
+  // pass either the single reading for the day or an averaged pseudo-reading).
+  // Any field that is null falls back to the dimmed "N/A" cell per column.
+  const renderVitalValueCells = (vital, glucoseRange = null) => (
+    <>
       <Table.Td>
-        <Text size="sm" fw={500} pl={isNested ? 'md' : undefined}>
-          {isNested ? formatDateTime(vital.recorded_date) : formatDate(vital.recorded_date)}
-        </Text>
-      </Table.Td>
-      <Table.Td>
-        {vital.systolic_bp && vital.diastolic_bp ? (
+        {vital.systolic_bp != null || vital.diastolic_bp != null ? (
           <Text size="sm" fw={500}>
             {getBPDisplay(vital.systolic_bp, vital.diastolic_bp)}
           </Text>
         ) : (
           <Text size="sm" c="dimmed">
-            N/A
+            {t('labels.notAvailable')}
           </Text>
         )}
       </Table.Td>
       <Table.Td>
-        {vital.heart_rate ? (
+        {vital.heart_rate != null ? (
           <Text size="sm" fw={500}>
             {vital.heart_rate} BPM
           </Text>
         ) : (
           <Text size="sm" c="dimmed">
-            N/A
+            {t('labels.notAvailable')}
           </Text>
         )}
       </Table.Td>
       <Table.Td>
-        {vital.temperature ? (
+        {vital.temperature != null ? (
           <Text size="sm" fw={500}>
             {formatMeasurement(
               convertForDisplay(vital.temperature, 'temperature', unitSystem),
@@ -786,12 +834,12 @@ const VitalsList = ({
           </Text>
         ) : (
           <Text size="sm" c="dimmed">
-            N/A
+            {t('labels.notAvailable')}
           </Text>
         )}
       </Table.Td>
       <Table.Td>
-        {vital.weight ? (
+        {vital.weight != null ? (
           <Text size="sm" fw={500}>
             {formatMeasurement(
               convertForDisplay(vital.weight, 'weight', unitSystem),
@@ -801,65 +849,172 @@ const VitalsList = ({
           </Text>
         ) : (
           <Text size="sm" c="dimmed">
-            N/A
+            {t('labels.notAvailable')}
           </Text>
         )}
       </Table.Td>
       <Table.Td>
-        {vital.weight && vital.height ? (
+        {vital.weight != null && vital.height != null ? (
+          // Single reading: derive BMI from its own weight + height.
           <Text size="sm" fw={500}>
             {getBMIDisplay(vital.weight, vital.height)}
           </Text>
+        ) : vital._aggregate && vital.bmi != null ? (
+          // Aggregate summary row only: BMI precomputed as the mean of
+          // per-reading BMIs, each derived from a reading having BOTH weight
+          // and height. Real rows never show a stored BMI without a height, so
+          // summary and individual rows apply the same weight+height rule.
+          <Text size="sm" fw={500}>
+            {vital.bmi}
+          </Text>
         ) : (
           <Text size="sm" c="dimmed">
-            N/A
+            {t('labels.notAvailable')}
           </Text>
         )}
       </Table.Td>
       <Table.Td>
-        {vital.blood_glucose ? (
+        {vital.blood_glucose != null ? (
           <Group gap="xs" wrap="nowrap">
             <Text size="sm" fw={500}>
-              {vital.blood_glucose} mg/dL
+              {vital.blood_glucose} {t('vitals:units.mgdl')}
             </Text>
+            {glucoseRange &&
+              glucoseRange.min != null &&
+              glucoseRange.max != null &&
+              glucoseRange.min !== glucoseRange.max && (
+                <Text size="xs" c="dimmed">
+                  ({glucoseRange.min}–{glucoseRange.max})
+                </Text>
+              )}
             {vital.glucose_context && (
               <Badge
                 size="xs"
                 variant="light"
-                color={GLUCOSE_CONTEXT_MANTINE_COLORS[vital.glucose_context] ?? GLUCOSE_DEFAULT_MANTINE_COLOR}
+                color={
+                  GLUCOSE_CONTEXT_MANTINE_COLORS[vital.glucose_context] ??
+                  GLUCOSE_DEFAULT_MANTINE_COLOR
+                }
               >
-                {t(`vitals.glucoseContext.${vital.glucose_context}`, vital.glucose_context)}
+                {t(
+                  `vitals.glucoseContext.${vital.glucose_context}`,
+                  vital.glucose_context
+                )}
               </Badge>
             )}
           </Group>
         ) : (
           <Text size="sm" c="dimmed">
-            N/A
+            {t('labels.notAvailable')}
           </Text>
         )}
       </Table.Td>
       <Table.Td>
-        {vital.a1c ? (
+        {vital.a1c != null ? (
           <Text size="sm" fw={500}>
             {vital.a1c}%
           </Text>
         ) : (
           <Text size="sm" c="dimmed">
-            N/A
+            {t('labels.notAvailable')}
           </Text>
         )}
       </Table.Td>
       <Table.Td>
-        {vital.oxygen_saturation ? (
+        {vital.oxygen_saturation != null ? (
           <Text size="sm" fw={500}>
             {vital.oxygen_saturation}%
           </Text>
         ) : (
           <Text size="sm" c="dimmed">
-            N/A
+            {t('labels.notAvailable')}
           </Text>
         )}
       </Table.Td>
+    </>
+  );
+
+  // Build an averaged pseudo-reading from a day's grouped readings so that a
+  // multi-reading summary row can show a representative value in every column,
+  // not just glucose. Fields with no values are left undefined so their column
+  // falls back to the N/A cell. Used only for display in the collapsed summary
+  // row; the expanded day view still shows every individual reading.
+  const aggregateReadings = readings => {
+    const avgField = (field, decimals = 0) => {
+      const values = readings.map(r => r[field]).filter(v => v != null);
+      if (values.length === 0) return undefined;
+      const factor = 10 ** decimals;
+      return (
+        Math.round(
+          (values.reduce((a, b) => a + b, 0) / values.length) * factor
+        ) / factor
+      );
+    };
+
+    // BMI is averaged over per-reading BMIs, computed only from readings that
+    // have BOTH weight and height. Averaging weight and height independently
+    // and deriving a single BMI would invent a value when no reading has both,
+    // and would not equal the mean of the per-reading BMIs. `height` is
+    // deliberately omitted from the result so the BMI cell uses this precomputed
+    // value rather than re-deriving it from an averaged height.
+    const perReadingBmi = readings
+      .filter(r => r.weight != null && r.height != null)
+      .map(r => vitalsService.calculateBMI(r.weight, r.height))
+      .filter(v => v != null && v > 0);
+    const bmi =
+      perReadingBmi.length > 0
+        ? Math.round(
+            (perReadingBmi.reduce((a, b) => a + b, 0) / perReadingBmi.length) *
+              10
+          ) / 10
+        : undefined;
+
+    // Blood pressure is a coupled (systolic, diastolic) pair. Averaging the two
+    // fields independently would synthesize a pair that never occurred in any
+    // single measurement, so instead surface the most recent reading that has
+    // BOTH values — a real, co-occurring measurement. The scalar vitals above
+    // are averaged; BP is the coupled-pair exception.
+    const latestBpReading = readings
+      .filter(r => r.systolic_bp != null && r.diastolic_bp != null)
+      .sort((a, b) => new Date(b.recorded_date) - new Date(a.recorded_date))[0];
+
+    return {
+      id: `agg-${readings[0]?.id ?? 'group'}`,
+      recorded_date: readings[0]?.recorded_date,
+      // Marks this as a display-only aggregate pseudo-reading (never a real
+      // record). The BMI cell honors a precomputed `bmi` only when this is set.
+      _aggregate: true,
+      systolic_bp: latestBpReading?.systolic_bp,
+      diastolic_bp: latestBpReading?.diastolic_bp,
+      heart_rate: avgField('heart_rate'),
+      temperature: avgField('temperature', 1),
+      weight: avgField('weight', 1),
+      bmi,
+      blood_glucose: avgField('blood_glucose'),
+      a1c: avgField('a1c', 1),
+      oxygen_saturation: avgField('oxygen_saturation'),
+    };
+  };
+
+  // Render a single vital row (used for both individual records and expanded group readings)
+  const renderVitalRow = (vital, isNested = false) => (
+    <Table.Tr
+      key={vital.id}
+      style={
+        isNested ? { backgroundColor: 'var(--color-bg-secondary)' } : undefined
+      }
+    >
+      <Table.Td>
+        <Text size="sm" fw={500} pl={isNested ? 'md' : undefined}>
+          {isNested
+            ? formatDateTime(vital.recorded_date)
+            : formatDate(vital.recorded_date)}
+        </Text>
+        {isDonationReading(vital) && (
+          <BloodDonationSource donationId={vital.blood_donation_id} />
+        )}
+      </Table.Td>
+      {renderVitalValueCells(vital)}
       {showActions && (
         <Table.Td>
           {!isNested && (
@@ -876,30 +1031,57 @@ const VitalsList = ({
               >
                 <IconEye size={14} />
               </ActionIcon>
-              <ActionIcon
-                variant="filled"
-                color="blue"
-                size="sm"
-                onClick={e => {
-                  e.stopPropagation();
-                  onEdit(vital);
-                }}
-                title="Edit vitals"
-              >
-                <IconEdit size={14} />
-              </ActionIcon>
-              <ActionIcon
-                variant="filled"
-                color="red"
-                size="sm"
-                onClick={e => {
-                  e.stopPropagation();
-                  handleDelete(vital.id);
-                }}
-                title="Delete vitals"
-              >
-                <IconTrash size={14} />
-              </ActionIcon>
+              {withActionsTooltip(
+                <ActionIcon
+                  variant="filled"
+                  color="blue"
+                  size="sm"
+                  data-disabled={disableActions || undefined}
+                  aria-disabled={disableActions || undefined}
+                  onClick={e => {
+                    e.stopPropagation();
+                    if (!disableActions) onEdit(vital);
+                  }}
+                  title={
+                    isDonationReading(vital)
+                      ? t(
+                          'vitals:fromBloodDonation.edit',
+                          'Edit the blood donation to change this reading'
+                        )
+                      : 'Edit vitals'
+                  }
+                >
+                  <IconEdit size={14} />
+                </ActionIcon>
+              )}
+              {withActionsTooltip(
+                <ActionIcon
+                  variant="filled"
+                  color="red"
+                  size="sm"
+                  data-disabled={
+                    disableActions || isDonationReading(vital) || undefined
+                  }
+                  aria-disabled={
+                    disableActions || isDonationReading(vital) || undefined
+                  }
+                  onClick={e => {
+                    e.stopPropagation();
+                    if (!disableActions && !isDonationReading(vital)) {
+                      handleDelete(vital.id);
+                    }
+                  }}
+                  title="Delete vitals"
+                >
+                  <IconTrash size={14} />
+                </ActionIcon>,
+                isDonationReading(vital)
+                  ? t(
+                      'vitals:fromBloodDonation.delete',
+                      'Removed when its blood donation is deleted or its values are cleared'
+                    )
+                  : undefined
+              )}
             </Group>
           )}
         </Table.Td>
@@ -908,12 +1090,19 @@ const VitalsList = ({
   );
 
   // Handle deleting all imported readings for a day
-  const handleDeleteDay = async (item) => {
-    const d = new Date(item.date);
-    const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    if (!window.confirm(
-      t('shared:labels.deleteAllCountImportedReadingsForThisDay', 'Delete all {{count}} imported readings for this day?', { count: item.count })
-    )) {
+  const handleDeleteDay = async item => {
+    if (!timezoneReady) return;
+    // The day the row is grouped by, which is the day the server deletes
+    const dateStr = item.groupKey.split('|')[0];
+    if (
+      !window.confirm(
+        t(
+          'shared:labels.deleteAllCountImportedReadingsForThisDay',
+          'Delete all {{count}} imported readings for this day?',
+          { count: item.count }
+        )
+      )
+    ) {
       return;
     }
 
@@ -935,22 +1124,32 @@ const VitalsList = ({
   };
 
   // Build chart data from a day's readings for mini glucose chart
-  const buildDayChartData = (readings) => {
+  const buildDayChartData = readings => {
     return readings
       .filter(r => r.blood_glucose != null)
       .sort((a, b) => new Date(a.recorded_date) - new Date(b.recorded_date))
       .map(r => ({
-        time: new Date(r.recorded_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: timezoneService.getTimezone() }),
+        time: new Date(r.recorded_date).toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+          timeZone: timezoneService.getTimezone(),
+        }),
         glucose: r.blood_glucose,
       }));
   };
 
   // Render the expanded daily view: mini chart + stats + sub-paginated table
-  const renderExpandedDayView = (item) => {
+  const renderExpandedDayView = item => {
     const chartData = buildDayChartData(item.readings);
-    const totalSubPages = Math.max(1, Math.ceil(item.readings.length / EXPANDED_PAGE_SIZE));
+    const totalSubPages = Math.max(
+      1,
+      Math.ceil(item.readings.length / EXPANDED_PAGE_SIZE)
+    );
     const subStart = (expandedPage - 1) * EXPANDED_PAGE_SIZE;
-    const subEnd = Math.min(subStart + EXPANDED_PAGE_SIZE, item.readings.length);
+    const subEnd = Math.min(
+      subStart + EXPANDED_PAGE_SIZE,
+      item.readings.length
+    );
     const pageReadings = [...item.readings]
       .sort((a, b) => new Date(b.recorded_date) - new Date(a.recorded_date))
       .slice(subStart, subEnd);
@@ -964,17 +1163,29 @@ const VitalsList = ({
     return (
       <Table.Tr key={`${item.groupKey}-expanded`}>
         <Table.Td colSpan={colCount} style={{ padding: 0 }}>
-          <Paper p="md" style={{ backgroundColor: 'var(--color-bg-secondary)', borderRadius: 0 }}>
+          <Paper
+            p="md"
+            style={{
+              backgroundColor: 'var(--color-bg-secondary)',
+              borderRadius: 0,
+            }}
+          >
             <Stack gap="md">
               {/* Mini glucose chart */}
               {chartData.length > 1 && (
                 <Box>
                   <Text size="xs" fw={500} c="dimmed" mb="xs">
-                    {t('vitals.summary.glucoseTrend', 'Glucose Trend')}
+                    {t('vitals:summary.glucoseTrend', 'Glucose Trend')}
                   </Text>
                   <ResponsiveContainer width="100%" height={180}>
-                    <LineChart data={chartData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--mantine-color-gray-3)" />
+                    <LineChart
+                      data={chartData}
+                      margin={{ top: 5, right: 20, bottom: 5, left: 0 }}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="var(--mantine-color-gray-3)"
+                      />
                       <XAxis
                         dataKey="time"
                         tick={{ fontSize: 10 }}
@@ -988,10 +1199,21 @@ const VitalsList = ({
                       />
                       <Tooltip
                         contentStyle={{ fontSize: 12 }}
-                        formatter={(value) => [`${value} mg/dL`, t('vitals.modal.bloodGlucose', 'Glucose')]}
+                        formatter={value => [
+                          `${value} mg/dL`,
+                          t('vitals:modal.bloodGlucose', 'Glucose'),
+                        ]}
                       />
-                      <ReferenceLine y={normalMin} stroke="var(--mantine-color-green-4)" strokeDasharray="4 4" />
-                      <ReferenceLine y={normalMax} stroke="var(--mantine-color-orange-4)" strokeDasharray="4 4" />
+                      <ReferenceLine
+                        y={normalMin}
+                        stroke="var(--mantine-color-green-4)"
+                        strokeDasharray="4 4"
+                      />
+                      <ReferenceLine
+                        y={normalMax}
+                        stroke="var(--mantine-color-orange-4)"
+                        strokeDasharray="4 4"
+                      />
                       <Line
                         type="monotone"
                         dataKey="glucose"
@@ -1009,20 +1231,36 @@ const VitalsList = ({
               {item.stats && (
                 <Group grow>
                   <Paper p="xs" withBorder ta="center">
-                    <Text size="xs" c="dimmed">{t('vitals.summary.avgGlucose', 'Avg')}</Text>
-                    <Text size="sm" fw={600}>{item.stats.avg} mg/dL</Text>
+                    <Text size="xs" c="dimmed">
+                      {t('vitals:summary.avgGlucose', 'Avg')}
+                    </Text>
+                    <Text size="sm" fw={600}>
+                      {item.stats.avg} {t('vitals:units.mgdl')}
+                    </Text>
                   </Paper>
                   <Paper p="xs" withBorder ta="center">
-                    <Text size="xs" c="dimmed">{t('shared:labels.min', 'Min')}</Text>
-                    <Text size="sm" fw={600}>{item.stats.min} mg/dL</Text>
+                    <Text size="xs" c="dimmed">
+                      {t('shared:labels.min', 'Min')}
+                    </Text>
+                    <Text size="sm" fw={600}>
+                      {item.stats.min} {t('vitals:units.mgdl')}
+                    </Text>
                   </Paper>
                   <Paper p="xs" withBorder ta="center">
-                    <Text size="xs" c="dimmed">{t('shared:labels.max', 'Max')}</Text>
-                    <Text size="sm" fw={600}>{item.stats.max} mg/dL</Text>
+                    <Text size="xs" c="dimmed">
+                      {t('shared:labels.max', 'Max')}
+                    </Text>
+                    <Text size="sm" fw={600}>
+                      {item.stats.max} {t('vitals:units.mgdl')}
+                    </Text>
                   </Paper>
                   <Paper p="xs" withBorder ta="center">
-                    <Text size="xs" c="dimmed">{t('shared:labels.countReadings', 'Readings')}</Text>
-                    <Text size="sm" fw={600}>{item.count}</Text>
+                    <Text size="xs" c="dimmed">
+                      {t('shared:labels.countReadings', 'Readings')}
+                    </Text>
+                    <Text size="sm" fw={600}>
+                      {item.count}
+                    </Text>
                   </Paper>
                 </Group>
               )}
@@ -1033,7 +1271,10 @@ const VitalsList = ({
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th>{t('shared:labels.time', 'Time')}</Table.Th>
-                      <Table.Th>{t('vitals.modal.bloodGlucose', 'Glucose')} (mg/dL)</Table.Th>
+                      <Table.Th>
+                        {t('vitals:modal.bloodGlucose', 'Glucose')} (
+                        {t('vitals:units.mgdl')})
+                      </Table.Th>
                       {showActions && <Table.Th />}
                     </Table.Tr>
                   </Table.Thead>
@@ -1041,22 +1282,50 @@ const VitalsList = ({
                     {pageReadings.map(vital => (
                       <Table.Tr key={vital.id}>
                         <Table.Td>
-                          <Text size="xs">{formatDateTime(vital.recorded_date)}</Text>
+                          <Text size="xs">
+                            {formatDateTime(vital.recorded_date)}
+                          </Text>
                         </Table.Td>
                         <Table.Td>
-                          <Text size="xs" fw={500}>{vital.blood_glucose ?? 'N/A'}</Text>
+                          <Text size="xs" fw={500}>
+                            {vital.blood_glucose ?? 'N/A'}
+                          </Text>
                         </Table.Td>
                         {showActions && (
                           <Table.Td>
-                            <ActionIcon
-                              variant="subtle"
-                              color="red"
-                              size="xs"
-                              onClick={() => handleDelete(vital.id, true)}
-                              title={t('buttons.delete', 'Delete')}
-                            >
-                              <IconTrash size={12} />
-                            </ActionIcon>
+                            <Group gap="xs" wrap="nowrap">
+                              {withActionsTooltip(
+                                <ActionIcon
+                                  variant="subtle"
+                                  color="blue"
+                                  size="xs"
+                                  data-disabled={disableActions || undefined}
+                                  aria-disabled={disableActions || undefined}
+                                  onClick={() => {
+                                    if (!disableActions) onEdit(vital);
+                                  }}
+                                  title={t('buttons.edit', 'Edit')}
+                                >
+                                  <IconEdit size={12} />
+                                </ActionIcon>
+                              )}
+                              {withActionsTooltip(
+                                <ActionIcon
+                                  variant="subtle"
+                                  color="red"
+                                  size="xs"
+                                  data-disabled={disableActions || undefined}
+                                  aria-disabled={disableActions || undefined}
+                                  onClick={() => {
+                                    if (!disableActions)
+                                      handleDelete(vital.id, true);
+                                  }}
+                                  title={t('buttons.delete', 'Delete')}
+                                >
+                                  <IconTrash size={12} />
+                                </ActionIcon>
+                              )}
+                            </Group>
                           </Table.Td>
                         )}
                       </Table.Tr>
@@ -1068,11 +1337,15 @@ const VitalsList = ({
                 {totalSubPages > 1 && (
                   <Group justify="space-between" mt="xs">
                     <Text size="xs" c="dimmed">
-                      {t('pagination.showingRange', 'Showing {{start}} to {{end}} of {{total}} results', {
-                        start: subStart + 1,
-                        end: subEnd,
-                        total: item.readings.length,
-                      })}
+                      {t(
+                        'pagination.showingRange',
+                        'Showing {{start}} to {{end}} of {{total}} results',
+                        {
+                          start: subStart + 1,
+                          end: subEnd,
+                          total: item.readings.length,
+                        }
+                      )}
                     </Text>
                     <Pagination
                       total={totalSubPages}
@@ -1085,7 +1358,6 @@ const VitalsList = ({
                   </Group>
                 )}
               </Box>
-
             </Stack>
           </Paper>
         </Table.Td>
@@ -1094,8 +1366,10 @@ const VitalsList = ({
   };
 
   // Render a summary row that looks like a normal vitals row.
-  // Shows date + count badge, avg glucose in the glucose column, and expands on click.
-  const renderSummaryRow = (item) => {
+  // Shows date + count badge and a value in every column: the single reading's
+  // values when the day has one reading, otherwise the per-vital average across
+  // the day's readings. Expands on click to the full per-reading day view.
+  const renderSummaryRow = item => {
     const isExpanded = expandedGroup === item.groupKey;
 
     return (
@@ -1106,7 +1380,11 @@ const VitalsList = ({
         >
           <Table.Td>
             <Group gap="xs">
-              {isExpanded ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
+              {isExpanded ? (
+                <IconChevronDown size={14} />
+              ) : (
+                <IconChevronRight size={14} />
+              )}
               <Text size="sm" fw={500}>
                 {formatDate(item.date)}
               </Text>
@@ -1115,24 +1393,16 @@ const VitalsList = ({
               </Badge>
             </Group>
           </Table.Td>
-          {/* BP, Heart Rate, Temperature, Weight, BMI - not applicable for grouped rows */}
-          {naCell}{naCell}{naCell}{naCell}{naCell}
-          {/* Glucose - show avg (min-max) */}
-          <Table.Td>
-            {item.stats ? (
-              <Text size="sm" fw={500}>
-                {item.stats.avg}{' '}
-                <Text span size="xs" c="dimmed">
-                  ({item.stats.min}-{item.stats.max})
-                </Text>{' '}
-                mg/dL
-              </Text>
-            ) : (
-              <Text size="sm" c="dimmed">N/A</Text>
-            )}
-          </Table.Td>
-          {/* A1C, O2 Sat - not applicable for grouped rows */}
-          {naCell}{naCell}
+          {/* Value columns: a single reading shows its own values; a day with
+              multiple readings shows the per-vital average, plus the glucose
+              min–max range beside the average. Every individual reading remains
+              available in the expanded day view. */}
+          {renderVitalValueCells(
+            item.count === 1
+              ? item.readings[0]
+              : aggregateReadings(item.readings),
+            item.count > 1 ? item.stats : null
+          )}
           {showActions && (
             <Table.Td>
               <Group gap="xs">
@@ -1148,35 +1418,43 @@ const VitalsList = ({
                 >
                   <IconEye size={14} />
                 </ActionIcon>
-                <ActionIcon
-                  variant="filled"
-                  color="blue"
-                  size="sm"
-                  onClick={e => {
-                    e.stopPropagation();
-                    // Pass first reading with locked glucose flag when multiple readings exist
-                    const record = { ...item.readings[0] };
-                    if (item.count > 1) {
-                      record._lockedFields = ['blood_glucose'];
-                    }
-                    onEdit(record);
-                  }}
-                  title="Edit vitals"
-                >
-                  <IconEdit size={14} />
-                </ActionIcon>
-                <ActionIcon
-                  variant="filled"
-                  color="red"
-                  size="sm"
-                  onClick={e => {
-                    e.stopPropagation();
-                    handleDeleteDay(item);
-                  }}
-                  title={t('vitals.summary.deleteDay', 'Delete Day')}
-                >
-                  <IconTrash size={14} />
-                </ActionIcon>
+                {/* A multi-reading summary row shows aggregated values, which
+                    are not a single editable record; editing happens per
+                    reading in the expanded day view. A single-reading day is a
+                    real record, so it keeps the inline edit. */}
+                {item.count === 1 &&
+                  withActionsTooltip(
+                    <ActionIcon
+                      variant="filled"
+                      color="blue"
+                      size="sm"
+                      data-disabled={disableActions || undefined}
+                      aria-disabled={disableActions || undefined}
+                      onClick={e => {
+                        e.stopPropagation();
+                        if (!disableActions) onEdit(item.readings[0]);
+                      }}
+                      title="Edit vitals"
+                    >
+                      <IconEdit size={14} />
+                    </ActionIcon>
+                  )}
+                {withActionsTooltip(
+                  <ActionIcon
+                    variant="filled"
+                    color="red"
+                    size="sm"
+                    data-disabled={deleteDayDisabled || undefined}
+                    aria-disabled={deleteDayDisabled || undefined}
+                    onClick={e => {
+                      e.stopPropagation();
+                      if (!deleteDayDisabled) handleDeleteDay(item);
+                    }}
+                    title={t('vitals:summary.deleteDay', 'Delete Day')}
+                  >
+                    <IconTrash size={14} />
+                  </ActionIcon>
+                )}
               </Group>
             </Table.Td>
           )}
@@ -1189,9 +1467,13 @@ const VitalsList = ({
   // When imported data is present, render grouped display items (summary + individual rows).
   // Otherwise, render flat paginated vitals rows.
   const rows = hasImportedData
-    ? groupedDisplayItems.slice(startIndex, endIndex).map(item =>
-        item.type === 'summary' ? renderSummaryRow(item) : renderVitalRow(item.record)
-      )
+    ? groupedDisplayItems
+        .slice(startIndex, endIndex)
+        .map(item =>
+          item.type === 'summary'
+            ? renderSummaryRow(item)
+            : renderVitalRow(item.record)
+        )
     : paginatedVitals.map(vital => renderVitalRow(vital));
 
   return (
@@ -1211,7 +1493,7 @@ const VitalsList = ({
                 </Table.Th>
                 <Table.Th>
                   <ThComponent sorted="bp" onSort={() => handleSort('bp')}>
-                    {t('vitals.stats.bloodPressure', 'Blood Pressure')}
+                    {t('vitals:stats.bloodPressure', 'Blood Pressure')}
                   </ThComponent>
                 </Table.Th>
                 <Table.Th>
@@ -1219,7 +1501,7 @@ const VitalsList = ({
                     sorted="heart_rate"
                     onSort={() => handleSort('heart_rate')}
                   >
-                    {t('vitals.stats.heartRate', 'Heart Rate')}
+                    {t('vitals:stats.heartRate', 'Heart Rate')}
                   </ThComponent>
                 </Table.Th>
                 <Table.Th>
@@ -1227,7 +1509,7 @@ const VitalsList = ({
                     sorted="temperature"
                     onSort={() => handleSort('temperature')}
                   >
-                    {t('vitals.stats.temperature', 'Temperature')}
+                    {t('vitals:stats.temperature', 'Temperature')}
                   </ThComponent>
                 </Table.Th>
                 <Table.Th>
@@ -1235,12 +1517,12 @@ const VitalsList = ({
                     sorted="weight"
                     onSort={() => handleSort('weight')}
                   >
-                    {t('vitals.stats.weight', 'Weight')}
+                    {t('vitals:stats.weight', 'Weight')}
                   </ThComponent>
                 </Table.Th>
                 <Table.Th>
                   <ThComponent sorted="bmi" onSort={() => handleSort('bmi')}>
-                    {t('vitals.stats.bmi', 'BMI')}
+                    {t('vitals:stats.bmi', 'BMI')}
                   </ThComponent>
                 </Table.Th>
                 <Table.Th>
@@ -1248,15 +1530,12 @@ const VitalsList = ({
                     sorted="blood_glucose"
                     onSort={() => handleSort('blood_glucose')}
                   >
-                    {t('vitals.modal.bloodGlucose', 'Glucose')}
+                    {t('vitals:modal.bloodGlucose', 'Glucose')}
                   </ThComponent>
                 </Table.Th>
                 <Table.Th>
-                  <ThComponent
-                    sorted="a1c"
-                    onSort={() => handleSort('a1c')}
-                  >
-                    {t('vitals.modal.a1c', 'A1C')}
+                  <ThComponent sorted="a1c" onSort={() => handleSort('a1c')}>
+                    {t('vitals:modal.a1c', 'A1C')}
                   </ThComponent>
                 </Table.Th>
                 <Table.Th>
@@ -1264,7 +1543,7 @@ const VitalsList = ({
                     sorted="oxygen_saturation"
                     onSort={() => handleSort('oxygen_saturation')}
                   >
-                    {t('vitals.table.oxygenSat', 'O2 Sat')}
+                    {t('vitals:table.oxygenSat', 'O2 Sat')}
                   </ThComponent>
                 </Table.Th>
                 {showActions && (
@@ -1282,15 +1561,23 @@ const VitalsList = ({
 
         {/* Pagination Controls */}
         {effectiveTotalRecords > 0 && (
-          <Group justify={totalPages > 1 ? 'space-between' : 'flex-end'} align="center" mt="md">
+          <Group
+            justify={totalPages > 1 ? 'space-between' : 'flex-end'}
+            align="center"
+            mt="md"
+          >
             {/* Left: Record count (only show when multiple pages) */}
             {totalPages > 1 && (
               <Text size="sm" c="dimmed">
-                {t('pagination.showingRange', 'Showing {{start}} to {{end}} of {{total}} results', {
-                  start: startIndex + 1,
-                  end: endIndex,
-                  total: effectiveTotalRecords,
-                })}
+                {t(
+                  'pagination.showingRange',
+                  'Showing {{start}} to {{end}} of {{total}} results',
+                  {
+                    start: startIndex + 1,
+                    end: endIndex,
+                    total: effectiveTotalRecords,
+                  }
+                )}
               </Text>
             )}
 
@@ -1333,7 +1620,7 @@ const VitalsList = ({
         title={
           <Group gap="sm">
             <IconEye size={20} />
-            <Title order={3}>Vital Signs Details</Title>
+            <Title order={3}>{t('vitals:detailsTitle')}</Title>
           </Group>
         }
         size="xl"
@@ -1343,6 +1630,21 @@ const VitalsList = ({
       </Modal>
     </>
   );
+};
+
+VitalsList.propTypes = {
+  patientId: PropTypes.number,
+  onEdit: PropTypes.func,
+  onDelete: PropTypes.func,
+  onView: PropTypes.func,
+  onRefresh: PropTypes.func,
+  vitalsData: PropTypes.arrayOf(PropTypes.object),
+  loading: PropTypes.bool,
+  error: PropTypes.oneOfType([PropTypes.string, PropTypes.object]),
+  showActions: PropTypes.bool,
+  disableActions: PropTypes.bool,
+  disableActionsTooltip: PropTypes.string,
+  limit: PropTypes.number,
 };
 
 export default VitalsList;

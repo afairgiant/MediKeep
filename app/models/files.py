@@ -1,7 +1,7 @@
 from sqlalchemy import (
     Boolean,
     Column,
-    DateTime,
+    ForeignKey,
     Index,
     Integer,
     String,
@@ -9,6 +9,7 @@ from sqlalchemy import (
 )
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class EntityFile(Base):
@@ -32,7 +33,7 @@ class EntityFile(Base):
     category = Column(
         String(100), nullable=True
     )  # File category (result, report, card, etc.)
-    uploaded_at = Column(DateTime, nullable=False)  # Upload timestamp
+    uploaded_at = Column(UtcDateTime, nullable=False)  # Upload timestamp
 
     # Storage backend tracking
     storage_backend = Column(
@@ -44,23 +45,30 @@ class EntityFile(Base):
     paperless_task_uuid = Column(
         String(255), nullable=True
     )  # UUID of the task in paperless-ngx system
+    # Digests of the uploaded bytes, to find the document when its task can't be read.
+    # Paperless-ngx 3.x stores a document's checksum as SHA-256, 2.x as MD5.
+    paperless_sha256 = Column(String(64), nullable=True)
+    paperless_md5 = Column(String(32), nullable=True)
 
     # Papra integration fields
-    papra_document_id = Column(
-        String(255), nullable=True
-    )  # ID in Papra system
+    papra_document_id = Column(String(255), nullable=True)  # ID in Papra system
     papra_organization_id = Column(
         String(255), nullable=True
     )  # Organization ID in Papra system
 
+    # Whose Paperless or Papra holds the document; NULL when the uploader is unknown or deleted
+    uploaded_by_user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
     sync_status = Column(
         String(20), default="synced", nullable=False
     )  # 'synced', 'pending', 'processing', 'failed', 'missing'
-    last_sync_at = Column(DateTime, nullable=True)  # Last successful sync timestamp
+    last_sync_at = Column(UtcDateTime, nullable=True)  # Last successful sync timestamp
 
-    created_at = Column(DateTime, nullable=False, default=get_utc_now)
+    created_at = Column(UtcDateTime, nullable=False, default=get_utc_now)
     updated_at = Column(
-        DateTime, nullable=False, default=get_utc_now, onupdate=get_utc_now
+        UtcDateTime, nullable=False, default=get_utc_now, onupdate=get_utc_now
     )
 
     # Indexes for performance
@@ -73,6 +81,7 @@ class EntityFile(Base):
         Index("idx_paperless_document_id", "paperless_document_id"),
         Index("idx_papra_document_id", "papra_document_id"),
         Index("idx_sync_status", "sync_status"),
+        Index("idx_entity_files_uploaded_by_user_id", "uploaded_by_user_id"),
     )
 
 
@@ -87,7 +96,7 @@ class BackupRecord(Base):
     backup_type = Column(String, nullable=False)  # 'full', 'database', 'files'
     status = Column(String, nullable=False)  # 'created', 'failed', 'verified'
     file_path = Column(String, nullable=False)  # Path to the backup file
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     size_bytes = Column(Integer, nullable=True)  # Size of backup file in bytes
     description = Column(Text, nullable=True)  # Optional description
 

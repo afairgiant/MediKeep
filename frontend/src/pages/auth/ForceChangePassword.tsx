@@ -7,6 +7,7 @@ import { apiService } from '../../services/api';
 import { Button, Alert } from '../../components/ui';
 import FormLoadingOverlay from '../../components/shared/FormLoadingOverlay';
 import logger from '../../services/logger';
+import { buildLoginPath } from '../../utils/loginRedirect';
 import styles from '../../styles/pages/Login.module.css';
 import '../../components/auth/ChangePasswordModal.css';
 
@@ -18,7 +19,7 @@ import '../../components/auth/ChangePasswordModal.css';
  * must set a new password before accessing the rest of the application.
  */
 const ForceChangePassword = () => {
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['settings', 'common']);
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
     newPassword: '',
@@ -40,30 +41,44 @@ const ForceChangePassword = () => {
     e.preventDefault();
     setError('');
 
-    if (!passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword) {
-      setError(t('settings.security.password.forceChange.errors.allFieldsRequired'));
+    if (
+      !passwordData.currentPassword ||
+      !passwordData.newPassword ||
+      !passwordData.confirmPassword
+    ) {
+      setError(
+        t('settings:security.password.forceChange.errors.allFieldsRequired')
+      );
       return;
     }
 
     if (passwordData.newPassword !== passwordData.confirmPassword) {
-      setError(t('settings.security.password.forceChange.errors.passwordsMustMatch'));
+      setError(
+        t('settings:security.password.forceChange.errors.passwordsMustMatch')
+      );
       return;
     }
 
     if (passwordData.newPassword.length < 6) {
-      setError(t('settings.security.password.forceChange.errors.passwordTooShort'));
+      setError(
+        t('settings:security.password.forceChange.errors.passwordTooShort')
+      );
       return;
     }
 
     const hasLetter = /[a-zA-Z]/.test(passwordData.newPassword);
     const hasNumber = /[0-9]/.test(passwordData.newPassword);
     if (!hasLetter || !hasNumber) {
-      setError(t('settings.security.password.forceChange.errors.passwordComplexity'));
+      setError(
+        t('settings:security.password.forceChange.errors.passwordComplexity')
+      );
       return;
     }
 
     if (passwordData.currentPassword === passwordData.newPassword) {
-      setError(t('settings.security.password.forceChange.errors.passwordMustDiffer'));
+      setError(
+        t('settings:security.password.forceChange.errors.passwordMustDiffer')
+      );
       return;
     }
 
@@ -88,7 +103,7 @@ const ForceChangePassword = () => {
         event: 'force_password_change_failed',
         error: message,
       });
-      setError(t('settings.security.password.forceChange.errors.changeFailed'));
+      setError(t('settings:security.password.forceChange.errors.changeFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -96,7 +111,7 @@ const ForceChangePassword = () => {
 
   const handleLogout = async () => {
     await logout();
-    navigate('/login', { replace: true });
+    navigate(buildLoginPath({ reason: 'logged_out' }), { replace: true });
   };
 
   return (
@@ -104,7 +119,7 @@ const ForceChangePassword = () => {
       <div className={`${styles.loginForm} ${styles.loginFormWide}`}>
         <FormLoadingOverlay
           visible={isSubmitting}
-          message={t('settings.security.password.forceChange.submitting')}
+          message={t('settings:security.password.forceChange.submitting')}
         />
         <h1>
           <img
@@ -114,20 +129,31 @@ const ForceChangePassword = () => {
             height={40}
             style={{ verticalAlign: 'middle', marginRight: '8px' }}
           />
-          MediKeep
+          {/* eslint-disable-next-line i18next/no-literal-string -- brand name */}
+          {'MediKeep'}
         </h1>
-        <h2>{t('settings.security.password.forceChange.title')}</h2>
-        <p style={{ color: 'var(--color-text-secondary, #666)', marginBottom: '1.5rem', fontSize: '0.95rem' }}>
-          {t('settings.security.password.forceChange.subtitle')}
+        <h2>{t('settings:security.password.forceChange.title')}</h2>
+        <p
+          style={{
+            color: 'var(--color-text-secondary, #666)',
+            marginBottom: '1.5rem',
+            fontSize: '0.95rem',
+          }}
+        >
+          {t('settings:security.password.forceChange.subtitle')}
         </p>
 
         <div className="change-password-content">
-          {error && <Alert type="error" id="fcp-error">{error}</Alert>}
+          {error && (
+            <Alert type="error" id="fcp-error">
+              {error}
+            </Alert>
+          )}
 
           <form onSubmit={handleSubmit} className="password-form">
             <div className="form-group">
               <label htmlFor="currentPassword">
-                {t('settings.security.password.currentPassword')}
+                {t('settings:security.password.currentPassword')}
               </label>
               <input
                 type="password"
@@ -145,7 +171,7 @@ const ForceChangePassword = () => {
 
             <div className="form-group">
               <label htmlFor="newPassword">
-                {t('settings.security.password.newPassword')}
+                {t('settings:security.password.newPassword')}
               </label>
               <input
                 type="password"
@@ -160,13 +186,13 @@ const ForceChangePassword = () => {
                 aria-describedby={error ? 'fcp-error' : undefined}
               />
               <small className="form-help">
-                {t('settings.security.password.passwordHelp')}
+                {t('settings:security.password.passwordHelp')}
               </small>
             </div>
 
             <div className="form-group">
               <label htmlFor="confirmPassword">
-                {t('settings.security.password.confirmPassword')}
+                {t('settings:security.password.confirmPassword')}
               </label>
               <input
                 type="password"
@@ -190,12 +216,8 @@ const ForceChangePassword = () => {
               >
                 {t('navigation:menu.logout')}
               </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={isSubmitting}
-              >
-                {t('settings.security.password.forceChange.submit')}
+              <Button type="submit" variant="primary" disabled={isSubmitting}>
+                {t('settings:security.password.forceChange.submit')}
               </Button>
             </div>
           </form>

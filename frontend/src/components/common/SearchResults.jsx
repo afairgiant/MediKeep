@@ -3,7 +3,6 @@
  * Displays search results with clickable items that navigate to record details
  */
 
-import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Paper,
@@ -12,54 +11,42 @@ import {
   Text,
   Avatar,
   Loader,
-  Alert,
   ActionIcon,
   Badge,
   Divider,
   ScrollArea,
-  Button
+  Button,
 } from '@mantine/core';
 import {
-  IconAlertTriangle,
-  IconStethoscope,
-  IconPill,
-  IconVaccine,
-  IconMedicalCross,
-  IconHeartbeat,
-  IconCalendarEvent,
-  IconFlask,
   IconSearch,
   IconX,
   IconChevronRight,
-  IconExternalLink
+  IconExternalLink,
 } from '@tabler/icons-react';
+import { useTranslation } from 'react-i18next';
 import { useDateFormat } from '../../hooks/useDateFormat';
-import { searchService } from '../../services/searchService';
+import { getRecordRoute } from '../../constants/searchRecordTypes';
+import {
+  describeSearchItem,
+  getItemDescription,
+  getTypeColor,
+  getTypeIcon,
+  getTypeLabel,
+} from '../search/searchResultHelpers';
 
 const SearchResults = ({
   results = [],
   loading = false,
   query = '',
   onClose,
-  visible = false
+  visible = false,
 }) => {
+  const { t } = useTranslation('common');
   const navigate = useNavigate();
   const { formatDateTime } = useDateFormat();
 
-  // Icon mapping
-  const iconMap = {
-    IconAlertTriangle,
-    IconStethoscope,
-    IconPill,
-    IconVaccine,
-    IconMedicalCross,
-    IconHeartbeat,
-    IconCalendarEvent,
-    IconFlask
-  };
-
-  const handleResultClick = (result) => {
-    const route = searchService.getRecordRoute(result.type, result.id);
+  const handleResultClick = result => {
+    const route = getRecordRoute(result.type, result.id);
     // Navigate to the record page with view query parameter to open the modal
     navigate(route);
     if (onClose) onClose();
@@ -83,7 +70,7 @@ const SearchResults = ({
         maxHeight: '400px',
         overflow: 'hidden',
         display: 'flex',
-        flexDirection: 'column'
+        flexDirection: 'column',
       }}
     >
       {/* Header */}
@@ -91,13 +78,16 @@ const SearchResults = ({
         <Group gap="xs">
           <IconSearch size="1rem" />
           <Text size="sm" fw={500}>
-            Search Results
+            {t('search.title')}
             {query && (
-              <Text span c="dimmed"> for "{query}"</Text>
+              <Text span c="dimmed">
+                {' '}
+                {t('search.forQuery', { query })}
+              </Text>
             )}
           </Text>
         </Group>
-        
+
         {onClose && (
           <ActionIcon variant="subtle" size="sm" onClick={onClose}>
             <IconX size="1rem" />
@@ -108,51 +98,64 @@ const SearchResults = ({
       <Divider />
 
       {/* Results */}
-      <ScrollArea 
-        style={{ 
+      <ScrollArea
+        style={{
           flex: '1 1 auto',
           minHeight: 0,
           maxHeight: '300px',
-          overflow: 'auto'
+          overflow: 'auto',
         }}
         scrollbarSize={8}
-        type="scroll">
+        type="scroll"
+      >
         {loading ? (
           <Group justify="center" p="xl">
             <Loader size="sm" />
-            <Text size="sm" c="dimmed">Searching...</Text>
+            <Text size="sm" c="dimmed">
+              Searching...
+            </Text>
           </Group>
         ) : results.length === 0 ? (
           <Stack align="center" p="xl">
             <Text size="sm" c="dimmed" ta="center">
-              {query ? 'No medical records found matching your search.' : 'Enter at least 2 characters to search.'}
+              {query
+                ? 'No medical records found matching your search.'
+                : 'Enter at least 2 characters to search.'}
             </Text>
           </Stack>
         ) : (
           <Stack gap={0}>
             {results.map((result, index) => {
-              const IconComponent = iconMap[result.icon] || IconSearch;
-              
+              const IconComponent = getTypeIcon(result.type);
+              const color = getTypeColor(result.type);
+              const { title, subtitle, date } = describeSearchItem(
+                result.type,
+                result.data,
+                t
+              );
+              const description = getItemDescription(result.data, subtitle);
+
               return (
                 <Paper
                   key={`${result.type}-${result.id}-${index}`}
                   p="md"
-                  style={{ 
+                  style={{
                     borderRadius: 0,
                     cursor: 'pointer',
-                    transition: 'background-color 0.1s ease'
+                    transition: 'background-color 0.1s ease',
                   }}
-                  onMouseEnter={(e) => {
-                    e.target.style.backgroundColor = 'var(--color-bg-secondary)';
+                  onMouseEnter={e => {
+                    e.target.style.backgroundColor =
+                      'var(--color-bg-secondary)';
                   }}
-                  onMouseLeave={(e) => {
+                  onMouseLeave={e => {
                     e.target.style.backgroundColor = 'transparent';
                   }}
                   onClick={() => handleResultClick(result)}
                 >
                   <Group gap="md">
                     {/* Icon */}
-                    <Avatar color={result.color} variant="light" size="md">
+                    <Avatar color={color} variant="light" size="md">
                       <IconComponent size="1.2rem" />
                     </Avatar>
 
@@ -160,27 +163,27 @@ const SearchResults = ({
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <Group gap="xs" mb={4}>
                         <Text fw={500} size="sm" truncate>
-                          {result.title}
+                          {title}
                         </Text>
-                        <Badge size="xs" color={result.color} variant="light">
-                          {result.type.replace('_', ' ')}
+                        <Badge size="xs" color={color} variant="light">
+                          {getTypeLabel(t, result.type)}
                         </Badge>
                       </Group>
-                      
-                      {result.subtitle && (
+
+                      {subtitle && (
                         <Text size="xs" c="dimmed" mb={2} truncate>
-                          {result.subtitle}
+                          {subtitle}
                         </Text>
                       )}
-                      
-                      {result.description && (
+
+                      {description && (
                         <Text size="xs" c="dimmed" lineClamp={1}>
-                          {result.description}
+                          {description}
                         </Text>
                       )}
-                      
+
                       <Text size="xs" c="dimmed" mt={4}>
-                        {formatDateTime(result.date)}
+                        {formatDateTime(date)}
                       </Text>
                     </div>
 
@@ -202,7 +205,7 @@ const SearchResults = ({
           <Divider />
           <Group justify="space-between" p="sm">
             <Text size="xs" c="dimmed">
-              {results.length} result{results.length !== 1 ? 's' : ''} found
+              {t('search.resultsFound', { count: results.length })}
             </Text>
             <Button
               size="xs"
@@ -213,7 +216,7 @@ const SearchResults = ({
                 if (onClose) onClose();
               }}
             >
-              See All
+              {t('search.seeAll')}
             </Button>
           </Group>
         </div>

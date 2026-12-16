@@ -1,0 +1,274 @@
+{
+  "builder": {
+    "buttons": {
+      "addRecords": "Add Medical Records",
+      "clearSelections": "Clear All Selections",
+      "generateReportSummary": "Generate Report ({{summary}})",
+      "selectAll": "Select All Records",
+      "selectAllRecordTypes": "Select All Record Types"
+    },
+    "configuration": {
+      "description": "Choose what to include and select items below, then generate your report. You can also load a saved template or adjust report settings here.",
+      "title": "Report Configuration"
+    },
+    "counts": {
+      "charts_one": "{{count}} chart",
+      "charts_other": "{{count}} charts"
+    },
+    "flow": {
+      "chartsDescription": "Add the vitals or lab tests you want charted over time.",
+      "chooseDescription": "Switch between medical records and trend charts. A single report can include both.",
+      "chooseTitle": "1. Choose what to include",
+      "generateDescription": "Review your selections, then generate the report.",
+      "generateTitle": "3. Generate Report",
+      "recordsDescription": "Pick a record type tab, then switch on the individual records you want, or select everything at once.",
+      "selectTitle": "2. Select items"
+    },
+    "icon": "📊",
+    "loading": "Loading report builder...",
+    "noData": {
+      "description": "Add some medical records first to use the report builder.",
+      "title": "No Medical Data Available"
+    },
+    "notifications": {
+      "noRecordsFound": "No Records Found",
+      "noRecordsFoundMessage": "No records were found for the report.",
+      "templateLoaded": "Template Loaded",
+      "templateLoadedMessage": "Template \"{{name}}\" has been loaded."
+    },
+    "progress": {
+      "recordsSelected": "Records Selected"
+    },
+    "settingsModal": {
+      "includeHeaderFooter": {
+        "description": "Print the report name at the top and the page number and date at the bottom of each page",
+        "label": "Include Header and Footer"
+      },
+      "includePatientInfo": {
+        "description": "Add demographic and contact information",
+        "label": "Include Patient Information"
+      },
+      "includeProfilePicture": {
+        "description": "Add patient photo to the report header",
+        "label": "Include Profile Picture"
+      },
+      "includeSummary": {
+        "description": "Add overview and statistics section",
+        "label": "Include Summary Statistics"
+      },
+      "reportTitle": {
+        "label": "Report Title"
+      },
+      "title": "Report Settings"
+    },
+    "title": "Custom Report Builder",
+    "trendCharts": {
+      "dateFrom": "From",
+      "dateTo": "To",
+      "emptyState": "No trend data available. Add vital signs or lab results to enable trend charts.",
+      "labTestCharts": {
+        "description": "Search and select lab tests to chart",
+        "resultCount": "{{count}} results",
+        "resultCount_one": "{{count}} result",
+        "resultCount_other": "{{count}} results",
+        "searchPlaceholder": "Search lab tests...",
+        "title": "Lab Test Charts"
+      },
+      "legacyUnitWarning": "Unit not specified — results may combine multiple units. Re-select this test with a specific unit.",
+      "maxReached": "Maximum of 10 charts reached",
+      "recordCount": "{{count}} records",
+      "recordCount_one": "{{count}} record",
+      "recordCount_other": "{{count}} records",
+      "removeChart": "Remove {{name}} chart",
+      "selectedCharts": "Selected Charts ({{count}})",
+      "selectedCharts_one": "Selected Charts ({{count}})",
+      "selectedCharts_other": "Selected Charts ({{count}})",
+      "vitalCharts": {
+        "description": "Select vital signs to chart",
+        "title": "Vital Sign Charts"
+      }
+    },
+    "filters": {
+      "title": "Filters",
+      "description": "Only records matching these filters can be selected below. Filters are saved with templates.",
+      "startDate": "Start date",
+      "endDate": "End date",
+      "invalidRange": "End date must be on or after the start date",
+      "tags": "Tags",
+      "tagsPlaceholder": "Add tags to filter by...",
+      "note": "Records match if they have any of the tags. Records without a date are excluded when a date is set. Trend charts use their own dates.",
+      "chips": {
+        "dateBetween": "{{start}} to {{end}}",
+        "dateFrom": "From {{date}}",
+        "dateUntil": "Until {{date}}",
+        "none": "No filters applied",
+        "remove": "Remove filter {{name}}"
+      }
+    },
+    "matchingCount": {
+      "loading": "Counting matching records...",
+      "none": "No records match the current selection and filters. Adjust them to generate a report.",
+      "result": "{{count}} records will be included in the report",
+      "result_one": "{{count}} record will be included in the report",
+      "result_other": "{{count}} records will be included in the report"
+    },
+    "recordsPanel": {
+      "title": "Select Records for Report",
+      "filtering": "Filtering data..."
+    }
+  },
+  "categories": {
+    "clearSelection": "Clear Selection",
+    "hideRecords": "Hide Records",
+    "noCategories": "No Categories Available",
+    "noCategoriesDescription": "No medical data categories are available for report generation.",
+    "noRecords": "No records available",
+    "recordCount": "{{count}} records",
+    "recordCount_one": "{{count}} record",
+    "recordCount_other": "{{count}} records",
+    "selected": "{{count}} selected",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "showRecords": "Show Records",
+    "showingFirst": "Showing first {{count}} records. More records are available but not displayed for performance.",
+    "showingFirst_one": "Showing first {{count}} records. More records are available but not displayed for performance.",
+    "showingFirst_other": "Showing first {{count}} records. More records are available but not displayed for performance.",
+    "totalCount": "{{count}} total",
+    "totalCount_one": "{{count}} total",
+    "totalCount_other": "{{count}} total"
+  },
+  "export": {
+    "availableData": {
+      "moreItems_one": "{{count}} more item",
+      "moreItems_other": "{{count}} more items",
+      "title": "Available Data"
+    },
+    "buttons": {
+      "bulkExport": "Bulk Export {{count}} types as ZIP",
+      "bulkExport_one": "Bulk Export {{count}} type as ZIP",
+      "bulkExport_other": "Bulk Export {{count}} types as ZIP",
+      "creatingZip": "Creating ZIP...",
+      "exportAs": "Export {{scope}} as {{format}}",
+      "exporting": "Exporting...",
+      "goToDashboard": "Go to Dashboard",
+      "refreshPage": "Refresh Page"
+    },
+    "configuration": {
+      "bulkSelection": {
+        "label": "Select Data Types for Bulk Export"
+      },
+      "dataToExport": {
+        "label": "Data to Export",
+        "placeholder": "Select data type"
+      },
+      "dateRange": {
+        "endDate": "End Date (Optional)",
+        "startDate": "Start Date (Optional)"
+      },
+      "format": {
+        "label": "Export Format",
+        "placeholder": "Select format"
+      },
+      "includeFiles": "Include file attachments (creates ZIP file)",
+      "includeImagingFiles": {
+        "description": "{{count}} imaging studies, {{size}} in total",
+        "description_one": "{{count}} imaging study, {{size}} in total",
+        "description_other": "{{count}} imaging studies, {{size}} in total",
+        "label": "Include imaging files (DICOM, creates ZIP file)",
+        "overLimit": "All imaging studies come to {{size}}, over the {{limit}} export limit. A date range that covers fewer studies may fit; if a single study is over the limit on its own, leave the imaging files out."
+      },
+      "includePatientInfo": {
+        "description": "Uncheck to exclude personal patient details for privacy",
+        "label": "Include patient information (name, demographics, etc.)"
+      },
+      "title": "Export Configuration"
+    },
+    "description": "Download your medical data in various formats for backup or sharing with healthcare providers",
+    "errors": {
+      "bulkExportFailed": "Bulk export failed: {{message}}",
+      "bulkInvalidSettings": "Please check your bulk export settings. Make sure you have selected at least one data type and a valid format.",
+      "bulkNoDataFound": "No data found for the selected export criteria. Try selecting different data types or adjusting the date range.",
+      "exportFailed": "Export failed: {{message}}",
+      "imagingTooLarge": "The imaging files are over the export size limit. A date range that covers fewer studies may fit; if a single study is over the limit on its own, leave the imaging files out.",
+      "invalidSettings": "Please check your export settings. Make sure you have selected a valid data type and format.",
+      "loadFailed": "Failed to load export data: {{message}}",
+      "noActivePatient": "No patient profile is currently selected. Please select a patient from the dashboard to use the export feature.",
+      "noDataFound": "No data found for the selected export criteria. Try selecting a different data type or date range.",
+      "noDataType": "Please select at least one data type for bulk export",
+      "sessionExpired": "Your session has expired. Please refresh the page or log in again to access export features.",
+      "validationFailed": "{{errors}}"
+    },
+    "exportMode": {
+      "bulkDescription": "Export multiple data types together in a ZIP file, including their file attachments",
+      "bulkExport": "Bulk Export",
+      "singleDescription": "Export a single data type in your chosen format",
+      "singleExport": "Single Export",
+      "title": "Export Mode"
+    },
+    "icon": "📤",
+    "information": {
+      "bulk": {
+        "description": "Creates a ZIP file containing multiple data types in your chosen format for comprehensive data backup.",
+        "title": "Bulk Export:"
+      },
+      "csv": {
+        "description": "Comma-separated values suitable for spreadsheet applications like Excel or Google Sheets.",
+        "title": "CSV Format:"
+      },
+      "fileAttachments": {
+        "description": "File attachments of the exported records are added to a ZIP archive: always for bulk exports, and for single exports when the file attachments option is selected.",
+        "title": "File Attachments:"
+      },
+      "json": {
+        "description": "Machine-readable structured data format, ideal for importing into other systems or applications.",
+        "title": "JSON Format:"
+      },
+      "pdf": {
+        "description": "Human-readable document format perfect for printing or sharing with healthcare providers.",
+        "title": "PDF Format:"
+      },
+      "title": "Export Information"
+    },
+    "loading": "Loading export options...",
+    "scopes": {
+      "all": "All Records",
+      "encounters": "Encounters"
+    },
+    "success": {
+      "bulkExportComplete": "Bulk export completed successfully! Your ZIP file containing {{count}} data types has been downloaded.",
+      "bulkExportComplete_one": "Bulk export completed successfully! Your ZIP file containing {{count}} data type has been downloaded.",
+      "bulkExportComplete_other": "Bulk export completed successfully! Your ZIP file containing {{count}} data types has been downloaded.",
+      "exportComplete": "Export completed successfully! Your {{format}} file has been downloaded."
+    },
+    "title": "Export Health Records"
+  },
+  "templates": {
+    "categories": "{{count}} categories",
+    "categories_one": "{{count}} categories",
+    "categories_other": "{{count}} categories",
+    "deleteConfirm": "Are you sure you want to delete this template?",
+    "deletedMessage": "Template \"{{name}}\" has been deleted.",
+    "deletedTitle": "Template Deleted",
+    "descriptionPlaceholder": "Optional description",
+    "editTemplate": "Edit Template",
+    "loadTemplate": "Load Template",
+    "manageTemplates": "Manage Templates",
+    "moreTemplates": "... and {{count}} more template",
+    "moreTemplates_one": "... and {{count}} more template",
+    "moreTemplates_other": "... and {{count}} more templates",
+    "namePlaceholder": "Enter template name",
+    "nameRequired": "Template name is required.",
+    "noSaved": "No saved templates",
+    "noSelectionsMessage": "Please select at least one record before saving a template.",
+    "noSelectionsTitle": "No Records Selected",
+    "records": "{{count}} records",
+    "reportTemplates": "Report Templates",
+    "saveAsNew": "Save as new template",
+    "saveAsTemplate": "Save as Template",
+    "saveDescription": "This template will save your current report settings, selected records, and selected trend charts.",
+    "savedTemplates": "Saved Templates",
+    "saveModalTitle": "Save Report Template",
+    "updateCurrent": "Update \"{{name}}\"",
+    "updateTemplate": "Update Template"
+  }
+}

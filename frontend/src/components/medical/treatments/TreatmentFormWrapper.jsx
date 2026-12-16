@@ -8,14 +8,12 @@ import {
   Button,
   Grid,
   TextInput,
-  Textarea,
   Select,
   Text,
-  Badge,
   Alert,
   SegmentedControl,
 } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
+import { DateInput } from '../../adapters/DateInput';
 import {
   IconInfoCircle,
   IconCalendar,
@@ -33,19 +31,36 @@ import { notifications } from '@mantine/notifications';
 import FormLoadingOverlay from '../../shared/FormLoadingOverlay';
 import SubmitButton from '../../shared/SubmitButton';
 import { useFormHandlers } from '../../../hooks/useFormHandlers';
-import { parseDateInput, formatDateInputChange } from '../../../utils/dateUtils';
+import {
+  parseDateInput,
+  formatDateInputChange,
+} from '../../../utils/dateUtils';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
-import { TagInput } from '../../common/TagInput';
+import TagsField from '../../shared/TagsField';
 import TreatmentRelationshipsManager from './TreatmentRelationshipsManager';
 import TreatmentPlanSetup from './TreatmentPlanSetup';
 import { apiService } from '../../../services/api';
 import logger from '../../../services/logger';
+import PractitionerSelectWithCreate from '../practitioners/PractitionerSelectWithCreate';
+import { getRememberedEditTab } from '../../../utils/editTabHandoff';
+import { useTreatmentLinkCounts } from '../../../hooks/useTreatmentLinkCounts';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { RECORD_OWNER_KINDS } from '../../../constants/injurySymptomLinks';
+import { useTreatmentInjurySymptomTabs } from '../../../hooks/useTreatmentInjurySymptomTabs';
+import { recordLinkSource } from '../../../constants/recordLinkSources';
+import CollapsibleLinkTabs from '../../shared/CollapsibleLinkTabs';
+import { useSubDialog } from '../../../contexts/SubDialogContext';
+import NotesField from '../../shared/NotesField';
+import FormErrorPopup from '../../shared/FormErrorPopup';
+import RecordForm from '../../shared/RecordForm';
 
 const EMPTY_PENDING_RELATIONSHIPS = {
   medications: [],
   encounters: [],
   labResults: [],
   equipment: [],
+  injuries: [],
+  symptoms: [],
 };
 
 const TreatmentFormWrapper = ({
@@ -59,46 +74,61 @@ const TreatmentFormWrapper = ({
   conditionsOptions = [],
   conditionsLoading = false,
   practitionersOptions = [],
-  practitionersLoading = false,
   isLoading = false,
   statusMessage,
   onDocumentManagerRef,
   onFileUploadComplete,
-  onError,
+  formError = undefined,
+  patientId = undefined,
+  onPractitionerCreated = undefined,
 }) => {
   const { t } = useTranslation(['common', 'shared']);
-  const { dateInputFormat } = useDateFormat();
+  const subDialog = useSubDialog();
+  const { dateInputFormat, dateParser } = useDateFormat();
 
   // Tab state management
   const [activeTab, setActiveTab] = useState('basic');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Track relationship counts for badge display (edit mode)
-  const [relationshipCounts, setRelationshipCounts] = useState({ medications: 0, encounters: 0, labResults: 0, equipment: 0 });
+  // Relationship counts for the tab labels (edit mode): loaded when the dialog opens, and
+  // kept current by the relationship panels
+  const savedCounts = useTreatmentLinkCounts(editingTreatment?.id, isOpen);
 
   // Track pending relationships for creation mode
-  const [pendingRelationships, setPendingRelationships] = useState(EMPTY_PENDING_RELATIONSHIPS);
+  const [pendingRelationships, setPendingRelationships] = useState(
+    EMPTY_PENDING_RELATIONSHIPS
+  );
 
-  const handleDocumentManagerRef = (methods) => {
+  // Injuries and symptoms are linked on their own tabs, not as part of the plan
+  const injurySymptomTabs = useTreatmentInjurySymptomTabs(
+    isOpen ? editingTreatment?.id : null,
+    pendingRelationships
+  );
+  const pendingInjurySymptomCount = RECORD_OWNER_KINDS.treatments.reduce(
+    (sum, kind) => sum + (pendingRelationships[kind]?.length || 0),
+    0
+  );
+
+  const handleDocumentManagerRef = methods => {
     if (onDocumentManagerRef) {
       onDocumentManagerRef(methods);
     }
   };
 
-  const handleDocumentError = (error) => {
+  const handleDocumentError = error => {
     logger.error('document_manager_error', {
       message: `Document manager error in treatments ${editingTreatment ? 'edit' : 'create'}`,
       treatmentId: editingTreatment?.id,
       error: error,
       component: 'TreatmentFormWrapper',
     });
-
-    if (onError) {
-      onError(error);
-    }
   };
 
-  const handleDocumentUploadComplete = (success, completedCount, failedCount) => {
+  const handleDocumentUploadComplete = (
+    success,
+    completedCount,
+    failedCount
+  ) => {
     logger.info('treatments_upload_completed', {
       message: 'File upload completed in treatments form',
       treatmentId: editingTreatment?.id,
@@ -114,22 +144,22 @@ const TreatmentFormWrapper = ({
   };
 
   // Form handlers
-  const {
-    handleTextInputChange,
-  } = useFormHandlers(onInputChange);
+  const { handleTextInputChange } = useFormHandlers(onInputChange);
 
   // Reset state when modal opens/closes
   useEffect(() => {
     if (isOpen) {
-      setActiveTab('basic');
+      // A sub-dialog has no link tabs, so a remembered one would show a blank panel
+      setActiveTab(
+        subDialog ? 'basic' : getRememberedEditTab('treatments', 'basic')
+      );
       setPendingRelationships(EMPTY_PENDING_RELATIONSHIPS);
     }
     if (!isOpen) {
       setIsSubmitting(false);
-      setRelationshipCounts({ medications: 0, encounters: 0, labResults: 0, equipment: 0 });
       setPendingRelationships(EMPTY_PENDING_RELATIONSHIPS);
     }
-  }, [isOpen]);
+  }, [isOpen, subDialog]);
 
   // Calculate pending relationship count for badge
   const pendingCount =
@@ -139,7 +169,7 @@ const TreatmentFormWrapper = ({
     (pendingRelationships.equipment?.length || 0);
 
   // Handle form submission with pending relationships
-  const handleSubmit = async (e) => {
+  const handleSubmit = async e => {
     e.preventDefault();
     setIsSubmitting(true);
 
@@ -148,14 +178,18 @@ const TreatmentFormWrapper = ({
       const result = await onSubmit(e);
 
       // If this is a new treatment and we have pending relationships, create them
-      if (!editingTreatment && result?.id && pendingCount > 0) {
+      if (
+        !editingTreatment &&
+        result?.id &&
+        pendingCount + pendingInjurySymptomCount > 0
+      ) {
         const treatmentId = result.id;
 
         // Create all pending relationships in parallel, tracking failures
         const promises = [];
         let failedCount = 0;
 
-        const trackFailure = (label) => (err) => {
+        const trackFailure = label => err => {
           failedCount++;
           logger.error(`Failed to link ${label}`, { error: err.message });
         };
@@ -165,18 +199,24 @@ const TreatmentFormWrapper = ({
         for (const med of meds) {
           const medData = typeof med === 'object' ? med : { id: med };
           promises.push(
-            apiService.linkTreatmentMedication(treatmentId, {
-              medication_id: parseInt(medData.id),
-              specific_dosage: medData.specific_dosage || null,
-              specific_frequency: medData.specific_frequency || null,
-              specific_duration: medData.specific_duration || null,
-              timing_instructions: medData.timing_instructions || null,
-              relevance_note: medData.relevance_note || null,
-              specific_prescriber_id: medData.specific_prescriber_id ? parseInt(medData.specific_prescriber_id) : null,
-              specific_pharmacy_id: medData.specific_pharmacy_id ? parseInt(medData.specific_pharmacy_id) : null,
-              specific_start_date: medData.specific_start_date || null,
-              specific_end_date: medData.specific_end_date || null,
-            }).catch(trackFailure('medication'))
+            apiService
+              .linkTreatmentMedication(treatmentId, {
+                medication_id: parseInt(medData.id),
+                specific_dosage: medData.specific_dosage || null,
+                specific_frequency: medData.specific_frequency || null,
+                specific_duration: medData.specific_duration || null,
+                timing_instructions: medData.timing_instructions || null,
+                relevance_note: medData.relevance_note || null,
+                specific_prescriber_id: medData.specific_prescriber_id
+                  ? parseInt(medData.specific_prescriber_id)
+                  : null,
+                specific_pharmacy_id: medData.specific_pharmacy_id
+                  ? parseInt(medData.specific_pharmacy_id)
+                  : null,
+                specific_start_date: medData.specific_start_date || null,
+                specific_end_date: medData.specific_end_date || null,
+              })
+              .catch(trackFailure('medication'))
           );
         }
 
@@ -185,12 +225,16 @@ const TreatmentFormWrapper = ({
         for (const enc of encs) {
           const encData = typeof enc === 'object' ? enc : { id: enc };
           promises.push(
-            apiService.linkTreatmentEncounter(treatmentId, {
-              encounter_id: parseInt(encData.id),
-              visit_label: encData.visit_label || null,
-              visit_sequence: encData.visit_sequence ? parseInt(encData.visit_sequence) : null,
-              relevance_note: encData.relevance_note || null,
-            }).catch(trackFailure('encounter'))
+            apiService
+              .linkTreatmentEncounter(treatmentId, {
+                encounter_id: parseInt(encData.id),
+                visit_label: encData.visit_label || null,
+                visit_sequence: encData.visit_sequence
+                  ? parseInt(encData.visit_sequence)
+                  : null,
+                relevance_note: encData.relevance_note || null,
+              })
+              .catch(trackFailure('encounter'))
           );
         }
 
@@ -199,12 +243,14 @@ const TreatmentFormWrapper = ({
         for (const lab of labs) {
           const labData = typeof lab === 'object' ? lab : { id: lab };
           promises.push(
-            apiService.linkTreatmentLabResult(treatmentId, {
-              lab_result_id: parseInt(labData.id),
-              purpose: labData.purpose || null,
-              expected_frequency: labData.expected_frequency || null,
-              relevance_note: labData.relevance_note || null,
-            }).catch(trackFailure('lab result'))
+            apiService
+              .linkTreatmentLabResult(treatmentId, {
+                lab_result_id: parseInt(labData.id),
+                purpose: labData.purpose || null,
+                expected_frequency: labData.expected_frequency || null,
+                relevance_note: labData.relevance_note || null,
+              })
+              .catch(trackFailure('lab result'))
           );
         }
 
@@ -213,13 +259,31 @@ const TreatmentFormWrapper = ({
         for (const equip of equips) {
           const equipData = typeof equip === 'object' ? equip : { id: equip };
           promises.push(
-            apiService.linkTreatmentEquipment(treatmentId, {
-              equipment_id: parseInt(equipData.id),
-              usage_frequency: equipData.usage_frequency || null,
-              specific_settings: equipData.specific_settings || null,
-              relevance_note: equipData.relevance_note || null,
-            }).catch(trackFailure('equipment'))
+            apiService
+              .linkTreatmentEquipment(treatmentId, {
+                equipment_id: parseInt(equipData.id),
+                usage_frequency: equipData.usage_frequency || null,
+                specific_settings: equipData.specific_settings || null,
+                relevance_note: equipData.relevance_note || null,
+              })
+              .catch(trackFailure('equipment'))
           );
+        }
+
+        for (const kind of RECORD_OWNER_KINDS.treatments) {
+          const source = recordLinkSource(
+            kind,
+            'treatments',
+            treatmentId,
+            null
+          );
+          for (const link of pendingRelationships[kind] || []) {
+            promises.push(
+              source
+                .createLinks([link.entityId], link.relevanceNote, null)
+                .catch(trackFailure(kind))
+            );
+          }
         }
 
         // Wait for all relationships to be created
@@ -227,10 +291,13 @@ const TreatmentFormWrapper = ({
 
         if (failedCount > 0) {
           notifications.show({
-            title: t('treatments.form.linkingPartialFailure', 'Some items could not be linked'),
+            title: t(
+              'treatments.form.linkingPartialFailure',
+              'Some items could not be linked'
+            ),
             message: t(
               'treatments.form.linkingPartialFailureMessage',
-              `Treatment was created, but ${failedCount} item${failedCount !== 1 ? 's' : ''} failed to link. You can add them from the edit form.`,
+              `Treatment was created, but ${failedCount} item${failedCount !== 1 ? 's' : ''} failed to link. You can add them from the edit form.`
             ),
             color: 'yellow',
             autoClose: 8000,
@@ -253,22 +320,80 @@ const TreatmentFormWrapper = ({
   if (!isOpen) return null;
 
   // Relationship tab values and their corresponding child activeSection values
-  const RELATIONSHIP_TABS = ['medications', 'visits', 'labs', 'equipment'];
-  const TAB_TO_SECTION = { medications: 'medications', visits: 'encounters', labs: 'labs', equipment: 'equipment' };
-  const TAB_TO_COUNT_KEY = { medications: 'medications', visits: 'encounters', labs: 'labResults', equipment: 'equipment' };
+  // Simple mode has the Visits, Lab Results and Equipment relationship tabs; Treatment
+  // Plan mode also has Medications (Simple mode records the medication on the treatment)
+  const RELATIONSHIP_TABS =
+    formData.mode === 'advanced'
+      ? ['medications', 'visits', 'labs', 'equipment']
+      : ['visits', 'labs', 'equipment'];
+  const TAB_TO_SECTION = {
+    medications: 'medications',
+    visits: 'encounters',
+    labs: 'labs',
+    equipment: 'equipment',
+  };
+  const TAB_TO_COUNT_KEY = {
+    medications: 'medications',
+    visits: 'encounters',
+    labs: 'labResults',
+    equipment: 'equipment',
+  };
 
-  // Get badge count for a specific relationship tab
-  const getTabBadgeCount = (tabValue) => {
+  // Count shown on a relationship tab: what is held for a new treatment, or what a saved
+  // one is linked to (undefined until known, so the tab shows only its label)
+  const getTabCount = tabValue => {
     const countKey = TAB_TO_COUNT_KEY[tabValue];
     if (editingTreatment) {
-      return relationshipCounts[countKey] || 0;
+      return savedCounts[countKey].count;
     }
     return (pendingRelationships[countKey] || []).length;
   };
 
+  // Visits, Lab Results and Equipment are available in both Simple and Treatment Plan
+  // modes; Medications only in Treatment Plan mode (and no link tabs in a sub-dialog).
+  // A new treatment shows only the types that already hold links and a "Link" menu for
+  // the rest; editing a saved treatment shows them all.
+  const visitsItem = {
+    key: 'visits',
+    label: t('shared:tabs.visits'),
+    icon: IconStethoscope,
+    count: getTabCount('visits'),
+  };
+  const labsItem = {
+    key: 'labs',
+    label: t('shared:categories.lab_results'),
+    icon: IconTestPipe,
+    count: getTabCount('labs'),
+  };
+  const equipmentItem = {
+    key: 'equipment',
+    label: t('shared:categories.medical_equipment'),
+    icon: IconDeviceDesktop,
+    count: getTabCount('equipment'),
+  };
+  const linkTabItems =
+    formData.mode === 'advanced'
+      ? [
+          {
+            key: 'medications',
+            label: t('shared:categories.medications'),
+            icon: IconPill,
+            count: getTabCount('medications'),
+          },
+          visitsItem,
+          labsItem,
+          equipmentItem,
+          ...injurySymptomTabs,
+        ]
+      : [visitsItem, labsItem, equipmentItem, ...injurySymptomTabs];
+  const linkTabMode = editingTreatment ? 'edit' : 'add';
+
   // Total badge count for Basic Info alert
   const totalBadgeCount = editingTreatment
-    ? (relationshipCounts.medications + relationshipCounts.encounters + relationshipCounts.labResults + relationshipCounts.equipment)
+    ? ['medications', 'encounters', 'labResults', 'equipment'].reduce(
+        (sum, key) => sum + (savedCounts[key].count || 0),
+        0
+      )
     : pendingCount;
 
   return (
@@ -278,83 +403,65 @@ const TreatmentFormWrapper = ({
       title={title}
       size="xl"
       centered
-      zIndex={2000}
+      zIndex={subDialog?.zIndex ?? 2000}
       closeOnClickOutside={!isLoading}
       closeOnEscape={!isLoading}
+      // The loading overlay covers the body, so it covers the whole form when scrolled
+      styles={{ body: { position: 'relative' } }}
     >
       <FormLoadingOverlay
         visible={isSubmitting || isLoading}
         message={
           statusMessage?.title ||
-          (isSubmitting && pendingCount > 0 && !editingTreatment
-            ? t('treatments.form.creatingWithLinks', 'Creating treatment and linking items...')
+          (isSubmitting &&
+          pendingCount + pendingInjurySymptomCount > 0 &&
+          !editingTreatment
+            ? t(
+                'treatments.form.creatingWithLinks',
+                'Creating treatment and linking items...'
+              )
             : t('treatments.form.savingTreatment', 'Saving treatment...'))
         }
         submessage={statusMessage?.message}
         type={statusMessage?.type || 'loading'}
       />
 
-      <form onSubmit={handleSubmit}>
+      {/* Mark mandatory fields `required`: RecordForm checks them on every tab */}
+      <RecordForm onSubmit={handleSubmit}>
+        {/* Why a save failed, in a popup over the form (dismissed with OK) */}
+        <FormErrorPopup error={formError} />
         <Stack gap="lg">
           <Tabs value={activeTab} onChange={setActiveTab}>
             <Tabs.List>
-              <Tabs.Tab value="basic" leftSection={<IconInfoCircle size={16} />}>
+              <Tabs.Tab
+                value="basic"
+                leftSection={<IconInfoCircle size={16} />}
+              >
                 {t('shared:tabs.basicInfo', 'Basic Info')}
               </Tabs.Tab>
               {formData.mode !== 'advanced' && (
-                <Tabs.Tab value="schedule" leftSection={<IconCalendar size={16} />}>
-                  {t('treatments.form.tabs.scheduleDosage', 'Schedule & Dosage')}
+                <Tabs.Tab
+                  value="schedule"
+                  leftSection={<IconCalendar size={16} />}
+                >
+                  {t(
+                    'treatments.form.tabs.scheduleDosage',
+                    'Schedule & Dosage'
+                  )}
                 </Tabs.Tab>
               )}
-              {formData.mode === 'advanced' && (
-                <>
-                  <Tabs.Tab
-                    value="medications"
-                    leftSection={<IconPill size={16} />}
-                    rightSection={getTabBadgeCount('medications') > 0 ? (
-                      <Badge size="sm" variant="filled" color="teal" circle>
-                        {getTabBadgeCount('medications')}
-                      </Badge>
-                    ) : null}
-                  >
-                    Medications
-                  </Tabs.Tab>
-                  <Tabs.Tab
-                    value="visits"
-                    leftSection={<IconStethoscope size={16} />}
-                    rightSection={getTabBadgeCount('visits') > 0 ? (
-                      <Badge size="sm" variant="filled" color="blue" circle>
-                        {getTabBadgeCount('visits')}
-                      </Badge>
-                    ) : null}
-                  >
-                    Visits
-                  </Tabs.Tab>
-                  <Tabs.Tab
-                    value="labs"
-                    leftSection={<IconTestPipe size={16} />}
-                    rightSection={getTabBadgeCount('labs') > 0 ? (
-                      <Badge size="sm" variant="filled" color="violet" circle>
-                        {getTabBadgeCount('labs')}
-                      </Badge>
-                    ) : null}
-                  >
-                    Labs
-                  </Tabs.Tab>
-                  <Tabs.Tab
-                    value="equipment"
-                    leftSection={<IconDeviceDesktop size={16} />}
-                    rightSection={getTabBadgeCount('equipment') > 0 ? (
-                      <Badge size="sm" variant="filled" color="orange" circle>
-                        {getTabBadgeCount('equipment')}
-                      </Badge>
-                    ) : null}
-                  >
-                    Equipment
-                  </Tabs.Tab>
-                </>
+              {!subDialog && (
+                <CollapsibleLinkTabs
+                  items={linkTabItems}
+                  mode={linkTabMode}
+                  activeTab={activeTab}
+                  onSelectTab={setActiveTab}
+                />
               )}
-              <Tabs.Tab value="documents" leftSection={<IconFileText size={16} />}>
+              <Tabs.Tab
+                value="documents"
+                leftSection={<IconFileText size={16} />}
+              >
                 {editingTreatment
                   ? t('shared:tabs.documents', 'Documents')
                   : t('shared:tabs.addFiles', 'Add Files')}
@@ -368,87 +475,193 @@ const TreatmentFormWrapper = ({
             <Tabs.Panel value="basic">
               <Box mt="md">
                 <Grid>
-                  <Grid.Col span={12}>
-                    <Stack gap={4}>
-                      <Text size="sm" fw={500}>
-                        {t('treatments.mode.label', 'Treatment Mode')}
-                      </Text>
-                      <SegmentedControl
-                        value={formData.mode || 'simple'}
-                        onChange={(value) => {
-                          onInputChange({ target: { name: 'mode', value } });
-                          // Reset to basic tab when hiding current tab
-                          if (value === 'simple' && RELATIONSHIP_TABS.includes(activeTab)) {
-                            setActiveTab('basic');
-                          }
-                          if (value === 'advanced' && activeTab === 'schedule') {
-                            setActiveTab('basic');
-                          }
-                        }}
-                        data={[
-                          {
-                            value: 'simple',
-                            label: t('treatments.mode.simple', 'Simple'),
-                          },
-                          {
-                            value: 'advanced',
-                            label: t('shared:labels.treatmentPlan', 'Treatment Plan'),
-                          },
-                        ]}
-                        size="sm"
-                      />
-                      <Text size="xs" c="dimmed">
-                        {formData.mode === 'advanced'
-                          ? t('treatments.mode.advancedDescription', 'Medication-centric plan with per-medication overrides')
-                          : t('treatments.mode.simpleDescription', 'Basic tracking with schedule and dosage')}
-                      </Text>
-                    </Stack>
-                  </Grid.Col>
+                  {/* A treatment created from another dialog is always Simple: the plan tabs
+                      are not available there, so the toggle would only hide the schedule */}
+                  {!subDialog && (
+                    <Grid.Col span={12}>
+                      <Stack gap={4}>
+                        <Text size="sm" fw={500}>
+                          {t('treatments.mode.label', 'Treatment Mode')}
+                        </Text>
+                        <SegmentedControl
+                          value={formData.mode || 'simple'}
+                          onChange={value => {
+                            // Simple mode has no Medications tab, so medications linked
+                            // to the treatment would stay linked without being shown
+                            if (
+                              value === 'simple' &&
+                              getTabCount('medications') > 0
+                            ) {
+                              // The links of a saved treatment are deleted on their own
+                              // tab, not by switching mode
+                              if (editingTreatment) {
+                                notifications.show({
+                                  message: t(
+                                    'treatments.mode.simpleBlockedByMedications',
+                                    'A saved treatment plan cannot switch to Simple mode while it has linked medications. Unlink them on the Medications tab first.'
+                                  ),
+                                  color: 'yellow',
+                                  autoClose: 8000,
+                                });
+                                return;
+                              }
+                              if (
+                                !window.confirm(
+                                  t(
+                                    'treatments.mode.confirmSimpleDropsMedications',
+                                    'Simple mode does not link medications. Switch to Simple and remove the medications you selected?'
+                                  )
+                                )
+                              ) {
+                                return;
+                              }
+                              setPendingRelationships(prev => ({
+                                ...prev,
+                                medications: [],
+                              }));
+                            }
+                            onInputChange({ target: { name: 'mode', value } });
+                            // Reset to basic tab when hiding current tab (Simple mode
+                            // keeps every relationship tab except Medications)
+                            if (
+                              value === 'simple' &&
+                              activeTab === 'medications'
+                            ) {
+                              setActiveTab('basic');
+                            }
+                            if (
+                              value === 'advanced' &&
+                              activeTab === 'schedule'
+                            ) {
+                              setActiveTab('basic');
+                            }
+                          }}
+                          data={[
+                            {
+                              value: 'simple',
+                              label: t('treatments.mode.simple', 'Simple'),
+                            },
+                            {
+                              value: 'advanced',
+                              label: t(
+                                'shared:labels.treatmentPlan',
+                                'Treatment Plan'
+                              ),
+                            },
+                          ]}
+                          size="sm"
+                        />
+                        <Text size="xs" c="dimmed">
+                          {formData.mode === 'advanced'
+                            ? t(
+                                'treatments.mode.advancedDescription',
+                                'Medication-centric plan with per-medication overrides'
+                              )
+                            : t(
+                                'treatments.mode.simpleDescription',
+                                'Basic tracking with schedule and dosage'
+                              )}
+                        </Text>
+                      </Stack>
+                    </Grid.Col>
+                  )}
                   <Grid.Col span={{ base: 12, sm: 6 }}>
                     <TextInput
                       label={t('shared:fields.treatmentName', 'Treatment Name')}
                       value={formData.treatment_name || ''}
                       onChange={handleTextInputChange('treatment_name')}
-                      placeholder={t('treatments.form.enterTreatmentName', 'Enter treatment name')}
+                      placeholder={t(
+                        'treatments.form.enterTreatmentName',
+                        'Enter treatment name'
+                      )}
                       required
-                      description={t('treatments.form.treatmentNameDesc', 'Name of the treatment')}
+                      description={t(
+                        'treatments.form.treatmentNameDesc',
+                        'Name of the treatment'
+                      )}
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 6 }}>
                     <Select
-                      label={t('shared:fields.treatmentType', 'Treatment Category')}
+                      label={t(
+                        'shared:fields.treatmentType',
+                        'Treatment Category'
+                      )}
                       value={formData.treatment_type || null}
                       data={(() => {
                         const predefinedOptions = [
-                          { value: 'medication_therapy', label: 'Medication Therapy' },
-                          { value: 'physical_therapy', label: 'Physical Therapy' },
-                          { value: 'surgery_procedure', label: 'Surgery / Procedure' },
-                          { value: 'lifestyle_dietary', label: 'Lifestyle / Dietary' },
-                          { value: 'monitoring', label: 'Monitoring / Observation' },
-                          { value: 'mental_health', label: 'Mental Health / Counseling' },
+                          {
+                            value: 'medication_therapy',
+                            label: 'Medication Therapy',
+                          },
+                          {
+                            value: 'physical_therapy',
+                            label: 'Physical Therapy',
+                          },
+                          {
+                            value: 'surgery_procedure',
+                            label: 'Surgery / Procedure',
+                          },
+                          {
+                            value: 'lifestyle_dietary',
+                            label: 'Lifestyle / Dietary',
+                          },
+                          {
+                            value: 'monitoring',
+                            label: 'Monitoring / Observation',
+                          },
+                          {
+                            value: 'mental_health',
+                            label: 'Mental Health / Counseling',
+                          },
                           { value: 'rehabilitation', label: 'Rehabilitation' },
-                          { value: 'alternative', label: 'Alternative / Complementary' },
-                          { value: 'combination', label: 'Combination Therapy' },
+                          {
+                            value: 'alternative',
+                            label: 'Alternative / Complementary',
+                          },
+                          {
+                            value: 'combination',
+                            label: 'Combination Therapy',
+                          },
                           { value: 'other', label: 'Other' },
                         ];
                         // If current value is custom (not in predefined list), add it
                         const currentValue = formData.treatment_type;
-                        if (currentValue && !predefinedOptions.find(o => o.value === currentValue)) {
-                          return [{ value: currentValue, label: currentValue }, ...predefinedOptions];
+                        if (
+                          currentValue &&
+                          !predefinedOptions.find(o => o.value === currentValue)
+                        ) {
+                          return [
+                            { value: currentValue, label: currentValue },
+                            ...predefinedOptions,
+                          ];
                         }
                         return predefinedOptions;
                       })()}
-                      onChange={(value) => {
-                        onInputChange({ target: { name: 'treatment_type', value: value || '' } });
+                      onChange={value => {
+                        onInputChange({
+                          target: {
+                            name: 'treatment_type',
+                            value: value || '',
+                          },
+                        });
                       }}
-                      placeholder={t('treatments.form.treatmentTypePlaceholder', 'Select or type category')}
-                      description={t('treatments.form.treatmentTypeDesc', 'Select a category or type your own')}
+                      placeholder={t(
+                        'treatments.form.treatmentTypePlaceholder',
+                        'Select or type category'
+                      )}
+                      description={t(
+                        'treatments.form.treatmentTypeDesc',
+                        'Select a category or type your own'
+                      )}
                       clearable
                       searchable
                       creatable
-                      getCreateLabel={(query) => `+ Use "${query}"`}
-                      onCreate={(query) => {
-                        onInputChange({ target: { name: 'treatment_type', value: query } });
+                      getCreateLabel={query => `+ Use "${query}"`}
+                      onCreate={query => {
+                        onInputChange({
+                          target: { name: 'treatment_type', value: query },
+                        });
                         return { value: query, label: query };
                       }}
                       comboboxProps={{ withinPortal: true, zIndex: 3000 }}
@@ -459,34 +672,68 @@ const TreatmentFormWrapper = ({
                       label={t('shared:fields.status', 'Status')}
                       value={formData.status || null}
                       data={[
-                        { value: 'planned', label: t('treatments.form.statusPlanned', 'Planned') },
-                        { value: 'active', label: t('shared:labels.active', 'Active') },
-                        { value: 'on-hold', label: t('treatments.form.statusOnHold', 'On Hold') },
-                        { value: 'completed', label: t('shared:fields.completed', 'Completed') },
-                        { value: 'cancelled', label: t('shared:fields.cancelled', 'Cancelled') },
+                        {
+                          value: 'planned',
+                          label: t('treatments.form.statusPlanned', 'Planned'),
+                        },
+                        {
+                          value: 'active',
+                          label: t('shared:labels.active', 'Active'),
+                        },
+                        {
+                          value: 'on-hold',
+                          label: t('treatments.form.statusOnHold', 'On Hold'),
+                        },
+                        {
+                          value: 'completed',
+                          label: t('shared:fields.completed', 'Completed'),
+                        },
+                        {
+                          value: 'cancelled',
+                          label: t('shared:fields.cancelled', 'Cancelled'),
+                        },
                       ]}
-                      onChange={(value) => {
-                        onInputChange({ target: { name: 'status', value: value || '' } });
+                      onChange={value => {
+                        onInputChange({
+                          target: { name: 'status', value: value || '' },
+                        });
                       }}
-                      placeholder={t('shared:fields.selectStatus', 'Select status')}
-                      description={t('treatments.form.statusDesc', 'Current treatment status')}
+                      placeholder={t(
+                        'shared:fields.selectStatus',
+                        'Select status'
+                      )}
+                      description={t(
+                        'treatments.form.statusDesc',
+                        'Current treatment status'
+                      )}
                       clearable
                       comboboxProps={{ withinPortal: true, zIndex: 3000 }}
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 6 }}>
                     <Select
-                      label={t('shared:labels.relatedCondition', 'Related Condition')}
+                      label={t(
+                        'shared:labels.relatedCondition',
+                        'Related Condition'
+                      )}
                       value={formData.condition_id || null}
                       data={conditionsOptions.map(condition => ({
                         value: condition.id.toString(),
                         label: `${condition.diagnosis}${condition.severity ? ` (${condition.severity})` : ''}`,
                       }))}
-                      onChange={(value) => {
-                        onInputChange({ target: { name: 'condition_id', value: value || '' } });
+                      onChange={value => {
+                        onInputChange({
+                          target: { name: 'condition_id', value: value || '' },
+                        });
                       }}
-                      placeholder={t('treatments.form.selectCondition', 'Select condition')}
-                      description={t('treatments.form.relatedConditionDesc', 'Link this treatment to a condition')}
+                      placeholder={t(
+                        'treatments.form.selectCondition',
+                        'Select condition'
+                      )}
+                      description={t(
+                        'treatments.form.relatedConditionDesc',
+                        'Link this treatment to a condition'
+                      )}
                       searchable
                       clearable
                       comboboxProps={{ withinPortal: true, zIndex: 3000 }}
@@ -494,35 +741,50 @@ const TreatmentFormWrapper = ({
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 6 }}>
-                    <Select
+                    <PractitionerSelectWithCreate
+                      value={
+                        formData.practitioner_id
+                          ? String(formData.practitioner_id)
+                          : null
+                      }
+                      onChange={value =>
+                        onInputChange({
+                          target: {
+                            name: 'practitioner_id',
+                            value: value || '',
+                          },
+                        })
+                      }
+                      practitioners={practitionersOptions}
+                      onPractitionerCreated={onPractitionerCreated}
                       label={t('shared:fields.practitioner', 'Practitioner')}
-                      value={formData.practitioner_id || null}
-                      data={practitionersOptions.map(prac => ({
-                        value: prac.id.toString(),
-                        label: `${prac.name}${prac.specialty ? ` - ${prac.specialty}` : ''}`,
-                      }))}
-                      onChange={(value) => {
-                        onInputChange({ target: { name: 'practitioner_id', value: value || '' } });
-                      }}
-                      placeholder={t('shared:fields.selectPractitioner', 'Select practitioner')}
-                      description={t('treatments.form.practitionerDesc', 'Healthcare provider administering treatment')}
-                      searchable
-                      clearable
-                      comboboxProps={{ withinPortal: true, zIndex: 3000 }}
-                      disabled={practitionersLoading}
+                      placeholder={t(
+                        'shared:fields.selectPractitioner',
+                        'Select practitioner'
+                      )}
+                      description={t(
+                        'treatments.form.practitionerDesc',
+                        'Healthcare provider administering treatment'
+                      )}
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 6 }}>
                     <DateInput
                       label={t('shared:labels.startDate', 'Start Date')}
                       value={parseDateInput(formData.start_date)}
-                      onChange={(date) => {
+                      onChange={date => {
                         const formattedDate = formatDateInputChange(date);
-                        onInputChange({ target: { name: 'start_date', value: formattedDate } });
+                        onInputChange({
+                          target: { name: 'start_date', value: formattedDate },
+                        });
                       }}
                       placeholder={dateInputFormat}
                       valueFormat={dateInputFormat}
-                      description={t('treatments.form.startDateDesc', 'When treatment is planned to begin or began')}
+                      dateParser={dateParser}
+                      description={t(
+                        'treatments.form.startDateDesc',
+                        'When treatment is planned to begin or began'
+                      )}
                       clearable
                       firstDayOfWeek={0}
                       popoverProps={{ withinPortal: true, zIndex: 3000 }}
@@ -532,13 +794,19 @@ const TreatmentFormWrapper = ({
                     <DateInput
                       label={t('shared:labels.endDate', 'End Date')}
                       value={parseDateInput(formData.end_date)}
-                      onChange={(date) => {
+                      onChange={date => {
                         const formattedDate = formatDateInputChange(date);
-                        onInputChange({ target: { name: 'end_date', value: formattedDate } });
+                        onInputChange({
+                          target: { name: 'end_date', value: formattedDate },
+                        });
                       }}
                       placeholder={dateInputFormat}
                       valueFormat={dateInputFormat}
-                      description={t('treatments.form.endDateDesc', 'When treatment ends (if applicable)')}
+                      dateParser={dateParser}
+                      description={t(
+                        'treatments.form.endDateDesc',
+                        'When treatment ends (if applicable)'
+                      )}
                       clearable
                       firstDayOfWeek={0}
                       minDate={parseDateInput(formData.start_date) || undefined}
@@ -546,33 +814,35 @@ const TreatmentFormWrapper = ({
                     />
                   </Grid.Col>
                   <Grid.Col span={12}>
-                    <Textarea
+                    <NotesField
+                      name="description"
                       label={t('shared:labels.description', 'Description')}
                       value={formData.description || ''}
                       onChange={handleTextInputChange('description')}
-                      placeholder={t('treatments.form.descriptionPlaceholder', 'Describe the treatment')}
-                      description={t('treatments.form.descriptionDesc', 'Brief description of the treatment')}
-                      rows={3}
-                      minRows={2}
-                      autosize
+                      placeholder={t(
+                        'treatments.form.descriptionPlaceholder',
+                        'Describe the treatment'
+                      )}
+                      description={t(
+                        'treatments.form.descriptionDesc',
+                        'Brief description of the treatment'
+                      )}
                     />
                   </Grid.Col>
                   <Grid.Col span={12}>
-                    <Box>
-                      <Text size="sm" fw={500} mb="xs">
-                        {t('shared:labels.tags', 'Tags')}
-                      </Text>
-                      <Text size="xs" c="dimmed" mb="xs">
-                        {t('treatments.form.tagsDesc', 'Add tags to categorize and organize treatments')}
-                      </Text>
-                      <TagInput
-                        value={formData.tags || []}
-                        onChange={(tags) => {
-                          onInputChange({ target: { name: 'tags', value: tags } });
-                        }}
-                        placeholder={t('shared:fields.addTags', 'Add tags...')}
-                      />
-                    </Box>
+                    <TagsField
+                      value={formData.tags || []}
+                      onChange={tags => {
+                        onInputChange({
+                          target: { name: 'tags', value: tags },
+                        });
+                      }}
+                      description={t(
+                        'treatments.form.tagsDesc',
+                        'Add tags to categorize and organize treatments'
+                      )}
+                      placeholder={t('shared:fields.addTags', 'Add tags...')}
+                    />
                   </Grid.Col>
                 </Grid>
 
@@ -588,8 +858,7 @@ const TreatmentFormWrapper = ({
                       <Text size="sm">
                         {editingTreatment
                           ? `This treatment has ${totalBadgeCount} linked item${totalBadgeCount !== 1 ? 's' : ''} in the Treatment Plan`
-                          : `${totalBadgeCount} item${totalBadgeCount !== 1 ? 's' : ''} selected to link when treatment is created`
-                        }
+                          : `${totalBadgeCount} item${totalBadgeCount !== 1 ? 's' : ''} selected to link when treatment is created`}
                       </Text>
                       <Button
                         variant="subtle"
@@ -611,11 +880,20 @@ const TreatmentFormWrapper = ({
                   <Grid>
                     <Grid.Col span={{ base: 12, sm: 6 }}>
                       <TextInput
-                        label={t('treatments.form.dosageAmount', 'Dosage/Amount')}
+                        label={t(
+                          'treatments.form.dosageAmount',
+                          'Dosage/Amount'
+                        )}
                         value={formData.dosage || ''}
                         onChange={handleTextInputChange('dosage')}
-                        placeholder={t('treatments.form.dosagePlaceholder', 'e.g., 10mg, 1 session')}
-                        description={t('treatments.form.dosageDesc', 'Amount or dosage per treatment')}
+                        placeholder={t(
+                          'treatments.form.dosagePlaceholder',
+                          'e.g., 10mg, 1 session'
+                        )}
+                        description={t(
+                          'treatments.form.dosageDesc',
+                          'Amount or dosage per treatment'
+                        )}
                       />
                     </Grid.Col>
                     <Grid.Col span={{ base: 12, sm: 6 }}>
@@ -623,13 +901,35 @@ const TreatmentFormWrapper = ({
                         label={t('shared:fields.frequency', 'Frequency')}
                         value={formData.frequency || ''}
                         onChange={handleTextInputChange('frequency')}
-                        placeholder={t('treatments.form.frequencyPlaceholder', 'e.g., Daily, Twice weekly')}
-                        description={t('treatments.form.frequencyDesc', 'How often treatment is administered')}
+                        placeholder={t(
+                          'treatments.form.frequencyPlaceholder',
+                          'e.g., Daily, Twice weekly'
+                        )}
+                        description={t(
+                          'treatments.form.frequencyDesc',
+                          'How often treatment is administered'
+                        )}
                       />
                     </Grid.Col>
                   </Grid>
                 </Box>
               </Tabs.Panel>
+            )}
+
+            {/* Injuries and Symptoms Tabs (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <RecordLinkPanels
+                kinds={RECORD_OWNER_KINDS.treatments}
+                recordPath="treatments"
+                record="treatment"
+                recordId={editingTreatment?.id}
+                activeTab={activeTab}
+                patientId={patientId}
+                pendingLinks={pendingRelationships}
+                onPendingChange={(kind, next) =>
+                  setPendingRelationships(prev => ({ ...prev, [kind]: next }))
+                }
+              />
             )}
 
             {/* Documents Tab */}
@@ -650,46 +950,63 @@ const TreatmentFormWrapper = ({
             {/* Notes Tab */}
             <Tabs.Panel value="notes">
               <Box mt="md">
-                <Textarea
+                <NotesField
+                  name="notes"
                   label={t('treatments.form.treatmentNotes', 'Treatment Notes')}
                   value={formData.notes || ''}
                   onChange={handleTextInputChange('notes')}
-                  placeholder={t('treatments.form.notesPlaceholder', 'Enter treatment notes, observations, or additional details')}
-                  description={t('treatments.form.notesDesc', 'Additional information about this treatment')}
-                  rows={5}
-                  minRows={3}
-                  autosize
+                  placeholder={t(
+                    'treatments.form.notesPlaceholder',
+                    'Enter treatment notes, observations, or additional details'
+                  )}
+                  description={t(
+                    'treatments.form.notesDesc',
+                    'Additional information about this treatment'
+                  )}
                 />
               </Box>
             </Tabs.Panel>
           </Tabs>
 
-          {/* Relationship content - rendered outside Tabs to preserve state across tab switches */}
-          {formData.mode === 'advanced' && (
-            <Box mt="md" style={{
-              display: RELATIONSHIP_TABS.includes(activeTab) ? 'block' : 'none'
-            }}>
-              {editingTreatment ? (
-                <TreatmentRelationshipsManager
-                  activeSection={TAB_TO_SECTION[activeTab] || 'medications'}
-                  treatmentId={editingTreatment.id}
-                  patientId={editingTreatment.patient_id}
-                  isViewMode={false}
-                  onCountsChange={setRelationshipCounts}
-                />
-              ) : (
-                <TreatmentPlanSetup
-                  activeSection={TAB_TO_SECTION[activeTab] || 'medications'}
-                  pendingRelationships={pendingRelationships}
-                  onRelationshipsChange={setPendingRelationships}
-                />
-              )}
-            </Box>
-          )}
+          {/* Relationship content - rendered outside Tabs to preserve state across tab switches.
+              Simple mode has no Medications tab, so there it mounts only while one of its
+              relationship tabs is active. */}
+          {!subDialog &&
+            (formData.mode === 'advanced' ||
+              RELATIONSHIP_TABS.includes(activeTab)) && (
+              <Box
+                mt="md"
+                style={{
+                  display: RELATIONSHIP_TABS.includes(activeTab)
+                    ? 'block'
+                    : 'none',
+                }}
+              >
+                {editingTreatment ? (
+                  <TreatmentRelationshipsManager
+                    activeSection={TAB_TO_SECTION[activeTab] || 'medications'}
+                    treatmentId={editingTreatment.id}
+                    patientId={editingTreatment.patient_id}
+                    isViewMode={false}
+                  />
+                ) : (
+                  <TreatmentPlanSetup
+                    activeSection={TAB_TO_SECTION[activeTab] || 'medications'}
+                    pendingRelationships={pendingRelationships}
+                    patientId={patientId}
+                    onRelationshipsChange={setPendingRelationships}
+                  />
+                )}
+              </Box>
+            )}
 
           {/* Form Actions */}
           <Group justify="flex-end" gap="sm">
-            <Button variant="default" onClick={onClose} disabled={isLoading || isSubmitting}>
+            <Button
+              variant="default"
+              onClick={onClose}
+              disabled={isLoading || isSubmitting}
+            >
               {t('shared:fields.cancel', 'Cancel')}
             </Button>
             <SubmitButton
@@ -698,14 +1015,11 @@ const TreatmentFormWrapper = ({
             >
               {editingTreatment
                 ? t('treatments.form.updateTreatment', 'Update Treatment')
-                : pendingCount > 0
-                  ? t('treatments.form.createWithLinks', `Create Treatment & Link ${pendingCount} Item${pendingCount !== 1 ? 's' : ''}`)
-                  : t('treatments.form.createTreatment', 'Create Treatment')
-              }
+                : t('treatments.form.createTreatment', 'Create Treatment')}
             </SubmitButton>
           </Group>
         </Stack>
-      </form>
+      </RecordForm>
     </Modal>
   );
 };

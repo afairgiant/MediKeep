@@ -1,21 +1,26 @@
+import re
 from pathlib import Path
-from typing import Any, Optional, Type
-import traceback
+from typing import Any, Optional
 
-from fastapi import APIRouter, Request, status, HTTPException
+from fastapi import APIRouter, HTTPException, Request, status
+from sqlalchemy import select
+from sqlalchemy.exc import DatabaseError, IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import SQLAlchemyError, IntegrityError, DatabaseError
 
 from app.api import deps
 from app.api.activity_logging import log_create, log_delete, log_update
-from app.core.utils.datetime_utils import get_timezone_info
-from app.core.logging.config import get_logger
-from app.core.http.error_handling import (
-    NotFoundException,
-    handle_database_errors,
-    DatabaseException
-)
 from app.core.constants import LAB_TEST_COMPONENT_LIMITS
+from app.core.http.error_handling import (
+    BusinessLogicException,
+    DatabaseException,
+    NotFoundException,
+    ValidationException,
+    handle_database_errors,
+)
+from app.core.logging.config import get_logger
+from app.core.utils.client_ip import get_client_ip
+from app.core.utils.datetime_utils import get_timezone_info
+from app.services.generic_entity_file_service import GenericEntityFileService
 
 logger = get_logger(__name__, "app")
 
@@ -28,7 +33,9 @@ def timezone_info():
     return get_timezone_info()
 
 
-def handle_not_found(obj: Any, entity_name: str, request: Optional[Request] = None) -> None:
+def handle_not_found(
+    obj: Any, entity_name: str, request: Optional[Request] = None
+) -> None:
     """
     Standard 404 error handler for entities.
 
@@ -42,9 +49,7 @@ def handle_not_found(obj: Any, entity_name: str, request: Optional[Request] = No
     """
     if not obj:
         raise NotFoundException(
-            resource=entity_name,
-            message=f"{entity_name} not found",
-            request=request
+            resource=entity_name, message=f"{entity_name} not found", request=request
         )
 
 
@@ -67,7 +72,7 @@ def verify_patient_ownership(
     entity_name: str,
     db: Optional[Session] = None,
     current_user: Optional[Any] = None,
-    permission: str = 'view',
+    permission: str = "view",
 ) -> None:
     """
     Verify that a medical record belongs to a patient accessible by the current user.
@@ -94,6 +99,43 @@ def verify_patient_ownership(
         current_user=current_user,
         permission=permission,
     )
+
+
+def verify_same_patient_references(
+    db: Session, model: Any, data: dict, patient_id: int
+) -> None:
+    """
+    Refuse a record or link that names a record of another patient.
+
+    Which fields name a record is read from the model's foreign keys, so a reference
+    added later is held to the same rule. A record that does not exist and one of
+    another patient get the same answer, so the answer does not say which ids exist.
+
+    Args:
+        db: Database session
+        model: SQLAlchemy model being written
+        data: Values being written, by column name
+        patient_id: Patient the written record belongs to
+
+    Raises:
+        NotFoundException: If a named record is not one of this patient's
+    """
+    for column in model.__table__.columns:
+        record_id = data.get(column.name)
+        if record_id is None:
+            continue
+        for foreign_key in column.foreign_keys:
+            target = foreign_key.column.table
+            if "patient_id" not in target.columns:
+                continue
+            owner_id = db.execute(
+                select(target.c.patient_id).where(foreign_key.column == record_id)
+            ).scalar_one_or_none()
+            if owner_id is None or owner_id != patient_id:
+                label = column.name.removesuffix("_id").replace("_", " ")
+                raise NotFoundException(
+                    message=f"{label.capitalize()} not found", request=None
+                )
 
 
 def handle_entity_operation_logging(
@@ -157,9 +199,12 @@ def handle_create_with_logging(
     user_id: int,
     entity_name: str,
     request: Optional[Request] = None,
+    current_user_patient_id: int = None,
+    current_user: Any = None,
+    permission: str = "edit",
 ) -> Any:
     """
-    Handle entity creation with standardized logging.
+    Handle entity creation with standardized logging and ownership verification.
 
     Args:
         db: Database session
@@ -169,16 +214,36 @@ def handle_create_with_logging(
         user_id: Current user ID
         entity_name: Name of entity type for logging
         request: Request object for additional logging
+        current_user_patient_id: Current user's patient ID (for ownership verification)
+        current_user: Current user object (for multi-patient access verification)
+        permission: Required permission level (default: 'edit')
 
     Returns:
         Created entity object
 
     Raises:
-        HTTPException: If creation fails
+        HTTPException: If creation fails or user lacks permission
     """
-    user_ip = request.client.host if request and request.client else "unknown"
+    user_ip = get_client_ip(request) if request else "unknown"
 
     with handle_database_errors(request=request):
+        # SECURITY: Verify user has permission to create records for this patient
+        if current_user_patient_id is not None:
+            if getattr(obj_in, "patient_id", None) is not None:
+                verify_patient_ownership(
+                    obj=obj_in,
+                    current_user_patient_id=current_user_patient_id,
+                    entity_name=entity_name,
+                    db=db,
+                    current_user=current_user,
+                    permission=permission,
+                )
+
+        if getattr(obj_in, "patient_id", None) is not None:
+            verify_same_patient_references(
+                db, crud_obj.model, obj_in.model_dump(), obj_in.patient_id
+            )
+
         entity_obj = crud_obj.create(db=db, obj_in=obj_in)
         entity_id = getattr(entity_obj, "id", None)
         patient_id = getattr(entity_obj, "patient_id", None)
@@ -206,6 +271,31 @@ def handle_create_with_logging(
         return entity_obj
 
 
+def ensure_reminder_can_send(
+    db: Session, record: Any, event_type: str, record_label: str
+) -> int:
+    """Owner user id to send ``record``'s test reminder to.
+
+    Raises BusinessLogicException (400) when the record's reminders are off and
+    ValidationException (422) when the patient owner has no channel on for ``event_type``.
+    """
+    from app.services.notification_service import NotificationService
+
+    if not record.reminder_enabled:
+        raise BusinessLogicException(
+            message=f"Reminders are not enabled for this {record_label}."
+        )
+    owner_user_id = record.patient.owner_user_id
+    if not NotificationService(db).has_enabled_route(owner_user_id, event_type):
+        raise ValidationException(
+            message=(
+                f"No notification channel is enabled for {record_label} reminders. "
+                "Open Notification Settings to enable a channel."
+            ),
+        )
+    return owner_user_id
+
+
 def handle_update_with_logging(
     db: Session,
     crud_obj: Any,
@@ -217,7 +307,7 @@ def handle_update_with_logging(
     request: Optional[Request] = None,
     current_user_patient_id: int = None,
     current_user: Any = None,
-    permission: str = 'edit',
+    permission: str = "edit",
 ) -> Any:
     """
     Handle entity update with standardized logging and ownership verification.
@@ -240,8 +330,10 @@ def handle_update_with_logging(
 
     Raises:
         HTTPException: If entity not found, user lacks permission, or update fails
+        MergedRuleError: If the sent fields over the stored ones break one of
+            the update schema's ``MERGED_RULES`` (answered as 422)
     """
-    user_ip = request.client.host if request and request.client else "unknown"
+    user_ip = get_client_ip(request) if request else "unknown"
 
     with handle_database_errors(request=request):
         # Get existing entity
@@ -260,6 +352,11 @@ def handle_update_with_logging(
             )
 
         patient_id = getattr(entity_obj, "patient_id", None)
+
+        if patient_id is not None:
+            verify_same_patient_references(
+                db, crud_obj.model, obj_in.model_dump(exclude_unset=True), patient_id
+            )
 
         updated_entity = crud_obj.update(db=db, db_obj=entity_obj, obj_in=obj_in)
 
@@ -296,7 +393,8 @@ def handle_delete_with_logging(
     request: Optional[Request] = None,
     current_user_patient_id: int = None,
     current_user: Any = None,
-    permission: str = 'edit',
+    permission: str = "edit",
+    file_entity_types: tuple[str, ...] = (),
 ) -> dict[str, str]:
     """
     Handle entity deletion with standardized logging and ownership verification.
@@ -312,6 +410,9 @@ def handle_delete_with_logging(
         current_user_patient_id: Current user's patient ID (for ownership verification)
         current_user: Current user object (for multi-patient access verification)
         permission: Required permission level (default: 'edit')
+        file_entity_types: EntityFile entity types whose attachments are cleaned up
+            once the entity is deleted. Local files move to trash; Paperless and Papra
+            documents stay in those services. Empty for types without attachments.
 
     Returns:
         Success response dict
@@ -319,7 +420,7 @@ def handle_delete_with_logging(
     Raises:
         HTTPException: If entity not found, user lacks permission, or deletion fails
     """
-    user_ip = request.client.host if request and request.client else "unknown"
+    user_ip = get_client_ip(request) if request else "unknown"
 
     # Get existing entity
     entity_obj = crud_obj.get(db=db, id=entity_id)
@@ -350,6 +451,18 @@ def handle_delete_with_logging(
 
         crud_obj.delete(db=db, id=entity_id)
 
+        # After the delete, so a failed delete leaves the attachments in place.
+        # EntityFile.entity_id has no foreign key, so nothing cascades.
+        if file_entity_types:
+            file_service = GenericEntityFileService()
+            for file_entity_type in file_entity_types:
+                file_service.cleanup_entity_files_on_deletion(
+                    db=db,
+                    entity_type=file_entity_type,
+                    entity_id=entity_id,
+                    preserve_paperless=True,
+                )
+
         # Log successful deletion
         handle_entity_operation_logging(
             operation="deleted",
@@ -378,14 +491,16 @@ def handle_delete_with_logging(
         raise
 
 
-def ensure_directory_with_permissions(directory: Path, directory_name: str = "directory") -> None:
+def ensure_directory_with_permissions(
+    directory: Path, directory_name: str = "directory"
+) -> None:
     """
     Ensure directory exists with proper error handling for Docker bind mount permission issues.
-    
+
     Args:
         directory: Path object for the directory to create
         directory_name: Human-readable name for error messages
-        
+
     Raises:
         HTTPException: If directory cannot be created due to permissions or other errors
     """
@@ -412,73 +527,81 @@ def ensure_directory_with_permissions(directory: Path, directory_name: str = "di
         )
 
 
-def sanitize_error_for_client(error: Exception, operation_context: str = "operation") -> str:
+def sanitize_error_for_client(
+    error: Exception, operation_context: str = "operation"
+) -> str:
     """
     Sanitize error messages for client responses to prevent information disclosure.
-    
+
     This function strips internal details like stack traces, database schema information,
     file paths, and other sensitive system details from error messages.
-    
+
     Args:
         error: The exception that occurred
         operation_context: Brief description of the operation that failed (for logging)
-        
+
     Returns:
         A safe, generic error message suitable for client responses
     """
     # Map specific exception types to safe, generic error messages
     error_type = type(error).__name__
-    
+
     # Database-related errors - never expose schema details
     if isinstance(error, (SQLAlchemyError, IntegrityError, DatabaseError)):
         return "A database error occurred. Please try again later."
-    
+
     # Permission/authentication errors - keep generic
     if "permission" in str(error).lower() or "access" in str(error).lower():
         return "Access denied."
-    
+
     # Authentication-related errors - don't reveal specifics
-    if any(keyword in str(error).lower() for keyword in ["auth", "token", "login", "credential"]):
+    if any(
+        keyword in str(error).lower()
+        for keyword in ["auth", "token", "login", "credential"]
+    ):
         return "Authentication failed."
-    
+
     # Connection/network errors - keep minimal
-    if any(keyword in str(error).lower() for keyword in ["connection", "network", "timeout", "refused"]):
+    if any(
+        keyword in str(error).lower()
+        for keyword in ["connection", "network", "timeout", "refused"]
+    ):
         return "Service temporarily unavailable. Please try again later."
-    
+
     # Validation errors - can be more specific but still safe
     if "validation" in str(error).lower() or "invalid" in str(error).lower():
         return "Invalid input provided."
-    
+
     # File/IO errors - don't expose paths
     if isinstance(error, (IOError, OSError, FileNotFoundError, PermissionError)):
         return "File operation failed."
-    
+
     # Default safe message for any other errors
     return f"An error occurred during {operation_context}. Please try again later."
 
 
 def log_and_sanitize_error(
     logger_instance: Any,
-    error: Exception, 
+    error: Exception,
     operation_context: str,
     user_id: Optional[int] = None,
-    extra_context: Optional[dict] = None
+    extra_context: Optional[dict] = None,
 ) -> str:
     """
     Log the full error details server-side and return a sanitized message for the client.
-    
+
     This function ensures that:
     1. Full error details (including stack traces) are logged server-side for debugging
     2. Only safe, sanitized error messages are returned to clients
     3. No internal system details are exposed to clients
-    
+
     Args:
         logger_instance: Logger to use for server-side error logging
         error: The exception that occurred
         operation_context: Brief description of what operation failed
         user_id: ID of the user (if available) for correlation
         extra_context: Additional context data for logging
-        
+
     Returns:
         Sanitized error message safe for client responses
     """
@@ -487,20 +610,20 @@ def log_and_sanitize_error(
         "error_type": type(error).__name__,
         "operation": operation_context,
     }
-    
+
     if user_id:
         log_context["user_id"] = user_id
-        
+
     if extra_context:
         log_context.update(extra_context)
-    
+
     # Log full error details server-side (including stack trace for debugging)
     logger_instance.error(
         f"Error during {operation_context}: {str(error)}",
         extra=log_context,
-        exc_info=True  # This includes the full stack trace in server logs
+        exc_info=True,  # This includes the full stack trace in server logs
     )
-    
+
     # Return sanitized message for client
     return sanitize_error_for_client(error, operation_context)
 
@@ -511,16 +634,16 @@ def create_sanitized_http_exception(
     status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR,
     logger_instance: Optional[Any] = None,
     user_id: Optional[int] = None,
-    extra_context: Optional[dict] = None
+    extra_context: Optional[dict] = None,
 ) -> HTTPException:
     """
     Create an HTTPException with a sanitized error message that doesn't expose internal details.
-    
+
     This function handles the complete flow of:
     1. Logging the full error details server-side
     2. Creating a safe HTTPException for the client
     3. Ensuring no sensitive information is leaked
-    
+
     Args:
         error: The original exception
         operation_context: Description of the operation that failed
@@ -528,26 +651,19 @@ def create_sanitized_http_exception(
         logger_instance: Logger for server-side logging (uses default if None)
         user_id: User ID for correlation (if available)
         extra_context: Additional context for logging
-        
+
     Returns:
         HTTPException with sanitized error message
     """
     # Use provided logger or fall back to module logger
     log_instance = logger_instance or logger
-    
+
     # Log error and get sanitized message
     sanitized_message = log_and_sanitize_error(
-        log_instance, 
-        error, 
-        operation_context, 
-        user_id, 
-        extra_context
+        log_instance, error, operation_context, user_id, extra_context
     )
-    
-    return HTTPException(
-        status_code=status_code,
-        detail=sanitized_message
-    )
+
+    return HTTPException(status_code=status_code, detail=sanitized_message)
 
 
 def validate_search_input(query: str, max_length: int = None) -> str:
@@ -569,41 +685,44 @@ def validate_search_input(query: str, max_length: int = None) -> str:
     if not query:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Search query cannot be empty"
+            detail="Search query cannot be empty",
         )
 
     # Remove leading/trailing whitespace and trailing punctuation
-    query = query.strip().rstrip(',;:')
+    query = query.strip().rstrip(",;:")
 
     # Check length
     if len(query) > max_length:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Search query too long. Maximum {max_length} characters allowed."
+            detail=f"Search query too long. Maximum {max_length} characters allowed.",
         )
 
     # Check for minimum length
     if len(query) < 1:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Search query must be at least 1 character long"
+            detail="Search query must be at least 1 character long",
         )
 
-    # Remove or replace potentially problematic characters
-    # Allow alphanumeric, spaces, hyphens, underscores, periods, commas, parentheses, forward slashes, percent signs
-    import re
-    if not re.match(r'^[a-zA-Z0-9\s\-_.,()\/\%]+$', query):
+    # Reject control characters and characters with no legitimate use in a search
+    # term (quotes, semicolons, angle brackets, backslashes, backticks). We rely on
+    # parameterized queries for SQL injection protection, so this is just a sanity
+    # filter - it deliberately does NOT restrict to ASCII, since test/component
+    # names are user-defined and may be in any of the app's supported languages
+    # (e.g. Chinese, Thai, Cyrillic, accented Latin characters).
+    if re.search(r"[\x00-\x1f\x7f'\"`;<>\\]", query):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Search query contains invalid characters. Only letters, numbers, spaces, hyphens, underscores, periods, commas, parentheses, forward slashes, and percent signs are allowed."
+            detail="Search query contains invalid characters.",
         )
 
     # Note: We allow % in test names (e.g., "% Free Testosterone") since we use parameterized queries
     # Only prevent excessive underscores which could be used for SQL LIKE wildcards
-    if query.count('_') > 10:
+    if query.count("_") > 10:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Search query contains too many underscore characters"
+            detail="Search query contains too many underscore characters",
         )
 
     return query

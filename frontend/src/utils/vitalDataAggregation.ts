@@ -6,16 +6,18 @@
  */
 
 import { VitalDataPoint } from '../components/medical/vitals/types';
+import { timezoneService } from '../services/timezoneService';
+import { formatDateInputChange, parseDateInput } from './dateUtils';
 
 export type AggregationPeriod = 'daily' | 'weekly' | 'biweekly' | 'monthly';
 
 export interface AggregatedDataPoint {
-  date: string;           // Start of period (ISO date string)
-  periodLabel: string;    // Display label (e.g., "Jan 2020", "Week of Jan 1")
+  date: string; // Start of period (ISO date string)
+  periodLabel: string; // Display label (e.g., "Jan 2020", "Week of Jan 1")
   average: number;
   min: number;
   max: number;
-  count: number;          // Number of readings in period
+  count: number; // Number of readings in period
   // For blood pressure, we also track secondary values
   secondaryAverage?: number | null;
   secondaryMin?: number | null;
@@ -42,7 +44,9 @@ export interface AggregationResult {
  *   regardless of time span. Detected by peak day, not average,
  *   so it works even when CGM data covers only part of the range.
  */
-export function getAggregationPeriod(dataPoints: VitalDataPoint[]): AggregationPeriod | null {
+export function getAggregationPeriod(
+  dataPoints: VitalDataPoint[]
+): AggregationPeriod | null {
   if (dataPoints.length === 0) return null;
 
   const dates = dataPoints.map(p => new Date(p.recorded_date));
@@ -50,14 +54,12 @@ export function getAggregationPeriod(dataPoints: VitalDataPoint[]): AggregationP
   const newest = Math.max(...dates.map(d => d.getTime()));
   const spanDays = Math.max(1, (newest - oldest) / (1000 * 60 * 60 * 24));
 
-  // Density check: count readings per calendar day (local timezone).
+  // Density check: count readings per calendar day (facility timezone).
   // If ANY day has >10 readings (e.g., CGM data), aggregate to daily.
   // This works regardless of total time span or how many days have CGM data.
-  // Uses local date parts to avoid UTC midnight date-shift issues.
   const countsByDay = new Map<string, number>();
   for (const p of dataPoints) {
-    const d = new Date(p.recorded_date);
-    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const day = timezoneService.getDateKey(p.recorded_date);
     countsByDay.set(day, (countsByDay.get(day) || 0) + 1);
   }
   const maxPerDay = Math.max(...countsByDay.values());
@@ -100,7 +102,11 @@ function getPeriodStart(date: Date, period: AggregationPeriod): Date {
     case 'biweekly': {
       // Start of bi-weekly period (aligned to year start)
       const startOfYear = new Date(d.getFullYear(), 0, 1);
-      const daysSinceYearStart = Math.floor((d.getTime() - startOfYear.getTime()) / (1000 * 60 * 60 * 24));
+      // Calendar days: a day is not always 24 hours long where clocks change
+      const dayNumber = (date: Date) =>
+        Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) /
+        (1000 * 60 * 60 * 24);
+      const daysSinceYearStart = dayNumber(d) - dayNumber(startOfYear);
       const biweekNumber = Math.floor(daysSinceYearStart / 14);
       const biweekStart = new Date(startOfYear);
       biweekStart.setDate(biweekStart.getDate() + biweekNumber * 14);
@@ -120,11 +126,24 @@ function getPeriodStart(date: Date, period: AggregationPeriod): Date {
  * Get display label for a period
  */
 function getPeriodLabel(date: Date, period: AggregationPeriod): string {
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
 
   switch (period) {
     case 'daily':
-      return date.toISOString().split('T')[0];
+      return formatDateInputChange(date);
 
     case 'weekly':
       return `Week of ${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
@@ -143,7 +162,7 @@ function getPeriodLabel(date: Date, period: AggregationPeriod): string {
       return `${months[date.getMonth()]} ${date.getFullYear()}`;
 
     default:
-      return date.toISOString().split('T')[0];
+      return formatDateInputChange(date);
   }
 }
 
@@ -163,7 +182,10 @@ export function aggregateDataPoints(
   const groups = new Map<string, VitalDataPoint[]>();
 
   for (const point of dataPoints) {
-    const date = new Date(point.recorded_date);
+    // Local midnight of the reading's facility date, for calendar arithmetic
+    const date = parseDateInput(
+      timezoneService.getDateKey(point.recorded_date)
+    ) as Date;
     const periodStart = getPeriodStart(date, period);
     const key = periodStart.toISOString();
 
@@ -189,12 +211,13 @@ export function aggregateDataPoints(
       average: values.reduce((a, b) => a + b, 0) / values.length,
       min: Math.min(...values),
       max: Math.max(...values),
-      count: points.length
+      count: points.length,
     };
 
     // Add secondary value statistics if present
     if (secondaryValues.length > 0) {
-      aggregatedPoint.secondaryAverage = secondaryValues.reduce((a, b) => a + b, 0) / secondaryValues.length;
+      aggregatedPoint.secondaryAverage =
+        secondaryValues.reduce((a, b) => a + b, 0) / secondaryValues.length;
       aggregatedPoint.secondaryMin = Math.min(...secondaryValues);
       aggregatedPoint.secondaryMax = Math.max(...secondaryValues);
     }
@@ -203,8 +226,8 @@ export function aggregateDataPoints(
   }
 
   // Sort by date (oldest first for chart display)
-  return aggregatedPoints.sort((a, b) =>
-    new Date(a.date).getTime() - new Date(b.date).getTime()
+  return aggregatedPoints.sort(
+    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
   );
 }
 
@@ -216,7 +239,9 @@ export function aggregateDataPoints(
  *
  * @returns Aggregation result with aggregated points, period used, and total raw points
  */
-export function smartAggregateVitalData(dataPoints: VitalDataPoint[]): AggregationResult {
+export function smartAggregateVitalData(
+  dataPoints: VitalDataPoint[]
+): AggregationResult {
   const period = getAggregationPeriod(dataPoints);
 
   if (period === null) {
@@ -224,7 +249,7 @@ export function smartAggregateVitalData(dataPoints: VitalDataPoint[]): Aggregati
     return {
       aggregatedPoints: [],
       period: null,
-      totalRawPoints: dataPoints.length
+      totalRawPoints: dataPoints.length,
     };
   }
 
@@ -233,7 +258,7 @@ export function smartAggregateVitalData(dataPoints: VitalDataPoint[]): Aggregati
   return {
     aggregatedPoints,
     period,
-    totalRawPoints: dataPoints.length
+    totalRawPoints: dataPoints.length,
   };
 }
 
@@ -244,6 +269,7 @@ export function smartAggregateVitalData(dataPoints: VitalDataPoint[]): Aggregati
  */
 export function convertToChartData(aggregatedPoints: AggregatedDataPoint[]): {
   date: string;
+  timestamp: number;
   value: number;
   min: number;
   max: number;
@@ -255,7 +281,9 @@ export function convertToChartData(aggregatedPoints: AggregatedDataPoint[]): {
 }[] {
   // Data is already sorted oldest-first from aggregateDataPoints
   return aggregatedPoints.map(point => ({
-    date: point.date.split('T')[0],
+    // point.date is the instant of a local midnight: take its local date
+    date: formatDateInputChange(new Date(point.date)),
+    timestamp: new Date(point.date).getTime(),
     value: point.average,
     min: point.min,
     max: point.max,
@@ -263,7 +291,7 @@ export function convertToChartData(aggregatedPoints: AggregatedDataPoint[]): {
     secondaryMin: point.secondaryMin,
     secondaryMax: point.secondaryMax,
     count: point.count,
-    periodLabel: point.periodLabel
+    periodLabel: point.periodLabel,
   }));
 }
 
@@ -283,7 +311,7 @@ export function getAggregationDescription(
     daily: 'daily',
     weekly: 'weekly',
     biweekly: 'bi-weekly',
-    monthly: 'monthly'
+    monthly: 'monthly',
   };
 
   return `${rawCount} data points (${aggregatedCount} ${periodLabels[period]} averages displayed)`;

@@ -1,20 +1,71 @@
 from datetime import date
-from typing import TYPE_CHECKING, Optional, List
+from typing import TYPE_CHECKING, ClassVar, List, Optional
 
 from pydantic import (
-    BaseModel,
     ConfigDict,
-    model_validator,
-    field_validator,
     ValidationInfo,
+    field_validator,
+    model_validator,
 )
 
+from app.core.utils.datetime_utils import HHMM_24H_RE
 from app.models.enums import get_all_medication_statuses, get_all_medication_types
-from app.schemas.base_tags import TaggedEntityMixin
+from app.schemas.base_tags import (
+    TaggedEntityMixin,
+    TaggedEntityResponseMixin,
+    TaggedEntityUpdateMixin,
+)
+from app.schemas.merged_rules import MergedRule, ordered_check
+from app.schemas.read_model import read_model
+from app.schemas.validators import validate_text_field
 
 if TYPE_CHECKING:
     from app.schemas.pharmacy import Pharmacy
     from app.schemas.practitioner import Practitioner
+
+
+MAX_REMINDER_TIMES = 12
+MAX_REMINDER_MESSAGE_LENGTH = 200
+VALID_REMINDER_DAYS = frozenset(range(7))  # 0 = Monday … 6 = Sunday
+
+
+def _normalize_reminder_times(value):
+    """Shared validator body for reminder_times — sorts, dedups, enforces HH:MM."""
+    if value is None:
+        return None
+    if not isinstance(value, list):
+        raise ValueError("reminder_times must be a list of HH:MM strings")
+    if len(value) > MAX_REMINDER_TIMES:
+        raise ValueError(
+            f"At most {MAX_REMINDER_TIMES} reminder times allowed"
+        )
+    seen = set()
+    for entry in value:
+        if not isinstance(entry, str) or not HHMM_24H_RE.match(entry):
+            raise ValueError(
+                f"Reminder time '{entry}' must be in HH:MM 24-hour format"
+            )
+        if entry in seen:
+            raise ValueError(f"Duplicate reminder time: {entry}")
+        seen.add(entry)
+    return sorted(seen)
+
+
+def _normalize_reminder_days(value):
+    """Shared validator body for reminder_days — deduplicates, sorts, validates 0-6."""
+    if value is None:
+        return None
+    if not isinstance(value, list):
+        raise ValueError("reminder_days must be a list of integers (0=Mon - 6=Sun)")
+    invalid = [d for d in value if isinstance(d, bool) or not isinstance(d, int) or d not in VALID_REMINDER_DAYS]
+    if invalid:
+        raise ValueError(
+            f"reminder_days values must be integers 0-6 (Mon=0, Sun=6); invalid: {invalid}"
+        )
+    return sorted(set(value))
+
+
+check_effective_period = ordered_check("End date must be after start date")
 
 
 class MedicationBase(TaggedEntityMixin):
@@ -34,6 +85,10 @@ class MedicationBase(TaggedEntityMixin):
     pharmacy_id: Optional[int] = None
     notes: Optional[str] = None
     side_effects: Optional[str] = None
+    reminder_enabled: bool = False
+    reminder_times: Optional[List[str]] = None
+    reminder_message: Optional[str] = None
+    reminder_days: Optional[List[int]] = None
 
     @model_validator(mode="before")
     @classmethod
@@ -54,10 +109,26 @@ class MedicationBase(TaggedEntityMixin):
                 "pharmacy_id",
                 "notes",
                 "side_effects",
+                "reminder_message",
             ]:
                 if field in values and values[field] == "":
                     values[field] = None
         return values
+
+    @field_validator("reminder_times")
+    @classmethod
+    def validate_reminder_times(cls, v):
+        return _normalize_reminder_times(v)
+
+    @field_validator("reminder_message")
+    @classmethod
+    def validate_reminder_message(cls, v):
+        return validate_text_field(v, max_length=MAX_REMINDER_MESSAGE_LENGTH, field_name="Reminder message")
+
+    @field_validator("reminder_days")
+    @classmethod
+    def validate_reminder_days(cls, v):
+        return _normalize_reminder_days(v)
 
     @field_validator("medication_name")
     @classmethod
@@ -122,6 +193,7 @@ class MedicationBase(TaggedEntityMixin):
             "nasal",
             "rectal",
             "sublingual",
+            "aural",
         ]
         if v and v.lower() not in valid_routes:
             raise ValueError(f"Route must be one of: {', '.join(valid_routes)}")
@@ -155,10 +227,7 @@ class MedicationBase(TaggedEntityMixin):
     @classmethod
     def validate_effective_period(cls, v, info: ValidationInfo):
         """Validate that end date is after start date"""
-        # Only validate if both dates are provided and not None
-        if v and info.data.get("effective_period_start"):
-            if v < info.data["effective_period_start"]:
-                raise ValueError("End date must be after start date")
+        check_effective_period(info.data.get("effective_period_start"), v)
         return v
 
 
@@ -192,7 +261,7 @@ class MedicationCreate(MedicationBase):
         return stripped or None
 
 
-class MedicationUpdate(BaseModel):
+class MedicationUpdate(TaggedEntityUpdateMixin):
     """Schema for updating an existing medication"""
 
     medication_name: Optional[str] = None
@@ -209,7 +278,31 @@ class MedicationUpdate(BaseModel):
     pharmacy_id: Optional[int] = None
     notes: Optional[str] = None
     side_effects: Optional[str] = None
-    tags: Optional[List[str]] = None
+    reminder_enabled: Optional[bool] = None
+    reminder_times: Optional[List[str]] = None
+    reminder_message: Optional[str] = None
+    reminder_days: Optional[List[int]] = None
+
+    MERGED_RULES: ClassVar[tuple[MergedRule, ...]] = (
+        MergedRule(
+            ("effective_period_start", "effective_period_end"), check_effective_period
+        ),
+    )
+
+    @field_validator("reminder_times")
+    @classmethod
+    def validate_reminder_times(cls, v):
+        return _normalize_reminder_times(v)
+
+    @field_validator("reminder_message")
+    @classmethod
+    def validate_reminder_message(cls, v):
+        return validate_text_field(v, max_length=MAX_REMINDER_MESSAGE_LENGTH, field_name="Reminder message")
+
+    @field_validator("reminder_days")
+    @classmethod
+    def validate_reminder_days(cls, v):
+        return _normalize_reminder_days(v)
 
     @model_validator(mode="before")
     @classmethod
@@ -231,6 +324,7 @@ class MedicationUpdate(BaseModel):
                 "pharmacy_id",
                 "notes",
                 "side_effects",
+                "reminder_message",
             ]:
                 if field in values and values[field] == "":
                     values[field] = None
@@ -258,16 +352,6 @@ class MedicationUpdate(BaseModel):
             return v.strip()
         return v
 
-    @field_validator("effective_period_end")
-    @classmethod
-    def validate_end_date(cls, v, info: ValidationInfo):
-        """Validate end date - check against start date"""
-        # Only validate if both dates are provided and not None
-        if v and info.data.get("effective_period_start"):
-            if v < info.data["effective_period_start"]:
-                raise ValueError("End date must be after start date")
-        return v
-
     @field_validator("route")
     @classmethod
     def validate_route(cls, v):
@@ -283,6 +367,7 @@ class MedicationUpdate(BaseModel):
                 "nasal",
                 "rectal",
                 "sublingual",
+                "aural",
             ]
             if v.lower() not in valid_routes:
                 raise ValueError(f"Route must be one of: {', '.join(valid_routes)}")
@@ -334,7 +419,7 @@ class MedicationUpdate(BaseModel):
         return stripped or None
 
 
-class MedicationResponse(MedicationBase):
+class MedicationResponse(TaggedEntityResponseMixin, read_model(MedicationBase)):
     """Schema for medication response"""
 
     id: int
@@ -354,7 +439,9 @@ class MedicationWithRelations(MedicationResponse):
 
 
 # Enhanced response schema with nested objects
-class MedicationResponseWithNested(MedicationBase):
+class MedicationResponseWithNested(
+    TaggedEntityResponseMixin, read_model(MedicationBase)
+):
     """Schema for medication response with nested practitioner and pharmacy objects"""
 
     id: int
@@ -365,10 +452,12 @@ class MedicationResponseWithNested(MedicationBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+# Late imports to resolve forward references; must come after class definitions.
+# pylint: disable=wrong-import-position
 from app.schemas.pharmacy import Pharmacy
-
-# Import here to avoid circular imports
 from app.schemas.practitioner import Practitioner
+
+# pylint: enable=wrong-import-position
 
 # Rebuild the model to resolve forward references
 MedicationResponseWithNested.model_rebuild()

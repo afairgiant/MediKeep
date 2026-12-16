@@ -1,11 +1,10 @@
 from sqlalchemy import (
+    JSON,
     Boolean,
     Column,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
-    JSON,
     String,
     Text,
     UniqueConstraint,
@@ -14,6 +13,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class ReportTemplate(Base):
@@ -47,9 +47,9 @@ class ReportTemplate(Base):
     is_active = Column(Boolean, nullable=False, default=True)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
@@ -62,12 +62,12 @@ class ReportTemplate(Base):
         Index(
             "idx_report_template_is_active",
             "is_active",
-            postgresql_where=(column("is_active") == True),
+            postgresql_where=(column("is_active").is_(True)),
         ),
         Index(
             "idx_report_template_shared_family",
             "shared_with_family",
-            postgresql_where=(column("shared_with_family") == True),
+            postgresql_where=(column("shared_with_family").is_(True)),
         ),
         Index(
             "idx_report_template_selected_records",
@@ -94,7 +94,9 @@ class ReportGenerationAudit(Base):
     report_type = Column(
         String(50), nullable=False
     )  # 'custom_report', 'full_export', etc.
-    categories_included = Column(JSON, nullable=True)  # Array of category names (stored as JSON for SQLite compatibility)
+    categories_included = Column(
+        JSON, nullable=True
+    )  # Array of category names (stored as JSON for SQLite compatibility)
     total_records = Column(Integer, nullable=True)
 
     # Performance metrics
@@ -108,7 +110,7 @@ class ReportGenerationAudit(Base):
     error_details = Column(Text, nullable=True)
 
     # Audit timestamp
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
 
     # Table Relationships
     user = orm_relationship("User")

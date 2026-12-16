@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
 from app.crud.base import CRUDBase
 from app.crud.base_tags import TagFilterMixin
@@ -16,7 +16,12 @@ class CRUDAllergy(CRUDBase[Allergy, AllergyCreate, AllergyUpdate], TagFilterMixi
     """
 
     def get_by_severity(
-        self, db: Session, *, severity: str, patient_id: Optional[int] = None, load_relations: Optional[List[str]] = None
+        self,
+        db: Session,
+        *,
+        severity: str,
+        patient_id: Optional[int] = None,
+        load_relations: Optional[List[str]] = None
     ) -> List[Allergy]:
         """
         Retrieve allergies by severity, optionally filtered by patient.
@@ -71,13 +76,13 @@ class CRUDAllergy(CRUDBase[Allergy, AllergyCreate, AllergyUpdate], TagFilterMixi
         Returns:
             List of critical allergies ordered by severity (life-threatening first)
         """
-        from sqlalchemy import or_, case
+        from sqlalchemy import case, or_
 
         # Create a case statement to order by severity priority
         severity_order = case(
             (Allergy.severity == "life-threatening", 1),
             (Allergy.severity == "severe", 2),
-            else_=3
+            else_=3,
         )
 
         query = (
@@ -94,7 +99,12 @@ class CRUDAllergy(CRUDBase[Allergy, AllergyCreate, AllergyUpdate], TagFilterMixi
         return query.all()
 
     def get_by_allergen(
-        self, db: Session, *, allergen: str, patient_id: Optional[int] = None, load_relations: Optional[List[str]] = None
+        self,
+        db: Session,
+        *,
+        allergen: str,
+        patient_id: Optional[int] = None,
+        load_relations: Optional[List[str]] = None
     ) -> List[Allergy]:
         """
         Retrieve allergies by allergen name, optionally filtered by patient.

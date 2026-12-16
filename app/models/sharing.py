@@ -1,11 +1,10 @@
 from sqlalchemy import (
+    JSON,
     Boolean,
     Column,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
-    JSON,
     String,
     Text,
     UniqueConstraint,
@@ -14,6 +13,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class PatientShare(Base):
@@ -31,15 +31,15 @@ class PatientShare(Base):
 
     # Status and lifecycle
     is_active = Column(Boolean, default=True, nullable=False)
-    expires_at = Column(DateTime, nullable=True)
+    expires_at = Column(UtcDateTime, nullable=True)
 
     # Link to invitation (nullable for backward compatibility with existing shares)
     invitation_id = Column(Integer, ForeignKey("invitations.id"), nullable=True)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Relationships
@@ -89,16 +89,16 @@ class Invitation(Base):
     context_data = Column(JSON, nullable=False)  # Stores type-specific data
 
     # Expiration
-    expires_at = Column(DateTime, nullable=True)
+    expires_at = Column(UtcDateTime, nullable=True)
 
     # Response tracking
-    responded_at = Column(DateTime, nullable=True)
+    responded_at = Column(UtcDateTime, nullable=True)
     response_note = Column(Text, nullable=True)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Relationships
@@ -131,15 +131,15 @@ class FamilyHistoryShare(Base):
         String, default="view", nullable=False
     )  # view only for Phase 1.5
     is_active = Column(Boolean, default=True, nullable=False)
-    expires_at = Column(DateTime, nullable=True)
+    expires_at = Column(UtcDateTime, nullable=True)
 
     # Optional sharing note
     sharing_note = Column(Text, nullable=True)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Relationships
@@ -157,6 +157,6 @@ class FamilyHistoryShare(Base):
             "family_member_id",
             "shared_with_user_id",
             unique=True,
-            postgresql_where=(column("is_active") == True),
+            postgresql_where=(column("is_active").is_(True)),
         ),
     )

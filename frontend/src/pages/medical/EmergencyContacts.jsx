@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Container,
   Paper,
@@ -16,13 +16,10 @@ import {
   Modal,
   Button,
 } from '@mantine/core';
-import {
-  IconPlus,
-  IconShieldCheck,
-  IconStar,
-} from '@tabler/icons-react';
+import { IconPlus, IconShieldCheck, IconStar } from '@tabler/icons-react';
 import MedicalPageActions from '../../components/shared/MedicalPageActions';
 import { useMedicalData, useDataManagement } from '../../hooks';
+import { patientNotAvailableMessage } from '../../utils/formCheckMessages';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { apiService } from '../../services/api';
 import { getMedicalPageConfig } from '../../utils/medicalPageConfigs';
@@ -38,15 +35,30 @@ import MedicalPageLoading from '../../components/shared/MedicalPageLoading';
 import MedicalPageAlerts from '../../components/shared/MedicalPageAlerts';
 import AnimatedCardGrid from '../../components/shared/AnimatedCardGrid';
 import PaginationControls from '../../components/shared/PaginationControls';
+import ViewModalFooter from '../../components/shared/ViewModalFooter';
 import MantineEmergencyContactForm from '../../components/medical/MantineEmergencyContactForm';
 import { useTranslation } from 'react-i18next';
 import { phoneTelHref } from '../../utils/phoneUtils';
+import { usePatientPermissions } from '../../hooks/usePatientPermissions';
+import { EMERGENCY_CONTACT_RELATIONSHIPS } from '../../constants/emergencyContactRelationships';
+import NotesView from '../../components/shared/NotesView';
 import '../../styles/shared/MedicalPageShared.css';
 
 const EmergencyContacts = () => {
-  const { t } = useTranslation(['common', 'shared']);
+  const { t } = useTranslation(['common', 'shared', 'medical']);
+  const { isViewOnly, viewOnlyTooltip } = usePatientPermissions();
   const [viewMode, setViewMode] = usePersistedViewMode('emergency-contacts');
-  const { page, setPage, pageSize, handlePageSizeChange, paginateData, totalPages, resetPage, clampPage, PAGE_SIZE_OPTIONS } = usePagination();
+  const {
+    page,
+    setPage,
+    pageSize,
+    handlePageSizeChange,
+    paginateData,
+    totalPages,
+    resetPage,
+    clampPage,
+    PAGE_SIZE_OPTIONS,
+  } = usePagination();
   const navigate = useNavigate();
   const location = useLocation();
   const responsive = useResponsive();
@@ -63,10 +75,11 @@ const EmergencyContacts = () => {
     deleteItem,
     refreshData,
     clearError,
-    setSuccessMessage,
-    setError,
+    formError,
+    setFormError,
   } = useMedicalData({
     entityName: 'emergency_contact',
+    entityLabel: t('medical:emergencyContacts.entityName'),
     apiMethodsConfig: {
       getAll: signal => apiService.getEmergencyContacts(signal),
       getByPatient: (patientId, signal) =>
@@ -74,7 +87,8 @@ const EmergencyContacts = () => {
       create: (data, signal) => apiService.createEmergencyContact(data, signal),
       update: (id, data, signal) =>
         apiService.updateEmergencyContact(id, data, signal),
-      delete: (id, signal, patientId) => apiService.deleteEmergencyContact(id, signal, patientId),
+      delete: (id, signal, patientId) =>
+        apiService.deleteEmergencyContact(id, signal, patientId),
     },
     requiresPatient: true,
   });
@@ -113,6 +127,7 @@ const EmergencyContacts = () => {
       address: '',
       notes: '',
     });
+    setFormError(null);
     setShowModal(true);
   };
 
@@ -138,6 +153,7 @@ const EmergencyContacts = () => {
       address: contact.address || '',
       notes: contact.notes || '',
     });
+    setFormError(null);
     setShowModal(true);
   };
 
@@ -161,7 +177,7 @@ const EmergencyContacts = () => {
     e.preventDefault();
 
     if (!currentPatient?.id) {
-      setError('Patient information not available');
+      setFormError(patientNotAvailableMessage());
       return;
     }
 
@@ -216,8 +232,37 @@ const EmergencyContacts = () => {
   const filteredContacts = dataManagement.data;
   const paginatedContacts = paginateData(filteredContacts);
 
-  useEffect(() => { resetPage(); }, [dataManagement.hasActiveFilters, resetPage]);
-  useEffect(() => { clampPage(filteredContacts.length); }, [filteredContacts.length, clampPage]);
+  useEffect(() => {
+    resetPage();
+  }, [dataManagement.hasActiveFilters, resetPage]);
+  useEffect(() => {
+    clampPage(filteredContacts.length);
+  }, [filteredContacts.length, clampPage]);
+
+  const getRelationshipLabel = relationship =>
+    t(`medical:emergencyContacts.form.relationship.options.${relationship}`, {
+      defaultValue:
+        relationship.charAt(0).toUpperCase() + relationship.slice(1),
+    });
+
+  const filterDataManagement = useMemo(
+    () => ({
+      ...dataManagement,
+      categoryOptions: [
+        {
+          value: 'all',
+          label: t('medical:emergencyContacts.filters.allRelationships'),
+        },
+        ...EMERGENCY_CONTACT_RELATIONSHIPS.map(key => ({
+          value: key,
+          label: t(
+            `medical:emergencyContacts.form.relationship.options.${key}`
+          ),
+        })),
+      ],
+    }),
+    [dataManagement, t]
+  );
 
   // Helper function to get relationship icon
   const getRelationshipIcon = relationship => {
@@ -263,32 +308,40 @@ const EmergencyContacts = () => {
   return (
     <>
       <Container size="xl" py="sm">
-      <PageHeader title={t('shared:categories.emergency_contacts')} icon="📞" />
-
-      <Stack gap="sm" mt="md">
-        <MedicalPageAlerts
-          error={error}
-          successMessage={successMessage}
-          onClearError={clearError}
+        <PageHeader
+          title={t('shared:categories.emergency_contacts')}
+          icon="📞"
         />
 
-        <MedicalPageActions
-          primaryAction={{
-            label: t('emergencyContacts.actions.addNew'),
-            onClick: handleAddContact,
-            leftSection: <IconPlus size={16} />,
-            size: 'sm',
-          }}
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
-          viewToggleSize="sm"
-          mb={0}
-        />
+        <Stack gap="sm" mt="md">
+          <MedicalPageAlerts
+            error={error}
+            successMessage={successMessage}
+            onClearError={clearError}
+          />
 
-        {/* Mantine Filter Controls */}
-        <MedicalPageFilters dataManagement={dataManagement} config={config} />
+          <MedicalPageActions
+            primaryAction={{
+              label: t('emergencyContacts.actions.addNew'),
+              onClick: handleAddContact,
+              leftSection: <IconPlus size={16} />,
+              size: 'sm',
+              disabled: isViewOnly,
+              tooltip: viewOnlyTooltip,
+            }}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            viewToggleSize="sm"
+            mb={0}
+          />
 
-        {/* Content */}
+          {/* Mantine Filter Controls */}
+          <MedicalPageFilters
+            dataManagement={filterDataManagement}
+            config={config}
+          />
+
+          {/* Content */}
           {filteredContacts.length === 0 ? (
             <Paper shadow="sm" p="xl" radius="md">
               <Center py="xl">
@@ -299,7 +352,9 @@ const EmergencyContacts = () => {
                     color="var(--mantine-color-gray-5)"
                   />
                   <Stack align="center" gap="xs">
-                    <Title order={3}>{t('emergencyContacts.page.noContacts')}</Title>
+                    <Title order={3}>
+                      {t('emergencyContacts.page.noContacts')}
+                    </Title>
                     <Text c="dimmed" ta="center">
                       {dataManagement.hasActiveFilters
                         ? t('shared:emptyStates.adjustSearch')
@@ -313,7 +368,7 @@ const EmergencyContacts = () => {
             <AnimatedCardGrid
               items={paginatedContacts}
               columns={{ base: 12, md: 6, lg: 4 }}
-              renderCard={(contact) => (
+              renderCard={contact => (
                 <Card
                   shadow="sm"
                   padding="lg"
@@ -340,11 +395,7 @@ const EmergencyContacts = () => {
                       </Group>
                       <Group gap="xs">
                         {contact.is_primary && (
-                          <Badge
-                            color="yellow"
-                            variant="filled"
-                            size="sm"
-                          >
+                          <Badge color="yellow" variant="filled" size="sm">
                             <Group gap="xs">
                               <IconStar size={12} />
                               {t('emergencyContacts.card.primary')}
@@ -356,7 +407,9 @@ const EmergencyContacts = () => {
                           variant="light"
                           size="sm"
                         >
-                          {contact.is_active ? t('shared:labels.active') : t('shared:labels.inactive')}
+                          {contact.is_active
+                            ? t('shared:labels.active')
+                            : t('shared:labels.inactive')}
                         </Badge>
                       </Group>
                     </Group>
@@ -372,8 +425,7 @@ const EmergencyContacts = () => {
                         variant="light"
                         size="sm"
                       >
-                        {contact.relationship.charAt(0).toUpperCase() +
-                          contact.relationship.slice(1)}
+                        {getRelationshipLabel(contact.relationship)}
                       </Badge>
                     </Group>
 
@@ -437,16 +489,13 @@ const EmergencyContacts = () => {
                       mt="md"
                       pt="md"
                       style={{
-                        borderTop:
-                          '1px solid var(--mantine-color-gray-3)',
+                        borderTop: '1px solid var(--mantine-color-gray-3)',
                       }}
                     >
                       <Text size="sm" c="dimmed" mb="xs">
                         {t('emergencyContacts.card.notes')}
                       </Text>
-                      <Text size="sm">
-                        {contact.notes}
-                      </Text>
+                      <NotesView value={contact.notes} />
                     </Box>
                   )}
 
@@ -463,6 +512,7 @@ const EmergencyContacts = () => {
                       <Button
                         variant="filled"
                         size="xs"
+                        disabled={isViewOnly}
                         onClick={() => handleEditContact(contact)}
                       >
                         {t('shared:labels.edit')}
@@ -471,6 +521,7 @@ const EmergencyContacts = () => {
                         variant="filled"
                         color="red"
                         size="xs"
+                        disabled={isViewOnly}
                         onClick={() => handleDeleteContact(contact.id)}
                       >
                         {t('buttons.delete')}
@@ -486,13 +537,46 @@ const EmergencyContacts = () => {
                 persistKey="emergency-contacts"
                 data={paginatedContacts}
                 pagination={false}
+                disableEdit={isViewOnly}
+                disableDelete={isViewOnly}
+                disableActionsTooltip={viewOnlyTooltip}
                 columns={[
-                  { header: t('shared:labels.name'), accessor: 'name', priority: 'high', width: 200 },
-                  { header: t('shared:labels.relationship'), accessor: 'relationship', priority: 'high', width: 150 },
-                  { header: t('shared:labels.phone'), accessor: 'phone_number', priority: 'low', width: 150 },
-                  { header: t('shared:labels.email'), accessor: 'email', priority: 'medium', width: 150 },
-                  { header: t('emergencyContacts.table.primary'), accessor: 'is_primary', priority: 'high', width: 150 },
-                  { header: t('shared:fields.status'), accessor: 'is_active', priority: 'low', width: 150 }
+                  {
+                    header: t('shared:labels.name'),
+                    accessor: 'name',
+                    priority: 'high',
+                    width: 200,
+                  },
+                  {
+                    header: t('shared:labels.relationship'),
+                    accessor: 'relationship',
+                    priority: 'high',
+                    width: 150,
+                  },
+                  {
+                    header: t('shared:labels.phone'),
+                    accessor: 'phone_number',
+                    priority: 'low',
+                    width: 150,
+                  },
+                  {
+                    header: t('shared:labels.email'),
+                    accessor: 'email',
+                    priority: 'medium',
+                    width: 150,
+                  },
+                  {
+                    header: t('emergencyContacts.table.primary'),
+                    accessor: 'is_primary',
+                    priority: 'high',
+                    width: 150,
+                  },
+                  {
+                    header: t('shared:fields.status'),
+                    accessor: 'is_active',
+                    priority: 'low',
+                    width: 150,
+                  },
                 ]}
                 patientData={currentPatient}
                 tableName={t('shared:categories.emergency_contacts')}
@@ -511,7 +595,7 @@ const EmergencyContacts = () => {
                       variant="light"
                       size="sm"
                     >
-                      {value.charAt(0).toUpperCase() + value.slice(1)}
+                      {getRelationshipLabel(value)}
                     </Badge>
                   ),
                   phone_number: value =>
@@ -547,7 +631,9 @@ const EmergencyContacts = () => {
                       variant="light"
                       size="sm"
                     >
-                      {value ? t('shared:labels.active') : t('shared:labels.inactive')}
+                      {value
+                        ? t('shared:labels.active')
+                        : t('shared:labels.inactive')}
                     </Badge>
                   ),
                 }}
@@ -557,16 +643,27 @@ const EmergencyContacts = () => {
             </Paper>
           )}
           {filteredContacts.length > 0 && (
-            <PaginationControls page={page} totalPages={totalPages(filteredContacts.length)} pageSize={pageSize} totalRecords={filteredContacts.length} onPageChange={setPage} onPageSizeChange={handlePageSizeChange} pageSizeOptions={PAGE_SIZE_OPTIONS} />
+            <PaginationControls
+              page={page}
+              totalPages={totalPages(filteredContacts.length)}
+              pageSize={pageSize}
+              totalRecords={filteredContacts.length}
+              onPageChange={setPage}
+              onPageSizeChange={handlePageSizeChange}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+            />
           )}
-      </Stack>
+        </Stack>
       </Container>
 
       <MantineEmergencyContactForm
+        formError={formError}
         isOpen={showModal}
         onClose={() => setShowModal(false)}
         title={
-          editingContact ? t('emergencyContacts.form.editTitle') : t('emergencyContacts.form.addTitle')
+          editingContact
+            ? t('emergencyContacts.form.editTitle')
+            : t('emergencyContacts.form.addTitle')
         }
         formData={formData}
         onInputChange={handleInputChange}
@@ -610,8 +707,7 @@ const EmergencyContacts = () => {
                       variant="light"
                       size="sm"
                     >
-                      {viewingContact.relationship.charAt(0).toUpperCase() +
-                        viewingContact.relationship.slice(1)}
+                      {getRelationshipLabel(viewingContact.relationship)}
                     </Badge>
                     {viewingContact.is_primary && (
                       <Badge color="yellow" variant="filled" size="sm">
@@ -626,7 +722,9 @@ const EmergencyContacts = () => {
                       variant="light"
                       size="sm"
                     >
-                      {viewingContact.is_active ? t('shared:labels.active') : t('shared:labels.inactive')}
+                      {viewingContact.is_active
+                        ? t('shared:labels.active')
+                        : t('shared:labels.inactive')}
                     </Badge>
                   </Group>
                 </Stack>
@@ -720,33 +818,21 @@ const EmergencyContacts = () => {
               <Title order={4} mb="md">
                 {t('emergencyContacts.viewModal.notes')}
               </Title>
-              {viewingContact.notes ? (
-                <Text size="md">
-                  {viewingContact.notes}
-                </Text>
-              ) : (
-                <Text size="md" c="dimmed">
-                  {t('shared:labels.noNotesAvailable')}
-                </Text>
-              )}
+              <NotesView
+                value={viewingContact.notes}
+                emptyText={t('shared:labels.noNotesAvailable')}
+                size="md"
+              />
             </Card>
 
-            {/* Action Buttons */}
-            <Group justify="flex-end" gap="md">
-              <Button variant="filled" size="xs" onClick={handleCloseViewModal}>
-                {t('shared:labels.close')}
-              </Button>
-              <Button
-                variant="filled"
-                size="xs"
-                onClick={() => {
-                  handleCloseViewModal();
-                  handleEditContact(viewingContact);
-                }}
-              >
-                {t('emergencyContacts.viewModal.editContact')}
-              </Button>
-            </Group>
+            <ViewModalFooter
+              onClose={handleCloseViewModal}
+              onEdit={() => {
+                handleCloseViewModal();
+                handleEditContact(viewingContact);
+              }}
+              disableEdit={isViewOnly}
+            />
           </Stack>
         )}
       </Modal>
@@ -757,5 +843,5 @@ const EmergencyContacts = () => {
 // Wrap with responsive HOC for enhanced responsive capabilities
 export default withResponsive(EmergencyContacts, {
   injectResponsive: true,
-  displayName: 'ResponsiveEmergencyContacts'
+  displayName: 'ResponsiveEmergencyContacts',
 });

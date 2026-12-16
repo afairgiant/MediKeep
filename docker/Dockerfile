@@ -32,7 +32,7 @@ RUN find . -name "*.test.js" -o -name "*.test.jsx" -o -name "*.spec.js" -o -name
 # Build the React app with optimizations and ignore ESLint warnings
 RUN --mount=type=cache,target=/frontend/.cache \
     cp .eslintrc.production.js .eslintrc.js 2>/dev/null || true && \
-    CI=false ESLINT_NO_DEV_ERRORS=true DISABLE_ESLINT_PLUGIN=true npm run build && \
+    CI=false ESLINT_NO_DEV_ERRORS=true DISABLE_ESLINT_PLUGIN=true NODE_OPTIONS=--max-old-space-size=4096 npm run build && \
     # Remove source maps and unnecessary files for production
     find build -name "*.map" -delete && \
     # Remove development dependencies after build to reduce layer size
@@ -50,15 +50,31 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     LOG_ROTATION_METHOD=logrotate
 
 # Install system dependencies in a single layer
+# PGDG repo: Debian's own postgresql-client is 15, which cannot dump newer servers
+ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    ca-certificates \
     bash \
-    postgresql-client \
     gosu \
     logrotate \
     tesseract-ocr \
     tesseract-ocr-eng \
+    tesseract-ocr-deu \
+    tesseract-ocr-ell \
+    fonts-noto-cjk \
+    fonts-noto-core \
     poppler-utils \
+    && install -d /usr/share/postgresql-common/pgdg \
+    && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+        -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo $VERSION_CODENAME)-pgdg main" \
+        > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update && apt-get install -y --no-install-recommends \
+        postgresql-client-15 \
+        postgresql-client-16 \
+        postgresql-client-17 \
+        postgresql-client-18 \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
 
@@ -69,12 +85,13 @@ RUN groupadd -r appuser && useradd -r -g appuser appuser
 WORKDIR /app
 
 # Copy requirements first for better layer caching
-COPY requirements.txt .
+COPY requirements.txt requirements-import.txt ./
 
 # Install Python dependencies with cache mount for faster builds
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --upgrade pip && \
-    pip install -r requirements.txt
+    pip install -r requirements.txt && \
+    pip install --require-hashes -r requirements-import.txt
 
 # Copy backend source files
 COPY app/ ./app/

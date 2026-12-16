@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Stack,
   Grid,
@@ -12,8 +12,14 @@ import {
   Box,
   ThemeIcon,
 } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
-import { IconUser, IconStethoscope, IconHome, IconCheck, IconX } from '@tabler/icons-react';
+import { DateInput } from '../adapters/DateInput';
+import {
+  IconUser,
+  IconStethoscope,
+  IconHome,
+  IconCheck,
+  IconX,
+} from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useFormHandlers } from '../../hooks/useFormHandlers';
 import { useUserPreferences } from '../../contexts/UserPreferencesContext';
@@ -25,7 +31,9 @@ import {
   convertForStorage,
 } from '../../utils/unitConversion';
 import { RELATIONSHIP_OPTIONS } from '../../constants/relationshipOptions';
+import { getGenderOptions } from '../../constants/genderOptions';
 import PatientPhotoUpload from './PatientPhotoUpload';
+import PractitionerSelectWithCreate from './practitioners/PractitionerSelectWithCreate';
 import patientApi from '../../services/api/patientApi';
 import logger from '../../services/logger';
 
@@ -40,7 +48,7 @@ const MantinePatientForm = ({
   onPhotoChange, // New callback for photo changes
 }) => {
   const { unitSystem } = useUserPreferences();
-  const { dateInputFormat } = useDateFormat();
+  const { dateInputFormat, dateParser } = useDateFormat();
 
   // Photo state
   const [photoUrl, setPhotoUrl] = useState(null);
@@ -60,7 +68,7 @@ const MantinePatientForm = ({
           logger.debug('photo_load_error', 'Failed to load patient photo', {
             component: 'MantinePatientForm',
             patientId: formData.id,
-            error: error.message
+            error: error.message,
           });
         }
       }
@@ -70,7 +78,7 @@ const MantinePatientForm = ({
   }, [formData.id, isCreating]);
 
   // Handle photo upload
-  const handlePhotoUpload = async (file) => {
+  const handlePhotoUpload = async file => {
     if (!formData.id) {
       throw new Error('Please save the patient first before uploading a photo');
     }
@@ -90,7 +98,7 @@ const MantinePatientForm = ({
       logger.error('photo_upload_error', 'Failed to upload photo in form', {
         component: 'MantinePatientForm',
         patientId: formData.id,
-        error: error.message
+        error: error.message,
       });
       throw error;
     }
@@ -113,7 +121,7 @@ const MantinePatientForm = ({
       logger.error('photo_delete_error', 'Failed to delete photo in form', {
         component: 'MantinePatientForm',
         patientId: formData.id,
-        error: error.message
+        error: error.message,
       });
       throw error;
     }
@@ -122,12 +130,6 @@ const MantinePatientForm = ({
   // Get unit labels and validation ranges for current system
   const labels = unitLabels[unitSystem];
   const ranges = validationRanges[unitSystem];
-
-  // Convert practitioners to Mantine format
-  const practitionerOptions = practitioners.map(practitioner => ({
-    value: String(practitioner.id),
-    label: `${practitioner.name} - ${practitioner.specialty}`,
-  }));
 
   const { t } = useTranslation(['common', 'shared']);
 
@@ -230,6 +232,7 @@ const MantinePatientForm = ({
                 }
                 onChange={handleDateChange('birth_date')}
                 valueFormat={dateInputFormat}
+                dateParser={dateParser}
                 firstDayOfWeek={0}
                 required
                 withAsterisk
@@ -246,11 +249,7 @@ const MantinePatientForm = ({
                 value={formData.gender}
                 onChange={handleSelectChange('gender')}
                 disabled={saving}
-                data={[
-                  { value: 'M', label: t('shared:fields.male') },
-                  { value: 'F', label: t('shared:fields.female') },
-                  { value: 'OTHER', label: t('shared:fields.other') },
-                ]}
+                data={getGenderOptions(t)}
                 clearable
                 radius="md"
               />
@@ -322,7 +321,9 @@ const MantinePatientForm = ({
             <Grid.Col span={{ base: 6, sm: 4 }}>
               <NumberInput
                 label={t('shared:labels.height')}
-                placeholder={unitSystem === 'imperial' ? 'e.g., 70' : 'e.g., 178'}
+                placeholder={
+                  unitSystem === 'imperial' ? 'e.g., 70' : 'e.g., 178'
+                }
                 value={
                   formData.height
                     ? convertForDisplay(formData.height, 'height', unitSystem)
@@ -347,7 +348,9 @@ const MantinePatientForm = ({
             <Grid.Col span={{ base: 6, sm: 4 }}>
               <NumberInput
                 label={t('shared:labels.weight')}
-                placeholder={unitSystem === 'imperial' ? 'e.g., 150' : 'e.g., 68'}
+                placeholder={
+                  unitSystem === 'imperial' ? 'e.g., 150' : 'e.g., 68'
+                }
                 value={
                   formData.weight
                     ? convertForDisplay(formData.weight, 'weight', unitSystem)
@@ -371,22 +374,23 @@ const MantinePatientForm = ({
             </Grid.Col>
           </Grid>
 
-          <Select
+          <PractitionerSelectWithCreate
+            value={formData.physician_id == null ? null : String(formData.physician_id)}
+            onChange={handleSelectChange('physician_id')}
+            practitioners={practitioners}
             label={t('patients.form.physician.label')}
             placeholder={t('patients.form.physician.placeholder')}
-            value={formData.physician_id ? String(formData.physician_id) : ''}
-            onChange={handleSelectChange('physician_id')}
-            disabled={saving}
-            data={practitionerOptions}
-            clearable
-            searchable
-            radius="md"
           />
         </Stack>
       </Box>
 
       {/* Form Actions */}
-      <Group justify="flex-end" mt="sm" pt="md" style={{ borderTop: '1px solid var(--mantine-color-default-border)' }}>
+      <Group
+        justify="flex-end"
+        mt="sm"
+        pt="md"
+        style={{ borderTop: '1px solid var(--mantine-color-default-border)' }}
+      >
         <Button
           variant="subtle"
           color="gray"

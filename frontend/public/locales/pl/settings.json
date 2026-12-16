@@ -1,0 +1,473 @@
+{
+  "account": {
+    "deleteAccount": {
+      "button": "Usuń konto",
+      "description": "Trwale usuń swoje konto i wszystkie powiązane dane medyczne. Tej operacji nie można cofnąć.",
+      "title": "Usuń konto"
+    }
+  },
+  "actions": {
+    "reset": "Resetuj zmiany",
+    "save": "Zapisz wszystkie zmiany",
+    "unsavedChanges": "Masz niezapisane zmiany"
+  },
+  "documents": {
+    "cleanup": {
+      "button": "Wyczyść pliki",
+      "cleaning": "Czyszczenie...",
+      "description": "Wyczyść niezsynchronizowane pliki i rozwiąż niespójności magazynu dokumentów. Spowoduje to zresetowanie nieudanych przesyłań, wyczyszczenie osieroconych zadań i naprawienie problemów z synchronizacją bazy danych.",
+      "title": "Czyszczenie plików"
+    },
+    "paperlessDescription": "Skonfiguruj integrację z systemem zarządzania dokumentami Paperless-ngx"
+  },
+  "help": {
+    "documentation": {
+      "description": "Przeglądaj wiki zawierające przewodniki, instrukcje konfiguracji i dokumentację funkcji.",
+      "title": "Dokumentacja"
+    },
+    "issues": {
+      "description": "Znalazłeś błąd lub masz prośbę o nową funkcję? Zgłoś problem na GitHub.",
+      "title": "Zgłoś problem"
+    }
+  },
+  "integration": {
+    "enable": "Włącz integrację z {{name}}",
+    "serverUrl": "Adres URL serwera",
+    "defaultUrlDescription": "HTTP jest dozwolony dla adresów lokalnych, HTTPS jest wymagany dla zewnętrznych adresów URL",
+    "urlRequired": "Adres URL jest wymagany",
+    "urlInvalid": "Nieprawidłowy format adresu URL",
+    "urlBadScheme": "Adres URL musi zaczynać się od http:// lub https://",
+    "apiToken": "Token API",
+    "tokenPlaceholder": "Wprowadź token API",
+    "tokenSavedPlaceholder": "Token zapisany - pozostaw puste, aby zachować bieżący",
+    "tokenTooShort": "Token wydaje się za krótki",
+    "tokenRequired": "Token API jest wymagany",
+    "testConnection": "Testuj połączenie",
+    "testing": "Testowanie...",
+    "connectedTo": "Pomyślnie połączono z {{name}}",
+    "connectionFailedTo": "Nie można połączyć się z {{name}}. Sprawdź adres URL i dane uwierzytelniające.",
+    "statusConnected": "Połączono"
+  },
+  "paperlessConnection": {
+    "privateUrlNote": "Adresy prywatne i wewnętrzne (localhost, 192.168.x.x, 10.x.x.x) są obsługiwane w instalacjach samodzielnie hostowanych. Adresy metadanych chmury i link-local (169.254.x.x) są zawsze blokowane ze względów bezpieczeństwa. Jeśli administrator ograniczył integracje do adresów publicznych, prywatne adresy URL zostaną odrzucone.",
+    "apiTokenHelp": "Twój token API paperless-ngx. Znajdziesz go w panelu administracyjnym Paperless w ustawieniach.",
+    "apiTokenLabel": "Token API",
+    "apiTokenRecommended": "Token API (zalecane)",
+    "authMethod": "Metoda uwierzytelniania",
+    "connected": "Połączono z Paperless-ngx",
+    "connectionError": "Nie można nawiązać połączenia. Sprawdź adres URL i dane uwierzytelniające.",
+    "methodInfo": "Tokeny API to zalecana metoda uwierzytelniania zapewniająca lepsze bezpieczeństwo.",
+    "passwordHelp": "Twoje hasło paperless-ngx.",
+    "passwordLabel": "Hasło",
+    "sessionStorage": "Używanie magazynu sesji dla tokenu",
+    "title": "Połączenie Paperless-ngx",
+    "urlHelp": "Adres URL Twojej instancji Paperless-ngx (np. https://paperless.example.com)",
+    "urlLabel": "Adres URL serwera",
+    "usernameHelp": "Twoja nazwa użytkownika paperless-ngx.",
+    "usernameLabel": "Nazwa użytkownika",
+    "usernamePassword": "Nazwa użytkownika i hasło",
+    "authMethodDescription": "Tokeny API są bezpieczniejsze. Wygeneruj token w panelu administracyjnym Paperless-ngx.",
+    "noSavedCredentials": "Brak zapisanych danych uwierzytelniających dla tej metody. Wprowadź je poniżej, aby jej używać.",
+    "usernamePlaceholder": "Wprowadź nazwę użytkownika",
+    "passwordPlaceholder": "Wprowadź hasło",
+    "passwordSavedPlaceholder": "Hasło zapisane - pozostaw puste, aby zachować bieżące",
+    "autoSyncLabel": "Włącz automatyczne sprawdzanie stanu synchronizacji",
+    "autoSyncDescription": "Automatycznie sprawdzaj, czy dokumenty nadal istnieją w Paperless po załadowaniu stron",
+    "syncTagsLabel": "Synchronizuj tagi i kategorie dokumentów",
+    "syncTagsDescription": "Utrzymuj synchronizację metadanych dokumentów z Paperless (Już wkrótce)",
+    "loadingSettings": "Ładowanie ustawień...",
+    "credentialsIncomplete": "Wprowadź nazwę użytkownika i hasło, aby przetestować połączenie.",
+    "taskPermissionMissing": "Połączono, ale to konto Paperless nie może odczytywać zadań przesyłania, więc MediKeep musi wyszukiwać nowe pliki według nazwy. W Paperless nadaj kontu uprawnienie Wyświetlanie dla PaperlessTask (Ustawienia > Użytkownicy i grupy > edytuj użytkownika > Uprawnienia)."
+  },
+  "papra": {
+    "privateUrlNote": "Adresy prywatne i wewnętrzne (localhost, 192.168.x.x, 10.x.x.x) są obsługiwane w instalacjach samodzielnie hostowanych. Adresy metadanych chmury i link-local (169.254.x.x) są zawsze blokowane ze względów bezpieczeństwa. Jeśli administrator ograniczył integracje do adresów publicznych, prywatne adresy URL zostaną odrzucone.",
+    "urlDescription": "HTTP jest dozwolony dla adresów lokalnych; HTTPS jest wymagany dla zewnętrznych adresów URL. Adresy metadanych chmury i link-local są zawsze blokowane.",
+    "apiTokenPlaceholder": "Wprowadź swój token API Papra",
+    "connectionFailed": "Połączenie nieudane",
+    "connectionSuccess": "Połączenie udane",
+    "description": "Połącz się z Twoją instancją Papra do zarządzania dokumentami",
+    "organization": "Organizacja",
+    "organizationPlaceholder": "Wybierz organizację",
+    "urlPlaceholder": "https://twoja-instancja-papra.com"
+  },
+  "preferences": {
+    "hemoglobinUnit": {
+      "description": "Jednostka używana do wprowadzania i wyświetlania wartości hemoglobiny przy donacjach krwi. Zapisane wartości nie zmieniają się.",
+      "title": "Jednostka hemoglobiny"
+    },
+    "bloodDonationIntervals": {
+      "days": "dni",
+      "description": "Minimalna liczba dni po donacji, zanim będzie można oddać krew ponownie. Dostosuj te wartości do wytycznych placówki krwiodawstwa, z której korzystasz.",
+      "reset": "Przywróć wartości domyślne",
+      "title": "Odstępy między donacjami krwi"
+    },
+    "dateFormat": {
+      "description": "Wybierz sposób wyświetlania dat w całej aplikacji",
+      "dmy": "DD/MM/YYYY (brytyjski/międzynarodowy)",
+      "dmy_dot": "DD.MM.YYYY (europejski)",
+      "mdy": "MM/DD/YYYY (amerykański)",
+      "title": "Format daty",
+      "ymd": "YYYY-MM-DD (ISO)"
+    },
+    "language": {
+      "saveError": "Język zastosowany, ale nie można go było zapisać. Może się przywrócić przy następnym logowaniu."
+    },
+    "sessionTimeout": {
+      "description": "Ustaw czas bezczynności przed wygaśnięciem sesji (w minutach)",
+      "range": "minuty (5-1440)",
+      "title": "Limit czasu sesji"
+    },
+    "unitSystem": {
+      "description": "Wybierz, czy wyświetlać pomiary w jednostkach imperialnych (funty, stopy, °F) czy metrycznych (kilogramy, centymetry, °C)",
+      "imperial": "Imperialne (lbs, stopy, °F)",
+      "metric": "Metryczne (kg, cm, °C)",
+      "title": "System jednostek"
+    }
+  },
+  "profile": {
+    "description": "Zaktualizuj tożsamość swojego konta. Zmiana nazwy użytkownika spowoduje wylogowanie -- zalogujesz się ponownie z nową nazwą.",
+    "errors": {
+      "emailInvalid": "Podaj prawidłowy adres e-mail",
+      "nameRequired": "To pole nie może być puste",
+      "nameTooLong": "Musi mieć {{max}} znaków lub mniej",
+      "updateFailed": "Nie udało się zaktualizować profilu. Spróbuj ponownie.",
+      "usernameChars": "Nazwa użytkownika może zawierać tylko litery, cyfry, podkreślenia i myślniki",
+      "usernameLength": "Nazwa użytkownika musi mieć od 3 do 50 znaków"
+    },
+    "fields": {
+      "email": "E-mail",
+      "firstName": "Imię",
+      "fullName": "Pełne imię i nazwisko",
+      "lastName": "Nazwisko",
+      "username": "Nazwa użytkownika"
+    },
+    "save": "Zapisz profil",
+    "title": "Informacje o profilu",
+    "updateSuccess": "Profil zaktualizowany",
+    "usernameChangedLogoutWarning": "Zapisanie spowoduje wylogowanie, aby nowa nazwa użytkownika zaczęła obowiązywać. Zaloguj się ponownie z nową nazwą użytkownika.",
+    "usernameChangedNotice": "Nazwa użytkownika została zmieniona. Zaloguj się ponownie z nową nazwą użytkownika."
+  },
+  "releaseNotes": {
+    "currentVersion": "Bieżąca",
+    "dismiss": "Rozumiem",
+    "empty": "Brak dostępnych informacji o wydaniu",
+    "error": "Nie można załadować informacji o wydaniu",
+    "publishedOn": "Wydano {{date}}",
+    "retry": "Spróbuj ponownie",
+    "showAll": "Pokaż więcej wydań",
+    "showLess": "Pokaż mniej",
+    "viewOnGithub": "Zobacz na GitHub",
+    "whatsNewTitle": "Co nowego"
+  },
+  "sections": {
+    "accountManagement": "Zarządzanie kontem",
+    "gettingHelp": "Uzyskiwanie pomocy",
+    "preferences": "Preferencje aplikacji",
+    "releaseNotes": "Informacje o wydaniu",
+    "security": "Bezpieczeństwo",
+    "supportMediKeep": "Wspieraj MediKeep",
+    "systemInfo": "Informacje o systemie"
+  },
+  "security": {
+    "password": {
+      "button": "Zmień hasło",
+      "confirmPassword": "Potwierdź nowe hasło",
+      "currentPassword": "Bieżące hasło",
+      "description": "Zmień hasło do swojego konta, aby zachować bezpieczeństwo",
+      "forceChange": {
+        "errors": {
+          "allFieldsRequired": "Wszystkie pola są wymagane.",
+          "changeFailed": "Nie udało się zmienić hasła. Spróbuj ponownie.",
+          "passwordComplexity": "Nowe hasło musi zawierać przynajmniej jedną literę i jedną cyfrę.",
+          "passwordMustDiffer": "Nowe hasło musi różnić się od bieżącego hasła.",
+          "passwordsMustMatch": "Nowe hasła nie są identyczne.",
+          "passwordTooShort": "Nowe hasło musi mieć co najmniej 6 znaków."
+        },
+        "submit": "Ustaw nowe hasło",
+        "submitting": "Zmiana hasła...",
+        "subtitle": "Twoje konto wymaga zmiany hasła przed kontynuowaniem. Ustaw nowe hasło poniżej.",
+        "title": "Wymagana zmiana hasła"
+      },
+      "newPassword": "Nowe hasło",
+      "passwordHelp": "Co najmniej 6 znaków, musi zawierać literę i cyfrę.",
+      "revokeMcpTokens": "Unieważnij też tokeny MCP (agenci AI stracą dostęp)"
+    },
+    "sessions": {
+      "button": "Wyloguj inne urządzenia",
+      "confirmBody": "Wszystkie inne przeglądarki i urządzenia zalogowane na Twoje konto zostaną wylogowane, a zapamiętane przeglądarki ponownie poproszą o kod. Tutaj pozostaniesz zalogowany.",
+      "confirmBodyMcp": "Twoje tokeny MCP również zostaną unieważnione, więc agenci AI, którzy ich używają, stracą dostęp.",
+      "confirmTitle": "Wylogować inne urządzenia?",
+      "description": "Wyloguj się z MediKeep wszędzie poza tą przeglądarką.",
+      "title": "Inne urządzenia"
+    },
+    "trustedDevices": {
+      "added": "Zapamiętano {{date}}",
+      "count_few": "{{count}} przeglądarki logują się bez kodu.",
+      "count_many": "{{count}} przeglądarek loguje się bez kodu.",
+      "count_one": "{{count}} przeglądarka loguje się bez kodu.",
+      "count_other": "{{count}} przeglądarki logują się bez kodu.",
+      "expires": "Zapamiętane do {{date}}",
+      "forget": "Zapomnij",
+      "forgetAll": "Zapomnij wszystkie",
+      "forgetLabel": "Zapomnij {{name}}",
+      "intro": "Te przeglądarki mogą logować się samym hasłem do wskazanej daty. Jeśli zapomnisz którąś, przy następnym logowaniu poprosi o kod. Zmiana hasła lub wylogowanie innych urządzeń zapomina je wszystkie.",
+      "lastUsed": "Ostatnio użyto {{date}}",
+      "loadFailed": "Nie udało się wczytać zapamiętanych urządzeń.",
+      "manage": "Zarządzaj",
+      "none": "Żadna przeglądarka nie pomija kroku z kodem.",
+      "title": "Zapamiętane urządzenia"
+    },
+    "twoFactor": {
+      "backupCodes": {
+        "acknowledge": "Zapisałem te kody w bezpiecznym miejscu",
+        "copied": "Skopiowano",
+        "copy": "Kopiuj",
+        "description": "Użyj kodu zapasowego, aby się zalogować, jeśli stracisz dostęp do aplikacji uwierzytelniającej. Każdy kod działa tylko raz.",
+        "done": "Gotowe",
+        "download": "Pobierz",
+        "fileHeader": "Kody zapasowe MediKeep. Każdy kod działa tylko raz.",
+        "listLabel": "Kody zapasowe",
+        "onlyOnce": "Te kody nie zostaną pokazane ponownie. Zapisz je przed zamknięciem tego okna.",
+        "print": "Drukuj",
+        "title": "Twoje kody zapasowe"
+      },
+      "blocked": {
+        "disabled_by_operator": "Administrator wyłączył uwierzytelnianie dwuskładnikowe na tym serwerze.",
+        "secret_key_not_configured": "Uwierzytelnianie dwuskładnikowe wymaga stałego SECRET_KEY na tym serwerze. Poproś administratora o jego ustawienie.",
+        "sso_account": "Twoje konto loguje się przez dostawcę tożsamości. Skonfiguruj tam uwierzytelnianie dwuskładnikowe.",
+        "sso_only_mode": "Ten serwer pozwala logować się tylko przez dostawcę tożsamości. Skonfiguruj tam uwierzytelnianie dwuskładnikowe.",
+        "unknown": "Dla tego konta nie można włączyć uwierzytelniania dwuskładnikowego."
+      },
+      "cancel": "Anuluj",
+      "codesRemaining_few": "Pozostały {{count}} kody zapasowe.",
+      "codesRemaining_many": "Pozostało {{count}} kodów zapasowych.",
+      "codesRemaining_one": "Pozostał {{count}} kod zapasowy.",
+      "codesRemaining_other": "Pozostało {{count}} kodów zapasowych.",
+      "confirmIdentity": {
+        "codeHelp": "6-cyfrowy kod z aplikacji uwierzytelniającej lub jeden z kodów zapasowych.",
+        "codeLabel": "Kod uwierzytelniający"
+      },
+      "description": "Wymagaj kodu z aplikacji uwierzytelniającej przy każdym logowaniu hasłem.",
+      "disable": "Wyłącz",
+      "disableModal": {
+        "description": "Do logowania wystarczy samo hasło. Wszystkie pozostałe sesje zostaną wylogowane.",
+        "title": "Wyłącz uwierzytelnianie dwuskładnikowe"
+      },
+      "enable": "Włącz",
+      "enabledDescription": "Logowanie hasłem wymaga także kodu z aplikacji uwierzytelniającej.",
+      "failed": "Coś poszło nie tak. Spróbuj ponownie.",
+      "loadFailed": "Nie udało się wczytać stanu uwierzytelniania dwuskładnikowego.",
+      "lowCodes_few": "Pozostały tylko {{count}} kody zapasowe. Wygeneruj nowe, aby nie stracić dostępu.",
+      "lowCodes_many": "Pozostało tylko {{count}} kodów zapasowych. Wygeneruj nowe, aby nie stracić dostępu.",
+      "lowCodes_one": "Pozostał tylko {{count}} kod zapasowy. Wygeneruj nowe, aby nie stracić dostępu.",
+      "lowCodes_other": "Pozostało tylko {{count}} kodów zapasowych. Wygeneruj nowe, aby nie stracić dostępu.",
+      "regenerate": "Nowe kody zapasowe",
+      "regenerateModal": {
+        "description": "Obecne kody zapasowe przestaną działać, a Ty otrzymasz nowy zestaw.",
+        "title": "Wygeneruj nowe kody zapasowe"
+      },
+      "retry": "Ponów",
+      "setup": {
+        "codeStep": "Aby zakończyć, wpisz 6-cyfrowy kod wyświetlony w aplikacji.",
+        "confirm": "Włącz",
+        "continue": "Dalej",
+        "manualKey": "Nie możesz zeskanować kodu? Wpisz w aplikacji ten klucz:",
+        "passwordStep": "Aby rozpocząć, wpisz obecne hasło.",
+        "qrLabel": "Kod QR dla aplikacji uwierzytelniającej",
+        "scanStep": "Zeskanuj ten kod QR aplikacją uwierzytelniającą, np. Google Authenticator, Microsoft Authenticator, Aegis lub 1Password.",
+        "title": "Konfiguracja uwierzytelniania dwuskładnikowego"
+      },
+      "statusOff": "Wyłączone",
+      "statusOn": "Włączone",
+      "title": "Uwierzytelnianie dwuskładnikowe"
+    }
+  },
+  "settings": {
+    "releaseNotes": {
+      "noChanges": "Brak zmian wymienionych dla tego wydania",
+      "whatsNewSubtitle": "Oto co się zmieniło od Twojej ostatniej aktualizacji"
+    },
+    "tabs": {
+      "mcp": "Dostęp AI (MCP)"
+    }
+  },
+  "sponsor": {
+    "button": "Wspieraj na GitHub",
+    "buttonShort": "Wspieraj",
+    "description": "MediKeep jest darmowy i open source. Jeśli uważasz go za przydatny, rozważ sponsorowanie projektu, aby pomóc w finansowaniu rozwoju i kontynuacji prac."
+  },
+  "storage": {
+    "connectionRequired": "Wymagane połączenie",
+    "defaultLocation": "Domyślna lokalizacja magazynu",
+    "filesCount": "{{count}} plików",
+    "filesCount_one": "{{count}} plik",
+    "filesCount_other": "{{count}} plików",
+    "localDescription": "Pliki są przechowywane bezpośrednio na tym serwerze. Dobre dla prostych konfiguracji bez zewnętrznych usług.",
+    "localStorage": "Magazyn lokalny",
+    "noUsageData": "Brak dostępnych danych o wykorzystaniu magazynu",
+    "paperless": "Paperless-ngx",
+    "paperlessDescription": "Pliki są przesyłane na Twój serwer Paperless-ngx. Zapewnia OCR, tagowanie i zaawansowane zarządzanie dokumentami.",
+    "papra": "Papra",
+    "papraDescription": "Pliki są przechowywane w Twojej instancji Papra. Zapewnia zorganizowane zarządzanie dokumentami z organizacjami.",
+    "title": "Preferencje magazynu",
+    "usageLabel": "Wykorzystanie magazynu"
+  },
+  "system": {
+    "timezone": {
+      "title": "Strefa czasowa"
+    },
+    "version": {
+      "loading": "Ładowanie informacji o wersji...",
+      "title": "Wersja aplikacji",
+      "unavailable": "Informacje o wersji niedostępne",
+      "unknownApp": "Nieznana aplikacja",
+      "unknownVersion": "Nieznana wersja",
+      "updateAvailable": "(dostępna aktualizacja: {{version}})"
+    }
+  },
+  "mcp": {
+    "preview": "Wersja zapoznawcza",
+    "insecure": "Ta strona nie używa HTTPS. Tokeny i dane byłyby przesyłane bez szyfrowania.",
+    "saveFailed": "Nie udało się zapisać zmiany. Spróbuj ponownie.",
+    "categories": {
+      "patient": "Dane pacjenta",
+      "imaging_studies": "Badania obrazowe",
+      "documents": "Dokumenty",
+      "directory": "Lekarze i apteki"
+    },
+    "groups": {
+      "patient": "Pacjent",
+      "records": "Dokumentacja medyczna",
+      "other": "Ubezpieczenie, dokumenty i katalog"
+    },
+    "levels": {
+      "none": "Brak",
+      "read": "Odczyt",
+      "write": "Odczyt i zapis",
+      "delete": "Pełny"
+    },
+    "status": {
+      "title": "Dostęp agentów AI (MCP)",
+      "switchLabel": "Zezwalaj agentom AI na korzystanie z moich danych",
+      "switchDescription": "Wyłączenie natychmiast blokuje wszystkie tokeny.",
+      "instanceOff": "Dostęp AI (MCP) jest wyłączony na tym serwerze. Administrator może go włączyć.",
+      "notAllowed": "Administrator nie zezwolił na dostęp AI (MCP) dla Twojego konta."
+    },
+    "notice": {
+      "admin_disallowed": "Administrator wyłączył dostęp AI (MCP) dla Twojego konta w dniu {{date}}. Twoje tokeny MCP zostały unieważnione.",
+      "admin_revoked": "Administrator unieważnił co najmniej jeden z Twoich tokenów MCP w dniu {{date}}.",
+      "feature_disabled": "Dostęp AI (MCP) wyłączono na tym serwerze w dniu {{date}}, więc Twoje tokeny MCP unieważniono.",
+      "restore": "Ten serwer przywrócono z kopii zapasowej w dniu {{date}}, więc Twoje tokeny MCP unieważniono."
+    },
+    "matrix": {
+      "title": "Do czego mają dostęp agenci",
+      "description": "Ustaw najwyższy poziom dostępu dla każdego z Twoich tokenów MCP",
+      "setAll": "Ustaw wszystko:",
+      "readOnly": "Tylko odczyt",
+      "notAvailable": "Jeszcze niedostępne",
+      "save": "Zapisz dostęp",
+      "discard": "Odrzuć zmiany",
+      "warnTitle": "Niektóre tokeny przestaną działać",
+      "warnBody": "Te tokeny obejmują więcej niż jednego pacjenta i potrzebują dostępu do danych pacjentów, aby ich rozróżnić:",
+      "saveAnyway": "Zapisz mimo to"
+    },
+    "reauth": {
+      "title": "Potwierdź, że to Ty",
+      "accessDescription": "Przyznanie agentom większego dostępu wymaga potwierdzenia.",
+      "recentSignIn": "Twoje konto loguje się bez hasła, więc potrzebne jest logowanie z ostatnich 10 minut.",
+      "signInAgain": "Zaloguj się ponownie"
+    },
+    "tokens": {
+      "title": "Tokeny dostępu",
+      "description": "Token pozwala agentowi AI łączyć się w Twoim imieniu. Każdemu agentowi AI daj osobny token.",
+      "empty": "Nie masz aktywnych tokenów.",
+      "create": "Utwórz token",
+      "needsInstance": "Tokeny można tworzyć po włączeniu MCP na tym serwerze.",
+      "needsAllowed": "Tokeny MCP można tworzyć, gdy administrator zezwoli Ci na dostęp AI (MCP).",
+      "needsEnabled": "Włącz powyżej dostęp agentów AI, aby tworzyć tokeny.",
+      "needsAccess": "Najpierw wybierz, do czego mają dostęp agenci.",
+      "accessSame": "Taki jak Twój",
+      "accessNothing": "Nic: blokują go Twoje ustawienia",
+      "unknownPatient": "Nieznany pacjent",
+      "expires": "Wygasa {{date}}",
+      "neverUsed": "Nigdy nie użyty",
+      "lastUsed": "Ostatnio użyty {{date}}",
+      "lastUsedBy": "Ostatnio użyty {{date}} przez {{client}}",
+      "revoke": "Unieważnij",
+      "revokeNamed": "Unieważnij {{name}}",
+      "revokeTitle": "Unieważnić token?",
+      "revokeBody": "Aplikacje używające \"{{name}}\" natychmiast tracą dostęp.",
+      "expired": "Wygasł {{date}}",
+      "details": "Szczegóły",
+      "detailsNamed": "Szczegóły: {{name}}",
+      "accessRestricted": "Ograniczony: {{count}} z {{total}} typów",
+      "patientCount": "{{count}} pacjent(ów)",
+      "patientCount_one": "{{count}} pacjent",
+      "patientCount_other": "{{count}} pacjentów"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "Przegląd",
+        "access": "Dostęp"
+      },
+      "fields": {
+        "token": "Token",
+        "created": "Utworzono",
+        "expires": "Wygasa",
+        "lastUsed": "Ostatnio użyty",
+        "client": "Klient",
+        "patients": "Pacjenci"
+      },
+      "clientNote": "Podane przez samą aplikację, więc niezweryfikowane.",
+      "intro": {
+        "restricted": "Ten token został ograniczony przy tworzeniu. Obejmuje tylko typy danych poniżej.",
+        "nothing": "Twoje obecne ustawienia dostępu blokują wszystko, co przyznano temu tokenowi, więc nie może niczego odczytać."
+      },
+      "noAccess": "Brak dostępu",
+      "blocked": "Zablokowane przez Twoje ustawienia dostępu",
+      "blockedNote": "Przyznane temu tokenowi, ale Twoje ustawienia dostępu są teraz niższe. Ich podniesienie przywraca dostęp, do tego, co przyznano tokenowi."
+    },
+    "wizard": {
+      "title": "Utwórz token dostępu",
+      "steps": {
+        "name": "Nazwa",
+        "patients": "Pacjenci",
+        "access": "Dostęp",
+        "confirm": "Potwierdź",
+        "token": "Token"
+      },
+      "name": "Nazwa tokenu",
+      "nameHelp": "Dla Twojej orientacji, np. \"Asystent na moim laptopie\"",
+      "days": "Wygasa po (dniach)",
+      "daysHelp": "Maksymalnie {{max}} dni",
+      "patients": "Pacjenci",
+      "patientsHelp": "Tylko Twoi pacjenci",
+      "noPatients": "Nie masz własnych pacjentów, do których można dać dostęp.",
+      "patientRequired": "Wymagane przy więcej niż jednym pacjencie",
+      "accessIntro": "Domyślnie token otrzymuje obecne ustawienia dostępu. Wybierz \"Ogranicz ten token\", aby to zmienić.",
+      "restrict": "Ogranicz ten token",
+      "summary": "Token \"{{name}}\". Pacjenci: {{names}}. Dni ważności: {{days}}.",
+      "next": "Dalej",
+      "back": "Wstecz",
+      "create": "Utwórz token",
+      "noAccess": "Najpierw wybierz dostęp w sekcji \"Do czego mają dostęp agenci\".",
+      "created": "Token dostępu został utworzony.",
+      "secretOnce": "Skopiuj token teraz. Nie zostanie pokazany ponownie.",
+      "done": "Gotowe"
+    },
+    "errors": {
+      "mcp_instance_off": "Dostęp AI (MCP) jest wyłączony na tym serwerze.",
+      "mcp_not_allowed": "Administrator nie zezwolił na dostęp AI (MCP) dla Twojego konta.",
+      "mcp_off": "Włącz dostęp agentów AI przed utworzeniem tokenu.",
+      "invalid_scopes": "Ten poziom dostępu nie jest dostępny.",
+      "no_access": "Token musi mieć dostęp do co najmniej jednego rodzaju danych.",
+      "scopes_exceed_access": "Token nie może mieć większego dostępu niż pozwalają Twoje ustawienia.",
+      "patient_not_found": "Nie znaleziono co najmniej jednego pacjenta.",
+      "patient_read_required": "Aby wybrać więcej niż jednego pacjenta, najpierw daj agentom odczyt danych pacjenta.",
+      "token_limit": "Masz zbyt wiele aktywnych tokenów. Unieważnij nieużywany.",
+      "invalid_expiry": "Wybierz krótszy okres ważności tokenu.",
+      "invalid_token_name": "Podaj nazwę bez znaków sterujących.",
+      "no_patients": "Wybierz co najmniej jednego pacjenta."
+    }
+  }
+}

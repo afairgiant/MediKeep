@@ -1,0 +1,467 @@
+{
+  "account": {
+    "deleteAccount": {
+      "button": "Radera konto",
+      "description": "Radera ditt konto permanent och all associerad medicinsk data. Denna åtgärd kan inte ångras.",
+      "title": "Radera konto"
+    }
+  },
+  "actions": {
+    "reset": "Återställ ändringar",
+    "save": "Spara alla ändringar",
+    "unsavedChanges": "Du har osparade ändringar"
+  },
+  "documents": {
+    "cleanup": {
+      "button": "Rensa filer",
+      "cleaning": "Rensar...",
+      "description": "Rensa osynkroniserade filer och lös inkonsekvenser i dokumentlagring. Detta återställer misslyckade uppladdningar, rensar föräldralösa uppgifter och åtgärdar databassynkroniseringsproblem.",
+      "title": "Filrensning"
+    },
+    "paperlessDescription": "Konfigurera Paperless-ngx dokumenthanteringsintegration"
+  },
+  "help": {
+    "documentation": {
+      "description": "Bläddra i wikin för guider, installationsinstruktioner och funktionsdokumentation.",
+      "title": "Dokumentation"
+    },
+    "issues": {
+      "description": "Hittat en bugg eller har en funktionsförfrågan? Öppna ett ärende på GitHub.",
+      "title": "Rapportera ett problem"
+    }
+  },
+  "integration": {
+    "enable": "Aktivera {{name}}-integrationen",
+    "serverUrl": "Server-URL",
+    "defaultUrlDescription": "HTTP tillåts för lokala adresser, HTTPS krävs för externa URL:er",
+    "urlRequired": "URL krävs",
+    "urlInvalid": "Ogiltigt URL-format",
+    "urlBadScheme": "URL måste börja med http:// eller https://",
+    "apiToken": "API-token",
+    "tokenPlaceholder": "Ange din API-token",
+    "tokenSavedPlaceholder": "Token sparad - lämna tomt för att behålla den nuvarande",
+    "tokenTooShort": "Token verkar vara för kort",
+    "tokenRequired": "API-token krävs",
+    "testConnection": "Testa anslutning",
+    "testing": "Testar...",
+    "connectedTo": "Ansluten till {{name}}",
+    "connectionFailedTo": "Kan inte ansluta till {{name}}. Kontrollera din URL och uppgifter.",
+    "statusConnected": "Ansluten"
+  },
+  "paperlessConnection": {
+    "privateUrlNote": "Privata och interna adresser (localhost, 192.168.x.x, 10.x.x.x) stöds för självhostade installationer. Moln-metadata- och link-local-adresser (169.254.x.x) blockeras alltid av säkerhetsskäl. Om din administratör har begränsat integrationer till offentliga adresser kommer privata URL:er att avvisas.",
+    "apiTokenHelp": "Din paperless-ngx API-token. Hitta den i Paperless-adminpanelen under Inställningar.",
+    "apiTokenLabel": "API-token",
+    "apiTokenRecommended": "API-token (Rekommenderas)",
+    "authMethod": "Autentiseringsmetod",
+    "connected": "Ansluten till Paperless-ngx",
+    "connectionError": "Kan inte ansluta. Kontrollera din URL och uppgifter.",
+    "methodInfo": "API-tokens är den rekommenderade autentiseringsmetoden för bättre säkerhet.",
+    "passwordHelp": "Ditt paperless-ngx lösenord.",
+    "passwordLabel": "Lösenord",
+    "sessionStorage": "Använder sessionslagring för token",
+    "title": "Paperless-ngx anslutning",
+    "urlHelp": "URL:en till din Paperless-ngx instans (t.ex. https://paperless.example.com)",
+    "urlLabel": "Server-URL",
+    "usernameHelp": "Ditt paperless-ngx användarnamn.",
+    "usernameLabel": "Användarnamn",
+    "usernamePassword": "Användarnamn och lösenord",
+    "authMethodDescription": "API-token är säkrare. Skapa en i administrationspanelen i Paperless-ngx.",
+    "noSavedCredentials": "Inga sparade uppgifter för den här metoden än. Ange dem nedan för att använda den.",
+    "usernamePlaceholder": "Ange ditt användarnamn",
+    "passwordPlaceholder": "Ange ditt lösenord",
+    "passwordSavedPlaceholder": "Lösenord sparat - lämna tomt för att behålla det nuvarande",
+    "autoSyncLabel": "Aktivera automatisk kontroll av synkroniseringsstatus",
+    "autoSyncDescription": "Kontrollera automatiskt om dokument fortfarande finns i Paperless när sidor laddas",
+    "syncTagsLabel": "Synkronisera dokumenttaggar och kategorier",
+    "syncTagsDescription": "Håll dokumentmetadata synkroniserad med Paperless (Kommer snart)",
+    "loadingSettings": "Laddar inställningar...",
+    "credentialsIncomplete": "Ange både användarnamn och lösenord för att testa anslutningen.",
+    "taskPermissionMissing": "Ansluten, men det här Paperless-kontot kan inte läsa uppladdningsuppgifter, så MediKeep måste söka efter nya uppladdningar med filnamnet. Ge kontot behörigheten Visa för PaperlessTask i Paperless (Inställningar > Användare och grupper > redigera användaren > Behörigheter)."
+  },
+  "papra": {
+    "privateUrlNote": "Privata och interna adresser (localhost, 192.168.x.x, 10.x.x.x) stöds för självhostade installationer. Moln-metadata- och link-local-adresser (169.254.x.x) blockeras alltid av säkerhetsskäl. Om din administratör har begränsat integrationer till offentliga adresser kommer privata URL:er att avvisas.",
+    "urlDescription": "HTTP tillåts för lokala adresser; HTTPS krävs för externa URL:er. Moln-metadata- och link-local-adresser blockeras alltid.",
+    "apiTokenPlaceholder": "Ange din Papra API-token",
+    "connectionFailed": "Anslutning misslyckades",
+    "connectionSuccess": "Anslutning lyckades",
+    "description": "Anslut till din Papra-instans för dokumenthantering",
+    "organization": "Organisation",
+    "organizationPlaceholder": "Välj en organisation",
+    "urlPlaceholder": "https://din-papra-instans.com"
+  },
+  "preferences": {
+    "hemoglobinUnit": {
+      "description": "Enhet som används för att ange och visa hemoglobinvärden vid blodgivning. Sparade värden ändras inte.",
+      "title": "Enhet för hemoglobin"
+    },
+    "bloodDonationIntervals": {
+      "days": "dagar",
+      "description": "Minsta antal dagar efter en blodgivning innan du kan ge blod igen. Justera dessa värden efter riktlinjerna från din blodgivningscentral.",
+      "reset": "Återställ till standardvärden",
+      "title": "Intervaller mellan blodgivningar"
+    },
+    "dateFormat": {
+      "description": "Välj hur datum visas genom hela applikationen",
+      "dmy": "DD/MM/ÅÅÅÅ (Storbritannien/Internationell)",
+      "dmy_dot": "DD.MM.ÅÅÅÅ (Europeisk)",
+      "mdy": "MM/DD/ÅÅÅÅ (USA)",
+      "title": "Datumformat",
+      "ymd": "ÅÅÅÅ-MM-DD (ISO)"
+    },
+    "language": {
+      "saveError": "Språket tillämpades men kunde inte sparas. Det kan återställas vid nästa inloggning."
+    },
+    "sessionTimeout": {
+      "description": "Ange varaktigheten för inaktivitet innan din session går ut (i minuter)",
+      "range": "minuter (5-1440)",
+      "title": "Sessionstimeout"
+    },
+    "unitSystem": {
+      "description": "Välj om mätningar ska visas i Imperial (pund, fot, °F) eller metriska (kilogram, centimeter, °C) enheter",
+      "imperial": "Imperial (lbs, fot, °F)",
+      "metric": "Metrisk (kg, cm, °C)",
+      "title": "Enhetssystem"
+    }
+  },
+  "profile": {
+    "description": "Uppdatera din kontoidentitet. Att ändra ditt användarnamn loggar ut dig -- du loggar in igen med det nya namnet.",
+    "errors": {
+      "emailInvalid": "Ange en giltig e-postadress",
+      "nameRequired": "Detta fält kan inte vara tomt",
+      "nameTooLong": "Får vara högst {{max}} tecken",
+      "updateFailed": "Det gick inte att uppdatera profilen. Försök igen.",
+      "usernameChars": "Användarnamnet får endast innehålla bokstäver, siffror, understreck och bindestreck",
+      "usernameLength": "Användarnamnet måste vara mellan 3 och 50 tecken"
+    },
+    "fields": {
+      "email": "E-post",
+      "firstName": "Förnamn",
+      "fullName": "Fullständigt namn",
+      "lastName": "Efternamn",
+      "username": "Användarnamn"
+    },
+    "save": "Spara profil",
+    "title": "Profilinformation",
+    "updateSuccess": "Profilen uppdaterad",
+    "usernameChangedLogoutWarning": "Att spara loggar ut dig så att det nya användarnamnet träder i kraft. Logga in igen med det nya användarnamnet.",
+    "usernameChangedNotice": "Användarnamnet har ändrats. Logga in med ditt nya användarnamn."
+  },
+  "releaseNotes": {
+    "currentVersion": "Aktuell",
+    "dismiss": "Förstått",
+    "empty": "Inga versionsanteckningar tillgängliga",
+    "error": "Kan inte ladda versionsanteckningar",
+    "publishedOn": "Släppt {{date}}",
+    "retry": "Försök igen",
+    "showAll": "Visa fler versioner",
+    "showLess": "Visa färre",
+    "viewOnGithub": "Visa på GitHub",
+    "whatsNewTitle": "Vad är nytt"
+  },
+  "sections": {
+    "accountManagement": "Kontohantering",
+    "gettingHelp": "Få hjälp",
+    "preferences": "Applikationsinställningar",
+    "releaseNotes": "Versionsanteckningar",
+    "security": "Säkerhet",
+    "supportMediKeep": "Stöd MediKeep",
+    "systemInfo": "Systeminformation"
+  },
+  "security": {
+    "password": {
+      "button": "Ändra lösenord",
+      "confirmPassword": "Bekräfta nytt lösenord",
+      "currentPassword": "Nuvarande lösenord",
+      "description": "Ändra ditt kontolösenord för att hålla ditt konto säkert",
+      "forceChange": {
+        "errors": {
+          "allFieldsRequired": "Alla fält krävs.",
+          "changeFailed": "Misslyckades med att ändra lösenord. Försök igen.",
+          "passwordComplexity": "Nytt lösenord måste innehålla minst en bokstav och en siffra.",
+          "passwordMustDiffer": "Nytt lösenord måste skilja sig från ditt nuvarande lösenord.",
+          "passwordsMustMatch": "De nya lösenorden stämmer inte överens.",
+          "passwordTooShort": "Nytt lösenord måste vara minst 6 tecken."
+        },
+        "submit": "Ange nytt lösenord",
+        "submitting": "Ändrar lösenord...",
+        "subtitle": "Ditt konto kräver en lösenordsändring innan du kan fortsätta. Ange ett nytt lösenord nedan.",
+        "title": "Lösenordsändring krävs"
+      },
+      "newPassword": "Nytt lösenord",
+      "passwordHelp": "Minst 6 tecken, måste innehålla en bokstav och en siffra.",
+      "revokeMcpTokens": "Återkalla även MCP-tokens (AI-agenter förlorar åtkomsten)"
+    },
+    "sessions": {
+      "button": "Logga ut andra enheter",
+      "confirmBody": "Alla andra webbläsare och enheter som är inloggade på ditt konto loggas ut, och ihågkomna webbläsare ber om en kod igen. Här förblir du inloggad.",
+      "confirmBodyMcp": "Dina MCP-tokens återkallas också, så AI-agenter som använder dem förlorar åtkomsten.",
+      "confirmTitle": "Logga ut andra enheter?",
+      "description": "Logga ut från MediKeep överallt utom i den här webbläsaren.",
+      "title": "Andra enheter"
+    },
+    "trustedDevices": {
+      "added": "Ihågkommen {{date}}",
+      "count_one": "{{count}} webbläsare loggar in utan kod.",
+      "count_other": "{{count}} webbläsare loggar in utan kod.",
+      "expires": "Ihågkommen till {{date}}",
+      "forget": "Glöm",
+      "forgetAll": "Glöm alla",
+      "forgetLabel": "Glöm {{name}}",
+      "intro": "Dessa webbläsare kan logga in med bara ditt lösenord fram till det angivna datumet. Glömmer du en ber den om en kod vid nästa inloggning. Att byta lösenord eller logga ut andra enheter glömmer alla.",
+      "lastUsed": "Senast använd {{date}}",
+      "loadFailed": "Det gick inte att läsa in dina ihågkomna enheter.",
+      "manage": "Hantera",
+      "none": "Ingen webbläsare hoppar över kodsteget.",
+      "title": "Ihågkomna enheter"
+    },
+    "twoFactor": {
+      "backupCodes": {
+        "acknowledge": "Jag har sparat koderna på ett säkert ställe",
+        "copied": "Kopierat",
+        "copy": "Kopiera",
+        "description": "Använd en reservkod för att logga in om du förlorar åtkomsten till din autentiseringsapp. Varje kod fungerar en gång.",
+        "done": "Klar",
+        "download": "Ladda ner",
+        "fileHeader": "Reservkoder för MediKeep. Varje kod fungerar en gång.",
+        "listLabel": "Reservkoder",
+        "onlyOnce": "Koderna visas inte igen. Spara dem innan du stänger fönstret.",
+        "print": "Skriv ut",
+        "title": "Dina reservkoder"
+      },
+      "blocked": {
+        "disabled_by_operator": "Administratören har stängt av tvåfaktorsautentisering på den här servern.",
+        "secret_key_not_configured": "Tvåfaktorsautentisering kräver en permanent SECRET_KEY på den här servern. Be din administratör att ange en.",
+        "sso_account": "Ditt konto loggar in via din identitetsleverantör. Konfigurera tvåfaktorsautentisering där.",
+        "sso_only_mode": "Den här servern tillåter bara inloggning via din identitetsleverantör. Konfigurera tvåfaktorsautentisering där.",
+        "unknown": "Tvåfaktorsautentisering kan inte aktiveras för det här kontot."
+      },
+      "cancel": "Avbryt",
+      "codesRemaining_one": "{{count}} reservkod kvar.",
+      "codesRemaining_other": "{{count}} reservkoder kvar.",
+      "confirmIdentity": {
+        "codeHelp": "En 6-siffrig kod från din autentiseringsapp eller en av dina reservkoder.",
+        "codeLabel": "Autentiseringskod"
+      },
+      "description": "Be om en kod från en autentiseringsapp varje gång du loggar in med ditt lösenord.",
+      "disable": "Stäng av",
+      "disableModal": {
+        "description": "Inloggning kräver då bara ditt lösenord. Alla dina andra sessioner loggas ut.",
+        "title": "Stäng av tvåfaktorsautentisering"
+      },
+      "enable": "Aktivera",
+      "enabledDescription": "Inloggning med lösenord kräver också en kod från din autentiseringsapp.",
+      "failed": "Något gick fel. Försök igen.",
+      "loadFailed": "Det gick inte att läsa in statusen för tvåfaktorsautentisering.",
+      "lowCodes_one": "Bara {{count}} reservkod kvar. Skapa nya så att du inte blir utelåst.",
+      "lowCodes_other": "Bara {{count}} reservkoder kvar. Skapa nya så att du inte blir utelåst.",
+      "regenerate": "Nya reservkoder",
+      "regenerateModal": {
+        "description": "Dina nuvarande reservkoder slutar fungera och du får en ny uppsättning.",
+        "title": "Skapa nya reservkoder"
+      },
+      "retry": "Försök igen",
+      "setup": {
+        "codeStep": "Ange den 6-siffriga koden som appen visar för att slutföra.",
+        "confirm": "Aktivera",
+        "continue": "Fortsätt",
+        "manualKey": "Kan du inte skanna koden? Ange den här nyckeln i appen i stället:",
+        "passwordStep": "Ange ditt nuvarande lösenord för att börja.",
+        "qrLabel": "QR-kod för din autentiseringsapp",
+        "scanStep": "Skanna QR-koden med en autentiseringsapp som Google Authenticator, Microsoft Authenticator, Aegis eller 1Password.",
+        "title": "Konfigurera tvåfaktorsautentisering"
+      },
+      "statusOff": "Av",
+      "statusOn": "På",
+      "title": "Tvåfaktorsautentisering"
+    }
+  },
+  "settings": {
+    "releaseNotes": {
+      "noChanges": "Inga ändringar listade för denna version",
+      "whatsNewSubtitle": "Här är vad som ändrades sedan din senaste uppdatering"
+    },
+    "tabs": {
+      "mcp": "AI-åtkomst (MCP)"
+    }
+  },
+  "sponsor": {
+    "button": "Sponsra på GitHub",
+    "buttonShort": "Sponsra",
+    "description": "MediKeep är gratis och öppen källkod. Om du tycker den är användbar, överväg att sponsra projektet för att hjälpa till att finansiera utveckling och hålla det igång."
+  },
+  "storage": {
+    "connectionRequired": "Anslutning krävs",
+    "defaultLocation": "Standardlagringsplats",
+    "filesCount": "{{count}} filer",
+    "filesCount_one": "{{count}} filer",
+    "filesCount_other": "{{count}} filer",
+    "localDescription": "Filer lagras direkt på denna server. Bra för enkla installationer utan externa tjänster.",
+    "localStorage": "Lokal lagring",
+    "noUsageData": "Ingen lagringsanvändningsdata tillgänglig",
+    "paperless": "Paperless-ngx",
+    "paperlessDescription": "Filer laddas upp till din Paperless-ngx server. Tillhandahåller OCR, taggning och avancerad dokumenthantering.",
+    "papra": "Papra",
+    "papraDescription": "Filer lagras i din Papra-instans. Tillhandahåller organiserad dokumenthantering med organisationer.",
+    "title": "Lagringsinställningar",
+    "usageLabel": "Lagringsanvändning"
+  },
+  "system": {
+    "timezone": {
+      "title": "Tidszon"
+    },
+    "version": {
+      "loading": "Laddar versionsinformation...",
+      "title": "Applikationsversion",
+      "unavailable": "Versionsinformation otillgänglig",
+      "unknownApp": "Okänd app",
+      "unknownVersion": "Okänd version",
+      "updateAvailable": "(uppdatering tillgänglig: {{version}})"
+    }
+  },
+  "mcp": {
+    "preview": "Förhandsversion",
+    "insecure": "Den här sidan använder inte HTTPS. Tokens och uppgifter skulle skickas okrypterade.",
+    "saveFailed": "Det gick inte att spara ändringen. Försök igen.",
+    "categories": {
+      "patient": "Patientuppgifter",
+      "imaging_studies": "Bildundersökningar",
+      "documents": "Dokument",
+      "directory": "Läkare och apotek"
+    },
+    "groups": {
+      "patient": "Patient",
+      "records": "Medicinska uppgifter",
+      "other": "Försäkring, dokument och katalog"
+    },
+    "levels": {
+      "none": "Ingen",
+      "read": "Läsa",
+      "write": "Läsa och skriva",
+      "delete": "Full"
+    },
+    "status": {
+      "title": "Åtkomst för AI-agenter (MCP)",
+      "switchLabel": "Låt AI-agenter använda mina uppgifter",
+      "switchDescription": "Om du stänger av blockeras alla tokens direkt.",
+      "instanceOff": "AI-åtkomst (MCP) är avstängd på den här servern. En administratör kan slå på den.",
+      "notAllowed": "En administratör har inte tillåtit AI-åtkomst (MCP) för ditt konto."
+    },
+    "notice": {
+      "admin_disallowed": "En administratör stängde av AI-åtkomst (MCP) för ditt konto {{date}}. Dina MCP-tokens återkallades.",
+      "admin_revoked": "En administratör återkallade en eller flera av dina MCP-tokens {{date}}.",
+      "feature_disabled": "AI-åtkomst (MCP) stängdes av på servern {{date}}, så dina MCP-tokens återkallades.",
+      "restore": "Servern återställdes från en säkerhetskopia {{date}}, så dina MCP-tokens återkallades."
+    },
+    "matrix": {
+      "title": "Vad agenter får komma åt",
+      "description": "Ställ in den högsta åtkomsten för alla dina MCP-tokens",
+      "setAll": "Ange alla:",
+      "readOnly": "Endast läsning",
+      "notAvailable": "Inte tillgängligt än",
+      "save": "Spara åtkomst",
+      "discard": "Ångra ändringar",
+      "warnTitle": "Vissa tokens slutar fungera",
+      "warnBody": "Dessa tokens når flera patienter och behöver patientuppgifter för att skilja dem åt:",
+      "saveAnyway": "Spara ändå"
+    },
+    "reauth": {
+      "title": "Bekräfta att det är du",
+      "accessDescription": "Att ge agenter mer åtkomst kräver bekräftelse.",
+      "recentSignIn": "Ditt konto loggar in utan lösenord, så det krävs en inloggning från de senaste 10 minuterna.",
+      "signInAgain": "Logga in igen"
+    },
+    "tokens": {
+      "title": "Åtkomsttokens",
+      "description": "En token låter en AI-agent ansluta som du. Ge varje AI-agent en egen token.",
+      "empty": "Du har inga aktiva tokens.",
+      "create": "Skapa token",
+      "needsInstance": "Tokens kan skapas när MCP är påslaget på servern.",
+      "needsAllowed": "MCP-tokens kan skapas när en administratör tillåter AI-åtkomst (MCP) för dig.",
+      "needsEnabled": "Slå på åtkomst för AI-agenter ovan för att skapa tokens.",
+      "needsAccess": "Välj först vad agenter får komma åt.",
+      "accessSame": "Samma som din åtkomst",
+      "accessNothing": "Inget: dina inställningar blockerar det",
+      "unknownPatient": "Okänd patient",
+      "expires": "Går ut {{date}}",
+      "neverUsed": "Aldrig använd",
+      "lastUsed": "Senast använd {{date}}",
+      "lastUsedBy": "Senast använd {{date}} av {{client}}",
+      "revoke": "Återkalla",
+      "revokeNamed": "Återkalla {{name}}",
+      "revokeTitle": "Återkalla token?",
+      "revokeBody": "Appar som använder \"{{name}}\" förlorar åtkomsten direkt.",
+      "expired": "Gick ut {{date}}",
+      "details": "Detaljer",
+      "detailsNamed": "Detaljer för {{name}}",
+      "accessRestricted": "Begränsad: {{count}} av {{total}} typer",
+      "patientCount": "{{count}} patient(er)",
+      "patientCount_one": "{{count}} patient",
+      "patientCount_other": "{{count}} patienter"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "Översikt",
+        "access": "Åtkomst"
+      },
+      "fields": {
+        "token": "Token",
+        "created": "Skapad",
+        "expires": "Går ut",
+        "lastUsed": "Senast använd",
+        "client": "Klient",
+        "patients": "Patienter"
+      },
+      "clientNote": "Anges av appen själv och är därför inte verifierat.",
+      "intro": {
+        "restricted": "Den här token begränsades när den skapades. Den når bara de posttyper som visas nedan.",
+        "nothing": "Dina nuvarande åtkomstinställningar blockerar allt som den här token fick, så den kan inte läsa något."
+      },
+      "noAccess": "Ingen åtkomst",
+      "blocked": "Blockerat av dina åtkomstinställningar",
+      "blockedNote": "Gavs till den här token, men dina åtkomstinställningar är nu lägre. Höjer du dem igen återställs det, upp till det token fick."
+    },
+    "wizard": {
+      "title": "Skapa åtkomsttoken",
+      "steps": {
+        "name": "Namn",
+        "patients": "Patienter",
+        "access": "Åtkomst",
+        "confirm": "Bekräfta",
+        "token": "Token"
+      },
+      "name": "Tokenens namn",
+      "nameHelp": "För din egen del, t.ex. \"Assistent på min laptop\"",
+      "days": "Går ut efter (dagar)",
+      "daysHelp": "Högst {{max}} dagar",
+      "patients": "Patienter",
+      "patientsHelp": "Endast dina egna patienter",
+      "noPatients": "Du har inga egna patienter att ge åtkomst till.",
+      "patientRequired": "Krävs för fler än en patient",
+      "accessIntro": "Som standard får en token de nuvarande åtkomstinställningarna. Välj \"Begränsa denna token\" för att ändra detta.",
+      "restrict": "Begränsa denna token",
+      "summary": "Token \"{{name}}\". Patienter: {{names}}. Giltig i dagar: {{days}}.",
+      "next": "Nästa",
+      "back": "Tillbaka",
+      "create": "Skapa token",
+      "noAccess": "Välj först åtkomst under \"Vad agenter får komma åt\".",
+      "created": "Åtkomsttoken har skapats.",
+      "secretOnce": "Kopiera token nu. Den visas inte igen.",
+      "done": "Klar"
+    },
+    "errors": {
+      "mcp_instance_off": "AI-åtkomst (MCP) är avstängd på servern.",
+      "mcp_not_allowed": "En administratör har inte tillåtit AI-åtkomst (MCP) för ditt konto.",
+      "mcp_off": "Slå på åtkomst för AI-agenter innan du skapar en token.",
+      "invalid_scopes": "Den åtkomstnivån är inte tillgänglig.",
+      "no_access": "En token behöver åtkomst till minst en typ av uppgift.",
+      "scopes_exceed_access": "En token kan inte ha mer åtkomst än dina inställningar tillåter.",
+      "patient_not_found": "En eller flera patienter hittades inte.",
+      "patient_read_required": "Ge först agenter läsåtkomst till patientuppgifter för att välja flera patienter.",
+      "token_limit": "Du har för många aktiva tokens. Återkalla en du inte använder.",
+      "invalid_expiry": "Välj en kortare giltighetstid för token.",
+      "invalid_token_name": "Ange ett namn utan styrtecken.",
+      "no_patients": "Välj minst en patient."
+    }
+  }
+}

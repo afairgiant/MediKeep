@@ -1,85 +1,150 @@
-import React from 'react';
-import { DateInput as MantineDateInput } from '@mantine/dates';
+import { useState } from 'react';
+import PropTypes from 'prop-types';
+import { ActionIcon, Popover } from '@mantine/core';
+import {
+  DateInput as MantineDateInput,
+  DatePicker,
+  pickCalendarProps,
+} from '@mantine/dates';
+import { useDidUpdate, useMediaQuery, useUncontrolled } from '@mantine/hooks';
+import { IconCalendar } from '@tabler/icons-react';
+import { useTranslation } from 'react-i18next';
+import { useDateFormat } from '../../hooks/useDateFormat';
+import { createDateParser } from '../../utils/dateUtils';
 
+/**
+ * Shared date input that defaults `valueFormat` and `dateParser` from the
+ * user's `date_format` preference. All medical forms import this so the
+ * permissive parsing (accepts `16.1.2018`, `16/01/2018`, etc.) and the
+ * separator choice (dots vs slashes vs dashes) live in one place.
+ *
+ * Props are forwarded to Mantine's DateInput, except `rightSection`, which
+ * holds a calendar button that opens the picker without focusing the field.
+ * On touch devices focusing the field does not open the inline calendar.
+ *
+ * @param {import('@mantine/dates').DateInputProps} props
+ */
 export const DateInput = ({
-  label,
-  name,
-  value,
-  onChange,
-  onBlur,
-  error,
-  required = false,
-  disabled = false,
+  valueFormat,
+  dateParser,
   placeholder,
-  className = '',
-  helpText,
+  value,
+  defaultValue,
+  onChange,
+  popoverProps,
+  disabled,
+  readOnly,
+  clearable,
+  size,
   ...props
 }) => {
+  const { t } = useTranslation('common');
+  const { dateInputFormat } = useDateFormat();
+  // Read synchronously: a form that autofocuses this field must not open the inline calendar on first render
+  const isTouch = useMediaQuery('(pointer: coarse)', undefined, {
+    getInitialValueInEffect: false,
+  });
+  const [pickerOpened, setPickerOpened] = useState(false);
+  const [currentValue, setCurrentValue] = useUncontrolled({
+    value,
+    defaultValue,
+    finalValue: null,
+    onChange,
+  });
+  const { calendarProps } = pickCalendarProps(props);
+  const [pickerDate, setPickerDate] = useUncontrolled({
+    value: calendarProps.date,
+    defaultValue: calendarProps.defaultDate ?? (currentValue || undefined),
+    onChange: calendarProps.onDateChange,
+  });
+  useDidUpdate(() => {
+    if (currentValue) setPickerDate(currentValue);
+  }, [currentValue]);
+  const effectiveFormat = valueFormat || dateInputFormat;
+  const pickerDisabled = disabled || readOnly;
 
-  // Handle the change event to match form expectations
-  const handleChange = date => {
-    let formattedDate = '';
-    if (date) {
-      // Use local date formatting to avoid timezone issues with toISOString()
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const day = String(date.getDate()).padStart(2, '0');
-      formattedDate = `${year}-${month}-${day}`;
-    }
-    const syntheticEvent = {
-      target: {
-        name: name,
-        value: formattedDate,
-      },
-    };
-    onChange(syntheticEvent);
+  const handlePick = pickedValue => {
+    setCurrentValue(pickedValue);
+    setPickerOpened(false);
   };
 
-  // Convert string value to Date object for Mantine
-  // Handle different input formats properly to avoid timezone issues
-  const dateValue = value ? (() => {
-    // If it's already a Date object, return as-is
-    if (value instanceof Date) {
-      return value;
-    }
-    
-    // If it's a string, check the format
-    if (typeof value === 'string') {
-      const trimmedValue = value.trim();
-      
-      // Check if it's a date-only string (YYYY-MM-DD format)
-      if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedValue)) {
-        // Parse manually to avoid timezone issues
-        const [year, month, day] = trimmedValue.split('-').map(Number);
-        return new Date(year, month - 1, day); // month is 0-indexed
-      }
-      
-      // For datetime strings or other formats, use standard Date constructor
-      return new Date(trimmedValue);
-    }
-    
-    // Fallback for other types
-    return new Date(value);
-  })() : null;
+  const calendarButton = (
+    <Popover
+      opened={pickerOpened}
+      disabled={pickerDisabled}
+      onChange={setPickerOpened}
+      position="bottom-end"
+      trapFocus
+      returnFocus
+      shadow="md"
+      withinPortal={popoverProps?.withinPortal}
+      zIndex={popoverProps?.zIndex}
+    >
+      <Popover.Target>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          size={size ?? 'sm'}
+          disabled={pickerDisabled}
+          aria-label={t('buttons.openCalendar')}
+          onClick={() => setPickerOpened(opened => !opened)}
+        >
+          <IconCalendar size={16} />
+        </ActionIcon>
+      </Popover.Target>
+      <Popover.Dropdown>
+        <DatePicker
+          {...calendarProps}
+          value={currentValue || null}
+          date={pickerDate}
+          onDateChange={setPickerDate}
+          allowDeselect={calendarProps.allowDeselect ?? clearable}
+          onChange={handlePick}
+          size={size}
+          // Keeps Escape inside the picker from also closing an enclosing Modal
+          __stopPropagation
+        />
+      </Popover.Dropdown>
+    </Popover>
+  );
 
   return (
     <MantineDateInput
-      label={label}
-      name={name}
-      value={dateValue}
-      onChange={handleChange}
-      onBlur={onBlur}
-      error={error}
-      required={required}
-      disabled={disabled}
-      placeholder={placeholder}
-      description={helpText}
-      className={className}
-      withAsterisk={required}
-      clearable
       {...props}
+      value={currentValue}
+      onChange={setCurrentValue}
+      disabled={disabled}
+      readOnly={readOnly}
+      clearable={clearable}
+      size={size}
+      rightSection={calendarButton}
+      rightSectionPointerEvents="all"
+      popoverProps={{
+        ...popoverProps,
+        ...(isTouch && { disabled: true }),
+      }}
+      valueFormat={effectiveFormat}
+      dateParser={dateParser || createDateParser(effectiveFormat)}
+      placeholder={placeholder || effectiveFormat}
     />
   );
+};
+
+DateInput.propTypes = {
+  valueFormat: PropTypes.string,
+  dateParser: PropTypes.func,
+  placeholder: PropTypes.string,
+  value: PropTypes.oneOfType([PropTypes.string, PropTypes.instanceOf(Date)]),
+  defaultValue: PropTypes.oneOfType([
+    PropTypes.string,
+    PropTypes.instanceOf(Date),
+  ]),
+  onChange: PropTypes.func,
+  popoverProps: PropTypes.object,
+  disabled: PropTypes.bool,
+  readOnly: PropTypes.bool,
+  clearable: PropTypes.bool,
+  size: PropTypes.string,
 };
 
 export default DateInput;

@@ -3,6 +3,7 @@
  * MUST match backend SymptomSeverity enum exactly
  */
 export const SYMPTOM_SEVERITY = {
+  NONE: 'none',
   MILD: 'mild',
   MODERATE: 'moderate',
   SEVERE: 'severe',
@@ -23,6 +24,7 @@ export const SYMPTOM_STATUS = {
  * Display labels for symptom severity
  */
 export const SYMPTOM_SEVERITY_LABELS = {
+  [SYMPTOM_SEVERITY.NONE]: 'None - No discomfort',
   [SYMPTOM_SEVERITY.MILD]: 'Mild',
   [SYMPTOM_SEVERITY.MODERATE]: 'Moderate',
   [SYMPTOM_SEVERITY.SEVERE]: 'Severe',
@@ -42,6 +44,7 @@ export const SYMPTOM_STATUS_LABELS = {
  * Color mapping for symptom severity badges
  */
 export const SYMPTOM_SEVERITY_COLORS = {
+  [SYMPTOM_SEVERITY.NONE]: 'gray',
   [SYMPTOM_SEVERITY.MILD]: 'green',
   [SYMPTOM_SEVERITY.MODERATE]: 'yellow',
   [SYMPTOM_SEVERITY.SEVERE]: 'orange',
@@ -61,7 +64,7 @@ export const SYMPTOM_STATUS_COLORS = {
  * Get all severity values as array for select options
  */
 export const getSeverityOptions = () => {
-  return Object.values(SYMPTOM_SEVERITY).map((value) => ({
+  return Object.values(SYMPTOM_SEVERITY).map(value => ({
     value,
     label: SYMPTOM_SEVERITY_LABELS[value],
   }));
@@ -71,7 +74,7 @@ export const getSeverityOptions = () => {
  * Get all status values as array for select options
  */
 export const getStatusOptions = () => {
-  return Object.values(SYMPTOM_STATUS).map((value) => ({
+  return Object.values(SYMPTOM_STATUS).map(value => ({
     value,
     label: SYMPTOM_STATUS_LABELS[value],
   }));
@@ -136,7 +139,7 @@ export const IMPACT_LEVEL_COLORS = {
  * Get all time of day values as array for select options
  */
 export const getTimeOfDayOptions = () => {
-  return Object.values(TIME_OF_DAY).map((value) => ({
+  return Object.values(TIME_OF_DAY).map(value => ({
     value,
     label: TIME_OF_DAY_LABELS[value],
   }));
@@ -146,7 +149,7 @@ export const getTimeOfDayOptions = () => {
  * Get all impact level values as array for select options
  */
 export const getImpactLevelOptions = () => {
-  return Object.values(IMPACT_LEVEL).map((value) => ({
+  return Object.values(IMPACT_LEVEL).map(value => ({
     value,
     label: IMPACT_LEVEL_LABELS[value],
   }));
@@ -157,6 +160,7 @@ export const getImpactLevelOptions = () => {
  * Used for determining maximum severity across multiple occurrences
  */
 export const SYMPTOM_SEVERITY_ORDER = {
+  [SYMPTOM_SEVERITY.NONE]: 0,
   [SYMPTOM_SEVERITY.MILD]: 1,
   [SYMPTOM_SEVERITY.MODERATE]: 2,
   [SYMPTOM_SEVERITY.SEVERE]: 3,

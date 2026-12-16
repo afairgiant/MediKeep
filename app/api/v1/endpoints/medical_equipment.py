@@ -1,13 +1,11 @@
 """API endpoints for Medical Equipment."""
+
 from typing import Any, List, Optional
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api import deps
-from app.core.http.error_handling import handle_database_errors
-from app.core.logging.config import get_logger
-from app.core.logging.helpers import log_data_access
 from app.api.v1.endpoints.utils import (
     handle_create_with_logging,
     handle_delete_with_logging,
@@ -15,6 +13,9 @@ from app.api.v1.endpoints.utils import (
     handle_update_with_logging,
     verify_patient_ownership,
 )
+from app.core.http.error_handling import handle_database_errors
+from app.core.logging.config import get_logger
+from app.core.logging.helpers import log_data_access
 from app.crud.medical_equipment import medical_equipment
 from app.models.activity_log import EntityType
 from app.models.models import User
@@ -23,7 +24,6 @@ from app.schemas.medical_equipment import (
     MedicalEquipmentResponse,
     MedicalEquipmentUpdate,
     MedicalEquipmentWithRelations,
-    MedicalEquipmentSummary,
 )
 
 router = APIRouter()
@@ -39,6 +39,8 @@ def create_medical_equipment(
     request: Request,
     db: Session = Depends(deps.get_db),
     current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
+    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
     """Create new medical equipment record."""
     return handle_create_with_logging(
@@ -49,6 +51,8 @@ def create_medical_equipment(
         user_id=current_user_id,
         entity_name="MedicalEquipment",
         request=request,
+        current_user_patient_id=current_user_patient_id,
+        current_user=current_user,
     )
 
 
@@ -58,11 +62,13 @@ def read_medical_equipment(
     request: Request,
     db: Session = Depends(deps.get_db),
     skip: int = 0,
-    limit: int = Query(default=100, le=100),
+    limit: int = Query(default=10000, le=10000),
     status: Optional[str] = Query(None),
     equipment_type: Optional[str] = Query(None),
     tags: Optional[List[str]] = Query(None, description="Filter by tags"),
-    tag_match_all: bool = Query(False, description="Match all tags (AND) vs any tag (OR)"),
+    tag_match_all: bool = Query(
+        False, description="Match all tags (AND) vs any tag (OR)"
+    ),
     target_patient_id: int = Depends(deps.get_accessible_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
@@ -80,7 +86,7 @@ def read_medical_equipment(
                 tag_match_all=tag_match_all,
                 skip=skip,
                 limit=limit,
-                **filters
+                **filters,
             )
         elif equipment_type:
             equipment_list = medical_equipment.get_by_type(
@@ -106,7 +112,7 @@ def read_medical_equipment(
             "read",
             "MedicalEquipment",
             patient_id=target_patient_id,
-            count=len(equipment_list)
+            count=len(equipment_list),
         )
 
         return equipment_list
@@ -134,7 +140,7 @@ def get_active_equipment(
             "MedicalEquipment",
             patient_id=target_patient_id,
             count=len(equipment_list),
-            status="active"
+            status="active",
         )
 
         return equipment_list
@@ -162,7 +168,7 @@ def get_equipment_needing_service(
             "MedicalEquipment",
             patient_id=target_patient_id,
             count=len(equipment_list),
-            filter="needing_service"
+            filter="needing_service",
         )
 
         return equipment_list
@@ -176,6 +182,7 @@ def read_single_equipment(
     equipment_id: int,
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Get medical equipment by ID with related information."""
     with handle_database_errors(request=request):
@@ -185,7 +192,13 @@ def read_single_equipment(
             relations=["patient", "practitioner"],
         )
         handle_not_found(equipment_obj, "MedicalEquipment", request)
-        verify_patient_ownership(equipment_obj, current_user_patient_id, "medical equipment")
+        verify_patient_ownership(
+            equipment_obj,
+            current_user_patient_id,
+            "medical equipment",
+            db=db,
+            current_user=current_user,
+        )
 
         log_data_access(
             logger,
@@ -194,7 +207,7 @@ def read_single_equipment(
             "read",
             "MedicalEquipment",
             record_id=equipment_id,
-            patient_id=current_user_patient_id
+            patient_id=current_user_patient_id,
         )
 
         return equipment_obj
@@ -247,4 +260,5 @@ def delete_medical_equipment(
         request=request,
         current_user=current_user,
         current_user_patient_id=current_user_patient_id,
+        file_entity_types=("medical-equipment",),
     )

@@ -7,8 +7,9 @@ the handler and to_response_model logic are caught.
 """
 
 import pytest
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import IntegrityError
 
 from app.core.http.error_handling import (
     APIException,
@@ -21,6 +22,7 @@ from app.core.http.error_handling import (
     DatabaseException,
     BusinessLogicException,
     ServiceUnavailableException,
+    handle_database_errors,
     setup_error_handling,
 )
 from app.core.http.response_models import (
@@ -28,7 +30,11 @@ from app.core.http.response_models import (
     ExceptionCodeDefinition,
     ExceptionStatus,
 )
-
+from tests.utils.log_output import (
+    persisted_causes,
+    persisted_text,
+    records_with_event,
+)
 
 # --- Unit tests for APIException and to_response_model ---
 
@@ -71,7 +77,10 @@ class TestAPIException:
         assert payload["status"] == "FAIL"
         assert payload["error_code"] == "AUTH-401"
         assert payload["message"] == "Unauthorized"
-        assert payload["description"] == "Authentication is required to access this resource"
+        assert (
+            payload["description"]
+            == "Authentication is required to access this resource"
+        )
         assert payload["data"] is None
         assert payload["detail"] is None
 
@@ -143,9 +152,7 @@ class TestMedicalRecordsAPIExceptionHeaders:
     """Verify custom headers are stored and accessible."""
 
     def test_custom_headers(self):
-        exc = UnauthorizedException(
-            headers={"WWW-Authenticate": "Bearer"}
-        )
+        exc = UnauthorizedException(headers={"WWW-Authenticate": "Bearer"})
         assert exc.headers == {"WWW-Authenticate": "Bearer"}
 
     def test_default_empty_headers(self):
@@ -154,6 +161,9 @@ class TestMedicalRecordsAPIExceptionHeaders:
 
 
 # --- Integration tests: exception handler returns correct JSON payload ---
+
+SENSITIVE_INPUT = "patient-entered-value"
+BODY_BUFFER_FAILED = "request_body_buffer_failed"
 
 
 def _create_test_app():
@@ -187,6 +197,21 @@ def _create_test_app():
             message="Token expired",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    @test_app.get("/raise-http-exception")
+    def raise_http():
+        raise HTTPException(status_code=409, detail="App conflict")
+
+    @test_app.get("/raise-chained-http-exception")
+    def raise_chained():
+        try:
+            raise ValueError(f"input_value={SENSITIVE_INPUT!r}")
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail="Validation failed") from e
+
+    @test_app.post("/upload")
+    async def upload(file: UploadFile = File(...)):
+        return {"size": len(await file.read())}
 
     return test_app
 
@@ -246,5 +271,118 @@ class TestErrorHandlerIntegration:
         resp = error_client.get("/raise-not-found")
         body = resp.json()
 
-        required_fields = {"status", "error_code", "message", "description", "data", "detail"}
+        required_fields = {
+            "status",
+            "error_code",
+            "message",
+            "description",
+            "data",
+            "detail",
+        }
         assert required_fields == set(body.keys())
+
+    def test_app_http_exception_uses_standard_format(self, error_client):
+        resp = error_client.get("/raise-http-exception")
+        assert resp.status_code == 409
+
+        body = resp.json()
+        assert body["error_code"] == "CONF-409"
+        assert body["message"] == "App conflict"
+
+    def test_framework_405_keeps_default_response_and_is_not_logged(
+        self, error_client, caplog
+    ):
+        with caplog.at_level("WARNING"):
+            resp = error_client.post("/raise-not-found")
+
+        assert resp.status_code == 405
+        assert resp.json() == {"detail": "Method Not Allowed"}
+        assert not records_with_event(caplog, "http_exception")
+
+    def test_chained_http_exception_does_not_log_cause(self, error_client, caplog):
+        with caplog.at_level("WARNING"):
+            resp = error_client.get("/raise-chained-http-exception")
+
+        assert resp.status_code == 422
+        assert not records_with_event(caplog, BODY_BUFFER_FAILED)
+        assert SENSITIVE_INPUT not in persisted_text(caplog)
+
+
+class TestUploadWithUnwritableTempDir:
+    """Regression for #1255: large multipart parts spool to the temp dir."""
+
+    def test_small_upload_stays_in_memory(self, error_client, unwritable_tempdir):
+        resp = error_client.post("/upload", files={"file": ("a.bin", b"x" * 500_000)})
+        assert resp.status_code == 200
+        assert resp.json() == {"size": 500_000}
+
+    def test_large_upload_is_server_error_with_logged_cause(
+        self, error_client, unwritable_tempdir, caplog
+    ):
+        with caplog.at_level("ERROR"):
+            resp = error_client.post(
+                "/upload", files={"file": ("a.bin", b"x" * 2_000_000)}
+            )
+
+        assert resp.status_code == 500
+        assert resp.json()["error_code"] == "ISE-500"
+
+        assert len(records_with_event(caplog, BODY_BUFFER_FAILED)) == 1
+        assert any("FileNotFoundError" in c for c in persisted_causes(caplog))
+        assert unwritable_tempdir.parent.name not in persisted_text(caplog)
+
+    def test_malformed_multipart_stays_client_error(self, error_client, caplog):
+        with caplog.at_level("ERROR"):
+            resp = error_client.post(
+                "/upload",
+                content=b"--x\r\nnot a valid part",
+                headers={"content-type": "multipart/form-data; boundary=x"},
+            )
+
+        assert 400 <= resp.status_code < 500
+        assert not records_with_event(caplog, BODY_BUFFER_FAILED)
+
+
+# --- Unit tests for handle_database_errors dialect handling ---
+
+
+def _integrity_error(message: str) -> IntegrityError:
+    """Build an IntegrityError whose str(e.orig) matches a given DB message,
+    mirroring how SQLAlchemy wraps the underlying driver exception."""
+    return IntegrityError(statement="", params={}, orig=Exception(message))
+
+
+class TestHandleDatabaseErrorsForeignKeyDialects:
+    """Regression coverage for the FK-violation branch of
+    handle_database_errors: it must recognize both SQLite's and
+    PostgreSQL's wording, not just SQLite's. Tests run against SQLite,
+    so a PostgreSQL-only phrasing bug here would otherwise go unnoticed
+    until it produced a 500 in production."""
+
+    def test_sqlite_foreign_key_message_maps_to_business_logic_error(self):
+        with pytest.raises(BusinessLogicException) as exc_info:
+            with handle_database_errors():
+                raise _integrity_error("FOREIGN KEY constraint failed")
+
+        assert exc_info.value.http_status_code == 400
+        assert exc_info.value.message == "Invalid reference"
+
+    def test_postgres_foreign_key_message_maps_to_business_logic_error(self):
+        with pytest.raises(BusinessLogicException) as exc_info:
+            with handle_database_errors():
+                raise _integrity_error(
+                    'insert or update on table "insurances" violates foreign '
+                    'key constraint "fk_insurances_practitioner_id"'
+                )
+
+        assert exc_info.value.http_status_code == 400
+        assert exc_info.value.message == "Invalid reference"
+
+    def test_unrecognized_integrity_error_still_maps_to_database_exception(self):
+        """Anything that isn't a known unique/FK phrasing still degrades to
+        a 500, rather than silently being misclassified as a 400."""
+        with pytest.raises(DatabaseException) as exc_info:
+            with handle_database_errors():
+                raise _integrity_error("some unrelated constraint violation")
+
+        assert exc_info.value.http_status_code == 500

@@ -3,7 +3,14 @@
  * Centralizes all date display formatting logic
  */
 
+import { timezoneService } from '../services/timezoneService';
 import { DATE_FORMAT_OPTIONS, DEFAULT_DATE_FORMAT } from './constants';
+import {
+  formatDateFromPattern,
+  getPatternForFormat,
+  parseDateInput,
+  shiftDateToTimezone,
+} from './dateUtils';
 
 /**
  * Capitalize the first character of a string.
@@ -44,7 +51,17 @@ export const formatDateWithPreference = (
 ) => {
   if (!dateValue) return 'N/A';
 
-  const { includeTime = false, timezone } = options;
+  const { includeTime = false } = options;
+  // A date-time with a zone is an instant: date it in the server timezone, which
+  // the app shows times in
+  const isInstant =
+    typeof dateValue === 'string' && /T.*(Z|[+-]\d{2}:\d{2})$/.test(dateValue);
+  const timezone =
+    options.timezone ??
+    (isInstant && timezoneService.initialized
+      ? timezoneService.getTimezone()
+      : undefined);
+  const pattern = getPatternForFormat(formatCode);
   const locale = getLocaleForFormat(formatCode);
 
   try {
@@ -66,22 +83,17 @@ export const formatDateWithPreference = (
 
     if (isNaN(date.getTime())) return 'Invalid Date';
 
-    const dateOptions = {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    };
+    const datePart = formatDateFromPattern(
+      shiftDateToTimezone(date, timezone),
+      pattern
+    );
 
-    if (timezone) {
-      dateOptions.timeZone = timezone;
-    }
+    if (!includeTime) return datePart;
 
-    if (includeTime) {
-      dateOptions.hour = 'numeric';
-      dateOptions.minute = '2-digit';
-    }
-
-    return date.toLocaleDateString(locale, dateOptions);
+    const timeOptions = { hour: 'numeric', minute: '2-digit' };
+    if (timezone) timeOptions.timeZone = timezone;
+    const timePart = date.toLocaleTimeString(locale, timeOptions);
+    return `${datePart} ${timePart}`;
   } catch {
     return 'Invalid Date';
   }
@@ -91,17 +103,21 @@ export const formatDateWithPreference = (
  * Format a date for display with month name (e.g., "Jan 25, 2026")
  * @param {string|Date|null} dateValue - The date to format
  * @param {string} formatCode - User's preferred format code
- * @param {boolean} longMonth - Use full month name instead of abbreviation
+ * @param {Object} options - Formatting options
+ * @param {boolean} options.longMonth - Use full month name instead of abbreviation
+ * @param {string|null} options.displayLocale - Intl locale for month names (e.g. 'en-US', 'de-DE'),
+ *   overrides the format-derived locale so month names match the UI language instead of the date
+ *   ordering locale (which may be sv-SE for YMD format)
  * @returns {string} Formatted date string
  */
 export const formatDateLong = (
   dateValue,
   formatCode = DEFAULT_DATE_FORMAT,
-  longMonth = false
+  { longMonth = false, displayLocale = null } = {}
 ) => {
   if (!dateValue) return 'N/A';
 
-  const locale = getLocaleForFormat(formatCode);
+  const locale = displayLocale || getLocaleForFormat(formatCode);
 
   try {
     let date;
@@ -148,30 +164,26 @@ export const formatDateTimeWithPreference = (
   if (!dateValue) return 'N/A';
 
   const { timezone, includeTimezone = false } = options;
+  const pattern = getPatternForFormat(formatCode);
   const locale = getLocaleForFormat(formatCode);
 
   try {
-    const date = new Date(dateValue);
+    // parseDateInput handles YYYY-MM-DD as a local date so the day doesn't
+    // shift under non-UTC timezones; full ISO timestamps go through new Date.
+    const date = parseDateInput(dateValue);
+    if (!date) return 'Invalid Date';
 
-    if (isNaN(date.getTime())) return 'Invalid Date';
+    const datePart = formatDateFromPattern(
+      shiftDateToTimezone(date, timezone),
+      pattern
+    );
 
-    const dateTimeOptions = {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: 'numeric',
-      minute: '2-digit',
-    };
+    const timeOptions = { hour: 'numeric', minute: '2-digit' };
+    if (timezone) timeOptions.timeZone = timezone;
+    if (includeTimezone) timeOptions.timeZoneName = 'short';
 
-    if (timezone) {
-      dateTimeOptions.timeZone = timezone;
-    }
-
-    if (includeTimezone) {
-      dateTimeOptions.timeZoneName = 'short';
-    }
-
-    return date.toLocaleString(locale, dateTimeOptions);
+    const timePart = date.toLocaleTimeString(locale, timeOptions);
+    return `${datePart} ${timePart}`;
   } catch {
     return 'Invalid Date';
   }

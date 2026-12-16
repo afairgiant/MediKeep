@@ -3,18 +3,26 @@ import { vi } from 'vitest';
 /**
  * @jest-environment jsdom
  */
-import React from 'react';
+import { useEffect } from 'react';
 import { screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithPatient } from '../../../test-utils/render';
 import LabResults from '../LabResults';
 
 // --- Hoisted mock functions ---
-const { useMedicalData, useDataManagement, usePersistedViewMode, useViewModalNavigation } = vi.hoisted(() => ({
+const {
+  useMedicalData,
+  useDataManagement,
+  usePersistedViewMode,
+  useViewModalNavigation,
+  pendingLinks,
+} = vi.hoisted(() => ({
   useMedicalData: vi.fn(),
   useDataManagement: vi.fn(),
   usePersistedViewMode: vi.fn(),
   useViewModalNavigation: vi.fn(),
+  // What the Add form's link tabs hold; set by a test, read by the form mock
+  pendingLinks: { current: null },
 }));
 
 // --- Hook mocks ---
@@ -23,8 +31,12 @@ vi.mock('../../../hooks/useDataManagement', () => ({
   useDataManagement,
   default: useDataManagement,
 }));
-vi.mock('../../../hooks/useViewModalNavigation', () => ({ useViewModalNavigation }));
-vi.mock('../../../hooks/usePersistedViewMode', () => ({ usePersistedViewMode }));
+vi.mock('../../../hooks/useViewModalNavigation', () => ({
+  useViewModalNavigation,
+}));
+vi.mock('../../../hooks/usePersistedViewMode', () => ({
+  usePersistedViewMode,
+}));
 vi.mock('../../../hooks/useEntityFileCounts', () => ({
   useEntityFileCounts: () => ({
     fileCounts: {},
@@ -37,8 +49,8 @@ vi.mock('../../../hooks/useResponsive', () => ({
 }));
 vi.mock('../../../hooks/useDateFormat', () => ({
   useDateFormat: () => ({
-    formatDate: (d) => d || '',
-    formatDateTime: (d) => d || '',
+    formatDate: d => d || '',
+    formatDateTime: d => d || '',
   }),
 }));
 vi.mock('../../../hooks/useGlobalData', () => ({
@@ -49,10 +61,30 @@ vi.mock('../../../hooks/useGlobalData', () => ({
     ],
     loading: false,
   }),
+  useCurrentPatient: () => ({
+    patient: { id: 1, owner_user_id: 1, permission_level: 'full' },
+    loading: false,
+  }),
+}));
+vi.mock('../../../hooks/usePatientPermissions', () => ({
+  usePatientPermissions: () => ({
+    isOwner: true,
+    permissionLevel: 'full',
+    canCreate: true,
+    canEdit: true,
+    canDelete: true,
+    isViewOnly: false,
+    viewOnlyTooltip: undefined,
+  }),
 }));
 vi.mock('../../../hooks/useFormSubmissionWithUploads', () => ({
   useFormSubmissionWithUploads: () => ({
-    submissionState: { isSubmitting: false, isUploading: false, isCompleted: false, canClose: true },
+    submissionState: {
+      isSubmitting: false,
+      isUploading: false,
+      isCompleted: false,
+      canClose: true,
+    },
     startSubmission: vi.fn(),
     completeFormSubmission: vi.fn(),
     startFileUpload: vi.fn(),
@@ -82,6 +114,16 @@ vi.mock('../../../services/api', () => ({
     getPatientConditions: vi.fn(() => Promise.resolve([])),
     getPatientEncounters: vi.fn(() => Promise.resolve([])),
     getLabResultEncounters: vi.fn(() => Promise.resolve([])),
+    getPatientMedications: vi.fn(() => Promise.resolve([])),
+    getLabResultMedications: vi.fn(() => Promise.resolve([])),
+    createLabResultMedication: vi.fn(() => Promise.resolve({})),
+    getPatientProcedures: vi.fn(() => Promise.resolve([])),
+    getLabResultProcedures: vi.fn(() => Promise.resolve([])),
+    createLabResultCondition: vi.fn(() => Promise.resolve({})),
+    createLabResultProcedure: vi.fn(() => Promise.resolve({})),
+    getPatientTreatments: vi.fn(() => Promise.resolve([])),
+    getLabResultTreatments: vi.fn(() => Promise.resolve([])),
+    createLabResultTreatment: vi.fn(() => Promise.resolve({})),
   },
 }));
 vi.mock('../../../services/logger', () => ({
@@ -104,7 +146,7 @@ vi.mock('../../../utils/linkNavigation', () => ({
   navigateToEntity: vi.fn(),
 }));
 vi.mock('../../../utils/helpers', () => ({
-  createCardClickHandler: (handler, item) => (e) => {
+  createCardClickHandler: (handler, item) => e => {
     if (e.target.tagName === 'BUTTON') return;
     handler(item);
   },
@@ -112,7 +154,7 @@ vi.mock('../../../utils/helpers', () => ({
 
 // --- HOC mock ---
 vi.mock('../../../hoc/withResponsive', () => ({
-  withResponsive: (Component) => Component,
+  withResponsive: Component => Component,
 }));
 
 // --- Component mocks ---
@@ -120,22 +162,42 @@ vi.mock('../../../components', () => ({
   PageHeader: ({ title }) => <div data-testid="page-header">{title}</div>,
 }));
 vi.mock('../../../components/shared/MedicalPageActions', () => ({
-  default: ({ primaryAction, secondaryActions, viewMode, onViewModeChange }) => (
+  default: ({
+    primaryAction,
+    secondaryActions,
+    viewMode: _viewMode,
+    onViewModeChange,
+  }) => (
     <div data-testid="page-actions">
       {primaryAction && (
         <button onClick={primaryAction.onClick} data-testid="add-button">
           {primaryAction.label}
         </button>
       )}
-      {secondaryActions && secondaryActions.map((action, i) => (
-        <button key={i} onClick={action.onClick} data-testid={`secondary-action-${i}`}>
-          {action.label}
-        </button>
-      ))}
+      {secondaryActions &&
+        secondaryActions.map((action, i) => (
+          <button
+            key={i}
+            onClick={action.onClick}
+            data-testid={`secondary-action-${i}`}
+          >
+            {action.label}
+          </button>
+        ))}
       {onViewModeChange && (
         <>
-          <button onClick={() => onViewModeChange('cards')} data-testid="cards-btn">Cards</button>
-          <button onClick={() => onViewModeChange('table')} data-testid="table-btn">Table</button>
+          <button
+            onClick={() => onViewModeChange('panels')}
+            data-testid="panels-btn"
+          >
+            Labs
+          </button>
+          <button
+            onClick={() => onViewModeChange('components')}
+            data-testid="components-btn"
+          >
+            Results
+          </button>
         </>
       )}
     </div>
@@ -151,7 +213,9 @@ vi.mock('../../../components/shared/MedicalPageAlerts', () => ({
   default: ({ error, successMessage }) => (
     <div data-testid="alerts">
       {error && <span data-testid="error-alert">{error}</span>}
-      {successMessage && <span data-testid="success-alert">{successMessage}</span>}
+      {successMessage && (
+        <span data-testid="success-alert">{successMessage}</span>
+      )}
     </div>
   ),
 }));
@@ -166,7 +230,7 @@ vi.mock('../../../components/shared/EmptyState', () => ({
 vi.mock('../../../components/shared/AnimatedCardGrid', () => ({
   default: ({ items, renderCard }) => (
     <div data-testid="card-grid">
-      {items.map((item) => (
+      {items.map(item => (
         <div key={item.id} data-testid={`card-wrapper-${item.id}`}>
           {renderCard(item)}
         </div>
@@ -184,12 +248,18 @@ vi.mock('../../../components/adapters', () => ({
   ResponsiveTable: ({ data, columns, onView, onEdit, onDelete }) => (
     <table data-testid="responsive-table">
       <thead>
-        <tr>{columns.map((col) => <th key={col.accessor}>{col.header}</th>)}</tr>
+        <tr>
+          {columns.map(col => (
+            <th key={col.accessor}>{col.header}</th>
+          ))}
+        </tr>
       </thead>
       <tbody>
-        {data.map((row) => (
+        {data.map(row => (
           <tr key={row.id}>
-            {columns.map((col) => <td key={col.accessor}>{String(row[col.accessor] ?? '')}</td>)}
+            {columns.map(col => (
+              <td key={col.accessor}>{String(row[col.accessor] ?? '')}</td>
+            ))}
             <td>
               <button onClick={() => onView(row)}>View</button>
               <button onClick={() => onEdit(row)}>Edit</button>
@@ -220,11 +290,31 @@ vi.mock('../../../components/medical/labresults/LabResultCard', () => ({
     </div>
   ),
 }));
-vi.mock('../../../components/medical/labresults/LabResultViewModal', () => ({
-  default: ({ isOpen, onClose, labResult, onEdit }) => {
+vi.mock('../../../components/medical/labresults/LabResultViewModal', () => {
+  const LabResultViewModalMock = ({
+    isOpen,
+    onClose,
+    labResult,
+    onEdit,
+    labResultConditions,
+    fetchLabResultConditions,
+  }) => {
+    // Like the real dialog, ask the page for the saved links when it opens
+    useEffect(() => {
+      if (isOpen && labResult) fetchLabResultConditions?.(labResult.id);
+      // The page rebuilds its fetcher on every render; the dialog opening is what counts
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen, labResult?.id]);
     if (!isOpen || !labResult) return null;
     return (
-      <div data-testid="view-modal" role="dialog">
+      <div
+        data-testid="view-modal"
+        data-conditions={String(
+          labResultConditions?.[labResult.id]?.length ??
+            labResultConditions?.[labResult.id]
+        )}
+        role="dialog"
+      >
         <h2>Lab Result Details</h2>
         <span>{labResult.test_name}</span>
         {labResult.labs_result && <pre>{labResult.labs_result}</pre>}
@@ -233,46 +323,119 @@ vi.mock('../../../components/medical/labresults/LabResultViewModal', () => ({
         <button onClick={() => onEdit(labResult)}>Edit</button>
       </div>
     );
-  },
-}));
-vi.mock('../../../components/medical/labresults/LabResultFormWrapper', () => ({
-  default: ({ isOpen, onClose, title, formData, onInputChange, onSubmit }) => {
+  };
+  return { default: LabResultViewModalMock };
+});
+vi.mock('../../../components/medical/labresults/LabResultFormWrapper', () => {
+  const LabResultFormWrapperMock = ({
+    isOpen,
+    onClose,
+    title,
+    formData,
+    onInputChange,
+    onSubmit,
+    onPendingRelationshipsRef,
+  }) => {
+    // Like the real form, hand the page the links chosen in the Add form
+    useEffect(() => {
+      if (isOpen && pendingLinks.current) {
+        onPendingRelationshipsRef?.({
+          hasPendingRelationships: () => true,
+          getPendingRelationships: () => pendingLinks.current,
+        });
+      }
+    }, [isOpen, onPendingRelationshipsRef]);
     if (!isOpen) return null;
     return (
       <div data-testid="form-modal" role="dialog">
         <h2>{title}</h2>
         <form onSubmit={onSubmit}>
           <label htmlFor="lr-test-name">Test Name *</label>
-          <input id="lr-test-name" name="test_name" value={formData.test_name || ''} onChange={onInputChange} />
+          <input
+            id="lr-test-name"
+            name="test_name"
+            value={formData.test_name || ''}
+            onChange={onInputChange}
+          />
 
           <label htmlFor="lr-test-code">Test Code</label>
-          <input id="lr-test-code" name="test_code" value={formData.test_code || ''} onChange={onInputChange} />
+          <input
+            id="lr-test-code"
+            name="test_code"
+            value={formData.test_code || ''}
+            onChange={onInputChange}
+          />
 
           <label htmlFor="lr-category">Test Category</label>
-          <input id="lr-category" name="test_category" value={formData.test_category || ''} onChange={onInputChange} />
+          <input
+            id="lr-category"
+            name="test_category"
+            value={formData.test_category || ''}
+            onChange={onInputChange}
+          />
 
           <label htmlFor="lr-facility">Facility</label>
-          <input id="lr-facility" name="facility" value={formData.facility || ''} onChange={onInputChange} />
+          <input
+            id="lr-facility"
+            name="facility"
+            value={formData.facility || ''}
+            onChange={onInputChange}
+          />
 
           <label htmlFor="lr-status">Status</label>
-          <input id="lr-status" name="status" value={formData.status || ''} onChange={onInputChange} />
+          <input
+            id="lr-status"
+            name="status"
+            value={formData.status || ''}
+            onChange={onInputChange}
+          />
 
           <label htmlFor="lr-results">Lab Results</label>
-          <textarea id="lr-results" name="labs_result" value={formData.labs_result || ''} onChange={onInputChange} />
+          <textarea
+            id="lr-results"
+            name="labs_result"
+            value={formData.labs_result || ''}
+            onChange={onInputChange}
+          />
 
           <label htmlFor="lr-notes">Notes</label>
-          <textarea id="lr-notes" name="notes" value={formData.notes || ''} onChange={onInputChange} />
+          <textarea
+            id="lr-notes"
+            name="notes"
+            value={formData.notes || ''}
+            onChange={onInputChange}
+          />
 
           <button type="submit">Submit</button>
-          <button type="button" onClick={onClose}>Cancel</button>
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
         </form>
       </div>
     );
-  },
-}));
-vi.mock('../../../components/medical/labresults/LabResultQuickImportModal', () => ({
-  default: () => null,
-}));
+  };
+  return { default: LabResultFormWrapperMock };
+});
+
+vi.mock(
+  '../../../components/medical/labresults/LabResultQuickImportModal',
+  () => ({
+    default: () => null,
+  })
+);
+vi.mock(
+  '../../../components/medical/labresults/TestPanelCreateDialog',
+  () => ({
+    default: ({ opened, onClose }) => {
+      if (!opened) return null;
+      return (
+        <div data-testid="panel-create-dialog" role="dialog">
+          <button onClick={onClose}>Cancel</button>
+        </div>
+      );
+    },
+  })
+);
 
 // --- Framer motion mock ---
 vi.mock('framer-motion', () => ({
@@ -292,7 +455,8 @@ const mockLabResults = [
     test_type: 'Blood Test',
     facility: 'Quest Diagnostics',
     status: 'completed',
-    labs_result: 'WBC: 6.8 K/uL (Normal)\nRBC: 4.5 M/uL (Normal)\nHgb: 14.2 g/dL (Normal)\nHct: 42.1% (Normal)',
+    labs_result:
+      'WBC: 6.8 K/uL (Normal)\nRBC: 4.5 M/uL (Normal)\nHgb: 14.2 g/dL (Normal)\nHct: 42.1% (Normal)',
     ordered_date: '2024-01-15',
     completed_date: '2024-01-16',
     notes: 'All values within normal range',
@@ -307,7 +471,8 @@ const mockLabResults = [
     test_type: 'Blood Test',
     facility: 'LabCorp',
     status: 'completed',
-    labs_result: 'Total Cholesterol: 195 mg/dL (Normal)\nLDL: 115 mg/dL (Borderline High)\nHDL: 55 mg/dL (Normal)\nTriglycerides: 125 mg/dL (Normal)',
+    labs_result:
+      'Total Cholesterol: 195 mg/dL (Normal)\nLDL: 115 mg/dL (Borderline High)\nHDL: 55 mg/dL (Normal)\nTriglycerides: 125 mg/dL (Normal)',
     ordered_date: '2024-01-10',
     completed_date: '2024-01-11',
     notes: 'LDL slightly elevated, recommend diet modification',
@@ -367,6 +532,8 @@ const defaultMedicalData = {
   deleteItem: vi.fn().mockResolvedValue({}),
   refreshData: vi.fn(),
   clearError: vi.fn(),
+  formError: null,
+  setFormError: vi.fn(),
   setError: vi.fn(),
   setSuccessMessage: vi.fn(),
 };
@@ -378,7 +545,7 @@ describe('Lab Results Page Integration Tests', () => {
   beforeEach(() => {
     useMedicalData.mockReturnValue({ ...defaultMedicalData });
     useDataManagement.mockReturnValue({ ...mockDataManagement });
-    usePersistedViewMode.mockReturnValue(['cards', vi.fn()]);
+    usePersistedViewMode.mockReturnValue(['panels', vi.fn()]);
     useViewModalNavigation.mockReturnValue({
       isOpen: false,
       viewingItem: null,
@@ -398,7 +565,9 @@ describe('Lab Results Page Integration Tests', () => {
       expect(screen.getByTestId('page-header')).toBeInTheDocument();
 
       await waitFor(() => {
-        expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+        expect(
+          screen.getByText('Complete Blood Count (CBC)')
+        ).toBeInTheDocument();
         expect(screen.getByText('Lipid Panel')).toBeInTheDocument();
         expect(screen.getByText('Thyroid Function Tests')).toBeInTheDocument();
       });
@@ -408,7 +577,9 @@ describe('Lab Results Page Integration Tests', () => {
       renderWithPatient(<LabResults />);
 
       await waitFor(() => {
-        expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+        expect(
+          screen.getByText('Complete Blood Count (CBC)')
+        ).toBeInTheDocument();
       });
 
       expect(screen.getByText('Hematology')).toBeInTheDocument();
@@ -428,7 +599,9 @@ describe('Lab Results Page Integration Tests', () => {
       renderWithPatient(<LabResults />);
 
       await waitFor(() => {
-        expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+        expect(
+          screen.getByText('Complete Blood Count (CBC)')
+        ).toBeInTheDocument();
       });
 
       expect(screen.getByText('2024-01-15')).toBeInTheDocument();
@@ -449,36 +622,114 @@ describe('Lab Results Page Integration Tests', () => {
   });
 
   describe('Lab Result CRUD Operations', () => {
-    test('creates a new lab result through complete workflow', async () => {
-      const mockCreateItem = vi.fn().mockResolvedValue({});
+    test('edits a lab result through complete workflow', async () => {
+      const mockUpdateItem = vi.fn().mockResolvedValue(true);
       useMedicalData.mockReturnValue({
         ...defaultMedicalData,
-        createItem: mockCreateItem,
+        updateItem: mockUpdateItem,
       });
 
       renderWithPatient(<LabResults />);
 
-      const addButton = screen.getByTestId('add-button');
-      await userEvent.click(addButton);
+      await waitFor(() => {
+        expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+      });
+
+      const cbcWrapper = screen.getByTestId('card-wrapper-1');
+      await userEvent.click(within(cbcWrapper).getByText('Edit'));
 
       const form = screen.getByTestId('form-modal');
-      fireEvent.change(within(form).getByLabelText('Test Name *'), { target: { value: 'Glucose Tolerance Test', name: 'test_name' } });
-      fireEvent.change(within(form).getByLabelText('Test Code'), { target: { value: 'GTT', name: 'test_code' } });
-      fireEvent.change(within(form).getByLabelText('Facility'), { target: { value: 'Diabetes Center Lab', name: 'facility' } });
-      fireEvent.change(within(form).getByLabelText('Notes'), { target: { value: 'Pre-diabetes screening', name: 'notes' } });
+      fireEvent.change(within(form).getByLabelText('Test Code'), {
+        target: { value: 'GTT', name: 'test_code' },
+      });
+      fireEvent.change(within(form).getByLabelText('Facility'), {
+        target: { value: 'Diabetes Center Lab', name: 'facility' },
+      });
+      fireEvent.change(within(form).getByLabelText('Notes'), {
+        target: { value: 'Pre-diabetes screening', name: 'notes' },
+      });
 
       fireEvent.click(within(form).getByText('Submit'));
 
       await waitFor(() => {
-        expect(mockCreateItem).toHaveBeenCalledWith(
+        expect(mockUpdateItem).toHaveBeenCalledWith(
+          1,
           expect.objectContaining({
-            test_name: 'Glucose Tolerance Test',
             test_code: 'GTT',
             facility: 'Diabetes Center Lab',
             notes: 'Pre-diabetes screening',
           })
         );
       });
+    });
+
+    test('saves the purpose of the conditions and procedures chosen in the Add form (#1128)', async () => {
+      const { apiService } = await import('../../../services/api');
+      apiService.createLabResultCondition.mockClear();
+      apiService.createLabResultProcedure.mockClear();
+      apiService.createLabResultMedication.mockClear();
+      pendingLinks.current = {
+        conditions: [
+          { condition_id: 21, purpose: 'baseline', relevance_note: 'c' },
+          { condition_id: 22, purpose: null, relevance_note: null },
+        ],
+        encounters: [],
+        medications: [{ medication_id: 41, relevance_note: 'm' }],
+        procedures: [
+          { procedure_id: 31, purpose: 'safety', relevance_note: null },
+        ],
+        treatments: [],
+      };
+      // The full Add form, not the quick panel dialog
+      // (localStorage is a mock in the test setup)
+      localStorage.getItem.mockImplementation(key =>
+        key === 'medikeep_labresults_advanced_create' ? 'true' : null
+      );
+      try {
+        const mockCreateItem = vi.fn().mockResolvedValue({ id: 55 });
+        useMedicalData.mockReturnValue({
+          ...defaultMedicalData,
+          createItem: mockCreateItem,
+        });
+        renderWithPatient(<LabResults />);
+        await userEvent.click(screen.getByTestId('add-button'));
+        const form = await screen.findByTestId('form-modal');
+        fireEvent.change(within(form).getByLabelText('Test Name *'), {
+          target: { value: 'CBC', name: 'test_name' },
+        });
+        fireEvent.click(within(form).getByText('Submit'));
+
+        await waitFor(() => {
+          expect(apiService.createLabResultCondition).toHaveBeenCalledTimes(2);
+        });
+        expect(apiService.createLabResultCondition).toHaveBeenCalledWith(55, {
+          lab_result_id: 55,
+          condition_id: 21,
+          purpose: 'baseline',
+          relevance_note: 'c',
+        });
+        expect(apiService.createLabResultCondition).toHaveBeenCalledWith(55, {
+          lab_result_id: 55,
+          condition_id: 22,
+          purpose: null,
+          relevance_note: null,
+        });
+        expect(apiService.createLabResultProcedure).toHaveBeenCalledWith(55, {
+          lab_result_id: 55,
+          procedure_id: 31,
+          purpose: 'safety',
+          relevance_note: null,
+        });
+        // Medication links have no purpose
+        expect(apiService.createLabResultMedication).toHaveBeenCalledWith(55, {
+          lab_result_id: 55,
+          medication_id: 41,
+          relevance_note: 'm',
+        });
+      } finally {
+        pendingLinks.current = null;
+        localStorage.getItem.mockReset();
+      }
     });
 
     test('edits existing lab result with results and completion date', async () => {
@@ -500,16 +751,24 @@ describe('Lab Results Page Integration Tests', () => {
       await userEvent.click(editButton);
 
       const form = screen.getByTestId('form-modal');
-      expect(within(form).getByLabelText('Test Name *')).toHaveValue('Thyroid Function Tests');
+      expect(within(form).getByLabelText('Test Name *')).toHaveValue(
+        'Thyroid Function Tests'
+      );
 
       // Update status
-      fireEvent.change(within(form).getByLabelText('Status'), { target: { value: 'completed', name: 'status' } });
+      fireEvent.change(within(form).getByLabelText('Status'), {
+        target: { value: 'completed', name: 'status' },
+      });
 
       // Add results
-      fireEvent.change(within(form).getByLabelText('Lab Results'), { target: { value: 'TSH: 2.1 mIU/L (Normal)', name: 'labs_result' } });
+      fireEvent.change(within(form).getByLabelText('Lab Results'), {
+        target: { value: 'TSH: 2.1 mIU/L (Normal)', name: 'labs_result' },
+      });
 
       // Update notes
-      fireEvent.change(within(form).getByLabelText('Notes'), { target: { value: 'Normal thyroid function.', name: 'notes' } });
+      fireEvent.change(within(form).getByLabelText('Notes'), {
+        target: { value: 'Normal thyroid function.', name: 'notes' },
+      });
 
       fireEvent.click(within(form).getByText('Submit'));
 
@@ -535,7 +794,9 @@ describe('Lab Results Page Integration Tests', () => {
       renderWithPatient(<LabResults />);
 
       await waitFor(() => {
-        expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+        expect(
+          screen.getByText('Complete Blood Count (CBC)')
+        ).toBeInTheDocument();
       });
 
       const cbcWrapper = screen.getByTestId('card-wrapper-1');
@@ -547,24 +808,30 @@ describe('Lab Results Page Integration Tests', () => {
   });
 
   describe('File Management Integration', () => {
-    test('uploads files with lab result creation', async () => {
-      const mockCreateItem = vi.fn().mockResolvedValue({ id: 4 });
+    test('submits lab result edit with form data', async () => {
+      const mockUpdateItem = vi.fn().mockResolvedValue(true);
       useMedicalData.mockReturnValue({
         ...defaultMedicalData,
-        createItem: mockCreateItem,
+        updateItem: mockUpdateItem,
       });
 
       renderWithPatient(<LabResults />);
 
-      const addButton = screen.getByTestId('add-button');
-      await userEvent.click(addButton);
+      await waitFor(() => {
+        expect(screen.getByText('Lipid Panel')).toBeInTheDocument();
+      });
+
+      const lipidWrapper = screen.getByTestId('card-wrapper-2');
+      await userEvent.click(within(lipidWrapper).getByText('Edit'));
 
       const form = screen.getByTestId('form-modal');
-      fireEvent.change(within(form).getByLabelText('Test Name *'), { target: { value: 'X-Ray Chest', name: 'test_name' } });
+      fireEvent.change(within(form).getByLabelText('Notes'), {
+        target: { value: 'Updated notes', name: 'notes' },
+      });
       fireEvent.click(within(form).getByText('Submit'));
 
       await waitFor(() => {
-        expect(mockCreateItem).toHaveBeenCalled();
+        expect(mockUpdateItem).toHaveBeenCalled();
       });
     });
 
@@ -580,7 +847,52 @@ describe('Lab Results Page Integration Tests', () => {
 
       const modal = screen.getByTestId('view-modal');
       expect(within(modal).getByText('Lab Result Details')).toBeInTheDocument();
-      expect(within(modal).getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+      expect(
+        within(modal).getByText('Complete Blood Count (CBC)')
+      ).toBeInTheDocument();
+    });
+
+    describe('the saved links the page loads for the opened lab result', () => {
+      const openFirstLabResult = () => {
+        useViewModalNavigation.mockReturnValue({
+          isOpen: true,
+          viewingItem: mockLabResults[0],
+          openModal: vi.fn(),
+          closeModal: vi.fn(),
+        });
+        renderWithPatient(<LabResults />);
+      };
+
+      test('hands the dialog the list, so its tab can show the number', async () => {
+        const { apiService } = await import('../../../services/api');
+        apiService.getLabResultConditions.mockResolvedValueOnce([
+          { id: 1 },
+          { id: 2 },
+        ]);
+        openFirstLabResult();
+
+        await waitFor(() =>
+          expect(screen.getByTestId('view-modal')).toHaveAttribute(
+            'data-conditions',
+            '2'
+          )
+        );
+      });
+
+      test('marks the list as failed instead of leaving it loading, when the request fails', async () => {
+        const { apiService } = await import('../../../services/api');
+        apiService.getLabResultConditions.mockRejectedValueOnce(
+          new Error('boom')
+        );
+        openFirstLabResult();
+
+        await waitFor(() =>
+          expect(screen.getByTestId('view-modal')).toHaveAttribute(
+            'data-conditions',
+            'null'
+          )
+        );
+      });
     });
 
     test('views lab result with results text', async () => {
@@ -609,11 +921,15 @@ describe('Lab Results Page Integration Tests', () => {
       renderWithPatient(<LabResults />);
 
       await waitFor(() => {
-        expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+        expect(
+          screen.getByText('Complete Blood Count (CBC)')
+        ).toBeInTheDocument();
       });
 
       expect(screen.getByText('Lipid Panel')).toBeInTheDocument();
-      expect(screen.queryByText('Thyroid Function Tests')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('Thyroid Function Tests')
+      ).not.toBeInTheDocument();
     });
 
     test('filters lab results by category', async () => {
@@ -626,17 +942,23 @@ describe('Lab Results Page Integration Tests', () => {
       renderWithPatient(<LabResults />);
 
       await waitFor(() => {
-        expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+        expect(
+          screen.getByText('Complete Blood Count (CBC)')
+        ).toBeInTheDocument();
       });
 
       expect(screen.queryByText('Lipid Panel')).not.toBeInTheDocument();
-      expect(screen.queryByText('Thyroid Function Tests')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('Thyroid Function Tests')
+      ).not.toBeInTheDocument();
     });
 
     test('searches lab results by test name', async () => {
       useDataManagement.mockReturnValue({
         ...mockDataManagement,
-        data: mockLabResults.filter(r => r.test_name.toLowerCase().includes('lipid')),
+        data: mockLabResults.filter(r =>
+          r.test_name.toLowerCase().includes('lipid')
+        ),
         hasActiveFilters: true,
       });
 
@@ -646,27 +968,53 @@ describe('Lab Results Page Integration Tests', () => {
         expect(screen.getByText('Lipid Panel')).toBeInTheDocument();
       });
 
-      expect(screen.queryByText('Complete Blood Count (CBC)')).not.toBeInTheDocument();
-      expect(screen.queryByText('Thyroid Function Tests')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('Complete Blood Count (CBC)')
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('Thyroid Function Tests')
+      ).not.toBeInTheDocument();
     });
   });
 
   describe('View Mode Toggle', () => {
-    test('switches between cards and table view', async () => {
+    test('switches between panels and components view', async () => {
       const mockSetViewMode = vi.fn();
-      usePersistedViewMode.mockReturnValue(['cards', mockSetViewMode]);
+      usePersistedViewMode.mockReturnValue(['panels', mockSetViewMode]);
 
       renderWithPatient(<LabResults />);
 
       await waitFor(() => {
-        expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+        expect(
+          screen.getByText('Complete Blood Count (CBC)')
+        ).toBeInTheDocument();
       });
 
-      const tableButton = screen.getByTestId('table-btn');
-      await userEvent.click(tableButton);
+      const componentsButton = screen.getByTestId('components-btn');
+      await userEvent.click(componentsButton);
 
-      expect(mockSetViewMode).toHaveBeenCalledWith('table');
+      expect(mockSetViewMode).toHaveBeenCalledWith('components');
     });
+
+    test('defaults the persisted view mode to panels so the first render uses the card grid', () => {
+      renderWithPatient(<LabResults />);
+
+      expect(usePersistedViewMode).toHaveBeenCalledWith('lab-results', 'panels');
+    });
+
+    test.each(['cards', 'table'])(
+      'coerces legacy persisted "%s" view mode to panels',
+      async legacyMode => {
+        const mockSetViewMode = vi.fn();
+        usePersistedViewMode.mockReturnValue([legacyMode, mockSetViewMode]);
+
+        renderWithPatient(<LabResults />);
+
+        await waitFor(() => {
+          expect(mockSetViewMode).toHaveBeenCalledWith('panels');
+        });
+      }
+    );
   });
 
   describe('Clinical Workflow Integration', () => {
@@ -691,31 +1039,42 @@ describe('Lab Results Page Integration Tests', () => {
       renderWithPatient(<LabResults />);
 
       const modal = screen.getByTestId('view-modal');
-      expect(within(modal).getByText(/LDL: 115 mg\/dL \(Borderline High\)/)).toBeInTheDocument();
-      expect(within(modal).getByText('LDL slightly elevated, recommend diet modification')).toBeInTheDocument();
+      expect(
+        within(modal).getByText(/LDL: 115 mg\/dL \(Borderline High\)/)
+      ).toBeInTheDocument();
+      expect(
+        within(modal).getByText(
+          'LDL slightly elevated, recommend diet modification'
+        )
+      ).toBeInTheDocument();
     });
 
-    test('manages follow-up recommendations', async () => {
-      const mockCreateItem = vi.fn().mockResolvedValue({});
+    test('manages follow-up recommendations by editing notes', async () => {
+      const mockUpdateItem = vi.fn().mockResolvedValue(true);
       useMedicalData.mockReturnValue({
         ...defaultMedicalData,
-        createItem: mockCreateItem,
+        updateItem: mockUpdateItem,
       });
 
       renderWithPatient(<LabResults />);
 
-      const addButton = screen.getByTestId('add-button');
-      await userEvent.click(addButton);
+      await waitFor(() => {
+        expect(screen.getByText('Thyroid Function Tests')).toBeInTheDocument();
+      });
+
+      const thyroidWrapper = screen.getByTestId('card-wrapper-3');
+      await userEvent.click(within(thyroidWrapper).getByText('Edit'));
 
       const form = screen.getByTestId('form-modal');
-      fireEvent.change(within(form).getByLabelText('Test Name *'), { target: { value: 'HbA1c Follow-up', name: 'test_name' } });
-      fireEvent.change(within(form).getByLabelText('Notes'), { target: { value: 'Follow-up in 3 months.', name: 'notes' } });
+      fireEvent.change(within(form).getByLabelText('Notes'), {
+        target: { value: 'Follow-up in 3 months.', name: 'notes' },
+      });
       fireEvent.click(within(form).getByText('Submit'));
 
       await waitFor(() => {
-        expect(mockCreateItem).toHaveBeenCalledWith(
+        expect(mockUpdateItem).toHaveBeenCalledWith(
+          3,
           expect.objectContaining({
-            test_name: 'HbA1c Follow-up',
             notes: 'Follow-up in 3 months.',
           })
         );
@@ -725,23 +1084,26 @@ describe('Lab Results Page Integration Tests', () => {
 
   describe('Error Handling and Edge Cases', () => {
     test('handles API errors gracefully', async () => {
-      const mockCreateItem = vi.fn().mockResolvedValue(false);
+      const mockUpdateItem = vi.fn().mockResolvedValue(false);
       useMedicalData.mockReturnValue({
         ...defaultMedicalData,
-        createItem: mockCreateItem,
+        updateItem: mockUpdateItem,
       });
 
       renderWithPatient(<LabResults />);
 
-      const addButton = screen.getByTestId('add-button');
-      await userEvent.click(addButton);
+      await waitFor(() => {
+        expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+      });
+
+      const cbcWrapper = screen.getByTestId('card-wrapper-1');
+      await userEvent.click(within(cbcWrapper).getByText('Edit'));
 
       const form = screen.getByTestId('form-modal');
-      fireEvent.change(within(form).getByLabelText('Test Name *'), { target: { value: 'Test Lab', name: 'test_name' } });
       fireEvent.click(within(form).getByText('Submit'));
 
       await waitFor(() => {
-        expect(mockCreateItem).toHaveBeenCalled();
+        expect(mockUpdateItem).toHaveBeenCalled();
       });
     });
 
@@ -749,7 +1111,9 @@ describe('Lab Results Page Integration Tests', () => {
       renderWithPatient(<LabResults />);
 
       expect(screen.getByTestId('page-header')).toBeInTheDocument();
-      expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+      expect(
+        screen.getByText('Complete Blood Count (CBC)')
+      ).toBeInTheDocument();
     });
 
     test('displays empty state when no lab results exist', () => {
@@ -771,45 +1135,45 @@ describe('Lab Results Page Integration Tests', () => {
   });
 
   describe('Form Validation and Data Integrity', () => {
-    test('validates required test name field', async () => {
-      const mockCreateItem = vi.fn().mockResolvedValue({});
-      useMedicalData.mockReturnValue({
-        ...defaultMedicalData,
-        createItem: mockCreateItem,
-      });
-
+    test('edit form modal opens and has submit button', async () => {
       renderWithPatient(<LabResults />);
 
-      const addButton = screen.getByTestId('add-button');
-      await userEvent.click(addButton);
+      await waitFor(() => {
+        expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+      });
 
-      // Form modal should open
+      const cbcWrapper = screen.getByTestId('card-wrapper-1');
+      await userEvent.click(within(cbcWrapper).getByText('Edit'));
+
       const form = screen.getByTestId('form-modal');
       expect(form).toBeInTheDocument();
-
-      // Submit empty form - verify form is rendered and submit button exists
-      const submitBtn = within(form).getByText('Submit');
-      expect(submitBtn).toBeInTheDocument();
+      expect(within(form).getByText('Submit')).toBeInTheDocument();
     });
 
-    test('validates date consistency', async () => {
-      const mockCreateItem = vi.fn().mockResolvedValue({});
+    test('validates and submits date and field changes', async () => {
+      const mockUpdateItem = vi.fn().mockResolvedValue(true);
       useMedicalData.mockReturnValue({
         ...defaultMedicalData,
-        createItem: mockCreateItem,
+        updateItem: mockUpdateItem,
       });
 
       renderWithPatient(<LabResults />);
 
-      const addButton = screen.getByTestId('add-button');
-      await userEvent.click(addButton);
+      await waitFor(() => {
+        expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+      });
+
+      const cbcWrapper = screen.getByTestId('card-wrapper-1');
+      await userEvent.click(within(cbcWrapper).getByText('Edit'));
 
       const form = screen.getByTestId('form-modal');
-      fireEvent.change(within(form).getByLabelText('Test Name *'), { target: { value: 'Test', name: 'test_name' } });
+      fireEvent.change(within(form).getByLabelText('Notes'), {
+        target: { value: 'Updated note', name: 'notes' },
+      });
       fireEvent.click(within(form).getByText('Submit'));
 
       await waitFor(() => {
-        expect(mockCreateItem).toHaveBeenCalled();
+        expect(mockUpdateItem).toHaveBeenCalled();
       });
     });
   });

@@ -1,14 +1,45 @@
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
 from app.crud.base import CRUDBase
 from app.crud.base_tags import TagFilterMixin
+from app.crud.standardized_vaccine import (
+    get_vaccine_by_who_code,
+    resolve_vaccine_by_any_name,
+)
 from app.models.models import Immunization
 from app.schemas.immunization import ImmunizationCreate, ImmunizationUpdate
+from app.schemas.merged_rules import check_merged_rules
 
 
-class CRUDImmunization(CRUDBase[Immunization, ImmunizationCreate, ImmunizationUpdate], TagFilterMixin):
+def _resolve_library_fk(
+    db: Session,
+    *,
+    who_code: Optional[str],
+    vaccine_name: Optional[str],
+) -> Optional[int]:
+    """Pick the right ``standardized_vaccine_id`` for a write.
+
+    WHO code wins when present and resolvable (single-query, unambiguous).
+    Otherwise we fall back to name resolution so curated entries without WHO
+    codes still link automatically when the user picks them from autocomplete.
+    Returns ``None`` if neither path finds a library row.
+    """
+    if who_code:
+        vaccine = get_vaccine_by_who_code(db, who_code)
+        if vaccine:
+            return vaccine.id
+    if vaccine_name:
+        vaccine = resolve_vaccine_by_any_name(db, vaccine_name)
+        if vaccine:
+            return vaccine.id
+    return None
+
+
+class CRUDImmunization(
+    CRUDBase[Immunization, ImmunizationCreate, ImmunizationUpdate], TagFilterMixin
+):
     """
     Immunization-specific CRUD operations for vaccine records.
 
@@ -16,15 +47,23 @@ class CRUDImmunization(CRUDBase[Immunization, ImmunizationCreate, ImmunizationUp
     """
 
     def create(self, db: Session, *, obj_in: ImmunizationCreate) -> Immunization:
-        """
-        Create a new immunization record.
+        """Create a new immunization record.
 
-        Override base create method to properly handle date fields without jsonable_encoder.
+        Resolves the library FK with a two-step fallback so the user only ever
+        has to pick a vaccine from the autocomplete — never deal with WHO
+        codes. Order:
+          1. ``standardized_vaccine_who_code`` if explicit and resolvable.
+          2. ``vaccine_name`` matched against canonical name, short_name, or
+             any common_names alias — handles curated entries (Tdap, MMRV,
+             Twinrix, DTaP-Hib, …) that have no WHO code.
+          3. None — record saves with NULL FK and shows as Unlinked.
         """
-        # Convert Pydantic model to dict while preserving date objects
         obj_data = obj_in.model_dump()
+        who_code = obj_data.pop("standardized_vaccine_who_code", None)
+        obj_data["standardized_vaccine_id"] = _resolve_library_fk(
+            db, who_code=who_code, vaccine_name=obj_data.get("vaccine_name")
+        )
 
-        # Create the database object directly from the dict
         db_obj = self.model(**obj_data)
         db.add(db_obj)
         db.commit()
@@ -34,15 +73,40 @@ class CRUDImmunization(CRUDBase[Immunization, ImmunizationCreate, ImmunizationUp
     def update(
         self, db: Session, *, db_obj: Immunization, obj_in: ImmunizationUpdate
     ) -> Immunization:
-        """
-        Update an immunization record.
+        """Update an immunization record.
 
-        Override base update method to properly handle date fields without jsonable_encoder.
+        FK linking mirrors create's resolution order. ``standardized_vaccine_who_code``
+        is an optional hint, not a requirement: a save with ``vaccine_name``
+        matching any library alias links the record even when the field is
+        absent or null. To explicitly unlink, edit to a vaccine_name that
+        doesn't match any library entry.
         """
-        # Get the data as dict, excluding None values
+        check_merged_rules(obj_in, db_obj)
         update_data = obj_in.model_dump(exclude_unset=True)
 
-        # Update the database object
+        # FK touched only when the user changed the vaccine identity (new
+        # name, or explicit who_code in the payload). Touching only other
+        # fields (e.g., lot number) leaves the existing FK untouched.
+        # Resending the stored name re-resolves only an unlinked record.
+        touches_vaccine = "standardized_vaccine_who_code" in update_data or (
+            "vaccine_name" in update_data
+            and (
+                update_data["vaccine_name"] != db_obj.vaccine_name
+                or db_obj.standardized_vaccine_id is None
+            )
+        )
+        if touches_vaccine:
+            who_code = update_data.pop("standardized_vaccine_who_code", None)
+            # Prefer the new name if explicitly provided (even if empty —
+            # honor what the caller sent), otherwise fall back to the stored
+            # name so updating ONLY who_code can still link via the stored name.
+            # Using ``get(..., default)`` instead of ``or`` so an explicit ""
+            # isn't silently swapped for ``db_obj.vaccine_name``.
+            effective_name = update_data.get("vaccine_name", db_obj.vaccine_name)
+            update_data["standardized_vaccine_id"] = _resolve_library_fk(
+                db, who_code=who_code, vaccine_name=effective_name
+            )
+
         for field, value in update_data.items():
             setattr(db_obj, field, value)
 

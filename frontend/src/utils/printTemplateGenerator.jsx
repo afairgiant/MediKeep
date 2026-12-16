@@ -6,7 +6,13 @@ import logger from '../services/logger';
 import { timezoneService } from '../services/timezoneService';
 
 import { formatDateWithPreference } from './dateFormatUtils';
-import { formatFieldLabel, formatFieldValue, insurancePrintLabelMappings, contactInfoLabelMappings } from './fieldFormatters';
+import { notesToPlainText } from './notesMarkdown';
+import {
+  formatFieldLabel,
+  formatFieldValue,
+  insurancePrintLabelMappings,
+  contactInfoLabelMappings,
+} from './fieldFormatters';
 
 /**
  * Cached CSS styles for medical record printing
@@ -111,25 +117,48 @@ export const getMedicalPrintStyles = () => MEDICAL_PRINT_STYLES;
  * @param {Object} config - Header configuration
  * @returns {string} HTML for header section
  */
-export const generatePrintHeader = (config) => {
+export const generatePrintHeader = config => {
   const { title, type, status, isPrimary = false, statusBadges = {} } = config;
-  
-  const statusClass = statusBadges[status] || 'status-active';
-  const primaryBadge = isPrimary ? '<span class="primary-badge">PRIMARY</span>' : '';
-  
+
+  const statusClass = Object.prototype.hasOwnProperty.call(
+    statusBadges,
+    status
+  )
+    ? statusBadges[status]
+    : 'status-active';
+  const primaryBadge = isPrimary
+    ? '<span class="primary-badge">PRIMARY</span>'
+    : '';
+
   return `
     <div class="header">
-      <div class="record-title">${title}</div>
+      <div class="record-title">${escapeHtml(title)}</div>
       <div class="record-type">
-        ${type}
+        ${escapeHtml(type)}
         ${primaryBadge}
       </div>
       <div style="margin-top: 5px;">
-        <span class="status-badge ${statusClass}">${status}</span>
+        <span class="status-badge ${escapeHtml(statusClass)}">${escapeHtml(status)}</span>
       </div>
     </div>
   `;
 };
+
+/**
+ * Escapes HTML-significant characters so a value can be safely interpolated
+ * into the print document's markup. `&` must be replaced first, otherwise
+ * the entities inserted by the later replacements would themselves get
+ * re-escaped.
+ * @param {*} value - Any value; coerced to a string before escaping.
+ * @returns {string} HTML-safe string
+ */
+export const escapeHtml = value =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
 /**
  * Generates a field grid section for medical record prints
@@ -143,7 +172,8 @@ export const generateFieldGridSection = (sectionTitle, data, options = {}) => {
     labelMappings = {},
     excludeFields = [],
     includeEmpty = false,
-    customFormatting = {}
+    customFormatting = {},
+    locale,
   } = options;
 
   const fields = Object.entries(data)
@@ -154,14 +184,14 @@ export const generateFieldGridSection = (sectionTitle, data, options = {}) => {
     })
     .map(([key, value]) => {
       const label = formatFieldLabel(key, labelMappings);
-      const formattedValue = customFormatting[key] 
+      const formattedValue = customFormatting[key]
         ? customFormatting[key](value)
-        : formatFieldValue(key, value);
-      
+        : formatFieldValue(key, value, undefined, locale);
+
       return `
         <div class="field">
-          <span class="label">${label}:</span>
-          <span class="value">${formattedValue}</span>
+          <span class="label">${escapeHtml(label)}:</span>
+          <span class="value">${escapeHtml(formattedValue)}</span>
         </div>
       `;
     });
@@ -170,7 +200,7 @@ export const generateFieldGridSection = (sectionTitle, data, options = {}) => {
 
   return `
     <div class="section">
-      <div class="section-title">${sectionTitle}</div>
+      <div class="section-title">${escapeHtml(sectionTitle)}</div>
       <div class="field-grid">
         ${fields.join('')}
       </div>
@@ -203,40 +233,42 @@ export const generateMedicalRecordPrint = (data, config) => {
     type,
     headerConfig = {},
     sections = [],
-    customStyles = ''
+    customStyles = '',
   } = config;
 
   const styles = getMedicalPrintStyles() + customStyles;
-  
+
   const header = generatePrintHeader({
     title,
     type,
     status: data.status,
     isPrimary: data.is_primary,
-    ...headerConfig
+    ...headerConfig,
   });
 
-  const sectionHTML = sections.map(section => {
-    const { 
-      title: sectionTitle, 
-      data: sectionData, 
-      options = {},
-      customHTML = null 
-    } = section;
+  const sectionHTML = sections
+    .map(section => {
+      const {
+        title: sectionTitle,
+        data: sectionData,
+        options = {},
+        customHTML = null,
+      } = section;
 
-    if (customHTML) {
-      return customHTML;
-    }
+      if (customHTML) {
+        return customHTML;
+      }
 
-    return generateFieldGridSection(sectionTitle, sectionData, options);
-  }).join('');
+      return generateFieldGridSection(sectionTitle, sectionData, options);
+    })
+    .join('');
 
   const footer = generatePrintFooter();
 
   return `
     <html>
       <head>
-        <title>${title}</title>
+        <title>${escapeHtml(title)}</title>
         <style>${styles}</style>
       </head>
       <body>
@@ -249,7 +281,7 @@ export const generateMedicalRecordPrint = (data, config) => {
 };
 
 // Default date formatter using user's date preference
-const defaultFormatDate = (value) => {
+const defaultFormatDate = value => {
   if (!value) return '-';
   try {
     return formatDateWithPreference(value, timezoneService.dateFormatCode);
@@ -262,9 +294,14 @@ const defaultFormatDate = (value) => {
  * Insurance-specific print template generator
  * @param {Object} insurance - Insurance data
  * @param {Function} formatDate - Date formatting function from useDateFormat hook (optional)
+ * @param {string} [locale] - BCP 47 locale for currency formatting, e.g. i18n.language
  * @returns {string} Complete HTML for insurance printing
  */
-export const generateInsurancePrint = (insurance, formatDate = defaultFormatDate) => {
+export const generateInsurancePrint = (
+  insurance,
+  formatDate = defaultFormatDate,
+  locale
+) => {
   const coverageDetails = insurance.coverage_details || {};
   const contactInfo = insurance.contact_info || {};
 
@@ -273,11 +310,11 @@ export const generateInsurancePrint = (insurance, formatDate = defaultFormatDate
     type: `${insurance.insurance_type} Insurance`,
     headerConfig: {
       statusBadges: {
-        'active': 'status-active',
-        'inactive': 'status-inactive',
-        'pending': 'status-pending',
-        'expired': 'status-expired'
-      }
+        active: 'status-active',
+        inactive: 'status-inactive',
+        pending: 'status-pending',
+        expired: 'status-expired',
+      },
     },
     sections: [
       {
@@ -285,60 +322,103 @@ export const generateInsurancePrint = (insurance, formatDate = defaultFormatDate
         data: {
           'Member Name': insurance.member_name,
           'Member ID': insurance.member_id,
-          ...(insurance.group_number && { 'Group Number': insurance.group_number }),
+          'Group Number': insurance.group_number || 'N/A',
           ...(insurance.plan_name && { 'Plan Name': insurance.plan_name }),
-          ...(insurance.employer_group && { 'Employer/Group': insurance.employer_group }),
-          ...(insurance.policy_holder_name && insurance.policy_holder_name !== insurance.member_name && {
-            'Policy Holder': insurance.policy_holder_name,
-            'Relationship': insurance.relationship_to_holder || 'Self'
-          })
-        }
+          ...(insurance.employer_group && {
+            'Employer/Group': insurance.employer_group,
+          }),
+          ...(insurance.policy_holder_name &&
+            insurance.policy_holder_name !== insurance.member_name && {
+              'Policy Holder': insurance.policy_holder_name,
+              Relationship: insurance.relationship_to_holder || 'Self',
+            }),
+        },
       },
       {
         title: 'Coverage Period',
         data: {
           'Effective Date': formatDate(insurance.effective_date),
-          ...(insurance.expiration_date && { 'Expiration Date': formatDate(insurance.expiration_date) })
-        }
+          ...(insurance.expiration_date && {
+            'Expiration Date': formatDate(insurance.expiration_date),
+          }),
+        },
       },
-      ...(Object.keys(coverageDetails).length > 0 ? [{
-        title: 'Coverage Details',
-        data: coverageDetails,
-        options: {
-          labelMappings: insurancePrintLabelMappings
-        }
-      }] : []),
-      ...(Object.keys(contactInfo).length > 0 ? [{
-        title: 'Contact Information',
-        data: contactInfo,
-        options: {
-          labelMappings: contactInfoLabelMappings
-        }
-      }] : []),
-      ...(insurance.notes ? [{
-        title: 'Notes',
-        customHTML: `
+      ...(Object.keys(coverageDetails).length > 0
+        ? [
+            {
+              title: 'Coverage Details',
+              data: coverageDetails,
+              options: {
+                labelMappings: insurancePrintLabelMappings,
+                locale,
+              },
+            },
+          ]
+        : []),
+      ...(Object.keys(contactInfo).length > 0
+        ? [
+            {
+              title: 'Contact Information',
+              data: contactInfo,
+              options: {
+                labelMappings: contactInfoLabelMappings,
+              },
+            },
+          ]
+        : []),
+      ...(insurance.notes
+        ? [
+            {
+              title: 'Notes',
+              customHTML: `
           <div class="section">
             <div class="section-title">Notes</div>
             <div style="padding: 5px; background-color: #f8f9fa; border-radius: 3px;">
-              ${insurance.notes.replace(/\n/g, '<br>')}
+              ${escapeHtml(
+                notesToPlainText(insurance.notes, { keepLineBreaks: true })
+              ).replace(/\n/g, '<br>')}
             </div>
           </div>
-        `
-      }] : [])
-    ]
+        `,
+            },
+          ]
+        : []),
+      ...(insurance.tags && insurance.tags.length > 0
+        ? [
+            {
+              title: 'Tags',
+              data: { Tags: insurance.tags.join(', ') },
+            },
+          ]
+        : []),
+    ],
   };
 
   return generateMedicalRecordPrint(insurance, config);
 };
 
 /**
+ * Error thrown when the browser blocks the print popup (window.open returns null).
+ */
+export class PopupBlockedError extends Error {
+  constructor() {
+    super('Print window was blocked by the browser');
+    this.name = 'PopupBlockedError';
+  }
+}
+
+/**
  * Opens a print window with the generated HTML
  * @param {string} html - The HTML content to print
  * @param {string} windowTitle - Title for the print window
  */
-export const openPrintWindow = (html, windowTitle = 'Medical Record') => {
+export const openPrintWindow = (html, _windowTitle = 'Medical Record') => {
   const printWindow = window.open('', '_blank');
+  if (!printWindow) {
+    throw new PopupBlockedError();
+  }
+  // Null the child window's `opener` reference so it can't navigate this window.
+  printWindow.opener = null;
   printWindow.document.write(html);
   printWindow.document.close();
   printWindow.print();
@@ -351,10 +431,17 @@ export const openPrintWindow = (html, windowTitle = 'Medical Record') => {
  * @param {Function} onSuccess - Success callback
  * @param {Function} onError - Error callback
  * @param {Function} formatDate - Date formatting function from useDateFormat hook (optional)
+ * @param {string} [locale] - BCP 47 locale for currency formatting, e.g. i18n.language
  */
-export const printInsuranceRecord = (insurance, onSuccess, onError, formatDate = defaultFormatDate) => {
+export const printInsuranceRecord = (
+  insurance,
+  onSuccess,
+  onError,
+  formatDate = defaultFormatDate,
+  locale
+) => {
   try {
-    const html = generateInsurancePrint(insurance, formatDate);
+    const html = generateInsurancePrint(insurance, formatDate, locale);
     openPrintWindow(html, `Insurance Details - ${insurance.company_name}`);
 
     if (onSuccess) {

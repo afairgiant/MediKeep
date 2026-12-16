@@ -1,18 +1,18 @@
 from sqlalchemy import (
+    JSON,
     Boolean,
     Column,
-    DateTime,
     Float,
     ForeignKey,
     Index,
     Integer,
-    JSON,
     String,
     Text,
 )
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class Practice(Base):
@@ -33,55 +33,131 @@ class Practice(Base):
     locations = Column(JSON, nullable=True)  # Array of location objects
 
     # Timestamps
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
     practitioners = orm_relationship("Practitioner", back_populates="practice_rel")
 
 
+class MedicalSpecialty(Base):
+    """
+    Represents a medical specialty (e.g. Cardiology, Pediatrics) used to
+    classify practitioners. Managed as a lookup table so admins can curate
+    canonical names and avoid free-text duplicates.
+    """
+
+    __tablename__ = "medical_specialties"
+    id = Column(Integer, primary_key=True)
+
+    name = Column(String, nullable=False, unique=True)
+    description = Column(Text, nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+
+    # Timestamps
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
+    updated_at = Column(
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+    )
+
+    # Table Relationships
+    practitioners = orm_relationship("Practitioner", back_populates="specialty_rel")
+
+
 class Practitioner(Base):
     """Represents a healthcare practitioner (doctor, specialist, etc.)."""
+
     __tablename__ = "practitioners"
     id = Column(Integer, primary_key=True)
 
     name = Column(String, nullable=False)
-    specialty = Column(String, nullable=False)
+    specialty_id = Column(
+        Integer,
+        ForeignKey("medical_specialties.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
     practice = Column(String, nullable=True)  # Legacy field - kept for migration safety
-    practice_id = Column(Integer, ForeignKey("practices.id", ondelete="SET NULL"), nullable=True)
+    practice_id = Column(
+        Integer, ForeignKey("practices.id", ondelete="SET NULL"), nullable=True
+    )
     phone_number = Column(String, nullable=True)
     email = Column(String, nullable=True)
     website = Column(String, nullable=True)
     rating = Column(Float, nullable=True)  # Rating from 0.0 to 5.0
 
     # Timestamps
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
     practice_rel = orm_relationship("Practice", back_populates="practitioners")
-    patients = orm_relationship("Patient", back_populates="practitioner")
-    medications = orm_relationship("Medication", back_populates="practitioner")
-    encounters = orm_relationship("Encounter", back_populates="practitioner")
-    lab_results = orm_relationship("LabResult", back_populates="practitioner")
-    immunizations = orm_relationship("Immunization", back_populates="practitioner")
-    procedures = orm_relationship("Procedure", back_populates="practitioner")
-    treatments = orm_relationship("Treatment", back_populates="practitioner")
-    conditions = orm_relationship("Condition", back_populates="practitioner")
-    vitals = orm_relationship("Vitals", back_populates="practitioner")
-    injuries = orm_relationship("Injury", back_populates="practitioner")
-    medical_equipment = orm_relationship("MedicalEquipment", back_populates="practitioner")
+    specialty_rel = orm_relationship("MedicalSpecialty", back_populates="practitioners")
+    # Leave links for the database to refuse, so a delete cannot silently clear them
+    patients = orm_relationship(
+        "Patient", back_populates="practitioner", passive_deletes="all"
+    )
+    medications = orm_relationship(
+        "Medication", back_populates="practitioner", passive_deletes="all"
+    )
+    encounters = orm_relationship(
+        "Encounter", back_populates="practitioner", passive_deletes="all"
+    )
+    lab_results = orm_relationship(
+        "LabResult", back_populates="practitioner", passive_deletes="all"
+    )
+    immunizations = orm_relationship(
+        "Immunization", back_populates="practitioner", passive_deletes="all"
+    )
+    procedures = orm_relationship(
+        "Procedure", back_populates="practitioner", passive_deletes="all"
+    )
+    treatments = orm_relationship(
+        "Treatment", back_populates="practitioner", passive_deletes="all"
+    )
+    conditions = orm_relationship(
+        "Condition", back_populates="practitioner", passive_deletes="all"
+    )
+    vitals = orm_relationship(
+        "Vitals", back_populates="practitioner", passive_deletes="all"
+    )
+    injuries = orm_relationship(
+        "Injury", back_populates="practitioner", passive_deletes="all"
+    )
+    medical_equipment = orm_relationship(
+        "MedicalEquipment", back_populates="practitioner"
+    )
 
     # Indexes for performance
-    __table_args__ = (Index("idx_practitioners_practice_id", "practice_id"),)
+    __table_args__ = (
+        Index("idx_practitioners_practice_id", "practice_id"),
+        Index("idx_practitioners_specialty_id", "specialty_id"),
+    )
+
+    @property
+    def specialty(self):
+        """
+        Resolved specialty name from the managed MedicalSpecialty table.
+
+        Endpoints that want this populated without triggering a per-row
+        lazy-load should eager-load ``specialty_rel`` via ``joinedload``.
+        """
+        if self.specialty_rel is not None:
+            return self.specialty_rel.name
+        return None
+
+    @property
+    def specialty_name(self):
+        """Alias of :attr:`specialty` used by the admin model registry."""
+        return self.specialty
 
 
 class Pharmacy(Base):
     """Represents a pharmacy where prescriptions are filled."""
+
     __tablename__ = "pharmacies"
     id = Column(Integer, primary_key=True)
 
@@ -122,9 +198,9 @@ class Pharmacy(Base):
     )  # e.g., "Vaccinations, Medication Therapy Management"
 
     # Timestamps
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships

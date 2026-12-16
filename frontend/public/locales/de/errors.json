@@ -1,4 +1,24 @@
 {
+  "alert": {
+    "errorCount": "{{count}} Fehler",
+    "errorCount_one": "{{count}} Fehler",
+    "errorCount_other": "{{count}} Fehler",
+    "formError": "Formularfehler",
+    "highPriority": "{{count}} mit hoher Priorität",
+    "highPriority_one": "{{count}} mit hoher Priorität",
+    "highPriority_other": "{{count}} mit hoher Priorität",
+    "suggestions": "Vorschläge:"
+  },
+  "boundary": {
+    "componentLabel": "Komponente:",
+    "errorDetails": "Fehlerdetails",
+    "errorIdLabel": "Fehler-ID:",
+    "errorLogged": "Der Fehler wurde automatisch zur Untersuchung protokolliert.",
+    "reloadPage": "Seite neu laden",
+    "somethingWentWrong": "Etwas ist schiefgelaufen",
+    "tryAgain": "Erneut versuchen",
+    "unexpectedError": "Es tut uns leid, aber im medizinischen Aktensystem ist ein unerwarteter Fehler aufgetreten."
+  },
   "file": {
     "deleteFailed": "Datei konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.",
     "downloadFailed": "Datei konnte nicht heruntergeladen werden. Bitte versuchen Sie es erneut.",
@@ -6,7 +26,6 @@
     "viewFailed": "Datei konnte nicht zum Anzeigen geöffnet werden. Bitte versuchen Sie es erneut."
   },
   "form": {
-    "conditionNotSelected": "Bitte wählen Sie eine Erkrankung aus",
     "entityNotFound": "Der angeforderte Eintrag konnte nicht gefunden werden.",
     "equipmentFieldsRequired": "Gerätename und -typ sind erforderlich",
     "equipmentNotSelected": "Bitte wählen Sie mindestens ein Gerät aus",
@@ -15,11 +34,23 @@
     "invalidPhone": "Bitte geben Sie eine gültige Telefonnummer ein.",
     "invalidPhoneDigits": "Bitte geben Sie eine gültige Telefonnummer ein",
     "invalidWebsiteUrl": "Bitte geben Sie eine gültige Website-URL ein",
+    "labResultNotSelected": "Bitte wählen Sie mindestens ein Laborergebnis aus",
     "medicationNotSelected": "Bitte wählen Sie ein Medikament aus",
     "mustBeValidNumber": "Muss eine gültige Zahl sein",
     "patientNotSelected": "Bitte wählen Sie einen Patienten aus.",
     "requiredFieldMissing": "Bitte füllen Sie alle erforderlichen Felder aus.",
-    "submissionFailed": "Formular konnte nicht gespeichert werden. Bitte überprüfen Sie Ihre Eingaben und versuchen Sie es erneut."
+    "submissionFailed": "Formular konnte nicht gespeichert werden. Bitte überprüfen Sie Ihre Eingaben und versuchen Sie es erneut.",
+    "endBeforeStart": "Das Enddatum darf nicht vor dem Startdatum liegen",
+    "endBeforeOnset": "Das Enddatum darf nicht vor dem Beginndatum liegen",
+    "dateInFuture": "{{field}} ({{date}}) darf nicht in der Zukunft liegen. Bitte wählen Sie ein Datum bis einschließlich heute ({{today}}).",
+    "requiredForPrescription": "{{field}} ist für Rezeptversicherungen erforderlich",
+    "expirationBeforeEffective": "Das Ablaufdatum muss nach dem Gültigkeitsdatum liegen",
+    "invalidFormat": "Das Format ist ungültig.",
+    "tooShort": "Mindestens {{min}} Zeichen verwenden.",
+    "tooLong": "Höchstens {{max}} Zeichen verwenden.",
+    "belowMinimum": "Muss mindestens {{min}} sein.",
+    "aboveMaximum": "Darf höchstens {{max}} sein.",
+    "invalidValue": "Dieser Wert ist ungültig."
   },
   "general": {
     "maintenanceMode": "Das System befindet sich derzeit in Wartung. Bitte versuchen Sie es später erneut.",
@@ -57,11 +88,9 @@
   },
   "patientNotAvailable": "Patienteninformationen nicht verfügbar",
   "relationships": {
-    "addConditionFailed": "Fehler beim Hinzufügen der Erkrankungsverknüpfung",
     "addFailed": "Fehler beim Hinzufügen der Verknüpfung",
     "addMedicationFailed": "Fehler beim Hinzufügen der Medikamentenverknüpfung",
     "deleteFailed": "Fehler beim Löschen der Verknüpfung",
-    "fetchFailed": "Fehler beim Laden der Verknüpfungen",
     "updateFailed": "Fehler beim Aktualisieren der Verknüpfung"
   },
   "success": {
@@ -88,5 +117,6 @@
     "largeFileWarning": "Große Datei erkannt. Upload kann mehrere Minuten dauern.",
     "partialSuccess": "Vorgang mit einigen Warnungen abgeschlossen.",
     "slowConnection": "Upload dauert länger als üblich aufgrund langsamer Verbindung."
-  }
+  },
+  "symptomNotAvailable": "Symptominformationen nicht verfügbar"
 }

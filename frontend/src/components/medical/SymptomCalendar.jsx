@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Paper,
   Text,
@@ -19,19 +19,19 @@ import {
   IconStethoscope,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { symptomApi } from '../../services/api/symptomApi';
 import { OccurrenceDetailCard, SymptomViewModal } from './symptoms';
 import logger from '../../services/logger';
 import { useDateFormat } from '../../hooks/useDateFormat';
 import { capitalizeFirst } from '../../utils/dateFormatUtils';
+import { formatDateForAPI, parseDateInput } from '../../utils/dateUtils';
 
 /**
  * Pure helper function - outside component to prevent recreation
  */
-const getDateKey = (year, month, day) => {
-  const date = new Date(year, month, day);
-  return date.toISOString().split('T')[0];
-};
+const getDateKey = (year, month, day) =>
+  formatDateForAPI(new Date(year, month, day));
 
 /**
  * Compute border radius for a calendar cell based on duration position
@@ -47,7 +47,12 @@ const getCellBorderRadius = (hasDuration, isStart, isEnd, isMid) => {
 /**
  * Compute background color for a calendar cell
  */
-const getCellBackgroundColor = (hasOccurrences, allResolved, hasDuration, severityColor) => {
+const getCellBackgroundColor = (
+  hasOccurrences,
+  allResolved,
+  hasDuration,
+  severityColor
+) => {
   if (!hasOccurrences) return 'transparent';
   if (allResolved) return 'var(--color-bg-secondary)';
   if (hasDuration) return `var(--mantine-color-${severityColor}-1)`;
@@ -57,7 +62,7 @@ const getCellBackgroundColor = (hasOccurrences, allResolved, hasDuration, severi
 /**
  * Pure helper function for severity color calculation
  */
-const getSeverityColor = (occurrences) => {
+const getSeverityColor = occurrences => {
   if (!occurrences || occurrences.length === 0) return null;
 
   const hasCritical = occurrences.some(o => o.severity === 'critical');
@@ -77,6 +82,8 @@ const getSeverityColor = (occurrences) => {
  */
 const SymptomCalendar = ({ patientId, hidden }) => {
   const { t } = useTranslation(['common', 'shared']);
+  // Lets the visits listed in the symptom's Visits tab open the visit
+  const navigate = useNavigate();
   const { locale } = useDateFormat();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [occurrences, setOccurrences] = useState([]);
@@ -94,21 +101,17 @@ const SymptomCalendar = ({ patientId, hidden }) => {
       // Get first and last day of current month
       const year = currentDate.getFullYear();
       const month = currentDate.getMonth();
-      const firstDay = new Date(year, month, 1);
-      const lastDay = new Date(year, month + 1, 0);
+      const startDate = getDateKey(year, month, 1);
+      const endDate = getDateKey(year, month + 1, 0);
 
       logger.debug('symptom_calendar_fetch', {
         patientId,
-        startDate: firstDay.toISOString().split('T')[0],
-        endDate: lastDay.toISOString().split('T')[0],
+        startDate,
+        endDate,
         component: 'SymptomCalendar',
       });
 
-      const data = await symptomApi.getTimeline(
-        patientId,
-        firstDay.toISOString().split('T')[0],
-        lastDay.toISOString().split('T')[0]
-      );
+      const data = await symptomApi.getTimeline(patientId, startDate, endDate);
 
       setOccurrences(data || []);
 
@@ -143,12 +146,11 @@ const SymptomCalendar = ({ patientId, hidden }) => {
 
       if (endDate) {
         // Duration-based symptom - mark all dates in range
-        const start = new Date(startDate);
-        const end = new Date(endDate);
-        const current = new Date(start);
+        const current = parseDateInput(startDate);
+        let dateKey = startDate;
 
-        while (current <= end) {
-          const dateKey = current.toISOString().split('T')[0];
+        // Compared as date keys: timestamps drift where daylight saving skips midnight
+        while (dateKey <= endDate) {
           if (!grouped[dateKey]) {
             grouped[dateKey] = [];
           }
@@ -161,6 +163,7 @@ const SymptomCalendar = ({ patientId, hidden }) => {
             isMid: dateKey !== startDate && dateKey !== endDate,
           });
           current.setDate(current.getDate() + 1);
+          dateKey = formatDateForAPI(current);
         }
       } else {
         // Point-in-time or ongoing symptom
@@ -203,27 +206,37 @@ const SymptomCalendar = ({ patientId, hidden }) => {
   };
 
   const handlePreviousMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1));
+    setCurrentDate(
+      new Date(currentDate.getFullYear(), currentDate.getMonth() - 1)
+    );
   };
 
   const handleNextMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1));
+    setCurrentDate(
+      new Date(currentDate.getFullYear(), currentDate.getMonth() + 1)
+    );
   };
 
   const handleDateClick = day => {
     if (!day) return;
 
-    const clickedDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
-    const dateKey = clickedDate.toISOString().split('T')[0];
+    const clickedDate = new Date(
+      currentDate.getFullYear(),
+      currentDate.getMonth(),
+      day
+    );
+    const dateKey = formatDateForAPI(clickedDate);
     const occurrencesOnDate = occurrencesByDate[dateKey] || [];
 
     if (occurrencesOnDate.length > 0) {
-      const dateStr = capitalizeFirst(clickedDate.toLocaleDateString(locale, {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      }));
+      const dateStr = capitalizeFirst(
+        clickedDate.toLocaleDateString(locale, {
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        })
+      );
       setSelectedDate(dateStr);
       setSelectedOccurrences(occurrencesOnDate);
       setModalOpen(true);
@@ -251,10 +264,12 @@ const SymptomCalendar = ({ patientId, hidden }) => {
     setModalOpen(true); // Reopen occurrences modal
   };
 
-  const monthName = capitalizeFirst(currentDate.toLocaleDateString(locale, {
-    month: 'long',
-    year: 'numeric',
-  }));
+  const monthName = capitalizeFirst(
+    currentDate.toLocaleDateString(locale, {
+      month: 'long',
+      year: 'numeric',
+    })
+  );
   const days = getDaysInMonth(currentDate);
   const weekDays = [
     t('symptoms.calendar.weekDays.sun', 'Sun'),
@@ -290,9 +305,8 @@ const SymptomCalendar = ({ patientId, hidden }) => {
       const isMid = occurrencesOnDate.some(o => o.isMid);
 
       // Calculate unique symptom count
-      const uniqueSymptoms = new Set(
-        occurrencesOnDate.map(o => o.symptom_id)
-      ).size;
+      const uniqueSymptoms = new Set(occurrencesOnDate.map(o => o.symptom_id))
+        .size;
 
       return {
         day,
@@ -330,7 +344,9 @@ const SymptomCalendar = ({ patientId, hidden }) => {
     <Paper p="md" withBorder>
       <Stack gap="md">
         <Group justify="space-between">
-          <Title order={3}>{t('symptoms.calendar.title', 'Symptom Calendar')}</Title>
+          <Title order={3}>
+            {t('symptoms.calendar.title', 'Symptom Calendar')}
+          </Title>
           <Group gap="xs">
             <ActionIcon variant="subtle" onClick={handlePreviousMonth}>
               <IconChevronLeft size={18} />
@@ -377,14 +393,30 @@ const SymptomCalendar = ({ patientId, hidden }) => {
                 p="xs"
                 style={{
                   border: '1px solid var(--color-border-light)',
-                  borderRadius: getCellBorderRadius(hasDuration, isStart, isEnd, isMid),
+                  borderRadius: getCellBorderRadius(
+                    hasDuration,
+                    isStart,
+                    isEnd,
+                    isMid
+                  ),
                   cursor: hasOccurrences ? 'pointer' : 'default',
-                  backgroundColor: getCellBackgroundColor(hasOccurrences, allResolved, hasDuration, severityColor),
+                  backgroundColor: getCellBackgroundColor(
+                    hasOccurrences,
+                    allResolved,
+                    hasDuration,
+                    severityColor
+                  ),
                   opacity: allResolved ? 0.7 : 1,
                   position: 'relative',
                   minHeight: '60px',
-                  borderLeft: hasDuration && !isStart ? 'none' : '1px solid var(--color-border-light)',
-                  borderRight: hasDuration && !isEnd ? 'none' : '1px solid var(--color-border-light)',
+                  borderLeft:
+                    hasDuration && !isStart
+                      ? 'none'
+                      : '1px solid var(--color-border-light)',
+                  borderRight:
+                    hasDuration && !isEnd
+                      ? 'none'
+                      : '1px solid var(--color-border-light)',
                 }}
                 onClick={() => handleDateClick(day)}
               >
@@ -394,7 +426,10 @@ const SymptomCalendar = ({ patientId, hidden }) => {
                   </Text>
                   {hasOccurrences && (
                     <Group gap={4} justify="center">
-                      <Badge size="xs" color={allResolved ? 'gray' : severityColor}>
+                      <Badge
+                        size="xs"
+                        color={allResolved ? 'gray' : severityColor}
+                      >
                         {uniqueSymptoms}
                       </Badge>
                       {hasOngoing && (
@@ -419,7 +454,12 @@ const SymptomCalendar = ({ patientId, hidden }) => {
           <Center p="xl">
             <Stack align="center">
               <IconStethoscope size={48} stroke={1.5} color="gray" />
-              <Text c="dimmed">{t('symptoms.calendar.noEpisodes', 'No symptom episodes recorded this month')}</Text>
+              <Text c="dimmed">
+                {t(
+                  'symptoms.calendar.noEpisodes',
+                  'No symptom episodes recorded this month'
+                )}
+              </Text>
             </Stack>
           </Center>
         )}
@@ -429,11 +469,20 @@ const SymptomCalendar = ({ patientId, hidden }) => {
       <Modal
         opened={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={t('symptoms.calendar.episodesOn', 'Symptom Episodes on {{date}}', { date: selectedDate })}
+        title={t(
+          'symptoms.calendar.episodesOn',
+          'Symptom Episodes on {{date}}',
+          { date: selectedDate }
+        )}
         size="lg"
       >
         {selectedOccurrences.length === 0 ? (
-          <Text c="dimmed">{t('symptoms.calendar.noOccurrences', 'No occurrences found for this date')}</Text>
+          <Text c="dimmed">
+            {t(
+              'symptoms.calendar.noOccurrences',
+              'No occurrences found for this date'
+            )}
+          </Text>
         ) : (
           <Stack gap="md">
             {selectedOccurrences.map((occurrence, idx) => (
@@ -454,6 +503,7 @@ const SymptomCalendar = ({ patientId, hidden }) => {
           onClose={handleCloseViewModal}
           symptom={viewingSymptom}
           onRefresh={fetchOccurrences}
+          navigate={navigate}
         />
       )}
     </Paper>

@@ -19,16 +19,20 @@ class Logger {
     if (typeof crypto !== 'undefined' && crypto.randomUUID) {
       return `session_${Date.now()}_${crypto.randomUUID()}`;
     }
-    
+
     // Secure fallback using crypto.getRandomValues()
     if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
       const array = new Uint8Array(16);
       crypto.getRandomValues(array);
-      const hex = Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
+      const hex = Array.from(array, byte =>
+        byte.toString(16).padStart(2, '0')
+      ).join('');
       return `session_${Date.now()}_${hex}`;
     }
-    
-    throw new Error('Crypto API not available - cannot generate secure session ID');
+
+    throw new Error(
+      'Crypto API not available - cannot generate secure session ID'
+    );
   }
 
   setupNetworkListener() {
@@ -45,6 +49,16 @@ class Logger {
   setupGlobalHandlers() {
     // JavaScript errors
     window.addEventListener('error', event => {
+      // Ignore benign ResizeObserver loop warnings. These fire from Mantine/Chart
+      // components when a resize callback triggers another layout change in the
+      // same frame. They have no impact on functionality and flood the logs.
+      if (
+        typeof event.message === 'string' &&
+        event.message.startsWith('ResizeObserver loop')
+      ) {
+        return;
+      }
+
       this.error('JavaScript Error', {
         message: event.message,
         filename: event.filename,

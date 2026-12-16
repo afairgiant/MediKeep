@@ -1,7 +1,5 @@
-import { useMemo } from 'react';
 import { useFiltering } from './useFiltering';
 import { useSorting } from './useSorting';
-import logger from '../services/logger';
 
 /**
  * Combined data management hook for filtering and sorting
@@ -35,6 +33,8 @@ export const useDataManagement = (
     typeOptions = [],
     filesOptions = [],
     medicationTypeOptions = [],
+    practitionerOptions = [],
+    pharmacyOptions = [],
     totalCount = 0,
     filteredCount = 0,
   } = useFiltering(safeData, filterConfig);
@@ -83,6 +83,8 @@ export const useDataManagement = (
     typeOptions,
     filesOptions,
     medicationTypeOptions,
+    practitionerOptions,
+    pharmacyOptions,
 
     // Sort controls
     sortBy,

@@ -1,4 +1,24 @@
 {
+  "alert": {
+    "errorCount": "{{count}} Fout",
+    "errorCount_one": "{{count}} Fout",
+    "errorCount_other": "{{count}} Fouten",
+    "formError": "Formulierfout",
+    "highPriority": "{{count}} hoge prioriteit",
+    "highPriority_one": "{{count}} hoge prioriteit",
+    "highPriority_other": "{{count}} hoge prioriteit",
+    "suggestions": "Suggesties:"
+  },
+  "boundary": {
+    "componentLabel": "Component:",
+    "errorDetails": "Foutdetails",
+    "errorIdLabel": "Fout-ID:",
+    "errorLogged": "De fout is automatisch geregistreerd voor onderzoek.",
+    "reloadPage": "Pagina herladen",
+    "somethingWentWrong": "Er is iets misgegaan",
+    "tryAgain": "Opnieuw proberen",
+    "unexpectedError": "Onze excuses, maar er is iets onverwachts gebeurd in het medisch dossiersysteem."
+  },
   "file": {
     "deleteFailed": "Bestand verwijderen mislukt. Probeer het opnieuw.",
     "downloadFailed": "Bestand downloaden mislukt. Probeer het opnieuw.",
@@ -6,20 +26,31 @@
     "viewFailed": "Bestand openen voor weergave mislukt. Probeer het opnieuw."
   },
   "form": {
-    "conditionNotSelected": "Selecteer een aandoening",
     "entityNotFound": "Het gevraagde item kon niet worden gevonden.",
-    "equipmentFieldsRequired": "Naam en type van het apparaat zijn verplicht",
-    "equipmentNotSelected": "Selecteer minimaal één apparaat",
+    "equipmentFieldsRequired": "Naam en type van de apparatuur zijn verplicht",
+    "equipmentNotSelected": "Selecteer minimaal één apparatuur",
     "invalidDate": "Voer een geldige datum in.",
     "invalidEmail": "Voer een geldig e-mailadres in.",
     "invalidPhone": "Voer een geldig telefoonnummer in.",
     "invalidPhoneDigits": "Voer een geldig telefoonnummer in",
     "invalidWebsiteUrl": "Voer een geldige website-URL in",
+    "labResultNotSelected": "Selecteer ten minste één laboratoriumuitslag",
     "medicationNotSelected": "Selecteer een medicatie",
     "mustBeValidNumber": "Moet een geldig getal zijn",
     "patientNotSelected": "Selecteer een patiënt.",
     "requiredFieldMissing": "Vul alle verplichte velden in.",
-    "submissionFailed": "Formulier opslaan mislukt. Controleer uw invoer en probeer het opnieuw."
+    "submissionFailed": "Formulier opslaan mislukt. Controleer uw invoer en probeer het opnieuw.",
+    "endBeforeStart": "De einddatum kan niet vóór de begindatum liggen",
+    "endBeforeOnset": "De einddatum kan niet vóór de aanvangsdatum liggen",
+    "dateInFuture": "{{field}} ({{date}}) kan niet in de toekomst liggen. Kies een datum op of vóór vandaag ({{today}}).",
+    "requiredForPrescription": "{{field}} is verplicht voor een geneesmiddelenverzekering",
+    "expirationBeforeEffective": "De vervaldatum moet na de ingangsdatum liggen",
+    "invalidFormat": "De indeling is ongeldig.",
+    "tooShort": "Gebruik minimaal {{min}} tekens.",
+    "tooLong": "Gebruik maximaal {{max}} tekens.",
+    "belowMinimum": "Moet minimaal {{min}} zijn.",
+    "aboveMaximum": "Mag maximaal {{max}} zijn.",
+    "invalidValue": "Deze waarde is ongeldig."
   },
   "general": {
     "maintenanceMode": "Het systeem is momenteel in onderhoud. Probeer het later opnieuw.",
@@ -57,11 +88,9 @@
   },
   "patientNotAvailable": "Patiëntinformatie niet beschikbaar",
   "relationships": {
-    "addConditionFailed": "Aandoeningrelatie toevoegen mislukt",
     "addFailed": "Relatie toevoegen mislukt",
     "addMedicationFailed": "Medicatierelatie toevoegen mislukt",
     "deleteFailed": "Relatie verwijderen mislukt",
-    "fetchFailed": "Relaties laden mislukt",
     "updateFailed": "Relatie bijwerken mislukt"
   },
   "success": {
@@ -88,5 +117,6 @@
     "largeFileWarning": "Groot bestand gedetecteerd. Upload kan enkele minuten duren.",
     "partialSuccess": "Bewerking voltooid met enkele waarschuwingen.",
     "slowConnection": "Upload duurt langer dan gebruikelijk vanwege een trage verbinding."
-  }
+  },
+  "symptomNotAvailable": "Symptoominformatie niet beschikbaar"
 }

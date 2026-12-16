@@ -1,4 +1,22 @@
 {
+  "entityNames": {
+    "allergy": "allergy",
+    "bloodDonation": "blood donation",
+    "condition": "condition",
+    "equipment": "equipment",
+    "familyMember": "family member",
+    "immunization": "immunization",
+    "injury": "injury",
+    "insurance": "insurance",
+    "labResult": "lab result",
+    "medication": "medication",
+    "pharmacy": "pharmacy",
+    "practitioner": "practitioner",
+    "procedure": "procedure",
+    "treatment": "treatment",
+    "visit": "visit",
+    "vitals": "vitals record"
+  },
   "allergies": {
     "allergen": {
       "description": "Name of the allergen",
@@ -66,17 +84,85 @@
     "tabs": {
       "reactionDetails": "Reaction Details"
     },
-    "viewMedication": "View medication details"
+    "viewMedication": "View medication details",
+    "filters": {
+      "sort": {
+        "severity": "Severity",
+        "allergen": "Allergen",
+        "onsetDate": "Onset Date"
+      }
+    }
+  },
+  "bloodDonations": {
+    "loading": "Loading blood donations...",
+    "add": "+ Add Donation",
+    "addTitle": "Add Blood Donation",
+    "editTitle": "Edit Blood Donation",
+    "noneFound": "No Blood Donations Found",
+    "startAdding": "Start by logging your first blood donation.",
+    "addFirst": "Log Your First Donation",
+    "types": {
+      "whole_blood": "Whole Blood",
+      "plasma": "Plasma",
+      "platelets": "Platelets",
+      "double_red_cells": "Double Red Cells"
+    },
+    "fields": {
+      "donationDate": "Donation Date",
+      "donationType": "Donation Type",
+      "location": "Location",
+      "bloodPressure": "Blood Pressure",
+      "systolic": "Systolic (mmHg)",
+      "diastolic": "Diastolic (mmHg)",
+      "temperature": "Temperature",
+      "hemoglobin": "Hemoglobin"
+    },
+    "tabs": {
+      "donation": "Donation",
+      "screening": "Pre-donation Screening"
+    },
+    "form": {
+      "locationPlaceholder": "e.g., Red Cross blood drive, City Hospital",
+      "notesPlaceholder": "Additional notes about this donation",
+      "save": "Save Donation",
+      "update": "Update Donation",
+      "saving": "Saving donation...",
+      "vitalsNote": "Blood pressure and temperature are also recorded in Vital Signs."
+    },
+    "viewModal": {
+      "title": "Blood Donation Details",
+      "viewInVitals": "View in Vital Signs"
+    },
+    "eligibility": {
+      "title": "Next Donation",
+      "eligibleNow": "Eligible to donate now",
+      "nextDate": "Eligible again on {{date}}",
+      "daysRemaining_one": "{{count}} day remaining",
+      "daysRemaining_other": "{{count}} days remaining",
+      "basedOn": "Based on the {{type}} donation on {{date}} and a {{days}}-day interval",
+      "estimateNote": "This is only an estimate. The rules of the donation service take precedence.",
+      "noDonations": "No donations logged yet",
+      "loadError": "Could not calculate the next donation date"
+    },
+    "validation": {
+      "dateRequired": "Donation date is required",
+      "typeRequired": "Donation type is required",
+      "bpOrder": "Systolic must be greater than diastolic",
+      "outOfRange": "{{field}} must be between {{min}} and {{max}}"
+    },
+    "filters": {
+      "allTypes": "All Types",
+      "allLocations": "All Locations"
+    }
   },
   "componentCatalog": {
     "fetchError": "Failed to load test catalog",
-    "noData": "Add lab results with test components to see them here.",
-    "noResults": "No Test Components Found",
-    "readingCount_one": "{{count}} reading",
+    "noData": "Add Lab Results to see them here.",
+    "noResults": "No Test Results Found",
     "refRange": "Ref",
     "searchPlaceholder": "Search tests...",
     "sort": {
-      "alphabetical": "A-Z"
+      "alphabetical": "Test Name"
     },
     "status": {
       "abnormal": "Abnormal",
@@ -97,13 +183,13 @@
   "conditions": {
     "codeDescription": {
       "description": "Human-readable description of the code",
-      "placeholder": "Description of the medical code",
-      "label": "Code Description"
+      "label": "Code Description",
+      "placeholder": "Description of the medical code"
     },
     "diagnosis": {
       "description": "Medical condition or diagnosis name",
-      "placeholder": "e.g., Hypertension, Diabetes Type 2, Asthma",
-      "label": "Diagnosis"
+      "label": "Diagnosis",
+      "placeholder": "e.g., Hypertension, Diabetes Type 2, Asthma"
     },
     "endDate": {
       "description": "When the condition was resolved (if applicable)",
@@ -111,8 +197,8 @@
     },
     "icd10Code": {
       "description": "International Classification of Diseases code",
-      "placeholder": "e.g., I10, E11.9",
-      "label": "ICD-10 Code"
+      "label": "ICD-10 Code",
+      "placeholder": "e.g., I10, E11.9"
     },
     "notes": {
       "description": "Additional details about the condition, treatment history, or observations"
@@ -132,24 +218,46 @@
     },
     "snomedCode": {
       "description": "SNOMED CT clinical terminology code",
-      "placeholder": "e.g., 38341003",
-      "label": "SNOMED Code"
+      "label": "SNOMED Code",
+      "placeholder": "e.g., 38341003"
     },
     "status": {
       "description": "Current status of this condition"
+    },
+    "filters": {
+      "status": {
+        "all": "All Statuses",
+        "active": "Active",
+        "resolved": "Resolved",
+        "chronic": "Chronic",
+        "inactive": "Inactive"
+      },
+      "sort": {
+        "onsetDate": "Onset Date",
+        "diagnosis": "Diagnosis",
+        "status": "Status"
+      }
     }
   },
   "emergencyContacts": {
+    "entityName": "emergency contact",
+    "filters": {
+      "allRelationships": "All Relationships"
+    },
     "form": {
+      "actions": {
+        "create": "Create Emergency Contact",
+        "update": "Update Emergency Contact"
+      },
       "address": {
         "description": "Contact's address (optional)",
-        "placeholder": "e.g., 123 Main St, City, State 12345",
-        "label": "Address"
+        "label": "Address",
+        "placeholder": "e.g., 123 Main St, City, State 12345"
       },
       "email": {
         "description": "Optional email address",
-        "placeholder": "e.g., john.smith@email.com",
-        "label": "Email Address"
+        "label": "Email Address",
+        "placeholder": "e.g., john.smith@email.com"
       },
       "isActive": {
         "description": "This contact is currently available",
@@ -161,22 +269,48 @@
       },
       "name": {
         "description": "Full name of the emergency contact",
-        "placeholder": "e.g., John Smith",
-        "label": "Full Name"
+        "label": "Full Name",
+        "placeholder": "e.g., John Smith"
       },
       "notes": {
         "description": "Any additional notes about this contact",
         "placeholder": "Additional information (e.g., 'Available weekdays only', 'Speaks Spanish')"
       },
       "primaryPhone": {
-        "description": "Primary phone number",
         "label": "Primary Phone",
         "placeholder": "e.g., +1 555 123-4567"
       },
       "relationship": {
         "description": "Relationship to patient",
         "label": "Relationship",
-        "placeholder": "Select relationship"
+        "placeholder": "Select relationship",
+        "options": {
+          "aunt": "Aunt",
+          "brother": "Brother",
+          "caregiver": "Caregiver",
+          "child": "Child",
+          "cousin": "Cousin",
+          "daughter": "Daughter",
+          "father": "Father",
+          "friend": "Friend",
+          "grandchild": "Grandchild",
+          "granddaughter": "Granddaughter",
+          "grandfather": "Grandfather",
+          "grandmother": "Grandmother",
+          "grandparent": "Grandparent",
+          "grandson": "Grandson",
+          "guardian": "Guardian",
+          "mother": "Mother",
+          "neighbor": "Neighbor",
+          "other": "Other",
+          "parent": "Parent",
+          "partner": "Partner",
+          "sibling": "Sibling",
+          "sister": "Sister",
+          "son": "Son",
+          "spouse": "Spouse",
+          "uncle": "Uncle"
+        }
       },
       "secondaryPhone": {
         "description": "Optional secondary phone number",
@@ -202,8 +336,8 @@
       "condition": {
         "conditionName": {
           "description": "Name of the medical condition",
-          "placeholder": "e.g., Diabetes, Heart Disease, Cancer",
-          "label": "Condition Name"
+          "label": "Condition Name",
+          "placeholder": "e.g., Diabetes, Heart Disease, Cancer"
         },
         "conditionType": {
           "description": "Category of medical condition",
@@ -217,8 +351,8 @@
         },
         "icd10Code": {
           "description": "Medical diagnosis code (if known)",
-          "placeholder": "e.g., E11.9",
-          "label": "ICD-10 Code"
+          "label": "ICD-10 Code",
+          "placeholder": "e.g., E11.9"
         },
         "notes": {
           "description": "Treatment details, outcomes, or other relevant information",
@@ -233,6 +367,7 @@
           "critical": "🚨 Critical - Life-threatening",
           "mild": "💛 Mild - Minor impact",
           "moderate": "⚡ Moderate - Noticeable impact",
+          "none": "🚫 None - No discomfort",
           "severe": "⚠️ Severe - Significant impact"
         },
         "status": {
@@ -278,10 +413,14 @@
           "label": "Gender",
           "placeholder": "Select gender"
         },
+        "genderOptions": {
+          "female": "Female",
+          "male": "Male"
+        },
         "name": {
           "description": "Full name of the family member",
-          "placeholder": "Enter family member name",
-          "label": "Full Name"
+          "label": "Full Name",
+          "placeholder": "Enter family member name"
         },
         "notes": {
           "description": "Any additional notes or important information",
@@ -304,10 +443,6 @@
           "paternalGrandmother": "Paternal Grandmother",
           "sister": "Sister",
           "uncle": "Uncle"
-        },
-        "genderOptions": {
-          "male": "Male",
-          "female": "Female"
         }
       }
     }
@@ -319,18 +454,52 @@
   "immunizations": {
     "dateAdministered": {
       "description": "When the vaccine was given",
-      "placeholder": "Select administration date",
-      "label": "Date Administered"
+      "label": "Date Administered",
+      "placeholder": "Select administration date"
     },
     "doseNumber": {
       "description": "Which dose in series",
-      "placeholder": "1, 2, 3...",
-      "label": "Dose Number"
+      "label": "Dose Number",
+      "placeholder": "1, 2, 3..."
     },
     "expirationDate": {
       "description": "Expiration date of the vaccine vial/dose used",
       "label": "Vaccine Expiration Date",
       "placeholder": "Select expiration date"
+    },
+    "form": {
+      "linkStatusLinked": "✓ Linked to library: {{name}}",
+      "linkStatusKept": "✓ Linked to library",
+      "linkStatusUnlinked": "⚠ Not linked to library. Pick a vaccine from the dropdown to link.",
+      "linkStatusAmbiguous": "⚠ Matches several library entries. Pick the exact vaccine from the dropdown to link."
+    },
+    "history": {
+      "dateRangePlaceholder": "Filter by date range",
+      "doseLabel": "Dose {{n}}",
+      "dosesCount": "{{count}} doses",
+      "dosesCount_one": "{{count}} doses",
+      "dosesCount_other": "{{count}} doses",
+      "dosesCountSingular": "1 dose",
+      "emptyAll": "No vaccinations recorded yet.",
+      "emptyRange": "No vaccinations in this range.",
+      "linkActionLabel": "Link to library",
+      "lotLabel": "Lot {{lot}}",
+      "miscGroup": "Miscellaneous / Unlinked",
+      "miscGroupHint": "These records aren't linked to the vaccine library yet. Click one to edit and pick a library entry.",
+      "noDiseaseData": "No vaccinations are linked to the library. Switch to the By Date view to see all records, or edit a record and re-select a vaccine from the autocomplete to link it.",
+      "recordCount": "{{count}} vaccinations",
+      "recordCount_one": "{{count}} vaccinations",
+      "recordCount_other": "{{count}} vaccinations",
+      "recordCountSingular": "1 vaccination",
+      "unlinkedTag": "Unlinked",
+      "unmatchedBanner": "{{count}} records aren't linked. Edit a record and re-select from the autocomplete to link it.",
+      "unmatchedBanner_one": "{{count}} records aren't linked. Edit a record and re-select from the autocomplete to link it.",
+      "unmatchedBanner_other": "{{count}} records aren't linked. Edit a record and re-select from the autocomplete to link it.",
+      "unmatchedTitle": "Some records aren't linked to the vaccine library",
+      "viewMode": {
+        "byDate": "By Date",
+        "byDisease": "By Disease"
+      }
     },
     "location": {
       "description": "Where the vaccine was administered",
@@ -338,13 +507,13 @@
     },
     "lotNumber": {
       "description": "Batch identifier for tracking",
-      "placeholder": "Vaccine batch/lot number",
-      "label": "Lot Number"
+      "label": "Lot Number",
+      "placeholder": "Vaccine batch/lot number"
     },
     "manufacturer": {
       "description": "Vaccine manufacturer",
-      "placeholder": "Select manufacturer",
-      "label": "Manufacturer"
+      "label": "Manufacturer",
+      "placeholder": "Select manufacturer"
     },
     "manufacturerOptions": {
       "astraZeneca": "AstraZeneca",
@@ -357,8 +526,8 @@
     },
     "ndcNumber": {
       "description": "National Drug Code for the vaccine",
-      "placeholder": "e.g., 12345-6789-01",
-      "label": "NDC Number"
+      "label": "NDC Number",
+      "placeholder": "e.g., 12345-6789-01"
     },
     "notes": {
       "description": "Any relevant details about the immunization",
@@ -388,9 +557,12 @@
       "rightThigh": "Right Thigh"
     },
     "vaccineName": {
+      "combinedHint": "Combined vaccine — components: {{components}}",
       "description": "Name of the administered vaccine",
+      "label": "Vaccine Name",
+      "matchedCommonName": "matched: {{name}}",
       "placeholder": "e.g., COVID-19 mRNA, Influenza, MMR",
-      "label": "Vaccine Name"
+      "searchPlaceholder": "Type to search vaccines..."
     }
   },
   "injuries": {
@@ -402,7 +574,9 @@
       "placeholder": "e.g., Left knee, Right shoulder"
     },
     "bodyPart": {
-      "label": "Body Part"
+      "description": "The affected body part or area",
+      "label": "Body Part",
+      "placeholder": "e.g., Ankle, Wrist, Knee"
     },
     "cardSubtitle": "Physical Injury",
     "cause": {
@@ -411,6 +585,7 @@
       "placeholder": "Describe how the injury occurred..."
     },
     "dateOfInjury": {
+      "description": "The date when the injury happened (optional if unknown)",
       "label": "Date of Injury"
     },
     "editTitle": "Edit Injury",
@@ -446,7 +621,9 @@
       "placeholder": "Select side"
     },
     "mechanism": {
-      "label": "How It Happened"
+      "description": "Describe how the injury occurred",
+      "label": "How It Happened",
+      "placeholder": "e.g., Fell while hiking"
     },
     "messages": {
       "loading": "Loading injuries...",
@@ -469,8 +646,10 @@
     "severity": {
       "description": "How severe is this injury",
       "options": {
+        "lifeThreatening": "Life-threatening - Emergency care needed",
         "mild": "Mild - Minor discomfort",
         "moderate": "Moderate - Noticeable impact",
+        "none": "None - No discomfort",
         "severe": "Severe - Significant impact"
       },
       "placeholder": "Select severity"
@@ -486,8 +665,12 @@
     },
     "treatment": {
       "description": "Medical treatment provided for the injury",
-      "placeholder": "Describe treatment received...",
-      "label": "Treatment Received"
+      "label": "Treatment Received",
+      "placeholder": "Describe treatment received..."
+    },
+    "treatmentReceived": {
+      "description": "Description of treatment received",
+      "placeholder": "e.g., RICE protocol, cast applied"
     },
     "viewModal": {
       "additionalInfo": "Additional Info",
@@ -591,10 +774,10 @@
       "dividers": {
         "additionalInfo": "Additional Information",
         "basicInfo": "Basic Insurance Information",
+        "contactInfo": "Contact Information",
         "coverageDetails": "Coverage Details",
         "coveragePeriodStatus": "Coverage Period & Status",
-        "memberInfo": "Member Information",
-        "contactInfo": "Contact Information"
+        "memberInfo": "Member Information"
       },
       "effectiveDate": {
         "description": "Date when coverage begins",
@@ -613,8 +796,8 @@
       },
       "expirationDate": {
         "description": "Date when coverage ends (if known)",
-        "placeholder": "Select expiration date",
-        "label": "Expiration Date"
+        "label": "Expiration Date",
+        "placeholder": "Select expiration date"
       },
       "frameAllowance": {
         "description": "Annual allowance for frames",
@@ -623,8 +806,8 @@
       },
       "groupNumber": {
         "description": "Group number (if applicable)",
-        "placeholder": "e.g., GRP123",
-        "label": "Group Number"
+        "label": "Group Number",
+        "placeholder": "e.g., GRP123"
       },
       "insuranceType": {
         "description": "Type of insurance coverage",
@@ -733,8 +916,8 @@
         "options": {
           "child": "Child",
           "dependent": "Dependent",
-          "spouse": "Spouse",
-          "self": "Self"
+          "self": "Self",
+          "spouse": "Spouse"
         },
         "placeholder": "Select relationship"
       },
@@ -773,136 +956,37 @@
         "placeholder": "e.g., https://member.insurance.com"
       }
     },
+    "print": {
+      "errorTitle": "Print Error",
+      "readyMessage": "Complete insurance details sent to printer",
+      "readyTitle": "Print Ready"
+    },
     "viewModal": {
       "coverageDetails": "Coverage Details"
     }
   },
   "labResults": {
-    "additionalNotes": {
-      "description": "Clinical notes or special instructions",
-      "placeholder": "Any additional information about the test, special instructions, or observations...",
-      "label": "Additional Notes"
+    "addPanel": {
+      "componentPartialSaveMessage": "The panel was created but some test components failed to save. Edit the panel to review.",
+      "componentPartialSaveTitle": "Some components not saved",
+      "componentSaveFailedMessage": "The panel was created but test components could not be saved. Edit the panel to add them.",
+      "componentSaveFailedTitle": "Test components not saved",
+      "createButton": "Save Results",
+      "createError": "Failed to create test panel",
+      "creating": "Creating...",
+      "panelName": "Lab Results Panel or Type",
+      "panelNameDescription": "Select from the list or type a custom name",
+      "panelNamePlaceholder": "e.g. CBC Panel, Annual Bloodwork",
+      "tagsPlaceholder": "Add tags to help organize and search for this record later",
+      "testResultRequired": "At least one test result is required",
+      "title": "Add Lab Results"
     },
-    "category": {
-      "bloodWork": "Blood Work",
-      "cardiology": "Cardiology",
-      "chemistry": "Chemistry",
-      "genetics": "Genetics",
-      "hearing": "Hearing",
-      "hematology": "Hematology",
-      "hepatology": "Hepatology",
-      "imaging": "Imaging (X-ray, MRI, CT)",
-      "immunology": "Immunology",
-      "microbiology": "Microbiology",
-      "pathology": "Pathology",
-      "pulmonology": "Pulmonology",
-      "stomatology": "Stomatology"
-    },
-    "completedDate": {
-      "description": "Date the results were finalized",
-      "placeholder": "When results were available",
-      "label": "Completed Date"
+    "buttons": {
+      "addLabResults": "Add Lab Results"
     },
     "form": {
-      "abbreviation": "Abbreviation",
-      "abbreviationPlaceholder": "e.g., HGB",
-      "addAnotherTest": "Add Another Test",
-      "autoCalculated": "Auto-calculated",
-      "cannotRemoveLastRow": "Cannot remove last row",
       "componentCreationWarning": "Lab result saved but test components could not be added. You can add them from the view page.",
-      "linkConditionsDescription": "Associate this lab result with relevant medical conditions for better tracking and organization.",
-      "linkConditionsTitle": "Link Medical Conditions",
-      "notesOptional": "Notes (optional)",
-      "refMax": "Ref Max",
-      "refMin": "Ref Min",
-      "relationshipCreationWarning": "Lab result saved but some relationships could not be created. You can add them from the edit page.",
-      "removeRow": "Remove row",
-      "result": "Result",
-      "resultIndicator": "Result Indicator:",
-      "searchTests": "Type to search tests...",
-      "selectResult": "Select result",
-      "statusIndicator": "Status Indicator:",
-      "testCodePlaceholder": "e.g., 718-7",
-      "testComponents": "Test Components (Optional)",
-      "testComponentsDescription": "Optionally add individual test values. You can also add more later.",
-      "testDetails": "Test Details",
-      "unit": "Unit"
-    },
-    "labResult": {
-      "description": "Test result classification",
-      "placeholder": "Select result (if available)",
-      "label": "Lab Result"
-    },
-    "messages": {
-      "relationshipsCreateInfo": "Relationships can be added after saving the lab result.",
-      "relationshipsSaveFirst": "Save the lab result first to create relationship links.",
-      "testComponentsEditInfo": "Test components can be managed from the view page after saving."
-    },
-    "orderedDate": {
-      "description": "Date the test was requested",
-      "placeholder": "When test was ordered",
-      "label": "Ordered Date"
-    },
-    "orderingPractitioner": {
-      "description": "Doctor who ordered the test",
-      "label": "Ordering Practitioner",
-      "placeholder": "Select practitioner"
-    },
-    "result": {
-      "abnormal": "Abnormal - Outside reference range",
-      "borderline": "Borderline - Near threshold",
-      "critical": "Critical - Requires immediate attention",
-      "high": "High - Above normal range",
-      "inconclusive": "Inconclusive - Needs repeat",
-      "low": "Low - Below normal range",
-      "normal": "Normal - Within reference range"
-    },
-    "status": {
-      "cancelled": "Cancelled - Test was cancelled",
-      "completed": "Completed - Results available",
-      "inProgress": "In Progress - Sample being processed",
-      "ordered": "Ordered - Test has been requested"
-    },
-    "tabs": {
-      "relationships": "Relationships",
-      "resultsStatus": "Results & Status"
-    },
-    "testCategory": {
-      "description": "Type of laboratory test",
-      "label": "Test Category",
-      "placeholder": "Select category"
-    },
-    "testCode": {
-      "description": "Lab code or LOINC",
-      "placeholder": "e.g., CBC, 85025",
-      "label": "Test Code"
-    },
-    "testingFacility": {
-      "description": "Where the test is/was performed",
-      "label": "Testing Facility",
-      "placeholder": "e.g., Main Hospital Laboratory"
-    },
-    "testName": {
-      "description": "Name or description of the laboratory test",
-      "placeholder": "e.g., Complete Blood Count (CBC)",
-      "label": "Test Name"
-    },
-    "testStatus": {
-      "description": "Current status of the lab test",
-      "label": "Test Status",
-      "placeholder": "Select status"
-    },
-    "testType": {
-      "emergency": "Emergency - Critical priority",
-      "followUp": "Follow-up - Repeat testing",
-      "routine": "Routine - Standard processing",
-      "screening": "Screening - Preventive testing",
-      "urgent": "Urgent - Expedited processing"
-    },
-    "testTypeField": {
-      "description": "Priority or urgency of the test",
-      "label": "Test Type",
-      "placeholder": "Select urgency level"
+      "relationshipCreationWarning": "Lab result saved but some relationships could not be created. You can add them from the edit page."
     }
   },
   "medications": {
@@ -913,8 +997,8 @@
     },
     "dosage": {
       "description": "Strength and amount per dose",
-      "placeholder": "e.g., 10mg, 1 tablet",
-      "label": "Dosage"
+      "label": "Dosage",
+      "placeholder": "e.g., 10mg, 1 tablet"
     },
     "form": {
       "addMedication": "Add Medication",
@@ -922,15 +1006,13 @@
       "conditionLinkPartialFailure": "{{count}} condition link(s) failed",
       "conditionLinkPartialFailure_one": "{{count}} condition link failed",
       "conditionLinkPartialFailure_other": "{{count}} condition links failed",
-      "linkConditionsDescription": "Optionally link this medication to existing conditions",
-      "noConditionsFound": "No conditions found",
       "saving": "Saving medication...",
       "updateMedication": "Update Medication"
     },
     "frequency": {
       "description": "How often the medication is taken",
-      "placeholder": "e.g., Once daily, Twice daily",
-      "label": "Frequency"
+      "label": "Frequency",
+      "placeholder": "e.g., Once daily, Twice daily"
     },
     "indication": {
       "description": "What is this medication for? Describe the reason or condition being treated",
@@ -939,45 +1021,129 @@
     },
     "medicationName": {
       "description": "Generic or brand name of the medication (min. 2 characters)",
-      "placeholder": "e.g., Lisinopril, Metformin",
-      "label": "Medication Name"
+      "label": "Medication Name",
+      "placeholder": "e.g., Lisinopril, Metformin"
     },
     "medicationType": {
       "description": "Category of medication",
-      "placeholder": "Select Type",
-      "label": "Medication Type"
+      "label": "Medication Type",
+      "placeholder": "Select Type"
     },
     "pharmacy": {
       "description": "Pharmacy where medication is filled",
-      "placeholder": "Select Pharmacy",
-      "label": "Pharmacy"
+      "label": "Pharmacy",
+      "placeholder": "Select Pharmacy"
     },
     "prescribingProvider": {
       "description": "Doctor who prescribed this medication",
       "label": "Prescribing Provider",
       "placeholder": "Select Provider"
     },
+    "reminders": {
+      "days": {
+        "description": "Leave empty to receive reminders every day",
+        "fri": "Fri",
+        "label": "Reminder days",
+        "mon": "Mon",
+        "sat": "Sat",
+        "sun": "Sun",
+        "thu": "Thu",
+        "tue": "Tue",
+        "wed": "Wed"
+      },
+      "enabled": {
+        "description": "Send notifications when it is time to take this medication",
+        "label": "Enable reminders"
+      },
+      "enabledBadge": "Reminders enabled",
+      "message": {
+        "description": "Optional note shown in the reminder notification (max 200 characters)",
+        "label": "Custom reminder message",
+        "placeholder": "e.g. Take with food, Check blood pressure first"
+      },
+      "noChannelsTitle": "No notification channel enabled",
+      "noChannelsWarning": "No notification channel is configured for medication reminders. Open Notification Settings to enable a channel.",
+      "notFiring": {
+        "badge": "Won't fire",
+        "dayNotActive": "Reminders are not scheduled to fire today.",
+        "notStarted": "This medication isn't scheduled to start until {{date}}.",
+        "periodEnded": "This medication is marked as no longer taken as of {{date}}.",
+        "statusNotActive": "The medication status is \"{{status}}\" — reminders only fire for active medications.",
+        "title": "Reminders won't fire"
+      },
+      "openSettings": "Open Notification Settings",
+      "saveBeforeTest": "Save the medication first to send a test reminder.",
+      "tabLabel": "Reminders",
+      "testButton": "Send test reminder now",
+      "testError": "Failed to send test reminder",
+      "testSuccess": "Test reminder sent",
+      "times": {
+        "addButton": "Add time",
+        "description": "24-hour times when the reminder will fire",
+        "duplicate": "This time is already in the list",
+        "empty": "No reminder times configured.",
+        "invalid": "Time must be HH:MM (24-hour)",
+        "label": "Reminder times",
+        "max": "Maximum of {{count}} times",
+        "max_one": "Maximum of {{count}} times",
+        "max_other": "Maximum of {{count}} times",
+        "removeAriaLabel": "Remove time"
+      },
+      "viewNone": "No reminders configured"
+    },
     "route": {
       "description": "How the medication is administered",
+      "label": "Route",
       "options": {
+        "aural": "Aural",
         "inhalation": "Inhalation",
         "injection": "Injection",
         "intramuscular": "Intramuscular",
         "intravenous": "Intravenous",
+        "nasal": "Nasal",
+        "oral": "Oral",
         "rectal": "Rectal",
         "subcutaneous": "Subcutaneous",
         "sublingual": "Sublingual",
-        "topical": "Topical",
-        "oral": "Oral",
-        "nasal": "Nasal"
+        "topical": "Topical"
       },
-      "placeholder": "Select Route",
-      "label": "Route"
+      "placeholder": "Select Route"
     },
     "sideEffects": {
       "description": "Known or experienced side effects of this medication",
-      "placeholder": "List any known or experienced side effects...",
-      "label": "Side Effects"
+      "label": "Side Effects",
+      "placeholder": "List any known or experienced side effects..."
+    },
+    "filters": {
+      "status": {
+        "all": "All Statuses",
+        "active": "Active",
+        "completed": "Completed",
+        "stopped": "Stopped",
+        "onHold": "On Hold"
+      },
+      "dateRange": {
+        "all": "All Time Periods",
+        "current": "Currently Active",
+        "past": "Past Medications",
+        "future": "Future Medications"
+      },
+      "sort": {
+        "active": "Status (Active First)",
+        "medicationName": "Medication Name",
+        "startDate": "Start Date",
+        "prescriber": "Prescriber",
+        "pharmacy": "Pharmacy"
+      },
+      "category": {
+        "all": "All Routes"
+      },
+      "practitioner": {
+        "all": "All Prescribers"
+      },
+      "pharmacy": {
+        "all": "All Pharmacies"
+      }
     }
   },
   "pharmacies": {
@@ -1009,13 +1175,13 @@
       },
       "city": {
         "description": "City location",
-        "placeholder": "San Francisco",
-        "label": "City"
+        "label": "City",
+        "placeholder": "San Francisco"
       },
       "country": {
         "description": "Country where the pharmacy is located",
-        "placeholder": "e.g., United States, Canada",
-        "label": "Country"
+        "label": "Country",
+        "placeholder": "e.g., United States, Canada"
       },
       "locationDivider": "Location Information",
       "name": {
@@ -1029,18 +1195,18 @@
       },
       "postalCode": {
         "description": "ZIP or postal code",
-        "placeholder": "e.g., 90210, M5V 2T6",
-        "label": "Postal Code"
+        "label": "Postal Code",
+        "placeholder": "e.g., 90210, M5V 2T6"
       },
       "specialtyServices": {
         "description": "Special services offered by this pharmacy",
-        "placeholder": "e.g., Vaccinations, Compounding, Medication Therapy Management",
-        "label": "Specialties"
+        "label": "Specialties",
+        "placeholder": "e.g., Vaccinations, Compounding, Medication Therapy Management"
       },
       "stateProvince": {
         "description": "State, province, or region",
-        "placeholder": "e.g., California, Ontario",
-        "label": "State / Province"
+        "label": "State / Province",
+        "placeholder": "e.g., California, Ontario"
       },
       "storeNumber": {
         "description": "Internal store identifier",
@@ -1094,13 +1260,13 @@
     "form": {
       "email": {
         "description": "Professional email address",
-        "placeholder": "doctor@example.com",
-        "label": "Email Address"
+        "label": "Email Address",
+        "placeholder": "doctor@example.com"
       },
       "name": {
         "description": "Doctor's full name including title",
-        "placeholder": "Dr. Jane Smith",
-        "label": "Full Name"
+        "label": "Full Name",
+        "placeholder": "Dr. Jane Smith"
       },
       "phone": {
         "description": "Primary contact number",
@@ -1130,11 +1296,12 @@
   "procedures": {
     "anesthesiaNotes": {
       "description": "Any notes about anesthesia administration",
-      "placeholder": "Anesthesia-related notes...",
-      "label": "Anesthesia Notes"
+      "label": "Anesthesia Notes",
+      "placeholder": "Anesthesia-related notes..."
     },
     "anesthesiaType": {
       "description": "Type of anesthesia used",
+      "label": "Anesthesia Type",
       "options": {
         "general": "General - Complete unconsciousness",
         "local": "Local - Numbing specific area",
@@ -1142,13 +1309,12 @@
         "regional": "Regional - Numbing larger area",
         "sedation": "Sedation - Relaxed but conscious"
       },
-      "placeholder": "Select anesthesia type",
-      "label": "Anesthesia Type"
+      "placeholder": "Select anesthesia type"
     },
     "complications": {
       "description": "Document any complications, adverse events, or unexpected outcomes",
-      "placeholder": "Any complications that occurred during the procedure...",
-      "label": "Complications"
+      "label": "Complications",
+      "placeholder": "Any complications that occurred during the procedure..."
     },
     "description": {
       "description": "Detailed description of what the procedure involves",
@@ -1156,8 +1322,8 @@
     },
     "facility": {
       "description": "Where the procedure was or will be performed",
-      "placeholder": "e.g., General Hospital, Outpatient Center",
-      "label": "Facility"
+      "label": "Facility",
+      "placeholder": "e.g., General Hospital, Outpatient Center"
     },
     "notes": {
       "description": "Any relevant observations, pre/post-op instructions, or details",
@@ -1170,8 +1336,8 @@
     },
     "procedureCode": {
       "description": "Medical coding (CPT, ICD-10-PCS, etc.)",
-      "placeholder": "e.g., CPT-12345, ICD-10-PCS",
-      "label": "Procedure Code"
+      "label": "Procedure Code",
+      "placeholder": "e.g., CPT-12345, ICD-10-PCS"
     },
     "procedureDate": {
       "description": "When the procedure is/was performed",
@@ -1180,13 +1346,13 @@
     },
     "procedureDuration": {
       "description": "How long the procedure took/will take",
-      "placeholder": "e.g., 30, 120",
-      "label": "Duration (minutes)"
+      "label": "Duration (minutes)",
+      "placeholder": "e.g., 30, 120"
     },
     "procedureName": {
       "description": "Name of the medical procedure",
-      "placeholder": "e.g., Appendectomy, MRI Scan, Colonoscopy",
-      "label": "Procedure Name"
+      "label": "Procedure Name",
+      "placeholder": "e.g., Appendectomy, MRI Scan, Colonoscopy"
     },
     "procedureSetting": {
       "description": "Where the procedure takes place",
@@ -1202,6 +1368,7 @@
     },
     "procedureType": {
       "description": "Category of procedure",
+      "label": "Procedure Type",
       "options": {
         "diagnostic": "Diagnostic - Testing/Imaging",
         "emergency": "Emergency - Urgent care",
@@ -1209,11 +1376,29 @@
         "surgical": "Surgical - Invasive procedure",
         "therapeutic": "Therapeutic - Treatment"
       },
-      "label": "Procedure Type",
       "placeholder": "Select type"
     },
     "status": {
       "description": "Current status of the procedure"
+    },
+    "filters": {
+      "status": {
+        "all": "All Statuses",
+        "scheduled": "Scheduled",
+        "inProgress": "In Progress",
+        "completed": "Completed",
+        "postponed": "Postponed",
+        "cancelled": "Cancelled"
+      },
+      "sort": {
+        "date": "Procedure Date",
+        "procedureName": "Procedure Name",
+        "status": "Status",
+        "practitioner": "Practitioner"
+      },
+      "practitioner": {
+        "all": "All Practitioners"
+      }
     }
   },
   "symptoms": {
@@ -1223,8 +1408,8 @@
     "occurrence": {
       "additionalNotes": {
         "description": "Any other relevant information about this occurrence",
-        "placeholder": "Additional details about this episode...",
-        "label": "Additional Notes"
+        "label": "Additional Notes",
+        "placeholder": "Additional details about this episode..."
       },
       "associatedSymptoms": {
         "description": "Other symptoms that occurred with this episode",
@@ -1233,8 +1418,8 @@
       },
       "duration": {
         "description": "How long did this episode last",
-        "placeholder": "e.g., 2 hours, 30 minutes, all day",
-        "label": "Duration"
+        "label": "Duration",
+        "placeholder": "e.g., 2 hours, 30 minutes, all day"
       },
       "impactLevel": {
         "description": "How much did this affect your daily activities",
@@ -1250,8 +1435,8 @@
       },
       "location": {
         "description": "Where on your body did you feel this",
-        "placeholder": "e.g., Left temple, Lower back, Entire body",
-        "label": "Location"
+        "label": "Location",
+        "placeholder": "e.g., Left temple, Lower back, Entire body"
       },
       "occurrenceDate": {
         "description": "Date of this specific episode",
@@ -1301,8 +1486,8 @@
     "parent": {
       "category": {
         "description": "Optional category to organize symptoms",
-        "placeholder": "e.g., Pain, Digestive, Respiratory",
-        "label": "Category"
+        "label": "Category",
+        "placeholder": "e.g., Pain, Digestive, Respiratory"
       },
       "firstOccurrenceDate": {
         "description": "When you first noticed this symptom",
@@ -1335,8 +1520,8 @@
       },
       "symptomName": {
         "description": "Name of the symptom you want to track",
-        "placeholder": "e.g., Migraine Headache, Chronic Back Pain",
-        "label": "Symptom Name"
+        "label": "Symptom Name",
+        "placeholder": "e.g., Migraine Headache, Chronic Back Pain"
       },
       "typicalTriggers": {
         "description": "What typically triggers this symptom",
@@ -1344,6 +1529,17 @@
         "placeholder": "Add common triggers (stress, weather, foods, etc.)"
       }
     }
+  },
+  "treatmentPlan": {
+    "clickToExpand": "Click to expand and add details (optional)",
+    "conditions": "Conditions",
+    "encounters": "Encounters",
+    "equipment": "Equipment",
+    "medications": "Medications",
+    "noEquipment": "No equipment found. Equipment can be added after creating the treatment.",
+    "noLabResults": "No lab results found. Create lab results first to link them here.",
+    "noMedications": "No medications found. Create medications first to link them here.",
+    "noVisits": "No visits found. Create visits first to link them here."
   },
   "treatments": {
     "amount": {
@@ -1357,8 +1553,8 @@
     },
     "frequency": {
       "description": "How often treatment occurs",
-      "placeholder": "Select frequency",
-      "label": "Frequency"
+      "label": "Frequency",
+      "placeholder": "Select frequency"
     },
     "frequencyOptions": {
       "asNeeded": "As needed (PRN)",
@@ -1377,15 +1573,15 @@
       "specificStartDate": "Treatment Start Date"
     },
     "mode": {
+      "advancedOption": "Treatment Plan",
       "description": "Choose how to track this treatment",
       "label": "Treatment Mode",
-      "simpleOption": "Simple",
-      "advancedOption": "Treatment Plan"
+      "simpleOption": "Simple"
     },
     "notes": {
       "description": "Progress updates, observations, or important notes",
-      "placeholder": "Progress notes, side effects, adjustments, outcomes...",
-      "label": "Additional Notes"
+      "label": "Additional Notes",
+      "placeholder": "Progress notes, side effects, adjustments, outcomes..."
     },
     "practitioner": {
       "description": "Assign a practitioner to this treatment",
@@ -1393,8 +1589,8 @@
     },
     "relatedCondition": {
       "description": "Link this treatment to a specific medical condition",
-      "placeholder": "Select condition (optional)",
-      "label": "Related Condition"
+      "label": "Related Condition",
+      "placeholder": "Select condition (optional)"
     },
     "startDate": {
       "description": "When treatment begins/began",
@@ -1407,8 +1603,8 @@
     },
     "treatmentName": {
       "description": "Specific name or description of the treatment",
-      "placeholder": "e.g., Physical Therapy for Lower Back Pain",
-      "label": "Treatment Name"
+      "label": "Treatment Name",
+      "placeholder": "e.g., Physical Therapy for Lower Back Pain"
     },
     "treatmentStatus": {
       "description": "Current stage in treatment workflow",
@@ -1424,6 +1620,7 @@
     },
     "treatmentType": {
       "description": "Category of treatment",
+      "label": "Treatment Type",
       "options": {
         "behavioralTherapy": "Behavioral Therapy - Mental health treatment",
         "chemotherapy": "Chemotherapy - Cancer treatment",
@@ -1437,8 +1634,23 @@
         "speechTherapy": "Speech Therapy - Communication improvement",
         "surgery": "Surgery - Surgical procedure"
       },
-      "label": "Treatment Type",
       "placeholder": "Select type"
+    },
+    "filters": {
+      "status": {
+        "all": "All Statuses",
+        "active": "Active",
+        "completed": "Completed",
+        "planned": "Planned",
+        "onHold": "On Hold",
+        "cancelled": "Cancelled"
+      },
+      "sort": {
+        "startDate": "Start Date",
+        "treatmentName": "Treatment Name",
+        "status": "Status",
+        "practitioner": "Practitioner"
+      }
     }
   },
   "visits": {
@@ -1447,6 +1659,14 @@
     },
     "diagnosisAssessment": {
       "label": "Diagnosis/Assessment"
+    },
+    "filters": {
+      "timing": {
+        "all": "All Visits",
+        "past": "Past",
+        "placeholder": "Upcoming or past",
+        "upcoming": "Upcoming"
+      }
     },
     "followUpInstructions": {
       "label": "Follow-up Instructions"
@@ -1476,8 +1696,8 @@
         },
         "durationMinutes": {
           "description": "How long the visit lasted",
-          "placeholder": "Visit duration",
-          "label": "Duration (minutes)"
+          "label": "Duration (minutes)",
+          "placeholder": "Visit duration"
         },
         "followUpInstructions": {
           "description": "Instructions for ongoing care and follow-up appointments",
@@ -1496,19 +1716,18 @@
           "label": "Reason for Visit",
           "placeholder": "e.g., Annual Checkup, Follow-up, Symptoms Review"
         },
-        "relatedCondition": {
-          "description": "Link this visit to a specific condition if applicable",
-          "label": "Related Condition (Optional)",
-          "placeholder": "Select a condition this visit is related to"
-        },
         "treatmentPlan": {
           "description": "Treatment recommendations and prescribed interventions",
           "placeholder": "Recommended treatment or next steps..."
         },
         "visitDate": {
-          "description": "When the visit occurred",
+          "description": "When the visit took place or is scheduled",
           "label": "Visit Date",
           "placeholder": "Select visit date"
+        },
+        "visitTime": {
+          "description": "Leave empty for an all-day visit",
+          "label": "Start Time"
         },
         "visitType": {
           "description": "Type of medical visit",
@@ -1538,16 +1757,63 @@
         "specialistReferral": "Specialist Referral"
       }
     },
-    "relatedCondition": {
-      "label": "Related Condition (Optional)"
-    },
-    "viewModal": {
-      "followUpInstructions": "Follow-up Instructions",
-      "priority": "Priority",
-      "chiefComplaint": "Chief Complaint"
+    "reminders": {
+      "allDayNote": "No start time, so this is an all-day visit: reminders go out at {{time}}. Add a start time on the Visit Info tab to use reminders in hours or minutes.",
+      "custom": {
+        "add": "Add",
+        "label": "Custom time before the visit",
+        "unit": "Unit"
+      },
+      "enabled": {
+        "description": "Sends a notification through your notification channels.",
+        "label": "Remind me about this visit"
+      },
+      "includeDetails": {
+        "description": "By default a reminder shows only the visit reason and time.",
+        "label": "Include provider and location"
+      },
+      "noChannelsTitle": "No notification channel enabled",
+      "noChannelsWarning": "No notification channel is turned on for visit reminders. Open Notification Settings to enable one.",
+      "noneSelected": "Pick at least one reminder.",
+      "off": "Off",
+      "offsets": {
+        "dayOf": "Day of visit",
+        "daysBefore_one": "{{count}} day before",
+        "daysBefore_other": "{{count}} days before",
+        "hoursBefore_one": "{{count}} hour before",
+        "hoursBefore_other": "{{count}} hours before",
+        "minutesBefore_one": "{{count}} minute before",
+        "minutesBefore_other": "{{count}} minutes before"
+      },
+      "openSettings": "Open Notification Settings",
+      "pastVisit": "This visit's date has passed, so its reminders won't be sent.",
+      "problems": {
+        "duplicate": "That reminder is already set.",
+        "needsTime": "Reminders in hours or minutes need a start time.",
+        "tooFar": "Reminders can be at most 30 days before the visit.",
+        "tooMany": "You can set up to {{max}} reminders."
+      },
+      "saveBeforeTest": "Save the visit first to send a test reminder.",
+      "tabLabel": "Reminders",
+      "testButton": "Send test reminder now",
+      "testError": "Failed to send test reminder",
+      "testSuccess": "Test reminder sent",
+      "timedNote": "Day reminders go out at {{time}}; reminders in hours or minutes count back from the start time.",
+      "units": {
+        "days": "Days",
+        "hours": "Hours",
+        "minutes": "Minutes"
+      },
+      "when": "When"
     },
     "table": {
       "visitType": "Visit Type"
+    },
+    "upcoming": "Upcoming",
+    "viewModal": {
+      "chiefComplaint": "Chief Complaint",
+      "followUpInstructions": "Follow-up Instructions",
+      "priority": "Priority"
     }
   }
 }

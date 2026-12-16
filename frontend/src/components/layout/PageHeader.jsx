@@ -1,12 +1,10 @@
-import logger from '../../services/logger';
-
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
+import { isUserAdmin } from '../../utils/authUtils';
 import { NavigationWrapper } from '../navigation';
 import { useViewport } from '../../hooks/useViewport';
-import LanguageSwitcher from '../shared/LanguageSwitcher';
-import { secureStorage, legacyMigration } from '../../utils/secureStorage';
 import './PageHeader.css';
 
 /**
@@ -16,7 +14,7 @@ const PageHeader = ({
   title,
   icon,
   showBackButton = true,
-  backButtonText = '← Back to Dashboard',
+  backButtonText,
   backButtonPath = '/dashboard',
   onBackClick,
   actions,
@@ -26,59 +24,21 @@ const PageHeader = ({
   showTitle = true,
 }) => {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { t } = useTranslation('navigation');
+  const backLabel = backButtonText ?? `← ${t('menu.backToDashboard')}`;
+  const { user } = useAuth();
   const { isMobile } = useViewport();
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
   const toggleMobileNav = useCallback(() => {
     setIsMobileNavOpen(prev => !prev);
   }, []);
-  
-  // Check if user is admin
-  const [adminStatus, setAdminStatus] = useState(false);
-  
-  useEffect(() => {
-    const checkAdminStatus = async () => {
-      try {
-        // Migrate legacy data first
-        await legacyMigration.migrateFromLocalStorage();
-        const token = await secureStorage.getItem('token');
-        logger.info('🔑 ADMIN_CHECK: Checking admin status', {
-          hasToken: !!token,
-          tokenPreview: token ? token.substring(0, 20) + '...' : null,
-          timestamp: new Date().toISOString()
-        });
-        
-        if (token) {
-          const payload = JSON.parse(atob(token.split('.')[1]));
-          const userRole = payload.role || '';
-          const isAdminResult = (
-            userRole.toLowerCase() === 'admin' ||
-            userRole.toLowerCase() === 'administrator'
-          );
-          
-          logger.info('🔑 ADMIN_CHECK: Token payload analysis', {
-            role: userRole,
-            isAdmin: isAdminResult,
-            fullPayload: payload,
-            timestamp: new Date().toISOString()
-          });
-          
-          setAdminStatus(isAdminResult);
-        } else {
-          setAdminStatus(false);
-        }
-      } catch (error) {
-        logger.error('🔑 ADMIN_CHECK: Error checking admin status:', error);
-        setAdminStatus(false);
-      }
-    };
-    
-    checkAdminStatus();
-  }, []);
-  
-  const isAdmin = () => adminStatus;
-  
+
+  // Admin status is derived from AuthContext user (populated from /users/me),
+  // not decoded client-side from the JWT — the cookie-auth flow stores the
+  // token in an HttpOnly cookie that JS cannot read.
+  const isAdmin = isUserAdmin(user);
+
   const handleBackClick = () => {
     if (onBackClick) {
       onBackClick();
@@ -86,27 +46,27 @@ const PageHeader = ({
       navigate(backButtonPath);
     }
   };
-  
+
   const baseClasses =
     variant === 'dashboard'
       ? 'page-header dashboard-header'
       : 'page-header medical-page-header';
-  
+
   return (
     <>
       <header className={`${baseClasses} ${className}`}>
         <div className="header-left">
           {showBackButton && (
-            <button 
-              className="back-button" 
+            <button
+              className="back-button"
               onClick={handleBackClick}
               type="button"
             >
-              {backButtonText}
+              {backLabel}
             </button>
           )}
         </div>
-        
+
         {showTitle && (
           <div className="header-center">
             <h1 className="page-title">
@@ -115,12 +75,12 @@ const PageHeader = ({
             </h1>
           </div>
         )}
-        
+
         <div className="header-right">
           <div className="header-actions">
             {/* Page-specific actions */}
             {actions}
-            
+
             {/* Mobile hamburger toggle (replaces theme toggle - theme is in sidebar) */}
             {isMobile && (
               <button
@@ -138,14 +98,14 @@ const PageHeader = ({
           </div>
         </div>
       </header>
-      
+
       {/* Navigation Bar - rendered below header */}
       {showNavigation && (
         <NavigationWrapper
           user={user}
-          isAdmin={isAdmin()}
+          isAdmin={isAdmin}
           showBackButton={showBackButton && isMobile}
-          backButtonText={backButtonText}
+          backButtonText={backLabel}
           backButtonPath={backButtonPath}
           onBackClick={onBackClick}
           mobileNavOpen={isMobileNavOpen}

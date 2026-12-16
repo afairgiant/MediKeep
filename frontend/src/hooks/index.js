@@ -11,7 +11,6 @@ export { useFormHandlers } from './useFormHandlers';
 
 // Medical data hooks
 export { useMedicalData } from './useMedicalData';
-export { useAuth, AuthProvider, TokenManager } from './useAuth';
 export { useLabResults } from './useLabResults';
 
 // Timezone hook
@@ -23,10 +22,10 @@ export { default as useSorting } from './useSorting';
 export { default as useDataManagement } from './useDataManagement';
 
 // Activity tracking hooks
-export { 
-  useActivityTracker, 
-  useApiActivityTracker, 
-  useNavigationActivityTracker 
+export {
+  useActivityTracker,
+  useApiActivityTracker,
+  useNavigationActivityTracker,
 } from './useActivityTracker';
 
 // Custom reports hooks
@@ -47,3 +46,6 @@ export { usePersistedViewMode } from './usePersistedViewMode';
 
 // Toggle persistence hooks
 export { usePersistedToggle } from './usePersistedToggle';
+
+// Patient permission hooks
+export { usePatientPermissions } from './usePatientPermissions';

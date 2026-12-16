@@ -4,10 +4,15 @@ from typing import List, Optional, Set, Tuple
 from sqlalchemy import asc, desc, func
 from sqlalchemy.orm import Query, Session, joinedload
 
+from app.core.http.error_handling import ConflictException
+from app.core.utils.datetime_utils import (
+    facility_day_start_utc,
+    facility_next_day_start_utc,
+    get_utc_now,
+)
 from app.crud.base import CRUDBase
 from app.models.models import Vitals
 from app.schemas.vitals import VitalsCreate, VitalsUpdate
-
 
 # Valid vital types for filtering
 VALID_VITAL_TYPES = {
@@ -57,6 +62,23 @@ def _apply_vital_type_filter(query: Query, vital_type: str) -> Query:
     return query
 
 
+def ensure_not_donation_reading(reading: Vitals) -> None:
+    """Refuse a change to a reading that belongs to a blood donation.
+
+    Such a reading is changed only through its donation, so the two cannot disagree.
+
+    Raises:
+        ConflictException: the reading is linked to a blood donation (409)
+    """
+    if reading.blood_donation_id is not None:
+        raise ConflictException(
+            message="This reading comes from a blood donation",
+            description=(
+                "Change or delete it by editing the blood donation it comes from."
+            ),
+        )
+
+
 class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
     """
     CRUD operations for Vitals model.
@@ -70,6 +92,18 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
         # Frontend sends UTC via toISOString(), backend stores as UTC,
         # frontend converts back to local for display.
         super().__init__(Vitals, timezone_fields=["recorded_date"])
+
+    def update(self, db: Session, *, db_obj: Vitals, obj_in) -> Vitals:
+        """Update a reading, unless it belongs to a blood donation."""
+        ensure_not_donation_reading(db_obj)
+        return super().update(db, db_obj=db_obj, obj_in=obj_in)
+
+    def delete(self, db: Session, *, id: int, commit: bool = True) -> Vitals:
+        """Delete a reading, unless it belongs to a blood donation."""
+        reading = self.get(db, id=id)
+        if reading is not None:
+            ensure_not_donation_reading(reading)
+        return super().delete(db, id=id, commit=commit)
 
     def count_by_patient(
         self,
@@ -300,12 +334,6 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
             .scalar()
         )
 
-        weight_avg = (
-            db.query(func.avg(Vitals.weight))
-            .filter(Vitals.patient_id == patient_id, Vitals.weight.isnot(None))
-            .scalar()
-        )
-
         # Calculate weight change (latest weight vs first weight)
         weight_change = None
         if current_weight is not None:
@@ -366,14 +394,14 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
         self, db: Session, *, patient_id: int, days: int = 30
     ) -> List[Vitals]:
         """Get recent vitals readings for a patient"""
-        start_date = datetime.now() - timedelta(days=days)
+        start_date = get_utc_now() - timedelta(days=days)
         return self.query(
             db=db,
             filters={"patient_id": patient_id},
             date_range={
                 "field": "recorded_date",
                 "start": start_date,
-                "end": datetime.now(),
+                "end": get_utc_now(),
             },
         )
 
@@ -511,8 +539,10 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
         Returns:
             Number of records deleted.
         """
-        date_start = datetime.strptime(date_str, "%Y-%m-%d")
-        date_end = date_start + timedelta(days=1)
+        # The endpoint validates with strptime, which also accepts "2026-1-5"
+        day = datetime.strptime(date_str, "%Y-%m-%d").date()
+        date_start = facility_day_start_utc(day)
+        date_end = facility_next_day_start_utc(day)
 
         count = (
             db.query(Vitals)

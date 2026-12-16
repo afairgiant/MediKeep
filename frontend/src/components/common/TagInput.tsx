@@ -1,18 +1,33 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X } from 'lucide-react';
-import { Badge, TextInput, ActionIcon, Group, Text, Paper, ScrollArea } from '@mantine/core';
+import {
+  Badge,
+  TextInput,
+  ActionIcon,
+  Group,
+  Text,
+  Paper,
+  ScrollArea,
+} from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
+import { useTranslation } from 'react-i18next';
 import apiService from '../../services/api';
 import logger from '../../services/logger';
+import { isValidTagName } from '../../utils/tagValidation';
+
+// Theme-aware: a fixed light grey made the suggestion text unreadable in dark mode
+const SUGGESTION_HOVER_BG =
+  'light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-4))';
 
 interface TagInputProps {
   value: string[];
-  onChange: (tags: string[]) => void;
+  onChange: (_tags: string[]) => void;
   placeholder?: string;
   maxTags?: number;
   disabled?: boolean;
   error?: string;
   disableSuggestions?: boolean;
+  id?: string;
 }
 
 export function TagInput({
@@ -22,10 +37,12 @@ export function TagInput({
   maxTags = 15,
   disabled = false,
   error,
-  disableSuggestions = false
+  disableSuggestions = false,
+  id,
 }: TagInputProps) {
   const [inputValue, setInputValue] = useState('');
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  const { t } = useTranslation('common');
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [popularTags, setPopularTags] = useState<string[]>([]);
@@ -50,11 +67,15 @@ export function TagInput({
     const fetchPopularTags = async () => {
       try {
         const response = await apiService.get('/tags/suggestions?limit=20');
-        setPopularTags(response.data || response || []);
+        const tags = response.data || response || [];
+        // A legacy tag written before the character allowlist existed would
+        // otherwise be offered here and then rejected by addTag() the
+        // moment it's clicked, with no way for the user to reuse it.
+        setPopularTags(tags.filter(isValidTagName));
       } catch (error) {
         logger.error('Failed to fetch popular tags', {
           component: 'TagInput',
-          error: error instanceof Error ? error.message : String(error)
+          error: error instanceof Error ? error.message : String(error),
         });
       }
     };
@@ -76,18 +97,23 @@ export function TagInput({
 
       setIsLoadingSuggestions(true);
       try {
-        const response = await apiService.get(`/tags/autocomplete?q=${encodeURIComponent(debouncedInput)}&limit=10`);
+        const response = await apiService.get(
+          `/tags/autocomplete?q=${encodeURIComponent(debouncedInput)}&limit=10`
+        );
 
-        // Filter out already selected tags
+        // Filter out already-selected tags and any legacy tag that predates
+        // the character allowlist (see fetchPopularTags above).
         const tags = response.data || response || [];
-        const filtered = tags.filter((tag: string) => !value.includes(tag));
+        const filtered = tags.filter(
+          (tag: string) => !value.includes(tag) && isValidTagName(tag)
+        );
 
         setSuggestions(filtered);
         setShowSuggestions(filtered.length > 0);
       } catch (error) {
         logger.error('Failed to fetch tag suggestions', {
           component: 'TagInput',
-          error
+          error,
         });
         setSuggestions([]);
       } finally {
@@ -100,35 +126,49 @@ export function TagInput({
 
   const addTag = (tag: string) => {
     const trimmedTag = tag.trim().toLowerCase();
-    
+
     // Validation
     if (!trimmedTag) return;
-    
+
     if (value.includes(trimmedTag)) {
       setValidationError('Tag already exists');
       logger.debug('Duplicate tag attempted', {
         tag: trimmedTag,
-        component: 'TagInput'
+        component: 'TagInput',
       });
       return;
     }
-    
+
     if (value.length >= maxTags) {
       setValidationError(`Maximum ${maxTags} tags allowed`);
       logger.debug('Max tags limit reached', {
         currentCount: value.length,
         maxTags,
-        component: 'TagInput'
+        component: 'TagInput',
       });
       return;
     }
-    
+
     if (trimmedTag.length > 50) {
       setValidationError('Tag must be 50 characters or less');
       logger.debug('Tag exceeds character limit', {
         tag: trimmedTag,
         length: trimmedTag.length,
-        component: 'TagInput'
+        component: 'TagInput',
+      });
+      return;
+    }
+
+    if (!isValidTagName(trimmedTag)) {
+      setValidationError(
+        t(
+          'tagManagement.errors.invalidCharacters',
+          'Tags may only contain letters, numbers, and . - :'
+        )
+      );
+      logger.debug('Tag contains invalid characters', {
+        tag: trimmedTag,
+        component: 'TagInput',
       });
       return;
     }
@@ -165,7 +205,7 @@ export function TagInput({
       <Paper withBorder p="xs" style={{ position: 'relative' }}>
         <ScrollArea.Autosize mah={200} offsetScrollbars>
           <Group gap="xs" align="center">
-            {value.map((tag) => (
+            {value.map(tag => (
               <Badge
                 key={tag}
                 variant="filled"
@@ -188,8 +228,9 @@ export function TagInput({
             {!disabled && value.length < maxTags && (
               <TextInput
                 ref={inputRef}
+                id={id}
                 value={inputValue}
-                onChange={(e) => {
+                onChange={e => {
                   setInputValue(e.target.value);
                   setShowSuggestions(true);
                   // Clear validation error when user starts typing again
@@ -205,7 +246,9 @@ export function TagInput({
                 onFocus={() => {
                   // Show popular tags if no input, otherwise show suggestions
                   if (inputValue === '' && popularTags.length > 0) {
-                    const filtered = popularTags.filter(tag => !value.includes(tag));
+                    const filtered = popularTags.filter(
+                      tag => !value.includes(tag)
+                    );
                     setSuggestions(filtered);
                     setShowSuggestions(filtered.length > 0);
                   } else if (suggestions.length > 0) {
@@ -222,7 +265,7 @@ export function TagInput({
             )}
           </Group>
         </ScrollArea.Autosize>
-        
+
         {/* Suggestions dropdown */}
         {showSuggestions && suggestions.length > 0 && (
           <Paper
@@ -236,49 +279,64 @@ export function TagInput({
               zIndex: 1000,
               marginTop: 4,
               maxHeight: 200,
-              overflowY: 'auto'
+              overflowY: 'auto',
             }}
           >
             {isLoadingSuggestions ? (
-              <Text size="sm" c="dimmed">Loading suggestions...</Text>
+              <Text size="sm" c="dimmed">
+                Loading suggestions...
+              </Text>
             ) : (
               <>
                 {inputValue === '' && suggestions.length > 0 && (
-                  <Text size="xs" c="dimmed" p="xs" style={{ borderBottom: '1px solid var(--color-border-light)' }}>
-                    Common tags:
+                  <Text
+                    size="xs"
+                    c="dimmed"
+                    p="xs"
+                    style={{
+                      borderBottom: '1px solid var(--color-border-light)',
+                    }}
+                  >
+                    {t('search.popularTags')}
                   </Text>
                 )}
-                {suggestions.map((suggestion) => (
-                <div
-                  key={suggestion}
-                  onClick={() => handleSuggestionClick(suggestion)}
-                  style={{
-                    padding: '8px',
-                    cursor: 'pointer',
-                    borderRadius: 4,
-                    transition: 'background-color 0.2s'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = '#f0f0f0';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                  }}
-                >
-                  <Text size="sm">{suggestion}</Text>
-                </div>
+                {suggestions.map(suggestion => (
+                  <div
+                    key={suggestion}
+                    onClick={() => handleSuggestionClick(suggestion)}
+                    style={{
+                      padding: '8px',
+                      cursor: 'pointer',
+                      borderRadius: 4,
+                      transition: 'background-color 0.2s',
+                    }}
+                    onMouseEnter={e => {
+                      e.currentTarget.style.backgroundColor =
+                        SUGGESTION_HOVER_BG;
+                    }}
+                    onMouseLeave={e => {
+                      e.currentTarget.style.backgroundColor = 'transparent';
+                    }}
+                  >
+                    <Text size="sm">{suggestion}</Text>
+                  </div>
                 ))}
               </>
             )}
           </Paper>
         )}
       </Paper>
-      
+
       {/* Helper text */}
       <Text size="xs" c="dimmed" mt={4}>
-        {value.length}/{maxTags} tags • Press Enter to add a tag
+        {/* eslint-disable-next-line i18next/no-literal-string -- tag count format */}
+        {`${value.length}/${maxTags}`}{' '}
+        {t(
+          'tagManagement.pressEnterToAdd',
+          'Type tag and press Enter to create new tag'
+        )}
       </Text>
-      
+
       {(validationError || error) && (
         <Text size="xs" c="red" mt={4}>
           {validationError || error}

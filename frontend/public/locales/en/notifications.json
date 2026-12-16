@@ -1,4 +1,7 @@
 {
+  "categories": {
+    "medical": "Medical"
+  },
   "channels": {
     "add": "Add Channel",
     "configTitle": "{{type}} Configuration",
@@ -67,7 +70,7 @@
       }
     },
     "empty": "No notification channels configured.",
-    "emptyHint": "Add a channel to start receiving notifications via Discord, Email, Gotify, or Webhook.",
+    "emptyHint": "Add a channel to start receiving notifications via Discord, Email, Gotify, ntfy, or Webhook.",
     "errors": {
       "fieldRequired": "{{field}} is required",
       "nameRequired": "Channel name is required"
@@ -117,6 +120,28 @@
     "noChannels": "No notification channels configured",
     "noChannelsHint": "Add a channel to start receiving notifications",
     "notificationsSent": "{{count}} notifications sent",
+    "ntfy": {
+      "authToken": {
+        "description": "Bearer token for protected topics (leave blank for public topics)",
+        "label": "Auth Token (Optional)",
+        "placeholder": "tk_..."
+      },
+      "priority": {
+        "description": "Message priority (1=min, 3=default, 5=max)",
+        "label": "Priority",
+        "placeholder": "3"
+      },
+      "serverUrl": {
+        "description": "ntfy server URL (default: https://ntfy.sh)",
+        "label": "Server URL",
+        "placeholder": "https://ntfy.sh"
+      },
+      "topic": {
+        "description": "Unique topic name. Subscribe to the same topic on ntfy.sh or your ntfy app.",
+        "label": "Topic",
+        "placeholder": "my-alerts"
+      }
+    },
     "sentCount_one": "{{count}} sent",
     "sentCount_other": "{{count}} sent",
     "test": "Test",
@@ -128,6 +153,7 @@
     "types": {
       "discord": "Discord",
       "gotify": "Gotify",
+      "ntfy": "ntfy",
       "webhook": "Webhook"
     },
     "updateError": "Failed to update channel",
@@ -159,6 +185,10 @@
   "description": "Configure how you receive notifications for important events",
   "error": "Failed to load notification settings",
   "events": {
+    "backup_code_used": {
+      "description": "When a backup code is used to sign in to your account",
+      "name": "Backup Code Used"
+    },
     "backup_completed": {
       "description": "When a backup completes successfully",
       "name": "Backup Completed"
@@ -195,9 +225,29 @@
       "description": "When your account is accessed from a new device",
       "name": "New Device Login"
     },
+    "mcp_access_reset": {
+      "description": "When the server revokes all MCP tokens: MCP was turned off on the server, or a backup was restored",
+      "name": "All MCP Tokens Revoked"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "When an administrator turns off your MCP access or revokes your MCP tokens",
+      "name": "AI Access Revoked (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "When an MCP token is created for your account",
+      "name": "MCP Token Created"
+    },
+    "medication_reminder_due": {
+      "description": "When it is time to take a scheduled medication",
+      "name": "Medication Reminder"
+    },
     "password_changed": {
       "description": "When your password is changed",
       "name": "Password Changed"
+    },
+    "sessions_revoked": {
+      "description": "When your other devices are signed out",
+      "name": "Other Devices Signed Out"
     },
     "share_revoked": {
       "description": "When access to shared records is revoked",
@@ -206,6 +256,18 @@
     "test_notification": {
       "description": "Manual test notification",
       "name": "Test Notification"
+    },
+    "two_factor_disabled": {
+      "description": "When two-factor authentication is turned off for your account",
+      "name": "Two-Factor Turned Off"
+    },
+    "two_factor_failures": {
+      "description": "When your password is used but too many two-factor codes are wrong",
+      "name": "Repeated Incorrect Codes"
+    },
+    "visit_reminder_due": {
+      "description": "Ahead of an upcoming visit",
+      "name": "Visit Reminder"
     }
   },
   "history": {
@@ -254,6 +316,7 @@
       "loginFailed": "Login failed",
       "loginRequired": "Please log in to access this page",
       "loginSuccess": "Login successful!",
+      "logoutIncomplete": "You have been signed out on this device, but the server did not confirm it. Close your browser to be sure.",
       "logoutSuccess": "Logged out successfully",
       "sessionExpired": "Session expired due to inactivity",
       "sessionExpiredLogin": "Session expired. Please log in again.",
@@ -348,10 +411,29 @@
       "templateSaveFailed": "Failed to save template",
       "validationError": "Validation Error"
     },
+    "security": {
+      "backupCodesLow_one": "You have {{count}} backup code left. Generate new ones in Settings.",
+      "backupCodesLow_other": "You have {{count}} backup codes left. Generate new ones in Settings.",
+      "backupCodesRegenerated": "New backup codes generated. The old ones no longer work.",
+      "lockoutCleared": "{{username}} can try signing in again.",
+      "lockoutClearFailed": "Could not clear the sign-in lockout. Please try again.",
+      "otherSessionsFailed": "Could not sign out your other devices. Please try again.",
+      "otherSessionsSignedOut": "Your other devices have been signed out.",
+      "printBlocked": "The print window was blocked by your browser. Allow pop-ups for this site, or use Download instead.",
+      "trustedDeviceForgetFailed": "Could not forget the device. Please try again.",
+      "trustedDeviceForgotten": "That browser will ask for a code at its next sign-in.",
+      "trustedDevicesForgotten": "Every browser will ask for a code at its next sign-in.",
+      "twoFactorDisabled": "Two-factor authentication turned off.",
+      "twoFactorEnabled": "Two-factor authentication turned on. Your other devices have been signed out.",
+      "twoFactorResetByAdmin": "Two-factor authentication turned off for {{username}}.",
+      "twoFactorResetFailed": "Could not reset two-factor authentication. Please try again."
+    },
     "settings": {
       "cleanupComplete": "Cleanup completed: {{cleaned}} files cleaned, {{deleted}} files deleted",
       "cleanupFailed": "Failed to cleanup files. Please try again later.",
       "noOutOfSync": "No out-of-sync files found to clean up",
+      "saved": "Settings saved successfully",
+      "saveFailed": "Failed to save settings",
       "sessionTimeoutUpdated": "Session timeout updated to {{minutes}} minutes. Your session has been refreshed."
     },
     "sharing": {
@@ -387,6 +469,39 @@
       "formErrors": "Please correct the form errors",
       "savedSuccess": "Vitals {{action}} successfully!",
       "saveFailed": "Failed to {{action}} vitals"
+    },
+    "mcp": {
+      "turnedOn": "AI agent access turned on.",
+      "turnedOff": "AI agent access turned off.",
+      "accessSaved": "Agent access saved.",
+      "tokenRevoked": "Token revoked.",
+      "saveFailed": "Could not save your MCP settings. Please try again.",
+      "revokeFailed": "Could not revoke the token. Please try again."
+    },
+    "adminUsers": {
+      "loadFailed": "Could not load users. Please try again.",
+      "roleChanged": "Role changed for {{username}}.",
+      "roleChangeFailed": "Could not change the role. Please try again.",
+      "passwordReset": "Password reset for {{username}}.",
+      "passwordResetFailed": "Could not reset the password. Please try again.",
+      "forceChangeFailed": "The password was reset, but a change at next sign-in could not be required.",
+      "activated": "{{username}} was activated.",
+      "deactivated": "{{username}} was deactivated.",
+      "statusFailed": "Could not update the account status. Please try again.",
+      "deleted": "{{username}} was deleted.",
+      "deleteFailed": "Could not delete the user. Please try again."
+    },
+    "adminMcp": {
+      "failed": "Could not complete that. Please try again.",
+      "userAllowed": "{{username}} can now turn on AI access.",
+      "userDisallowed": "{{username}} can no longer use AI access.",
+      "tokenRevoked": "Token revoked.",
+      "userTokensRevoked": "All of {{username}}'s tokens were revoked.",
+      "bulk": {
+        "allow": "Allowed. Users: {{users}}.",
+        "disallow": "Disallowed. Users: {{users}}. Tokens revoked: {{tokens}}.",
+        "revoke": "Tokens revoked: {{tokens}}."
+      }
     }
   },
   "validation": {

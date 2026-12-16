@@ -6,16 +6,15 @@ Provides system configuration and logging level information for frontend integra
 """
 
 import os
-import time
-from collections import defaultdict, deque
-from datetime import datetime, timedelta
-from typing import Any, Dict
+from datetime import datetime, timezone
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
+from app.api import deps
 from app.core.config import settings
 from app.core.logging.config import get_logger
-from app.core.logging.helpers import log_security_event
+from app.core.utils.datetime_utils import utc_isoformat
 from app.core.logging.constants import (
     CATEGORIES,
     DEFAULT_LOG_LEVEL,
@@ -25,7 +24,14 @@ from app.core.logging.constants import (
     sanitize_log_input,
     validate_log_level,
 )
-from app.services.release_notes_service import get_release_notes_service
+from app.core.logging.helpers import log_security_event
+from app.core.utils.client_ip import get_client_ip
+from app.core.utils.rate_limit import SlidingWindowRateLimiter
+from app.models.models import User
+from app.services.release_notes_service import (
+    get_release_notes_service,
+    newer_release_tag,
+)
 
 # Constants
 BYTES_PER_MB = 1048576  # 1024 * 1024
@@ -37,96 +43,15 @@ app_logger = get_logger(__name__, "app")
 security_logger = get_logger(__name__, "security")
 
 
-# Simple rate limiting implementation (10 requests per minute)
-# Using collections for efficiency and automatic cleanup
-class SimpleRateLimiter:
-    """
-    Simple in-memory rate limiter for log level endpoint.
-    Tracks requests per IP address with automatic cleanup.
-    """
-
-    def __init__(self, max_requests: int = 10, window_minutes: int = 1):
-        self.max_requests = max_requests
-        self.window_seconds = window_minutes * 60
-        self.requests: Dict[str, deque] = defaultdict(deque)
-
-    def is_allowed(self, client_ip: str) -> bool:
-        """
-        Check if client IP is allowed to make a request.
-
-        Args:
-            client_ip: IP address of the client
-
-        Returns:
-            True if allowed, False if rate limited
-        """
-        now = time.time()
-        client_requests = self.requests[client_ip]
-
-        # Remove old requests outside the window
-        while client_requests and client_requests[0] <= now - self.window_seconds:
-            client_requests.popleft()
-
-        # Check if under limit
-        if len(client_requests) < self.max_requests:
-            client_requests.append(now)
-            return True
-
-        return False
-
-    def get_remaining_requests(self, client_ip: str) -> int:
-        """Get number of remaining requests for client."""
-        now = time.time()
-        client_requests = self.requests[client_ip]
-
-        # Remove old requests
-        while client_requests and client_requests[0] <= now - self.window_seconds:
-            client_requests.popleft()
-
-        return max(0, self.max_requests - len(client_requests))
-
-    def get_reset_time(self, client_ip: str) -> float:
-        """Get timestamp when rate limit resets for client."""
-        client_requests = self.requests[client_ip]
-        if not client_requests:
-            return time.time()
-        return client_requests[0] + self.window_seconds
-
-
 # Initialize rate limiter for log level endpoint
 # 60 requests per minute = 1 per second (reasonable for frontend usage)
-rate_limiter = SimpleRateLimiter(max_requests=60, window_minutes=1)
-
-
-def get_client_ip(request: Request) -> str:
-    """
-    Safely extract client IP address from request.
-
-    Args:
-        request: FastAPI request object
-
-    Returns:
-        Sanitized client IP address
-    """
-    # Try various headers for real IP (useful behind proxies)
-    potential_ips = [
-        request.headers.get("x-forwarded-for", "").split(",")[0].strip(),
-        request.headers.get("x-real-ip", ""),
-        getattr(request.client, "host", "unknown") if request.client else "unknown",
-    ]
-
-    # Return first non-empty IP, sanitized
-    for ip in potential_ips:
-        if ip and ip != "unknown":
-            return sanitize_log_input(ip, max_length=45)  # IPv6 max length
-
-    return "unknown"
+rate_limiter = SlidingWindowRateLimiter(max_requests=60, window_seconds=60)
 
 
 @router.get("/log-level")
 def get_log_level(request: Request) -> Dict[str, Any]:
     """
-    Get current logging configuration for frontend integration.
+    Get current logging configuration for frontend integration. No authentication.
 
     Returns current LOG_LEVEL and available configuration options.
     Rate limited to 60 requests per minute per IP address.
@@ -137,7 +62,7 @@ def get_log_level(request: Request) -> Dict[str, Any]:
         - available_levels: List of valid log levels
         - default_level: Default level when not specified
         - categories: Available log categories
-        - file_mapping: Description of log files
+        - log_level_numeric: Numeric value of current_level
         - timestamp: Current timestamp
         - rate_limit_info: Rate limiting information
     """
@@ -146,9 +71,8 @@ def get_log_level(request: Request) -> Dict[str, Any]:
     try:
         # Apply rate limiting
         if not rate_limiter.is_allowed(client_ip):
-            remaining_requests = rate_limiter.get_remaining_requests(client_ip)
-            reset_time = rate_limiter.get_reset_time(client_ip)
-            reset_datetime = datetime.fromtimestamp(reset_time)
+            headers = rate_limiter.rate_limit_headers(client_ip)
+            reset_datetime = datetime.fromtimestamp(float(headers["X-RateLimit-Reset"]))
 
             # Log rate limit violation for security monitoring
             log_security_event(
@@ -157,19 +81,17 @@ def get_log_level(request: Request) -> Dict[str, Any]:
                 request,
                 f"Rate limit exceeded for log level endpoint from {client_ip}",
                 endpoint="/api/v1/system/log-level",
-                remaining_requests=remaining_requests,
-                reset_time=reset_datetime.isoformat()
+                remaining_requests=headers["X-RateLimit-Remaining"],
+                reset_time=reset_datetime.isoformat(),
             )
 
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Rate limit exceeded. Maximum 60 requests per minute.",
-                headers={
-                    "X-RateLimit-Limit": "60",
-                    "X-RateLimit-Remaining": str(remaining_requests),
-                    "X-RateLimit-Reset": str(int(reset_time)),
-                    "Retry-After": str(int(reset_time - time.time())),
-                },
+                detail=(
+                    "Rate limit exceeded. Maximum "
+                    f"{rate_limiter.max_requests} requests per minute."
+                ),
+                headers=headers,
             )
 
         # Log successful access attempt for app monitoring
@@ -211,23 +133,15 @@ def get_log_level(request: Request) -> Dict[str, Any]:
             "available_levels": VALID_LOG_LEVELS,
             "default_level": DEFAULT_LOG_LEVEL,
             "categories": CATEGORIES,
-            "file_mapping": {
-                "app": "logs/app.log - Patient access, API calls, frontend errors, performance events",
-                "security": "logs/security.log - Authentication failures, security threats, suspicious activity",
-            },
-            "configuration": {
-                "log_level_numeric": get_log_level_numeric(current_level),
-                "simplified_structure": True,
-                "file_count": len(CATEGORIES),
-                "max_file_size_mb": 50,
-                "backup_count": 10,
-            },
+            "log_level_numeric": get_log_level_numeric(current_level),
             "timestamp": datetime.utcnow().isoformat() + "Z",
             "rate_limit_info": {
                 "requests_remaining": remaining_requests,
-                "requests_limit": 60,
-                "window_seconds": 60,
-                "reset_time": datetime.fromtimestamp(reset_time).isoformat() + "Z",
+                "requests_limit": rate_limiter.max_requests,
+                "window_seconds": rate_limiter.window_seconds,
+                "reset_time": utc_isoformat(
+                    datetime.fromtimestamp(reset_time, timezone.utc)
+                ),
             },
         }
 
@@ -321,9 +235,12 @@ def system_health() -> Dict[str, Any]:
 
 
 @router.get("/log-rotation-config")
-def get_log_rotation_config(request: Request) -> Dict[str, Any]:
+def get_log_rotation_config(
+    request: Request,
+    current_user: User = Depends(deps.get_current_admin_user),
+) -> Dict[str, Any]:
     """
-    Get current log rotation configuration (admin endpoint).
+    Get current log rotation configuration. Admin only.
 
     Returns detailed information about log rotation settings including:
     - Active rotation method (logrotate vs Python)
@@ -331,37 +248,12 @@ def get_log_rotation_config(request: Request) -> Dict[str, Any]:
     - Log directory and file information
     - Feature availability by method
 
-    Rate limited to 60 requests per minute per IP address.
-
     Returns:
         Dict containing log rotation configuration details
     """
     client_ip = get_client_ip(request)
 
     try:
-        # Apply rate limiting
-        if not rate_limiter.is_allowed(client_ip):
-            remaining_requests = rate_limiter.get_remaining_requests(client_ip)
-            reset_time = rate_limiter.get_reset_time(client_ip)
-
-            log_security_event(
-                security_logger,
-                "rate_limit_exceeded",
-                request,
-                f"Rate limit exceeded for log rotation config endpoint from {client_ip}",
-                endpoint="/api/v1/system/log-rotation-config",
-            )
-
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Rate limit exceeded. Maximum 60 requests per minute.",
-                headers={
-                    "X-RateLimit-Limit": "60",
-                    "X-RateLimit-Remaining": str(remaining_requests),
-                    "X-RateLimit-Reset": str(int(reset_time)),
-                },
-            )
-
         # Log access
         app_logger.info(
             f"Log rotation config endpoint accessed from {client_ip}",
@@ -373,8 +265,12 @@ def get_log_rotation_config(request: Request) -> Dict[str, Any]:
         )
 
         # Get rotation configuration
-        from app.core.logging.config import _get_rotation_method, _is_logrotate_available
         from pathlib import Path
+
+        from app.core.logging.config import (
+            _get_rotation_method,
+            _is_logrotate_available,
+        )
 
         rotation_method = _get_rotation_method()
         log_dir = Path(settings.LOG_DIR)
@@ -445,6 +341,18 @@ def get_log_rotation_config(request: Request) -> Dict[str, Any]:
         )
 
 
+def _releases_payload(
+    releases: list[dict], latest_version: Optional[str] = None
+) -> Dict[str, Any]:
+    return {
+        "releases": releases,
+        "current_version": settings.VERSION,
+        "latest_version": latest_version,
+        "whats_new_popup_enabled": settings.WHATS_NEW_POPUP_ENABLED,
+        "timestamp": datetime.utcnow().isoformat() + "Z",
+    }
+
+
 @router.get("/releases")
 async def get_releases(limit: int = Query(default=10, ge=1, le=20)) -> Dict[str, Any]:
     """
@@ -452,22 +360,27 @@ async def get_releases(limit: int = Query(default=10, ge=1, le=20)) -> Dict[str,
 
     Returns recent releases with version info for the frontend
     to display release notes and "What's New" notifications.
+    ``latest_version`` stays null when an admin has turned off the
+    update check.
 
     Args:
         limit: Maximum number of releases to return (capped at 20)
 
     Returns:
-        Dict containing releases list, current version, and timestamp
+        Dict containing releases list, current version, the newer stable
+        release tag if one exists (else null), whether the What's New
+        pop-up is on, and timestamp
     """
     try:
         service = get_release_notes_service()
-        releases = await service.get_releases(limit=limit)
+        releases = await service.get_releases(limit=None)
 
-        return {
-            "releases": releases,
-            "current_version": settings.VERSION,
-            "timestamp": datetime.utcnow().isoformat() + "Z",
-        }
+        latest = (
+            newer_release_tag(releases, settings.VERSION)
+            if settings.RELEASE_CHECK_ENABLED
+            else None
+        )
+        return _releases_payload(releases[:limit], latest)
     except Exception as e:
         app_logger.error(
             f"Release notes endpoint error: {e}",
@@ -479,8 +392,4 @@ async def get_releases(limit: int = Query(default=10, ge=1, le=20)) -> Dict[str,
         )
 
         # Return empty releases on error rather than failing
-        return {
-            "releases": [],
-            "current_version": settings.VERSION,
-            "timestamp": datetime.utcnow().isoformat() + "Z",
-        }
+        return _releases_payload([])

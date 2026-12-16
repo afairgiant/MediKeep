@@ -6,11 +6,8 @@
  */
 import logger from '../services/logger';
 
-
 import {
   getRelationship,
-  getRelationshipEndpoint,
-  getRelationshipFilterKey,
   ENTITY_TYPES,
 } from './entityRelationships';
 
@@ -32,6 +29,8 @@ const ENTITY_TO_ROUTE_MAP = {
   [ENTITY_TYPES.PATIENT]: '/patients',
   [ENTITY_TYPES.FAMILY_MEMBER]: '/family-history',
   [ENTITY_TYPES.MEDICAL_EQUIPMENT]: '/medical-equipment',
+  [ENTITY_TYPES.BLOOD_DONATION]: '/blood-donations',
+  [ENTITY_TYPES.IMAGING_STUDY]: '/imaging-studies',
 };
 
 /**
@@ -53,9 +52,7 @@ export const buildNavigationUrl = (
 ) => {
   const relationship = getRelationship(sourceEntity, relationshipKey);
   if (!relationship) {
-    logger.warn(
-      `No relationship found for ${sourceEntity}.${relationshipKey}`
-    );
+    logger.warn(`No relationship found for ${sourceEntity}.${relationshipKey}`);
     return null;
   }
 
@@ -81,7 +78,7 @@ export const buildNavigationUrl = (
 
   // Get the correct route path for the target entity type
   const routePath = ENTITY_TO_ROUTE_MAP[targetEntity] || `/${targetEntity}`;
-  
+
   return `${routePath}?${searchParams.toString()}`;
 };
 
@@ -89,10 +86,10 @@ export const buildNavigationUrl = (
  * Generate a URL for navigating to a specific entity
  * @param {string} entityType - The entity type
  * @param {string|number} entityId - The entity ID
- * @param {Object} options - Navigation options
- * @param {boolean} options.autoOpen - Whether to auto-open the entity
- * @param {Object} options.filters - Filter parameters
- * @param {Object} options.queryParams - Additional query parameters
+ * @param {Object} [options] - Navigation options
+ * @param {boolean} [options.autoOpen] - Whether to auto-open the entity
+ * @param {Object} [options.filters] - Filter parameters
+ * @param {Object} [options.queryParams] - Additional query parameters
  * @returns {string} The navigation URL
  */
 export const buildEntityUrl = (entityType, entityId, options = {}) => {
@@ -123,7 +120,7 @@ export const buildEntityUrl = (entityType, entityId, options = {}) => {
 
   // Get the correct route path for the entity type
   const routePath = ENTITY_TO_ROUTE_MAP[entityType] || `/${entityType}`;
-  
+
   // Handle special cases for specific entity IDs
   if (entityId && entityId !== 'undefined') {
     if (entityType === ENTITY_TYPES.PATIENT && entityId === 'me') {
@@ -199,7 +196,7 @@ export const isNavigationFromRelated = (
  * @param {string} currentEntity - The current entity type
  * @returns {Object|null} Source entity info or null if not found
  */
-export const getSourceEntityFromNavigation = (searchParams, currentEntity) => {
+export const getSourceEntityFromNavigation = (_searchParams, _currentEntity) => {
   // This would need to be implemented based on your specific navigation patterns
   // For now, return null as this is a more complex reverse lookup
   return null;

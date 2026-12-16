@@ -1,11 +1,4 @@
-import {
-  Modal,
-  Stack,
-  Alert,
-  Text,
-  Group,
-  ThemeIcon,
-} from '@mantine/core';
+import { Modal, Stack, Alert, Text, Group, ThemeIcon } from '@mantine/core';
 import { IconUserEdit, IconUserPlus } from '@tabler/icons-react';
 import FormLoadingOverlay from '../../shared/FormLoadingOverlay';
 import MantinePatientForm from '../MantinePatientForm';
@@ -26,7 +19,7 @@ const PatientFormWrapper = ({
   error = '',
   onPhotoChange,
 }) => {
-  const handleSubmit = (e) => {
+  const handleSubmit = e => {
     if (e && e.preventDefault) {
       e.preventDefault();
     }
@@ -37,10 +30,17 @@ const PatientFormWrapper = ({
 
   const modalTitle = (
     <Group gap="sm">
-      <ThemeIcon variant="light" size="md" radius="md" color={isCreating ? 'teal' : 'blue'}>
+      <ThemeIcon
+        variant="light"
+        size="md"
+        radius="md"
+        color={isCreating ? 'teal' : 'blue'}
+      >
         {isCreating ? <IconUserPlus size={16} /> : <IconUserEdit size={16} />}
       </ThemeIcon>
-      <Text fw={600} size="lg">{title}</Text>
+      <Text fw={600} size="lg">
+        {title}
+      </Text>
     </Group>
   );
 
@@ -60,12 +60,19 @@ const PatientFormWrapper = ({
             borderBottom: '1px solid var(--mantine-color-default-border)',
             paddingBottom: 12,
           },
+          // The loading overlay covers the body, so it covers the whole form when scrolled
           body: {
             paddingTop: 16,
+            position: 'relative',
           },
         }}
       >
-        <FormLoadingOverlay visible={isLoading} statusMessage={statusMessage} />
+        <FormLoadingOverlay
+          visible={isLoading}
+          message={statusMessage?.title}
+          submessage={statusMessage?.message}
+          type={statusMessage?.type}
+        />
 
         <Stack gap="md">
           {error && (
@@ -98,7 +105,8 @@ const PatientFormWrapper = ({
     return (
       <Modal opened={isOpen} onClose={onClose} title="Error" radius="lg">
         <Stack align="center" gap="md">
-          <Alert variant="light" color="red" title="Form Error" radius="md">
+          {/* eslint-disable-next-line i18next/no-literal-string -- error fallback */}
+          <Alert variant="light" color="red" title={'Form Error'} radius="md">
             Unable to display the patient form. Please try refreshing the page.
           </Alert>
         </Stack>

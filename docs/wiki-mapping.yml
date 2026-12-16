@@ -70,6 +70,10 @@ pages:
     wiki_page: SSO-Setup-Guide
     title: SSO Setup Guide
 
+  - source: docs/health-record-import.md
+    wiki_page: Health-Record-Import
+    title: Health Record Import
+
   - source: docs/wiki/Paperless-Integration.md
     wiki_page: Paperless-Integration
     title: Paperless-ngx Integration
@@ -77,6 +81,10 @@ pages:
   - source: docs/wiki/Lab-Result-Parsing.md
     wiki_page: Lab-Result-Parsing
     title: Lab Result PDF Parsing
+
+  - source: docs/wiki/MCP-Integration.md
+    wiki_page: MCP-Integration
+    title: AI Agent Access (MCP)
 
 # Link transformations
 # Maps internal doc links to wiki page links
@@ -102,8 +110,10 @@ link_mappings:
   "Admin-Guide": "Admin-Guide"
   "FAQ": "FAQ"
   "Installation-Guide": "Installation-Guide"
+  "Installation-Guide.md": "Installation-Guide"
   "Paperless-Integration": "Paperless-Integration"
   "Lab-Result-Parsing": "Lab-Result-Parsing"
+  "MCP-Integration": "MCP-Integration"
 
 # Sidebar configuration
 # Defines the wiki sidebar structure
@@ -141,3 +151,4 @@ sidebar:
     pages:
       - Paperless-Integration
       - Lab-Result-Parsing
+      - MCP-Integration

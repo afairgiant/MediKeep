@@ -10,6 +10,7 @@ from app.schemas.validators import (
     validate_text_field,
     validate_url,
 )
+from app.schemas.read_model import read_model
 
 
 class PracticeLocationSchema(BaseModel):
@@ -67,7 +68,9 @@ class PracticeBase(BaseModel):
     @field_validator("name")
     @classmethod
     def validate_name(cls, v):
-        return validate_required_text(v, max_length=150, min_length=2, field_name="Practice name")
+        return validate_required_text(
+            v, max_length=150, min_length=2, field_name="Practice name"
+        )
 
     @field_validator("phone_number", mode="before")
     @classmethod
@@ -98,8 +101,6 @@ class PracticeBase(BaseModel):
 class PracticeCreate(PracticeBase):
     """Schema for creating a new practice."""
 
-    pass
-
 
 class PracticeUpdate(BaseModel):
     """Schema for updating an existing practice. All fields optional."""
@@ -125,7 +126,9 @@ class PracticeUpdate(BaseModel):
     def validate_name(cls, v):
         if v is None:
             return v
-        return validate_required_text(v, max_length=150, min_length=2, field_name="Practice name")
+        return validate_required_text(
+            v, max_length=150, min_length=2, field_name="Practice name"
+        )
 
     @field_validator("phone_number", mode="before")
     @classmethod
@@ -153,7 +156,7 @@ class PracticeUpdate(BaseModel):
         return validate_text_field(v, max_length=2000, field_name="Notes")
 
 
-class Practice(PracticeBase):
+class Practice(read_model(PracticeBase)):
     """Schema for reading/returning practice data."""
 
     id: int
@@ -182,5 +185,3 @@ class PracticeWithPractitioners(Practice):
 
 class PracticeResponse(Practice):
     """Schema for practice response (alias for Practice)."""
-
-    pass

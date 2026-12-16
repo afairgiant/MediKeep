@@ -37,8 +37,8 @@ MediKeep is a comprehensive medical records management system designed for indiv
 
 - **Frontend**: React 18.3 with Mantine UI 8.x
 - **Backend**: FastAPI (Python 3.12+)
-- **Database**: PostgreSQL 15+
-- **Deployment**: Docker
+- **Database**: PostgreSQL 15-18
+- **Deployment**: Docker, with a community-maintained Helm chart available for Kubernetes
 
 ---
 
@@ -49,6 +49,7 @@ MediKeep is a comprehensive medical records management system designed for indiv
 - [User Guide](User-Guide) - How to use MediKeep
 - [Paperless-ngx Integration](Paperless-Integration) - Document storage with Paperless-ngx
 - [Lab Result PDF Parsing](Lab-Result-Parsing) - Automatic lab result extraction
+- [AI Agent Access (MCP)](MCP-Integration) - Let AI apps read your records within limits you set (preview)
 - [FAQ](FAQ) - Frequently asked questions
 
 ### For Administrators

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Modal,
   Stack,
@@ -22,6 +22,7 @@ import {
   IconAlertCircle,
   IconCalendar,
 } from '@tabler/icons-react';
+import { useTranslation } from 'react-i18next';
 import { useDebouncedValue } from '@mantine/hooks';
 import { searchPapraDocuments } from '../../services/api/papraApi.jsx';
 import logger from '../../services/logger';
@@ -46,6 +47,7 @@ const LinkPapraDocumentModal = ({
   entityType,
   entityId,
 }) => {
+  const { t } = useTranslation(['documents', 'shared']);
   const { formatDate } = useDateFormat();
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery] = useDebouncedValue(searchQuery, 300);
@@ -116,7 +118,7 @@ const LinkPapraDocumentModal = ({
     }
   };
 
-  const handleSelectDocument = (doc) => {
+  const handleSelectDocument = doc => {
     setSelectedDoc(doc);
     setDescription(`Linked from Papra: ${doc.name}`);
   };
@@ -146,7 +148,7 @@ const LinkPapraDocumentModal = ({
       });
 
       // Remove from search results
-      setSearchResults((prev) => prev.filter((d) => d.id !== selectedDoc.id));
+      setSearchResults(prev => prev.filter(d => d.id !== selectedDoc.id));
       setSelectedDoc(null);
       setDescription('');
 
@@ -166,7 +168,7 @@ const LinkPapraDocumentModal = ({
     }
   };
 
-  const formatFileSize = (bytes) => {
+  const formatFileSize = bytes => {
     if (!bytes) return null;
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -189,20 +191,27 @@ const LinkPapraDocumentModal = ({
           placeholder="Search by name..."
           leftSection={<IconSearch size={16} />}
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={e => setSearchQuery(e.target.value)}
           rightSection={loading && <Loader size="xs" />}
           autoFocus
         />
 
         {/* Info Alert */}
-        <Alert variant="light" color="blue" icon={<IconAlertCircle size={16} />}>
-          Search for documents already in Papra to link them to this {entityType}.
-          No file upload needed!
+        <Alert
+          variant="light"
+          color="blue"
+          icon={<IconAlertCircle size={16} />}
+        >
+          {t('linkPapra.infoText', { entityType })}
         </Alert>
 
         {/* Error Alert */}
         {error && (
-          <Alert variant="light" color="red" icon={<IconAlertCircle size={16} />}>
+          <Alert
+            variant="light"
+            color="red"
+            icon={<IconAlertCircle size={16} />}
+          >
             {error}
           </Alert>
         )}
@@ -220,15 +229,15 @@ const LinkPapraDocumentModal = ({
             <Center py="xl">
               <Stack align="center" gap="sm">
                 <IconFile size={48} stroke={1} color="gray" />
-                <Text c="dimmed">No documents found</Text>
+                <Text c="dimmed">{t('linkPapra.noDocumentsFound')}</Text>
                 <Text size="sm" c="dimmed">
-                  Try a different search term
+                  {t('linkPapra.tryDifferent')}
                 </Text>
               </Stack>
             </Center>
           ) : (
             <Stack gap="sm">
-              {searchResults.map((doc) => (
+              {searchResults.map(doc => (
                 <Card
                   key={doc.id}
                   withBorder
@@ -243,7 +252,7 @@ const LinkPapraDocumentModal = ({
                       selectedDoc?.id === doc.id ? '#e7f5ff' : 'transparent',
                   }}
                   onClick={() => handleSelectDocument(doc)}
-                  onKeyDown={(e) => {
+                  onKeyDown={e => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       handleSelectDocument(doc);
@@ -284,7 +293,7 @@ const LinkPapraDocumentModal = ({
 
                     {selectedDoc?.id === doc.id && (
                       <Badge color="blue" variant="filled">
-                        Selected
+                        {t('linkPapra.selected')}
                       </Badge>
                     )}
                   </Group>
@@ -312,7 +321,7 @@ const LinkPapraDocumentModal = ({
             label="Description (optional)"
             placeholder="Add a note about this document"
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={e => setDescription(e.target.value)}
             rows={2}
           />
         )}
@@ -320,7 +329,7 @@ const LinkPapraDocumentModal = ({
         {/* Action Buttons */}
         <Group justify="flex-end">
           <Button variant="outline" onClick={onClose} disabled={linking}>
-            Cancel
+            {t('shared:fields.cancel')}
           </Button>
           <Button
             onClick={handleConfirmLink}
@@ -328,7 +337,7 @@ const LinkPapraDocumentModal = ({
             loading={linking}
             leftSection={<IconLink size={16} />}
           >
-            Link Document
+            {t('linkPapra.linkDocument')}
           </Button>
         </Group>
       </Stack>

@@ -5,7 +5,7 @@
  * popular tag chips, and a date range picker with quick presets.
  */
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import {
   Paper,
   Stack,
@@ -27,36 +27,41 @@ import { DatePickerInput } from '@mantine/dates';
 import {
   IconFilter,
   IconTag,
-  IconAlertTriangle,
-  IconStethoscope,
-  IconPill,
-  IconVaccine,
-  IconMedicalCross,
-  IconHeartbeat,
-  IconCalendarEvent,
-  IconFlask,
   IconChevronLeft,
   IconChevronRight,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { usePersistedToggle } from '../../hooks/usePersistedToggle.js';
 import { ClickableTagBadge } from '../common/ClickableTagBadge';
+import { formatDateInputChange } from '../../utils/dateUtils';
+import {
+  SEARCH_RECORD_TYPES,
+  type SearchRecordType,
+} from '../../constants/searchRecordTypes';
 
 // ---------------------------------------------------------------------------
-// Constants
+// Helpers
 // ---------------------------------------------------------------------------
 
-export const RECORD_TYPES = [
-  { value: 'medications', labelKey: 'shared:categories.medications', icon: IconPill, color: 'green' },
-  { value: 'conditions', labelKey: 'shared:categories.conditions', icon: IconStethoscope, color: 'blue' },
-  { value: 'lab_results', labelKey: 'shared:categories.lab_results', icon: IconFlask, color: 'indigo' },
-  { value: 'procedures', labelKey: 'shared:categories.procedures', icon: IconMedicalCross, color: 'violet' },
-  { value: 'immunizations', labelKey: 'shared:categories.immunizations', icon: IconVaccine, color: 'orange' },
-  { value: 'treatments', labelKey: 'shared:categories.treatments', icon: IconHeartbeat, color: 'pink' },
-  { value: 'encounters', labelKey: 'search.types.encounters', icon: IconCalendarEvent, color: 'teal' },
-  { value: 'allergies', labelKey: 'shared:categories.allergies', icon: IconAlertTriangle, color: 'red' },
-  { value: 'vitals', labelKey: 'shared:categories.vitals', icon: IconHeartbeat, color: 'cyan' },
-] as const;
+/**
+ * Return record types ordered alphabetically by their translated label, using
+ * the user's locale so non-Latin and accented labels sort correctly.
+ */
+export function sortRecordTypesByLabel<T extends SearchRecordType>(
+  recordTypes: readonly T[],
+  getLabel: (_labelKey: T['labelKey']) => string,
+  language: string
+): T[] {
+  let collator: Intl.Collator;
+  try {
+    collator = new Intl.Collator(language, { sensitivity: 'base' });
+  } catch {
+    collator = new Intl.Collator(undefined, { sensitivity: 'base' });
+  }
+  return [...recordTypes].sort((a, b) =>
+    collator.compare(getLabel(a.labelKey), getLabel(b.labelKey))
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Types
@@ -70,22 +75,22 @@ export interface PopularTag {
 
 export interface SearchFilterSidebarProps {
   selectedTypes: string[];
-  onTypeToggle: (type: string) => void;
+  onTypeToggle: (_type: string) => void;
   sortBy: string;
-  onSortChange: (sort: string) => void;
+  onSortChange: (_sort: string) => void;
   selectedTags: string[];
-  onTagChange: (tags: string[]) => void;
+  onTagChange: (_tags: string[]) => void;
   matchMode: string;
-  onMatchModeChange: (mode: string) => void;
+  onMatchModeChange: (_mode: string) => void;
   popularTags: PopularTag[];
   isLoadingTags: boolean;
-  onTagClick: (tag: string) => void;
+  onTagClick: (_tag: string) => void;
   hasActiveFilters: boolean;
   query: string;
   onClearFilters: () => void;
-  getTagColor: (tag: string) => string | null;
+  getTagColor: (_tag: string) => string | null;
   dateRange: [Date | null, Date | null];
-  onDateRangeChange: (range: [Date | null, Date | null]) => void;
+  onDateRangeChange: (_range: [Date | null, Date | null]) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -133,8 +138,16 @@ export function SearchFilterSidebar({
   dateRange,
   onDateRangeChange,
 }: SearchFilterSidebarProps) {
-  const { t } = useTranslation(['common', 'shared']);
-  const [collapsed, setCollapsed] = usePersistedToggle('search_sidebar_collapsed', false);
+  const { t, i18n } = useTranslation(['common', 'shared']);
+  const sortedRecordTypes = useMemo(
+    () =>
+      sortRecordTypesByLabel(SEARCH_RECORD_TYPES, key => t(key), i18n.language),
+    [t, i18n.language]
+  );
+  const [collapsed, setCollapsed] = usePersistedToggle(
+    'search_sidebar_collapsed',
+    false
+  );
 
   const activeFilterCount =
     selectedTypes.length +
@@ -168,7 +181,9 @@ export function SearchFilterSidebar({
   );
 
   const isPresetActive = useCallback(
-    (preset: 'last7' | 'last30' | 'last6m' | 'lastYear' | 'allTime'): boolean => {
+    (
+      preset: 'last7' | 'last30' | 'last6m' | 'lastYear' | 'allTime'
+    ): boolean => {
       if (preset === 'allTime') {
         return dateRange[0] === null && dateRange[1] === null;
       }
@@ -190,7 +205,7 @@ export function SearchFilterSidebar({
         return false;
       }
 
-      const normalizeToDate = (d: Date): string => d.toISOString().split('T')[0];
+      const normalizeToDate = (d: Date): string => formatDateInputChange(d);
 
       return (
         normalizeToDate(dateRange[0]) === normalizeToDate(presetRange[0]) &&
@@ -201,10 +216,12 @@ export function SearchFilterSidebar({
   );
 
   const sortOptions = [
-    ...(query ? [{ value: 'relevance', label: t('search.sortRelevance') }] : []),
+    ...(query
+      ? [{ value: 'relevance', label: t('search.sortRelevance') }]
+      : []),
     { value: 'date_desc', label: t('search.sortDateNewest') },
     { value: 'date_asc', label: t('search.sortDateOldest') },
-    { value: 'title', label: t('search.sortTitle') },
+    { value: 'title', label: t('shared:labels.name') },
   ];
 
   // ----- Collapsed strip -----
@@ -223,11 +240,7 @@ export function SearchFilterSidebar({
           gap: 8,
         }}
       >
-        <Tooltip
-          label={t('search.expandFilters')}
-          position="right"
-          withArrow
-        >
+        <Tooltip label={t('search.expandFilters')} position="right" withArrow>
           <ActionIcon
             variant="subtle"
             onClick={() => setCollapsed(false)}
@@ -243,17 +256,15 @@ export function SearchFilterSidebar({
             size="xs"
             circle
             color="blue"
-            aria-label={t('search.activeFilterCount', { count: activeFilterCount })}
+            aria-label={t('search.activeFilterCount', {
+              count: activeFilterCount,
+            })}
           >
             {activeFilterCount}
           </Badge>
         )}
 
-        <Tooltip
-          label={t('search.expandFilters')}
-          position="right"
-          withArrow
-        >
+        <Tooltip label={t('search.expandFilters')} position="right" withArrow>
           <ActionIcon
             variant="subtle"
             size="xs"
@@ -299,7 +310,7 @@ export function SearchFilterSidebar({
         <Text size="sm" fw={500} c="dimmed">
           {t('search.recordTypes')}
         </Text>
-        {RECORD_TYPES.map((recordType) => {
+        {sortedRecordTypes.map(recordType => {
           const IconComponent = recordType.icon;
           return (
             <Checkbox
@@ -328,7 +339,7 @@ export function SearchFilterSidebar({
         </Text>
         <Select
           value={sortBy}
-          onChange={(val) => {
+          onChange={val => {
             if (val) onSortChange(val);
           }}
           data={sortOptions}
@@ -349,7 +360,7 @@ export function SearchFilterSidebar({
         </Group>
 
         <MultiSelect
-          data={popularTags.map((pt) => ({
+          data={popularTags.map(pt => ({
             value: pt.tag,
             label: `${pt.tag} (${pt.usage_count})`,
           }))}
@@ -380,7 +391,7 @@ export function SearchFilterSidebar({
 
         {isLoadingTags && (
           <Stack gap={4}>
-            {[1, 2, 3].map((n) => (
+            {[1, 2, 3].map(n => (
               <Skeleton key={n} height={20} radius="md" />
             ))}
           </Stack>

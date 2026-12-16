@@ -11,6 +11,7 @@ const MantineFamilyConditionForm = ({
   onInputChange,
   onSubmit,
   editingCondition = null,
+  formError = null,
 }) => {
   const dynamicOptions = {
     // Add any dynamic options for family conditions if needed
@@ -20,7 +21,7 @@ const MantineFamilyConditionForm = ({
   React.useEffect(() => {
     logger.debug('Family condition form fields loaded', {
       fieldCount: familyConditionFormFields?.length,
-      component: 'MantineFamilyConditionForm'
+      component: 'MantineFamilyConditionForm',
     });
   }, []);
 
@@ -29,7 +30,7 @@ const MantineFamilyConditionForm = ({
     logger.error('Family condition form fields are not properly defined', {
       component: 'MantineFamilyConditionForm',
       fieldsType: typeof familyConditionFormFields,
-      fieldsValue: familyConditionFormFields
+      fieldsValue: familyConditionFormFields,
     });
     return null;
   }
@@ -43,6 +44,7 @@ const MantineFamilyConditionForm = ({
       onInputChange={onInputChange}
       onSubmit={onSubmit}
       editingItem={editingCondition}
+      formError={formError}
       fields={familyConditionFormFields}
       dynamicOptions={dynamicOptions}
     />

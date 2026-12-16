@@ -6,8 +6,10 @@ crud.patient_share. New code should use PatientAccessService directly.
 """
 
 from typing import Optional
+
 from sqlalchemy.orm import Session
-from app.models.models import Patient, User, PatientShare
+
+from app.models.models import Patient, PatientShare, User
 
 
 class CRUDPatientShare:
@@ -44,7 +46,7 @@ class CRUDPatientShare:
 
         # Use the comprehensive access service
         access_service = PatientAccessService(db)
-        return access_service.can_access_patient(user, patient, permission='view')
+        return access_service.can_access_patient(user, patient, permission="view")
 
     def get_share(
         self, db: Session, patient_id: int, user_id: int
@@ -60,11 +62,15 @@ class CRUDPatientShare:
         Returns:
             PatientShare object if found, None otherwise
         """
-        return db.query(PatientShare).filter(
-            PatientShare.patient_id == patient_id,
-            PatientShare.shared_with_user_id == user_id,
-            PatientShare.is_active == True
-        ).first()
+        return (
+            db.query(PatientShare)
+            .filter(
+                PatientShare.patient_id == patient_id,
+                PatientShare.shared_with_user_id == user_id,
+                PatientShare.is_active.is_(True),
+            )
+            .first()
+        )
 
 
 # Create singleton instance

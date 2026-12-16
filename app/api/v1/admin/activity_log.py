@@ -5,20 +5,18 @@ Provides endpoints for viewing, searching, filtering, and exporting
 the system activity log for compliance and auditing purposes.
 """
 
-import csv
-import io
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, joinedload
 
 from app.api import deps
+from app.api.v1.admin.csv_utils import stream_csv
 from app.core.logging.config import get_logger
 from app.core.logging.helpers import log_endpoint_access, log_endpoint_error
-from app.models.activity_log import ActionType, ActivityLog, EntityType
+from app.models.activity_log import ActionType, ActivityLog, ActorType, EntityType
 from app.models.models import User
 
 logger = get_logger(__name__, "app")
@@ -51,10 +49,16 @@ ENTITY_TYPE_DISPLAY = {
     "injury": "Injury",
     "injury_type": "Injury Type",
     "medical_equipment": "Medical Equipment",
+    "blood_donation": "Blood Donation",
+    "imaging_study": "Imaging Study",
     "practice": "Practice",
     "system": "System",
     "backup": "Backup",
 }
+
+
+# Who acted, when it was not the person themselves (ActorType.MCP)
+ActorFilter = Literal["mcp"]
 
 
 # --- Pydantic Schemas ---
@@ -74,6 +78,16 @@ class ActivityLogEntry(BaseModel):
     description: str
     timestamp: Optional[str] = None
     ip_address: Optional[str] = None
+    user_agent: Optional[str] = None
+    # Set on login_failed entries only
+    failure_reason: Optional[str] = None
+    # Set on sign_in_lockout_cleared entries only
+    lockout_end_cause: Optional[str] = None
+    lockout_username: Optional[str] = None
+    # Set on entries an agent made through a token (never on a person's entries)
+    actor_type: Optional[str] = None
+    agent_token_name: Optional[str] = None
+    agent_client: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
@@ -121,6 +135,7 @@ def _build_activity_query(
     user_id: Optional[int] = None,
     start_date: Optional[datetime] = None,
     end_date: Optional[datetime] = None,
+    actor_type: Optional[ActorFilter] = None,
 ):
     """Build a filtered query for activity logs."""
     query = db.query(ActivityLog).options(joinedload(ActivityLog.user))
@@ -133,6 +148,8 @@ def _build_activity_query(
         query = query.filter(ActivityLog.entity_type == entity_type)
     if user_id:
         query = query.filter(ActivityLog.user_id == user_id)
+    if actor_type:
+        query = query.filter(ActivityLog.actor_type == actor_type)
     if start_date:
         query = query.filter(ActivityLog.timestamp >= start_date)
     if end_date:
@@ -141,23 +158,47 @@ def _build_activity_query(
     return query
 
 
+def _display_username(log: ActivityLog) -> str:
+    if log.user:
+        return log.user.username
+    # A failed sign-in with no user means the username typed did not exist
+    return "Unknown user" if log.action == ActionType.LOGIN_FAILED else "System"
+
+
+def _agent_label(log: ActivityLog) -> str:
+    """How the export names the agent behind an entry; empty for a person's entry."""
+    if log.actor_type != ActorType.MCP:
+        return ""
+    token = log.agent_token_name or "unknown token"
+    client = log.agent_client
+    return f"MCP: {token} ({client})" if client else f"MCP: {token}"
+
+
 def _log_to_entry(log: ActivityLog) -> ActivityLogEntry:
     """Convert an ActivityLog model instance to an API response entry."""
     entity_type = log.entity_type or ""
-    username = log.user.username if log.user else None
 
     return ActivityLogEntry(
         id=log.id,
         user_id=log.user_id,
-        username=username or "System",
+        username=_display_username(log),
         action=log.action,
         entity_type=entity_type,
-        entity_type_display=ENTITY_TYPE_DISPLAY.get(entity_type, entity_type.replace("_", " ").title()),
+        entity_type_display=ENTITY_TYPE_DISPLAY.get(
+            entity_type, entity_type.replace("_", " ").title()
+        ),
         entity_id=log.entity_id,
         patient_id=log.patient_id,
         description=log.description,
         timestamp=log.timestamp.isoformat() if log.timestamp else None,
         ip_address=log.ip_address,
+        user_agent=log.user_agent,
+        failure_reason=log.failure_reason,
+        lockout_end_cause=log.lockout_end_cause,
+        lockout_username=log.lockout_username,
+        actor_type=log.actor_type,
+        agent_token_name=log.agent_token_name,
+        agent_client=log.agent_client,
     )
 
 
@@ -175,6 +216,7 @@ def get_activity_log(
     user_id: Optional[int] = Query(default=None),
     start_date: Optional[datetime] = Query(default=None),
     end_date: Optional[datetime] = Query(default=None),
+    actor_type: Optional[ActorFilter] = Query(default=None),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_admin_user),
 ):
@@ -190,6 +232,7 @@ def get_activity_log(
             user_id=user_id,
             start_date=start_date,
             end_date=end_date,
+            actor_type=actor_type,
         )
 
         total = query.count()
@@ -226,6 +269,7 @@ def export_activity_log(
     user_id: Optional[int] = Query(default=None),
     start_date: Optional[datetime] = Query(default=None),
     end_date: Optional[datetime] = Query(default=None),
+    actor_type: Optional[ActorFilter] = Query(default=None),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_admin_user),
 ):
@@ -241,45 +285,45 @@ def export_activity_log(
             user_id=user_id,
             start_date=start_date,
             end_date=end_date,
+            actor_type=actor_type,
         )
 
         logs = query.order_by(ActivityLog.timestamp.desc()).all()
 
-        def iter_csv():
-            output = io.StringIO()
-            writer = csv.writer(output)
-
-            writer.writerow(
-                ["Timestamp", "User", "Action", "Entity Type", "Entity ID", "Description", "IP Address"]
-            )
-            yield output.getvalue()
-            output.seek(0)
-            output.truncate(0)
-
-            for log in logs:
-                username = log.user.username if log.user else "System"
-                writer.writerow(
+        headers = [
+            "Timestamp",
+            "User",
+            "Action",
+            "Entity Type",
+            "Entity ID",
+            "Description",
+            "IP Address",
+            "User Agent",
+            "Via",
+        ]
+        rows = [
+            dict(
+                zip(
+                    headers,
                     [
                         log.timestamp.isoformat() if log.timestamp else "",
-                        username,
+                        _display_username(log),
                         log.action,
                         ENTITY_TYPE_DISPLAY.get(
-                            log.entity_type or "", (log.entity_type or "").replace("_", " ").title()
+                            log.entity_type or "",
+                            (log.entity_type or "").replace("_", " ").title(),
                         ),
                         log.entity_id or "",
                         log.description,
                         log.ip_address or "",
-                    ]
+                        log.user_agent or "",
+                        _agent_label(log),
+                    ],
                 )
-                yield output.getvalue()
-                output.seek(0)
-                output.truncate(0)
-
-        return StreamingResponse(
-            iter_csv(),
-            media_type="text/csv",
-            headers={"Content-Disposition": "attachment; filename=audit_log_export.csv"},
-        )
+            )
+            for log in logs
+        ]
+        return stream_csv(headers, rows, "audit_log_export.csv")
 
     except Exception as e:
         log_endpoint_error(logger, request, "Error exporting activity log", e)
@@ -293,7 +337,9 @@ def get_activity_log_filters(
     current_user: User = Depends(deps.get_current_admin_user),
 ):
     """Get available filter options for the activity log."""
-    log_endpoint_access(logger, request, current_user.id, "activity_log_filters_accessed")
+    log_endpoint_access(
+        logger, request, current_user.id, "activity_log_filters_accessed"
+    )
 
     try:
         actions = [
@@ -318,7 +364,9 @@ def get_activity_log_filters(
             .all()
         )
 
-        users = [UserFilterOption(value=row.id, label=row.username) for row in user_rows]
+        users = [
+            UserFilterOption(value=row.id, label=row.username) for row in user_rows
+        ]
 
         return ActivityLogFilters(
             actions=actions,

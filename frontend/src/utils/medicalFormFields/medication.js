@@ -2,9 +2,10 @@
  * Medication form field configuration
  *
  * Each field declares a `section` that maps to a form tab:
- *   'basic'   - Basic Info tab
- *   'details' - Details tab
- *   'notes'   - Notes tab
+ *   'basic'     - Basic Info tab
+ *   'details'   - Details tab
+ *   'reminders' - Reminders tab
+ *   'notes'     - Notes tab
  */
 
 import {
@@ -82,15 +83,40 @@ export const medicationFormFields = [
     clearable: true,
     options: [
       { value: 'oral', labelKey: 'shared:fields.oral' },
-      { value: 'injection', labelKey: 'medical:medications.route.options.injection' },
-      { value: 'topical', labelKey: 'medical:medications.route.options.topical' },
-      { value: 'intravenous', labelKey: 'medical:medications.route.options.intravenous' },
-      { value: 'intramuscular', labelKey: 'medical:medications.route.options.intramuscular' },
-      { value: 'subcutaneous', labelKey: 'medical:medications.route.options.subcutaneous' },
-      { value: 'inhalation', labelKey: 'medical:medications.route.options.inhalation' },
+      {
+        value: 'injection',
+        labelKey: 'medical:medications.route.options.injection',
+      },
+      {
+        value: 'topical',
+        labelKey: 'medical:medications.route.options.topical',
+      },
+      {
+        value: 'intravenous',
+        labelKey: 'medical:medications.route.options.intravenous',
+      },
+      {
+        value: 'intramuscular',
+        labelKey: 'medical:medications.route.options.intramuscular',
+      },
+      {
+        value: 'subcutaneous',
+        labelKey: 'medical:medications.route.options.subcutaneous',
+      },
+      {
+        value: 'inhalation',
+        labelKey: 'medical:medications.route.options.inhalation',
+      },
       { value: 'nasal', labelKey: 'shared:fields.nasal' },
       { value: 'rectal', labelKey: 'medical:medications.route.options.rectal' },
-      { value: 'sublingual', labelKey: 'medical:medications.route.options.sublingual' },
+      {
+        value: 'sublingual',
+        labelKey: 'medical:medications.route.options.sublingual',
+      },
+      {
+        value: 'aural',
+        labelKey: 'medical:medications.route.options.aural',
+      },
     ],
   },
   {
@@ -161,26 +187,57 @@ export const medicationFormFields = [
     dynamicOptions: 'pharmacies',
   },
   {
+    name: 'reminder_enabled',
+    section: 'reminders',
+    type: 'switch',
+    labelKey: 'medical:medications.reminders.enabled.label',
+    descriptionKey: 'medical:medications.reminders.enabled.description',
+    gridColumn: 12,
+  },
+  {
+    name: 'reminder_times',
+    section: 'reminders',
+    type: 'timeList',
+    labelKey: 'medical:medications.reminders.times.label',
+    descriptionKey: 'medical:medications.reminders.times.description',
+    gridColumn: 12,
+  },
+  {
+    name: 'reminder_days',
+    section: 'reminders',
+    type: 'dayPicker',
+    labelKey: 'medical:medications.reminders.days.label',
+    descriptionKey: 'medical:medications.reminders.days.description',
+    gridColumn: 12,
+  },
+  {
+    name: 'reminder_message',
+    section: 'reminders',
+    type: 'textarea',
+    labelKey: 'medical:medications.reminders.message.label',
+    placeholderKey: 'medical:medications.reminders.message.placeholder',
+    descriptionKey: 'medical:medications.reminders.message.description',
+    gridColumn: 12,
+    minRows: 2,
+    maxRows: 3,
+  },
+  {
     name: 'notes',
     section: 'notes',
-    type: 'textarea',
+    type: 'markdown',
     labelKey: 'shared:tabs.notes',
     placeholderKey: 'common:fields.notes.placeholder',
     descriptionKey: 'common:fields.notes.description',
     gridColumn: 12,
-    minRows: 3,
-    maxRows: 6,
   },
   {
     name: 'side_effects',
     section: 'notes',
-    type: 'textarea',
+    type: 'markdown',
     labelKey: 'shared:labels.sideEffects',
     placeholderKey: 'medical:medications.sideEffects.placeholder',
     descriptionKey: 'medical:medications.sideEffects.description',
     gridColumn: 12,
-    minRows: 3,
-    maxRows: 6,
   },
-  { ...tagsFieldConfig, section: 'details' },
+  { ...tagsFieldConfig, section: 'basic' },
 ];
