@@ -68,6 +68,19 @@ export const useDateFormat = () => {
     [effectiveFormat]
   );
 
+  // For audit and admin screens: the time in the viewer's own zone, with the
+  // zone named so that it cannot be read as another one.
+  const formatViewerDateTime = useCallback(
+    (dateValue, options = {}) => {
+      return formatDateTimeWithPreference(dateValue, effectiveFormat, {
+        timezone: timezoneService.getViewerTimezone(),
+        includeTimezone: true,
+        ...options,
+      });
+    },
+    [effectiveFormat]
+  );
+
   const formatLongDate = useCallback(
     (dateValue, longMonth = false) => {
       return formatDateLong(dateValue, effectiveFormat, {
@@ -138,6 +151,7 @@ export const useDateFormat = () => {
     formatDate,
     formatDateWithTime,
     formatDateTime,
+    formatViewerDateTime,
     formatLongDate,
     formatDateTimeInput,
     dateFormat: effectiveFormat,

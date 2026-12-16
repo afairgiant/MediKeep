@@ -79,7 +79,7 @@ const getStatusColor = status =>
 
 const BackupManagement = () => {
   const { t } = useTranslation(['admin', 'common', 'shared']);
-  const { formatDateTime } = useDateFormat();
+  const { formatViewerDateTime } = useDateFormat();
   const [creating, setCreating] = useState({});
   const [restoring, setRestoring] = useState({});
   const [uploading, setUploading] = useState(false);
@@ -199,7 +199,7 @@ const BackupManagement = () => {
     const loadingId = showLoading(actionName);
 
     try {
-      const description = `Manual ${type} backup created on ${formatDateTime(new Date().toISOString())}`;
+      const description = `Manual ${type} backup created on ${formatViewerDateTime(new Date().toISOString())}`;
 
       let result;
       if (type === 'database') {
@@ -774,7 +774,7 @@ const BackupManagement = () => {
                         </Table.Td>
                         <Table.Td>
                           <Text size="sm">
-                            {formatDateTime(backup.created_at)}
+                            {formatViewerDateTime(backup.created_at)}
                           </Text>
                         </Table.Td>
                         <Table.Td>
@@ -1165,7 +1165,7 @@ const BackupManagement = () => {
                       {t('shared:labels.created', 'Created')}
                     </Text>
                     <Text size="sm">
-                      {formatDateTime(previewData.backup_created)}
+                      {formatViewerDateTime(previewData.backup_created)}
                     </Text>
                   </div>
                   <div>
@@ -1484,7 +1484,7 @@ const ScheduleSummary = ({ schedule }) => {
             </Group>
             {schedule.enabled && (
               <Text size="sm" c="dimmed">
-                {describeSchedule(schedule)}
+                {describeSchedule(schedule, schedule.timezone)}
               </Text>
             )}
             {nextRun && (

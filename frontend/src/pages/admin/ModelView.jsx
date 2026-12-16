@@ -39,7 +39,7 @@ const ModelView = () => {
   const { modelName, recordId } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation(['admin', 'shared']);
-  const { formatDateTime } = useDateFormat();
+  const { formatDateTime, formatViewerDateTime } = useDateFormat();
 
   const [record, setRecord] = useState(null);
   const [metadata, setMetadata] = useState(null);
@@ -86,7 +86,9 @@ const ModelView = () => {
     if (value === null || value === undefined) return 'N/A';
     if (fieldType === 'datetime' || fieldType === 'date') {
       try {
-        return formatDateTime(value);
+        return fieldType === 'datetime'
+          ? formatViewerDateTime(value)
+          : formatDateTime(value);
       } catch {
         return value;
       }

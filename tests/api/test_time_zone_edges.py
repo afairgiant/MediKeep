@@ -10,8 +10,9 @@ from app.api.activity_logging import get_entity_description
 from app.core.utils import datetime_utils
 from app.crud.lab_test_component import lab_test_component as component_crud
 from app.crud.vitals import vitals as vitals_crud
-from app.models.models import LabResult, LabTestComponent, Vitals
-from app.services.file_management_service import _deleted_at_instant
+from app.api.v1.admin.models import get_model_metadata
+from app.models.models import ActivityLog, LabResult, LabTestComponent, Patient, Vitals
+from app.services.file_management_service import _deleted_at_instant, _deleted_at_text
 from app.services.trend_data_fetcher import TrendDataFetcher
 from app.services.vitals_parsers.dexcom_parser import DexcomParser
 
@@ -153,3 +154,27 @@ def test_undated_lab_component_is_placed_by_its_facility_day(
 
     assert count(date(2026, 11, 30), date(2026, 11, 30)) == 1
     assert count(date(2026, 12, 1), date(2026, 12, 1)) == 0
+
+
+def test_trash_listing_gives_every_deletion_time_a_zone(facility_zone):
+    facility_zone("Asia/Tokyo")
+
+    # Written before #1394: local time with no offset, so it is 01:00 UTC
+    assert _deleted_at_text({"deleted_at": "2026-12-15T10:00:00"}) == (
+        "2026-12-15T01:00:00+00:00"
+    )
+    assert _deleted_at_text({"deleted_at": "2026-12-15T01:00:00+00:00"}) == (
+        "2026-12-15T01:00:00+00:00"
+    )
+    assert _deleted_at_text({"deleted_at": "garbage"}) == "Unknown"
+    assert _deleted_at_text({}) == "Unknown"
+
+
+def test_admin_model_viewer_tells_date_times_from_dates():
+    # "DATETIME" contains "DATE", so the check for dates used to claim both
+    def field_types(model):
+        return {f.name: f.type for f in get_model_metadata(model).fields}
+
+    assert field_types(ActivityLog)["timestamp"] == "datetime"
+    assert field_types(Patient)["created_at"] == "datetime"
+    assert field_types(Patient)["birth_date"] == "date"

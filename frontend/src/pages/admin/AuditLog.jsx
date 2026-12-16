@@ -116,7 +116,7 @@ function getEntityLink(entry) {
 const AuditLog = () => {
   const navigate = useNavigate();
   const { t } = useTranslation(['admin', 'common', 'shared']);
-  const { formatDateTime } = useDateFormat();
+  const { formatViewerDateTime } = useDateFormat();
   const { flags, loading: flagsLoading } = useFeatureFlags();
   // A link can open the log already filtered (?user=<id>&actor=mcp)
   const [searchParams] = useSearchParams();
@@ -534,7 +534,7 @@ const AuditLog = () => {
                           <Table.Td style={{ whiteSpace: 'nowrap' }}>
                             <Text size="sm">
                               {entry.timestamp
-                                ? formatDateTime(entry.timestamp)
+                                ? formatViewerDateTime(entry.timestamp)
                                 : '-'}
                             </Text>
                           </Table.Td>
