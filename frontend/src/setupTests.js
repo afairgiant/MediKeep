@@ -101,18 +101,22 @@ Object.defineProperty(window, 'matchMedia', {
 });
 
 // Mock IntersectionObserver for components that use it
-global.IntersectionObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}));
+global.IntersectionObserver = vi.fn().mockImplementation(function () {
+  return {
+    observe: vi.fn(),
+    unobserve: vi.fn(),
+    disconnect: vi.fn(),
+  };
+});
 
 // Mock ResizeObserver for Mantine components
-global.ResizeObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}));
+global.ResizeObserver = vi.fn().mockImplementation(function () {
+  return {
+    observe: vi.fn(),
+    unobserve: vi.fn(),
+    disconnect: vi.fn(),
+  };
+});
 
 // Mock window.scrollTo
 Object.defineProperty(window, 'scrollTo', {
@@ -134,7 +138,11 @@ const localStorageMock = {
   removeItem: vi.fn(),
   clear: vi.fn(),
 };
-global.localStorage = localStorageMock;
+Object.defineProperty(globalThis, 'localStorage', {
+  value: localStorageMock,
+  writable: true,
+  configurable: true,
+});
 
 // Mock sessionStorage
 const sessionStorageMock = {
@@ -143,7 +151,11 @@ const sessionStorageMock = {
   removeItem: vi.fn(),
   clear: vi.fn(),
 };
-global.sessionStorage = sessionStorageMock;
+Object.defineProperty(globalThis, 'sessionStorage', {
+  value: sessionStorageMock,
+  writable: true,
+  configurable: true,
+});
 
 // Mock fetch if not using MSW for specific test
 global.fetch = vi.fn();
@@ -188,13 +200,22 @@ beforeAll(() =>
 
 // Reset any request handlers that we may add during the tests,
 // so they don't affect other tests
-afterEach(() => {
+afterEach(async () => {
   server.resetHandlers();
   // Clear all mocks
   vi.clearAllMocks();
   // Clear localStorage/sessionStorage
   localStorage.clear();
   sessionStorage.clear();
+  // Link counts outlive their dialog for a moment; one test's counts must not reach the
+  // next test that uses the same record id. Imported here, not at the top, so a test's
+  // own mock of the logger still applies to the store.
+  try {
+    const { resetLinkCountStore } = await import('./utils/linkCountStore');
+    resetLinkCountStore();
+  } catch {
+    // A test that replaces the store has nothing to reset
+  }
 });
 
 // Clean up after the tests are finished

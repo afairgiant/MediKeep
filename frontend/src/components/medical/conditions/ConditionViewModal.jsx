@@ -7,40 +7,38 @@ import {
   Group,
   Text,
   Badge,
-  Button,
   Box,
   SimpleGrid,
   Title,
   Paper,
-  Tooltip,
 } from '@mantine/core';
 import {
   IconInfoCircle,
   IconStethoscope,
   IconNotes,
   IconFileText,
-  IconEdit,
-  IconFlask,
 } from '@tabler/icons-react';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import { useTagColors } from '../../../hooks/useTagColors';
 import StatusBadge from '../StatusBadge';
 import { ClickableTagBadge } from '../../common/ClickableTagBadge';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
-import LabResultRelationships from '../LabResultRelationships';
-import MedicationRelationships from '../MedicationRelationships';
+import RecordLinkCard from '../../shared/RecordLinkCard';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { RECORD_OWNER_KINDS } from '../../../constants/injurySymptomLinks';
+import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
+import RecordVisitsTab from '../../shared/RecordVisitsTab';
+import { rememberEditTab } from '../../../utils/editTabHandoff';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
 
 const ConditionViewModal = ({
   isOpen,
   onClose,
   condition,
   onEdit,
-  medications = [],
   practitioners = [],
   onPractitionerClick,
-  onError,
-  conditionMedications = {},
-  fetchConditionMedications,
   navigate,
   disableEdit = false,
   disableEditTooltip,
@@ -78,6 +76,7 @@ const ConditionViewModal = ({
   };
 
   const handleEdit = () => {
+    rememberEditTab('conditions', activeTab);
     onEdit(condition);
     onClose();
   };
@@ -179,20 +178,19 @@ const ConditionViewModal = ({
             >
               {t('shared:tabs.clinicalDetails', 'Clinical Details')}
             </Tabs.Tab>
-            <Tabs.Tab
-              value="labResults"
-              leftSection={<IconFlask size={16} />}
-            >
-              {t('shared:tabs.labResults', 'Lab Results')}
-            </Tabs.Tab>
-            <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
-              {t('shared:tabs.notes', 'Notes')}
-            </Tabs.Tab>
+            <RecordLinkTabButtons
+              recordPath="conditions"
+              recordId={condition.id}
+              isViewMode
+            />
             <Tabs.Tab
               value="documents"
               leftSection={<IconFileText size={16} />}
             >
               {t('shared:tabs.documents', 'Documents')}
+            </Tabs.Tab>
+            <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
+              {t('shared:tabs.notes', 'Notes')}
             </Tabs.Tab>
           </Tabs.List>
 
@@ -339,21 +337,6 @@ const ConditionViewModal = ({
                   </Stack>
                 </div>
 
-                {/* Linked Medications */}
-                <div>
-                  <Title order={4} mb="sm">
-                    {t('labels.linkedMedications', 'Linked Medications')}
-                  </Title>
-                  <MedicationRelationships
-                    conditionId={condition.id}
-                    conditionMedications={conditionMedications}
-                    medications={medications}
-                    fetchConditionMedications={fetchConditionMedications}
-                    navigate={navigate}
-                    isViewMode={true}
-                  />
-                </div>
-
                 {/* Tags Section */}
                 {condition.tags && condition.tags.length > 0 && (
                   <div>
@@ -430,6 +413,31 @@ const ConditionViewModal = ({
             </Box>
           </Tabs.Panel>
 
+          {/* Visits Tab */}
+          <Tabs.Panel value="visits">
+            <Box mt="md">
+              {activeTab === 'visits' && (
+                <RecordVisitsTab
+                  recordType="conditions"
+                  recordId={condition.id}
+                  isViewMode
+                  navigate={navigate}
+                />
+              )}
+            </Box>
+          </Tabs.Panel>
+
+          {/* Injuries and Symptoms Tabs */}
+          <RecordLinkPanels
+            kinds={RECORD_OWNER_KINDS.conditions}
+            recordPath="conditions"
+            record="condition"
+            recordId={condition.id}
+            activeTab={activeTab}
+            isViewMode
+            navigate={navigate}
+          />
+
           {/* Notes Tab */}
           <Tabs.Panel value="notes">
             <Box mt="md">
@@ -439,32 +447,60 @@ const ConditionViewModal = ({
                   <Title order={4} mb="sm">
                     {t('shared:labels.clinicalNotes', 'Clinical Notes')}
                   </Title>
-                  <Text size="sm" c={condition.notes ? 'inherit' : 'dimmed'}>
-                    {condition.notes ||
-                      t(
-                        'conditions.modal.noNotesAvailable',
-                        'No clinical notes available'
-                      )}
-                  </Text>
+                  <NotesView
+                    value={condition.notes}
+                    emptyText={t(
+                      'conditions.modal.noNotesAvailable',
+                      'No clinical notes available'
+                    )}
+                  />
                 </div>
               </Stack>
+            </Box>
+          </Tabs.Panel>
+
+          {/* Medications Tab */}
+          <Tabs.Panel value="medications">
+            <Box mt="md">
+              {activeTab === 'medications' && (
+                <RecordLinkCard
+                  kind="medications"
+                  recordPath="conditions"
+                  recordId={condition.id}
+                  isViewMode
+                  navigate={navigate}
+                />
+              )}
             </Box>
           </Tabs.Panel>
 
           {/* Lab Results Tab */}
           <Tabs.Panel value="labResults">
             <Box mt="md">
-              <Stack gap="lg">
-                <div>
-                  <Title order={4} mb="sm">
-                    {t('labels.linkedLabResults', 'Linked Lab Results')}
-                  </Title>
-                  <LabResultRelationships
-                    conditionId={condition.id}
-                    navigate={navigate}
-                  />
-                </div>
-              </Stack>
+              {activeTab === 'labResults' && (
+                <RecordLinkCard
+                  kind="labResults"
+                  recordPath="conditions"
+                  recordId={condition.id}
+                  isViewMode
+                  navigate={navigate}
+                />
+              )}
+            </Box>
+          </Tabs.Panel>
+
+          {/* Imaging Studies Tab */}
+          <Tabs.Panel value="imagingStudies">
+            <Box mt="md">
+              {activeTab === 'imagingStudies' && (
+                <RecordLinkCard
+                  kind="imagingStudies"
+                  recordPath="conditions"
+                  recordId={condition.id}
+                  isViewMode
+                  navigate={navigate}
+                />
+              )}
             </Box>
           </Tabs.Panel>
 
@@ -474,33 +510,17 @@ const ConditionViewModal = ({
               <DocumentManagerWithProgress
                 entityType="condition"
                 entityId={condition.id}
-                onError={onError}
               />
             </Box>
           </Tabs.Panel>
         </Tabs>
 
-        {/* Action Buttons */}
-        <Group justify="flex-end" gap="sm">
-          <Button variant="default" onClick={onClose}>
-            {t('shared:labels.close', 'Close')}
-          </Button>
-          <Tooltip
-            label={disableEditTooltip}
-            disabled={!disableEdit || !disableEditTooltip}
-          >
-            <span>
-              <Button
-                variant="filled"
-                onClick={handleEdit}
-                leftSection={<IconEdit size={16} />}
-                disabled={disableEdit}
-              >
-                {t('shared:labels.edit', 'Edit')}
-              </Button>
-            </span>
-          </Tooltip>
-        </Group>
+        <ViewModalFooter
+          onClose={onClose}
+          onEdit={handleEdit}
+          disableEdit={disableEdit}
+          disableEditTooltip={disableEditTooltip}
+        />
       </Stack>
     </Modal>
   );

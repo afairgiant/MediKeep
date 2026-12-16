@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import PropTypes from 'prop-types';
 import {
   Modal,
   Tabs,
@@ -8,7 +9,6 @@ import {
   Button,
   Grid,
   TextInput,
-  Textarea,
   Select,
   Checkbox,
   Text,
@@ -21,6 +21,7 @@ import {
   IconNotes,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { useLinkPanelDescription } from '../../hooks/useLinkPanelDescription';
 import { useDateFormat } from '../../hooks/useDateFormat';
 import FormLoadingOverlay from '../shared/FormLoadingOverlay';
 import SubmitButton from '../shared/SubmitButton';
@@ -32,7 +33,21 @@ import {
 } from '../../utils/dateUtils';
 import DocumentManagerWithProgress from '../shared/DocumentManagerWithProgress';
 import { TagInput } from '../common/TagInput';
+import TagsField from '../shared/TagsField';
 import logger from '../../services/logger';
+import RecordVisitsTab from '../shared/RecordVisitsTab';
+import { getRememberedEditTab } from '../../utils/editTabHandoff';
+import { useSubDialog } from '../../contexts/SubDialogContext';
+import RecordLinkTabButtons from '../shared/RecordLinkTabButtons';
+import RecordLinkPanels from '../shared/RecordLinkPanels';
+import { OWNER_LINK_KINDS } from '../../constants/injurySymptomLinks';
+import {
+  PENDING_LINK_FIELDS,
+  pendingByKind,
+} from '../../utils/pendingRecordLinks';
+import NotesField from '../shared/NotesField';
+import FormErrorPopup from '../shared/FormErrorPopup';
+import RecordForm from '../shared/RecordForm';
 
 /**
  * Form for creating/editing a symptom definition (parent record).
@@ -51,10 +66,12 @@ import logger from '../../services/logger';
  *     statusMessage={statusMessage}
  *     onDocumentManagerRef={setDocumentManagerMethods}
  *     onFileUploadComplete={(success) => { if (success) fetchSymptoms(); }}
- *     onError={(error) => logger.error('symptom_document_error', { error })}
  *   />
  */
 const MantineSymptomForm = ({
+  formError,
+  patientId,
+  navigate,
   isOpen,
   onClose,
   title,
@@ -66,9 +83,11 @@ const MantineSymptomForm = ({
   statusMessage,
   onDocumentManagerRef,
   onFileUploadComplete,
-  onError,
 }) => {
   const { t } = useTranslation(['medical', 'common', 'shared']);
+  const linkPanelDescription = useLinkPanelDescription();
+  // Set when this dialog was opened from inside another one (inline create)
+  const subDialog = useSubDialog();
   const { dateInputFormat, dateParser } = useDateFormat();
 
   const [activeTab, setActiveTab] = useState('basic');
@@ -91,10 +110,6 @@ const MantineSymptomForm = ({
       error: error,
       component: 'MantineSymptomForm',
     });
-
-    if (onError) {
-      onError(error);
-    }
   };
 
   const handleDocumentUploadComplete = (
@@ -119,12 +134,14 @@ const MantineSymptomForm = ({
   // Reset tab when modal opens; clear submitting flag when it closes
   useEffect(() => {
     if (isOpen) {
-      setActiveTab('basic');
+      setActiveTab(
+        subDialog ? 'basic' : getRememberedEditTab('symptoms', 'basic')
+      );
     }
     if (!isOpen) {
       setIsSubmitting(false);
     }
-  }, [isOpen]);
+  }, [isOpen, subDialog]);
 
   const handleSubmit = async e => {
     e.preventDefault();
@@ -153,9 +170,11 @@ const MantineSymptomForm = ({
       title={title}
       size="xl"
       centered
-      zIndex={2000}
+      zIndex={subDialog?.zIndex ?? 2000}
       closeOnClickOutside={!isLoading}
       closeOnEscape={!isLoading}
+      // The loading overlay covers the body, so it covers the whole form when scrolled
+      styles={{ body: { position: 'relative' } }}
     >
       <FormLoadingOverlay
         visible={isSubmitting || isLoading}
@@ -164,7 +183,10 @@ const MantineSymptomForm = ({
         type={statusMessage?.type || 'loading'}
       />
 
-      <form onSubmit={handleSubmit}>
+      {/* Mark mandatory fields `required`: RecordForm checks them on every tab */}
+      <RecordForm onSubmit={handleSubmit}>
+        {/* Why a save failed, in a popup over the form (dismissed with OK) */}
+        <FormErrorPopup error={formError} />
         <Stack gap="lg">
           <Tabs value={activeTab} onChange={setActiveTab}>
             <Tabs.List>
@@ -180,6 +202,18 @@ const MantineSymptomForm = ({
               >
                 {t('shared:tabs.details')}
               </Tabs.Tab>
+              {!subDialog && (
+                <RecordLinkTabButtons
+                  recordPath="symptoms"
+                  recordId={editingSymptom?.id}
+                  pendingLinks={{
+                    visits: formData.pending_visit_links,
+                    ...pendingByKind(formData, OWNER_LINK_KINDS.symptoms),
+                  }}
+                  activeTab={activeTab}
+                  onSelectTab={setActiveTab}
+                />
+              )}
               <Tabs.Tab
                 value="documents"
                 leftSection={<IconFileText size={16} />}
@@ -269,6 +303,18 @@ const MantineSymptomForm = ({
                       comboboxProps={{ withinPortal: true, zIndex: 3000 }}
                     />
                   </Grid.Col>
+                  <Grid.Col span={12}>
+                    <TagsField
+                      value={formData.tags || []}
+                      onChange={tags => {
+                        onInputChange({
+                          target: { name: 'tags', value: tags },
+                        });
+                      }}
+                      description={t('common:fields.tags.description')}
+                      placeholder={t('common:fields.tags.placeholder')}
+                    />
+                  </Grid.Col>
                 </Grid>
               </Box>
             </Tabs.Panel>
@@ -352,42 +398,66 @@ const MantineSymptomForm = ({
               </Box>
             </Tabs.Panel>
 
+            {/* Linked record tabs (not offered in a sub-dialog, like Visits below) */}
+            {!subDialog && (
+              <RecordLinkPanels
+                kinds={OWNER_LINK_KINDS.symptoms}
+                recordPath="symptoms"
+                record="symptom"
+                recordId={editingSymptom?.id}
+                activeTab={activeTab}
+                patientId={patientId}
+                pendingLinks={pendingByKind(
+                  formData,
+                  OWNER_LINK_KINDS.symptoms
+                )}
+                onPendingChange={(kind, next) =>
+                  onInputChange({
+                    target: { name: PENDING_LINK_FIELDS[kind], value: next },
+                  })
+                }
+                navigate={navigate}
+              />
+            )}
+
+            {/* Visits Tab (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <Tabs.Panel value="visits">
+                <Box mt="md">
+                  {activeTab === 'visits' && (
+                    <RecordVisitsTab
+                      recordType="symptoms"
+                      recordId={editingSymptom?.id}
+                      description={linkPanelDescription('visits', 'symptom')}
+                      patientId={patientId}
+                      pendingLinks={formData.pending_visit_links}
+                      onPendingChange={next =>
+                        onInputChange({
+                          target: { name: 'pending_visit_links', value: next },
+                        })
+                      }
+                      navigate={navigate}
+                    />
+                  )}
+                </Box>
+              </Tabs.Panel>
+            )}
+
             {/* Notes Tab */}
             <Tabs.Panel value="notes">
               <Box mt="md">
                 <Grid>
                   <Grid.Col span={12}>
-                    <Textarea
+                    <NotesField
+                      name="general_notes"
                       label={t('symptoms.parent.generalNotes.label')}
                       value={formData.general_notes || ''}
                       onChange={handleTextInputChange('general_notes')}
                       placeholder={t(
                         'symptoms.parent.generalNotes.placeholder'
                       )}
-                      rows={5}
-                      minRows={3}
-                      autosize
                       maxLength={2000}
                     />
-                  </Grid.Col>
-                  <Grid.Col span={12}>
-                    <Box>
-                      <Text size="sm" fw={500} mb="xs">
-                        {t('shared:labels.tags')}
-                      </Text>
-                      <Text size="xs" c="dimmed" mb="xs">
-                        {t('common:fields.tags.description')}
-                      </Text>
-                      <TagInput
-                        value={formData.tags || []}
-                        onChange={tags => {
-                          onInputChange({
-                            target: { name: 'tags', value: tags },
-                          });
-                        }}
-                        placeholder={t('common:fields.tags.placeholder')}
-                      />
-                    </Box>
                   </Grid.Col>
                 </Grid>
               </Box>
@@ -414,9 +484,15 @@ const MantineSymptomForm = ({
             </SubmitButton>
           </Group>
         </Stack>
-      </form>
+      </RecordForm>
     </Modal>
   );
+};
+
+MantineSymptomForm.propTypes = {
+  formError: PropTypes.string,
+  patientId: PropTypes.number,
+  navigate: PropTypes.func,
 };
 
 export default MantineSymptomForm;

@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
@@ -347,6 +347,28 @@ class CRUDActivityLog(CRUDBase[ActivityLog, Dict[str, Any], Dict[str, Any]]):
             "end_date": datetime.utcnow(),
         }
 
+    def detach_patient_activity(
+        self, db: Session, *, patient_ids: Iterable[int]
+    ) -> int:
+        """
+        Set patient_id to NULL on the activity rows of patients about to be deleted.
+
+        activity_logs.patient_id has no ON DELETE action, so a patient with
+        activity history can't be deleted until its rows are detached. The
+        history is kept. Does not commit; the caller's delete does.
+
+        Returns:
+            Number of activity rows updated
+        """
+        ids = list(patient_ids)
+        if not ids:
+            return 0
+        return (
+            db.query(ActivityLog)
+            .filter(ActivityLog.patient_id.in_(ids))
+            .update({"patient_id": None}, synchronize_session=False)
+        )
+
     def log_activity(
         self,
         db: Session,
@@ -360,6 +382,9 @@ class CRUDActivityLog(CRUDBase[ActivityLog, Dict[str, Any], Dict[str, Any]]):
         metadata: Optional[Dict[str, Any]] = None,
         ip_address: Optional[str] = None,
         user_agent: Optional[str] = None,
+        actor_type: Optional[str] = None,
+        mcp_token_id: Optional[int] = None,
+        commit: bool = True,
     ) -> ActivityLog:
         """
         Log a new activity entry.
@@ -375,6 +400,9 @@ class CRUDActivityLog(CRUDBase[ActivityLog, Dict[str, Any], Dict[str, Any]]):
             metadata: Optional additional metadata
             ip_address: Optional IP address
             user_agent: Optional user agent string
+            actor_type: None for a person, ActorType.MCP for an agent
+            mcp_token_id: The agent's token, with actor_type ActorType.MCP
+            commit: False adds the entry to the caller's transaction (flushed, not committed)
 
         Returns:
             Created ActivityLog object
@@ -401,10 +429,15 @@ class CRUDActivityLog(CRUDBase[ActivityLog, Dict[str, Any], Dict[str, Any]]):
             "event_metadata": metadata,
             "ip_address": ip_address,
             "user_agent": user_agent,
+            "actor_type": actor_type,
+            "mcp_token_id": mcp_token_id,
         }
 
         db_obj = self.model(**activity_data)
         db.add(db_obj)
+        if not commit:
+            db.flush()
+            return db_obj
         db.commit()
         db.refresh(db_obj)
         return db_obj

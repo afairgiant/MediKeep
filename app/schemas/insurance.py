@@ -1,5 +1,6 @@
+import math
 from datetime import date, datetime
-from typing import Any, Dict, Optional
+from typing import Any, ClassVar, Dict, Optional
 
 from pydantic import (
     BaseModel,
@@ -10,9 +11,88 @@ from pydantic import (
 )
 
 from app.models.enums import InsuranceStatus, InsuranceType
+from app.schemas.base_tags import (
+    TaggedEntityMixin,
+    TaggedEntityResponseMixin,
+    TaggedEntityUpdateMixin,
+)
+from app.schemas.merged_rules import MergedRule, ordered_check
+from app.schemas.read_model import read_model
 
 
-class InsuranceBase(BaseModel):
+check_expiration_after_effective = ordered_check(
+    "Expiration date must be after effective date", strict=True
+)
+
+
+# Coverage detail keys checked per insurance type; they match the web form's field names
+MEDICAL_COPAY_FIELDS = (
+    "copay_primary_care",
+    "copay_specialist",
+    "copay_emergency_room",
+    "copay_urgent_care",
+)
+DENTAL_PERCENTAGE_FIELDS = ("preventive_coverage", "basic_coverage", "major_coverage")
+MAX_BIN_NUMBER_LENGTH = 10
+
+
+def _finite_number(value: Any) -> Optional[float]:
+    """``value`` as a float, or ``None`` when it is not a finite number.
+
+    A boolean, ``nan``, an infinity and an integer too large for a float are not
+    numbers here, though ``float()`` accepts or raises on them.
+    """
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (ValueError, TypeError, OverflowError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _is_blank(value: Any) -> bool:
+    """Whether ``value`` is an empty one that is not checked: ``None``, ``""``, ``0``.
+
+    A boolean is never blank, so ``false`` is refused like ``true``.
+    """
+    return not value and not isinstance(value, bool)
+
+
+def check_coverage_details(insurance_type: Any, coverage_details: Any) -> None:
+    """Raise ``ValueError`` when ``coverage_details`` break the rules for ``insurance_type``.
+
+    Empty values pass, as the web form sends them for number fields left blank.
+    """
+    if not coverage_details or not isinstance(coverage_details, dict):
+        return
+
+    if insurance_type == "medical":
+        for field in MEDICAL_COPAY_FIELDS:
+            value = coverage_details.get(field)
+            if not _is_blank(value) and _finite_number(value) is None:
+                raise ValueError(f"Invalid {field}: must be a valid number")
+
+    elif insurance_type == "dental":
+        for field in DENTAL_PERCENTAGE_FIELDS:
+            value = coverage_details.get(field)
+            if _is_blank(value):
+                continue
+            percentage = _finite_number(value)
+            if percentage is None:
+                raise ValueError(f"Invalid {field}: must be a valid percentage")
+            if percentage < 0 or percentage > 100:
+                raise ValueError(f"Invalid {field}: must be between 0 and 100")
+
+    elif insurance_type == "prescription":
+        bin_number = coverage_details.get("bin_number")
+        if bin_number and len(str(bin_number)) > MAX_BIN_NUMBER_LENGTH:
+            raise ValueError(
+                f"BIN number must be {MAX_BIN_NUMBER_LENGTH} characters or less"
+            )
+
+
+class InsuranceBase(TaggedEntityMixin):
     """Base schema for Insurance"""
 
     insurance_type: str
@@ -24,6 +104,7 @@ class InsuranceBase(BaseModel):
     plan_name: Optional[str] = None
     policy_holder_name: Optional[str] = None
     relationship_to_holder: Optional[str] = None
+    practitioner_id: Optional[int] = None
     effective_date: date
     expiration_date: Optional[date] = None
     status: str = "active"
@@ -116,50 +197,13 @@ class InsuranceBase(BaseModel):
     @classmethod
     def validate_expiration_date(cls, v, info: ValidationInfo):
         """Validate expiration date is after effective date"""
-        if v is not None and info.data.get("effective_date") is not None:
-            if v <= info.data["effective_date"]:
-                raise ValueError("Expiration date must be after effective date")
+        check_expiration_after_effective(info.data.get("effective_date"), v)
         return v
 
     @model_validator(mode="after")
     def validate_coverage_details_by_type(self):
         """Validate coverage details based on insurance type"""
-        insurance_type = self.insurance_type
-        coverage_details = self.coverage_details or {}
-
-        if insurance_type == "medical" and coverage_details:
-            # Validate medical insurance specific fields
-            for field in [
-                "copay_pcp",
-                "copay_specialist",
-                "copay_er",
-                "copay_urgent_care",
-            ]:
-                if field in coverage_details and coverage_details[field]:
-                    try:
-                        float(coverage_details[field])
-                    except (ValueError, TypeError):
-                        raise ValueError(f"Invalid {field}: must be a valid number")
-
-        elif insurance_type == "dental" and coverage_details:
-            # Validate dental insurance specific fields
-            for field in ["preventive_coverage", "basic_coverage", "major_coverage"]:
-                if field in coverage_details and coverage_details[field]:
-                    try:
-                        val = float(coverage_details[field])
-                        if val < 0 or val > 100:
-                            raise ValueError(
-                                f"Invalid {field}: must be between 0 and 100"
-                            )
-                    except (ValueError, TypeError):
-                        raise ValueError(f"Invalid {field}: must be a valid percentage")
-
-        elif insurance_type == "prescription" and coverage_details:
-            # Validate prescription insurance specific fields
-            if "bin_number" in coverage_details and coverage_details["bin_number"]:
-                if len(str(coverage_details["bin_number"])) > 10:
-                    raise ValueError("BIN number must be 10 characters or less")
-
+        check_coverage_details(self.insurance_type, self.coverage_details)
         return self
 
 
@@ -169,7 +213,7 @@ class InsuranceCreate(InsuranceBase):
     patient_id: int
 
 
-class InsuranceUpdate(BaseModel):
+class InsuranceUpdate(TaggedEntityUpdateMixin):
     """Schema for updating insurance"""
 
     insurance_type: Optional[str] = None
@@ -181,6 +225,7 @@ class InsuranceUpdate(BaseModel):
     plan_name: Optional[str] = None
     policy_holder_name: Optional[str] = None
     relationship_to_holder: Optional[str] = None
+    practitioner_id: Optional[int] = None
     effective_date: Optional[date] = None
     expiration_date: Optional[date] = None
     status: Optional[str] = None
@@ -188,6 +233,13 @@ class InsuranceUpdate(BaseModel):
     coverage_details: Optional[Dict[str, Any]] = None
     contact_info: Optional[Dict[str, Any]] = None
     notes: Optional[str] = None
+
+    MERGED_RULES: ClassVar[tuple[MergedRule, ...]] = (
+        MergedRule(
+            ("effective_date", "expiration_date"), check_expiration_after_effective
+        ),
+        MergedRule(("insurance_type", "coverage_details"), check_coverage_details),
+    )
 
     @model_validator(mode="before")
     @classmethod
@@ -228,7 +280,7 @@ class InsuranceUpdate(BaseModel):
         return v
 
 
-class Insurance(InsuranceBase):
+class Insurance(TaggedEntityResponseMixin, read_model(InsuranceBase)):
     """Schema for reading insurance (includes database fields)"""
 
     id: int

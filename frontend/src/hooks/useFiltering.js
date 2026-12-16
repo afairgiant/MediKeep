@@ -484,7 +484,11 @@ export const useFiltering = (data = [], config = {}) => {
 
       // Type filter (for test types/priorities)
       if (filters.type !== 'all' && config.typeField) {
-        if (item[config.typeField] !== filters.type) return false;
+        const typeValue = item[config.typeField];
+        const matchesType = Array.isArray(typeValue)
+          ? typeValue.includes(filters.type)
+          : typeValue === filters.type;
+        if (!matchesType) return false;
       }
 
       // Medication type filter

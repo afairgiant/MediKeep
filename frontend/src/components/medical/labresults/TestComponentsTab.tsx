@@ -52,6 +52,7 @@ interface TestComponentsTabProps {
   onError?: (_error: Error) => void;
   onLabResultUpdated?: () => void;
   onHasComponents?: (_has: boolean) => void;
+  orderedDate?: string | null;
 }
 
 const TestComponentsTab: React.FC<TestComponentsTabProps> = ({
@@ -60,6 +61,7 @@ const TestComponentsTab: React.FC<TestComponentsTabProps> = ({
   onError,
   onLabResultUpdated,
   onHasComponents,
+  orderedDate,
 }) => {
   const { t } = useTranslation(['labresults', 'common', 'shared']);
   const [activeTab, setActiveTab] = useState<string>('display');
@@ -224,6 +226,16 @@ const TestComponentsTab: React.FC<TestComponentsTabProps> = ({
 
   const handleComponentDelete = useCallback(
     async (component: LabTestComponent) => {
+      if (
+        !window.confirm(
+          t(
+            'labresults:testComponents.confirmDelete',
+            'Are you sure you want to delete this test result? This action cannot be undone.'
+          )
+        )
+      ) {
+        return;
+      }
       try {
         await labTestComponentApi.delete(component.id!, currentPatient?.id);
 
@@ -591,6 +603,7 @@ const TestComponentsTab: React.FC<TestComponentsTabProps> = ({
               labResultId={labResultId}
               onComponentsAdded={handleComponentsAdded}
               onLabResultUpdated={onLabResultUpdated}
+              orderedDate={orderedDate}
               onError={(error: Error) => handleError(error, 'bulk')}
             />
           </Tabs.Panel>
@@ -609,6 +622,8 @@ const TestComponentsTab: React.FC<TestComponentsTabProps> = ({
           testName={selectedTestName}
           unit={selectedUnit}
           patientId={currentPatient.id}
+          onMutate={handleRefresh}
+          readOnly={isViewMode}
         />
       )}
     </Stack>

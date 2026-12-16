@@ -3,16 +3,26 @@
     "buttons": {
       "addRecords": "Medizinische Datensätze hinzufügen",
       "clearSelections": "Alle Auswahlen löschen",
-      "generateReport": "Bericht erstellen ({{count}} Datensätze)",
-      "generateReport_one": "Bericht erstellen ({{count}} Datensatz)",
-      "generateReport_other": "Bericht erstellen ({{count}} Datensätze)",
-      "generateReportChartsOnly": "Bericht erstellen ({{chartCount}} Diagramme)",
-      "generateReportWithCharts": "Bericht erstellen ({{recordCount}} Datensätze, {{chartCount}} Diagramme)",
-      "selectAll": "Alle Datensätze auswählen"
+      "generateReportSummary": "Bericht erstellen ({{summary}})",
+      "selectAll": "Alle Datensätze auswählen",
+      "selectAllRecordTypes": "Alle Datensatztypen auswählen"
     },
     "configuration": {
-      "description": "Wählen Sie medizinische Datensätze für Ihren individuellen Bericht aus",
+      "description": "Wählen Sie unten aus, was enthalten sein soll, und erstellen Sie dann Ihren Bericht. Hier können Sie auch eine gespeicherte Vorlage laden oder die Berichtseinstellungen anpassen.",
       "title": "Berichtkonfiguration"
+    },
+    "counts": {
+      "charts_one": "{{count}} Diagramm",
+      "charts_other": "{{count}} Diagramme"
+    },
+    "flow": {
+      "chartsDescription": "Fügen Sie die Vitalwerte oder Labortests hinzu, die im Zeitverlauf dargestellt werden sollen.",
+      "chooseDescription": "Wechseln Sie zwischen Krankenakten und Trenddiagrammen. Ein Bericht kann beides enthalten.",
+      "chooseTitle": "1. Auswählen, was enthalten sein soll",
+      "generateDescription": "Prüfen Sie Ihre Auswahl und erstellen Sie dann den Bericht.",
+      "generateTitle": "3. Bericht erstellen",
+      "recordsDescription": "Wählen Sie einen Datensatztyp-Tab und aktivieren Sie die gewünschten Datensätze oder wählen Sie alles auf einmal aus.",
+      "selectTitle": "2. Elemente auswählen"
     },
     "icon": "📊",
     "loading": "Berichtgenerator wird geladen...",
@@ -21,6 +31,8 @@
       "title": "Keine medizinischen Daten verfügbar"
     },
     "notifications": {
+      "noRecordsFound": "Keine Datensätze gefunden",
+      "noRecordsFoundMessage": "Für den Bericht wurden keine Datensätze gefunden.",
       "templateLoaded": "Vorlage geladen",
       "templateLoadedMessage": "Vorlage \"{{name}}\" wurde geladen."
     },
@@ -28,6 +40,10 @@
       "recordsSelected": "Datensätze ausgewählt"
     },
     "settingsModal": {
+      "includeHeaderFooter": {
+        "description": "Berichtsnamen oben sowie Seitenzahl und Datum unten auf jeder Seite drucken",
+        "label": "Kopf- und Fußzeile einfügen"
+      },
       "includePatientInfo": {
         "description": "Demografische und Kontaktinformationen hinzufügen",
         "label": "Patienteninformationen einbeziehen"
@@ -52,6 +68,9 @@
       "emptyState": "Keine Trenddaten verfügbar. Fügen Sie Vitalzeichen oder Laborergebnisse hinzu, um Trenddiagramme zu aktivieren.",
       "labTestCharts": {
         "description": "Labortests suchen und für Diagramme auswählen",
+        "resultCount": "{{count}} Ergebnisse",
+        "resultCount_one": "{{count}} Ergebnis",
+        "resultCount_other": "{{count}} Ergebnisse",
         "searchPlaceholder": "Labortests suchen...",
         "title": "Labortest-Diagramme"
       },
@@ -68,9 +87,39 @@
         "description": "Vitalzeichen für Diagramme auswählen",
         "title": "Vitalzeichen-Diagramme"
       }
+    },
+    "filters": {
+      "title": "Filter",
+      "description": "Unten können nur Datensätze ausgewählt werden, die diesen Filtern entsprechen. Filter werden mit Vorlagen gespeichert.",
+      "startDate": "Startdatum",
+      "endDate": "Enddatum",
+      "invalidRange": "Das Enddatum darf nicht vor dem Startdatum liegen",
+      "tags": "Tags",
+      "tagsPlaceholder": "Tags zum Filtern hinzufügen...",
+      "note": "Datensätze passen, wenn sie mindestens einen der Tags haben. Datensätze ohne Datum werden bei gesetztem Datum ausgeschlossen. Trenddiagramme verwenden eigene Zeiträume.",
+      "chips": {
+        "dateBetween": "{{start}} bis {{end}}",
+        "dateFrom": "Ab {{date}}",
+        "dateUntil": "Bis {{date}}",
+        "none": "Keine Filter aktiv",
+        "remove": "Filter {{name}} entfernen"
+      }
+    },
+    "matchingCount": {
+      "loading": "Passende Datensätze werden gezählt...",
+      "none": "Keine Datensätze entsprechen der aktuellen Auswahl und den Filtern. Passen Sie diese an, um einen Bericht zu erstellen.",
+      "result": "{{count}} Datensätze werden in den Bericht aufgenommen",
+      "result_one": "{{count}} Datensatz wird in den Bericht aufgenommen",
+      "result_other": "{{count}} Datensätze werden in den Bericht aufgenommen"
+    },
+    "recordsPanel": {
+      "title": "Datensätze für den Bericht auswählen",
+      "filtering": "Daten werden gefiltert..."
     }
   },
   "categories": {
+    "clearSelection": "Auswahl aufheben",
+    "hideRecords": "Datensätze ausblenden",
     "noCategories": "Keine Kategorien verfügbar",
     "noCategoriesDescription": "Keine medizinischen Datenkategorien für die Berichterstellung verfügbar.",
     "noRecords": "Keine Datensätze verfügbar",
@@ -80,25 +129,13 @@
     "selected": "{{count}} ausgewählt",
     "selected_one": "{{count}} ausgewählt",
     "selected_other": "{{count}} ausgewählt",
+    "showRecords": "Datensätze anzeigen",
     "showingFirst": "Erste {{count}} Datensätze werden angezeigt. Weitere Datensätze sind verfügbar, werden aber aus Leistungsgründen nicht angezeigt.",
     "showingFirst_one": "Erster {{count}} Datensatz wird angezeigt. Weitere Datensätze sind verfügbar, werden aber aus Leistungsgründen nicht angezeigt.",
     "showingFirst_other": "Erste {{count}} Datensätze werden angezeigt. Weitere Datensätze sind verfügbar, werden aber aus Leistungsgründen nicht angezeigt.",
     "totalCount": "{{count}} insgesamt",
     "totalCount_one": "{{count}} insgesamt",
     "totalCount_other": "{{count}} insgesamt"
-  },
-  "dataExport": {
-    "availableData": "Verfügbare Daten",
-    "bulkExport": "Massenexport",
-    "csvDescription": "CSV-Format ist ideal für Tabellenkalkulationen",
-    "dateFilterNote": "Datumsfilter gelten für alle ausgewählten Typen",
-    "exportInfo": "Exportinformationen",
-    "exportTitle": "Medizinische Unterlagen exportieren",
-    "includeFilesNote": "Dies kann die Downloadgröße erheblich erhöhen",
-    "jsonDescription": "JSON-Format bietet die vollständige Datenstruktur",
-    "pdfDescription": "PDF-Format erstellt druckbare Berichte",
-    "singleExport": "Einzelexport",
-    "zipDescription": "Massenexporte werden als ZIP-Datei verpackt"
   },
   "export": {
     "availableData": {
@@ -133,6 +170,13 @@
         "placeholder": "Format auswählen"
       },
       "includeFiles": "Dateianhänge einbeziehen (erstellt ZIP-Datei)",
+      "includeImagingFiles": {
+        "description": "{{count}} Bildgebungsstudien, insgesamt {{size}}",
+        "description_one": "{{count}} Bildgebungsstudie, insgesamt {{size}}",
+        "description_other": "{{count}} Bildgebungsstudien, insgesamt {{size}}",
+        "label": "Bilddateien einschließen (DICOM, erstellt ZIP-Datei)",
+        "overLimit": "Alle Bildgebungsstudien umfassen {{size}} und überschreiten das Exportlimit von {{limit}}. Ein Datumsbereich mit weniger Studien passt eventuell; ist eine einzelne Studie allein über dem Limit, lassen Sie die Bilddateien weg."
+      },
       "includePatientInfo": {
         "description": "Deaktivieren, um persönliche Patientendaten aus Datenschutzgründen auszuschließen",
         "label": "Patienteninformationen einbeziehen (Name, Demografie usw.)"
@@ -145,6 +189,7 @@
       "bulkInvalidSettings": "Bitte überprüfen Sie Ihre Massenexport-Einstellungen. Stellen Sie sicher, dass Sie mindestens einen Datentyp und ein gültiges Format ausgewählt haben.",
       "bulkNoDataFound": "Keine Daten für die ausgewählten Exportkriterien gefunden. Versuchen Sie, andere Datentypen auszuwählen oder den Datumsbereich anzupassen.",
       "exportFailed": "Export fehlgeschlagen: {{message}}",
+      "imagingTooLarge": "Die Bilddateien überschreiten die maximale Exportgröße. Ein Datumsbereich mit weniger Studien passt eventuell; ist eine einzelne Studie allein über dem Limit, lassen Sie die Bilddateien weg.",
       "invalidSettings": "Bitte überprüfen Sie Ihre Export-Einstellungen. Stellen Sie sicher, dass Sie einen gültigen Datentyp und ein gültiges Format ausgewählt haben.",
       "loadFailed": "Exportdaten konnten nicht geladen werden: {{message}}",
       "noActivePatient": "Es ist kein Patientenprofil ausgewählt. Bitte wählen Sie einen Patienten vom Dashboard aus, um die Exportfunktion zu nutzen.",
@@ -154,7 +199,7 @@
       "validationFailed": "{{errors}}"
     },
     "exportMode": {
-      "bulkDescription": "Mehrere Datentypen zusammen als ZIP-Datei exportieren",
+      "bulkDescription": "Mehrere Datentypen zusammen als ZIP-Datei exportieren, einschließlich ihrer Dateianhänge",
       "bulkExport": "Massenexport",
       "singleDescription": "Einen einzelnen Datentyp im gewählten Format exportieren",
       "singleExport": "Einzelexport",
@@ -171,7 +216,7 @@
         "title": "CSV-Format:"
       },
       "fileAttachments": {
-        "description": "Bei PDF-Exporten können Laborergebnisdateien, sofern verfügbar, in einem ZIP-Archiv beigefügt werden.",
+        "description": "Dateianhänge der exportierten Datensätze werden in ein ZIP-Archiv aufgenommen: bei Massenexporten immer, bei Einzelexporten, wenn die Option für Dateianhänge ausgewählt ist.",
         "title": "Dateianhänge:"
       },
       "json": {

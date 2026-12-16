@@ -7,6 +7,7 @@
   "categories": {
     "admin_dashboard": "Πίνακας Ελέγχου Διαχειριστή",
     "allergies": "Αλλεργίες",
+    "blood_donations": "Αιμοδοσίες",
     "conditions": "Παθήσεις",
     "count_active_prescriptions": "{{count}} ενεργές συνταγές",
     "count_active_prescriptions_one": "{{count}} ενεργή συνταγή",
@@ -18,6 +19,7 @@
     "family_history": "Οικογενειακό Ιστορικό",
     "healthcare_practitioners": "Επαγγελματίες Υγείας",
     "immunizations": "Εμβολιασμοί",
+    "imaging_studies": "Απεικονιστικές Εξετάσεις",
     "injuries": "Τραυματισμοί",
     "insurance": "Ασφάλιση",
     "lab_results": "Εργαστηριακά Αποτελέσματα",
@@ -29,6 +31,7 @@
     "shared": "Κοινόχρηστα",
     "symptoms": "Συμπτώματα",
     "treatments": "Θεραπείες",
+    "visit_history": "Ιστορικό Επισκέψεων",
     "vital_signs": "Ζωτικά Σημεία",
     "vitals": "Ζωτικά Σημεία"
   },
@@ -165,9 +168,9 @@
     "countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem_one": "{{count}} μέτρηση υπάρχει ήδη σε αυτό το εύρος ημερομηνιών. Επιλέξτε το πλαίσιο παραπάνω για να την παραλείψετε.",
     "countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem_other": "{{count}} μετρήσεις υπάρχουν ήδη σε αυτό το εύρος ημερομηνιών. Επιλέξτε το πλαίσιο παραπάνω για να τις παραλείψετε.",
     "country": "Χώρα",
-    "countSqlStatements": "{{count}} δηλώσεις SQL",
-    "countSqlStatements_one": "{{count}} δήλωση SQL",
-    "countSqlStatements_other": "{{count}} δηλώσεις SQL",
+    "countDatabaseObjects": "{{count}} αντικείμενα βάσης δεδομένων",
+    "countDatabaseObjects_one": "{{count}} αντικείμενο βάσης δεδομένων",
+    "countDatabaseObjects_other": "{{count}} αντικείμενα βάσης δεδομένων",
     "countTest": "{{count}} εξέταση",
     "countTest_one": "{{count}} εξέταση",
     "countTest_other": "{{count}} εξετάσεις",
@@ -247,7 +250,6 @@
     "recordedBy": "Καταγράφηκε Από",
     "recordedDate": "Ημερομηνία Καταγραφής",
     "relatedCondition": "Σχετική Πάθηση",
-    "relatedConditions": "Σχετικές Παθήσεις",
     "relationship": "Σχέση",
     "remove": "Αφαίρεση",
     "resetPassword": "Επαναφορά Κωδικού Πρόσβασης",
@@ -278,9 +280,6 @@
     "startDate": "Ημερομηνία Έναρξης",
     "state": "Πολιτεία",
     "stateProvince": "Πολιτεία / Επαρχία",
-    "strongcountProtectionstrongAlwaysKeepTheCountMostRecentBackups": "<strong>Προστασία Αντιγράφων:</strong> Διατηρείτε πάντα τα {{count}} πιο πρόσφατα αντίγραφα ασφαλείας",
-    "strongcountProtectionstrongAlwaysKeepTheCountMostRecentBackups_one": "<strong>Προστασία Αντιγράφων:</strong> Διατηρείτε πάντα το {{count}} πιο πρόσφατο αντίγραφο ασφαλείας",
-    "strongcountProtectionstrongAlwaysKeepTheCountMostRecentBackups_other": "<strong>Προστασία Αντιγράφων:</strong> Διατηρείτε πάντα τα {{count}} πιο πρόσφατα αντίγραφα ασφαλείας",
     "success": "Επιτυχία",
     "successfullyImportedCountReadings": "Επιτυχής εισαγωγή {{count}} μετρήσεων",
     "successfullyImportedCountReadings_one": "Επιτυχής εισαγωγή {{count}} μέτρησης",
@@ -298,6 +297,7 @@
     "type": "Τύπος",
     "unknown": "Άγνωστο",
     "unknownError": "Άγνωστο σφάλμα",
+    "updateFailed": "Η ενημέρωση απέτυχε",
     "uploadFailed": "Η Μεταφόρτωση Απέτυχε",
     "user": "Χρήστης",
     "userManagement": "Διαχείριση Χρηστών",
@@ -315,6 +315,21 @@
     "weight": "Βάρος",
     "zip": "Τ.Κ."
   },
+  "linkPurposes": {
+    "relationshipType": "Σχέση",
+    "relatedTo": "Σχετίζεται",
+    "sideEffect": "Παρενέργεια",
+    "helpedByMedication": "Ανακουφίζεται από το φάρμακο",
+    "baseline": "Αρχική τιμή",
+    "followUpFor": "Παρακολούθηση αποτελεσμάτων",
+    "monitoring": "Παρακολούθηση",
+    "orderedDuring": "Ζητήθηκε κατά την επίσκεψη",
+    "other": "Άλλο",
+    "outcome": "Έκβαση",
+    "reference": "Αναφορά",
+    "resultsReviewed": "Εξέταση αποτελεσμάτων",
+    "safety": "Ασφάλεια"
+  },
   "permissions": {
     "viewOnly": "Πρόσβαση μόνο για προβολή"
   },
@@ -322,6 +337,7 @@
     "addFiles": "Προσθήκη Αρχείων",
     "administration": "Διαχείριση",
     "basicInfo": "Βασικές Πληροφορίες",
+    "careAndRecovery": "Φροντίδα και ανάρρωση",
     "clinicalDetails": "Κλινικές Λεπτομέρειες",
     "details": "Λεπτομέρειες",
     "documents": "Έγγραφα",
@@ -334,6 +350,39 @@
     "overview": "Επισκόπηση",
     "procedures": "Ιατρικές Πράξεις",
     "treatments": "Θεραπείες",
-    "visits": "Επισκέψεις"
+    "visits": "Επισκέψεις",
+    "withCount": "{{label}} ({{count}})"
+  },
+  "notesEditor": {
+    "toolbar": "Μορφοποίηση",
+    "bold": "Έντονα",
+    "italic": "Πλάγια",
+    "heading": "Επικεφαλίδα",
+    "bulletList": "Λίστα με κουκκίδες",
+    "numberedList": "Αριθμημένη λίστα",
+    "checklist": "Λίστα ελέγχου",
+    "link": "Σύνδεσμος",
+    "boldPlaceholder": "έντονο κείμενο",
+    "italicPlaceholder": "πλάγιο κείμενο",
+    "linkPlaceholder": "κείμενο συνδέσμου",
+    "help": "Βοήθεια μορφοποίησης",
+    "helpTitle": "Υποστηρίζεται Markdown",
+    "write": "Γραφή",
+    "preview": "Προεπισκόπηση",
+    "previewEmpty": "Δεν υπάρχει κάτι για προεπισκόπηση"
+  },
+  "formValidation": {
+    "required": "{{field}}: υποχρεωτικό πεδίο.",
+    "requiredOnTab": "{{field}} (καρτέλα «{{tab}}»): υποχρεωτικό πεδίο.",
+    "invalid": "{{field}}: {{reason}}",
+    "invalidOnTab": "{{field}} (καρτέλα «{{tab}}»): {{reason}}",
+    "unnamedField": "Ένα πεδίο",
+    "popupTitle": "Δεν είναι δυνατή η αποθήκευση",
+    "ok": "OK"
+  },
+  "agent": {
+    "viaMcp": "μέσω MCP: {{token}}",
+    "viaMcpClient": "μέσω MCP: {{token}} ({{client}})",
+    "viaMcpUnknown": "μέσω MCP"
   }
 }

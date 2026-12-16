@@ -31,8 +31,19 @@ import { withResponsive } from '../../hoc/withResponsive';
 import { useResponsive } from '../../hooks/useResponsive';
 import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
 import { usePagination } from '../../hooks/usePagination';
+import { linkPendingVisitsOrWarn } from '../../utils/recordVisitLinks';
+import {
+  linkPendingRecordLinksOrWarn,
+  pendingByKind,
+} from '../../utils/pendingRecordLinks';
+import { OWNER_LINK_KINDS } from '../../constants/injurySymptomLinks';
 import logger from '../../services/logger';
 import { usePatientPermissions } from '../../hooks/usePatientPermissions';
+import {
+  INITIAL_INJURY_FORM_DATA,
+  buildInjuryPayload,
+  validateInjuryForm,
+} from '../../utils/injuryFormUtils';
 
 const Injuries = () => {
   const navigate = useNavigate();
@@ -58,6 +69,7 @@ const Injuries = () => {
     items: injuries,
     currentPatient,
     loading,
+    listLoading,
     error,
     successMessage,
     createItem,
@@ -66,8 +78,11 @@ const Injuries = () => {
     refreshData,
     clearError,
     setError,
+    formError,
+    setFormError,
   } = useMedicalData({
     entityName: 'injury',
+    entityLabel: t('medical:entityNames.injury'),
     apiMethodsConfig: {
       getAll: signal => apiService.getInjuries(signal),
       getByPatient: (patientId, signal) =>
@@ -171,19 +186,12 @@ const Injuries = () => {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingInjury, setEditingInjury] = useState(null);
   const [formData, setFormData] = useState({
-    injury_name: '',
-    injury_type_id: null,
-    body_part: '',
-    laterality: '',
-    date_of_injury: '',
-    mechanism: '',
-    severity: '',
-    status: 'active',
-    treatment_received: '',
-    recovery_notes: '',
-    practitioner_id: null,
-    notes: '',
-    tags: [],
+    ...INITIAL_INJURY_FORM_DATA,
+    pending_visit_links: [],
+    pending_condition_links: [],
+    pending_medication_links: [],
+    pending_procedure_links: [],
+    pending_treatment_links: [],
   });
 
   // Document management state
@@ -209,6 +217,7 @@ const Injuries = () => {
     statusMessage,
   } = useFormSubmissionWithUploads({
     entityType: 'injury',
+    onFormError: setFormError,
     onSuccess: () => {
       resetForm();
 
@@ -229,19 +238,12 @@ const Injuries = () => {
 
   const resetForm = () => {
     setFormData({
-      injury_name: '',
-      injury_type_id: null,
-      body_part: '',
-      laterality: '',
-      date_of_injury: '',
-      mechanism: '',
-      severity: '',
-      status: 'active',
-      treatment_received: '',
-      recovery_notes: '',
-      practitioner_id: null,
-      notes: '',
-      tags: [],
+      ...INITIAL_INJURY_FORM_DATA,
+      pending_visit_links: [],
+      pending_condition_links: [],
+      pending_medication_links: [],
+      pending_procedure_links: [],
+      pending_treatment_links: [],
     });
     setEditingInjury(null);
     setShowAddForm(false);
@@ -249,6 +251,7 @@ const Injuries = () => {
 
   const handleAddInjury = () => {
     resetSubmission();
+    setFormError(null);
     setDocumentManagerMethods(null);
     resetForm();
     setShowAddForm(true);
@@ -256,6 +259,7 @@ const Injuries = () => {
 
   const handleEditInjury = injury => {
     resetSubmission();
+    setFormError(null);
     setFormData({
       injury_name: injury.injury_name || '',
       injury_type_id: injury.injury_type_id || null,
@@ -278,8 +282,9 @@ const Injuries = () => {
   const handleSubmit = async e => {
     e.preventDefault();
 
-    if (!currentPatient?.id) {
-      setError('Patient information not available');
+    const validationError = validateInjuryForm(formData, currentPatient?.id);
+    if (validationError) {
+      setFormError(validationError);
       return;
     }
 
@@ -289,23 +294,12 @@ const Injuries = () => {
       return;
     }
 
-    const injuryData = {
-      ...formData,
-      date_of_injury: formData.date_of_injury || null,
-      mechanism: formData.mechanism || null,
-      severity: formData.severity || null,
-      laterality: formData.laterality || null,
-      treatment_received: formData.treatment_received || null,
-      recovery_notes: formData.recovery_notes || null,
-      practitioner_id: formData.practitioner_id || null,
-      injury_type_id: formData.injury_type_id || null,
-      notes: formData.notes || null,
-      patient_id: currentPatient.id,
-    };
+    const injuryData = buildInjuryPayload(formData, currentPatient.id);
 
     try {
       let success;
       let resultId;
+      let createdInjury = null;
 
       if (editingInjury) {
         success = await updateItem(editingInjury.id, injuryData);
@@ -315,8 +309,25 @@ const Injuries = () => {
         success = !!result;
         resultId = result?.id;
         if (success) {
+          createdInjury = result;
           needsRefreshAfterSubmissionRef.current = true;
         }
+      }
+
+      // Link what was chosen in the Add form now that the record exists
+      if (success && resultId && !editingInjury) {
+        await Promise.allSettled([
+          linkPendingVisitsOrWarn(
+            'injuries',
+            resultId,
+            formData.pending_visit_links
+          ),
+          linkPendingRecordLinksOrWarn(
+            'injuries',
+            resultId,
+            pendingByKind(formData, OWNER_LINK_KINDS.injuries)
+          ),
+        ]);
       }
 
       completeFormSubmission(success, resultId);
@@ -347,12 +358,12 @@ const Injuries = () => {
               component: 'Injuries',
             });
             completeFileUpload(false, 0, pendingCount);
+            // Saved now, so Save again updates it instead of adding a copy
+            if (createdInjury) setEditingInjury(createdInjury);
           }
         } else {
           completeFileUpload(true, 0, 0);
         }
-      } else {
-        handleSubmissionFailure(new Error('Form submission failed'), 'form');
       }
     } catch (error) {
       logger.error('injuries_submission_error', {
@@ -383,7 +394,7 @@ const Injuries = () => {
     clampPage(processedInjuries.length);
   }, [processedInjuries.length, clampPage]);
 
-  if (loading) {
+  if (listLoading) {
     return (
       <MedicalPageLoading
         message={t('injuries.messages.loading', 'Loading injuries...')}
@@ -425,8 +436,22 @@ const Injuries = () => {
 
         {/* Form Modal */}
         <InjuryFormWrapper
+          formError={formError}
           isOpen={showAddForm}
-          onClose={() => !isBlocking && resetForm()}
+          patientId={currentPatient?.id}
+          navigate={navigate}
+          onClose={() => {
+            if (isBlocking) return;
+            // Files added in the Edit form are attached straight away, so refresh
+            // the card's count even when the form closes without saving
+            if (editingInjury) refreshFileCount(editingInjury.id);
+            resetForm();
+            // A new record whose upload failed is saved but not listed yet
+            if (needsRefreshAfterSubmissionRef.current) {
+              needsRefreshAfterSubmissionRef.current = false;
+              refreshData();
+            }
+          }}
           title={
             editingInjury
               ? t('injuries.editTitle', 'Edit Injury')

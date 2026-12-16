@@ -1,16 +1,24 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMedicalData } from '../../hooks/useMedicalData';
+import { useDataManagement } from '../../hooks/useDataManagement';
+import { useEntityFileCounts } from '../../hooks/useEntityFileCounts';
+import { useFormSubmissionWithUploads } from '../../hooks/useFormSubmissionWithUploads';
 import { useViewModalNavigation } from '../../hooks/useViewModalNavigation';
 import { apiService } from '../../services/api';
 import { usePatientWithStaticData } from '../../hooks/useGlobalData';
 import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
+import { useDateFormat } from '../../hooks/useDateFormat';
+import { useResponsive } from '../../hooks/useResponsive';
+import { getMedicalPageConfig } from '../../utils/medicalPageConfigs';
+import { getEntityFormatters } from '../../utils/tableFormatters';
 import { PageHeader } from '../../components';
 import { withResponsive } from '../../hoc/withResponsive';
 import { usePagination } from '../../hooks/usePagination';
 import PaginationControls from '../../components/shared/PaginationControls';
 import logger from '../../services/logger';
 import MedicalPageFilters from '../../components/shared/MedicalPageFilters';
+import { ResponsiveTable } from '../../components/adapters';
 import MedicalPageActions from '../../components/shared/MedicalPageActions';
 import EmptyState from '../../components/shared/EmptyState';
 import MedicalPageLoading from '../../components/shared/MedicalPageLoading';
@@ -19,102 +27,20 @@ import MedicalPageAlerts from '../../components/shared/MedicalPageAlerts';
 import EquipmentCard from '../../components/medical/equipment/EquipmentCard';
 import EquipmentViewModal from '../../components/medical/equipment/EquipmentViewModal';
 import EquipmentFormWrapper from '../../components/medical/equipment/EquipmentFormWrapper';
-import {
-  EQUIPMENT_TYPE_OPTIONS,
-  EQUIPMENT_STATUS_OPTIONS,
-} from '../../constants/equipmentConstants';
 import { usePatientPermissions } from '../../hooks/usePatientPermissions';
-import { Button, Stack, Container } from '@mantine/core';
+import { Button, Stack, Container, Paper } from '@mantine/core';
+import {
+  INITIAL_EQUIPMENT_FORM_DATA,
+  buildEquipmentPayload,
+  validateEquipmentForm,
+} from '../../utils/equipmentFormUtils';
 
-const EMPTY_FORM_DATA = {
-  equipment_name: '',
-  equipment_type: '',
-  manufacturer: '',
-  model_number: '',
-  serial_number: '',
-  prescribed_date: '',
-  last_service_date: '',
-  next_service_date: '',
-  usage_instructions: '',
-  status: 'active',
-  supplier: '',
-  notes: '',
-  practitioner_id: '',
-  tags: [],
-};
-
-// Simple filter/search configuration for equipment
-const equipmentConfig = {
-  searchFields: [
-    'equipment_name',
-    'manufacturer',
-    'model_number',
-    'serial_number',
-    'supplier',
-  ],
-  filterConfigs: [
-    {
-      field: 'status',
-      label: 'Status',
-      type: 'select',
-      options: EQUIPMENT_STATUS_OPTIONS,
-    },
-    {
-      field: 'equipment_type',
-      label: 'Type',
-      type: 'select',
-      options: EQUIPMENT_TYPE_OPTIONS,
-    },
-  ],
-};
-
-// Simple data management hook for filtering
-const useSimpleDataManagement = (data, config) => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filters, setFilters] = useState({});
-
-  const filteredData = React.useMemo(() => {
-    let result = [...(data || [])];
-
-    // Apply search
-    if (searchTerm && config.searchFields) {
-      const lowerSearch = searchTerm.toLowerCase();
-      result = result.filter(item =>
-        config.searchFields.some(field => {
-          const value = item[field];
-          return value && String(value).toLowerCase().includes(lowerSearch);
-        })
-      );
-    }
-
-    // Apply filters
-    Object.entries(filters).forEach(([field, value]) => {
-      if (value) {
-        result = result.filter(item => item[field] === value);
-      }
-    });
-
-    return result;
-  }, [data, searchTerm, filters, config.searchFields]);
-
-  const hasActiveFilters = searchTerm || Object.values(filters).some(v => v);
-
-  return {
-    data: filteredData,
-    searchTerm,
-    setSearchTerm,
-    filters,
-    setFilters,
-    hasActiveFilters,
-    clearFilters: () => {
-      setSearchTerm('');
-      setFilters({});
-    },
-  };
-};
+const EMPTY_FORM_DATA = INITIAL_EQUIPMENT_FORM_DATA;
 
 const MedicalEquipment = () => {
   const { t } = useTranslation(['common', 'shared']);
+  const { formatDate } = useDateFormat();
+  const responsive = useResponsive();
   const { isViewOnly, viewOnlyTooltip } = usePatientPermissions();
   const [viewMode, setViewMode] = usePersistedViewMode('medical-equipment');
   const {
@@ -138,6 +64,7 @@ const MedicalEquipment = () => {
     items: equipment,
     currentPatient,
     loading,
+    listLoading,
     error,
     successMessage,
     createItem,
@@ -145,9 +72,11 @@ const MedicalEquipment = () => {
     deleteItem,
     refreshData,
     clearError,
-    setError,
+    formError,
+    setFormError,
   } = useMedicalData({
     entityName: 'equipment',
+    entityLabel: t('medical:entityNames.equipment'),
     apiMethodsConfig: {
       getAll: signal => apiService.getMedicalEquipment(signal),
       getByPatient: (patientId, signal) =>
@@ -160,8 +89,21 @@ const MedicalEquipment = () => {
     requiresPatient: true,
   });
 
-  // Data management for filtering
-  const dataManagement = useSimpleDataManagement(equipment, equipmentConfig);
+  // Standardized filtering and sorting, shared by the filter bar and table headers
+  const config = getMedicalPageConfig('equipment');
+  const dataManagement = useDataManagement(equipment, config);
+
+  const formatters = getEntityFormatters(
+    'equipment',
+    [],
+    null,
+    null,
+    formatDate
+  );
+
+  // File count management for cards
+  const { fileCounts, fileCountsLoading, cleanupFileCount, refreshFileCount } =
+    useEntityFileCounts('medical-equipment', equipment);
 
   // View modal navigation
   const {
@@ -179,13 +121,70 @@ const MedicalEquipment = () => {
   const [editingEquipment, setEditingEquipment] = useState(null);
   const [formData, setFormData] = useState(EMPTY_FORM_DATA);
 
+  // Document management state
+  const [documentManagerMethods, setDocumentManagerMethods] = useState(null);
+
+  // Refresh only once pending files are uploaded: refreshing shows the page
+  // loader, which would unmount the form and its document manager
+  const needsRefreshAfterSubmissionRef = useRef(false);
+
+  const {
+    startSubmission,
+    completeFormSubmission,
+    startFileUpload,
+    completeFileUpload,
+    handleSubmissionFailure,
+    resetSubmission,
+    isBlocking,
+    canSubmit,
+    statusMessage,
+  } = useFormSubmissionWithUploads({
+    entityType: 'medical-equipment',
+    onFormError: setFormError,
+    onSuccess: () => {
+      setShowModal(false);
+      setEditingEquipment(null);
+
+      if (needsRefreshAfterSubmissionRef.current) {
+        needsRefreshAfterSubmissionRef.current = false;
+        refreshData();
+      }
+    },
+    onError: error => {
+      logger.error('equipment_form_error', {
+        message: 'Form submission error in medical equipment',
+        error,
+        component: 'MedicalEquipment',
+      });
+    },
+    component: 'MedicalEquipment',
+  });
+
+  // Closing after a save whose upload failed still shows the saved record
+  const handleCloseForm = () => {
+    if (isBlocking) return;
+    // Files added in the Edit form are attached straight away, so refresh
+    // the card's count even when the form closes without saving
+    if (editingEquipment) refreshFileCount(editingEquipment.id);
+    setShowModal(false);
+    if (needsRefreshAfterSubmissionRef.current) {
+      needsRefreshAfterSubmissionRef.current = false;
+      refreshData();
+    }
+  };
+
   const handleAddEquipment = () => {
+    resetSubmission();
+    setFormError(null);
+    setDocumentManagerMethods(null);
     setEditingEquipment(null);
     setFormData(EMPTY_FORM_DATA);
     setShowModal(true);
   };
 
   const handleEditEquipment = equip => {
+    resetSubmission();
+    setFormError(null);
     setEditingEquipment(equip);
     setFormData({
       equipment_name: equip.equipment_name || '',
@@ -211,6 +210,7 @@ const MedicalEquipment = () => {
   const handleDeleteEquipment = async equipmentId => {
     const success = await deleteItem(equipmentId);
     if (success) {
+      cleanupFileCount(equipmentId);
       await refreshData();
     }
   };
@@ -218,51 +218,82 @@ const MedicalEquipment = () => {
   const handleSubmit = async e => {
     e.preventDefault();
 
-    if (!formData.equipment_name.trim()) {
-      setError('Equipment name is required');
+    const validationError = validateEquipmentForm(formData, currentPatient?.id);
+    if (validationError) {
+      setFormError(validationError);
       return;
     }
 
-    if (!formData.equipment_type) {
-      setError('Equipment type is required');
+    // A save or upload is still running
+    if (!canSubmit) {
       return;
     }
 
-    if (!currentPatient?.id) {
-      setError('Patient information not available');
-      return;
-    }
+    startSubmission();
 
-    const equipmentData = {
-      equipment_name: formData.equipment_name,
-      equipment_type: formData.equipment_type,
-      manufacturer: formData.manufacturer || null,
-      model_number: formData.model_number || null,
-      serial_number: formData.serial_number || null,
-      prescribed_date: formData.prescribed_date || null,
-      last_service_date: formData.last_service_date || null,
-      next_service_date: formData.next_service_date || null,
-      usage_instructions: formData.usage_instructions || null,
-      status: formData.status || 'active',
-      supplier: formData.supplier || null,
-      notes: formData.notes || null,
-      tags: formData.tags || [],
-      patient_id: currentPatient.id,
-      practitioner_id: formData.practitioner_id
-        ? parseInt(formData.practitioner_id)
-        : null,
-    };
+    const equipmentData = buildEquipmentPayload(formData, currentPatient.id);
 
-    let success;
-    if (editingEquipment) {
-      success = await updateItem(editingEquipment.id, equipmentData);
-    } else {
-      success = await createItem(equipmentData);
-    }
+    try {
+      let success;
+      let resultId;
+      let createdEquipment = null;
 
-    if (success) {
-      setShowModal(false);
-      await refreshData();
+      if (editingEquipment) {
+        success = await updateItem(editingEquipment.id, equipmentData);
+        resultId = editingEquipment.id;
+      } else {
+        const result = await createItem(equipmentData);
+        success = !!result;
+        resultId = result?.id;
+        if (success) createdEquipment = result;
+      }
+      if (success) {
+        needsRefreshAfterSubmissionRef.current = true;
+      }
+
+      completeFormSubmission(success, resultId);
+
+      if (success && resultId) {
+        const hasPendingFiles = documentManagerMethods?.hasPendingFiles?.();
+
+        if (hasPendingFiles) {
+          const pendingCount = documentManagerMethods.getPendingFilesCount();
+
+          logger.info('equipment_starting_file_upload', {
+            message: 'Starting file upload process',
+            equipmentId: resultId,
+            pendingFilesCount: pendingCount,
+            component: 'MedicalEquipment',
+          });
+
+          startFileUpload();
+
+          try {
+            await documentManagerMethods.uploadPendingFiles(resultId);
+            completeFileUpload(true, pendingCount, 0);
+          } catch (uploadError) {
+            logger.error('equipment_file_upload_error', {
+              message: 'File upload failed',
+              equipmentId: resultId,
+              error: uploadError.message,
+              component: 'MedicalEquipment',
+            });
+            completeFileUpload(false, 0, pendingCount);
+            // Saved now, so Save again updates it instead of adding a copy
+            if (createdEquipment) setEditingEquipment(createdEquipment);
+          }
+          refreshFileCount(resultId);
+        } else {
+          completeFileUpload(true, 0, 0);
+        }
+      }
+    } catch (error) {
+      logger.error('equipment_submission_error', {
+        message: 'Form submission failed',
+        error: error.message,
+        component: 'MedicalEquipment',
+      });
+      handleSubmissionFailure(error, 'form');
     }
   };
 
@@ -281,7 +312,7 @@ const MedicalEquipment = () => {
     clampPage(filteredEquipment.length);
   }, [filteredEquipment.length, clampPage]);
 
-  if (loading) {
+  if (listLoading) {
     return (
       <MedicalPageLoading
         message={t('equipment.loading', 'Loading equipment...')}
@@ -323,10 +354,7 @@ const MedicalEquipment = () => {
           />
 
           {/* Search and Filter */}
-          <MedicalPageFilters
-            dataManagement={dataManagement}
-            config={equipmentConfig}
-          />
+          <MedicalPageFilters dataManagement={dataManagement} config={config} />
 
           {filteredEquipment.length === 0 ? (
             <EmptyState
@@ -347,46 +375,132 @@ const MedicalEquipment = () => {
                 </Button>
               }
             />
+          ) : viewMode === 'cards' ? (
+            <AnimatedCardGrid
+              items={paginatedEquipment}
+              columns={{ base: 12, sm: 6, lg: 4 }}
+              renderCard={equip => (
+                <EquipmentCard
+                  equipment={equip}
+                  onEdit={handleEditEquipment}
+                  onDelete={handleDeleteEquipment}
+                  onView={handleViewEquipment}
+                  fileCount={fileCounts[equip.id] || 0}
+                  fileCountLoading={fileCountsLoading[equip.id] || false}
+                  disableActions={isViewOnly}
+                  disableActionsTooltip={viewOnlyTooltip}
+                  onError={error => {
+                    logger.error('EquipmentCard error', {
+                      equipmentId: equip.id,
+                      error: error.message,
+                      page: 'MedicalEquipment',
+                    });
+                  }}
+                />
+              )}
+            />
           ) : (
-            <>
-              <AnimatedCardGrid
-                items={paginatedEquipment}
-                columns={{ base: 12, sm: 6, lg: 4 }}
-                renderCard={equip => (
-                  <EquipmentCard
-                    equipment={equip}
-                    onEdit={handleEditEquipment}
-                    onDelete={handleDeleteEquipment}
-                    onView={handleViewEquipment}
-                    disableActions={isViewOnly}
-                    disableActionsTooltip={viewOnlyTooltip}
-                    onError={error => {
-                      logger.error('EquipmentCard error', {
-                        equipmentId: equip.id,
-                        error: error.message,
-                        page: 'MedicalEquipment',
-                      });
-                    }}
-                  />
+            <Paper shadow="sm" radius="md" withBorder>
+              <ResponsiveTable
+                data={paginatedEquipment}
+                pagination={false}
+                sortBy={dataManagement.sortBy}
+                sortDirection={dataManagement.sortOrder}
+                onSort={dataManagement.handleSortChange}
+                disableEdit={isViewOnly}
+                disableDelete={isViewOnly}
+                disableActionsTooltip={viewOnlyTooltip}
+                columns={[
+                  {
+                    header: t('shared:labels.equipmentName', 'Equipment Name'),
+                    accessor: 'equipment_name',
+                    priority: 'high',
+                    width: 200,
+                  },
+                  {
+                    header: t('equipment.form.type', 'Equipment Type'),
+                    accessor: 'equipment_type',
+                    priority: 'high',
+                    width: 160,
+                    // The mobile card layout ignores `formatters`, so it needs
+                    // its own render to show the label instead of the raw value
+                    render: formatters.equipment_type,
+                  },
+                  {
+                    header: t('shared:fields.status', 'Status'),
+                    accessor: 'status',
+                    priority: 'high',
+                    width: 100,
+                  },
+                  {
+                    header: t('shared:fields.manufacturer', 'Manufacturer'),
+                    accessor: 'manufacturer',
+                    priority: 'medium',
+                    width: 150,
+                  },
+                  {
+                    header: t('equipment.fields.prescribedDate', 'Prescribed'),
+                    accessor: 'prescribed_date',
+                    priority: 'medium',
+                    width: 120,
+                  },
+                  {
+                    header: t('equipment.fields.nextService', 'Next Service'),
+                    accessor: 'next_service_date',
+                    priority: 'medium',
+                    width: 120,
+                  },
+                  {
+                    header: t('equipment.fields.modelNumber', 'Model'),
+                    accessor: 'model_number',
+                    priority: 'low',
+                    width: 130,
+                  },
+                  {
+                    header: t('equipment.fields.serialNumber', 'Serial #'),
+                    accessor: 'serial_number',
+                    priority: 'low',
+                    width: 130,
+                  },
+                  {
+                    header: t('shared:labels.supplier', 'Supplier'),
+                    accessor: 'supplier',
+                    priority: 'low',
+                    width: 150,
+                  },
+                ]}
+                patientData={currentPatient}
+                tableName={t(
+                  'shared:categories.medical_equipment',
+                  'Medical Equipment'
                 )}
+                onView={handleViewEquipment}
+                onEdit={handleEditEquipment}
+                onDelete={handleDeleteEquipment}
+                formatters={formatters}
+                dataType="medical"
+                responsive={responsive}
               />
-              <PaginationControls
-                page={page}
-                totalPages={totalPages(filteredEquipment.length)}
-                pageSize={pageSize}
-                totalRecords={filteredEquipment.length}
-                onPageChange={setPage}
-                onPageSizeChange={handlePageSizeChange}
-                pageSizeOptions={PAGE_SIZE_OPTIONS}
-              />
-            </>
+            </Paper>
+          )}
+          {filteredEquipment.length > 0 && (
+            <PaginationControls
+              page={page}
+              totalPages={totalPages(filteredEquipment.length)}
+              pageSize={pageSize}
+              totalRecords={filteredEquipment.length}
+              onPageChange={setPage}
+              onPageSizeChange={handlePageSizeChange}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+            />
           )}
         </Stack>
       </Container>
 
       <EquipmentFormWrapper
+        formError={formError}
         isOpen={showModal}
-        onClose={() => setShowModal(false)}
+        onClose={handleCloseForm}
         title={
           editingEquipment
             ? t('equipment.editEquipment', 'Edit Equipment')
@@ -398,7 +512,14 @@ const MedicalEquipment = () => {
         onSubmit={handleSubmit}
         practitionersOptions={practitioners}
         practitionersLoading={false}
-        isLoading={false}
+        isLoading={isBlocking}
+        statusMessage={statusMessage}
+        onDocumentManagerRef={setDocumentManagerMethods}
+        onFileUploadComplete={success => {
+          if (success && editingEquipment?.id) {
+            refreshFileCount(editingEquipment.id);
+          }
+        }}
       />
 
       <EquipmentViewModal

@@ -1,4 +1,22 @@
 {
+  "entityNames": {
+    "allergy": "过敏",
+    "bloodDonation": "献血",
+    "condition": "病症",
+    "equipment": "设备",
+    "familyMember": "家庭成员",
+    "immunization": "疫苗接种",
+    "injury": "损伤",
+    "insurance": "保险",
+    "labResult": "化验结果",
+    "medication": "药物",
+    "pharmacy": "药房",
+    "practitioner": "医疗人员",
+    "procedure": "操作",
+    "treatment": "治疗",
+    "visit": "就诊",
+    "vitals": "生命体征记录"
+  },
   "allergies": {
     "allergen": {
       "description": "过敏原名称",
@@ -75,11 +93,71 @@
       }
     }
   },
+  "bloodDonations": {
+    "loading": "正在加载献血记录...",
+    "add": "+ 添加献血记录",
+    "addTitle": "添加献血记录",
+    "editTitle": "编辑献血记录",
+    "noneFound": "未找到献血记录",
+    "startAdding": "请先记录您的第一次献血。",
+    "addFirst": "记录您的第一次献血",
+    "types": {
+      "whole_blood": "全血",
+      "plasma": "血浆",
+      "platelets": "血小板",
+      "double_red_cells": "双倍红细胞"
+    },
+    "fields": {
+      "donationDate": "献血日期",
+      "donationType": "献血类型",
+      "location": "地点",
+      "bloodPressure": "血压",
+      "systolic": "收缩压 (mmHg)",
+      "diastolic": "舒张压 (mmHg)",
+      "temperature": "体温",
+      "hemoglobin": "血红蛋白"
+    },
+    "tabs": {
+      "donation": "献血",
+      "screening": "献血前筛查"
+    },
+    "form": {
+      "locationPlaceholder": "例如：红十字会献血活动、市立医院",
+      "notesPlaceholder": "关于此次献血的补充说明",
+      "save": "保存献血记录",
+      "update": "更新献血记录",
+      "saving": "正在保存献血记录...",
+      "vitalsNote": "血压和体温也会记录在生命体征中。"
+    },
+    "viewModal": {
+      "title": "献血详情",
+      "viewInVitals": "在生命体征中查看"
+    },
+    "eligibility": {
+      "title": "下次献血",
+      "eligibleNow": "现在可以捐献",
+      "nextDate": "将于 {{date}} 再次符合献血条件",
+      "daysRemaining_other": "还需等待 {{count}} 天",
+      "basedOn": "根据 {{date}} 的{{type}}捐献和 {{days}} 天的间隔",
+      "estimateNote": "此结果仅为估算，请以献血机构的规定为准。",
+      "noDonations": "尚未记录任何献血",
+      "loadError": "无法计算下次献血日期"
+    },
+    "validation": {
+      "dateRequired": "献血日期为必填项",
+      "typeRequired": "献血类型为必填项",
+      "bpOrder": "收缩压必须大于舒张压",
+      "outOfRange": "{{field}}必须介于 {{min}} 和 {{max}} 之间"
+    },
+    "filters": {
+      "allTypes": "所有类型",
+      "allLocations": "所有地点"
+    }
+  },
   "componentCatalog": {
     "fetchError": "加载检测目录失败",
     "noData": "添加检验结果后，可在此查看。",
     "noResults": "未找到检验结果",
-    "readingCount_one": "{{count}} 次检测",
     "refRange": "参考值",
     "searchPlaceholder": "搜索检测项目...",
     "sort": {
@@ -161,7 +239,15 @@
     }
   },
   "emergencyContacts": {
+    "entityName": "紧急联系人",
+    "filters": {
+      "allRelationships": "所有关系"
+    },
     "form": {
+      "actions": {
+        "create": "创建紧急联系人",
+        "update": "更新紧急联系人"
+      },
       "address": {
         "description": "联系人地址（可选）",
         "label": "地址",
@@ -190,14 +276,40 @@
         "placeholder": "附加信息（如\"仅工作日可联系\"、\"会说英语\"）"
       },
       "primaryPhone": {
-        "description": "主要电话号码",
         "label": "主要电话",
         "placeholder": "如：138 1234 5678"
       },
       "relationship": {
         "description": "与患者的关系",
         "label": "关系",
-        "placeholder": "选择关系"
+        "placeholder": "选择关系",
+        "options": {
+          "aunt": "姑姨",
+          "brother": "兄弟",
+          "caregiver": "护理人员",
+          "child": "子女",
+          "cousin": "堂表亲",
+          "daughter": "女儿",
+          "father": "父亲",
+          "friend": "朋友",
+          "grandchild": "孙辈",
+          "granddaughter": "孙女",
+          "grandfather": "祖父",
+          "grandmother": "祖母",
+          "grandparent": "祖父母",
+          "grandson": "孙子",
+          "guardian": "监护人",
+          "mother": "母亲",
+          "neighbor": "邻居",
+          "other": "其他",
+          "parent": "父母",
+          "partner": "伴侣",
+          "sibling": "兄弟姐妹",
+          "sister": "姐妹",
+          "son": "儿子",
+          "spouse": "配偶",
+          "uncle": "叔舅"
+        }
       },
       "secondaryPhone": {
         "description": "可选的备用电话号码",
@@ -254,6 +366,7 @@
           "critical": "🚨 危重 - 危及生命",
           "mild": "💛 轻度 - 轻微影响",
           "moderate": "⚡ 中度 - 明显影响",
+          "none": "🚫 无 - 无不适",
           "severe": "⚠️ 重度 - 显著影响"
         },
         "status": {
@@ -355,13 +468,15 @@
     },
     "form": {
       "linkStatusLinked": "✓ 已关联至疫苗库：{{name}}",
-      "linkStatusUnlinked": "⚠ 尚未关联至疫苗库。请从下拉列表中选择疫苗以关联。"
+      "linkStatusKept": "✓ 已关联至疫苗库",
+      "linkStatusUnlinked": "⚠ 尚未关联至疫苗库。请从下拉列表中选择疫苗以关联。",
+      "linkStatusAmbiguous": "⚠ 匹配多个疫苗库条目。请从下拉列表中选择具体疫苗以关联。"
     },
     "history": {
       "dateRangePlaceholder": "按日期范围筛选",
       "doseLabel": "第 {{n}} 剂",
       "dosesCount": "{{count}} 剂",
-      "dosesCount_other": "{{count}} doses",
+      "dosesCount_other": "{{count}} 剂",
       "dosesCountSingular": "1 剂",
       "emptyAll": "暂无接种记录。",
       "emptyRange": "此范围内无接种记录。",
@@ -371,11 +486,11 @@
       "miscGroupHint": "这些记录尚未关联至疫苗库。点击记录进行编辑并选择疫苗库条目。",
       "noDiseaseData": "暂无接种记录关联到疫苗库。切换到「按日期」视图以查看所有记录，或编辑记录并从自动完成中重新选择疫苗以建立关联。",
       "recordCount": "{{count}} 次接种",
-      "recordCount_other": "{{count}} vaccinations",
+      "recordCount_other": "{{count}} 次疫苗接种",
       "recordCountSingular": "1 次接种",
       "unlinkedTag": "未关联",
       "unmatchedBanner": "{{count}} 条记录未关联。编辑记录并从自动完成中重新选择以建立关联。",
-      "unmatchedBanner_other": "{{count}} records aren't linked. Edit a record and re-select from the autocomplete to link it.",
+      "unmatchedBanner_other": "{{count}} 条记录未关联。请编辑记录并从自动补全中重新选择以进行关联。",
       "unmatchedTitle": "部分记录未关联到疫苗库",
       "viewMode": {
         "byDate": "按日期",
@@ -530,6 +645,7 @@
         "lifeThreatening": "危及生命 - 需要紧急护理",
         "mild": "轻度 - 轻微不适",
         "moderate": "中度 - 明显影响",
+        "none": "无 - 无不适",
         "severe": "重度 - 显著影响"
       },
       "placeholder": "选择严重程度"
@@ -836,16 +952,21 @@
         "placeholder": "如：https://member.insurance.com"
       }
     },
+    "print": {
+      "errorTitle": "打印错误",
+      "readyMessage": "完整的保险详情已发送至打印机",
+      "readyTitle": "打印就绪"
+    },
     "viewModal": {
       "coverageDetails": "保险详情"
     }
   },
   "labResults": {
     "addPanel": {
-      "componentPartialSaveMessage": "The panel was created but some test components failed to save. Edit the panel to review.",
-      "componentPartialSaveTitle": "Some components not saved",
-      "componentSaveFailedMessage": "The panel was created but test components could not be saved. Edit the panel to add them.",
-      "componentSaveFailedTitle": "Test components not saved",
+      "componentPartialSaveMessage": "检验组合已创建，但部分检验项目保存失败。请编辑检验组合进行检查。",
+      "componentPartialSaveTitle": "部分项目未保存",
+      "componentSaveFailedMessage": "检验组合已创建，但检验项目无法保存。请编辑检验组合以添加这些项目。",
+      "componentSaveFailedTitle": "检验项目未保存",
       "createButton": "保存结果",
       "createError": "创建检验套餐失败",
       "creating": "正在创建套餐...",
@@ -881,8 +1002,6 @@
       "conditionLinkPartialFailure": "{{count}} 个疾病关联失败",
       "conditionLinkPartialFailure_one": "{{count}} 个疾病关联失败",
       "conditionLinkPartialFailure_other": "{{count}} 个疾病关联失败",
-      "linkConditionsDescription": "可选择将此药物关联到现有疾病",
-      "noConditionsFound": "未找到疾病",
       "saving": "正在保存药物信息...",
       "updateMedication": "更新药物"
     },
@@ -962,7 +1081,7 @@
         "invalid": "时间必须为 HH:MM 格式（24小时制）",
         "label": "提醒时间",
         "max": "最多 {{count}} 个时间",
-        "max_other": "Maximum of {{count}} times",
+        "max_other": "最多 {{count}} 个时间",
         "removeAriaLabel": "移除时间"
       },
       "viewNone": "未配置提醒"
@@ -1536,6 +1655,14 @@
     "diagnosisAssessment": {
       "label": "诊断/评估"
     },
+    "filters": {
+      "timing": {
+        "all": "所有就诊",
+        "past": "过去",
+        "placeholder": "即将到来或过去",
+        "upcoming": "即将到来"
+      }
+    },
     "followUpInstructions": {
       "label": "随访指导"
     },
@@ -1584,19 +1711,18 @@
           "label": "就诊原因",
           "placeholder": "如：年度体检、随访、症状复查"
         },
-        "relatedCondition": {
-          "description": "如适用，将此次就诊关联到特定疾病",
-          "label": "相关疾病（可选）",
-          "placeholder": "选择此次就诊相关的疾病"
-        },
         "treatmentPlan": {
           "description": "治疗建议和处方干预",
           "placeholder": "推荐治疗或下一步措施..."
         },
         "visitDate": {
-          "description": "就诊发生的时间",
+          "description": "就诊已发生或计划的日期",
           "label": "就诊日期",
           "placeholder": "选择就诊日期"
+        },
+        "visitTime": {
+          "description": "全天就诊请留空",
+          "label": "开始时间"
         },
         "visitType": {
           "description": "医疗就诊类型",
@@ -1626,12 +1752,56 @@
         "specialistReferral": "专科转诊"
       }
     },
-    "relatedCondition": {
-      "label": "相关疾病（可选）"
+    "reminders": {
+      "allDayNote": "未设置开始时间，因此这是全天就诊：提醒将在 {{time}} 发送。在“就诊信息”标签页添加开始时间即可使用以小时或分钟计的提醒。",
+      "custom": {
+        "add": "添加",
+        "label": "自定义提前时间",
+        "unit": "单位"
+      },
+      "enabled": {
+        "description": "通过您的通知渠道发送通知。",
+        "label": "提醒我这次就诊"
+      },
+      "includeDetails": {
+        "description": "默认情况下，提醒只显示就诊原因和时间。",
+        "label": "包含医生和地点"
+      },
+      "noChannelsTitle": "未启用通知渠道",
+      "noChannelsWarning": "就诊提醒没有启用任何通知渠道。请打开通知设置启用一个。",
+      "noneSelected": "请至少选择一个提醒。",
+      "off": "关闭",
+      "offsets": {
+        "dayOf": "就诊当天",
+        "daysBefore_other": "提前 {{count}} 天",
+        "hoursBefore_other": "提前 {{count}} 小时",
+        "minutesBefore_other": "提前 {{count}} 分钟"
+      },
+      "openSettings": "打开通知设置",
+      "pastVisit": "此次就诊日期已过，因此不会发送提醒。",
+      "problems": {
+        "duplicate": "该提醒已设置。",
+        "needsTime": "以小时或分钟计的提醒需要设置开始时间。",
+        "tooFar": "提醒最多可提前 30 天。",
+        "tooMany": "最多可设置 {{max}} 个提醒。"
+      },
+      "saveBeforeTest": "请先保存就诊，再发送测试提醒。",
+      "tabLabel": "提醒",
+      "testButton": "立即发送测试提醒",
+      "testError": "测试提醒发送失败",
+      "testSuccess": "测试提醒已发送",
+      "timedNote": "按天的提醒在 {{time}} 发送；按小时或分钟的提醒从开始时间往前计算。",
+      "units": {
+        "days": "天",
+        "hours": "小时",
+        "minutes": "分钟"
+      },
+      "when": "时间"
     },
     "table": {
       "visitType": "就诊类型"
     },
+    "upcoming": "即将到来",
     "viewModal": {
       "chiefComplaint": "主要主诉",
       "followUpInstructions": "随访指导",

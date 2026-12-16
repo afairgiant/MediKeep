@@ -13,8 +13,11 @@ import math
 import threading
 import time
 from collections import deque
-from collections.abc import Hashable
+from collections.abc import Callable, Hashable, Iterator, Sequence
+from contextlib import ExitStack, contextmanager
 from typing import Deque, Dict, Optional
+
+from fastapi import HTTPException
 
 
 class SlidingWindowRateLimiter:
@@ -112,6 +115,32 @@ class SlidingWindowRateLimiter:
 
             return False
 
+    def release(self, key: Hashable) -> None:
+        """Give back the most recent request recorded for this key, if any."""
+        with self._lock:
+            window = self._requests.get(key)
+            if window:
+                window.pop()
+                if not window:
+                    del self._requests[key]
+
+    @contextmanager
+    def failure_slot(
+        self, key: Hashable, counted: tuple[type[BaseException], ...]
+    ) -> Iterator[None]:
+        """Keep a slot already taken with is_allowed() only if the block raises counted.
+
+        Any other outcome, success or an unexpected error, gives the slot back.
+        """
+        try:
+            yield
+        except counted:
+            raise
+        except BaseException:
+            self.release(key)
+            raise
+        self.release(key)
+
     def get_remaining_requests(self, key: Hashable) -> int:
         """Requests still available to this key in the current window."""
         with self._lock:
@@ -162,9 +191,80 @@ class SlidingWindowRateLimiter:
                 "X-RateLimit-Reset": str(int(self.get_reset_time(key))),
             }
 
+    def too_many_requests(
+        self, key: Hashable, message: str, error_code: str
+    ) -> HTTPException:
+        """The 429 for a rejected key: standard headers, wait time in the detail.
+
+        error_code travels in X-Error-Code, which the error handler copies into the body.
+        """
+        headers = self.rate_limit_headers(key)
+        return HTTPException(
+            status_code=429,
+            detail=(
+                f"{message} Please wait {headers['Retry-After']} seconds "
+                "and try again."
+            ),
+            headers={**headers, "X-Error-Code": error_code},
+        )
+
+    def full_keys(self) -> list[Hashable]:
+        """Keys with no requests left in the current window."""
+        with self._lock:
+            now = time.time()
+            return [
+                key
+                for key in list(self._requests)
+                if (window := self._prune(key, now))
+                and len(window) >= self.max_requests
+            ]
+
+    def clear_keys(self, match: Callable[[Hashable], bool]) -> int:
+        """Forget every key for which match is true; returns how many were cleared."""
+        with self._lock:
+            matched = [key for key in self._requests if match(key)]
+            for key in matched:
+                del self._requests[key]
+            return len(matched)
+
     def reset(self) -> None:
         """Discard all recorded requests. For tests - module-scope limiter state
         otherwise leaks between them."""
         with self._lock:
             self._requests.clear()
             self._last_sweep = 0.0
+
+
+LimitedKey = tuple[SlidingWindowRateLimiter, Hashable]
+
+
+def reserve_all(limits: Sequence[LimitedKey]) -> Optional[LimitedKey]:
+    """Take a slot under every limit, or under none.
+
+    Returns None when all were taken, else the first full (limiter, key) after
+    giving back the slots already taken.
+    """
+    taken = []
+    for limiter, key in limits:
+        if not limiter.is_allowed(key):
+            for granted, granted_key in taken:
+                granted.release(granted_key)
+            return limiter, key
+        taken.append((limiter, key))
+    return None
+
+
+def any_exhausted(limits: Sequence[LimitedKey]) -> bool:
+    """Whether the next reserve_all() on limits would be refused."""
+    return any(limiter.get_remaining_requests(key) == 0 for limiter, key in limits)
+
+
+@contextmanager
+def failure_slots(
+    limits: Sequence[LimitedKey], counted: tuple[type[BaseException], ...]
+) -> Iterator[None]:
+    """failure_slot for every slot reserve_all() took."""
+    with ExitStack() as stack:
+        for limiter, key in limits:
+            stack.enter_context(limiter.failure_slot(key, counted))
+        yield

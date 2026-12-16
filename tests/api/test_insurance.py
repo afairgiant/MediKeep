@@ -7,9 +7,26 @@ from datetime import date, timedelta
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.crud.medical_specialty import medical_specialty as specialty_crud
 from app.crud.patient import patient as patient_crud
+from app.crud.practitioner import practitioner as practitioner_crud
+from app.models.patient import Insurance
+from app.schemas.medical_specialty import MedicalSpecialtyCreate
 from app.schemas.patient import PatientCreate
+from app.schemas.practitioner import PractitionerCreate
 from tests.utils.user import create_random_user, create_user_token_headers
+
+
+@pytest.fixture
+def general_practice_practitioner(db_session: Session):
+    """A practitioner that can be linked as an insurance's PCP."""
+    specialty = specialty_crud.create(
+        db_session, obj_in=MedicalSpecialtyCreate(name="General Practice")
+    )
+    return practitioner_crud.create(
+        db_session,
+        obj_in=PractitionerCreate(name="Dr. Jane PCP", specialty_id=specialty.id),
+    )
 
 
 class TestInsuranceAPI:
@@ -733,12 +750,140 @@ class TestInsuranceAPI:
         ids2 = {ins["id"] for ins in data2}
         assert ids1.isdisjoint(ids2)
 
-    def test_insurance_coverage_details_validation(
+    @pytest.mark.parametrize(
+        "insurance_type, coverage_details, message",
+        [
+            (
+                "dental",
+                {"preventive_coverage": -10},
+                "Invalid preventive_coverage: must be between 0 and 100",
+            ),
+            (
+                "dental",
+                {"preventive_coverage": 150},
+                "Invalid preventive_coverage: must be between 0 and 100",
+            ),
+            (
+                "dental",
+                {"basic_coverage": "lots"},
+                "Invalid basic_coverage: must be a valid percentage",
+            ),
+            (
+                "dental",
+                {"basic_coverage": "nan"},
+                "Invalid basic_coverage: must be a valid percentage",
+            ),
+            (
+                "dental",
+                {"major_coverage": 10**400},
+                "Invalid major_coverage: must be a valid percentage",
+            ),
+            (
+                "medical",
+                {"copay_primary_care": "abc"},
+                "Invalid copay_primary_care: must be a valid number",
+            ),
+            (
+                "medical",
+                {"copay_primary_care": True},
+                "Invalid copay_primary_care: must be a valid number",
+            ),
+            (
+                "medical",
+                {"copay_specialist": False},
+                "Invalid copay_specialist: must be a valid number",
+            ),
+            (
+                "medical",
+                {"copay_specialist": "inf"},
+                "Invalid copay_specialist: must be a valid number",
+            ),
+            (
+                "medical",
+                {"copay_emergency_room": "1e999"},
+                "Invalid copay_emergency_room: must be a valid number",
+            ),
+            (
+                "medical",
+                {"copay_specialist": "abc"},
+                "Invalid copay_specialist: must be a valid number",
+            ),
+            (
+                "medical",
+                {"copay_emergency_room": "abc"},
+                "Invalid copay_emergency_room: must be a valid number",
+            ),
+            (
+                "medical",
+                {"copay_urgent_care": [25]},
+                "Invalid copay_urgent_care: must be a valid number",
+            ),
+            (
+                "prescription",
+                {"bin_number": "12345678901"},
+                "BIN number must be 10 characters or less",
+            ),
+        ],
+    )
+    def test_create_insurance_rejects_invalid_coverage_details(
+        self,
+        client: TestClient,
+        user_with_patient,
+        authenticated_headers,
+        insurance_type,
+        coverage_details,
+        message,
+    ):
+        """Coverage details are checked under the key names the web form sends."""
+        invalid_data = {
+            "insurance_type": insurance_type,
+            "company_name": "Test Company",
+            "member_name": "John Doe",
+            "member_id": "COV001",
+            "effective_date": "2024-01-01",
+            "status": "active",
+            "patient_id": user_with_patient["patient"].id,
+            "coverage_details": coverage_details,
+        }
+
+        response = client.post(
+            "/api/v1/insurances/", json=invalid_data, headers=authenticated_headers
+        )
+
+        assert response.status_code == 422
+        assert message in response.text
+
+    def test_create_insurance_accepts_the_web_forms_coverage_details(
         self, client: TestClient, user_with_patient, authenticated_headers
     ):
-        """Test validation of coverage_details field."""
-        # Test negative coverage percentage
-        invalid_data = {
+        """Numbers, numeric strings, zero and blanks all pass for number fields."""
+        data = {
+            "insurance_type": "medical",
+            "company_name": "Test Company",
+            "member_name": "John Doe",
+            "member_id": "COV002",
+            "effective_date": "2024-01-01",
+            "status": "active",
+            "patient_id": user_with_patient["patient"].id,
+            "coverage_details": {
+                "copay_primary_care": 25,
+                "copay_specialist": "40.50",
+                "copay_emergency_room": 0,
+                "copay_urgent_care": "",
+            },
+        }
+
+        response = client.post(
+            "/api/v1/insurances/", json=data, headers=authenticated_headers
+        )
+
+        assert response.status_code == 200, response.text
+
+    def test_insurance_coverage_details_must_be_a_dict(
+        self, client: TestClient, user_with_patient, authenticated_headers
+    ):
+        """A coverage_details value that is not an object is refused."""
+        data = {
             "insurance_type": "dental",
             "company_name": "Test Dental",
             "member_name": "John Doe",
@@ -746,29 +891,196 @@ class TestInsuranceAPI:
             "effective_date": "2024-01-01",
             "status": "active",
             "patient_id": user_with_patient["patient"].id,
-            "coverage_details": {"preventive_coverage": -10},
+            "coverage_details": "not a dictionary",
         }
 
         response = client.post(
-            "/api/v1/insurances/", json=invalid_data, headers=authenticated_headers
+            "/api/v1/insurances/", json=data, headers=authenticated_headers
         )
-        assert response.status_code in [200, 422]  # Should validate or accept
 
-        # Test coverage > 100 (if percentages)
-        invalid_data["coverage_details"] = {"preventive_coverage": 150}
-
-        response = client.post(
-            "/api/v1/insurances/", json=invalid_data, headers=authenticated_headers
-        )
-        assert response.status_code in [200, 422]
-
-        # Test malformed coverage_details (non-dict)
-        invalid_data["coverage_details"] = "not a dictionary"
-
-        response = client.post(
-            "/api/v1/insurances/", json=invalid_data, headers=authenticated_headers
-        )
         assert response.status_code == 422
+
+    @pytest.mark.parametrize(
+        "update, message",
+        [
+            (
+                {"coverage_details": {"copay_primary_care": "abc"}},
+                "Invalid copay_primary_care: must be a valid number",
+            ),
+            (
+                {"coverage_details": {"copay_emergency_room": "abc"}},
+                "Invalid copay_emergency_room: must be a valid number",
+            ),
+            (
+                {"coverage_details": {"copay_specialist": "abc"}},
+                "Invalid copay_specialist: must be a valid number",
+            ),
+            (
+                {"coverage_details": {"copay_urgent_care": 10**400}},
+                "Invalid copay_urgent_care: must be a valid number",
+            ),
+        ],
+    )
+    def test_update_insurance_rejects_invalid_coverage_details(
+        self,
+        client: TestClient,
+        authenticated_headers,
+        sample_insurance_data,
+        update,
+        message,
+    ):
+        """An update applies the coverage checks a create does."""
+        created = client.post(
+            "/api/v1/insurances/",
+            json=sample_insurance_data,
+            headers=authenticated_headers,
+        ).json()
+
+        response = client.put(
+            f"/api/v1/insurances/{created['id']}",
+            json=update,
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 422
+        assert response.json()["detail"] == [message]
+        stored = client.get(
+            f"/api/v1/insurances/{created['id']}", headers=authenticated_headers
+        ).json()
+        assert stored["coverage_details"] is None
+
+    def test_stored_invalid_coverage_details_still_read_and_take_other_edits(
+        self,
+        client: TestClient,
+        db_session: Session,
+        authenticated_headers,
+        sample_insurance_data,
+    ):
+        """A row saved before a check existed stays readable and editable."""
+        created = client.post(
+            "/api/v1/insurances/",
+            json=sample_insurance_data,
+            headers=authenticated_headers,
+        ).json()
+        row = db_session.get(Insurance, created["id"])
+        row.coverage_details = {"copay_primary_care": "abc"}
+        db_session.commit()
+        url = f"/api/v1/insurances/{created['id']}"
+
+        read = client.get(url, headers=authenticated_headers)
+        edited = client.put(
+            url,
+            json={
+                "coverage_details": {"copay_primary_care": "abc"},
+                "notes": "Edited",
+            },
+            headers=authenticated_headers,
+        )
+
+        assert read.status_code == 200, read.text
+        assert read.json()["coverage_details"] == {"copay_primary_care": "abc"}
+        assert edited.status_code == 200, edited.text
+
+    def test_create_insurance_with_linked_practitioner(
+        self,
+        client: TestClient,
+        user_with_patient,
+        authenticated_headers,
+        sample_insurance_data,
+        general_practice_practitioner,
+    ):
+        """Test creating insurance with a linked Primary Care Physician."""
+        sample_insurance_data["practitioner_id"] = general_practice_practitioner.id
+
+        response = client.post(
+            "/api/v1/insurances/",
+            json=sample_insurance_data,
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["practitioner_id"] == general_practice_practitioner.id
+
+    def test_update_practitioner_id_preserves_legacy_pcp_text(
+        self,
+        client: TestClient,
+        user_with_patient,
+        authenticated_headers,
+        sample_insurance_data,
+        general_practice_practitioner,
+    ):
+        """Linking a practitioner via a partial update must not wipe an
+        existing legacy free-text primary_care_physician value that the
+        caller did not touch."""
+        sample_insurance_data["coverage_details"] = {
+            "primary_care_physician": "Dr. Legacy Text"
+        }
+        create_response = client.post(
+            "/api/v1/insurances/",
+            json=sample_insurance_data,
+            headers=authenticated_headers,
+        )
+        assert create_response.status_code == 200
+        insurance_id = create_response.json()["id"]
+
+        response = client.put(
+            f"/api/v1/insurances/{insurance_id}",
+            json={"practitioner_id": general_practice_practitioner.id},
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["practitioner_id"] == general_practice_practitioner.id
+        assert data["coverage_details"]["primary_care_physician"] == "Dr. Legacy Text"
+
+    def test_create_insurance_with_nonexistent_practitioner_id_returns_clean_error(
+        self,
+        client: TestClient,
+        user_with_patient,
+        authenticated_headers,
+        sample_insurance_data,
+    ):
+        """A practitioner_id that doesn't exist must fail the FK constraint
+        cleanly (400) rather than leaking a raw DB error (500). Relies on the
+        same generic IntegrityError -> BusinessLogicException handling used
+        by every other practitioner_id FK in the app (lab results,
+        medications, etc.) - no insurance-specific validation needed."""
+        sample_insurance_data["practitioner_id"] = 999999
+
+        response = client.post(
+            "/api/v1/insurances/",
+            json=sample_insurance_data,
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 400
+        assert response.json()["status"] == "FAIL"
+
+    def test_update_insurance_with_nonexistent_practitioner_id_returns_clean_error(
+        self,
+        client: TestClient,
+        user_with_patient,
+        authenticated_headers,
+        sample_insurance_data,
+    ):
+        """Same guarantee on the update path."""
+        create_response = client.post(
+            "/api/v1/insurances/",
+            json=sample_insurance_data,
+            headers=authenticated_headers,
+        )
+        insurance_id = create_response.json()["id"]
+
+        response = client.put(
+            f"/api/v1/insurances/{insurance_id}",
+            json={"practitioner_id": 999999},
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 400
+        assert response.json()["status"] == "FAIL"
 
     def test_insurance_date_format_validation(
         self, client: TestClient, user_with_patient, authenticated_headers

@@ -1,7 +1,7 @@
 {
   "actions": {
-    "delete": "Delete",
-    "view": "View"
+    "delete": "Удалить",
+    "view": "Просмотр"
   },
   "allergies": {
     "messages": {
@@ -12,20 +12,17 @@
     "addNew": "Добавить",
     "back": "Назад",
     "cancelSelection": "Отменить выбор",
-    "clear": "Clear",
+    "clear": "Очистить",
     "create": "Создать",
     "delete": "Удалить",
     "done": "Готово",
     "link": "Связать",
-    "linkCondition": "Связать заболевание",
-    "linkConditions": "Связать заболевания",
     "linkEquipment": "Связать оборудование",
     "linkLabResult": "Связать результат анализа",
     "linkMedication": "Связать лекарство",
     "linkMedications": "Связать лекарства",
-    "linkProcedure": "Link Procedure",
-    "linkTreatment": "Link Treatment",
     "linkVisit": "Связать визит",
+    "openCalendar": "Открыть календарь",
     "print": "Печать",
     "refresh": "Обновить",
     "restore": "Восстановить",
@@ -61,8 +58,6 @@
         "snomedCode": "Код SNOMED CT",
         "tags": "Добавьте теги для категоризации и организации заболеваний"
       },
-      "labResultsDescription": "Link lab results that relate to or monitor this condition.",
-      "medicationsDescription": "Свяжите лекарства, используемые для лечения или контроля данного состояния.",
       "placeholders": {
         "codeDescription": "Описание медицинского кода",
         "conditionName": "Введите название заболевания",
@@ -72,7 +67,6 @@
         "severity": "Выберите тяжесть",
         "snomedCode": "напр., 44054006"
       },
-      "saveFirstToLinkLabResults": "Save the condition first, then return to edit mode to link lab results.",
       "saving": "Сохранение заболевания...",
       "severity": {
         "lifeThreatening": "Угрожающая жизни",
@@ -107,6 +101,11 @@
       "icd10": "МКБ-10"
     }
   },
+  "device": {
+    "name": "{{browser}} на {{os}}",
+    "unknown": "Неизвестный браузер",
+    "mcpClient": "Клиент MCP"
+  },
   "emergencyContacts": {
     "actions": {
       "addNew": "Добавить экстренный контакт"
@@ -134,7 +133,6 @@
     },
     "viewModal": {
       "contactInfo": "📞 Контактная информация",
-      "editContact": "Редактировать контакт",
       "icon": "🚨",
       "notes": "📝 Заметки",
       "primaryPhone": "Основной телефон",
@@ -427,6 +425,26 @@
       "vaccineInfo": "Информация о вакцине"
     }
   },
+  "inlineCreate": {
+    "add": {
+      "condition": "Добавить заболевание",
+      "injury": "Добавить травму",
+      "medication": "Добавить лекарство",
+      "treatment": "Добавить лечение",
+      "labResult": "Добавить результат анализа",
+      "equipment": "Добавить оборудование",
+      "procedure": "Добавить процедуру",
+      "symptom": "Добавить симптом",
+      "visit": "Добавить визит"
+    },
+    "createError": "Не удалось создать. Попробуйте ещё раз.",
+    "created": "Создано.",
+    "createdLinked": "Создано и связано.",
+    "createdPending": "Создано. Будет связано при сохранении.",
+    "linkFailed": "Создано, но связать не удалось. Вы можете связать из списка.",
+    "loadError": "Не удалось открыть эту форму. В окне позади ничего не изменилось. Попробуйте ещё раз.",
+    "uploadFailed": "Создано, но некоторые файлы не удалось загрузить. Вы можете добавить их при редактировании."
+  },
   "insurance": {
     "actions": {
       "addNew": "+ Добавить страховку"
@@ -499,60 +517,41 @@
   "key": "По умолчанию {{var}}",
   "labels": {
     "addCustom": "+ Добавить \"{{value}}\"",
-    "cancelEdit": "Cancel edit",
     "conditionsAvailableToLink": "Доступно для связывания: {{count}} заболеваний",
-    "deleteRelationship": "Delete relationship",
-    "editRelationship": "Edit relationship",
-    "expectedFrequency": "Expected frequency",
-    "labResultsAvailableToLink_one": "{{count}} lab results available to link",
-    "labResultsAvailableToLink_other": "{{count}} lab results available to link",
-    "linkedLabResults": "Связанные результаты анализов",
-    "linkedMedications": "Связанные лекарства",
+    "expectedFrequency": "Ожидаемая частота",
+    "labResultsAvailableToLink_one": "Результатов исследований, доступных для связывания: {{count}}",
+    "labResultsAvailableToLink_other": "Результатов исследований, доступных для связывания: {{count}}",
     "loading": "Загрузка...",
-    "loadingLabResults": "Загрузка результатов анализов...",
+    "opensInNewTab": "(откроется в новой вкладке)",
+    "verifyingAuthentication": "Проверка аутентификации...",
     "loadingOption": "Загрузка {{option}}...",
-    "loadingRelatedConditions": "Загрузка связанных заболеваний...",
     "medicationsAvailableToLink": "Доступно для связывания: {{count}} лекарств",
     "new": "Новый",
     "no": "Нет",
-    "noConditionsLinked": "Нет заболеваний, связанных с этим результатом анализа",
     "noConditionsLinkedToMedication": "Нет заболеваний, связанных с этим лекарством",
-    "noDate": "No date",
+    "noDate": "Нет даты",
     "noEncountersLinked": "Визиты не связаны с этим лечением",
     "noEquipmentLinked": "Оборудование не связано с этим лечением",
     "noLabResultsLinked": "Результаты анализов не связаны с этим визитом",
-    "noLabResultsLinkedToCondition": "Результаты анализов не связаны с данным заболеванием",
     "noMedicationsLinked": "Нет лекарств, связанных с этим заболеванием",
-    "noMedicationsLinkedToLabResult": "No medications linked to this lab result",
     "none": "Нет",
-    "noProceduresLinked": "No procedures linked to this lab result",
     "noRating": "Нет оценки",
     "notAvailable": "Н/Д",
     "notCompleted": "Не завершено",
-    "noTreatmentsLinked": "No treatments linked to this lab result",
-    "noVisitsLinked": "Визиты не связаны с этим результатом анализа",
     "ordered": "Назначено",
     "phoneNumber": "Номер телефона",
     "pleaseTryAgain": "Попробуйте снова.",
     "ratingStars": "{{count}}/5 звёзд",
     "ratingStars_one": "{{count}}/5 звезда",
     "ratingStars_other": "{{count}}/5 звёзд",
-    "saveRelationship": "Save relationship",
-    "selectPurpose": "Выберите цель",
     "viewDetails": "Просмотреть подробности",
     "viewPharmacyDetails": "Просмотреть данные аптеки",
-    "visitDate": "Дата визита",
     "visitWebsite": "Перейти на сайт ↗",
     "yes": "Да"
   },
   "labResults": {
     "emptyLabResultMessage": "Вы создали результат анализа, но не добавили компоненты теста. Хотите удалить этот результат анализа?",
     "emptyLabResultWarning": "Результат анализа создан, но пуст",
-    "form": {
-      "linkedVisits": "Связанные визиты",
-      "linkVisitsDescription": "Свяжите этот результат анализа с визитами, на которых он был назначен или рассмотрен.",
-      "linkVisitsTitle": "Связать с визитами"
-    },
     "labResultCreated": "Результат анализа \"{{testName}}\" был создан. Теперь вы можете загрузить и разобрать ваш PDF.",
     "quickFormInstructions": "Введите название для этого результата анализа, затем вы сможете загрузить и разобрать ваш PDF.",
     "quickImportModalTitle": "Быстрый импорт PDF - Шаг {{step}} из 2",
@@ -574,7 +573,6 @@
     },
     "loading": "Загрузка лекарств...",
     "modal": {
-      "editMedication": "Редактировать лекарство",
       "labels": {
         "alternativeName": "Альтернативное название",
         "form": "Форма",
@@ -608,79 +606,35 @@
   "messages": {
     "checkBackSoon": "Скоро будут обновления!",
     "clearAll": "Очистить всё",
-    "confirmRemoveConditionRelationship": "Вы уверены, что хотите убрать эту связь с заболеванием?",
+    "confirmDeleteEntity": "Вы уверены, что хотите удалить этот элемент ({{entity}})?",
+    "entityCreated": "Создано успешно: {{entity}}!",
+    "entityUpdated": "Обновлено успешно: {{entity}}!",
+    "entityDeleted": "Удалено успешно: {{entity}}!",
     "confirmRemoveEquipmentRelationship": "Вы уверены, что хотите удалить эту связь с оборудованием?",
     "confirmRemoveLabResultLink": "Удалить эту связь с результатом анализа?",
-    "confirmRemoveLabResultRelationship": "Remove this lab result link?",
-    "confirmRemoveMedicationLink": "Remove this medication link?",
+    "confirmRemoveLabResultRelationship": "Удалить связь с этим результатом исследования?",
     "confirmRemoveMedicationRelationship": "Вы уверены, что хотите убрать эту связь с лекарством?",
-    "confirmRemoveProcedureLink": "Remove this procedure link?",
-    "confirmRemoveTreatmentLink": "Remove this treatment link?",
-    "confirmRemoveVisitLink": "Удалить эту связь с визитом?",
     "displayError": "Невозможно отобразить этот элемент. Попробуйте обновить страницу.",
     "doNotClose": "Пожалуйста, не закрывайте это окно и не переходите на другую страницу",
     "failedToLinkLabResult": "Не удалось связать результат анализа",
-    "failedToLinkMedication": "Failed to link medication",
-    "failedToLinkProcedure": "Failed to link procedure",
-    "failedToLinkTreatment": "Failed to link treatment",
-    "failedToLinkVisit": "Не удалось связать визит",
     "failedToUnlinkLabResult": "Не удалось отвязать результат анализа",
-    "failedToUnlinkMedication": "Failed to unlink medication",
-    "failedToUnlinkProcedure": "Failed to unlink procedure",
-    "failedToUnlinkTreatment": "Failed to unlink treatment",
-    "failedToUnlinkVisit": "Не удалось отвязать визит",
-    "failedToUpdateRelationship": "Не удалось обновить связь",
     "processing": "Обработка...",
     "selectLabResult": "Пожалуйста, выберите результат анализа",
-    "selectMedication": "Please select a medication",
-    "selectProcedure": "Please select a procedure",
-    "selectTreatment": "Please select a treatment",
-    "selectVisit": "Пожалуйста, выберите визит",
     "underDevelopment": "Данный раздел в настоящее время разрабатывается.",
     "updateSuccess": "Успешно обновлено"
   },
   "modals": {
-    "chooseConditionsToLink": "Выберите заболевания для связывания",
-    "chooseConditionToLink": "Выберите заболевание для связывания",
-    "chooseLabResultsToLink": "Choose lab results to link",
     "chooseLabResultToLink": "Выберите результат анализа для связывания",
-    "chooseMedicationToLink": "Выберите лекарства для связывания",
-    "chooseOneMedicationToLink": "Choose a medication to link",
-    "chooseProcedureToLink": "Choose a procedure to link",
-    "chooseTreatmentToLink": "Choose a treatment to link",
-    "chooseVisitToLink": "Выберите визит для связывания",
-    "describeConditionRelevance": "Опишите, как это заболевание связано с результатом анализа (необязательно)",
     "describeConditionRelevanceMedication": "Опишите, как это заболевание связано с лекарством",
-    "describeLabResultRelevance": "Опишите, как этот результат анализа связан с данным визитом",
-    "describeMedicationLabResultRelevance": "Describe how this medication relates to this lab result",
     "describeMedicationRelevance": "Опишите, как это лекарство связано с заболеванием",
-    "describeProcedureRelevance": "Describe how this procedure relates to this lab result",
-    "describeTreatmentRelevance": "Describe how this treatment relates to this lab result",
-    "describeVisitRelevance": "Опишите, как этот визит связан с данным результатом анализа",
-    "expectedFrequencyPlaceholder": "e.g. Monthly, Every 3 months",
     "linkConditionsToMedication": "Связать заболевания с лекарством",
-    "linkConditionToLabResult": "Связать заболевание с результатом анализа",
-    "linkLabResultsToCondition": "Link Lab Results to Condition",
     "linkLabResultToVisit": "Связать результат анализа с визитом",
     "linkMedicationsToCondition": "Связать лекарства с заболеванием",
-    "linkMedicationToLabResult": "Link Medication to Lab Result",
-    "linkProcedureToLabResult": "Link Procedure to Lab Result",
-    "linkTreatmentToLabResult": "Link Treatment to Lab Result",
-    "linkVisitToLabResult": "Связать визит с результатом анализа",
     "noRelevanceNoteProvided": "Примечание о связи не указано",
-    "purpose": "Цель",
     "relevanceNote": "Примечание о связи",
     "relevanceNoteOptional": "Примечание о связи (необязательно)",
-    "selectCondition": "Выберите заболевание",
     "selectConditions": "Выберите заболевания",
-    "selectLabResult": "Выберите результат анализа",
-    "selectLabResults": "Select Lab Results",
-    "selectMedication": "Select Medication",
-    "selectMedications": "Выберите лекарства",
-    "selectProcedure": "Select Procedure",
-    "selectPurpose": "Выберите цель",
-    "selectTreatment": "Select Treatment",
-    "selectVisit": "Выберите визит"
+    "selectLabResult": "Выберите результат анализа"
   },
   "noResults": "Врачи не найдены",
   "pagination": {
@@ -857,7 +811,6 @@
     "loading": "Загрузка аптек...",
     "viewModal": {
       "contact": "КОНТАКТНАЯ ИНФОРМАЦИЯ",
-      "editButton": "Редактировать аптеку",
       "location": "МЕСТОПОЛОЖЕНИЕ",
       "storeNumber": "Филиал №",
       "title": "Данные аптеки"
@@ -991,6 +944,38 @@
       "title": "Подробности процедуры"
     }
   },
+  "linkPanels": {
+    "addRelated": "Добавьте {{items}}, связанные с {{record}}.",
+    "items": {
+      "medications": "лекарства",
+      "labResults": "результаты анализов",
+      "visits": "визиты",
+      "procedures": "процедуры",
+      "treatments": "виды лечения",
+      "injuries": "травмы",
+      "symptoms": "симптомы",
+      "conditions": "заболевания",
+      "equipment": "медицинские устройства",
+      "imagingStudies": "исследования визуализации"
+    },
+    "records": {
+      "visit": "этим визитом",
+      "labResult": "этим результатом анализа",
+      "medication": "этим лекарством",
+      "procedure": "этой процедурой",
+      "condition": "этим заболеванием",
+      "treatment": "этим лечением",
+      "injury": "этой травмой",
+      "symptom": "этим симптомом",
+      "imagingStudy": "этим исследованием визуализации"
+    }
+  },
+  "recordRelationships": {
+    "linkFailed": "Запись создана, но некоторые связи с визитами не удалось сохранить. Вы можете добавить их, отредактировав запись.",
+    "labResultLinkFailed": "Запись создана, но некоторые связи с результатами анализов не удалось сохранить. Вы можете добавить их, отредактировав запись.",
+    "imagingStudyLinkFailed": "Запись создана, но некоторые связи с исследованиями визуализации не удалось сохранить. Вы можете добавить их, отредактировав запись.",
+    "recordLinkFailed": "Запись создана, но некоторые связи не удалось сохранить. Вы можете добавить их, отредактировав запись."
+  },
   "search": {
     "activeFilterCount": "{{count}} активных фильтров",
     "activeFilterCount_one": "{{count}} активный фильтр",
@@ -1005,9 +990,12 @@
     "columnType": "Тип записи",
     "dateLabels": {
       "diagnosed": "Диагностировано",
+      "donated": "Сдано",
       "given": "Введено",
       "identified": "Обнаружено",
+      "injured": "Получена",
       "performed": "Выполнено",
+      "prescribed": "Назначено",
       "recorded": "Записано",
       "started": "Начато",
       "tested": "Проведён тест",
@@ -1019,11 +1007,15 @@
     "expandFilters": "Развернуть фильтры",
     "fallbacks": {
       "allergy": "Аллергия",
+      "donation": "Донация",
       "encounter": "Визит",
+      "equipment": "Оборудование",
       "immunization": "Прививка",
+      "injury": "Травма",
       "medication": "Лекарство",
       "procedure": "Процедура",
-      "record": "Запись"
+      "record": "Запись",
+      "symptom": "Симптом"
     },
     "filterByTag": "Фильтр по тегу: {{tag}}",
     "filtered": "(отфильтровано)",
@@ -1065,7 +1057,6 @@
     "sortDateNewest": "Дате (сначала новые)",
     "sortDateOldest": "Дате (сначала старые)",
     "sortRelevance": "Релевантности",
-    "sortTitle": "Названию",
     "subtitle": "Поиск по всем медицинским записям",
     "subtitles": {
       "result": "Результат: {{value}}"
@@ -1085,6 +1076,7 @@
     "allergies": "Поиск аллергий, реакций, тегов...",
     "conditions": "Поиск заболеваний, заметок, тегов...",
     "emergencyContacts": "Поиск контактов, родства, телефонов, email...",
+    "equipment": "Поиск оборудования...",
     "familyHistory": "Поиск родственников, заболеваний, заметок...",
     "generic": "Поиск...",
     "immunizations": "Поиск прививок, вакцин, тегов...",
@@ -1107,6 +1099,7 @@
     "mildImpact": "Лёгкая - Незначительное влияние",
     "moderate": "Средняя - Заметные симптомы",
     "moderateImpact": "Средняя - Заметное влияние",
+    "none": "Отсутствует - Нет дискомфорта",
     "severe": "Тяжёлая - Значительная реакция",
     "severeImpact": "Тяжёлая - Значительное влияние"
   },
@@ -1185,7 +1178,6 @@
     "viewModal": {
       "acute": "Острый",
       "confirmDeleteEpisode": "Вы уверены, что хотите удалить этот эпизод?",
-      "deleteSymptom": "Удалить симптом",
       "editSymptom": "Редактировать симптом",
       "episodeHistory": "История эпизодов",
       "generalNotes": "Общие заметки",
@@ -1228,6 +1220,7 @@
       "createFailed": "Не удалось создать тег",
       "deleteFailed": "Не удалось удалить тег",
       "editFailed": "Не удалось обновить тег",
+      "invalidCharacters": "Теги могут содержать только буквы, цифры и . - :",
       "loadFailed": "Не удалось загрузить теги",
       "replaceFailed": "Не удалось заменить тег"
     },
@@ -1239,7 +1232,7 @@
     "noTags": "Теги не найдены",
     "noTagsDescription": "Начните использовать теги в медицинских записях, чтобы увидеть их здесь.",
     "noTagsSearch": "Нет тегов, соответствующих поиску.",
-    "pressEnterToAdd": "Нажмите Enter, чтобы добавить тег",
+    "pressEnterToAdd": "Введите тег и нажмите Enter, чтобы создать новый тег",
     "replaceModal": {
       "description": "\"{{oldTag}}\" будет заменён на \"{{newTag}}\" во всех {{count}} записях.",
       "description_one": "\"{{oldTag}}\" будет заменён на \"{{newTag}}\" в {{count}} записи.",
@@ -1287,7 +1280,6 @@
     "createNew": "Создать новое",
     "form": {
       "createTreatment": "Создать лечение",
-      "createWithLinks": "Создание плана лечения и связывание элементов...",
       "creatingWithLinks": "Создание лечения и связывание элементов...",
       "descriptionDesc": "Краткое описание лечения",
       "descriptionPlaceholder": "Опишите лечение",
@@ -1321,6 +1313,85 @@
       "updateTreatment": "Обновить лечение"
     },
     "linkExisting": "Связать существующее",
+    "links": {
+      "addEquipmentFailed": "Не удалось связать оборудование",
+      "chooseEquipment": "Выберите оборудование для связи",
+      "chooseLabResults": "Выберите результаты анализов для связи",
+      "chooseMedications": "Выберите лекарства для связи",
+      "chooseVisits": "Выберите визиты для связи",
+      "createAndLinkEquipment": "Создать и связать оборудование",
+      "deleteEquipmentFailed": "Не удалось удалить связь с оборудованием",
+      "durationExample": "напр., 2 недели, до исчезновения симптомов",
+      "durationOptional": "Длительность (необязательно)",
+      "durationPlaceholder": "Длительность (напр., 2 недели)",
+      "equipmentFallback": "ID оборудования: {{id}}",
+      "equipmentModalTitle": "Связать оборудование с лечением",
+      "equipmentNotePlaceholder": "Опишите, как это оборудование связано с лечением",
+      "expectedFrequencyDescription": "Как часто следует проводить этот анализ",
+      "expectedFrequencyExample": "напр., ежемесячно, еженедельно, по необходимости",
+      "expectedFrequencyOptional": "Ожидаемая частота (необязательно)",
+      "expectedFrequencyPlaceholder": "Ожидаемая частота (напр., ежемесячно)",
+      "labResultFallback": "ID результата анализа: {{id}}",
+      "labResultNotePlaceholder": "Опишите, как этот результат анализа связан с лечением",
+      "labResultsEmpty": "Свяжите результаты анализов, чтобы отслеживать исходные, контрольные и итоговые анализы.",
+      "labResultsModalTitle": "Связать результаты анализов с лечением",
+      "linkSelectedCount": "Связать выбранные ({{count}})",
+      "linkSettings": "Параметры связи",
+      "loadEquipmentFailed": "Не удалось загрузить связи с оборудованием",
+      "medicationFallback": "ID лекарства: {{id}}",
+      "medicationNotePlaceholder": "Опишите, как это лекарство связано с лечением",
+      "medicationsEmpty": "Свяжите лекарства, чтобы отслеживать назначения в этом плане лечения.",
+      "medicationsModalTitle": "Связать лекарства с лечением",
+      "model": "Модель",
+      "overridePharmacy": "Другая аптека",
+      "overridePrescriber": "Другой назначивший врач",
+      "pharmacy": "Аптека для лечения",
+      "pharmacyFallback": "Аптека № {{id}}",
+      "prescriber": "Назначивший врач",
+      "purposeDescription": "Почему этот анализ входит в план лечения",
+      "purposeOptional": "Цель (необязательно)",
+      "result": "Результат",
+      "selectEquipment": "Выбрать оборудование",
+      "selectLabResults": "Выбрать результаты анализов",
+      "selectMedications": "Выбрать лекарства",
+      "selectPurpose": "Выберите цель",
+      "selectVisitType": "Выберите тип визита",
+      "selectVisits": "Выбрать визиты",
+      "specificDosageDescription": "Заменяет стандартную дозировку лекарства для этого лечения",
+      "specificDosageExample": "напр., 400 мг 3 раза в день во время еды",
+      "specificDosageOptional": "Особая дозировка (необязательно)",
+      "specificDosagePlaceholder": "Особая дозировка (напр., 400 мг 3 раза в день)",
+      "specificFrequencyPlaceholder": "Частота (напр., каждые 8 часов)",
+      "specificSettingsDescription": "Настройки оборудования для этого лечения",
+      "specificSettingsExample": "напр., Давление: 10 смH2O, Поток: 2 л/мин",
+      "specificSettingsOptional": "Особые настройки (необязательно)",
+      "specificSettingsPlaceholder": "Особые настройки (напр., Давление: 10 смH2O)",
+      "timingExample": "напр., принимать за 30 мин до ЛФК",
+      "timingOptional": "Указания по времени приёма (необязательно)",
+      "timingPlaceholder": "Указания по времени приёма",
+      "updateEquipmentFailed": "Не удалось обновить связь с оборудованием",
+      "usageFrequencyDescription": "Как часто это оборудование используется в этом лечении",
+      "usageFrequencyExample": "напр., каждую ночь, по необходимости, 3 раза в день",
+      "usageFrequencyOptional": "Частота использования (необязательно)",
+      "usageFrequencyPlaceholder": "Частота использования (напр., каждую ночь, по необходимости)",
+      "visitFallback": "Визит",
+      "visitLabel": "Метка визита",
+      "visitLabelDescription": "Отнесите этот визит к этапу плана лечения",
+      "visitLabelOptional": "Метка визита (необязательно)",
+      "visitLabels": {
+        "final": "Заключительный визит",
+        "followUp": "Повторный визит",
+        "initial": "Первичный визит",
+        "review": "Контроль"
+      },
+      "visitNotePlaceholder": "Опишите, как этот визит связан с лечением",
+      "visitSequenceDescription": "Порядковый номер визита в плане лечения",
+      "visitSequenceExample": "напр., 1, 2, 3...",
+      "visitSequenceOptional": "Порядковый номер визита (необязательно)",
+      "visitSequencePlaceholder": "Порядковый номер визита (1, 2, 3...)",
+      "visitsEmpty": "Свяжите визиты, чтобы отслеживать приёмы, относящиеся к этому плану лечения.",
+      "visitsModalTitle": "Связать визиты с лечением"
+    },
     "loadingTreatments": "Загрузка лечения...",
     "medications": {
       "default": "(из лекарства)",
@@ -1332,8 +1403,10 @@
     },
     "mode": {
       "advancedDescription": "План, ориентированный на лекарства, с индивидуальными настройками для каждого препарата",
+      "confirmSimpleDropsMedications": "В простом режиме лекарства не связываются. Переключиться на простой режим и убрать выбранные лекарства?",
       "label": "Режим лечения",
       "simple": "Простой",
+      "simpleBlockedByMedications": "Сохранённый план лечения нельзя перевести в простой режим, пока к нему привязаны лекарства. Сначала удалите связи на вкладке «Лекарства».",
       "simpleDescription": "Базовое отслеживание с расписанием и дозировкой"
     },
     "noEquipmentLinkedDescription": "Найдите и свяжите медицинское оборудование, используемое в этом лечении.",
@@ -1358,15 +1431,14 @@
     }
   },
   "validation": {
-    "fieldRequired": "{{field}} is required",
-    "noPatientSelected": "No patient selected. Please select a patient first."
+    "fieldRequired": "Поле «{{field}}» обязательно",
+    "noPatientSelected": "Пациент не выбран. Сначала выберите пациента."
   },
   "viewToggle": {
     "cards": "Карточки",
     "components": "Результаты тестов",
     "label": "Режим просмотра",
     "labwork": "Лабораторная работа",
-    "stacked": "Сложенные",
     "table": "Таблица"
   },
   "visits": {
@@ -1379,10 +1451,7 @@
     "editVisit": "Редактировать визит",
     "form": {
       "addVisit": "Добавить визит",
-      "chooseLabResultsToLink": "Choose lab results to link",
-      "labResultsDescription": "Link lab results relevant to this visit. You can set purpose and notes after creating the visit.",
       "savingVisit": "Сохранение визита...",
-      "selectLabResults": "Select Lab Results",
       "tabs": {
         "clinical": "Клиника",
         "visitInfo": "Информация о визите"
@@ -1391,8 +1460,8 @@
     },
     "loadingVisits": "Загрузка визитов...",
     "notifications": {
-      "labResultLinkFailed": "Visit was created, but some lab results could not be linked. You can link them manually by editing the visit.",
-      "labResultLinkWarning": "Lab Result Linking Issue"
+      "relationshipLinkFailed": "Визит создан, но некоторые связи не удалось сохранить. Вы можете добавить их, отредактировав визит.",
+      "relationshipLinkWarning": "Проблема со связями"
     },
     "noVisitsFound": "Медицинские визиты не найдены",
     "table": {
@@ -1403,7 +1472,6 @@
     "viewModal": {
       "chiefComplaint": "Основная жалоба",
       "clinicalInformation": "Клиническая информация",
-      "editVisit": "Редактировать визит",
       "followUpInstructions": "Рекомендации по последующему наблюдению",
       "generalVisit": "Общий визит",
       "location": "Местоположение",
@@ -1415,6 +1483,17 @@
       "title": "Визит - {{date}}",
       "treatmentPlan": "План лечения",
       "visitInformation": "Информация о визите"
+    },
+    "relationships": {
+      "availableToLink": "Доступно для связи: {{count}}",
+      "confirmRemove": "Удалить эту связь?",
+      "editLink": "Изменить примечание связи",
+      "linkSelected": "Связать выбранные",
+      "modalTitle": "Связать: {{section}}",
+      "none": "Пока ничего не связано.",
+      "purpose": "Цель",
+      "removeLink": "Удалить связь",
+      "selectPlaceholder": "Выберите записи для связи"
     }
   },
   "vitals": {

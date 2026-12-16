@@ -6,11 +6,13 @@ custom exception classes for different error types, database error handling,
 and integration with our structured logging system.
 """
 
-import traceback
 from contextlib import contextmanager
 from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import (
+    http_exception_handler as default_http_exception_handler,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import (
@@ -19,6 +21,7 @@ from sqlalchemy.exc import (
     OperationalError,
     SQLAlchemyError,
 )
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.status import (
     HTTP_400_BAD_REQUEST,
     HTTP_401_UNAUTHORIZED,
@@ -40,6 +43,7 @@ from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
 from app.core.logging.helpers import log_endpoint_error, log_security_event
 from app.core.utils.client_ip import get_client_ip
+from app.schemas.merged_rules import MergedRuleError
 
 # Initialize logger for error handling
 logger = get_logger(__name__, "app")
@@ -69,12 +73,13 @@ class APIException(Exception):
         self.http_status_code = http_status_code
         self.status = status
         self.headers: dict[str, str] = {}
+        self.data: Any = None
         super().__init__(self.message)
 
     def to_response_model(self, data=None):
         """Convert exception to a ResponseModel for JSON serialization."""
         return ResponseModel(
-            data=data,
+            data=data if data is not None else self.data,
             status=self.status,
             message=self.message,
             error_code=self.error_code,
@@ -95,10 +100,12 @@ class MedicalRecordsAPIException(APIException):
         request: Optional[Request] = None,
         context: Optional[dict[str, Any]] = None,
         headers: Optional[dict[str, str]] = None,
+        data: Any = None,
     ):
         super().__init__(error_code, http_status_code, status, message, description)
         if headers:
             self.headers = headers
+        self.data = data
         self._log_exception(request, context)
 
     def _log_exception(
@@ -400,7 +407,10 @@ def handle_database_errors(
                 request=request,
                 context=error_context,
             ) from e
-        elif "FOREIGN KEY constraint failed" in error_msg:
+        elif (
+            "FOREIGN KEY constraint failed" in error_msg
+            or "violates foreign key constraint" in error_msg
+        ):
             raise BusinessLogicException(
                 message="Invalid reference",
                 description="The operation references a non-existent record",
@@ -554,9 +564,10 @@ def create_fallback_exception_handler():
         Fallback handler for unhandled exceptions with detailed logging.
         """
         user_ip = get_client_ip(request)
-        tb = traceback.format_exc()
 
-        # Log comprehensive error information
+        # Log comprehensive error information. exc_info (rather than a pre-formatted
+        # traceback in `extra`) is what the JSON log file persists, with SQL
+        # parameter values removed; it also works outside an active except block.
         logger.error(
             f"Unhandled exception on {request.method} {request.url.path}",
             extra={
@@ -567,9 +578,9 @@ def create_fallback_exception_handler():
                 "method": request.method,
                 "exception_type": type(exc).__name__,
                 "exception_message": str(exc),
-                "traceback": tb,
                 "user_agent": request.headers.get("user-agent", "unknown"),
             },
+            exc_info=(type(exc), exc, exc.__traceback__),
         )
 
         # Create internal server error response
@@ -602,6 +613,46 @@ _HTTP_STATUS_TO_CODE = {
 }
 
 
+_BODY_PARSE_FAILURE_DETAIL = "There was an error parsing the body"
+
+
+def _is_server_side_body_read_failure(exc: StarletteHTTPException) -> bool:
+    """True when FastAPI's generic body-parse 400 wraps an OS error, e.g. an unwritable temp dir."""
+    return (
+        exc.status_code == HTTP_400_BAD_REQUEST
+        and exc.detail == _BODY_PARSE_FAILURE_DETAIL
+        and isinstance(exc.__cause__, OSError)
+    )
+
+
+def _body_read_failure_response(request: Request, cause: OSError) -> JSONResponse:
+    # errno and strerror only: the OS message can embed a file path.
+    reason = f"{type(cause).__name__} [Errno {cause.errno}] {cause.strerror}"
+    logger.error(
+        f"Request body could not be buffered on {request.method} {request.url.path}; "
+        "check that the temp directory is writable",
+        extra={
+            LogFields.CATEGORY: "app",
+            LogFields.EVENT: "request_body_buffer_failed",
+            LogFields.IP: get_client_ip(request),
+            LogFields.ERROR: reason,
+            "url_path": str(request.url.path),
+            "method": request.method,
+        },
+    )
+    api_exception = MedicalRecordsAPIException(
+        error_code=ExceptionCode.INTERNAL_SERVER_ERROR,
+        http_status_code=HTTP_500_INTERNAL_SERVER_ERROR,
+        status=ExceptionStatus.FAIL,
+        message="The server could not process the uploaded data",
+        request=request,
+    )
+    return JSONResponse(
+        status_code=api_exception.http_status_code,
+        content=api_exception.to_response_model().model_dump(exclude_none=False),
+    )
+
+
 def setup_error_handling(app: FastAPI):
     """
     Setup comprehensive error handling for the FastAPI application.
@@ -621,6 +672,13 @@ def setup_error_handling(app: FastAPI):
             headers=exc.headers or None,
         )
 
+    @app.exception_handler(MergedRuleError)
+    async def merged_rule_error_handler(request: Request, exc: MergedRuleError):
+        return await api_exception_handler(
+            request,
+            ValidationException(message=str(exc), validation_errors=[str(exc)]),
+        )
+
     # Replace default validation error handler with our enhanced version
     app.add_exception_handler(
         RequestValidationError, create_enhanced_validation_error_handler()
@@ -629,9 +687,18 @@ def setup_error_handling(app: FastAPI):
     # Add fallback handler for any unhandled exceptions
     app.add_exception_handler(Exception, create_fallback_exception_handler())
 
-    @app.exception_handler(HTTPException)
-    async def http_exception_handler(request: Request, exc: HTTPException):
-        """Convert standard FastAPI HTTPExceptions to our standardized response format."""
+    # Starlette's base class, so the body-read failure FastAPI raises reaches us.
+    @app.exception_handler(StarletteHTTPException)
+    async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+        """Convert app-raised HTTPExceptions to our standardized response format.
+
+        Framework-raised ones (router 404/405, static files) keep FastAPI's default response.
+        """
+        if _is_server_side_body_read_failure(exc):
+            return _body_read_failure_response(request, exc.__cause__)
+        if not isinstance(exc, HTTPException):
+            return await default_http_exception_handler(request, exc)
+
         # A raiser that knows which rule fired says so in X-Error-Code; the status
         # alone cannot distinguish the several failures that share one code.
         declared_code = (exc.headers or {}).get("X-Error-Code")

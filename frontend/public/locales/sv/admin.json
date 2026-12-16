@@ -39,14 +39,54 @@
   },
   "auditLog": {
     "actionFilter": "Åtgärd",
+    "actions": {
+      "activated": "Aktiverad",
+      "backup_codes_regenerated": "Reservkoder skapade på nytt",
+      "backup_created": "Säkerhetskopia skapad",
+      "cancelled": "Avbruten",
+      "completed": "Slutförd",
+      "created": "Skapad",
+      "deactivated": "Inaktiverad",
+      "deleted": "Borttagen",
+      "downloaded": "Nedladdad",
+      "login": "Inloggad",
+      "login_failed": "Misslyckad inloggning",
+      "logout": "Utloggad",
+      "maintenance_completed": "Underhåll slutfört",
+      "maintenance_started": "Underhåll startat",
+      "sessions_revoked": "Andra enheter utloggade",
+      "sign_in_lockout_cleared": "Inloggningsspärr hävd",
+      "two_factor_disabled": "Tvåstegsverifiering av",
+      "two_factor_enabled": "Tvåstegsverifiering på",
+      "two_factor_reset": "Tvåstegsverifiering återställd",
+      "updated": "Uppdaterad",
+      "uploaded": "Uppladdad",
+      "viewed": "Visad"
+    },
+    "actorFilter": "Vem som agerade",
+    "actorMcp": "Endast AI-agenter (MCP)",
     "dateRange": "Datumintervall",
     "entityTypeFilter": "Enhetstyp",
     "errorLoading": "Fel vid laddning av granskningslogg",
+    "failureReasons": {
+      "code_reused": "Koden redan använd",
+      "deactivated": "Kontot inaktiverat",
+      "locked": "För många misslyckanden, spärrad",
+      "unknown_user": "Okänt användarnamn",
+      "wrong_code": "Fel kod",
+      "wrong_password": "Fel lösenord"
+    },
     "filterByAction": "Filtrera efter åtgärd",
+    "filterByActor": "Filtrera efter vem som agerade",
     "filterByDateRange": "Filtrera efter datumintervall",
     "filterByEntityType": "Filtrera efter enhetstyp",
     "filterByUser": "Filtrera efter användare",
     "loading": "Laddar granskningslogg...",
+    "lockoutEnded": {
+      "admin": "Inloggningsspärren hävdes av en administratör: {{username}}",
+      "expired": "Inloggningsspärren upphörde automatiskt: {{username}}",
+      "restart": "Inloggningsspärren upphörde vid en omstart av servern: {{username}}"
+    },
     "noLogs": "Inga aktivitetsloggar hittades",
     "pageInfo": "sida {{page}} av {{totalPages}}",
     "searchAriaLabel": "Sök aktivitetslogg",
@@ -56,10 +96,12 @@
     "system": "System",
     "tableHeaders": {
       "action": "Åtgärd",
+      "device": "Enhet",
       "entityType": "Enhetstyp",
       "recordId": "Post-ID",
       "timestamp": "Tidsstämpel"
     },
+    "unknownUser": "Okänd användare",
     "viewRecord": "Visa {{type}}-post",
     "viewRecordAriaLabel": "Visa {{type}} #{{id}}"
   },
@@ -91,7 +133,6 @@
       "completeCleanup": "Fullständig systemrensning",
       "deleteBackup": "Radera säkerhetskopia",
       "deleteConfirm": "Är du säker på att du vill radera säkerhetskopian \"{{filename}}\"?",
-      "discardChanges": "Förkasta ändringar",
       "executeCleanup": "Utför rensning",
       "proceedWithRestore": "Fortsätt med återställning",
       "restoreFromBackup": "Återställ från säkerhetskopia",
@@ -99,10 +140,7 @@
       "restorePreview": "Förhandsgranskning av återställning",
       "restoreSafetyNote": "En säkerhetskopia skapas automatiskt innan återställningsprocessen påbörjas.",
       "restoreWarning": "Detta kommer att återställa från säkerhetskopia och ERSÄTTA aktuell data!",
-      "stayOnSettings": "Stanna på inställningar",
-      "typeCleanupToConfirm": "Skriv <strong>RENSNING</strong> för att bekräfta",
-      "unsavedChanges": "Osparade ändringar",
-      "unsavedWarning": "Du har osparade ändringar i dina lagringsinställningar. Om du lämnar denna flik försvinner dina ändringar."
+      "typeCleanupToConfirm": "Skriv <strong>CLEANUP</strong> för att bekräfta"
     },
     "operations": {
       "advancedOptions": "Avancerade alternativ",
@@ -117,11 +155,11 @@
       "fullBackup": "Fullständig systemsäkerhetskopia",
       "fullBackupDesc": "Komplett säkerhetskopia (databas + filer)",
       "invalidFileType": "Ogiltig filtyp",
-      "invalidFileTypeDesc": "Välj en .sql- eller .zip-säkerhetskopieringsfil.",
+      "invalidFileTypeDesc": "Välj en .dump-, .sql- eller .zip-säkerhetskopieringsfil.",
       "moreOptions": "Fler alternativ",
       "title": "Säkerhetskopieringsåtgärder",
       "uploadBackup": "Ladda upp säkerhetskopia",
-      "uploadBackupDesc": "Ladda upp en extern säkerhetskopieringsfil (.sql eller .zip)"
+      "uploadBackupDesc": "Ladda upp en extern säkerhetskopieringsfil (.dump, .sql eller .zip)"
     },
     "preview": {
       "affectedData": "Påverkad data",
@@ -139,57 +177,49 @@
       "restoreMethod": "Återställningsmetod",
       "unknownType": "Okänd typ av säkerhetskopia"
     },
-    "retention": {
-      "backupsUnit": "säkerhetskopior",
-      "currentStatus_one": "<strong>Aktuell status:</strong> {{count}} säkerhetskopia lagrad (max: {{max}})",
-      "currentStatus_other": "<strong>Aktuell status:</strong> {{count}} säkerhetskopior lagrade (max: {{max}})",
-      "daysUnit": "dagar",
-      "maximumCount": "Maximalt antal säkerhetskopior",
-      "maximumCountDesc": "Varna när antalet säkerhetskopior överstiger denna gräns (valfritt)",
-      "minimumCount": "Minsta antal säkerhetskopior",
-      "minimumCountDesc": "Behåll alltid minst detta antal säkerhetskopior (oavsett ålder)",
-      "priority": "<strong>Prioritet:</strong> Minsta antal har alltid företräde framför tidsgränser",
-      "retentionDays": "Lagringstid (dagar)",
-      "retentionDaysDesc": "Radera säkerhetskopior äldre än detta antal dagar (utöver minsta antal)",
-      "retentionLogic": "Lagringslogik",
-      "saveRetention": "Spara lagringsinställningar",
-      "timeBasedCleanup": "<strong>Tidsbaserad rensning:</strong> Radera säkerhetskopior äldre än {{days}} dagar (utöver minsta antal)",
-      "title": "Inställningar för lagringstid"
-    },
     "schedule": {
+      "changeInSettings": "Ändra schema och lagringstid",
       "completedSuccessfully": "Slutfördes framgångsrikt",
-      "dayOfWeek": "Veckodag",
-      "dayOfWeekDesc": "Vilken dag ska den veckovisa säkerhetskopieringen köras?",
-      "days": {
-        "fri": "Fredag",
-        "mon": "Måndag",
-        "sat": "Lördag",
-        "sun": "Söndag",
-        "thu": "Torsdag",
-        "tue": "Tisdag",
-        "wed": "Onsdag"
-      },
+      "dayOfMonth": "Dag i månaden",
+      "dayOfMonthDesc": "Upp till den 28:e, så att säkerhetskopian körs varje månad.",
+      "daysOfWeek": "Veckodagar",
+      "daysOfWeekDesc": "Vilka dagar ska säkerhetskopieringen köras?",
       "failed": "Misslyckades: {{error}}",
       "frequency": "Säkerhetskopieringsfrekvens",
       "frequencyDesc": "Schemalägg automatiska fullständiga säkerhetskopior (databas + filer)",
+      "intervalHours": "Kör var",
+      "intervalHoursDesc": "Timmar mellan säkerhetskopior, upp till en vecka.",
       "lastBackup": "Senaste säkerhetskopia:",
       "nextScheduledRun": "Nästa schemalagda körning",
+      "noDays": "Välj minst en dag.",
       "presets": {
         "daily": "Dagligen",
-        "every12Hours": "Var 12:e timme",
-        "every6Hours": "Var 6:e timme"
+        "interval": "Var N:e timme",
+        "monthly": "Månadsvis"
       },
-      "saveSchedule": "Spara schema",
+      "preview": {
+        "cleanupOff": "Automatisk rensning är av, så de blir fler tills du rensar manuellt.",
+        "estimate_one": "Rensningen behåller cirka {{count}} schemalagd säkerhetskopia, ungefär {{size}}.",
+        "estimate_other": "Rensningen behåller cirka {{count}} schemalagda säkerhetskopior, ungefär {{size}}.",
+        "failed": "Förhandsvisningen kunde inte laddas.",
+        "loading": "Uppdaterar förhandsvisning",
+        "nextRuns": "Nästa körningar: {{runs}}"
+      },
+      "summary": {
+        "daily": "Dagligen kl. {{time}}",
+        "hourly": "Varje timme",
+        "interval_one": "Var {{count}}:e timme",
+        "interval_other": "Var {{count}}:e timme",
+        "monthly": "Månadsvis den {{day}} kl. {{time}}",
+        "weekly": "{{days}} kl. {{time}}"
+      },
       "timeOfDay": "Tid på dygnet",
       "timeOfDayDesc": "När ska säkerhetskopieringen köras? (24-timmarsformat)",
+      "timeZone": "Tidszon: {{zone}}",
       "title": "Schema för automatisk säkerhetskopiering",
       "unknownError": "Okänt fel"
     },
-    "subtitle": "Skapa och hantera systemsäkerhetskopior",
-    "tabs": {
-      "backups": "Säkerhetskopior"
-    },
-    "unsavedBadge": "Osparat"
+    "subtitle": "Skapa och hantera systemsäkerhetskopior"
   },
   "createUser": {
     "autoFeatures": {
@@ -294,6 +324,7 @@
     "clearFilter": "Rensa filter",
     "descriptions": {
       "allergy": "Patientallergier och reaktioner",
+      "blood_donation": "Blod-, plasma- och trombocytdonationer med kontrollvärden",
       "condition": "Medicinska tillstånd och diagnoser",
       "emergency_contact": "Kontaktuppgifter vid nödsituation för patienter",
       "encounter": "Patientbesök och bokningar",
@@ -309,12 +340,12 @@
       "lab_result": "Laboratorietestresultat och värden",
       "lab_result_file": "Labbresultatdokument och bilagor",
       "medical_equipment": "Medicintekniska produkter och utrustning förskrivna till patienter",
-      "medical_specialty": "Medical specialties (e.g. Cardiology) assigned to practitioners",
+      "medical_specialty": "Medicinska specialiteter (t.ex. kardiologi) som tilldelats vårdgivare",
       "medication": "Förskrivna mediciner och doseringar",
       "patient": "Patientdemografi och kontaktinformation",
       "patient_share": "Delningsrelationer av patientdata mellan användare",
       "pharmacy": "Apoteksplatser och kontaktinformation",
-      "practice": "Medical practices — contact details and multiple locations",
+      "practice": "Mottagningar — kontaktuppgifter och flera platser",
       "practitioner": "Vårdgivare och specialister",
       "procedure": "Medicinska ingrepp och operationer",
       "symptom": "Symtomdefinitioner och uppföljning",
@@ -324,8 +355,20 @@
       "vitals": "Blodtryck, hjärtfrekvens, temperatur"
     },
     "displayNames": {
-      "medical_specialty": "Medical Specialties",
-      "practice": "Practices"
+      "encounter": "Besök",
+      "entity_file": "Bifogade filer",
+      "family_condition": "Familjesjukdomar",
+      "family_history_share": "Delad familjehistorik",
+      "family_member": "Familjemedlemmar",
+      "injury_type": "Skadetyper",
+      "invitation": "Inbjudningar",
+      "lab_result_file": "Labbfiler",
+      "medical_specialty": "Medicinska specialiteter",
+      "patient": "Patienter",
+      "patient_share": "Delade patienter",
+      "practice": "Mottagningar",
+      "symptom_occurrence": "Symtomtillfällen",
+      "user": "Användare"
     },
     "fallbackWarning": "Kunde inte ladda modeller från servern. Visar inbyggd modellista.",
     "filterAriaLabel": "Filtrera datamodeller",
@@ -341,7 +384,7 @@
   "fieldRenderer": {
     "autoGenerated": "Autogenererat",
     "autoPopulated": "Fylls i automatiskt från aktuell användare",
-    "computedField": "Computed from related record (read-only)",
+    "computedField": "Beräknas från relaterad post (skrivskyddad)",
     "enterField": "Ange {{field}}...",
     "enterPassword": "Ange lösenord för ny användare...",
     "notApplicable": "Ej tillämpligt",
@@ -396,11 +439,6 @@
       "title": "Applikationsprestanda"
     },
     "scheduled": "Schemalagd: {{schedule}}",
-    "schedulePresets": {
-      "daily": "Dagligen",
-      "every_12_hours": "Var 12:e timme",
-      "every_6_hours": "Var 6:e timme"
-    },
     "services": {
       "adminInterface": "Administrationsgränssnitt",
       "apiStatus": "API-status",
@@ -426,9 +464,97 @@
     "subtitle": "Systemstatus och prestandamått i realtid",
     "title": "Systemhälsoövervakning"
   },
+  "mcp": {
+    "instance": {
+      "description": "När den är avstängd avvisas alla MCP-förfrågningar. Token och användarinställningar behålls och fungerar igen när den slås på igen.",
+      "label": "Tillåt AI-åtkomst (MCP) på den här instansen",
+      "turnedOff": "MCP inaktiverat för den här instansen",
+      "turnedOn": "MCP aktiverat för den här instansen"
+    },
+    "loadFailed": "Det gick inte att läsa in inställningarna för AI-åtkomst (MCP)",
+    "preview": "Förhandsversion",
+    "subtitle": "Åtkomst till journaler för AI-agenter via Model Context Protocol",
+    "title": "AI-åtkomst (MCP)",
+    "tokenLifetime": {
+      "label": "Längsta giltighetstid för tokens (dagar)",
+      "description": "Från 1 till {{limit}} dagar. Gäller även befintliga tokens, så en sänkning kan få vissa att gå ut direkt. En utgången token kan inte återställas.",
+      "save": "Spara giltighetstid",
+      "saved": "Längsta giltighetstid för tokens sparad."
+    },
+    "users": {
+      "title": "Användare",
+      "search": "Sök på namn, användarnamn eller e-post",
+      "statusFilter": {
+        "label": "Filtrera på status",
+        "all": "Alla statusar",
+        "allowed": "Tillåten",
+        "not_allowed": "Inte tillåten",
+        "with_tokens": "Med aktiva tokens"
+      },
+      "badge": {
+        "notAllowed": "Inte tillåten",
+        "off": "Tillåten, av",
+        "on_one": "På, {{count}} token",
+        "on_other": "På, {{count}} tokens",
+        "offWithTokens_one": "Tillåten, av, {{count}} token",
+        "offWithTokens_other": "Tillåten, av, {{count}} tokens"
+      },
+      "selectPage": "Välj alla på den här sidan",
+      "selectUser": "Välj {{username}}",
+      "allUsersMenu": "Alla användare",
+      "actions": {
+        "allow": "Tillåt",
+        "disallow": "Tillåt inte",
+        "revoke": "Återkalla tokens"
+      },
+      "allActions": {
+        "allow": "Tillåt alla användare",
+        "disallow": "Tillåt ingen användare",
+        "revoke": "Återkalla alla tokens"
+      },
+      "confirm": {
+        "allowAll": "Alla användare som finns nu kan då slå på AI-åtkomst, även de som sökningen eller filtret inte visar. Användare som läggs till senare är till att börja med inte tillåtna.",
+        "disallowAll": "Det gäller alla användare, även de som sökningen eller filtret inte visar. Deras tokens återkallas och AI-åtkomsten stängs av. Användare får en avisering om de har den händelsen påslagen.",
+        "revokeAll": "Alla tokens för alla användare återkallas, även för dem som sökningen eller filtret inte visar. Deras agenter förlorar åtkomsten direkt. Användare får en avisering om de har den händelsen påslagen.",
+        "disallow_one": "Tillåt inte {{count}} användare? Användarens tokens återkallas och AI-åtkomsten stängs av. En avisering skickas om händelsen är påslagen.",
+        "disallow_other": "Tillåt inte {{count}} användare? Deras tokens återkallas och AI-åtkomsten stängs av. De får en avisering om händelsen är påslagen.",
+        "revoke_one": "Återkalla alla tokens för {{count}} användare? Agenterna förlorar åtkomsten direkt. En avisering skickas om händelsen är påslagen.",
+        "revoke_other": "Återkalla alla tokens för {{count}} användare? Deras agenter förlorar åtkomsten direkt. De får en avisering om händelsen är påslagen."
+      },
+      "empty": "Inga användare matchar.",
+      "loadFailed": "Det gick inte att läsa in användarna.",
+      "selected_one": "{{count}} vald",
+      "selected_other": "{{count}} valda"
+    },
+    "userSection": {
+      "allowedLabel": "Får använda MCP",
+      "changedBy": "Senast ändrad av {{admin}} {{date}}",
+      "changedOn": "Senast ändrad {{date}}",
+      "disallowTitle": "Tillåt inte AI-åtkomst?",
+      "disallowBody": "Tokens för {{username}} återkallas och AI-åtkomsten stängs av. Åtkomstinställningarna sparas. En avisering skickas om händelsen är påslagen.",
+      "userSwitch": "Påslagen av användaren",
+      "on": "Ja",
+      "off": "Nej",
+      "tokens": "Aktiva tokens",
+      "noTokens": "Inga",
+      "revoke": "Återkalla",
+      "revokeNamed": "Återkalla {{name}}",
+      "created": "Skapad",
+      "expires": "Går ut",
+      "lastUsed": "Senast använd",
+      "neverUsed": "Aldrig",
+      "client": "Klient",
+      "clientUnknown": "Inte angiven",
+      "revokeTitle": "Återkalla token?",
+      "revokeBody": "Agenten som använder ”{{name}}” förlorar åtkomsten direkt. {{username}} får en avisering om händelsen är påslagen.",
+      "revokeAllBody": "Alla agenter som använder tokens för {{username}} förlorar åtkomsten direkt. En avisering skickas om händelsen är påslagen.",
+      "loadFailed": "Det gick inte att läsa in användarens AI-åtkomst.",
+      "auditLink": "Visa agenternas aktivitet i granskningsloggen"
+    }
+  },
   "medicalSpecialty": {
-    "description": "Description",
-    "name": "Name"
+    "description": "Beskrivning",
+    "name": "Namn"
   },
   "models": {
     "backToDataModels": "Tillbaka till datamodeller",
@@ -505,48 +631,117 @@
   },
   "practices": {
     "locations": {
-      "add": "Add location",
-      "empty": "No locations yet.",
-      "labelField": "Label",
-      "labelPlaceholder": "Main office",
-      "locationNumber": "Location {{num}}",
-      "moveDown": "Move down",
-      "moveUp": "Move up",
-      "title": "Locations"
+      "add": "Lägg till plats",
+      "empty": "Inga platser ännu.",
+      "labelField": "Etikett",
+      "labelPlaceholder": "Huvudmottagning",
+      "locationNumber": "Plats {{num}}",
+      "moveDown": "Flytta ned",
+      "moveUp": "Flytta upp",
+      "title": "Platser"
     },
-    "subtitle": "Manage medical practices — contact details, locations, and more.",
-    "title": "Practices"
+    "subtitle": "Hantera mottagningar — kontaktuppgifter, platser och mer.",
+    "title": "Mottagningar"
   },
   "practitioner": {
-    "quickAddSpecialty": "Add new specialty",
-    "specialtyPlaceholder": "Select a specialty",
-    "specialtySaved": "Specialty ready to use"
+    "quickAddSpecialty": "+ Lägg till ny specialitet…",
+    "specialtyPlaceholder": "Välj en specialitet",
+    "specialtySaved": "Specialiteten är redo att användas"
   },
   "settings": {
+    "backups": {
+      "autoCleanup": "Ta bort gamla säkerhetskopior automatiskt",
+      "autoCleanupDesc": "Efter varje schemalagd säkerhetskopiering tas säkerhetskopior som är äldre än gränsen nedan bort, även de som skapats manuellt.",
+      "maxCount": "Förväntat maximum",
+      "maxCountDesc": "Endast som referens. Säkerhetskopior över detta antal tas inte bort och blockeras inte.",
+      "minCount": "Behåll alltid minst",
+      "minCountDesc": "De senaste lyckade säkerhetskopiorna behålls oavsett ålder. Misslyckade försök räknas inte.",
+      "operationsLink": "Skapa, ladda ned och återställ säkerhetskopior på sidan Hantering av säkerhetskopior",
+      "retentionDays": "Ta bort säkerhetskopior äldre än",
+      "retentionDaysDesc": "Rensningen går aldrig under minsta antal.",
+      "scheduleUnavailable": "Schemat för säkerhetskopiering kunde inte läsas in."
+    },
     "dataRetention": {
-      "title": "Datalagring",
-      "trashRetention": "Lagringstid för papperskorg",
-      "trashRetentionDesc": "Antal dagar som raderade filer behålls i papperskorgen innan permanent radering"
+      "trashRetention": "Behåll borttagna filer i papperskorgen i",
+      "trashRetentionDesc": "Därefter tas filerna i papperskorgen bort permanent.",
+      "keepForever": "Behåll för alltid",
+      "activityLogRetention": "Behåll aktivitetshistorik i",
+      "activityLogRetentionDesc": "När en gräns är satt tas äldre poster, inklusive inloggningar och deras IP-adresser, bort en gång om dagen. De försvinner också från granskningsloggen och senaste aktivitet.",
+      "notificationHistoryRetention": "Behåll aviseringshistorik i",
+      "notificationHistoryRetentionDesc": "När en gräns är satt tas äldre skickade aviseringar bort en gång om dagen, även från varje användares aviseringshistorik i deras inställningar."
+    },
+    "deployment": {
+      "autoRedirectDesc": "Hålls utanför appen av samma skäl som läget endast SSO.",
+      "logLevel": "Loggnivå",
+      "logLevelDesc": "Hur detaljerat servern skriver till sina loggar.",
+      "privateUrls": "Privata integrationsadresser",
+      "privateUrlsDesc": "Om Paperless och Papra får använda LAN-, loopback- eller Docker-adresser.",
+      "ssoOnlyDesc": "Hålls utanför appen så att en trasig identitetsleverantör alltid kan återställas genom att redigera compose-filen."
+    },
+    "errors": {
+      "minAboveMax": "Får inte vara större än högsta antal säkerhetskopior.",
+      "outOfRange": "Ange ett heltal från {{min}} till {{max}}.",
+      "scheduleNotSaved": "Dina andra ändringar sparades, men inte schemat för säkerhetskopiering: {{error}}"
+    },
+    "groups": {
+      "accounts": "Konton",
+      "backupCleanup": "Rensning av säkerhetskopior",
+      "deployment": "Ändra dessa i docker-compose.yml eller .env och starta sedan om",
+      "retention": "Lagringstid",
+      "updates": "Uppdateringar"
     },
     "loading": "Laddar inställningar...",
-    "resetAll": "Återställ allt",
-    "saveAllChanges": "Spara alla ändringar",
+    "saveBar": {
+      "discard": "Ignorera",
+      "region": "Osparade ändringar",
+      "save": "Spara ändringar",
+      "saved": "Inställningarna sparades",
+      "unsaved_one": "{{count}} osparad ändring",
+      "unsaved_other": "{{count}} osparade ändringar"
+    },
+    "sections": {
+      "backups": "Säkerhetskopior",
+      "data": "Data och lagring",
+      "deployment": "Angivet i driftsättningen",
+      "general": "Allmänt",
+      "users": "Användare och inloggning"
+    },
+    "source": {
+      "composeOverridden": "Compose anger {{value}}; det sparade värdet används i stället.",
+      "default": "Standard",
+      "env": "Från compose",
+      "reset": "Återställ till standard",
+      "saved": "Sparat här"
+    },
     "sso": {
       "autoRedirect": "Automatisk omdirigering till leverantör",
       "envOnly": "Dessa inställningar styrs av miljövariabler och kan inte ändras här.",
+      "howToEnable": "Så slår du på det",
+      "off": "Enkel inloggning är av",
       "ssoDisabledInfo": "SSO är för närvarande inaktiverat. För att aktivera SSO, konfigurera följande miljövariabler och starta om applikationen:",
       "ssoOnly": "Endast SSO-läge",
       "ssoRegistration": "SSO-registrering",
-      "testConnection": "Testa anslutning",
-      "testConnectionDesc": "Testa SSO-leverantörens anslutning och konfiguration",
+      "testFailed": "Anslutningstestet misslyckades",
       "testSsoConnection": "Testa SSO-anslutning",
       "title": "Enkel inloggning (SSO)"
     },
-    "subtitle": "Konfigurera systemövergripande inställningar och lagringspolicyer",
-    "title": "Admininställningar",
+    "subtitle": "Systemövergripande inställningar för den här MediKeep-instansen",
+    "title": "Inställningar",
+    "units": {
+      "backups": "säkerhetskopior",
+      "days": "dagar",
+      "hours": "timmar"
+    },
+    "updates": {
+      "releaseCheck": "Sök efter uppdateringar",
+      "releaseCheckDesc": "Visar inloggade användare i sidfoten och bredvid versionsnumret i deras inställningar när en nyare MediKeep-version finns.",
+      "whatsNewPopup": "Visa versionsinformation efter en uppgradering",
+      "whatsNewPopupDesc": "Visar informationen om den nya versionen en gång för varje användare, första gången de loggar in efter en uppgradering."
+    },
     "userManagement": {
-      "allowRegistration": "Tillåt registrering av nya användare",
-      "allowRegistrationDesc": "Aktivera eller inaktivera möjligheten för nya användare att skapa konton från inloggningssidan"
+      "allowRegistration": "Tillåt nya konton från inloggningssidan",
+      "allowRegistrationDesc": "När det är av kan bara en administratör skapa konton.",
+      "sealedPreview": "Läget endast SSO är på, så när detta är av kan ingen skapa ett eget konto. En administratör måste skapa varje konto."
     },
     "warnings": {
       "sso_only_no_registration_route": "Endast SSO-läge är aktiverat och användarregistrering är nu inaktiverad. Inget nytt konto kan skapas via självregistrering - en administratör måste skapa dem. Om det inte var meningen, aktivera registrering igen eller stäng av endast SSO-läge."
@@ -564,6 +759,7 @@
     "items": {
       "analytics": "Analys",
       "maintenance": "Underhåll",
+      "mcp": "AI-åtkomst (MCP)",
       "trash": "Papperskorg"
     },
     "sections": {
@@ -605,7 +801,8 @@
     "fileDeleted": "Fil raderad",
     "fileDeletedMessage": "{{filename}} permanent raderad",
     "fileRestored": "Fil återställd",
-    "fileRestoredMessage": "{{filename}} återställd till ursprunglig plats",
+    "fileRestoredReattached": "{{filename}} har återställts och kopplats till sin post igen",
+    "fileRestoredFileOnly": "{{filename}} har återställts men är inte kopplad till någon post",
     "fileType": "Filtyp",
     "filterByDeletedDate": "Filtrera efter raderingsdatum",
     "filterByFileType": "Filtrera efter filtyp",
@@ -627,11 +824,13 @@
     "purgeExpiredFiles": "Rensa utgångna filer",
     "purgeFailed": "Rensning misslyckades",
     "purgeWarning": "Detta kommer permanent att radera alla utgångna filer från papperskorgen. Denna åtgärd kan inte ångras.",
-    "restoreConfirm": "Är du säker på att du vill återställa <strong>{{filename}}</strong>",
+    "restoreConfirmReattach": "Återställa {{filename}} och koppla den igen till posten den togs bort från?",
+    "restoreConfirmFileOnly": "Återställa {{filename}}? Den kopplas inte till någon post.",
     "restoreFailed": "Återställning misslyckades",
     "restoreFile": "Återställ fil",
-    "restoreTo": "till",
+    "restoreDestination": "Återställs till: {{path}}",
     "restoreToOriginal": "Återställ till ursprunglig plats",
+    "recordDeleted": "Den här filens post har tagits bort, så den kan inte återställas",
     "searchAriaLabel": "Sök filer i papperskorgen",
     "searchPlaceholder": "Sök efter filnamn eller sökväg...",
     "showingFiltered": "Visar {{shown}} av {{total}} {{files}}",
@@ -649,7 +848,6 @@
     "trashPurged": "Papperskorg rensad"
   },
   "users": {
-    "actionsFor": "Åtgärder för {{username}}",
     "activate": "Aktivera",
     "authFilter": {
       "all": "Alla autentiseringsmetoder",
@@ -659,24 +857,35 @@
     },
     "changeRole": "Ändra roll",
     "clear": "Rensa",
+    "clearLockout": "Häv inloggningsspärr",
+    "dangerZone": "Riskzon",
     "deactivate": "Inaktivera",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Kan inte radera den sista administratören.",
       "cannotDeleteSelf": "Du kan inte radera ditt eget konto.",
       "title": "Radera användare",
       "typeUsername": "Skriv \"{{username}}\" för att bekräfta",
       "warning": "Denna åtgärd kan inte ångras. All data kopplad till denna användare kommer att raderas permanent."
     },
     "deleteUser": "Radera användare",
-    "justNow": "Just nu",
+    "detailsDialog": {
+      "loadFailed": "Det gick inte att läsa in användaren. Kontot kan ha raderats.",
+      "title": "Användare"
+    },
+    "lockout": {
+      "label": "Inloggningsspärr",
+      "none": "Inte spärrad"
+    },
     "loginHistory": "Inloggningshistorik",
     "loginHistoryModal": {
       "dateTime": "Datum och tid",
+      "device": "Enhet",
       "ipAddress": "IP-adress",
+      "loadFailed": "Det gick inte att läsa in inloggningshistoriken.",
       "noHistory": "Ingen inloggningshistorik hittades",
-      "notAvailable": "Ej tillgänglig",
-      "title": "Inloggningshistorik: {{username}}"
+      "notAvailable": "Ej tillgänglig"
     },
+    "manage": "Hantera",
+    "manageUser": "Hantera {{username}}",
     "never": "Aldrig",
     "noUsersFound": "Inga användare hittades",
     "noUsersInSystem": "Inga användare i systemet.",
@@ -692,22 +901,29 @@
       "passwordsDoNotMatch": "Lösenorden stämmer inte överens",
       "resetFailed": "Kunde inte återställa lösenord. Försök igen.",
       "resetSuccess": "Lösenord återställt för {{username}}!",
-      "resettingFor": "Återställ lösenord för <strong>{{username}}</strong>",
       "ssoWarning": "Denna användare autentiseras via SSO ({{provider}}). Att ange ett lokalt lösenord möjliggör hybridautentisering.",
       "title": "Återställ lösenord för {{username}}",
       "userInfo": "Användare: {{username}} (ID: {{userId}})"
+    },
+    "resetTwoFactor": "Återställ tvåstegsverifiering",
+    "resetTwoFactorModal": {
+      "body": "Stänga av tvåstegsverifiering för {{username}}? Autentiseringsappen och reservkoderna slutar fungera, och användaren loggas ut överallt.",
+      "hint": "Lösenordet ändras inte. Användaren kan logga in med det och slå på tvåstegsverifiering igen i Inställningar.",
+      "title": "Återställ tvåstegsverifiering",
+      "revokeMcp": "Återkalla även tokens för AI-åtkomst (MCP)"
     },
     "roleFilter": {
       "all": "Alla roller"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Kan inte ta bort den sista administratörsrollen.",
-      "changingRole": "Ändrar roll för <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "Du kan inte ta bort din egen administratörsroll.",
       "grantAdmin": "Detta ger fullständiga administratörsbehörigheter.",
       "revokeAdmin": "Detta tar bort administratörsbehörigheter.",
       "title": "Ändra användarroll"
     },
     "searchPlaceholder": "Sök användare...",
+    "securityLoadFailed": "Det gick inte att läsa in status för tvåstegsverifiering och spärr.",
+    "signInMethod": "Inloggningsmetod",
     "statusFilter": {
       "all": "Alla statusar"
     },
@@ -715,16 +931,27 @@
       "auth": "Autentisering",
       "lastLogin": "Senaste inloggning"
     },
+    "tabs": {
+      "general": "Allmänt",
+      "security": "Säkerhet"
+    },
     "toggleActiveModal": {
       "activateConfirm": "Aktivera \"{{username}}\"? De kommer att kunna logga in igen.",
       "activateTitle": "Aktivera användare",
-      "cannotDeactivateLastAdmin": "Kan inte inaktivera den sista administratören.",
       "cannotDeactivateSelf": "Du kan inte inaktivera ditt eget konto.",
       "deactivateConfirm": "Inaktivera \"{{username}}\"? De kommer inte att kunna logga in förrän kontot återaktiveras.",
       "deactivateTitle": "Inaktivera användare"
     },
+    "twoFactor": {
+      "codesLeft": "Reservkoder kvar: {{count}}",
+      "label": "Tvåfaktorsautentisering",
+      "locked": "Spärrad",
+      "off": "Av",
+      "on": "På"
+    },
     "userCount": "{{count}} användare",
     "userCount_one": "{{count}} användare",
-    "userCount_other": "{{count}} användare"
+    "userCount_other": "{{count}} användare",
+    "mcpTokensRevoked": "Användarens tokens för AI-åtkomst (MCP) återkallas."
   }
 }

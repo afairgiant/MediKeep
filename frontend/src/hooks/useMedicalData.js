@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useApi } from './useApi.js';
 import { useCurrentPatient } from './useGlobalData';
 import { useAuth } from '../contexts/AuthContext';
@@ -7,14 +8,19 @@ import logger from '../services/logger';
 export const useMedicalData = config => {
   const {
     entityName,
+    entityLabel,
     apiMethodsConfig,
     requiresPatient = true,
     loadFilesCounts = false,
   } = config;
 
+  const { t } = useTranslation('common');
   const [items, setItems] = useState([]);
   const [filesCounts, setFilesCounts] = useState({});
   const [successMessage, setSuccessMessage] = useState('');
+  // Why the last create or update failed. Pages show it inside the open form,
+  // not in the page alert behind the dialog.
+  const [formError, setFormError] = useState(null);
   const isInitialized = useRef(false);
   const abortControllerRef = useRef(null);
 
@@ -24,6 +30,9 @@ export const useMedicalData = config => {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const currentPatientRef = useRef(currentPatient);
   const { loading, error, execute, clearError, setError, cleanup } = useApi();
+  // Counts refreshes in flight. `loading` from useApi is also true while a
+  // record saves; this is not, so a page can keep its open form mounted.
+  const [refreshesInFlight, setRefreshesInFlight] = useState(0);
 
   // Refresh data function that uses execute wrapper
   const refreshData = useCallback(async () => {
@@ -41,80 +50,91 @@ export const useMedicalData = config => {
     }
 
     const config = configRef.current;
-    const result = await execute(
-      async signal => {
-        let data = [];
-        if (config.requiresPatient && currentPatientRef.current?.id) {
-          data = await config.apiMethodsConfig.getByPatient(
-            currentPatientRef.current.id,
-            signal
-          );
-        } else if (!config.requiresPatient) {
-          data = await config.apiMethodsConfig.getAll(signal);
-        }
+    setRefreshesInFlight(count => count + 1);
+    try {
+      return await execute(
+        async signal => {
+          const patientId = currentPatientRef.current?.id;
+          // A response for a patient who is no longer active must not replace the new one's records
+          const isStale = () =>
+            config.requiresPatient &&
+            currentPatientRef.current?.id !== patientId;
+          let data = [];
+          if (config.requiresPatient && patientId) {
+            data = await config.apiMethodsConfig.getByPatient(
+              patientId,
+              signal
+            );
+          } else if (!config.requiresPatient) {
+            data = await config.apiMethodsConfig.getAll(signal);
+          }
 
-        if (data) {
-          // Extract data array from API response if it's wrapped in a response object
-          const extractedData = data?.data || data;
-          logger.debug(
-            'medical_data_processing',
-            'Processing API response data',
-            {
+          if (data && !isStale()) {
+            // Extract data array from API response if it's wrapped in a response object
+            const extractedData = data?.data || data;
+            logger.debug(
+              'medical_data_processing',
+              'Processing API response data',
+              {
+                entityName: config.entityName,
+                hasRawData: !!data,
+                isArray: Array.isArray(extractedData),
+                itemCount: extractedData?.length || 0,
+                operation: 'refresh',
+              }
+            );
+            logger.debug('medical_data_refresh', 'Setting items for entity', {
               entityName: config.entityName,
               hasRawData: !!data,
               isArray: Array.isArray(extractedData),
               itemCount: extractedData?.length || 0,
-              operation: 'refresh',
-            }
-          );
-          logger.debug('medical_data_refresh', 'Setting items for entity', {
-            entityName: config.entityName,
-            hasRawData: !!data,
-            isArray: Array.isArray(extractedData),
-            itemCount: extractedData?.length || 0,
-          });
-          setItems(Array.isArray(extractedData) ? extractedData : []);
+            });
+            setItems(Array.isArray(extractedData) ? extractedData : []);
 
-          if (
-            config.loadFilesCounts &&
-            extractedData.length <= 20 &&
-            config.apiMethodsConfig.getFiles
-          ) {
-            const counts = {};
-            for (const item of extractedData) {
-              try {
-                const files = await config.apiMethodsConfig.getFiles(
-                  item.id,
-                  signal
-                );
-                counts[item.id] = files?.length || 0;
-              } catch (error) {
-                if (error.name !== 'AbortError') {
-                  logger.warn(
-                    'medical_data_warning',
-                    'Failed to load file count during refresh',
-                    {
-                      entityName: config.entityName,
-                      itemId: item.id,
-                      operation: 'refresh_file_count',
-                      error: error.message,
-                    }
+            if (
+              config.loadFilesCounts &&
+              extractedData.length <= 20 &&
+              config.apiMethodsConfig.getFiles
+            ) {
+              const counts = {};
+              for (const item of extractedData) {
+                try {
+                  const files = await config.apiMethodsConfig.getFiles(
+                    item.id,
+                    signal
                   );
+                  counts[item.id] = files?.length || 0;
+                } catch (error) {
+                  if (error.name !== 'AbortError') {
+                    logger.warn(
+                      'medical_data_warning',
+                      'Failed to load file count during refresh',
+                      {
+                        entityName: config.entityName,
+                        itemId: item.id,
+                        operation: 'refresh_file_count',
+                        error: error.message,
+                      }
+                    );
+                  }
+                  counts[item.id] = 0;
                 }
-                counts[item.id] = 0;
+                await new Promise(resolve => setTimeout(resolve, 100));
               }
-              await new Promise(resolve => setTimeout(resolve, 100));
+
+              if (!isStale()) {
+                setFilesCounts(counts);
+              }
             }
-
-            setFilesCounts(counts);
           }
-        }
 
-        return [];
-      },
-      { errorMessage: `Failed to refresh ${config.entityName} data` }
-    );
-    return result;
+          return [];
+        },
+        { errorMessage: `Failed to refresh ${config.entityName} data` }
+      );
+    } finally {
+      setRefreshesInFlight(count => count - 1);
+    }
   }, [execute, isAuthenticated, entityName]);
 
   // Keep ref in sync with global patient state and force refresh when patient changes
@@ -137,6 +157,9 @@ export const useMedicalData = config => {
           entityName,
         }
       );
+      // The previous patient's records must not show while, or if, this load fails
+      setItems([]);
+      setFilesCounts({});
       refreshData();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-run on patient ID change; full currentPatient object would re-trigger on every parent re-render
@@ -151,6 +174,7 @@ export const useMedicalData = config => {
         hasData: !!data,
       });
 
+      setFormError(null);
       const result = await execute(
         async signal => {
           logger.info('medical_data_create', 'Calling API create method', {
@@ -159,7 +183,10 @@ export const useMedicalData = config => {
           });
           return await apiMethodsConfig.create(data, signal);
         },
-        { errorMessage: `Failed to create ${entityName}` }
+        {
+          errorMessage: `Failed to create ${entityName}`,
+          onError: setFormError,
+        }
       );
 
       logger.info('medical_data_create', 'Entity creation completed', {
@@ -169,21 +196,27 @@ export const useMedicalData = config => {
       });
 
       if (result) {
-        setSuccessMessage(`${entityName} created successfully!`);
+        setSuccessMessage(
+          t('messages.entityCreated', { entity: entityLabel || entityName })
+        );
         setTimeout(() => setSuccessMessage(''), 3000);
         return result;
       }
       return false;
     },
-    [execute, apiMethodsConfig, entityName]
+    [execute, apiMethodsConfig, entityName, entityLabel, t]
   );
 
   // Update item
   const updateItem = useCallback(
     async (id, data) => {
+      setFormError(null);
       const result = await execute(
         async signal => await apiMethodsConfig.update(id, data, signal),
-        { errorMessage: `Failed to update ${entityName}` }
+        {
+          errorMessage: `Failed to update ${entityName}`,
+          onError: setFormError,
+        }
       );
 
       if (result) {
@@ -194,20 +227,26 @@ export const useMedicalData = config => {
           )
         );
 
-        setSuccessMessage(`${entityName} updated successfully!`);
+        setSuccessMessage(
+          t('messages.entityUpdated', { entity: entityLabel || entityName })
+        );
         setTimeout(() => setSuccessMessage(''), 3000);
         return result;
       }
       return false;
     },
-    [execute, apiMethodsConfig, entityName]
+    [execute, apiMethodsConfig, entityName, entityLabel, t]
   );
 
   // Delete item
   const deleteItem = useCallback(
     async id => {
       if (
-        !window.confirm(`Are you sure you want to delete this ${entityName}?`)
+        !window.confirm(
+          t('messages.confirmDeleteEntity', {
+            entity: entityLabel || entityName,
+          })
+        )
       ) {
         return false;
       }
@@ -238,13 +277,15 @@ export const useMedicalData = config => {
         // Update local state to remove the deleted item
         setItems(prevItems => prevItems.filter(item => item.id !== id));
 
-        setSuccessMessage(`${entityName} deleted successfully!`);
+        setSuccessMessage(
+          t('messages.entityDeleted', { entity: entityLabel || entityName })
+        );
         setTimeout(() => setSuccessMessage(''), 3000);
         return result;
       }
       return false;
     },
-    [execute, apiMethodsConfig, entityName]
+    [execute, apiMethodsConfig, entityName, entityLabel, t]
   ); // Store stable references to prevent dependency changes
   const configRef = useRef({
     entityName,
@@ -469,7 +510,13 @@ export const useMedicalData = config => {
 
     // State
     loading: loading || patientLoading || authLoading, // Combine API loading, patient loading, and auth loading
+    // Like `loading`, but stays false while a record is created, updated or
+    // deleted. Gate a full-page loader on this so an open form, and the files
+    // queued in it, are not unmounted by a save.
+    listLoading: refreshesInFlight > 0 || patientLoading || authLoading,
     error,
+    // Show this over the open form (FormErrorPopup), not in the page alert
+    formError,
     successMessage,
 
     // Actions
@@ -482,5 +529,7 @@ export const useMedicalData = config => {
     // Utilities
     setSuccessMessage,
     setError,
+    // For the page's own form checks, and to clear it when the form opens or closes
+    setFormError,
   };
 };

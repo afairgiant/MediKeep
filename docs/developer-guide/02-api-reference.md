@@ -79,15 +79,64 @@
 - `429`: Too many requests (rate limit)
 - `500`: Internal server error
 
+### References Between Records
+
+A field that names another record (`condition_id` on treatments and procedures,
+`medication_id` on allergies, and the record named in a symptom link) must name a record of the
+same patient. Anything else, including an id that does not exist, returns `404`. On the symptom
+link routes the symptom is the one in the path; `symptom_id` in the body is ignored.
+
+Writing symptom occurrences, symptom links, `POST /emergency-contacts/{id}/set-primary` and
+`POST /medications/{id}/reminders/test` need `edit` access to the patient. With `view` access they
+return `404`.
+
+### Partial Updates
+
+`PUT` saves only the fields in the request body. Rules that compare two fields are checked on the
+saved record with the sent fields laid over it, so a request that sends one side of a rule is
+checked against the saved other side. A rule is checked only when the request changes one of its
+fields, so a record saved before a rule existed still accepts edits to other fields. A broken rule
+returns `422` with the rule's message as the only entry in `detail`. Sending `null` clears a field,
+and a comparison rule with an empty side passes. The encounter rule is the exception: an empty
+`visit_time` means an all-day visit, so it still rejects hour or minute `reminder_offsets`.
+
+| Record | Rule |
+|---|---|
+| Conditions | `end_date` not before `onset_date` |
+| Encounters | an all-day visit (no `visit_time`) takes only whole-day `reminder_offsets` |
+| Family members | `death_year` not before `birth_year`; a `death_year` needs `is_deceased` |
+| Immunizations | `expiration_date` not before `date_administered` |
+| Insurance | `expiration_date` after `effective_date` |
+| Lab results | `completed_date` not before `ordered_date`; `ref_range_max` above `ref_range_min` |
+| Medical equipment | `next_service_date` not before `last_service_date` |
+| Medications | `effective_period_end` not before `effective_period_start` |
+| Procedures | `date` in the future only for `scheduled`, `postponed` or `cancelled` |
+| Symptoms | `resolved_date` not before `first_occurrence_date` |
+| Symptom occurrences | `resolved_date` not before `occurrence_date` |
+| Treatments | `end_date` not before `start_date`; `start_date` in the future only for `planned`, `on_hold` or `cancelled` |
+| Treatment medications | `specific_end_date` not before `specific_start_date` |
+
 ### Rate Limiting
 
 - Standard endpoints: 100 requests/minute
 - Authentication endpoints: 10 requests/minute
 - File upload endpoints: 50 requests/hour
 - Search endpoints: 30 requests/minute
-- System monitoring endpoints: 60 requests/minute per IP (`/system/log-level`, `/system/log-rotation-config`)
+- System monitoring endpoints: 60 requests/minute per IP (`/system/log-level`)
+- Frontend log endpoints: 600 requests/minute per IP (`/frontend-logs/log`, `/frontend-logs/error`)
 - SSO sign-in: `SSO_RATE_LIMIT_ATTEMPTS` per `SSO_RATE_LIMIT_WINDOW_MINUTES` per IP,
   default 10 per 10 minutes (`/auth/sso/initiate`)
+- Failed password checks: `LOGIN_MAX_FAILED_ATTEMPTS` per username from each IP
+  and `LOGIN_MAX_FAILED_ATTEMPTS_PER_IP` per IP within `LOGIN_FAILED_WINDOW_MINUTES`,
+  default 10 / 30 per 15 minutes (`/auth/login`, `/auth/sso/resolve-github-link`).
+  Only failures count. The 429 carries `error_code: login_rate_limited`
+- Two-factor sign-in step: 5 attempts per ticket, and per user across tickets 10
+  failed codes per 15 minutes and 30 per 24 hours (`/auth/two-factor/verify`,
+  `error_code: mfa_rate_limited`)
+- Two-factor settings: 10 failed password or code checks per user per 15 minutes
+  (`/users/me/two-factor/*`, `error_code: two_factor_rate_limited`)
+- An admin can clear a user's failed password and code counts with
+  `DELETE /admin/user-management/users/{id}/sign-in-lockout` (section 15.9)
 - Medical specialty creation: 20 requests/hour per **user** (`POST /medical-specialties/`)
 
 Every rate-limited endpoint returns `429` with `Retry-After`, `X-RateLimit-Limit`,
@@ -99,6 +148,26 @@ reset on restart, so they are abuse prevention rather than hard quotas.
 ## 2. Authentication
 
 Base path: `/api/v1/auth`
+
+### Sessions
+
+Every login (password or SSO) returns the same body and sets the same HttpOnly cookie.
+The JWT carries `sub`, `role`, `user_id`, `full_name`, `typ: "access"` and `sv`, the
+user's session version.
+
+- A token whose `typ` is present and not `"access"`, or that carries an `aud` claim,
+  is rejected with 401 on every auth path (header, cookie, `?token=`). Tokens without
+  `typ` are accepted
+- A token is rejected with 401 when its `sv` (0 if absent) differs from the user's
+  current `session_version`, or when the account is deactivated
+- `session_version` is raised, ending every existing session, by: changing your
+  password (the response sets a fresh cookie, so the current session continues), an
+  admin password reset (an admin resetting their own keeps their session), and
+  deactivating an account through `PUT /admin/models/user/{id}` or a bulk update.
+  `session_version` is server-owned: a value sent to the admin model endpoints is
+  ignored. It is also raised by turning two-factor off (by the user, by an admin with
+  `DELETE /admin/user-management/users/{id}/two-factor`, or with `reset_user_mfa.py`)
+  and by `POST /users/me/sessions/revoke-others`
 
 ### Check Registration Status
 
@@ -181,17 +250,40 @@ username=johndoe&password=SecurePass123!
 {
   "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   "token_type": "bearer",
-  "session_timeout_minutes": 60
+  "session_timeout_minutes": 60,
+  "must_change_password": false
 }
 ```
 
+- **Two-factor response** (200), when the user has two-factor on and
+  `TWO_FACTOR_ENABLED` is not false. No token and no cookie; finish with
+  `POST /auth/two-factor/verify`:
+
+```json
+{
+  "mfa_required": true,
+  "mfa_ticket": "opaque-random-string",
+  "methods": ["totp", "backup_code"],
+  "expires_in": 300,
+  "remember_device_days": 30
+}
+```
+
+- `remember_device_days` is `TWO_FACTOR_REMEMBER_DAYS`; 0 means the server does not
+  offer to remember the browser
+- A browser remembered for this user (see `remember_device` below) skips this step and
+  gets the token straight away. The `login` activity entry then has method
+  `trusted_device`, and the security log records `mfa_skipped_trusted_device`
 - **Note**: The response does NOT include a user object. Use `GET /users/me` to retrieve user details after login. The `session_timeout_minutes` reflects the user's session timeout preference (or system default if not set).
 - **Error Responses**:
-  - `401`: Invalid credentials
+  - `401`: Invalid credentials. Counts toward the failed-login limit
   - `403`: Password login disabled (`SSO_ONLY_MODE=true`). Returned before any
     credential check, so valid credentials are refused too. Recorded as
     `password_login_blocked_sso_only` in the security log
-  - `429`: Too many login attempts (rate limited)
+  - `429`: Too many failed attempts for this username or IP
+    (`error_code: login_rate_limited`, `Retry-After` header). Checked before the
+    password, so correct credentials are refused too until the window rolls off.
+    Recorded as `login_rate_limited`
 
 ### Change Password
 
@@ -203,11 +295,13 @@ username=johndoe&password=SecurePass123!
 
 ```json
 {
-  "current_password": "OldPass123!",
-  "new_password": "NewPass456!"
+  "currentPassword": "OldPass123!",
+  "newPassword": "NewPass456!",
+  "revokeMcpTokens": true
 }
 ```
 
+- `revokeMcpTokens` (optional, default `true`): also revoke the user's MCP tokens
 - **Success Response** (200):
 
 ```json
@@ -216,9 +310,68 @@ username=johndoe&password=SecurePass123!
 }
 ```
 
+- **Side effect**: ends every other session for the user. The response sets a fresh
+  session cookie, so the caller stays signed in
 - **Error Responses**:
   - `400`: Password validation failed (too weak, same as old)
-  - `401`: Current password incorrect
+  - `400` `current_password_incorrect` (was 401 before 2FA shipped; a 401 now always means no valid session)
+
+### Two-Factor Sign-In
+
+`POST /auth/two-factor/verify`
+
+- **Purpose**: Finish a password sign-in that answered `mfa_required`
+- **Authentication**: No (the `mfa_ticket` from `/auth/login`)
+- **Request Body**:
+
+```json
+{
+  "mfa_ticket": "opaque-random-string",
+  "code": "123456",
+  "method": "totp",
+  "remember_device": false
+}
+```
+
+- `remember_device` (optional, default false): after the code is accepted, also set
+  the `medapp_trusted_device_<user id>` cookie (HttpOnly, same path and domain as the
+  session cookie, lasting `TWO_FACTOR_REMEMBER_DAYS`) so this browser's next password
+  sign-ins skip the code. Each user has their own cookie, so people sharing a browser
+  do not replace each other's.
+  Ignored when `TWO_FACTOR_REMEMBER_DAYS=0`. A failure to remember never fails the
+  sign-in. The cookie is not a session: it is only read by `/auth/login`, and only
+  for the user it was issued to
+- `method` is `totp` (6-digit authenticator code; the previous and next 30-second
+  codes are also accepted) or `backup_code` (`XXXX-XXXX`; case, spaces and hyphens
+  are ignored)
+- **Success Response** (200): the same body and cookie as `/auth/login`. After a
+  backup code the body also has `backup_codes_remaining`
+- The ticket is not a session token: it is rejected everywhere else. It lasts 5
+  minutes, allows 5 attempts, and is gone after a successful sign-in or a restart
+- A user has one ticket at a time: signing in with the password again replaces the
+  earlier ticket
+- Anything that ends the user's sessions (password change, sign out other sessions,
+  two-factor turned off or reset) also ends the ticket
+- Each authenticator code and backup code works once; a second use is refused with
+  its own code (below) and counts as a failed attempt
+- If the operator turned two-factor off (`TWO_FACTOR_ENABLED=false`) between the two
+  steps, the sign-in completes
+- **Error Responses**:
+  - `401` `mfa_ticket_invalid`: unknown, expired, used up, replaced, ended with the
+    user's sessions, or the user was deleted. Sign in with the password again
+  - `401` `mfa_code_invalid`: wrong code
+  - `401` `mfa_code_reused`: an authenticator code from a step already used; wait for
+    the next one
+  - `401` `mfa_backup_code_reused`: a backup code already used
+  - Each of these three carries `data`: `{"attempts_remaining": n, "after_last":
+    "wait" | "sign_in_again"}`. `attempts_remaining` is the lower of the ticket's tries
+    and the rate limits'; `after_last` is `sign_in_again` when the ticket runs out
+    first, else `wait` (the next failure after the last is a `429`)
+  - `401` `mfa_secret_unavailable`: the stored secret cannot be decrypted (usually a
+    changed `SECRET_KEY`); the ticket stays valid for a backup code
+  - `401` `account_deactivated`
+  - `403` `sso_only_password_login_disabled`
+  - `429` `mfa_rate_limited`, with `Retry-After`; the ticket is not used up
 
 ---
 
@@ -406,6 +559,14 @@ Base path: `/api/v1/auth/sso`
 }
 ```
 
+- **Success Response** (200): links the GitHub account and signs in, as `/auth/sso/callback`
+- **Error Responses**:
+  - `400` `invalid_credentials`, `sso_github_token_invalid`, `sso_github_token_expired`
+  - `400` `sso_github_link_two_factor`: the account has two-factor turned on (even
+    while `TWO_FACTOR_ENABLED=false`). A linked GitHub account signs in without the
+    code, so a password alone cannot create one. Nothing is linked
+  - `429` `login_rate_limited`
+
 ### Test SSO Connection
 
 `POST /auth/sso/test-connection`
@@ -476,6 +637,7 @@ Base path: `/api/v1/users`
 - **Purpose**: Permanently delete user account and ALL associated data
 - **Authentication**: Yes
 - **Warning**: Deletes user, patient record, and all medical data (medications, lab results, etc.)
+- **Note**: Also removes the attachments of those records (see [Deleting the Parent Record](#deleting-the-parent-record))
 - **Success Response** (200):
 
 ```json
@@ -495,6 +657,88 @@ Base path: `/api/v1/users`
 - **Error Responses**:
   - `400`: Cannot delete last admin user
   - `404`: User not found
+
+### Two-Factor Settings
+
+All need a session. Codes, secrets and tickets are never logged. Every change is
+recorded in the activity log (`two_factor_enabled`, `two_factor_disabled`,
+`backup_codes_regenerated`).
+
+`GET /users/me/two-factor`
+
+```json
+{
+  "totp_enabled": false,
+  "backup_codes_remaining": 0,
+  "enrollment_allowed": true,
+  "blocked_reason": null
+}
+```
+
+- `blocked_reason`: `disabled_by_operator` (`TWO_FACTOR_ENABLED=false`),
+  `sso_only_mode`, `sso_account` (no local password), or
+  `secret_key_not_configured` (the server generated its `SECRET_KEY`)
+
+`POST /users/me/two-factor/totp/setup` `{"current_password": "..."}`
+
+- Returns `{"secret", "otpauth_uri"}` for the authenticator app. Nothing changes at
+  sign-in until confirmed; calling it again replaces the pending secret
+- `400` `current_password_incorrect`; `403` `two_factor_enrollment_blocked`;
+  `409` `two_factor_already_enabled`; `429` `two_factor_rate_limited`
+
+`POST /users/me/two-factor/totp/confirm` `{"code": "123456"}`
+
+- Turns two-factor on and returns `{"backup_codes": [10 codes]}`, shown only this once.
+  The confirming code cannot be reused to sign in. Ends every other session; the
+  response sets a fresh cookie
+- `400` `mfa_code_invalid`; `403` `two_factor_enrollment_blocked`;
+  `409` `two_factor_already_enabled` or `two_factor_setup_not_started`; `429`
+
+`POST /users/me/two-factor/disable` `{"current_password": "...", "code": "..."}`
+
+- `code` is an authenticator code or a backup code. Deletes the secret and backup
+  codes and ends every other session; the response sets a fresh cookie. Allowed while
+  `TWO_FACTOR_ENABLED=false`
+- `400` `current_password_incorrect`, `mfa_code_invalid`, `mfa_code_reused` or
+  `mfa_backup_code_reused`; `409` `two_factor_not_enabled`; `429`
+- Every `400` refusal on these settings endpoints (including setup and confirm) carries
+  `data`: `{"attempts_remaining": n, "after_last": "wait"}`, the tries left before the
+  shared settings limit returns `429`
+
+`POST /users/me/two-factor/backup-codes/regenerate` `{"current_password": "...", "code": "..."}`
+
+- Returns `{"backup_codes": [...]}`; the old codes stop working. Errors as for disable
+
+`GET /users/me/two-factor/trusted-devices`
+
+- Browsers that currently skip the code step, most recently used first:
+  `[{"id", "user_agent", "created_at", "last_used_at", "expires_at"}]`. `expires_at`
+  is when trust actually ends: the stored expiry or `created_at` plus the current
+  `TWO_FACTOR_REMEMBER_DAYS`, whichever is earlier
+- A device stops being trusted when it expires, when `TWO_FACTOR_REMEMBER_DAYS` is
+  shortened below its age or set to 0, and whenever the user's `session_version` is
+  raised (password change, sign out other sessions, two-factor turned off or reset,
+  deactivation). Turning two-factor off also deletes them
+
+`DELETE /users/me/two-factor/trusted-devices/{id}`
+
+- `204`; that browser asks for a code at its next sign-in. `404` when the device is
+  not the caller's. Recorded as `trusted_device_removed` in the security log
+
+`DELETE /users/me/two-factor/trusted-devices`
+
+- `204`; every browser asks for a code at its next sign-in. Recorded as
+  `trusted_devices_cleared` in the security log
+
+### Sign Out Other Sessions
+
+`POST /users/me/sessions/revoke-others`
+
+- **Authentication**: Yes
+- Ends every other session of the caller; the response sets a fresh cookie so this
+  one continues. Recorded as `sessions_revoked`, and sends the `sessions_revoked`
+  notification. Remembered browsers, this one included, ask for a code again
+- Also revokes every MCP token of the caller
 
 ### Get User Preferences
 
@@ -516,6 +760,16 @@ Base path: `/api/v1/users`
 - **Note**: `language` is `null` until the user explicitly picks one. Clients should
   fall back to browser detection in that case and may persist the detected code with a
   `PUT`; an explicit `"en"` is a real choice and overrides detection.
+- **Note**: `paperless_connection_verified` and `papra_connection_verified` are read-only
+  booleans. They become `true` when a connection test succeeds against the saved URL, or
+  when the URL is saved after a successful test of that same URL, and reset to `false`
+  when a save changes the URL to one that has not been tested. Clients use them to decide
+  whether Paperless-ngx or Papra can be chosen as the default storage location. They are
+  ignored if sent in a `PUT`.
+- **Note**: `paperless_auth_method` is the Paperless-ngx authentication method in effect
+  (`token` or `basic_auth`). It is the user's saved choice, or, if they never chose one,
+  the first method that has saved credentials, else `token`. It is saved through
+  `PUT /paperless/settings`, not this endpoint.
 
 ### Update User Preferences
 
@@ -528,9 +782,21 @@ Base path: `/api/v1/users`
 ```json
 {
   "theme": "dark",
-  "notifications_enabled": false
+  "notifications_enabled": false,
+  "blood_donation_intervals": {
+    "whole_blood": 84,
+    "plasma": 7
+  },
+  "hemoglobin_unit": "mmol_l"
 }
 ```
+
+- **Note**: `blood_donation_intervals` overrides the minimum days between donations
+  per donation type (`whole_blood`, `plasma`, `platelets`, `double_red_cells`). Values
+  must be integers from 1 to 365; unknown types or malformed values are rejected with
+  `422`. An empty object resets all types to their defaults.
+- **Note**: `hemoglobin_unit` (`g_dl`, `g_l` or `mmol_l`; `null` means `g_dl`) is the unit
+  blood donation hemoglobin is entered and shown in. Values are always stored in g/dL.
 
 ---
 
@@ -615,6 +881,7 @@ Base path: `/api/v1/patients`
 - **Purpose**: Delete patient record and ALL medical data
 - **Authentication**: Yes
 - **Warning**: Cascades to medications, lab results, allergies, conditions, procedures, treatments, encounters, vitals, immunizations
+- **Note**: The patient's activity history is kept, with `patient_id` set to null
 - **Success Response** (200):
 
 ```json
@@ -642,8 +909,9 @@ Base path: `/api/v1/patients`
 `POST /patients/{patient_id}/medications`
 
 - **Purpose**: Create new medication for a patient
-- **Authentication**: Yes (must have write access to patient)
-- **Request Body**: See Medications section below
+- **Authentication**: Yes (owner, or an `edit`/`full` share; a `view` share gets `403`)
+- **Request Body**: See Medications section below; `patient_id` is taken from the path
+- **Note**: Writes an activity-log entry, like `POST /medications/`
 
 ### Get Patient Conditions
 
@@ -715,6 +983,8 @@ Base path: `/api/v1/patients`
   }
 ]
 ```
+
+Entries an agent only read (`actor_type` `mcp`, action `viewed`) are left out of this list, of `GET /patients/recent-activity/` and of `GET /admin/dashboard/recent-activity`; they are in the Audit Log. An entry an agent made (AI access, MCP) also carries `actor_type` (`mcp`; null for a person's entry), `agent_token_name` and `agent_client`. `GET /patients/recent-activity/`, which the Dashboard uses and which also takes `patient_id`, gives the token and client names only on the caller's own entries. It also lists other users' entries on a patient the caller can see, and those carry `actor_type` alone, because a token's name is private to its owner.
 
 ### Get Dashboard Statistics
 
@@ -871,6 +1141,7 @@ Base path: `/api/v1/patient-management`
 
 - **Purpose**: Delete a patient record
 - **Note**: Cannot delete if it's the last remaining patient
+- **Note**: Also removes the attachments of the patient's records (see [Deleting the Parent Record](#deleting-the-parent-record))
 - **Success Response** (200): `{"message": "Patient deleted successfully"}`
 
 #### List Owned Patients
@@ -1011,11 +1282,11 @@ Base path: `/api/v1/medications`
 
 - **Authentication**: Yes
 - **Purpose**: Fire a one-shot test reminder for this medication to verify the patient owner's notification channel setup. Test events are flagged `is_test` and carry no scheduled time, so they are excluded from the scheduler's idempotency dedup.
-- **Authorization**: Caller must have access to the medication (same check as `GET /medications/{id}`). The notification is delivered to the **patient owner's** enabled channels, not the caller's.
+- **Authorization**: Needs edit access to the medication's patient. The notification is delivered to the **patient owner's** enabled channels, not the caller's.
 - **Success Response** (204): No content
 - **Error Responses**:
   - `400` — Reminders are not enabled for this medication
-  - `404` — Medication not found or not accessible to the caller
+  - `404` — Medication not found, or the caller does not have edit access to its patient
   - `422` — No notification channel is enabled for the `medication_reminder_due` event type for the patient owner
 
 #### Get Medication Treatments
@@ -1057,6 +1328,62 @@ Base path: `/api/v1/medications`
 
 - Includes treatment details with condition, plus any treatment-specific overrides for this medication
 
+#### Medication Lab Result Links
+
+Lab results linked to a medication (the same links as
+`/lab-results/{lab_result_id}/medications`, seen from the medication).
+
+`GET /medications/{id}/lab-results`
+
+- **Purpose**: List the lab results linked to a medication
+- **Authentication**: Yes (view access to the patient)
+- **Success Response** (200): Array of link objects. Links to another patient's
+  lab result are never returned.
+
+```json
+[
+  {
+    "id": 11,
+    "lab_result_id": 3,
+    "medication_id": 8,
+    "relevance_note": "Liver function monitoring",
+    "created_at": "2026-02-01T10:00:00Z",
+    "updated_at": "2026-02-01T10:00:00Z",
+    "lab_result": {
+      "id": 3,
+      "test_name": "Liver Panel",
+      "test_category": "chemistry",
+      "status": "completed",
+      "labs_result": "normal",
+      "completed_date": "2026-02-01"
+    }
+  }
+]
+```
+
+`POST /medications/{id}/lab-results`
+
+- **Purpose**: Link one existing lab result to the medication
+- **Authentication**: Yes (edit access to the patient)
+- **Request Body**: `{"lab_result_id": 3, "relevance_note": "optional, max 500 characters"}`
+- **Success Response** (200): The link object above
+- **Errors**: `400` if the lab result belongs to another patient or is already linked,
+  `404` if the medication or lab result does not exist
+
+`PUT /medications/{id}/lab-results/{relationship_id}`
+
+- **Purpose**: Update the note of a link
+- **Request Body**: `{"relevance_note": "text or null"}`
+- **Success Response** (200): The updated link object
+- **Errors**: `400` if the link belongs to another medication, `404` if it does not exist
+
+`DELETE /medications/{id}/lab-results/{relationship_id}`
+
+- **Purpose**: Remove the link (neither record is deleted)
+- **Success Response** (200): `{"message": "Medication lab result link deleted successfully"}`
+
+Medication lab result links have no purpose: a request that sends one is refused with `400`.
+
 ### 6.2 Allergies
 
 Base path: `/api/v1/allergies`
@@ -1078,7 +1405,7 @@ Base path: `/api/v1/allergies`
 }
 ```
 
-- **Severity values**: `mild`, `moderate`, `severe`, `life-threatening`
+- **Severity values**: `none`, `mild`, `moderate`, `severe`, `life-threatening`
 
 #### List Allergies
 
@@ -1139,7 +1466,7 @@ Base path: `/api/v1/conditions`
 ```
 
 - **Status values**: `active`, `resolved`, `chronic`
-- **Severity values**: `mild`, `moderate`, `severe`
+- **Severity values**: `none`, `mild`, `moderate`, `severe`, `life-threatening`
 
 #### List Conditions
 
@@ -1212,9 +1539,11 @@ Base path: `/api/v1/conditions`
 
 ##### Get Condition Medications
 
-`GET /conditions/condition-medications/{condition_id}`
+`GET /conditions/{condition_id}/medications`
 
-- **Purpose**: Get all medications linked to a condition
+- **Purpose**: List the medications linked to a condition, with the medication details
+  (used by the condition's Medications card). Links to another patient's medication are
+  never returned.
 - **Authentication**: Yes
 - **Success Response** (200):
 
@@ -1222,11 +1551,18 @@ Base path: `/api/v1/conditions`
 [
   {
     "id": 1,
-    "medication_id": 5,
     "condition_id": 1,
+    "medication_id": 5,
     "relevance_note": "Primary treatment",
     "created_at": "2025-10-01T00:00:00Z",
-    "updated_at": "2025-10-01T00:00:00Z"
+    "updated_at": "2025-10-01T00:00:00Z",
+    "medication": {
+      "id": 5,
+      "medication_name": "Lisinopril",
+      "dosage": "10mg",
+      "status": "active",
+      "effective_period_start": "2026-01-15"
+    }
   }
 ]
 ```
@@ -1327,7 +1663,8 @@ Base path: `/api/v1/conditions`
 
 `GET /conditions/medication/{medication_id}/conditions`
 
-- **Purpose**: Get all conditions linked to a specific medication (reverse lookup)
+- **Purpose**: Get all conditions linked to a specific medication (reverse lookup).
+  Links to another patient's condition are never returned.
 - **Authentication**: Yes
 - **Success Response** (200):
 
@@ -1349,6 +1686,69 @@ Base path: `/api/v1/conditions`
   }
 ]
 ```
+
+##### Condition Lab Result Links
+
+Lab results linked to a condition (the same links as
+`/lab-results/{lab_result_id}/conditions`, seen from the condition).
+
+`GET /conditions/{id}/lab-results`
+
+- **Purpose**: List the lab results linked to a condition
+- **Authentication**: Yes (view access to the patient)
+- **Success Response** (200): Array of link objects. Links to another patient's
+  lab result are never returned.
+
+```json
+[
+  {
+    "id": 11,
+    "lab_result_id": 3,
+    "condition_id": 8,
+    "purpose": "monitoring",
+    "relevance_note": "Liver function monitoring",
+    "created_at": "2026-02-01T10:00:00Z",
+    "updated_at": "2026-02-01T10:00:00Z",
+    "lab_result": {
+      "id": 3,
+      "test_name": "Liver Panel",
+      "test_category": "chemistry",
+      "status": "completed",
+      "labs_result": "normal",
+      "completed_date": "2026-02-01"
+    }
+  }
+]
+```
+
+`POST /conditions/{id}/lab-results`
+
+- **Purpose**: Link one existing lab result to the condition
+- **Authentication**: Yes (edit access to the patient)
+- **Request Body**: `{"lab_result_id": 3, "purpose": "monitoring", "relevance_note": "optional, max 500 characters"}`
+  (`purpose` and `relevance_note` are optional)
+- **Success Response** (200): The link object above
+- **Errors**: `422` for an unknown purpose, `400` if the lab result belongs to another patient or is already linked,
+  `404` if the condition or lab result does not exist
+
+`PUT /conditions/{id}/lab-results/{relationship_id}`
+
+- **Purpose**: Update the purpose and note of a link
+- **Request Body**: `{"purpose": "outcome or null", "relevance_note": "text or null"}`. A field that is
+  left out is not changed; `null` clears it.
+- **Success Response** (200): The updated link object
+- **Errors**: `400` if the link belongs to another condition, `404` if it does not exist
+
+`DELETE /conditions/{id}/lab-results/{relationship_id}`
+
+- **Purpose**: Remove the link (neither record is deleted)
+- **Success Response** (200): `{"message": "Condition lab result link deleted successfully"}`
+
+The `purpose` says why the lab result is linked: one of `baseline`, `monitoring`,
+`outcome`, `safety` or `other` (case-insensitive, stored in lower case; the same values as
+a treatment's lab result links). It is optional, and any other value is rejected with
+`422`.
+
 
 ### 6.4 Immunizations
 
@@ -1378,7 +1778,7 @@ Base path: `/api/v1/immunizations`
 ```
 
 - **Optional fields**:
-  - `standardized_vaccine_who_code` (string): WHO PCMT code of the standardized vaccine the user picked from the autocomplete. The backend resolves this to `standardized_vaccine_id`. Unknown codes are silently ignored (the record saves with NULL FK).
+  - `standardized_vaccine_who_code` (string): WHO PCMT code of the standardized vaccine the user picked from the autocomplete. The backend resolves this to `standardized_vaccine_id`. Unknown codes are silently ignored (the record saves with NULL FK). Without a code, `vaccine_name` is matched by full name, then alias, then short name; a name shared by several library entries links nothing.
 
 #### Update Immunization
 
@@ -1386,7 +1786,7 @@ Base path: `/api/v1/immunizations`
 
 - **Purpose**: Update an existing immunization record. Accepts the same fields as Create (all optional on update).
 - **Optional fields**:
-  - `standardized_vaccine_who_code` (string or null): WHO PCMT code of the standardized vaccine the user picked from the autocomplete. The backend resolves this to `standardized_vaccine_id`. Unknown codes are silently ignored (the record saves with NULL FK). Pass explicit `null` to clear an existing link.
+  - `standardized_vaccine_who_code` (string or null): WHO PCMT code of the standardized vaccine the user picked from the autocomplete. The backend resolves this to `standardized_vaccine_id`. Unknown codes are silently ignored (the record saves with NULL FK). Pass explicit `null` to clear an existing link. Resending the stored `vaccine_name` without this field keeps the existing link even when that name no longer resolves (for example, a name shared by several library entries).
 
 #### List Immunizations
 
@@ -1447,7 +1847,7 @@ Base path: `/api/v1/immunizations`
 - **Response fields specific to this endpoint**:
   - `components`: array of disease component names this immunization covers (empty for unmatched records)
   - `is_combined`: true if the linked vaccine is a combination vaccine
-  - `is_library_matched`: true if the record was successfully matched to a library entry (either via `standardized_vaccine_id` FK or case-insensitive name match against `StandardizedVaccine.vaccine_name` or `common_names`)
+  - `is_library_matched`: true if the record was matched to a library entry, either via the `standardized_vaccine_id` FK or a case-insensitive name match (full name, then `common_names`, then `short_name`). A name shared by several entries at its highest matching tier (for example "Influenza") is matched only when those entries cover the same diseases; it is grouped by disease but not linked, so `is_combined` is false and no FK is backfilled
   - `diseases_index`: mapping of disease name → list of immunization IDs covering that disease (only populated for matched records)
   - `unmatched_count`: number of records that could not be resolved to a library entry
 - **Status codes**:
@@ -1527,6 +1927,7 @@ Base path: `/api/v1/vitals`
 - **Authentication**: Yes
 - **Request Body**: Same as create (all fields optional)
 - **Success Response** (200): Updated vitals object
+- **Error Response** (409): The reading comes from a blood donation (its `blood_donation_id` is set). Change it by updating the donation
 
 #### Delete Vitals
 
@@ -1534,6 +1935,19 @@ Base path: `/api/v1/vitals`
 
 - **Authentication**: Yes
 - **Success Response** (200): `{"message": "Vitals deleted successfully"}`
+- **Error Response** (409): The reading comes from a blood donation. It is deleted with the donation, or when the donation's blood pressure and temperature are cleared
+
+**Readings from blood donations**: saving a blood donation (`POST /blood-donations/`, `PUT /blood-donations/{donation_id}`) with a
+systolic, diastolic or temperature value keeps a Vitals reading in step with it, dated to the donation
+at 12:00 UTC. Responses carry its `blood_donation_id`, which is `null` for readings entered by hand and
+is never accepted on create or update. A measurement that a reading entered by hand already records for
+the same patient on the same UTC day, with the same value, is left out of the donation's reading. Blood
+pressure is one measurement: systolic and diastolic must both match, and an empty value matches only an
+empty one, so a hand-entered 130/80 does not leave out a donation's 130 with no diastolic. A donation
+value outside the Vitals limits counts as empty before the comparison, while stored readings are compared
+as they are. This is checked when a measurement is first added to the reading: one the reading already holds keeps
+following the donation, even if a reading entered by hand now has the same value.
+Blood donation responses carry the reading's id as `vitals_reading_id`, `null` when the donation has none.
 
 #### Get Vitals Statistics
 
@@ -1542,7 +1956,10 @@ Base path: `/api/v1/vitals`
 - **Purpose**: Get vitals statistics for the current user
 - **Authentication**: Yes
 - **Query Parameters**:
-  - `patient_id` (integer, optional): Patient ID for patient switching
+  - `patient_id` (integer, optional): Patient ID for patient switching; requires view access
+- **Status codes**:
+  - `403` — no view access to `patient_id`
+  - `404` — `patient_id` does not exist, or the caller has no patient when it is omitted
 - **Success Response** (200):
 
 ```json
@@ -1631,10 +2048,36 @@ Base path: `/api/v1/vitals`
 `POST /vitals/patient/{patient_id}/vitals/`
 
 - **Purpose**: Create a new vitals reading for a specific patient
-- **Authentication**: Yes
+- **Authentication**: Yes (owner, or an `edit`/`full` share; a `view` share gets `403`)
 - **Request Body**: Same as main create endpoint
 - **Note**: Patient ID in URL must match patient_id in request body
-- **Success Response** (201): Created vitals object
+- **Success Response** (200): Created vitals object
+
+#### Preview Vitals Import
+
+`POST /vitals/patient/{patient_id}/import/preview`
+
+- **Purpose**: Parse a device CSV export and report which readings are new or duplicates, without saving
+- **Authentication**: Yes (owner, or an `edit`/`full` share; a `view` share gets `403`)
+- **Request Body** (multipart form): `device_key` (string), `file` (CSV)
+- **Success Response** (200): `device_name`, `total_readings`, `preview_rows`, `duplicate_count`, `new_count`, `skipped_rows`, `errors`, `warnings`, `date_range_start`, `date_range_end`
+
+#### Execute Vitals Import
+
+`POST /vitals/patient/{patient_id}/import/execute`
+
+- **Purpose**: Create vitals from a device CSV export
+- **Authentication**: Yes (owner, or an `edit`/`full` share; a `view` share gets `403`)
+- **Request Body** (multipart form): `device_key` (string), `skip_duplicates` (boolean, default `true`), `file` (CSV)
+- **Success Response** (200): `{"imported_count", "skipped_duplicates", "errors", "total_processed"}`
+
+#### Delete Imported Vitals for a Day
+
+`DELETE /vitals/patient/{patient_id}/import/{import_source}/date/{date}`
+
+- **Purpose**: Delete every vitals reading from one import source on one day (`date` is `YYYY-MM-DD`)
+- **Authentication**: Yes (owner, or an `edit`/`full` share; a `view` share gets `403`)
+- **Success Response** (200): `{"deleted_count": <int>}`
 
 ### 6.6 Lab Results
 
@@ -1804,9 +2247,12 @@ Base path: `/api/v1/entity-files`
 
 - **Purpose**: Delete a specific file from a lab result
 - **Authentication**: Yes
+- **Remote storage**: For Paperless/Papra files the remote document is deleted too, except linked documents (unlinked only), documents still referenced by another record, and records marked `missing`. A record with no remote document ID (an upload still processing, or whose task failed) has nothing to remove remotely, so only the database record is deleted.
 - **Success Response** (200): File operation result
 
-> **Legacy endpoints**: Earlier builds exposed `GET|POST /lab-results/{lab_result_id}/files`, `DELETE /lab-results/{lab_result_id}/files/{file_id}`, and a `/lab-result-files/...` router. These still respond for backward compatibility but new integrations should prefer the `entity-files` endpoints above. All of them — including the `/lab-result-files/...` router — enforce the same patient-scoped access control (`view` to read, `edit` to write); list and search results are scoped to files for every patient the caller is authorized to access, including patients shared with them.
+> **Legacy endpoints**: Earlier builds exposed `GET|POST /lab-results/{lab_result_id}/files`, `DELETE /lab-results/{lab_result_id}/files/{file_id}`, and a `/lab-result-files/...` router. These still respond for backward compatibility but new integrations should prefer the `entity-files` endpoints above. All of them — including the `/lab-result-files/...` router — enforce the same patient-scoped access control (`view` to read, `edit` to write); list and search results are scoped to files for every patient the caller is authorized to access, including patients shared with them. Their deletes (`DELETE /lab-results/{lab_result_id}/files/{file_id}`, `DELETE /lab-result-files/{file_id}`, `DELETE /lab-result-files/lab-result/{lab_result_id}/files` and the `delete` operation of `POST /lab-result-files/batch-operation`) move the stored file to trash. If the file cannot be moved, the record is kept: the single deletes return a 500, and the batch operation and `DELETE /lab-result-files/lab-result/{lab_result_id}/files` list the file under `errors`.
+
+> **Removed**: `POST /lab-result-files/`, `PUT /lab-result-files/{file_id}`, `POST /entity-files/{entity_type}/{entity_id}/files/pending` and `PUT /entity-files/files/{file_id}/status` accepted a client-supplied file path and were removed (GHSA-876g-4mgh-cqhf). Upload through `POST /entity-files/{entity_type}/{entity_id}/files` or `POST /lab-result-files/upload/{lab_result_id}`; the server always chooses where the file is stored. Downloads, views, deletes and exports only touch files inside `UPLOAD_DIR` or `TRASH_DIR`, and the admin model editor rejects a `file_path` outside them.
 
 #### Lab Result Statistics
 
@@ -1871,6 +2317,7 @@ Base path: `/api/v1/entity-files`
     "id": 1,
     "lab_result_id": 1,
     "condition_id": 3,
+    "purpose": "monitoring",
     "relevance_note": "Monitoring for diabetes",
     "created_at": "2025-10-01T00:00:00Z",
     "condition": {
@@ -1894,6 +2341,7 @@ Base path: `/api/v1/entity-files`
 ```json
 {
   "condition_id": 3,
+  "purpose": "monitoring",
   "relevance_note": "Monitoring glucose levels for diabetes management"
 }
 ```
@@ -1908,11 +2356,13 @@ Base path: `/api/v1/entity-files`
 
 ```json
 {
+  "purpose": "outcome",
   "relevance_note": "Updated relevance note"
 }
 ```
 
 - **Success Response** (200): Updated relationship object
+- **Errors**: `422` for an unknown purpose (see Condition Lab Result Links)
 
 ##### Remove Condition Link from Lab Result
 
@@ -2001,6 +2451,7 @@ Base path: `/api/v1/entity-files`
     "id": 1,
     "lab_result_id": 1,
     "procedure_id": 8,
+    "purpose": "baseline",
     "relevance_note": "Pre-operative labs for this procedure",
     "created_at": "2025-10-01T00:00:00Z",
     "procedure": {
@@ -2025,6 +2476,7 @@ Base path: `/api/v1/entity-files`
 ```json
 {
   "procedure_id": 8,
+  "purpose": "baseline",
   "relevance_note": "Pre-operative labs for this procedure"
 }
 ```
@@ -2039,11 +2491,13 @@ Base path: `/api/v1/entity-files`
 
 ```json
 {
+  "purpose": "outcome",
   "relevance_note": "Updated relevance note"
 }
 ```
 
 - **Success Response** (200): Updated relationship object
+- **Errors**: `422` for an unknown purpose (see Condition Lab Result Links)
 
 ##### Remove Procedure Link from Lab Result
 
@@ -2141,19 +2595,24 @@ Note: this reuses the same `treatment_lab_results` junction table as the existin
   "status": "success",
   "extracted_text": "Extracted text content...",
   "metadata": {
-    "method": "hybrid",
-    "confidence": 0.95,
-    "page_count": 3,
+    "method": "labcorp_parser",
+    "confidence": 0.98,
+    "page_count": 1,
     "char_count": 5000,
     "filename": "lab_report.pdf",
     "lab_name": "LabCorp",
     "test_count": 15,
-    "test_date": "2025-10-01"
+    "test_date": "2025-10-01",
+    "fallback_triggered": false,
+    "native_test_count": null
   },
   "error": null
 }
 ```
 
+- **`method`**: `native`, `ocr`, `failed`, or `<lab>_parser` / `<lab>_parser_ocr` when a lab-specific parser matched
+- **`fallback_triggered`**: `true` when the OCR fallback replaced a native parse; `native_test_count` is then the native parse's test count
+- **Error Response** (400): upload validation failures (not a PDF, too large, invalid PDF header) carry a specific message. When no text could be extracted (unreadable PDF, OCR found nothing, or OCR unavailable) the response has `error_code` `pdf_extraction_failed` and a generic message; details are logged server-side only. The attempt is still recorded in the activity log
 - **Note**: Returns raw text for client-side parsing. Does NOT save to database.
 
 ### Lab Test Components
@@ -2265,6 +2724,28 @@ Base path: `/api/v1/encounters`
   "notes": "Patient doing well"
 }
 ```
+
+- **Dates**: `date` may be in the future, so upcoming visits can be entered ahead of time; there is no upper limit. Create and update both accept future dates.
+- **Conditions**: a visit has no `condition_id`; link conditions with `/encounters/{encounter_id}/conditions`. A create or update that sends a `condition_id` other than `null` returns 422, and a `null` one is ignored. Responses carry no `condition_id`.
+- **Start time**: `visit_time` is an optional facility-local `"HH:MM"` (seconds are dropped; `""` or `null` means an all-day visit). Responses return `"HH:MM:SS"`.
+- **Reminder fields**: `reminder_enabled` (default `false`), `reminder_offsets` (minutes before the visit start; 0 to 43200, at most 10, no duplicates, sorted on save) and `reminder_include_details` (default `false`; adds practitioner and location to the notification, which otherwise carries only the reason, date and time). Whole-day offsets (multiples of 1440, including 0 for the day of the visit) fire at 09:00 facility time on that day, or at the start time when a visit starts before 09:00; other offsets count back from the start time. An all-day visit accepts only whole-day offsets. On update the check uses the saved values for whichever of `visit_time` and `reminder_offsets` the request leaves out, and returns 422 on a mismatch. Delivery uses the patient owner's enabled channels for the `visit_reminder_due` event.
+
+#### Send Test Visit Reminder
+
+`POST /encounters/{encounter_id}/reminders/test`
+
+- **Authentication**: Yes
+- **Purpose**: Send a one-shot test reminder for this visit to the patient owner's channels. Test events are flagged `is_test` and excluded from the scheduler's dedup.
+- **Authorization**: Needs edit access to the visit's patient.
+- **Success Response** (204): No content
+- **Error Responses**:
+  - `400` — Reminders are not enabled for this visit
+  - `404` — Visit not found or not accessible to the caller
+  - `422` — No notification channel is enabled for the `visit_reminder_due` event type for the patient owner
+
+`GET /encounters/patient/{patient_id}/recent?days=30`
+
+- **Purpose**: Encounters dated within the last `days` days, up to today in the server timezone (`TZ`). Future-dated (upcoming) encounters are excluded.
 
 #### Encounter-Lab Result Relationships
 
@@ -2385,6 +2866,69 @@ Base path: `/api/v1/procedures`
 }
 ```
 
+#### Procedure Lab Result Links
+
+Lab results linked to a procedure (the same links as
+`/lab-results/{lab_result_id}/procedures`, seen from the procedure).
+
+`GET /procedures/{id}/lab-results`
+
+- **Purpose**: List the lab results linked to a procedure
+- **Authentication**: Yes (view access to the patient)
+- **Success Response** (200): Array of link objects. Links to another patient's
+  lab result are never returned.
+
+```json
+[
+  {
+    "id": 11,
+    "lab_result_id": 3,
+    "procedure_id": 8,
+    "purpose": "monitoring",
+    "relevance_note": "Liver function monitoring",
+    "created_at": "2026-02-01T10:00:00Z",
+    "updated_at": "2026-02-01T10:00:00Z",
+    "lab_result": {
+      "id": 3,
+      "test_name": "Liver Panel",
+      "test_category": "chemistry",
+      "status": "completed",
+      "labs_result": "normal",
+      "completed_date": "2026-02-01"
+    }
+  }
+]
+```
+
+`POST /procedures/{id}/lab-results`
+
+- **Purpose**: Link one existing lab result to the procedure
+- **Authentication**: Yes (edit access to the patient)
+- **Request Body**: `{"lab_result_id": 3, "purpose": "monitoring", "relevance_note": "optional, max 500 characters"}`
+  (`purpose` and `relevance_note` are optional)
+- **Success Response** (200): The link object above
+- **Errors**: `422` for an unknown purpose, `400` if the lab result belongs to another patient or is already linked,
+  `404` if the procedure or lab result does not exist
+
+`PUT /procedures/{id}/lab-results/{relationship_id}`
+
+- **Purpose**: Update the purpose and note of a link
+- **Request Body**: `{"purpose": "outcome or null", "relevance_note": "text or null"}`. A field that is
+  left out is not changed; `null` clears it.
+- **Success Response** (200): The updated link object
+- **Errors**: `400` if the link belongs to another procedure, `404` if it does not exist
+
+`DELETE /procedures/{id}/lab-results/{relationship_id}`
+
+- **Purpose**: Remove the link (neither record is deleted)
+- **Success Response** (200): `{"message": "Procedure lab result link deleted successfully"}`
+
+The `purpose` says why the lab result is linked: one of `baseline`, `monitoring`,
+`outcome`, `safety` or `other` (case-insensitive, stored in lower case; the same values as
+a treatment's lab result links). It is optional, and any other value is rejected with
+`422`.
+
+
 ### 6.9 Treatments
 
 Base path: `/api/v1/treatments`
@@ -2457,15 +3001,6 @@ Treatments support two modes:
 `GET /treatments/patient/{patient_id}/active`
 
 - **Purpose**: Get only active treatments for a specific patient
-- **Success Response** (200): Array of treatment objects
-
-#### Get Ongoing Treatments
-
-`GET /treatments/ongoing`
-
-- **Purpose**: Get treatments with status active or in_progress
-- **Query Parameters**:
-  - `patient_id` (integer, optional): Filter by patient ID (defaults to current user's patient)
 - **Success Response** (200): Array of treatment objects
 
 #### Treatment-Medication Relationships
@@ -2660,7 +3195,10 @@ Base path: `/api/v1/symptoms`
 `GET /symptoms/stats`
 
 - **Query Parameters**:
-  - `patient_id`: Optional patient ID for patient switching
+  - `patient_id`: Optional patient ID for patient switching; requires view access
+- **Status codes**:
+  - `403` — no view access to `patient_id`
+  - `404` — `patient_id` does not exist, or the caller has no patient when it is omitted
 - **Success Response** (200):
 
 ```json
@@ -2682,7 +3220,40 @@ Base path: `/api/v1/symptoms`
   - `start_date`: Start date (YYYY-MM-DD)
   - `end_date`: End date (YYYY-MM-DD)
 - **Purpose**: Get timeline data formatted for visualization
-- **Success Response** (200): Array of timeline data points
+- **Success Response** (200): Array of timeline data points, one per episode, newest first:
+
+```json
+[
+  {
+    "occurrence_id": 12,
+    "date": "2026-03-01",
+    "symptom_name": "Migraine",
+    "symptom_id": 3,
+    "symptom_status": "active",
+    "severity": "severe",
+    "pain_scale": 8,
+    "duration": "2 hours",
+    "location": "Left temple",
+    "time_of_day": null,
+    "occurrence_time": "14:30:00",
+    "impact_level": "moderate",
+    "triggers": ["Stress"],
+    "relief_methods": ["Rest"],
+    "associated_symptoms": ["Nausea"],
+    "notes": null,
+    "resolved_date": "2026-03-02",
+    "resolved_time": "09:05:00",
+    "resolution_notes": null,
+    "created_at": "2026-03-01T15:02:11",
+    "updated_at": "2026-03-02T09:10:45"
+  }
+]
+```
+
+  Each point carries every column of the occurrence (`id` and `occurrence_date` are
+  returned as `occurrence_id` and `date`) plus the parent symptom's name and status.
+  Unset fields are `null`; list fields may be `null` or empty.
+  `time_of_day` is a legacy field; use `occurrence_time`.
 
 #### Log Symptom Occurrence
 
@@ -2730,7 +3301,7 @@ Base path: `/api/v1/symptoms`
 {
   "condition_id": 3,
   "symptom_id": 1,
-  "notes": "Primary symptom of this condition"
+  "relevance_note": "Primary symptom of this condition"
 }
 ```
 
@@ -2738,7 +3309,14 @@ Base path: `/api/v1/symptoms`
 
 `GET /symptoms/{symptom_id}/conditions`
 
-- **Success Response** (200): Array of condition relationships
+- **Success Response** (200): Array of condition relationships, each with a `condition`
+  object (`id`, `diagnosis`, `status`, `severity`)
+
+#### Change a Condition Link
+
+`PUT /symptoms/{symptom_id}/conditions/{condition_id}`
+
+- **Request Body**: `{"relevance_note": "..."}` (up to 500 characters; `null` clears it)
 
 #### Unlink Symptom from Condition
 
@@ -2749,20 +3327,31 @@ Base path: `/api/v1/symptoms`
 `POST /symptoms/{symptom_id}/link-medication`
 
 - **Purpose**: Associate symptom with medication (side effect or treatment)
-- **Request Body**:
+- **Request Body** (`relationship_type` is `related_to` (default), `side_effect` or
+  `helped_by`):
 
 ```json
 {
   "medication_id": 5,
   "symptom_id": 1,
   "relationship_type": "side_effect",
-  "notes": "Occurs 2 hours after taking medication"
+  "relevance_note": "Occurs 2 hours after taking medication"
 }
 ```
 
 #### Get Linked Medications
 
 `GET /symptoms/{symptom_id}/medications`
+
+- **Success Response** (200): Array of medication relationships, each with a `medication`
+  object (`id`, `medication_name`, `dosage`, `status`)
+
+#### Change a Medication Link
+
+`PUT /symptoms/{symptom_id}/medications/{medication_id}`
+
+- **Request Body**: `relationship_type`, `relevance_note`, or both. A field left out is
+  unchanged. A link always has a type, so `null` or a blank `relationship_type` is refused.
 
 #### Unlink Symptom from Medication
 
@@ -2778,13 +3367,22 @@ Base path: `/api/v1/symptoms`
 {
   "treatment_id": 2,
   "symptom_id": 1,
-  "notes": "Treatment helps reduce symptom severity"
+  "relevance_note": "Treatment helps reduce symptom severity"
 }
 ```
 
 #### Get Linked Treatments
 
 `GET /symptoms/{symptom_id}/treatments`
+
+- **Success Response** (200): Array of treatment relationships, each with a `treatment`
+  object (`id`, `treatment_name`, `status`)
+
+#### Change a Treatment Link
+
+`PUT /symptoms/{symptom_id}/treatments/{treatment_id}`
+
+- **Request Body**: `{"relevance_note": "..."}`
 
 #### Unlink Symptom from Treatment
 
@@ -2895,7 +3493,7 @@ Base path: `/api/v1/injury-types`
 ```
 
 - **Laterality values**: `left`, `right`, `bilateral`, `not_applicable`
-- **Severity values**: `mild`, `moderate`, `severe`, `life-threatening`
+- **Severity values**: `none`, `mild`, `moderate`, `severe`, `life-threatening`
 - **Status values**: `active`, `healing`, `resolved`, `chronic`
 - **Success Response** (201): Injury with relations
 
@@ -2941,6 +3539,11 @@ Base path: `/api/v1/injury-types`
 - **Success Response** (200): Array of active injuries with relations
 
 #### Injury Relationships
+
+Each link is addressed by the linked record's id. Its note is changed with
+`PUT /injuries/{injury_id}/{kind}/{id}` and `{"relevance_note": "..."}` (up to 500
+characters; `null` clears it), where `kind` is `medications`, `conditions`, `treatments`
+or `procedures`. List routes never return another patient's records.
 
 ##### Injury-Medication Links
 
@@ -3048,6 +3651,24 @@ Base path: `/api/v1/injury-types`
 
 **Unlink Procedure from Injury**
 `DELETE /injuries/{injury_id}/procedures/{procedure_id}`
+
+#### Links Listed From the Other Record
+
+An injury or symptom owns its links, so they are created, changed and removed on the
+routes above. The other record can list them:
+
+| Route | Lists |
+|---|---|
+| `GET /conditions/{id}/injuries`, `GET /conditions/{id}/symptoms` | a condition's |
+| `GET /medications/{id}/injuries`, `GET /medications/{id}/symptoms` | a medication's |
+| `GET /procedures/{id}/injuries` | a procedure's |
+| `GET /treatments/{id}/injuries`, `GET /treatments/{id}/symptoms` | a treatment's |
+
+- **Authentication**: Yes; needs view access to the record in the address
+- **Success Response** (200): Array of `{id, injury_id | symptom_id, relevance_note,
+  created_at, updated_at, injury | symptom}`. `injury` holds `id`, `injury_name`,
+  `status`, `date_of_injury`; `symptom` holds `id`, `symptom_name`, `status`,
+  `first_occurrence_date`. A medication's symptom rows also have `relationship_type`.
 
 ---
 
@@ -3288,6 +3909,587 @@ Base path: `/api/v1/standardized-vaccines`
 }
 ```
 
+### 6.14 Blood Donations
+
+Base path: `/api/v1/blood-donations`
+
+**Purpose**: Log blood donations with optional pre-donation screening values and
+check when the patient may donate again.
+
+**Donation types**: `whole_blood`, `plasma`, `platelets`, `double_red_cells`
+
+##### Create Blood Donation
+
+`POST /blood-donations/`
+
+- **Purpose**: Create a new blood donation record
+- **Authentication**: Yes
+- **Request Body**:
+
+```json
+{
+  "patient_id": 1,
+  "donation_date": "2026-09-01",
+  "donation_type": "whole_blood",
+  "location": "DRK Blutspendedienst",
+  "systolic_bp": 125,
+  "diastolic_bp": 80,
+  "temperature": 98.4,
+  "hemoglobin": 14.5,
+  "notes": "Felt fine",
+  "tags": ["drk"]
+}
+```
+
+- **Required fields**: `patient_id`, `donation_date`, `donation_type`
+- **Validation**:
+  - `donation_date` must not be in the future
+  - `donation_type` is normalized (trimmed, lowercased) and must be one of the types above
+  - `systolic_bp`: 60-250 mmHg, `diastolic_bp`: 30-150 mmHg, systolic must be greater than diastolic
+  - `temperature`: 80-115 (stored in Fahrenheit; clients convert for metric users)
+  - `hemoglobin`: 3-25 g/dL
+  - `location`: max 200 characters, `notes`: max 5000 characters
+- **Success Response** (200): Blood donation object
+
+```json
+{
+  "id": 7,
+  "patient_id": 1,
+  "donation_date": "2026-09-01",
+  "donation_type": "whole_blood",
+  "location": "DRK Blutspendedienst",
+  "systolic_bp": 125,
+  "diastolic_bp": 80,
+  "temperature": 98.4,
+  "hemoglobin": 14.5,
+  "notes": "Felt fine",
+  "tags": ["drk"],
+  "created_at": "2026-09-01T10:00:00Z",
+  "updated_at": "2026-09-01T10:00:00Z"
+}
+```
+
+- **Error Responses**:
+  - `422`: Validation error
+
+##### List Blood Donations
+
+`GET /blood-donations/`
+
+- **Purpose**: List blood donations for the current or an accessible patient, newest first
+- **Authentication**: Yes
+- **Query Parameters**:
+  - `patient_id` (integer, optional): Accessible patient (defaults to the user's own patient)
+  - `skip` (integer, default: 0): Pagination offset
+  - `limit` (integer, default: 10000, max: 10000): Items per page
+  - `donation_type` (string, optional): Filter by donation type
+  - `tags` (array, optional): Filter by tags
+  - `tag_match_all` (boolean, default: false): Match ALL tags vs ANY
+- **Success Response** (200): Array of blood donation objects
+
+##### Get Blood Donation Eligibility
+
+`GET /blood-donations/eligibility`
+
+- **Purpose**: Next eligible donation date, based on all donations and the
+  requesting user's minimum intervals
+- **Authentication**: Yes
+- **Query Parameters**:
+  - `patient_id` (integer, optional): Accessible patient (defaults to the user's own patient)
+- **Success Response** (200):
+
+```json
+{
+  "limiting_donation_date": "2026-09-01",
+  "limiting_donation_type": "whole_blood",
+  "interval_days": 56,
+  "next_eligible_date": "2026-10-27",
+  "days_remaining": 12,
+  "is_eligible": false
+}
+```
+
+- **Note**: The next eligible date is the latest of donation date + interval over all
+  donations; `limiting_donation_*` is the donation that sets it. Without any donation, `is_eligible` is `true`, `days_remaining` is `0`
+  and the date fields are `null`. Intervals come from the requesting user's
+  preferences (`blood_donation_intervals`), also when viewing a shared patient.
+  Default intervals in days: `whole_blood` 56, `plasma` 14, `platelets` 14,
+  `double_red_cells` 112.
+
+##### Get Blood Donation
+
+`GET /blood-donations/{donation_id}`
+
+- **Authentication**: Yes
+- **Success Response** (200): Blood donation object
+- **Error Responses**:
+  - `404`: Blood donation not found
+
+##### Update Blood Donation
+
+`PUT /blood-donations/{donation_id}`
+
+- **Purpose**: Partially update a blood donation (all fields optional)
+- **Authentication**: Yes
+- **Request Body**: Any subset of the create fields except `patient_id`
+- **Note**: The blood pressure order check uses the merged values, so sending only
+  `systolic_bp` is validated against the stored `diastolic_bp`.
+- **Success Response** (200): Updated blood donation object
+- **Error Responses**:
+  - `404`: Blood donation not found
+  - `422`: Validation error
+
+##### Delete Blood Donation
+
+`DELETE /blood-donations/{donation_id}`
+
+- **Authentication**: Yes
+- **Success Response** (200): `{"message": "BloodDonation deleted successfully"}`
+- **Error Responses**:
+  - `404`: Blood donation not found
+
+---
+
+### 6.15 Imaging Studies
+
+Base path: `/api/v1/imaging-studies`
+
+**Purpose**: Stored DICOM studies (X-ray, CT, MRI, ultrasound) with their series and
+images. Studies are created by the import endpoints below; the others read, edit,
+move and delete them. Header-derived fields (`study_date`, `modalities`, `body_part`,
+`study_description`, `accession_number`, `institution_name`, `referring_physician`)
+are read-only.
+
+**Access**: reads need view access to the study's patient (owner or any share);
+updates and deletes need edit access. A study the user cannot access returns `404`.
+
+##### Import DICOM Files
+
+`POST /imaging-studies/import?filename={name}`
+
+- **Purpose**: Start importing one `.dcm` file or a `.zip` of a CD/DVD export. The file
+  is sent as the raw request body (not multipart), streamed to disk and imported by a
+  background job; poll the job for progress and the summary.
+- **Authentication**: Yes (edit access to the target patient)
+- **Query Parameters**:
+  - `filename` (required): the original file name, ending `.zip`, `.dcm` or `.dicom`.
+    Used for display only; stored files are named by their DICOM UIDs.
+  - `patient_id` (optional): the patient to import into; defaults to the active patient
+- **Request Body**: the file bytes, at most `IMAGING_MAX_UPLOAD_SIZE` (default 2GB)
+- **Rate Limit**: 10 queued imports per user per hour; rejected requests do not count
+- **Behavior**:
+  - Any ZIP entry with the DICOM marker is imported whatever its name; `DICOMDIR`,
+    bundled viewers, scripts, `autorun.inf` and other files are skipped
+  - Only images are stored (files with rows and columns); reports and other DICOM
+    objects are skipped
+  - Images merge into an existing study of the patient with the same Study Instance
+    UID, and images already stored (same SOP Instance UID) are skipped, so re-imports
+    are safe. Header fields of an existing study are only filled in where empty
+  - A study whose header names a different patient or birth date is still imported,
+    with `patient_mismatch: true`; move it with the move endpoint if needed
+  - Imports run one at a time. A failed import stores nothing. The job fails if the
+    user lost edit access while it waited in the queue
+- **Success Response** (202): an import job (see below)
+- **Error Responses**:
+  - `400`: Wrong file extension, empty upload, not a DICOM file or ZIP, or a ZIP that
+    fails the archive checks (too many files, unpacks too large)
+  - `403`: No edit access to the patient
+  - `413`: Upload larger than `IMAGING_MAX_UPLOAD_SIZE`
+  - `429` `imaging_import_rate_limited`, with `Retry-After`
+
+##### Import An Attachment
+
+`POST /imaging-studies/from-attachment/{file_id}`
+
+- **Purpose**: Start importing a `.dcm` or `.zip` file already stored as an attachment
+  (`entity_files`) into an imaging study of the attachment's record's patient. Local
+  files are copied; Paperless and Papra files are downloaded first. The attachment is
+  left in place; delete it with `DELETE /entity-files/files/{file_id}` if no longer
+  wanted.
+- **Authentication**: Yes (edit access to the patient of the record the file is attached to)
+- **Behavior**:
+  - Imports exactly as `POST /imaging-studies/import` does, and shares its rate limit
+  - When the attachment belongs to a procedure, visit or condition, each imported study
+    is linked to that record once the import finishes; an existing link is kept as is.
+    A link that fails is logged and the import still completes. Nothing is linked if the
+    record no longer belongs to the import's patient
+  - Attachments on other record types are imported without a link
+  - Each imported study that has no source yet records the attachment as its
+    `source_file_id`, which marks the attachment as imported in the candidate list
+- **Query Parameters**: `run_id` (optional) - a run from `POST /imaging-studies/attachment-runs`.
+  When the run is the user's and still covers this file, the file leaves the run and the
+  import does not count against the rate limit; a file whose import is refused stays in
+  the run. An unknown, expired or used run counts as usual
+- **Success Response** (202): an import job, polled with `GET /imaging-studies/import/{job_id}`
+- **Error Responses**:
+  - `400`: The file name does not end `.zip`, `.dcm` or `.dicom`, the file is empty, or
+    its content fails the same checks as an upload
+  - `403`: No edit access to the patient
+  - `404`: No such attachment, its record is gone, or the local file is missing
+  - `409`: The file is in a Paperless or Papra the user's own connection cannot reach
+  - `413`: File larger than `IMAGING_MAX_UPLOAD_SIZE`
+  - `429` `imaging_import_rate_limited`, with `Retry-After`
+
+##### Find Attachments To Import
+
+`GET /imaging-studies/attachment-candidates`
+
+- **Purpose**: The patient's attachments that look like DICOM files or imaging archives,
+  newest upload first. Files named `.dcm`, `.dicom` or `.zip` qualify; a local `.zip` is
+  opened and left out unless it names a `.dcm`/`.dicom` file or a `DICOMDIR`, or one of
+  its first 20 files starts with the DICOM marker, or it holds more files than that. Paperless and Papra files are listed by
+  name alone, and a local file missing from disk is still listed
+- **Authentication**: Yes (edit access to the patient)
+- **Query Parameters**: `patient_id` (optional) - defaults to the user's active patient
+- **Success Response** (200):
+
+```json
+[
+  {
+    "file_id": 42,
+    "file_name": "knee-mri.zip",
+    "file_size": 104857600,
+    "uploaded_at": "2026-12-01T09:30:00",
+    "entity_type": "procedure",
+    "record_type": "procedures",
+    "record_id": 7,
+    "record_name": "Knee MRI",
+    "record_date": "2026-11-28",
+    "imported": false
+  }
+]
+```
+
+- `record_type` is the export scope of the record's type, such as `procedures` or `encounters`
+- `record_name` and `record_date` are the record's own name and date, or `""` and `null`
+- `imported` is true when a study was already imported from the file
+- **Error Responses**: `403` without edit access
+
+##### Start An Attachment Run
+
+`POST /imaging-studies/attachment-runs`
+
+- **Purpose**: Import several attachments while counting once against the import rate
+  limit. Pass the returned `run_id` to `POST /imaging-studies/from-attachment/{file_id}`
+  for each file; each can be imported once under the run. Runs are kept in server memory
+  for 6 hours and are lost on restart
+- **Authentication**: Yes. Access is checked when each file is imported
+- **Request Body**: `{"file_ids": [42, 43]}` - 1 to 50 distinct positive IDs
+- **Success Response** (201): `{"run_id": "9b2e..."}`
+- **Error Responses**:
+  - `422`: An empty, repeated, non-positive or over-long list
+  - `429` `imaging_import_rate_limited`, with `Retry-After`
+
+##### Get Import Job
+
+`GET /imaging-studies/import/{job_id}`
+
+- **Purpose**: Progress and result of an import. Jobs are visible only to the user who
+  started them, are kept in server memory for an hour after finishing, and are lost on
+  restart.
+- **Authentication**: Yes
+- **Success Response** (200):
+
+```json
+{
+  "job_id": "3f2c9a6e0b7d4c1e9a8f5b2d6c4e1a07",
+  "status": "completed",
+  "patient_id": 1,
+  "total_files": 415,
+  "processed_files": 415,
+  "summary": {
+    "studies": [
+      {
+        "study_id": 3,
+        "created": true,
+        "series_added": 2,
+        "instances_added": 412,
+        "patient_mismatch": false
+      }
+    ],
+    "instances_added": 412,
+    "duplicates_skipped": 0,
+    "skipped": [{ "name": "DICOMDIR", "reason": "ignored" }],
+    "skipped_count": 3,
+    "failed_count": 0
+  },
+  "error": null
+}
+```
+
+- `status` is `queued`, `running`, `completed` or `failed`; `error` is a user-facing
+  message when failed
+- `skipped` lists at most 100 files; `skipped_count` counts all of them. `reason` is
+  one of `ignored`, `encrypted`, `unreadable`, `not_dicom`, `not_an_image`,
+  `invalid_uid`, `unsupported` (a file whose File Meta names the deflated transfer
+  syntax, with or without the Part 10 header, or a file without the header that still
+  reads as DICOM with a valid `SOPInstanceUID`; neither is read). A file without the
+  header that matches neither, such as a deflated dataset with no File Meta, is
+  `not_dicom`
+- `failed_count` counts the skips that may have held images, that is every reason
+  except `ignored` and `not_dicom`
+- A job fails at once if a backup restore is running, and a restore is refused
+  with `409` while an import runs
+- **Error Responses**:
+  - `404`: Unknown or expired job, or another user's job
+
+##### List Imaging Studies
+
+`GET /imaging-studies/`
+
+- **Purpose**: Studies for the current or an accessible patient, newest study date
+  first; undated studies last
+- **Authentication**: Yes
+- **Query Parameters**:
+  - `patient_id` (optional): an accessible patient; defaults to the active patient
+  - `skip` (default 0), `limit` (default 10000, max 10000)
+  - `tags`, `tag_match_all`: tag filter, as on other record types
+- **Success Response** (200): array of imaging study objects
+- **Error Responses**:
+  - `403`: No access to `patient_id`
+
+##### Get Imaging Study
+
+`GET /imaging-studies/{study_id}`
+
+- **Authentication**: Yes
+- **Success Response** (200):
+
+```json
+{
+  "id": 3,
+  "patient_id": 1,
+  "study_instance_uid": "1.2.840.113619.2.55.3.604688119",
+  "study_date": "2026-05-01",
+  "modalities": ["CT"],
+  "body_part": "CHEST",
+  "study_description": "CT CHEST W/O CONTRAST",
+  "accession_number": "A12345",
+  "institution_name": "General Hospital",
+  "referring_physician": "SMITH^JANE",
+  "title": null,
+  "notes": null,
+  "report_text": null,
+  "practitioner_id": null,
+  "series_count": 2,
+  "instance_count": 412,
+  "total_size": 216530944,
+  "tags": [],
+  "created_at": "2026-11-22T12:00:00Z",
+  "updated_at": "2026-11-22T12:00:00Z"
+}
+```
+
+- **Error Responses**:
+  - `404`: Study not found or not accessible
+
+##### List Series and Images
+
+`GET /imaging-studies/{study_id}/series`
+
+- **Purpose**: Series in series-number order, each with its images in instance-number
+  order, for the viewer. File paths are never returned.
+- **Authentication**: Yes
+- **Success Response** (200):
+
+```json
+[
+  {
+    "id": 5,
+    "series_instance_uid": "1.2.840.113619.2.55.3.604688119.2",
+    "modality": "CT",
+    "series_number": 2,
+    "series_description": "AXIAL 1.25mm",
+    "instance_count": 1,
+    "instances": [
+      {
+        "id": 88,
+        "sop_instance_uid": "1.2.840.113619.2.55.3.604688119.2.1",
+        "instance_number": 1,
+        "rows": 512,
+        "cols": 512,
+        "number_of_frames": null
+      }
+    ]
+  }
+]
+```
+
+##### Get Image File
+
+`GET /imaging-studies/{study_id}/instances/{instance_id}/file`
+
+- **Purpose**: Raw DICOM bytes of one image, for the viewer's `wadouri` loader. The
+  first image read of a study by a user is access-logged once per 15 minutes.
+- **Authentication**: Yes (Authorization header)
+- **Success Response** (200): `application/dicom` body, `Cache-Control: private, no-store`
+- **Error Responses**:
+  - `404`: Study not accessible, image not in this study, or file missing from storage
+
+##### Get Image Tags
+
+`GET /imaging-studies/{study_id}/instances/{instance_id}/tags`
+
+- **Purpose**: The image file's header tags (file meta first, pixel data left out), for
+  the viewer's tag panel. Binary values (VR OB, OD, OF, OL, OV, OW, UN, or an
+  implicit-VR dictionary choice such as `OB or OW`) give only `binary_length`; sequences give their item datasets in `items`. Values over 1024
+  characters are cut and end in an ellipsis; values over 1024 bytes are read only
+  that far. At most 5000 tags and 50 items per
+  sequence are returned; `truncated` is true when any were left out. Reads are
+  access-logged like file reads, separately from them.
+- **Authentication**: Yes
+- **Success Response** (200), `Cache-Control: private, no-store`:
+
+```json
+{
+  "tags": [
+    {
+      "tag": "0008,0060",
+      "keyword": "Modality",
+      "name": "Modality",
+      "vr": "CS",
+      "value": "CT",
+      "binary_length": null,
+      "items": null
+    }
+  ],
+  "truncated": false
+}
+```
+
+`keyword` and `name` are empty for private and unknown tags.
+
+- **Error Responses**:
+  - `400`: The stored file cannot be parsed
+  - `404`: Study not accessible, image not in this study, or file missing from storage
+
+##### Update Imaging Study
+
+`PUT /imaging-studies/{study_id}`
+
+- **Purpose**: Update the user-editable fields. Fields not listed below are ignored.
+- **Authentication**: Yes (edit access)
+- **Request Body** (all optional):
+
+```json
+{
+  "title": "Chest CT before surgery",
+  "notes": "Follow-up in 6 months",
+  "report_text": "Radiologist's report pasted here",
+  "practitioner_id": 3,
+  "tags": ["chest"]
+}
+```
+
+- **Validation**:
+  - `title`: max 255 characters; blank clears it, so `study_description` shows again
+  - `notes`: max 5000 characters, `report_text`: max 50000 characters
+  - Visits, procedures and conditions are linked through the link routes below
+- **Success Response** (200): Imaging study object
+- **Error Responses**:
+  - `404`: Study not found or no edit access
+  - `422`: Validation error
+
+##### Delete Imaging Study
+
+`DELETE /imaging-studies/{study_id}`
+
+- **Purpose**: Delete the study, its series and images, and move its folder to trash
+  as one entry (restorable by an admin until trash retention expires)
+- **Authentication**: Yes (edit access)
+- **Success Response** (200): `{"message": "ImagingStudy deleted successfully"}`
+- **Error Responses**:
+  - `404`: Study not found or no edit access
+  - `409`: An import or a backup restore is running
+
+##### Move Imaging Study
+
+`POST /imaging-studies/{study_id}/move`
+
+- **Purpose**: Move a study, with its files, to another patient, typically after an
+  import flagged `patient_mismatch` because a family shared one CD. The study's visit,
+  procedure and condition links are removed, since they belong to the old patient.
+- **Authentication**: Yes (edit access to both patients)
+- **Request Body**: `{"target_patient_id": 2}`
+- **Success Response** (200): Imaging study object
+- **Error Responses**:
+  - `400`: The study already belongs to the target patient
+  - `403`: No edit access to the target patient
+  - `404`: Study not found or no edit access to it
+  - `409`: The target patient already has this study, or an import or a backup
+    restore is running
+
+#### Imaging Study Links
+
+A study links to any number of visits, procedures and conditions of its own patient, and
+each link can carry a relevance note. Every link can be listed, made, edited and removed
+from either side; both sides see the same link rows.
+
+| Linked record | Study side | Record side |
+|---|---|---|
+| Procedure | `/imaging-studies/{id}/procedures` | `/procedures/{id}/imaging-studies` |
+| Condition | `/imaging-studies/{id}/conditions` | `/conditions/{id}/imaging-studies` |
+| Visit | `/imaging-studies/{id}/encounters` | `/encounters/{id}/imaging-studies` |
+
+Visit links are encounter links (the same routes and response shape as a visit's
+procedure or condition links, with `entity_*` naming the study). Procedure and condition
+links use the routes below; `{type}` is `procedures` or `conditions`.
+
+`GET /imaging-studies/{id}/{type}` and `GET /{type}/{id}/imaging-studies`
+
+- **Authentication**: Yes (view access to the patient)
+- **Success Response** (200): Array of link objects, from the study side in link order
+  and from the record side newest study first:
+
+```json
+[
+  {
+    "id": 11,
+    "imaging_study_id": 3,
+    "entity_id": 8,
+    "relevance_note": "Pre-operative scan",
+    "created_at": "2026-12-04T12:00:00Z",
+    "updated_at": "2026-12-04T12:00:00Z",
+    "entity_name": "Knee arthroscopy",
+    "entity_date": "2026-05-02",
+    "entity_status": "completed",
+    "imaging_study_name": "MR KNEE",
+    "imaging_study_date": "2026-05-01"
+  }
+]
+```
+
+`entity_*` describes the procedure or condition; `imaging_study_name` is the study's
+title, else its description, else its modality codes.
+
+`POST /imaging-studies/{id}/{type}` and `POST /{type}/{id}/imaging-studies`
+
+- **Purpose**: Make one link
+- **Authentication**: Yes (edit access to the record in the path, view access to the other)
+- **Request Body**: study side `{"entity_id": 8, "relevance_note": "optional"}`, record side
+  `{"imaging_study_id": 3, "relevance_note": "optional"}`; the note is at most 500 characters
+- **Success Response** (200): The link object above
+- **Errors**: `400` if the records belong to different patients or are already linked,
+  `404` if either does not exist or is not accessible, `422` for an invalid body
+
+`POST /imaging-studies/{id}/{type}/bulk` and `POST /{type}/{id}/imaging-studies/bulk`
+
+- **Purpose**: Link several records at once, skipping pairs already linked
+- **Request Body**: study side `{"entity_ids": [8, 9], "relevance_note": null}`, record side
+  `{"imaging_study_ids": [3, 4], "relevance_note": null}`
+- **Success Response** (200): The links made
+
+`PUT /imaging-studies/{id}/{type}/{relationship_id}` and `PUT /{type}/{id}/imaging-studies/{relationship_id}`
+
+- **Purpose**: Update the note: `{"relevance_note": "text or null"}`
+- **Success Response** (200): The updated link object
+- **Errors**: `400` if the link belongs to another record, `404` if it does not exist
+
+`DELETE /imaging-studies/{id}/{type}/{relationship_id}` and `DELETE /{type}/{id}/imaging-studies/{relationship_id}`
+
+- **Purpose**: Remove the link (neither record is deleted)
+- **Success Response** (200): `{"message": "Imaging study procedure link deleted successfully"}`
+
 ---
 
 ## 7. Related Information
@@ -3314,6 +4516,37 @@ Base path: `/api/v1/insurances`
   "notes": "PPO plan"
 }
 ```
+
+- **Optional fields**:
+  - `practitioner_id` (integer): Links the record to a `Practitioner` as the
+    Primary Care Physician (medical insurance), resolved via the
+    practitioner autocomplete/inline-create picker on the frontend. Legacy
+    records may instead carry a free-text PCP name inside
+    `coverage_details.primary_care_physician`, preserved as a fallback and
+    not auto-migrated.
+  - `tags` (array of strings, max 15): User-defined tags, same
+    normalization/validation as other medical entities (lowercased,
+    spaces replaced with `-`, deduplicated, 50 chars max each).
+  - `coverage_details` (object): Type-specific details, such as the keys the
+    web form sends. Some keys are checked against `insurance_type`; an empty
+    value (`null`, `""` or `0`) is not checked. Where a number is required, a
+    boolean (even `false`), `NaN`, an infinity or a number too large to
+    convert is refused:
+    - `medical`: `copay_primary_care`, `copay_specialist`,
+      `copay_emergency_room` and `copay_urgent_care` must be numbers (a
+      number or a numeric string).
+    - `dental`: `preventive_coverage`, `basic_coverage` and `major_coverage`
+      must be percentages from 0 to 100.
+    - `prescription`: `bin_number` must be 10 characters or less.
+
+    Other keys and other insurance types are stored as sent. A failed check
+    is a `422`.
+
+- **Note**: `PUT /insurances/{id}` applies the same `coverage_details` checks
+  as create, using the merged values. They run only when the update changes
+  `coverage_details` or `insurance_type`, so sending only a new
+  `insurance_type` checks the stored `coverage_details` against it, and a
+  stored row that already breaks a check can still take other edits.
 
 ### 7.2 Emergency Contacts
 
@@ -3571,6 +4804,8 @@ Base path: `/api/v1/practitioners`
 
 `DELETE /practitioners/{practitioner_id}`
 
+- **Error Responses**: 409 while any record (patient, medication, condition, visit, ...) still links to the practitioner. Links from insurance, medical equipment and treatment prescribers are cleared instead.
+
 #### Search Practitioners by Name
 
 `GET /practitioners/search/by-name`
@@ -3722,7 +4957,7 @@ Base path: `/api/v1/practices`
 `DELETE /practices/{practice_id}`
 
 - **Authentication**: Yes
-- **Notes**: Deleting a practice sets `practice_id` to NULL on all linked practitioners (ON DELETE SET NULL).
+- **Error Responses**: 409 while any practitioner belongs to the practice.
 
 ---
 
@@ -3803,18 +5038,21 @@ Base path: `/api/v1/notifications`
 
 ```json
 {
-  "name": "My Telegram",
-  "channel_type": "telegram",
+  "name": "Home Gotify",
+  "channel_type": "gotify",
   "config": {
-    "chat_id": "123456789",
-    "bot_token": "your_bot_token"
+    "server_url": "https://gotify.example.com",
+    "app_token": "AbCdEf1234567890",
+    "priority": 5
   },
   "is_enabled": true
 }
 ```
 
-- **Channel types**: `email`, `telegram`, `discord`, `slack`, `webhook`, `pushover`
+- **Channel types**: `discord`, `email`, `gotify`, `ntfy`, `webhook`
+- **Destination rules**: the Gotify and ntfy `server_url`, the webhook `url` and the email `smtp_host` must not resolve to a link-local or cloud-metadata address. Private and loopback addresses are accepted only while `ALLOW_PRIVATE_INTEGRATION_URLS` is true, and plain `http://` is accepted only for private addresses. The same rules are checked again before every send and test, and the send connects only to the addresses that check approved, so a hostname cannot be re-pointed in between.
 - **Success Response** (201): Created channel object
+- **Error Response** (422): Config does not match the channel type or breaks a destination rule
 
 #### Get Channel Details
 
@@ -3827,15 +5065,16 @@ Base path: `/api/v1/notifications`
 ```json
 {
   "id": 1,
-  "name": "My Telegram",
-  "channel_type": "telegram",
+  "name": "Home Gotify",
+  "channel_type": "gotify",
   "is_enabled": true,
   "is_verified": true,
   "last_test_at": "2025-10-01T10:00:00Z",
   "last_test_status": "success",
   "config_masked": {
-    "chat_id": "123***789",
-    "bot_token": "***masked***"
+    "server_url": "https://gotify.example.com",
+    "app_token": "AbCd...7890",
+    "priority": 5
   }
 }
 ```
@@ -3852,13 +5091,15 @@ Base path: `/api/v1/notifications`
 {
   "name": "Updated Name",
   "config": {
-    "chat_id": "new_chat_id"
+    "priority": 8
   },
   "is_enabled": false
 }
 ```
 
+- **Config**: merged over the stored config, so only changed fields need to be sent. A field sent back exactly as `config_masked` shows it keeps its stored value. The merged config must pass the same checks as on create.
 - **Success Response** (200): Updated channel object
+- **Error Response** (400): Merged config is invalid or breaks a destination rule
 
 #### Delete Channel
 
@@ -3874,6 +5115,7 @@ Base path: `/api/v1/notifications`
 
 - **Purpose**: Send a test notification to verify channel configuration
 - **Authentication**: Yes
+- **Rate limit**: 10 tests per user per 10 minutes; further requests return 429 with `Retry-After`
 - **Request Body** (optional):
 
 ```json
@@ -3888,7 +5130,7 @@ Base path: `/api/v1/notifications`
 {
   "success": true,
   "message": "Test notification sent successfully",
-  "channel_name": "My Telegram",
+  "channel_name": "Home Gotify",
   "sent_at": "2025-10-04T10:30:00Z"
 }
 ```
@@ -3898,8 +5140,8 @@ Base path: `/api/v1/notifications`
 ```json
 {
   "success": false,
-  "message": "Channel configuration is invalid: missing bot_token",
-  "channel_name": "My Telegram",
+  "message": "Failed to send test notification",
+  "channel_name": "Home Gotify",
   "sent_at": null
 }
 ```
@@ -4015,7 +5257,9 @@ Base path: `/api/v1/notifications`
 
 Base path: `/api/v1/entity-files`
 
-The shared Entity Files subsystem handles attachments across most medical entity types (lab results, medications, conditions, procedures, encounters, treatments, immunizations, vitals, allergies, injuries, etc.). Files can be stored locally or linked to external document backends (Paperless-ngx, Papra).
+The shared Entity Files subsystem handles attachments across most medical entity types. Files can be stored locally or linked to external document backends (Paperless-ngx, Papra).
+
+Supported `{entity_type}` path values: `lab-result`, `medication`, `condition`, `allergy`, `immunization`, `procedure`, `treatment`, `encounter` (or its alias `visit`), `symptom`, `injury`, `insurance` and `medical-equipment`. Any other value returns `400 Bad Request`.
 
 ### Access Control
 
@@ -4026,13 +5270,36 @@ All file endpoints are **patient-scoped**. The server resolves the patient that 
 
 A caller with no access to the patient — or with only `view` access attempting a write — receives `403 Forbidden`. Access covers records the user owns and records shared with them at the required level (see [Section 10 — Sharing & Collaboration](#10-sharing--collaboration)). List/search endpoints only return files whose owning patient the caller can access.
 
+### Files In Another Member's Paperless Or Papra
+
+On a shared patient, a Paperless or Papra file is reached through the caller's own connection. A file is **stored elsewhere** for the caller when another user uploaded or linked it and the caller's connection cannot reach it:
+
+- Paperless: the uploader's saved Paperless URL differs from the caller's (compared with scheme and host case, a default port and a trailing slash ignored; the path is case-sensitive). A saved URL counts even while that user's integration is turned off.
+- Papra: the uploader's saved Papra URL differs from the caller's, or the file's organisation is not the caller's saved organisation.
+
+A file the caller uploaded, a local file, and a file with no recorded uploader are never stored elsewhere. For a file stored elsewhere:
+
+- Entity file objects returned by list, get metadata and update metadata have `stored_elsewhere: true`. The value is worked out for the caller, so two users can see different values for one file.
+- View and download answer `409` with error code `integration_stored_elsewhere`, without contacting Paperless or Papra.
+- Delete removes the file from MediKeep only and answers `Document unlinked successfully`; the document stays in the other member's instance.
+- The Papra sync check (`POST /entity-files/sync/papra`) and the Paperless sync check, including its pass over uploads that never got a document, skip it, so it is never marked missing. The Papra sync check reads each file in its own organisation, falling back to the caller's.
+- A ZIP export (`GET /export/data` with `include_files=true`) leaves it out and lists it in `FILES_NOT_INCLUDED.txt` as stored in another member's Paperless-ngx or Papra.
+
+Before deleting any other Paperless document, MediKeep reads it through the caller's connection. When that instance holds a document with the file's ID whose original file name (or title) is not the file's name, the file is also only unlinked: the uploader is unknown or their URL changed, so the ID names another document. When the document cannot be read, the delete goes ahead as before.
+
+### Sync Checks
+
+`POST /entity-files/sync/paperless` and `POST /entity-files/sync/papra` check, through the caller's own connection, the files on every patient the caller can **edit** (owned, or shared with `edit` or `full`), on every record type that holds files. View-only shares are not checked, because a check changes the file's status for everyone who sees it. Files stored elsewhere (above) are skipped, and so are files with no recorded uploader on a patient the caller does not own: those were most likely uploaded by the owner into their own instance. The Paperless check first reads the task of each upload that has one and records a finished task the same way `POST /entity-files/processing/update` does (below), so an upload Paperless rejected is marked `duplicate` or `failed`, never left `processing`. Each returns an object mapping each checked file ID to `true` (found, or for Paperless still processing, a `duplicate`, or or an upload whose task just `failed`), `false` (marked `missing`) or `null`. `null` means the check failed and the file is marked `error`, never `missing`; or, for Paperless, that another user's upload was not found and its status is left as it was, because Paperless also answers `404` for a document the caller's account may not view. A Paperless file whose document Paperless answers `404` for is only marked `missing` when the caller uploaded it, or it has no recorded uploader and is on the caller's own patient. A Paperless file with no document ID and no task in progress, such as an upload whose task failed, is marked `missing` on the next check whoever uploaded it, because that needs no answer from Paperless.
+
+`POST /entity-files/processing/update` uses the same patient rule: an upload with no recorded uploader is only resolved on a patient the caller owns.
+
 ### List Files for Entity
 
 `GET /entity-files/{entity_type}/{entity_id}/files`
 
 - **Purpose**: List files attached to an entity
 - **Authentication**: Yes
-- **Success Response** (200): Array of entity file objects
+- **Success Response** (200): Array of entity file objects, each with `stored_elsewhere` for the caller (see above)
 
 ### Upload File to Entity
 
@@ -4062,6 +5329,7 @@ A caller with no access to the patient — or with only `view` access attempting
 
 - **Purpose**: Stream file inline (e.g., PDF preview, image display)
 - **Authentication**: Yes
+- **Errors**: `409` with `integration_stored_elsewhere` for a file stored elsewhere
 
 ### Download File
 
@@ -4069,6 +5337,7 @@ A caller with no access to the patient — or with only `view` access attempting
 
 - **Purpose**: Download file with `Content-Disposition: attachment`
 - **Authentication**: Yes
+- **Errors**: `409` with `integration_stored_elsewhere` for a file stored elsewhere
 
 ### Update File Metadata
 
@@ -4085,7 +5354,32 @@ A caller with no access to the patient — or with only `view` access attempting
 
 - **Authentication**: Yes
 - **Permission**: `edit` on the owning patient
-- **Success Response** (200): File operation result
+- **Success Response** (200): File operation result. A linked document or a file stored elsewhere is only unlinked from MediKeep
+- **Errors**: when Paperless or Papra does not delete the document, the file is kept and the response carries an `integration_` error code ([13.2](#132-integration-error-responses-paperless-ngx-and-papra)): `400` for a known cause (for example `integration_delete_permission_denied` for a refused delete, `integration_timeout`, `integration_http_error`), `500` with `integration_error` otherwise or when Paperless is turned off for the caller (a Papra file is then removed from MediKeep only and the document stays in Papra). A document the integration no longer has (HTTP 404) counts as deleted
+- A `lab-result` file copied from `lab_result_files` also removes the `lab_result_files` row it was copied from (same lab result, same stored file), so the copy is not recreated at the next start
+
+### Deleting the Parent Record
+
+Deleting a record of any supported type through its own `DELETE` endpoint (for example `DELETE /medications/{medication_id}`) also removes its attachments, after the record itself is deleted:
+
+- Locally stored files move to trash (`TRASH_DIR`).
+- Paperless-ngx and Papra documents stay in those services; only the link to the record is removed.
+- The `entity_files` rows are deleted. Deleting an encounter removes files attached as either `encounter` or `visit`.
+
+The record's response does not change, except `DELETE /lab-results/{lab_result_id}`, which also reports `files_deleted` and `files_preserved`.
+
+Deletes that remove records without going through their own endpoint clean up the same way:
+
+- `DELETE /patient-management/{patient_id}` and `DELETE /users/me`: the attachments of every record of the deleted patient. For `DELETE /users/me`, that is every patient the user owns.
+- `DELETE /admin/models/{model_name}/{record_id}` and `POST /admin/bulk/delete`: the attachments of each deleted record. Deleting a `patient` covers all of its records. Deleting a `user` through `DELETE /admin/models/user/{record_id}` covers the records of every patient deleted with them. Deleting an `entity_file` or `lab_result_file` record moves its stored file to trash.
+
+Lab results also have older attachments in `lab_result_files`. Those rows are deleted along with the lab result, and their locally stored files move to trash.
+
+In every delete that removes file records, a locally stored file stays in place while an `entity_files` or `lab_result_files` row outside that delete still points to it. This covers the deletes listed above, `DELETE /entity-files/files/{file_id}` and the legacy lab result file deletes. Paths are compared once resolved, so a relative and an absolute path to the same file match.
+
+Imaging studies of a deleted patient (and `DELETE /imaging-studies/{study_id}`) move their whole study folder to trash as one entry, named `imaging_{patient_id}_{study_instance_uid}`.
+
+The cleanup runs only after the delete has been committed, so if the delete fails the attachments stay in place. A failure during cleanup is logged and does not change the response.
 
 ### Batch File Counts
 
@@ -4095,6 +5389,16 @@ A caller with no access to the patient — or with only `view` access attempting
 - **Authentication**: Yes
 - **Request Body**: Array of `{entity_type, entity_id}` pairs
 - **Success Response** (200): Array of `{entity_type, entity_id, file_count}` objects
+
+### Update Processing Files
+
+`POST /entity-files/processing/update`
+
+- **Purpose**: Finish Paperless-ngx uploads that are still `processing` by reading their task from Paperless
+- **Authentication**: Yes
+- **Scope**: Only files the caller uploaded, files uploaded by users whose saved Paperless URL is the same as the caller's, on patients the caller can edit (own patients, and patients shared with `edit` or `full`), and files with no recorded uploader on the caller's own patients, checked through the caller's own Paperless connection. An upload in a different Paperless instance is left for its uploader
+- **Behaviour**: Only the task whose `task_id` matches the file's task is used. If the task status request fails (Paperless can't be reached or answers with an error), the file stays `processing` with its task kept and is checked again on the next call. If Paperless refuses the task read with `403` (the account lacks the View permission on PaperlessTask), the document is looked up by checksum and upload time instead (see below): when found, the file is `synced`, or `duplicate` if Paperless is a 2.x release and already held the file; otherwise it stays `processing` with its task kept. If no matching task is returned, the file also stays `processing` and is left out of the response. If the task succeeded but gave no usable document ID, the document is looked up by checksum and upload time; when that finds nothing, the file is marked `duplicate` and its task is cleared. If either checksum request fails (Paperless can't be reached, or answers with an error) and no document is linked, the file stays `processing` with its task kept, here and when the task can't be read, and is looked up again on the next call. An account that can never list documents leaves it `processing`. The lookup asks Paperless for documents whose `checksum` is the SHA-256 of the uploaded bytes (Paperless-ngx 3.x), then the MD5 (2.x), both stored on the file when it was uploaded, and only counts a document added within 30 minutes of the upload. A document another file in the same Paperless already holds is skipped, because 3.x keeps a copy of each re-upload. Paperless 2.x rejects a re-upload, so there a match held by another file, or one added before the upload, means `duplicate`; on 3.x the file waits for its own copy, so a 3.x instance with `PAPERLESS_CONSUMER_DELETE_DUPLICATES` on leaves a rejected re-upload `processing` (delete that file; Paperless already holds its content). Files uploaded before MediKeep stored these checksums are not looked up. Returns an empty object when Paperless is not enabled for the caller
+- **Success Response** (200): Object mapping each checked file ID to its new status (`synced`, `processing`, `duplicate` or `failed`)
 
 ---
 
@@ -4206,14 +5510,13 @@ Base path: `/api/v1/patient-sharing`
 
 `POST /patient-sharing/cleanup-expired`
 
-- **Purpose**: Remove expired sharing invitations (admin/scheduled task)
-- **Authentication**: Yes
+- **Purpose**: Deactivate every expired patient share, across all users
+- **Authentication**: Yes (Admin only)
 - **Success Response** (200):
 
 ```json
 {
-  "expired_shares_removed": 5,
-  "cleanup_date": "2025-10-04T10:30:00Z"
+  "message": "Cleaned up 5 expired shares"
 }
 ```
 
@@ -4266,8 +5569,8 @@ Base path: `/api/v1/invitations`
 
 `POST /invitations/cleanup`
 
-- **Purpose**: Remove expired invitations (admin/scheduled task)
-- **Authentication**: Yes
+- **Purpose**: Mark overdue pending invitations as expired, across all users
+- **Authentication**: Admin only
 - **Success Response** (200):
 
 ```json
@@ -4422,25 +5725,48 @@ Base path: `/api/v1/search`
 
 `GET /search/`
 
+- **Purpose**: Search the active (or specified) patient's records in one request. Results are grouped by record type.
 - **Query Parameters**:
-  - `q` (string, required): Search query
-  - `type` (string, optional): Filter by record type
-  - `patient_id` (integer, optional): Filter by patient
+  - `q` (string, optional): Search text, matched case-insensitively as a substring of each record type's searchable text fields (such as name, notes and description) and its tags; `%` and `_` match literally. Omit it to list records.
+  - `types` (array, optional): Record types to search; repeat the parameter for several. Default: all of `medications`, `conditions`, `lab_results`, `procedures`, `immunizations`, `treatments`, `encounters`, `allergies`, `injuries`, `symptoms`, `medical_equipment`, `blood_donations`, `vitals`
+  - `patient_id` (integer, optional): Patient to search (must be accessible to the caller)
+  - `sort` (string, default: `relevance`): `relevance`, `date_desc`, `date_asc`, `title`
+  - `date_from`, `date_to` (ISO date, optional): Restrict to records dated within the range
+  - `skip` (integer, default: 0), `limit` (integer, default: 20, max: 100): Pagination, applied per record type
 - **Success Response** (200):
 
 ```json
 {
-  "results": [
-    {
-      "type": "medication",
-      "id": 1,
-      "name": "Aspirin 100mg",
-      "patient_id": 1
+  "query": "ankle",
+  "total_count": 1,
+  "results": {
+    "injuries": {
+      "count": 1,
+      "items": [
+        {
+          "id": 3,
+          "type": "injury",
+          "injury_name": "Sprained ankle",
+          "body_part": "Ankle",
+          "severity": "moderate",
+          "status": "active",
+          "date_of_injury": "2026-09-01",
+          "tags": [],
+          "highlight": "Sprained ankle",
+          "score": 0.9
+        }
+      ]
     }
-  ],
-  "total": 1
+  },
+  "pagination": { "skip": 0, "limit": 20, "has_more": false }
 }
 ```
+
+Only the groups for the requested `types` appear in `results`. Injuries without a `date_of_injury` and equipment without a `prescribed_date` sort after dated records in both date directions.
+
+Blood donation items (`type: "blood_donation"`) carry `donation_type` (the raw enum value, e.g. `whole_blood`), `location` and `donation_date`; `q` matches the donation type, location, notes and tags. `highlight` is the donation type code.
+
+Code columns stored in snake_case (blood donation `donation_type`, equipment `equipment_type`) also match `q` with spaces in place of underscores, so `whole blood` finds `whole_blood`.
 
 ### 11.2 Tags
 
@@ -4448,27 +5774,35 @@ Base path: `/api/v1/tags`
 
 **Note**: Tags are stored directly on entities (medications, lab results, conditions, etc.) as arrays. The tags API provides cross-entity tag management, search, and autocomplete functionality.
 
+**Scoping**: Each user has their own tag registry (`user_tags`, unique per user and tag name). The read endpoints (`/popular`, `/autocomplete`, `/suggestions`) return only the calling user's tags, and usage counts include only records of patients that user owns. Two users can have the same tag name without seeing each other's tags.
+
+**Bulk changes** (`/rename`, `/delete`, `/replace`): change only records of patients the caller owns, never a patient shared with them. Each runs in one transaction: on any error nothing is saved and the endpoint returns 500. A changed record keeps its `updated_at`. Each writes one activity entry (entity type `tag`) per patient whose records changed, naming the tags and the number of records; these appear in the patient's recent activity and in the admin audit log.
+
 #### Get Popular Tags
 
 `GET /tags/popular`
 
-- **Purpose**: Get most popular tags across multiple entity types
+- **Purpose**: Get the calling user's tags, ordered by usage across their owned patients
 - **Authentication**: Yes
 - **Query Parameters**:
-  - `entity_types` (array, default: all types): Entity types to search (lab_result, medication, condition, procedure, immunization, treatment, encounter, allergy, practice)
+  - `entity_types` (array, default: all types): Entity types to count usage in (lab_result, medication, condition, procedure, immunization, treatment, encounter, allergy, injury, symptom, medical_equipment, blood_donation)
   - `limit` (integer, default: 20, max: 50): Maximum number of tags
-- **Success Response** (200):
+- **Success Response** (200): Each tag name appears at most once.
 
 ```json
 [
   {
+    "id": 12,
     "tag": "cardiology",
-    "count": 25,
+    "color": "#e03131",
+    "usage_count": 25,
     "entity_types": ["medication", "condition"]
   },
   {
+    "id": 7,
     "tag": "routine",
-    "count": 18,
+    "color": null,
+    "usage_count": 18,
     "entity_types": ["lab_result", "immunization"]
   }
 ]
@@ -4478,13 +5812,14 @@ Base path: `/api/v1/tags`
 
 `GET /tags/search`
 
-- **Purpose**: Search across entity types by tags
+- **Purpose**: Search the active (or specified) patient's records by exact tag, newest first
 - **Authentication**: Yes
 - **Query Parameters**:
   - `tags` (array, required): Tags to search for
-  - `entity_types` (array, default: all types): Entity types to search
+  - `entity_types` (array, default: all types): Entity types to search (same values as `/tags/popular`)
   - `limit_per_entity` (integer, default: 10, max: 20): Max results per entity type
-- **Success Response** (200):
+  - `match_mode` (string, default: `any`): `any` matches records with at least one tag, `all` records with every tag
+- **Success Response** (200): Every column of each matching record. An unknown entity type returns an empty list.
 
 ```json
 {
@@ -4502,7 +5837,7 @@ Base path: `/api/v1/tags`
 
 `GET /tags/autocomplete`
 
-- **Purpose**: Get tag suggestions for autocomplete as user types
+- **Purpose**: Get the calling user's tags that start with the typed prefix (case-insensitive; `%` and `_` match literally)
 - **Authentication**: Yes
 - **Query Parameters**:
   - `q` (string, required, min: 1, max: 50): Query string
@@ -4517,7 +5852,7 @@ Base path: `/api/v1/tags`
 
 `GET /tags/suggestions`
 
-- **Purpose**: Get tag suggestions based on what users have actually created
+- **Purpose**: Get the calling user's most-used tag names
 - **Authentication**: Yes
 - **Query Parameters**:
   - `entity_type` (string, optional): Suggest tags for specific entity type
@@ -4532,7 +5867,7 @@ Base path: `/api/v1/tags`
 
 `PUT /tags/rename`
 
-- **Purpose**: Rename a tag across all entities
+- **Purpose**: Rename a tag on the caller's records (see **Bulk changes** above). A record that already has `new_tag` keeps one copy. If the caller already has `new_tag` in their registry, `old_tag` is merged into it
 - **Authentication**: Yes
 - **Query Parameters**:
   - `old_tag` (string, required): Current tag name to rename
@@ -4550,7 +5885,7 @@ Base path: `/api/v1/tags`
 
 `DELETE /tags/delete`
 
-- **Purpose**: Delete a tag from all entities
+- **Purpose**: Remove a tag from the caller's records and registry (see **Bulk changes** above). A record left with no tags has `tags: []`
 - **Authentication**: Yes
 - **Query Parameters**:
   - `tag` (string, required): Tag name to delete
@@ -4567,7 +5902,7 @@ Base path: `/api/v1/tags`
 
 `PUT /tags/replace`
 
-- **Purpose**: Replace one tag with another across all entities
+- **Purpose**: Replace one tag with another on the caller's records (see **Bulk changes** above). Each changed record's tags end up sorted with no duplicates. `old_tag` leaves the registry and `new_tag` joins it
 - **Authentication**: Yes
 - **Query Parameters**:
   - `old_tag` (string, required): Tag to replace
@@ -4612,6 +5947,45 @@ Base path: `/api/v1/tags`
 
 Base path: `/api/v1/custom-reports`
 
+#### Data Summary
+
+`GET /custom-reports/data-summary`
+
+Counts and the first 250 records (newest first) of each record type for the
+active patient, used by the report builder to pick records. Filters narrow both
+the counts and the records.
+
+- **Query Parameters** (all optional):
+  - `start_date`, `end_date` (date): inclusive range on each type's primary date
+    (e.g. onset date, date administered, recorded date). Records with no date are
+    excluded once a bound is set. Types with no date are not date-filtered.
+  - `tags` (string, repeatable): a record matches if it has any of the tags
+    (case-insensitive). Types without tags show 0. Practitioners and pharmacies
+    are never filtered.
+- **Errors**: `422` for an end date before the start date, or an invalid tag list
+  (more than 50 tags, or a tag over 100 characters).
+
+#### Preview Count
+
+`POST /custom-reports/preview-count`
+
+How many of the selected records survive the filters. Uses the same filter code
+as report generation.
+
+- **Request Body**: same shape as Generate (`selected_records`, `date_range`, `tags`)
+- **Success Response** (`200`):
+
+```json
+{
+  "total": 3,
+  "categories": { "medications": 2, "allergies": 1 },
+  "matching_ids": { "medications": [4, 9], "allergies": [2] }
+}
+```
+
+- **Errors**: `403` if a selected record is not accessible to the user, `422` for
+  an invalid category or filter.
+
 #### Generate Report
 
 `POST /custom-reports/generate`
@@ -4620,23 +5994,32 @@ Base path: `/api/v1/custom-reports`
 
 ```json
 {
-  "patient_id": 1,
-  "report_type": "medical_summary",
-  "date_range": {
-    "start": "2025-01-01",
-    "end": "2025-12-31"
-  },
-  "include_sections": ["medications", "lab_results", "conditions"]
+  "selected_records": [
+    { "category": "medications", "record_ids": [4, 9] }
+  ],
+  "report_title": "Custom Medical Report",
+  "date_range": { "start_date": "2025-01-01", "end_date": "2025-12-31" },
+  "tags": ["fred"]
 }
 ```
 
-#### List Reports
+`date_range` and `tags` narrow the selected records (see Data Summary for the
+rules). Other options: `trend_charts`, `include_patient_info`,
+`include_profile_picture`, `include_summary`, `include_header_footer`.
 
-`GET /custom-reports/`
+- **Success Response**: `200` with `application/pdf`
+- **No matching records**: `204 No Content` when `date_range` or `tags` leave
+  nothing to report (not an error)
+- **Errors**: `403` for records the user cannot access, `422` for invalid input
 
-#### Download Report
+#### Templates
 
-`GET /custom-reports/{report_id}/download`
+`POST /custom-reports/templates`, `GET /custom-reports/templates`,
+`GET|PUT|DELETE /custom-reports/templates/{template_id}`
+
+A template stores the selected record ids and its `report_settings`, which
+include `date_range` and `tags`. Templates are a snapshot: the ids are saved
+along with the filters, not re-evaluated when loaded.
 
 ### 12.2 Export
 
@@ -4644,16 +6027,133 @@ Base path: `/api/v1/export`
 
 #### Export Data
 
-`GET /export/{record_type}`
+`GET /export/data`
 
-- **Path Parameters**:
-  - `record_type`: `medications`, `lab-results`, `allergies`, etc.
+Exports the current user's active patient; there is no `patient_id` parameter.
+
 - **Query Parameters**:
-  - `patient_id` (integer, required): Patient to export
-  - `format` (string, optional): `csv` or `pdf` (default: csv)
+  - `scope` (string, optional): `all` (default) or one record type, e.g. `medications`, `lab_results`, `imaging_studies`. `GET /export/formats` lists them.
+  - `format` (string, optional): `json` (default), `csv` or `pdf`
+  - `start_date`, `end_date` (date, optional): Date range filter
+  - `include_files` (boolean, optional): Add the records' attached files; the download is a ZIP when there are any (default: false)
+  - `include_imaging_files` (boolean, optional): Add the DICOM files of the exported imaging studies; ignored unless `scope` is `all` or `imaging_studies`. The download is a ZIP when there are any (default: false)
+  - `include_patient_info` (boolean, optional): Default: true
+  - `unit_system` (string, optional): `imperial` (default) or `metric`
 - **Success Response**: File download
+- **Error Responses**:
+  - `413`: `include_imaging_files` is set and the studies in the date range total more than `IMAGING_EXPORT_MAX_SIZE` bytes
+- **Encounters**: each exported visit carries `upcoming` (boolean, true when dated after today in the server timezone). CSV shows it as a Yes/No column; the PDF shows it only on upcoming visits. `time` is the visit start as `HH:MM`, or empty for an all-day visit.
+- **Imaging studies** (`imaging_studies` scope): one entry per study with `name` (the user's title, else the DICOM description, else the modalities), `description`, `study_date`, `modalities`, `body_part`, `institution`, `referring_physician`, `accession_number`, `practitioner`, `series`, `images`, `report`, `notes`, `tags`, `study_instance_uid`, and the names of linked records in `linked_visits` (reason and date), `linked_procedures` and `linked_conditions`. With `include_imaging_files`, each study's files are stored uncompressed under `imaging/{study date}_{name}/{series number}_{modality}_{series description}/{image number}.dcm`, listed in `attachments/INDEX.csv` with the attachments; files missing on disk are listed in `FILES_NOT_INCLUDED.txt`. The date range filters on `study_date`; studies come out newest first, with undated studies last. CSV and PDF join `tags` with `, ` and the other lists with `; `.
+
+#### Export Summary
+
+`GET /export/summary`
+
+Record counts per scope for the active patient in `data.counts`, and `data.imaging_files` with `studies` (imaging studies that have files) and their `total_bytes` (no date range) and `max_bytes` (`IMAGING_EXPORT_MAX_SIZE`).
+
+#### Bulk Export
+
+`POST /export/bulk`
+
+- **Request Body**: `scopes` (list), `format`, `start_date`, `end_date`, `include_patient_info`, `unit_system`, and `include_imaging_files` (default false; used when `scopes` contains `imaging_studies`)
+- **Success Response**: ZIP with one file per scope plus the records' attachments
+- **Error Responses**: `413` as for `GET /export/data`
 
 ---
+
+### 12.3 Health Record Import
+
+Base path: `/api/v1/health-records`
+
+Imports records exported from another system. Each upload is converted to a
+FHIR R4 Bundle by a format importer, then resource mappers write MediKeep rows
+and an `import_provenance` row per record. Formats and resource types are added
+by registering importers and mappers.
+
+C-CDA documents and MyChart zips are converted by the
+[healthrecord-bridge](https://github.com/barkerd427/healthrecord-bridge) package,
+pinned in `requirements-import.txt`, where every package is pinned by sha256
+hash. It is installed in the Docker image; on a
+bare install it is optional, and the `ccda` format is only listed when it is
+present.
+
+#### Import Formats
+
+`GET /health-records/import/formats`
+
+- **Purpose**: List supported upload formats and the size limit
+- **Authentication**: Yes
+- **Success Response** (200):
+```json
+{
+  "formats": [
+    {"key": "fhir_bundle", "name": "FHIR R4 Bundle (JSON)", "extensions": ["json"]},
+    {"key": "ccda", "name": "C-CDA document or MyChart export (XML, zip)", "extensions": ["xml", "zip"]}
+  ],
+  "max_file_size_bytes": 52428800
+}
+```
+
+#### Preview Import
+
+`POST /health-records/patient/{patient_id}/import/preview`
+
+- **Purpose**: Report what an import would create, skip or change, without writing
+- **Authentication**: Yes (edit access to the patient)
+- **Request**: multipart form with `file` and optional `format_key` (auto-detected when omitted)
+- **Success Response** (200):
+```json
+{
+  "source": "fhir",
+  "format_key": "fhir_bundle",
+  "total_resources": 4,
+  "counts": {"condition": {"new": 2, "duplicate": 0, "changed": 0, "edited": 0}},
+  "unsupported": {"Observation": 1},
+  "patient": {"full_name": "Jane Sampleton", "birth_date": "1980-04-12", "gender": "female"},
+  "warnings": []
+}
+```
+- **Notes**: `changed` counts rows that exist but differ, either because the file changed or because the row was edited in MediKeep; `edited` is the part of `changed` that execute skips by default. A resource repeated within one file counts as `duplicate` after its first copy. Resource types without a mapper are counted under `unsupported` and produce no warning. `warnings` includes a line when the file's patient name or birth date differs from the selected patient, one line per entry whose `resourceType` is missing or not a string (also counted under `unsupported.invalid`), per resource whose mapper failed on it (`Skipped <type>/<id>: could not be mapped`) and per mapped row that failed validation, one line for each kind of current no-known-allergies statement in the file (such as food) and one for a no-known-medications statement, whose entries are skipped, a `Skipped` line for a medication order not to give a drug, which is skipped, and one for a medication that is skipped because the file has differing `Medication` resources for its `medicationReference`. For C-CDA input it also has one line per unconverted section that has entries, per converted section marked with a `nullFlavor`, and per section and reason for skipped entries, with a count; past 20 such lines the rest are counted in one more line, and when a zip holds several documents each line starts with the document's path in the zip. Not every skipped resource gets a line: one with no name and no code, a withdrawn one (refuted, entered in error or cancelled) that is not one of the no-known statements above and a `MedicationRequest` that a `MedicationStatement` covers are skipped without a warning, as listed under Supported Resources. Warnings never carry parser or mapper error text. A `.zip` is taken as C-CDA without being read when the format is auto-detected, so a damaged one, or one with no C-CDA document in it (`The zip file contains no C-CDA documents`), gets its own 400 message with or without `format_key`. A zip is read in memory, with a cap of 500 entries; only entries whose name ends in `.xml`, in any case, are read, stored or deflate ones only (a zip with an `.xml` entry in another method, such as bzip2 or LZMA, is refused, since those cannot be unpacked in bounded pieces, while the method of an entry that is not read, such as a PDF, is not checked), with a cap on the XML documents it reads of 50 MB each and 250 MB in total once unpacked; the path of every entry and the size and method of every `.xml` entry are checked before the first document is read or converted; the upload itself is limited to 50 MB like any other file; an XML entry counts as a C-CDA when its root element is `ClinicalDocument` and the namespace bound to that element is the CDA one, whatever the length of the prolog before it, and other XML entries are skipped; every such document is converted and the bundles are merged by resource type and id, newest document last (by its date, then its place in the archive) so that its copy of an entry two documents share is the one kept, except that a Patient keeps the most exact `birthDate` any of the documents gives for its id, with a warning that counts the records whose copies differed, a separate one for records whose kept copy comes from a dated document and a differing copy from a document with no date, which may be the newer one, and a third for records whose differing copies come from documents with the same date or no date, where the place in the archive decided (a record is counted once, in the last of these that applies); the upload is rejected if any document cannot be read. Every Patient record in the file is compared with the selected patient, and the birth date decides who is a different person. A `birthDate` given as `YYYY` or `YYYY-MM` is compared as far as it goes: it is a different birth date when its year or month differs from the selected patient's, and otherwise it is treated as no readable birth date is, except that a Patient with it is not reported as unchecked or as checked by name only. Patients are left out only when the file holds both a Patient with the selected patient's birth date and a Patient with a different one; the latter are then left out of both preview and execute. A Patient with no readable birth date is never left out and does not count as having the selected patient's birth date. With someone left out, only records that can be attributed are kept: a resource whose `subject` or `patient` reference resolves to a left-out Patient is dropped, one whose reference resolves to a kept Patient is kept, one with neither field, or with `null` in it, is kept when its type is one the import does not store (an Organization, a Medication) and dropped as unidentified when its type is one under Supported Resources (a Condition with no `subject`), which would be written as a row of the selected patient, and one whose `subject` or `patient` holds any other value that resolves to no Patient in the file is dropped as unidentified. A Provenance is dropped when any of its `target`s resolves to a left-out Patient. A reference resolves to a Patient by the exact `fullUrl` of its entry, or by id from `Patient/<id>`, an absolute URL ending in `/Patient/<id>` (each optionally followed by `/_history/<version>`), `urn:uuid:<id>` or `urn:oid:<id>`; a reference to another resource type, a contained (`#`) reference and a logical reference with only an `identifier` or `display` resolve to none. `warnings` then starts with a `Left out N records whose patient could not be identified in the file.` line when there are any, followed by a `Left out N records for <name>` line per person who had records left out (a left-out Patient that no record names gets no line), which gives the birth date at the precision the file has it and adds up Patients with the same name and birth date, and `total_resources`, `counts`, `unsupported` and `patient` describe only what is kept. When a left-out Patient and a kept Patient have the same id or the same `fullUrl`, records cannot be attributed and both endpoints answer 400. A Patient with the selected patient's birth date and a different name is kept and gets the name warning. When no Patient has the selected patient's birth date and the differing birth dates in the file can all be one person's (any two are equal, or one is the year or year and month of the other), the file is about one person and is imported whole with the name and birth date warnings, as a file with a single Patient is; when no Patient has it and two of the differing birth dates cannot be one person's, both endpoints answer 400 and nothing is written. For a zip, both endpoints also answer 400 before merging in three cases: two documents use the same resource type and id for records whose `subject` or `patient` reference, each resolved as `Patient/<id>` within its own document, names Patients with different ids, unless both Patients have a full `YYYY-MM-DD` birth date and it is the same day, where a Patient's birth date is the most exact one any document gives for its id, since merging could replace one person's record with another's, who may then be left out; or two documents have a Patient with the same id and birth dates that cannot be one person's, since merging would make one Patient of two people; or two documents have a resource with the same id, of a type that a stored record reads through a reference (a `Medication` named by `medicationReference`), whose copies differ in anything but `meta`, where a document whose records refer to that id, other than by a `#<id>` reference, without holding the resource counts as holding a differing copy, unless the copies' Patients have the same id or the same full birth date, since one person's medication would otherwise take its drug from another person's document. A copy of such a resource goes by the Patient of its document that its `subject` or `patient` names, else by the one Patient of its document, and a copy that names none in a document with no Patient or several confirms nobody. Copies of a record that name a Patient with the same id are merged whatever birth dates the documents give for it, short of that second case. Any other copy with no `subject` or `patient` reference, or one that names a Patient not in its own document, is not checked and is merged, as are copies of such a `Medication` that are the same. So documents that give one person different Patient ids are merged when no record of theirs has the same resource type and id, or when both ids have the same full birth date; with a `YYYY`, a `YYYY-MM` or no readable birth date for either id, such a record is a reason to refuse. A Patient record with a usable name and no readable birth date is compared by name only and gets one line: the name warning when the name differs, and otherwise, when the selected patient has a birth date, `The file has no usable birth date for <name>, so only the name could be checked against the selected patient.`; one with no usable name or birth date gets a warning that it could not be checked. Each distinct patient warning appears once, in the order unidentified line, left-out lines, warnings about the Patients kept, and past 20 of them the rest, left-out lines included, are counted in one more line. Warnings do not block execute: the preview is where the patient is checked.
+- **Errors**: `422` for a missing, oversized or wrong-extension file; `400` for a file the importer cannot parse
+
+#### Execute Import
+
+`POST /health-records/patient/{patient_id}/import/execute`
+
+- **Purpose**: Write the records and one provenance row each
+- **Authentication**: Yes (edit access to the patient)
+- **Request**: multipart form with `file`, optional `format_key`, optional `sections` (comma-separated record types to write, default all) and `skip_edited` (default `true`: leave rows edited in MediKeep alone)
+- **Success Response** (200):
+```json
+{
+  "source": "fhir",
+  "format_key": "fhir_bundle",
+  "import_batch_id": "3f2a9c1e4b7d4f0e8a6c2b1d9e5f7a3c",
+  "counts": {"condition": {"created": 2, "updated": 0, "skipped_duplicate": 0, "skipped_edited": 0}},
+  "unsupported": {"Observation": 1},
+  "warnings": []
+}
+```
+- **Notes**: The records, their provenance rows and one activity log entry (`imported` / `health_record_import`) are committed together, so a failure writes nothing. Duplicates are matched on the source record id first, then on a content hash; when one resource in the file matches a row by id and another by content, the id match wins regardless of order. A provenance row is only updated by a file from the same source. Two executes of the same file at once can collide on the unique key (patient, record type, source, external id); the second one gets `409`.
+
+#### Supported Resources
+
+| FHIR resource | Record type | Table |
+|---|---|---|
+| `Condition` | `condition` | `conditions` |
+| `AllergyIntolerance` | `allergy` | `allergies` |
+| `MedicationStatement`, `MedicationRequest` | `medication` | `medications` |
+
+Decisions where the source and the table do not line up:
+
+- Allergies without a reaction are stored with reaction `Not specified`, since the column is required. Severity comes from the first reaction that has one, then from `criticality` (`high` is severe, `low` is mild), else `none`. Allergies with verification status `refuted` or `entered-in-error` are skipped. An entry that states there are no known allergies is skipped: a refuted entry coded with a SNOMED kind of allergy (`419199007` allergy to substance, `609328004` allergic disposition, `416098002` drug, `414285001` food, `426232007` environmental, `232347008` animal dander, `444316004` seasonal, `12481000132103` biological substance, or a propensity to adverse reactions code), or an entry coded with a SNOMED no-known-allergy situation (`716186003` and every code under it: `409137002` drug, `429625007` food, `428607008` environmental, `428197003` insect, `716220001` animal, `1003774007` latex) that is neither refuted nor entered in error. Unless its clinical status is `inactive` or `resolved`, it adds the warning `Allergies: file states no known <kind>`. A refuted no-known-allergy entry is skipped without a warning.
+- RxNorm codes have no column in the medications table; one is written only as the medication name when the file gives no drug name. Statuses `cancelled` and `entered-in-error` are skipped, `not-taken` becomes `cancelled`, `intended` and `draft` become `active`. A `not-taken` statement of SNOMED `410942007` (drug or medicament) is how C-CDA says there are no known medications; it is skipped with the warning `Medications: file states no known medications`, as is a statement or request coded with SNOMED `787481004` (no known medications); a `not-taken` one of that code is a double negative and is skipped without a warning. A `MedicationRequest` with `doNotPerform` is an order not to give the drug and is skipped with a `Skipped MedicationRequest/<id>: ...` warning. A cancelled or entered-in-error entry gets neither warning.
+- Routes are mapped from SNOMED codes and common wordings only where one of the values `MedicationBase` accepts fits. The respiratory tract route (`447694001`) is broader than `inhalation`, but maps to it as the closest value; nasal has its own code. Any other route (ophthalmic, vaginal, transdermal and so on) is left empty and kept in the notes as `Route: ...`, with a warning. A SNOMED code decides the route, and the wording only counts when there is no code. A code outside the map leaves the route empty even when the wording names a MediKeep route, and is kept in the notes as `Route: <wording> (SNOMED <code>)` with a warning. When a mapped code comes with wording that names a different route, or wording the importer does not recognize, the wording is kept in the notes and reported; each mapped code's SNOMED CT synonyms (`Oral use`, `Per os`, ...) are recognized. Doses and timing numbers are written in full (`2400000 [iU]`, never `2.4e+06`). A nonzero number of 10^51 or more, or under 10^-50, in size (such as `1e-999990`) is not used: the dose moves on to the next `doseAndRate` entry and then to the sig text, and a timing with such a period or frequency is dropped with a warning. A timing period under one day or hour is written as `N times per day` (or `per hour`), rounded half up.
+- A `MedicationRequest` is dropped, without a warning, when a `MedicationStatement` in the same file covers the same drug with the same start date, or when either has no start date, so one prescription does not become two rows. The drug matches on the RxNorm code (read through a referenced `Medication` when needed) when both sides have one, and on the name when either side has none. The check runs after the whole file has been mapped and validated, so only statements that map and pass validation count, whether or not they are already in MediKeep. A `not-taken` statement never counts.
+- A resource whose name is only a code (no text or display) is kept with the code as its name and a warning. One with no name and no code is skipped without a warning. A medication name falls back to `medicationReference.display` when the referenced `Medication` has no name. A `medicationReference` that starts with `#`, spaces around it aside, resolves only inside the resource that carries it: to the first of its contained resources whose id is everything after the `#`, without a check of the contained resource's type, and to nothing when none has that id (as for a bare `#`); it is never looked up in the uploaded bundle. A `medicationReference` of any other form (`Medication/<id>`, `urn:uuid:<id>` or an absolute URL) is never answered by a contained resource: it resolves to the `Medication` entry with that exact `fullUrl`, else to the `Medication` with that id, looked up in the uploaded bundle; an entry of another type with that `fullUrl` plays no part; a target that is left out of the import counts as not found. A `/_history/<version>` after `Medication/<id>`, also at the end of an absolute URL, is not part of the id and names a version: the entry found by `fullUrl` or by id is then used only when its `meta.versionId` is that version or is not a string (a missing one included), and when the bundle has several copies of it that are the same apart from `meta`, the first kept copy with that `meta.versionId` is used, else the first kept copy whose `meta.versionId` is not a string, else the reference is not found; a reference without a version resolves whatever the `meta.versionId`. When the uploaded bundle, resources left out of the import included, has more than one `Medication` entry with the exact `fullUrl` of such a reference, or has none with it and more than one `Medication` with that id, and they differ in anything but `meta` or are nested too deeply to compare, the reference resolves to none of them, whatever version it names, so that a medication never takes its drug from a `Medication` that may be another person's: it is imported under `medicationReference.display` when it has one, like any medication whose reference is not found, and is otherwise skipped with `Skipped <type>/<id>: the file has more than one Medication for its reference, with different content`. Copies that are the same apart from `meta` resolve as one. A medication whose reference is not found for any other reason, and that has no `medicationReference.display` and no drug of its own, is skipped without a warning.
+- Conditions with verification status `refuted` or `entered-in-error` are skipped; `provisional`, `differential` and `unconfirmed` are imported with a `Verification: ...` note. Status `remission` becomes `inactive`. An abatement date sets `resolved` unless the status is already `resolved` or `inactive`; an abatement before the onset is dropped with a warning first and does not affect the status. Without a `clinicalStatus` the status is `resolved` when an abatement date remains, else `active`. Values longer than a column allows are cut and reported in `warnings`, except ICD-10 and SNOMED codes, which are never cut: the next code that fits is used, or none.
+- Every mapped row is validated through the record type's create schema (`ConditionCreate`, `AllergyCreate`, `MedicationCreate`) before it is written; a row that fails is skipped with `Skipped <type>/<id>: failed validation`. Only the failing field names and error types are logged, never the values. Onset and end dates after today, which those schemas reject, are dropped by the mapper with a warning so the rest of the row still imports.
+- The content hash is taken from the validated values that are written and covers every column a re-import overwrites, so an edit to any of them marks the row as changed and, by default, leaves it alone. `notes`, `tags`, a condition's `condition_name` and a medication's `medication_type` are never overwritten: the source sets them only when the row is created.
 
 ## 13. Integrations
 
@@ -4683,13 +6183,135 @@ Base path: `/api/v1/paperless`
 
 `GET /paperless/documents`
 
+#### Paperless Settings
+
+`GET /paperless/settings` · `PUT /paperless/settings`
+
+- **Authentication method**: `paperless_auth_method` is `token` or `basic_auth`. Only the
+  chosen method's saved credentials are used for every Paperless request, so a saved token
+  no longer takes priority once `basic_auth` is chosen (and the other way round). Both
+  credential sets are kept when switching. Users who never chose a method keep the earlier
+  behaviour: a saved token is tried first, and username/password is used if the token cannot be used. Methods are registered in
+  `app/services/paperless_auth_methods.py`; the column has no database constraint, so
+  adding a method does not need a migration.
+- **`PUT` validation**: an unknown `paperless_auth_method` returns `400`, as does a method
+  that would have no credentials after the update. Credentials sent in the same request
+  count.
+- **Response**: both return the method in effect as `paperless_auth_method`.
+
+#### Test Paperless Connection
+
+`POST /paperless/test-connection`
+
+- **Request Body**: `paperless_url`, then either `paperless_api_token`, or
+  `paperless_username` and `paperless_password`, or none of them to test saved credentials.
+- **`paperless_auth_method`** (optional): which method's saved credentials to test when
+  none are sent. Defaults to the stored choice. An unknown value returns `422`; a method
+  with no saved credentials returns `400`.
+- **Errors**: `400` with `X-Error-Code: integration_credentials_unusable` when the saved
+  credentials cannot be decrypted (see the error table in 13.2).
+- **Warnings**: when the account can connect but Paperless refuses to let it read upload
+  tasks, the test still succeeds and the response adds
+  `"warnings": ["task_permission_missing"]`. Without that permission MediKeep cannot read
+  an upload's result and has to find the document by checksum.
+
+### 13.2 Integration Error Responses (Paperless-ngx and Papra)
+
+Linking, uploading, deleting and searching documents in Paperless-ngx or Papra
+(`POST /entity-files/{type}/{id}/files`, `.../link-paperless`, `.../link-papra`,
+`DELETE /entity-files/files/{file_id}`, `GET /papra/documents/search`) answer a failure
+with a message that says what went wrong and an `error_code` that identifies it:
+
+```json
+{
+  "data": null,
+  "status": "FAIL",
+  "message": "Unable to connect to Papra: connection refused. Check that Papra is running and that the URL and port are correct.",
+  "error_code": "integration_connection_refused",
+  "description": "HTTP 400 error occurred",
+  "detail": null
+}
+```
+
+- **Status**: `400`. These are never `401`: the frontend treats any `401` from this
+  API as an expired MediKeep session and signs the user out. An unrecognised
+  failure is still a generic `500` (for example `Failed to upload to paperless`). A
+  delete answers an unrecognised failure with `500` and `integration_error`.
+- **`POST /papra/test-connection` is the exception.** It reports a rejected API token, a
+  blocked redirect, or an unreachable server as HTTP `200` with
+  `{"status": "error", "message": "..."}` and no `error_code`, because the settings page
+  shows the message next to the form. The messages are fixed text written in this codebase.
+  Only a blocked URL (`integration_url_blocked`, HTTP `400`) and an unexpected error
+  (HTTP `500`) follow the contract on this page.
+- **No upstream text**: the integration URL is user-configured and may point at any
+  service reachable from the server, so nothing the other end wrote (response bodies,
+  library error strings) is returned. The message is built from text written in this
+  codebase, the kind of connection failure, and an upstream HTTP status number. The full
+  error is written to the server log.
+- **Clients**: every `error_code` starting with `integration_` carries a message that is
+  safe to show as written. Codes are stable: new ones are added, existing ones are not
+  renamed.
+
+| `error_code` | Meaning |
+| --- | --- |
+| `integration_auth_failed` | The token or credentials were rejected (HTTP 401/403 from the integration; for a delete, HTTP 401 only) |
+| `integration_credentials_unusable` | No usable credentials: the saved ones cannot be decrypted (for example after `SECRET_KEY` changed) or none were provided. Raised before any request is made; HTTP `400` |
+| `integration_connection_refused` | Nothing is listening at that address and port |
+| `integration_host_unreachable` | No route to the host |
+| `integration_dns_failed` | The host name could not be resolved |
+| `integration_timeout` | The request timed out |
+| `integration_tls_error` | The TLS certificate could not be verified |
+| `integration_redirect_blocked` | The server redirected to a different address |
+| `integration_url_blocked` | The configured URL is not allowed (private, link-local or insecure address) |
+| `integration_connection_failed` | The connection failed for another reason |
+| `integration_http_error` | The integration answered with an unexpected HTTP status (named in the message) |
+| `integration_duplicate_document` | Upload rejected: the document already exists |
+| `integration_unsupported_format` | Upload rejected: file type not supported |
+| `integration_file_too_large` | Upload rejected: file too large |
+| `integration_permission_denied` | Upload rejected: no permission |
+| `integration_delete_permission_denied` | `DELETE /entity-files/files/{file_id}`: the integration refused the delete with HTTP 403 (Paperless: the account needs the Delete permission on Documents; Papra: the API key needs permission to delete documents). The file is kept |
+| `integration_task_permission_denied` | `GET /paperless/tasks/{task_uuid}/status`: the Paperless account may not read upload tasks (it needs the View permission on PaperlessTask) |
+| `integration_stored_elsewhere` | View or download (`409`): the file is in another member's Paperless or Papra, which the caller's connection cannot reach |
+| `integration_storage_full` | Upload rejected: the integration is out of storage |
+| `integration_processing_failed` | Upload accepted but processing failed |
+| `integration_network_error` | Upload failed on the network |
+| `integration_upload_failed` | Upload rejected for a reason that is not classified |
+| `integration_error` | The integration reported an error with no further classification |
+
+Code and message travel in the `X-Error-Code` header and are copied into the body by the
+global error handler, as for the authentication codes.
+
 ---
 
 ## 14. System & Utilities
 
 ### 14.1 System
 
-Base path: `/api/v1/system`
+#### Liveness Check
+
+`GET /health`
+
+Served from the application root, not under `/api/v1`. Used by the Docker
+`HEALTHCHECK` and the compose healthcheck.
+
+- **Authentication**: No
+- **Purpose**: Confirm the process is serving requests; does not check the database
+- **Success Response** (200):
+
+```json
+{
+  "status": "ok",
+  "app": "MediKeep",
+  "version": "0.71.0"
+}
+```
+
+#### Unknown API Paths
+
+A `GET` to any `/api/...` path that matches no endpoint returns 404 in the
+standard error format with `error_code` `NOT-404`.
+
+Base path for the endpoints below: `/api/v1/system`
 
 #### Health Check
 
@@ -4742,17 +6364,7 @@ Base path: `/api/v1/system`
   "available_levels": ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
   "default_level": "INFO",
   "categories": ["app", "security"],
-  "file_mapping": {
-    "app": "logs/app.log - Patient access, API calls, frontend errors, performance events",
-    "security": "logs/security.log - Authentication failures, security threats, suspicious activity"
-  },
-  "configuration": {
-    "log_level_numeric": 20,
-    "simplified_structure": true,
-    "file_count": 2,
-    "max_file_size_mb": 50,
-    "backup_count": 10
-  },
+  "log_level_numeric": 20,
   "timestamp": "2025-10-19T12:00:00Z",
   "rate_limit_info": {
     "requests_remaining": 59,
@@ -4781,8 +6393,7 @@ Base path: `/api/v1/system`
 
 `GET /system/log-rotation-config`
 
-- **Authentication**: No
-- **Rate Limit**: 60 requests/minute per IP
+- **Authentication**: Yes (Admin only)
 - **Purpose**: Get current log rotation configuration and status
 - **Success Response** (200):
 
@@ -4850,7 +6461,7 @@ Base path: `/api/v1/system`
 `GET /system/releases`
 
 - **Authentication**: No (public information)
-- **Purpose**: Get application release notes from GitHub
+- **Purpose**: Get application release notes from GitHub, and whether a newer release exists
 - **Query Parameters**:
 
 | Parameter | Type    | Default | Description                                         |
@@ -4867,14 +6478,22 @@ Base path: `/api/v1/system`
       "name": "v0.58.0",
       "body": "## Changes\n- Feature X\n- Bug fix Y",
       "published_at": "2026-03-15T00:00:00Z",
-      "html_url": "https://github.com/afairgiant/MediKeep/releases/tag/v0.58.0"
+      "html_url": "https://github.com/afairgiant/MediKeep/releases/tag/v0.58.0",
+      "prerelease": false
     }
   ],
   "current_version": "0.58.0",
+  "latest_version": "v0.59.0",
+  "whats_new_popup_enabled": true,
   "timestamp": "2026-03-15T12:00:00Z"
 }
 ```
 
+- `latest_version` is the newest stable (non-prerelease) release tag above `current_version`,
+  or `null` when the installed version is the latest or the admin turned off **Check for
+  updates** (`release_check_enabled`). The check covers every release fetched from GitHub,
+  not just the `limit` returned. `releases` is returned either way.
+- `whats_new_popup_enabled` mirrors the admin setting **Show release notes after an upgrade**.
 - **Error Handling**: Returns empty releases list on GitHub API failure (graceful degradation).
 
 ### 14.2 Utils
@@ -4909,7 +6528,9 @@ Base path: `/api/v1/frontend-logs`
 `POST /frontend-logs/log`
 
 - **Purpose**: Log frontend events and errors from the React frontend
-- **Authentication**: Optional (user_id can be provided in request)
+- **Authentication**: No. A `user_id` in the body is unverified: it is logged as `client_user_id`, never as the user
+- **Rate Limit**: 600 requests/minute per IP, shared with `/frontend-logs/error`
+- **Size limits**: `message` is truncated in the log line
 - **Request Body**:
 
 ```json
@@ -4932,7 +6553,7 @@ Base path: `/api/v1/frontend-logs`
 }
 ```
 
-- **Log levels**: `error`, `warn`, `info`, `debug`
+- **Log levels**: `debug`, `info`, `warn`/`warning`, `error`, `critical` (case-insensitive)
 - **Categories**: `error`, `user_action`, `performance`, `security`
 - **Success Response** (200):
 
@@ -4948,7 +6569,7 @@ Base path: `/api/v1/frontend-logs`
 `POST /frontend-logs/error`
 
 - **Purpose**: Log frontend errors with detailed context (for React error boundaries)
-- **Authentication**: Optional
+- **Authentication**: No. Same `user_id`, rate limit and size rules as `/frontend-logs/log`
 - **Request Body**:
 
 ```json
@@ -5027,6 +6648,21 @@ Base path: `/api/v1/frontend-logs`
 }
 ```
 
+### 14.4 Feature Flags
+
+`GET /features`
+
+- **Authentication**: Required
+- **Purpose**: Which optional, deployment-controlled features are on, so the UI can hide the
+  rest. Booleans only. `mcp` reflects `FEATURE_MCP_ENABLED`.
+- **Success Response** (200):
+
+```json
+{
+  "mcp": false
+}
+```
+
 ---
 
 ## 15. Admin Dashboard
@@ -5090,6 +6726,8 @@ Base path: `/api/v1/admin`
 ]
 ```
 
+An entry an agent made also carries `actor_type`, `agent_token_name` and `agent_client`, as in the activity log (section 15.10).
+
 #### Get System Health
 
 `GET /admin/dashboard/system-health`
@@ -5151,25 +6789,6 @@ Base path: `/api/v1/admin`
     "authorization_status": "operational",
     "session_status": "operational"
   }
-}
-```
-
-#### Quick Health Check
-
-`GET /admin/dashboard/health-check`
-
-- **Purpose**: Quick health check for monitoring services
-- **Authentication**: No
-- **Success Response** (200):
-
-```json
-{
-  "status": "healthy",
-  "timestamp": "2025-10-04T10:30:00Z",
-  "service": "medical_records_api",
-  "version": "2.0",
-  "uptime": "432000s",
-  "startup_time": "2025-09-29T07:30:00Z"
 }
 ```
 
@@ -5368,6 +6987,8 @@ Base path: `/api/v1/admin/models`
 
 - **Purpose**: Delete a record
 - **Note**: Protects against deleting last user or last admin
+- **Note**: Also removes the record's attachments (see [Deleting the Parent Record](#deleting-the-parent-record))
+- **Note**: Deleting a `patient` keeps its activity history; those entries remain with `patient_id` set to null
 - **Success Response** (200):
 
 ```json
@@ -5398,6 +7019,8 @@ Base path: `/api/v1/admin/models`
   password was set. The promotion makes the stored label match that reality, which is
   what the forced-password-change guard and the SSO login flow both key off. Audited
   as `sso_account_promoted_to_hybrid`. `local` and `hybrid` accounts are untouched.
+- **Side effect**: ends every session of the target user. When admins reset their own
+  password, the response sets a fresh cookie so their session continues.
 
 ### 15.3 Backup Operations
 
@@ -5422,7 +7045,7 @@ Base path: `/api/v1/admin/backup`
 {
   "id": 1,
   "backup_type": "database",
-  "filename": "backup_db_2025-10-04_103000.sql",
+  "filename": "database_backup_20251004_103000.dump",
   "size_bytes": 5242880,
   "status": "completed",
   "created_at": "2025-10-04T10:30:00Z",
@@ -5523,65 +7146,7 @@ Base path: `/api/v1/admin/backup`
 - **Purpose**: Clean up old backups, orphaned files, and old trash
 - **Success Response** (200): Combined cleanup results
 
-#### Get Retention Settings
-
-`GET /admin/backup/settings/retention`
-
-- **Purpose**: Get current retention settings
-- **Success Response** (200):
-
-```json
-{
-  "backup_retention_days": 30,
-  "trash_retention_days": 7,
-  "backup_min_count": 3,
-  "backup_max_count": 10,
-  "allow_user_registration": true
-}
-```
-
-#### Update Retention Settings
-
-`POST /admin/backup/settings/retention`
-
-- **Purpose**: Update retention and admin settings
-- **Request Body**:
-
-```json
-{
-  "backup_retention_days": 45,
-  "trash_retention_days": 14,
-  "backup_min_count": 5,
-  "backup_max_count": 20,
-  "allow_user_registration": false
-}
-```
-
-- **Success Response** (200): Updated settings, plus a `warnings` array
-
-```json
-{
-  "message": "Settings updated successfully",
-  "updated_settings": { "allow_user_registration": false },
-  "warnings": [
-    {
-      "code": "sso_only_no_registration_route",
-      "message": "SSO_ONLY_MODE is enabled and user registration is disabled..."
-    }
-  ],
-  "current_settings": { "allow_user_registration": false }
-}
-```
-
-`warnings` is always present and usually empty. Entries are advisory — the update
-succeeded regardless. Clients should render their own copy keyed by `code` and treat
-`message` as a fallback for codes they do not recognize.
-
-Current codes:
-
-| Code | Raised when |
-|---|---|
-| `sso_only_no_registration_route` | Registration was turned off while `SSO_ONLY_MODE` is on, leaving no self-service route into the instance |
+Retention values and user registration are read and changed through [15.8 Admin Settings](#158-admin-settings).
 
 #### Get Retention Stats
 
@@ -5589,6 +7154,85 @@ Current codes:
 
 - **Purpose**: Get backup retention statistics
 - **Success Response** (200): Statistics and cleanup preview
+
+#### Get Auto-Backup Schedule
+
+`GET /admin/backups/settings/schedule`
+
+- **Purpose**: The automatic full backup schedule, its next runs and the time zone they run in
+- **Success Response** (200):
+
+```json
+{
+  "preset": "weekly",
+  "time_of_day": "02:00",
+  "interval_hours": 12,
+  "days_of_week": ["mon", "wed", "fri"],
+  "day_of_month": 1,
+  "enabled": true,
+  "last_run_at": "2026-10-28T06:00:00+00:00",
+  "last_run_status": "success",
+  "last_run_error": null,
+  "next_run_at": "2026-10-30T02:00:00-04:00",
+  "upcoming_runs": [
+    "2026-10-30T02:00:00-04:00",
+    "2026-11-02T02:00:00-05:00",
+    "2026-11-04T02:00:00-05:00"
+  ],
+  "timezone": "America/New_York"
+}
+```
+
+- `preset` is `disabled`, `interval`, `daily`, `weekly` or `monthly`. Every field is always
+  present; only the ones the preset uses apply. `upcoming_runs` includes a pending catch-up run.
+- Schedules saved before custom presets (`every_6_hours`, `every_12_hours`, a single
+  `day_of_week`) are returned in this shape and rewritten in it on the next save or backup.
+
+#### Update Auto-Backup Schedule
+
+`POST /admin/backups/settings/schedule`
+
+- **Request Body**: `preset`, an optional `time_of_day` (`HH:MM`, 24-hour; used by `daily`,
+  `weekly` and `monthly`), and the field the preset needs:
+
+| Preset | Required field |
+|---|---|
+| `interval` | `interval_hours`, 1-168 |
+| `weekly` | `days_of_week`, one or more of `mon`...`sun`; stored Monday first without duplicates |
+| `monthly` | `day_of_month`, 1-28 |
+
+- Fields other presets use are ignored and keep their saved values. The old preset names are
+  rejected.
+- **Success Response** (200): `{"message": "...", "schedule": {...}}` with the schedule in the GET shape
+- **Errors**: 422 for invalid input; 500 with a fixed message (details are logged)
+
+#### Preview Auto-Backup Schedule
+
+`POST /admin/backups/settings/schedule/preview`
+
+- **Purpose**: Run times and disk estimate for a draft schedule; saves nothing
+- **Request Body**: the update body, plus optional draft `backup_retention_days` and
+  `backup_min_count` (same limits as [15.8 Admin Settings](#158-admin-settings)); omitted
+  values use the saved settings
+- **Success Response** (200):
+
+```json
+{
+  "upcoming_runs": ["2026-10-30T02:00:00-04:00", "..."],
+  "timezone": "America/New_York",
+  "latest_backup_size_bytes": 52428800,
+  "retained_count": 13,
+  "estimated_bytes": 681574400
+}
+```
+
+- `retained_count` is how many scheduled backups clean-up would keep: the runs inside the
+  retention window, never fewer than `backup_min_count`. It ignores other backups, but clean-up
+  counts manual, database-only and files-only backups toward `backup_min_count` too, so with
+  those around it keeps fewer scheduled ones and the estimate runs high.
+- `latest_backup_size_bytes` is the newest restorable full backup; it and `estimated_bytes`
+  are `null` until one exists. For `disabled`, `upcoming_runs` is empty and the counts are `null`.
+- **Errors**: 422 for invalid input; 500 with a fixed message
 
 ### 15.4 Restore Operations
 
@@ -5600,7 +7244,13 @@ Base path: `/api/v1/admin/restore`
 
 - **Purpose**: Upload an external backup file for restore
 - **Content-Type**: `multipart/form-data`
-- **Supported Files**: `.sql` (database), `.zip` (files or full)
+- **Supported Files**: `.dump` (database, PostgreSQL custom format), `.sql` (legacy database backup), `.zip` (files or full)
+- **Note**: Uploads are typed as follows:
+  - **Database backup:** a `.sql` or `.dump` file.
+  - **Full backup:** a `.zip` with `database.dump` or `database.sql` at its top level. Without `uploads/` entries or a manifest files component, restoring it replaces only the database and leaves the uploads directory alone.
+  - **Files backup:** any other `.zip`.
+- **Note**: An uploaded database or full backup whose database content is plain SQL restores through psql with its backslash commands blocked (see Execute Restore). A file named `.sql` or `database.sql` that holds a custom-format archive restores through `pg_restore`.
+- **Note**: A file named `.dump` is always treated as a custom-format archive and is never run by psql. If it actually holds plain SQL, `pg_restore` rejects it with a `500` before any table is dropped (after the safety backup is taken)
 - **Success Response** (200):
 
 ```json
@@ -5619,6 +7269,7 @@ Base path: `/api/v1/admin/restore`
 `POST /admin/restore/preview/{backup_id}`
 
 - **Purpose**: Preview what will be affected by restore
+- **Note**: When execute would refuse a backup (plain SQL that switches database with `\connect`, an uploaded files backup holding a database, or an archive with nothing to restore), the refusal is the first entry in `warnings`. Object counts leave out backup history, which a restore skips. A full backup that restores no files says it restores the database only. For a database backup (not a full backup), an archive newer than the bundled `pg_restore` is reported the same way
 - **Success Response** (200):
 
 ```json
@@ -5680,6 +7331,12 @@ Base path: `/api/v1/admin/restore`
 }
 ```
 
+- **Error Responses**:
+  - `400`: A refused restore, or a PostgreSQL client version mismatch; `detail` says which. Plain SQL, uploaded or created here (a bare `.sql`, or `database.sql` inside a full backup), runs through psql in `\restrict` mode, which blocks psql's backslash commands such as `\!`. The `\restrict`/`\unrestrict` lines that `pg_dump` 17.6 and later write into the file are dropped first. SQL that switches database with `\connect` at the start of a line outside `COPY` data (`pg_dumpall` or `pg_dump --create` output) is refused before the safety backup is taken; any other backslash command fails the restore once tables are dropped (500), and nothing in it runs. A bundled psql too old for `\restrict` (before 17.6, 16.10, 15.14, 14.19 or 13.22) is refused before any table is dropped. A file named `.sql` that holds a custom-format archive restores through `pg_restore`. A file named `.dump` always goes to `pg_restore`, even if it holds plain SQL; then `pg_restore` rejects it before any table is dropped, and the response is a `500`. An uploaded files backup holding `database.dump` or `database.sql` at its top level, typed before such ZIPs counted as full backups, is refused the same way; uploading it again types it as a full backup. A custom-format archive, bare or inside a full backup, with nothing left to restore once backup history is skipped is refused before the safety backup is taken. The version mismatch is a backup written by a newer `pg_dump` than the bundled `pg_restore`, or a server newer than every bundled `pg_dump` when the safety backup is taken. A custom-format restore connects with the lowest bundled `pg_restore` at or above the server's major version, which is not an exact match when that major is not bundled (a PostgreSQL 16 server with only client 17 bundled uses 17), or with the bare `pg_restore` on `PATH` when no client is bundled. It first runs that client with nothing selected, so a backup too new for it, or a session setting the server rejects (a newer `pg_restore` against an older server), is refused before any table is dropped. A missing `pg_dump`, `pg_restore` or `psql` is reported by name. It returns 400 only while nothing has changed; once tables are dropped, any failure returns 500. A backup that is unreadable for any other reason returns 500
+  - `409`: Another restore or an imaging import is in progress
+  - `500`: Any other failure, with a generic `detail`
+- **Note**: The restore always keeps this instance's backup history. A custom-format archive that includes the `backup_records` table, such as a manual `pg_dump` of the whole database, restores everything else and skips that table and its indexes
+
 ### 15.5 Bulk Operations
 
 Base path: `/api/v1/admin/bulk`
@@ -5689,6 +7346,10 @@ Base path: `/api/v1/admin/bulk`
 `POST /admin/bulk/delete`
 
 - **Purpose**: Delete multiple records at once
+- **Note**: Also removes the attachments of each deleted record (see [Deleting the Parent Record](#deleting-the-parent-record))
+- **Note**: Deleting a `patient` keeps its activity history; those entries remain with `patient_id` set to null
+- **Note**: Each record is deleted on its own; a record that fails is listed in `failed_records` and does not stop the rest
+- **Note**: Each deleted record gets a `deleted` activity entry for the admin, the same as a single admin delete
 - **Request Body**:
 
 ```json
@@ -5746,7 +7407,11 @@ Base path: `/api/v1/admin/trash`
 `GET /admin/trash/`
 
 - **Purpose**: List all files currently in trash
-- **Success Response** (200): Array of trash file objects
+- **Success Response** (200): Array of trash file objects. A folder trashed as one entry
+  (an imaging study) is listed once, with the total size of its files. `entity_type` names
+  the kind of record a file was deleted from (for example `lab-result`), or is `null` when
+  restoring it will not reattach it to a record. `record_deleted` is `true` when that record
+  no longer exists, so the file cannot be restored
 
 #### Cleanup Old Trash
 
@@ -5766,26 +7431,48 @@ Base path: `/api/v1/admin/trash`
 
 `POST /admin/trash/restore`
 
-- **Purpose**: Restore a file from trash
-- **Query Parameters**:
-  - `trash_path` (string, required): Path to file in trash
-  - `restore_path` (string, optional): Target restore path
+- **Purpose**: Restore a file, or a folder trashed as one entry, from trash. An attachment
+  deleted on its own (`DELETE /entity-files/files/{file_id}`) or along with its record keeps
+  its `entity_files` row in the trash metadata; restoring it recreates the row, pointing at
+  the restored path, so the file shows on its record again. When that record no longer
+  exists the restore is refused, rather than bringing back a file nothing links to. A row
+  that still exists (its delete failed) is not duplicated. Other entries (imaging study
+  folders, legacy lab result files, rows deleted in the admin data editor, and anything
+  trashed before this was added) come back as files only
+- **Request Body** (JSON):
+  - `trash_path` (string, required): Path to file in trash; any other folder is refused
+  - `restore_path` (string, optional): Target restore path inside the upload directory and
+    outside trash; defaults to the original location, or the upload directory when that is
+    no longer valid
 - **Success Response** (200):
 
 ```json
 {
   "status": "success",
-  "message": "File restored to original location"
+  "trash_path": "/app/uploads/trash/2026-01-01/note.txt",
+  "restored_path": "/app/uploads/files/note.txt",
+  "reattached": 1
 }
 ```
+
+- `reattached` is the number of `entity_files` rows the restored file is attached to,
+  recreated or still present; `0` for a file-only restore
+- **Error Responses**: `400` for a path outside trash, a day folder or a `restore_path`
+  outside the upload directory or inside trash; `404` when nothing is at `trash_path`;
+  `409` when the record the file was attached to has been deleted, in which case it stays
+  in trash; `500` when the entry cannot be moved out of trash, in which case it stays in
+  trash, or when its row cannot be saved. In that case the restore tries to move the file
+  back into trash; if that also fails, the file stays at its restored location, which the
+  server error log records so an administrator can recover it
 
 #### Permanently Delete from Trash
 
 `DELETE /admin/trash/permanently-delete`
 
-- **Purpose**: Permanently delete a file (cannot be recovered)
+- **Purpose**: Permanently delete a file, or a folder trashed as one entry (cannot be recovered)
 - **Query Parameters**:
-  - `trash_path` (string, required): Path to file in trash
+  - `trash_path` (string, required): Path to file in trash; the trash root and its day
+    folders are refused with `400`
 - **Success Response** (200):
 
 ```json
@@ -5861,6 +7548,456 @@ Base path: `/api/v1/admin/maintenance`
 }
 ```
 
+### 15.8 Admin Settings
+
+Admin-editable settings persisted in `system_settings`. An environment variable supplies the
+value until an admin saves one; a saved value then wins on every restart.
+
+#### Get Admin Settings
+
+`GET /admin/settings`
+
+- **Purpose**: Every admin-editable setting with where its value comes from, plus read-only
+  values set by the deployment files
+- **Success Response** (200):
+
+```json
+{
+  "settings": {
+    "trash_retention_days": {
+      "value": 14,
+      "source": "saved",
+      "fallback": 30,
+      "fallback_source": "env",
+      "min": 1,
+      "max": 365,
+      "zero_means_forever": false
+    },
+    "activity_log_retention_days": {
+      "value": 0,
+      "source": "default",
+      "fallback": 0,
+      "fallback_source": "default",
+      "min": 1,
+      "max": 3650,
+      "zero_means_forever": true
+    },
+    "allow_user_registration": {
+      "value": true,
+      "source": "default",
+      "fallback": true,
+      "fallback_source": "default",
+      "min": null,
+      "max": null,
+      "zero_means_forever": false
+    }
+  },
+  "deployment": [
+    { "name": "SSO_ONLY_MODE", "value": false },
+    { "name": "LOG_LEVEL", "value": "INFO" }
+  ]
+}
+```
+
+- `source` is `saved` (a row exists), `env` (the variable is set) or `default` (built-in value).
+- `fallback` is the value used if the saved row is removed; `fallback_source` says where it comes from.
+- Keys: `allow_user_registration`, `trash_retention_days`, `backup_retention_days`,
+  `backup_min_count`, `backup_max_count`, `backup_auto_cleanup_enabled`,
+  `release_check_enabled`, `whats_new_popup_enabled`, `activity_log_retention_days`,
+  `notification_history_retention_days`.
+- `backup_auto_cleanup_enabled` (default `false`): when on, each successful scheduled backup is
+  followed by the same retention clean-up as `POST /admin/backups/cleanup`. A clean-up failure is
+  logged and does not mark the backup as failed.
+- When `zero_means_forever` is `true`, `0` is also accepted and means rows are kept forever;
+  any other value must be between `min` and `max`.
+- `deployment` is a fixed allowlist (`SSO_ONLY_MODE`, `SSO_AUTO_REDIRECT`,
+  `ALLOW_PRIVATE_INTEGRATION_URLS`, `LOG_LEVEL`); the environment is never enumerated.
+
+#### Update Admin Settings
+
+`PATCH /admin/settings`
+
+- **Purpose**: Change settings; send only the keys that changed. A `null` value deletes the
+  saved row so the fallback applies again.
+- **Request Body**:
+
+```json
+{
+  "changes": {
+    "trash_retention_days": 14,
+    "allow_user_registration": false,
+    "backup_retention_days": null
+  }
+}
+```
+
+- **Validation**: all changes are checked before anything is written; one invalid value saves
+  nothing. Returns 400 for an unknown key, a wrong type (`true` for a number field), a value
+  outside `min`/`max`, or `backup_min_count` greater than `backup_max_count`. Returns 422 for a
+  value that is neither a boolean nor an integer.
+- **Success Response** (200): fresh settings in the GET shape, the changed keys, and warnings
+
+```json
+{
+  "settings": { "...": "same shape as GET" },
+  "updated": ["allow_user_registration"],
+  "warnings": [
+    {
+      "code": "sso_only_no_registration_route",
+      "message": "SSO_ONLY_MODE is enabled and user registration is disabled..."
+    }
+  ]
+}
+```
+
+`warnings` is always present and usually empty. Entries are advisory: the update
+succeeded regardless. Clients should render their own copy keyed by `code` and treat
+`message` as a fallback for codes they do not recognize.
+
+Current codes:
+
+| Code | Raised when |
+|---|---|
+| `sso_only_no_registration_route` | Registration was turned off while `SSO_ONLY_MODE` is on, leaving no self-service route into the instance |
+
+The auto-backup schedule keeps its own endpoints; see [15.3 Backup Operations](#153-backup-operations).
+
+### 15.9 User Sign-In Security
+
+Base path: `/api/v1/admin/user-management`. Admin only; a non-admin gets `403`.
+
+`GET /security-summary`
+
+- Two-factor state and sign-in lockout per user id. Users with two-factor off and no
+  lockout are left out:
+
+```json
+{
+  "status": "success",
+  "data": {
+    "7": {"totp_enabled": true, "backup_codes_remaining": 8, "sign_in_locked": false}
+  }
+}
+```
+
+- `sign_in_locked` is true while the user's password checks (from any address) or
+  second-factor checks have no tries left. Lockouts are kept per server process
+
+`DELETE /users/{user_id}/two-factor?revoke_mcp_tokens=true`
+
+- Turns off the user's two-factor (authenticator and backup codes) and ends all their
+  sessions. Their password is unchanged. `204`
+- Also revokes the user's MCP tokens unless `revoke_mcp_tokens=false`
+- Recorded as `two_factor_reset` with the admin as the actor, and sends the user the
+  `two_factor_disabled` notification
+- `404` unknown user; `409` `two_factor_not_enabled`
+
+`DELETE /users/{user_id}/sign-in-lockout`
+
+- Forgets the user's failed password checks from every address, and their failed
+  two-factor checks, so they can try again now. `204`, also when nothing was locked
+- Clears this server process only. A lock on the address itself
+  (`LOGIN_MAX_FAILED_ATTEMPTS_PER_IP`) is not cleared
+- Recorded as `sign_in_lockout_cleared` with the admin as the actor, and in the
+  security log; `404` unknown user
+- A lockout that ends without being cleared is recorded too, as
+  `sign_in_lockout_cleared` entered under the locked account: when it lapses (checked
+  every 15 seconds), or when a server shutdown ends it. `description` says which; the
+  entry's metadata holds `cause` (`admin`, `expired` or `restart`) and, for the last
+  two, `ended_at`
+
+`GET /users/{user_id}/login-history?page=1&per_page=20`
+
+- Sign-ins, failed sign-ins and ended lockouts, newest first. Each item: `id`,
+  `action` (`login`, `login_failed` or `sign_in_lockout_cleared`), `failure_reason`
+  (set for `login_failed` only), `timestamp`, `ip_address`, `user_agent`,
+  `description`. For a lockout cleared by an administrator, the address and user
+  agent are the administrator's
+
+### 15.10 Activity Log
+
+Base path: `/api/v1/admin/activity-log`. Each entry carries `ip_address`, `user_agent`
+(as the client sent it, null when none was recorded) and `failure_reason`, set on
+`login_failed` entries only. The CSV export (`GET /export`) ends with `IP Address`,
+`User Agent` and `Via` columns. In this and every other admin CSV export, a text cell starting
+with `=`, `+`, `-`, `@`, tab, carriage return or line feed (other than a plain number) is
+prefixed with `'` so spreadsheet apps do not run it as a formula.
+
+**Entries made by an agent** (AI access, MCP) carry `actor_type` `mcp`, which is null
+for a person's entry, and `agent_token_name` and `agent_client`: the token's name and the
+client name the agent reported, as they were when the entry was written, so they remain
+after the token is purged. A person's entry has all three null, whatever its metadata
+holds. `GET /` and `GET /export` accept `actor_type=mcp` to return only agent entries,
+and answer `422` to any other value. In the export, `Via` is `MCP: <token>` or
+`MCP: <token> (<client>)` for an agent's entry and empty otherwise. Neither depends on
+`FEATURE_MCP_ENABLED`: entries made earlier are history, and stay attributed after the
+feature is turned off.
+
+**Failed sign-ins** are recorded as `login_failed` with `event_metadata`
+`{"reason": ..., "method": ...}`:
+
+| `reason` | When |
+|---|---|
+| `wrong_password` | The password was wrong for an existing username |
+| `unknown_user` | No account has that username. `user_id` is null and the typed username is not stored |
+| `deactivated` | The credentials were right but the account is deactivated |
+| `wrong_code` | A wrong authenticator or backup code |
+| `code_reused` | An authenticator or backup code that was already used |
+| `locked` | Written after the failure that used the last try; refusals while locked write nothing |
+
+`method` is `password`, `totp`, `backup_code` or `sso` (a deactivated SSO account, or
+a wrong password while linking GitHub). Only attempts that count toward a limit are
+recorded, so the entries stay bounded. Refusals that check no credential (password
+sign-in under `SSO_ONLY_MODE`, a failed SSO handshake with no account) go to the
+security log only. In the list and CSV export, a `login_failed` entry with no user
+shows as `Unknown user` instead of `System`.
+
+---
+
+### 15.11 MCP (Preview)
+
+MCP (AI agent access through the Model Context Protocol): the instance-wide switch and
+each user's MCP access and tokens. See [mcp-design.md](mcp-design.md).
+
+While `FEATURE_MCP_ENABLED` is off, every route below answers **404 before authentication**,
+so unauthenticated, non-admin and admin callers get the same response. With it on, they
+require an admin; a non-admin gets `403`.
+
+The switch is stored in `system_settings` (`mcp_enabled`) but is not part of
+`/admin/settings`: it is neither listed there nor accepted by its `PATCH`.
+
+No admin response includes a token's secret, hash, scopes or patients. Every change to a
+user's access is recorded in the activity log with the admin as the actor.
+
+#### Get MCP Status
+
+`GET /admin/mcp`
+
+- **Success Response** (200):
+
+```json
+{
+  "instance_enabled": false,
+  "token_max_days": 365,
+  "token_max_days_limit": 9125
+}
+```
+
+- `token_max_days`: the longest token lifetime now; `token_max_days_limit`: the most it
+  can be set to (25 years)
+
+#### Set the Longest Token Lifetime
+
+`PUT /admin/mcp/token-lifetime`
+
+- **Body**: `{"max_days": 3650}`. A strict integer from 1 to 9125; any other field is
+  rejected (`422`)
+- Takes effect immediately, for existing tokens too: a token ends at its own expiry or
+  at its creation plus `max_days`, whichever is sooner. Lowering it can expire tokens
+  at once
+- Expiry is final: raising the limit never revives an expired token. A token that has
+  not expired gets the later date back, never past its own expiry
+- Logged as the security event `mcp_token_lifetime_changed`
+- **Success Response** (200): the new status, as for `GET /admin/mcp`
+
+#### Turn MCP On or Off
+
+`PUT /admin/mcp/instance`
+
+- **Body**: `{"enabled": true}`. A strict boolean; any other field is rejected.
+- **Purpose**: Turns MCP on or off for the whole instance, immediately and without a restart.
+  Off pauses MCP: `/mcp` answers 404. Logged as the security event `mcp_instance_toggled`.
+  Turning it on first finishes a kill switch that a startup with `FEATURE_MCP_ENABLED` off
+  could not complete: every token is revoked (`feature_disabled`) and their holders notified.
+- **Success Response** (200): the new status, as for `GET /admin/mcp`.
+- **Errors**: `422` for an invalid body, `500` if it could not be saved, or if a pending kill
+  switch could not be completed (MCP then stays off).
+
+#### List Users' MCP Access
+
+`GET /admin/mcp/users?search=&status=all&page=1&per_page=50`
+
+- `search` matches username, full name or email (at most 100 characters)
+- `status`: `all`, `allowed`, `not_allowed` or `with_tokens`; `per_page` at most 100
+
+```json
+{
+  "items": [
+    {"id": 7, "username": "alex", "full_name": "Alex Doe", "allowed": true, "enabled": true, "active_tokens": 2}
+  ],
+  "total": 1,
+  "page": 1,
+  "per_page": 50
+}
+```
+
+#### Get One User's MCP Access
+
+`GET /admin/mcp/users/{user_id}`
+
+```json
+{
+  "id": 7,
+  "username": "alex",
+  "full_name": "Alex Doe",
+  "allowed": true,
+  "allowed_changed_by": "admin",
+  "allowed_changed_at": "2026-11-30T10:00:00",
+  "enabled": true,
+  "tokens": [
+    {"id": 3, "name": "Assistant on my laptop", "token_prefix": "Ab3dE9", "created_at": "...",
+     "expires_at": "...", "last_used_at": "...", "last_client_name": "example-client"}
+  ]
+}
+```
+
+- `404` unknown user
+
+#### Allow or Disallow One User
+
+`PUT /admin/mcp/users/{user_id}/allowed` with `{"allowed": false}`
+
+- Returns the user's detail, as above
+- Disallowing revokes every token of the user (`admin_revoked`), turns their own MCP
+  switch off and keeps their access matrix. They cannot turn MCP on again until allowed.
+  The user gets the `mcp_access_revoked_by_admin` notification
+
+#### Revoke Tokens
+
+- `POST /admin/mcp/users/{user_id}/revoke-tokens`: every token of one user; whether
+  they are allowed is unchanged. Returns `{"users": 1, "tokens_revoked": 2}`
+- `POST /admin/mcp/tokens/{token_id}/revoke`: one token. `204`; `404` if there is no
+  such active token
+- The user gets the `mcp_access_revoked_by_admin` notification
+
+#### Bulk Actions
+
+`POST /admin/mcp/users/allow`, `POST /admin/mcp/users/disallow`,
+`POST /admin/mcp/users/revoke-tokens`
+
+- **Body**: `{"user_ids": [7, 9]}` or `{"all": true}`; exactly one of them. `all` means
+  every user that exists at that moment: users created later start not allowed
+- All or nothing: an unknown id (`404`) or a failure part-way changes nothing
+- **Success Response** (200): `{"users": 2, "tokens_revoked": 3}`
+
+### 15.12 User MCP Settings (Preview)
+
+Base path: `/api/v1/users/me/mcp`. The signed-in user's own MCP switch, access matrix and
+tokens. Like the admin routes, every route answers 404 before authentication while
+`FEATURE_MCP_ENABLED` is off. Refusals use the standard error body with an
+`error_code`.
+
+**Re-authentication.** Widening the access matrix and creating a token need proof of
+identity, given in the same request body:
+
+- accounts with a password (outside `SSO_ONLY_MODE`): `current_password`, plus `code`
+  (authenticator or backup code) when two-factor is on. Wrong values count toward the
+  same limit as the two-factor settings (`429` when used up)
+- accounts without a password, or any account under `SSO_ONLY_MODE`: a sign-in within
+  the last 10 minutes (the session's `auth_time` claim, set only by a real sign-in)
+
+When it is missing or too old the answer is `400` `reauth_required`, with
+`data: {"method": "password" | "recent_sign_in", "code_required": bool}`.
+
+Timestamps in MCP responses are UTC with an explicit offset (`...Z`).
+
+#### Get Status
+
+`GET /users/me/mcp`
+
+```json
+{
+  "instance_enabled": true,
+  "allowed": true,
+  "enabled": false,
+  "access": {"patient": "read"},
+  "catalog": [{"category": "patient", "levels": ["none", "read"]}, {"category": "allergies", "levels": ["none"]}],
+  "reauth": {"method": "password", "code_required": false},
+  "notice": null,
+  "notice_at": null,
+  "default_token_days": 1,
+  "max_token_days": 365
+}
+```
+
+- `catalog` lists every category with the levels that can be granted now
+- `notice` says why access was last taken away without the user doing it:
+  `admin_disallowed`, `admin_revoked`, `feature_disabled` or `restore`. It is
+  cleared when the user turns MCP on or creates a token
+
+#### Turn MCP On or Off
+
+`PUT /users/me/mcp/enabled` with `{"enabled": true}`
+
+- Off blocks every token of the user at once
+- `403` `mcp_not_allowed` until an admin allows the user; `409` `mcp_instance_off`
+  while the instance switch is off (turning off always works)
+
+#### Set the Access Matrix
+
+`PUT /users/me/mcp/access`
+
+```json
+{"access": {"patient": "read"}, "current_password": "..."}
+```
+
+- The whole matrix; categories left out are `none`. The matrix is the ceiling for every
+  token: narrowing it narrows them at once, widening never widens them
+- Re-authentication only when the change widens access; `409` `mcp_instance_off` for a
+  widening change while the instance switch is off
+- `400` `invalid_scopes` for an unknown category or level, or one not in the catalog
+
+#### List Tokens
+
+`GET /users/me/mcp/tokens`: the user's tokens that are not revoked or expired, newest
+first. `expires_at` is when the token stops working, which the admin's longest lifetime
+can make sooner than the lifetime chosen at creation
+
+```json
+[
+  {"id": 3, "name": "Assistant on my laptop", "token_prefix": "Ab3dE9", "scopes": {"patient": "read"},
+   "patient_ids": [12], "created_at": "...", "expires_at": "...", "last_used_at": null,
+   "last_client_name": null}
+]
+```
+
+#### Create a Token
+
+`POST /users/me/mcp/tokens`
+
+```json
+{
+  "name": "Assistant on my laptop",
+  "expires_in_days": 90,
+  "patient_ids": [12],
+  "scopes": {"patient": "read"},
+  "current_password": "..."
+}
+```
+
+- `scopes` is optional and defaults to the whole access matrix; it may be narrower, never
+  wider (`400` `scopes_exceed_access`). A token must grant something (`400` `no_access`)
+- `patient_ids`: patients the user owns. A missing patient and another user's (or one
+  shared with the user) give the same `400` `patient_not_found`. More than one patient
+  needs `patient: read` (`400` `patient_read_required`)
+- `name`: up to 100 characters, no control characters; `expires_in_days` (1 if omitted) from 1 to
+  the admin's longest lifetime (`max_token_days` in the status; `400` `invalid_expiry`
+  above it); at most 20 active tokens (`409` `token_limit`)
+- `409` `mcp_off` unless the user is allowed and has MCP on; `409` `mcp_instance_off`
+- **Success Response** (201), with `Cache-Control: no-store`. The secret is shown only
+  here; only its SHA-256 is stored
+
+```json
+{"token": {"id": 3, "name": "Assistant on my laptop", "...": "..."}, "secret": "mkp_..."}
+```
+
+- Sends the user the `mcp_token_created` notification
+
+#### Revoke a Token
+
+`DELETE /users/me/mcp/tokens/{token_id}`: `204`; `404` if it is not the user's or is
+already revoked
+
 ---
 
 ## Appendices
@@ -5880,7 +8017,7 @@ Base path: `/api/v1/admin/maintenance`
 ### B. Data Types
 
 **Date Format**: ISO 8601 (`YYYY-MM-DD`)
-**DateTime Format**: ISO 8601 with timezone (`YYYY-MM-DDTHH:MM:SSZ`)
+**DateTime Format**: ISO 8601 with timezone (`YYYY-MM-DDTHH:MM:SSZ`). Responses always carry a zone and give the time in UTC
 **Phone Format**: E.164 (`+1234567890`)
 **Email Format**: RFC 5322
 

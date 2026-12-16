@@ -3,7 +3,7 @@ import os
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import List, Optional
+from typing import Collection, List, Optional
 
 from fastapi import (
     APIRouter,
@@ -20,7 +20,7 @@ from sqlalchemy import false
 from sqlalchemy.orm import Session
 
 from app.api import deps
-from app.api.activity_logging import log_create, log_delete, log_update
+from app.api.activity_logging import log_create, log_delete
 from app.core.config import settings
 from app.core.http.error_handling import MedicalRecordsAPIException
 from app.core.logging.config import get_logger
@@ -30,6 +30,7 @@ from app.core.logging.helpers import (
     log_endpoint_error,
     log_validation_error,
 )
+from app.core.utils.stored_files import resolve_stored_file
 from app.crud.lab_result import lab_result
 from app.crud.lab_result_file import lab_result_file
 from app.models.activity_log import EntityType
@@ -38,10 +39,31 @@ from app.schemas.lab_result_file import (
     FileBatchOperation,
     LabResultFileCreate,
     LabResultFileResponse,
-    LabResultFileUpdate,
 )
+from app.services.shared_stored_files import trash_unshared_file
 
 logger = get_logger(__name__)
+
+
+def _record_file_failure(
+    errors: list, message: str, error: Exception, user: User
+) -> None:
+    """Log a failed file operation and add a line without the cause to `errors`.
+
+    `errors` is returned to the client; the cause (an OS or database error) is not.
+    """
+    logger.error(
+        message,
+        extra={
+            LogFields.CATEGORY: "app",
+            LogFields.EVENT: "lab_result_file_operation_failed",
+            LogFields.USER_ID: user.id,
+            LogFields.ERROR: str(error),
+        },
+    )
+    errors.append(message)
+
+
 router = APIRouter()
 
 
@@ -135,6 +157,23 @@ def _get_file_or_404(db: Session, file_id: int) -> LabResultFile:
     return file_obj
 
 
+def _remove_physical_file(
+    db: Session, file_obj: LabResultFile, deleted_ids: Collection[int]
+) -> bool:
+    """Move the record's file to trash; True when it moved.
+
+    False when the file is missing, outside storage, or still used by a file row
+    other than the ``deleted_ids`` LabResultFile rows of the same delete. Raises
+    when the move fails.
+    """
+    return trash_unshared_file(
+        db,
+        file_obj,
+        {LabResultFile: deleted_ids},
+        reason=f"Lab result file {file_obj.id} deletion",
+    )
+
+
 def _accessible_files_query(db: Session, current_user: User):
     """Base query over lab result files scoped to the patients the current user
     can access, joined to LabResult and ordered newest-first.
@@ -153,38 +192,6 @@ def _accessible_files_query(db: Session, current_user: User):
     if not accessible:
         return query.filter(false())
     return query.filter(LabResult.patient_id.in_(accessible))
-
-
-@router.post(
-    "/", response_model=LabResultFileResponse, status_code=status.HTTP_201_CREATED
-)
-def create_lab_result_file(
-    *,
-    db: Session = Depends(deps.get_db),
-    file_in: LabResultFileCreate,
-    current_user_id: int = Depends(deps.get_current_user_id),
-    current_user: User = Depends(deps.get_current_user),
-) -> LabResultFile:
-    """
-    Create a new lab result file entry.
-    """
-    # Verify the lab result exists and the user has EDIT access to its patient
-    _verify_lab_result_access(
-        db, file_in.lab_result_id, current_user, permission="edit"
-    )
-
-    # Create the file entry
-    file_obj = lab_result_file.create(db=db, obj_in=file_in)
-
-    # Log the creation activity using centralized logging
-    log_create(
-        db=db,
-        entity_type=EntityType.LAB_RESULT_FILE,
-        entity_obj=file_obj,
-        user_id=current_user_id,
-    )
-
-    return file_obj
 
 
 @router.post(
@@ -301,7 +308,7 @@ async def upload_file(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error saving file: {str(e)}",
+            detail="Error saving file",
         )
 
     # Create file entry in database
@@ -375,7 +382,7 @@ def read_files_by_lab_result(
 def read_files_by_patient(
     *,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     skip: int = 0,
     limit: int = 100,
 ) -> List[LabResultFile]:
@@ -405,36 +412,6 @@ def read_lab_result_file(
     return file_obj
 
 
-@router.put("/{file_id}", response_model=LabResultFileResponse)
-def update_lab_result_file(
-    *,
-    db: Session = Depends(deps.get_db),
-    file_id: int,
-    file_in: LabResultFileUpdate,
-    current_user_id: int = Depends(deps.get_current_user_id),
-    current_user: User = Depends(deps.get_current_user),
-) -> LabResultFile:
-    """
-    Update a lab result file.
-    """
-    file_obj = _get_file_or_404(db, file_id)
-    _verify_lab_result_access(
-        db, file_obj.lab_result_id, current_user, permission="edit"
-    )
-
-    file_obj = lab_result_file.update(db=db, db_obj=file_obj, obj_in=file_in)
-
-    # Log the update activity using centralized logging
-    log_update(
-        db=db,
-        entity_type=EntityType.LAB_RESULT_FILE,
-        entity_obj=file_obj,
-        user_id=current_user_id,
-    )
-
-    return file_obj
-
-
 @router.delete("/{file_id}")
 def delete_lab_result_file(
     *,
@@ -452,42 +429,39 @@ def delete_lab_result_file(
         db, file_obj.lab_result_id, current_user, permission="edit"
     )
 
-    # Log the deletion activity BEFORE deleting using centralized logging
+    try:
+        file_trashed = _remove_physical_file(db, file_obj, [file_obj.id])
+    except Exception as e:
+        # Keep the record, so its file is not left behind with nothing pointing to it
+        logger.error(
+            f"Error deleting physical file for lab result file {file_id}",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "file_deletion_error",
+                LogFields.USER_ID: current_user_id,
+                LogFields.ERROR: str(e),
+                "file_id": file_id,
+            },
+        )
+        raise HTTPException(status_code=500, detail="Failed to delete file") from e
+    if file_trashed:
+        logger.info(
+            f"Physical file moved to trash for lab result file {file_id}",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "physical_file_deleted",
+                LogFields.USER_ID: current_user_id,
+                "file_id": file_id,
+            },
+        )
+
+    # Log the deletion activity BEFORE deleting the record using centralized logging
     log_delete(
         db=db,
         entity_type=EntityType.LAB_RESULT_FILE,
         entity_obj=file_obj,
         user_id=current_user_id,
     )
-
-    # Delete physical file
-    try:
-        file_path = getattr(file_obj, "file_path", None)
-        if file_path and os.path.exists(file_path):
-            os.remove(file_path)
-            logger.info(
-                f"Physical file deleted: {file_path}",
-                extra={
-                    LogFields.CATEGORY: "app",
-                    LogFields.EVENT: "physical_file_deleted",
-                    LogFields.USER_ID: current_user_id,
-                    LogFields.FILE: file_path,
-                    "file_id": file_id,
-                },
-            )
-    except Exception as e:
-        # Log error but continue with database deletion
-        logger.error(
-            f"Error deleting physical file: {file_path}",
-            extra={
-                LogFields.CATEGORY: "app",
-                LogFields.EVENT: "file_deletion_error",
-                LogFields.USER_ID: current_user_id,
-                LogFields.ERROR: str(e),
-                LogFields.FILE: file_path,
-                "file_id": file_id,
-            },
-        )
 
     # Delete from database
     lab_result_file.delete(db=db, id=file_id)
@@ -519,13 +493,14 @@ async def download_file(
         db, file_obj.lab_result_id, current_user, permission="view"
     )
 
-    if not os.path.exists(getattr(file_obj, "file_path", "")):
+    file_path = resolve_stored_file(file_obj)
+    if not file_path:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Physical file not found"
         )
 
     return FileResponse(
-        path=getattr(file_obj, "file_path", ""),
+        path=str(file_path),
         filename=getattr(file_obj, "file_name", "file"),
         media_type=getattr(file_obj, "file_type", None) or "application/octet-stream",
     )
@@ -710,13 +685,17 @@ def batch_file_operation(
                 continue
 
             if operation.operation == "delete":
-                # Delete physical file
                 try:
-                    file_path = getattr(file_obj, "file_path", None)
-                    if file_path and os.path.exists(file_path):
-                        os.remove(file_path)
+                    _remove_physical_file(db, file_obj, [file_obj.id])
                 except Exception as e:
-                    errors.append(f"Error deleting physical file {file_id}: {str(e)}")
+                    _record_file_failure(
+                        errors,
+                        f"Error deleting physical file {file_id}",
+                        e,
+                        current_user,
+                    )
+                    # Keep the record, so its file is not left behind
+                    continue
 
                 # Delete from database
                 lab_result_file.delete(db=db, id=file_id)
@@ -730,7 +709,9 @@ def batch_file_operation(
                 )
 
         except Exception as e:
-            errors.append(f"Error processing file {file_id}: {str(e)}")
+            _record_file_failure(
+                errors, f"Error processing file {file_id}", e, current_user
+            )
 
     return {
         "operation": operation.operation,
@@ -755,26 +736,31 @@ def delete_all_files_for_lab_result(
 
     # Get all files for this lab result
     files = lab_result_file.get_by_lab_result(db=db, lab_result_id=lab_result_id)
+    # Rows still to be removed; a row whose file fails to move keeps using it
+    deleting = {file_obj.id for file_obj in files}
 
-    # Delete physical files
+    deleted_count = 0
     deleted_files = 0
     errors = []
 
+    # One pass: each file moves at most once, and only rows whose file moved (or
+    # stays for another row) are deleted, so the counts match what happened
     for file_obj in files:
         try:
-            file_path = getattr(file_obj, "file_path", None)
-            file_name = getattr(file_obj, "file_name", "unknown")
-            if file_path and os.path.exists(file_path):
-                os.remove(file_path)
+            if _remove_physical_file(db, file_obj, deleting):
                 deleted_files += 1
         except Exception as e:
+            deleting.discard(file_obj.id)
             file_name = getattr(file_obj, "file_name", "unknown")
-            errors.append(f"Error deleting file {file_name}: {str(e)}")
+            _record_file_failure(
+                errors, f"Error deleting file {file_name}", e, current_user
+            )
+            # Keep the record, so its file is not left behind
+            continue
+        db.delete(file_obj)
+        deleted_count += 1
 
-    # Delete from database
-    deleted_count = lab_result_file.delete_by_lab_result(
-        db=db, lab_result_id=lab_result_id
-    )
+    db.commit()
 
     return {
         "message": f"Deleted {deleted_count} file records and {deleted_files} physical files",
@@ -824,4 +810,13 @@ def check_storage_health(current_user: User = Depends(deps.get_current_user)):
         }
 
     except Exception as e:
-        return {"status": "error", "error": str(e)}
+        logger.error(
+            "Storage health check failed",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "storage_health_check_failed",
+                LogFields.USER_ID: current_user.id,
+                LogFields.ERROR: str(e),
+            },
+        )
+        return {"status": "error", "error": "Storage health check failed"}

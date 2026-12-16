@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import List, Optional
+from typing import ClassVar, List, Optional
 
 from pydantic import (
     BaseModel,
@@ -11,7 +11,30 @@ from pydantic import (
 )
 
 from app.models.enums import TreatmentStatus
-from app.schemas.base_tags import TaggedEntityMixin
+from app.schemas.base_tags import (
+    TaggedEntityMixin,
+    TaggedEntityResponseMixin,
+    TaggedEntityUpdateMixin,
+)
+from app.schemas.merged_rules import (
+    MergedRule,
+    as_date,
+    ordered_check,
+    status_date_check,
+)
+from app.schemas.validators import validate_lab_result_link_purpose
+from app.schemas.read_model import read_model
+
+
+check_start_date_for_status = status_date_check(
+    "Start date", "treatments", future_ok={"planned", "on_hold", "cancelled"}
+)
+
+
+check_end_after_start = ordered_check("End date cannot be before start date")
+check_specific_end_after_start = ordered_check(
+    "Specific end date cannot be before specific start date"
+)
 
 
 # Helper function for validating relevance notes
@@ -23,20 +46,6 @@ def _validate_relevance_note(v: Optional[str]) -> Optional[str]:
             raise ValueError("Relevance note must be 500 characters or less")
         if len(v) == 0:
             return None
-    return v
-
-
-_VALID_LAB_RESULT_PURPOSES = ["baseline", "monitoring", "outcome", "safety", "other"]
-
-
-def _validate_lab_result_purpose(v: Optional[str]) -> Optional[str]:
-    """Validate purpose for a treatment-lab result relationship."""
-    if v is not None:
-        if v.lower() not in _VALID_LAB_RESULT_PURPOSES:
-            raise ValueError(
-                f"Purpose must be one of: {', '.join(_VALID_LAB_RESULT_PURPOSES)}"
-            )
-        return v.lower()
     return v
 
 
@@ -106,55 +115,19 @@ class TreatmentBase(TaggedEntityMixin):
     @model_validator(mode="before")
     @classmethod
     def validate_start_date_with_status(cls, values):
-        """Validate treatment start date based on status.
-
-        When status is not provided (partial updates), skip validation to allow
-        updating only the start_date field without requiring status.
-        """
-        from datetime import timedelta
-
+        """Validate treatment start date based on status, when both are sent."""
         if not isinstance(values, dict):
             return values
 
-        start_date_value = values.get("start_date")
-        status = values.get("status", "").lower() if values.get("status") else ""
-
-        if not start_date_value:
-            return values
-
-        # Convert string date to date object if needed
-        if isinstance(start_date_value, str):
-            try:
-                start_date_value = date.fromisoformat(start_date_value)
-            except ValueError:
-                return values  # Let field validator handle invalid date
-
-        # Skip validation if status is not provided (partial update scenario)
-        if not status:
-            return values
-
-        # For planned or on_hold treatments, allow reasonable future dates
-        if status in ["planned", "on_hold"]:
-            max_future = date.today() + timedelta(days=3650)  # 10 years
-            if start_date_value > max_future:
-                raise ValueError(
-                    "Start date cannot be more than 10 years in the future"
-                )
-            # Allow past dates for planned treatments (e.g., rescheduled from past)
-            return values
-
-        # For all other statuses (not planned/on_hold), start date should not be in future
-        if start_date_value > date.today():
-            raise ValueError(
-                f"Start date cannot be in the future for {status} treatments"
-            )
+        check_start_date_for_status(
+            as_date(values.get("start_date")), values.get("status")
+        )
         return values
 
     @field_validator("end_date")
     @classmethod
     def validate_end_date(cls, v, info: ValidationInfo):
-        if v and info.data.get("start_date") and v < info.data["start_date"]:
-            raise ValueError("End date cannot be before start date")
+        check_end_after_start(info.data.get("start_date"), v)
         return v
 
     @field_validator("status")
@@ -180,7 +153,7 @@ class TreatmentCreate(TreatmentBase):
     pass
 
 
-class TreatmentUpdate(BaseModel):
+class TreatmentUpdate(TaggedEntityUpdateMixin):
     treatment_name: Optional[str] = Field(None, min_length=2, max_length=300)
     treatment_type: Optional[str] = Field(
         None, max_length=300
@@ -198,7 +171,11 @@ class TreatmentUpdate(BaseModel):
     status: Optional[str] = None
     practitioner_id: Optional[int] = Field(None, gt=0)
     condition_id: Optional[int] = Field(None, gt=0)
-    tags: Optional[List[str]] = None
+
+    MERGED_RULES: ClassVar[tuple[MergedRule, ...]] = (
+        MergedRule(("start_date", "status"), check_start_date_for_status),
+        MergedRule(("start_date", "end_date"), check_end_after_start),
+    )
 
     @model_validator(mode="before")
     @classmethod
@@ -220,60 +197,6 @@ class TreatmentUpdate(BaseModel):
                     values[field] = None
         return values
 
-    @model_validator(mode="before")
-    @classmethod
-    def validate_start_date_with_status(cls, values):
-        """Validate treatment start date based on status.
-
-        When status is not provided (partial updates), skip validation to allow
-        updating only the start_date field without requiring status.
-        """
-        from datetime import timedelta
-
-        if not isinstance(values, dict):
-            return values
-
-        start_date_value = values.get("start_date")
-        status = values.get("status", "").lower() if values.get("status") else ""
-
-        if not start_date_value:
-            return values
-
-        # Convert string date to date object if needed
-        if isinstance(start_date_value, str):
-            try:
-                start_date_value = date.fromisoformat(start_date_value)
-            except ValueError:
-                return values  # Let field validator handle invalid date
-
-        # Skip validation if status is not provided (partial update scenario)
-        if not status:
-            return values
-
-        # For planned or on_hold treatments, allow reasonable future dates
-        if status in ["planned", "on_hold"]:
-            max_future = date.today() + timedelta(days=3650)  # 10 years
-            if start_date_value > max_future:
-                raise ValueError(
-                    "Start date cannot be more than 10 years in the future"
-                )
-            # Allow past dates for planned treatments (e.g., rescheduled from past)
-            return values
-
-        # For all other statuses (not planned/on_hold), start date should not be in future
-        if start_date_value > date.today():
-            raise ValueError(
-                f"Start date cannot be in the future for {status} treatments"
-            )
-        return values
-
-    @field_validator("end_date")
-    @classmethod
-    def validate_end_date(cls, v, info: ValidationInfo):
-        if v and info.data.get("start_date") and v < info.data["start_date"]:
-            raise ValueError("End date cannot be before start date")
-        return v
-
     @field_validator("status")
     @classmethod
     def validate_status(cls, v):
@@ -294,7 +217,7 @@ class TreatmentUpdate(BaseModel):
         return v
 
 
-class TreatmentResponse(TreatmentBase):
+class TreatmentResponse(TaggedEntityResponseMixin, read_model(TreatmentBase)):
     id: int
 
     model_config = ConfigDict(from_attributes=True)
@@ -420,12 +343,7 @@ class TreatmentMedicationCreate(BaseModel):
     @field_validator("specific_end_date")
     @classmethod
     def validate_specific_end_date(cls, v, info: ValidationInfo):
-        if (
-            v
-            and info.data.get("specific_start_date")
-            and v < info.data["specific_start_date"]
-        ):
-            raise ValueError("Specific end date cannot be before specific start date")
+        check_specific_end_after_start(info.data.get("specific_start_date"), v)
         return v
 
 
@@ -442,24 +360,20 @@ class TreatmentMedicationUpdate(BaseModel):
     specific_start_date: Optional[date] = None
     specific_end_date: Optional[date] = None
 
+    MERGED_RULES: ClassVar[tuple[MergedRule, ...]] = (
+        MergedRule(
+            ("specific_start_date", "specific_end_date"),
+            check_specific_end_after_start,
+        ),
+    )
+
     @field_validator("relevance_note")
     @classmethod
     def validate_relevance_note(cls, v):
         return _validate_relevance_note(v)
 
-    @field_validator("specific_end_date")
-    @classmethod
-    def validate_specific_end_date(cls, v, info: ValidationInfo):
-        if (
-            v
-            and info.data.get("specific_start_date")
-            and v < info.data["specific_start_date"]
-        ):
-            raise ValueError("Specific end date cannot be before specific start date")
-        return v
 
-
-class TreatmentMedicationResponse(TreatmentMedicationBase):
+class TreatmentMedicationResponse(read_model(TreatmentMedicationBase)):
     """Schema for treatment medication relationship response."""
 
     id: int
@@ -597,7 +511,7 @@ class TreatmentEncounterUpdate(BaseModel):
         return _validate_relevance_note(v)
 
 
-class TreatmentEncounterResponse(TreatmentEncounterBase):
+class TreatmentEncounterResponse(read_model(TreatmentEncounterBase)):
     """Schema for treatment encounter relationship response."""
 
     id: int
@@ -660,7 +574,7 @@ class TreatmentLabResultBase(BaseModel):
     @field_validator("purpose")
     @classmethod
     def validate_purpose(cls, v):
-        return _validate_lab_result_purpose(v)
+        return validate_lab_result_link_purpose(v)
 
     @field_validator("relevance_note")
     @classmethod
@@ -680,7 +594,7 @@ class TreatmentLabResultCreate(BaseModel):
     @field_validator("purpose")
     @classmethod
     def validate_purpose(cls, v):
-        return _validate_lab_result_purpose(v)
+        return validate_lab_result_link_purpose(v)
 
     @field_validator("relevance_note")
     @classmethod
@@ -700,7 +614,7 @@ class LabResultTreatmentCreate(BaseModel):
     @field_validator("purpose")
     @classmethod
     def validate_purpose(cls, v):
-        return _validate_lab_result_purpose(v)
+        return validate_lab_result_link_purpose(v)
 
     @field_validator("relevance_note")
     @classmethod
@@ -718,7 +632,7 @@ class TreatmentLabResultUpdate(BaseModel):
     @field_validator("purpose")
     @classmethod
     def validate_purpose(cls, v):
-        return _validate_lab_result_purpose(v)
+        return validate_lab_result_link_purpose(v)
 
     @field_validator("relevance_note")
     @classmethod
@@ -726,7 +640,7 @@ class TreatmentLabResultUpdate(BaseModel):
         return _validate_relevance_note(v)
 
 
-class TreatmentLabResultResponse(TreatmentLabResultBase):
+class TreatmentLabResultResponse(read_model(TreatmentLabResultBase)):
     """Schema for treatment lab result relationship response."""
 
     id: int
@@ -780,7 +694,7 @@ class TreatmentLabResultBulkCreate(BaseModel):
     @field_validator("purpose")
     @classmethod
     def validate_purpose(cls, v):
-        return _validate_lab_result_purpose(v)
+        return validate_lab_result_link_purpose(v)
 
     @field_validator("relevance_note")
     @classmethod
@@ -836,7 +750,7 @@ class TreatmentEquipmentUpdate(BaseModel):
         return _validate_relevance_note(v)
 
 
-class TreatmentEquipmentResponse(TreatmentEquipmentBase):
+class TreatmentEquipmentResponse(read_model(TreatmentEquipmentBase)):
     """Schema for treatment equipment relationship response."""
 
     id: int

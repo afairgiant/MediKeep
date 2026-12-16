@@ -13,15 +13,10 @@ import {
   Text,
   ActionIcon,
 } from '@mantine/core';
-import {
-  getPanelAutocompleteOptions,
-  extractPanelName,
-  getPanelByOption,
-  PANEL_CATEGORY_TO_FORM_CATEGORY,
-} from '../../../constants/panelLibrary';
-import { getTemplateRowsForPanel } from '../../../constants/panelTemplateMap';
 import { IconAlertCircle, IconX } from '@tabler/icons-react';
 import { DateInput } from '../../adapters/DateInput';
+import TagsField from '../../shared/TagsField';
+import SameAsOrderedLink from './SameAsOrderedLink';
 import { parseDateInput, formatDateInputChange } from '../../../utils/dateUtils';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import PractitionerSelectWithCreate from '../practitioners/PractitionerSelectWithCreate';
@@ -31,8 +26,15 @@ import InlineTestComponentEntry, {
 } from './InlineTestComponentEntry';
 import AdvancedModeSwitch from './AdvancedModeSwitch';
 import { apiService } from '../../../services/api';
-import { hasFilledValue, createEmptyRow, submitPendingTestComponents, ComponentRowData } from '../../../utils/labTestComponentUtils';
+import { submitPendingTestComponents } from '../../../utils/labTestComponentUtils';
+import {
+  useTestNameAutocomplete,
+  TestNameFields,
+} from '../../../hooks/useTestNameAutocomplete';
 import logger from '../../../services/logger';
+import NameAutocompleteOption from './NameAutocompleteOption';
+import { useSubDialog } from '../../../contexts/SubDialogContext';
+import { useNestedDialog } from '../../../hooks/useNestedDialog';
 
 interface Practitioner {
   id: number;
@@ -53,11 +55,12 @@ interface LabResult {
 interface TestPanelCreateDialogProps {
   opened: boolean;
   onClose: () => void;
-  onCreateSuccess: (_labResult: LabResult) => void;
+  onCreateSuccess: (_labResult: LabResult) => void | Promise<void>;
   practitioners: Practitioner[];
   currentPatient: Patient | null;
-  advancedMode: boolean;
-  onAdvancedModeChange: (_checked: boolean) => void;
+  /** Omit both to hide the Simple/Advanced switch (e.g. when opened from another dialog) */
+  advancedMode?: boolean;
+  onAdvancedModeChange?: (_checked: boolean) => void;
 }
 
 interface FormData {
@@ -67,6 +70,7 @@ interface FormData {
   completed_date: string;
   practitioner_id: string;
   facility: string;
+  tags: string[];
 }
 
 const EMPTY_FORM: FormData = {
@@ -76,6 +80,7 @@ const EMPTY_FORM: FormData = {
   completed_date: '',
   practitioner_id: '',
   facility: '',
+  tags: [],
 };
 
 const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
@@ -89,6 +94,7 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
 }) => {
   const { t } = useTranslation(['medical', 'shared', 'common', 'labresults']);
   const { dateInputFormat, dateParser } = useDateFormat();
+  const subDialog = useSubDialog();
 
   const categoryOptions = [
     { value: 'blood work', label: t('labresults:category.bloodWork') },
@@ -110,24 +116,44 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inlineTestRef = useRef<InlineTestComponentMethods | null>(null);
-  const [autoPopulatedRowIds, setAutoPopulatedRowIds] = useState<ReadonlySet<string>>(new Set());
-  const lastAutoPopulatedOptionRef = useRef<string>('');
-
-  const removeUnfilledAutoRows = useCallback((ids: ReadonlySet<string>): ComponentRowData[] => {
-    const current = inlineTestRef.current?.getComponents() ?? [];
-    const filtered = current.filter(row => !ids.has(row._rowId) || hasFilledValue(row));
-    return filtered.length > 0 ? filtered : [createEmptyRow(1)];
-  }, []);
+  // Whether at least one test result (a test name) has been entered; the rows live in
+  // InlineTestComponentEntry, which reports them here through its ref callback
+  const [hasTestResult, setHasTestResult] = useState(false);
+  const handleInlineTestRef = useCallback(
+    (methods: InlineTestComponentMethods | null) => {
+      inlineTestRef.current = methods;
+      setHasTestResult(methods?.hasPendingComponents() ?? false);
+    },
+    []
+  );
+  const getInlineMethods = useCallback(() => inlineTestRef.current, []);
+  const handleNameFieldsChange = useCallback(
+    (fields: TestNameFields) => setFormData(prev => ({ ...prev, ...fields })),
+    []
+  );
+  const {
+    nameOptions,
+    handleChange: handleNameChange,
+    handleOptionSubmit: handleNameOptionSubmit,
+    handleClear: handleNameClear,
+    reset: resetAutoPopulate,
+  } = useTestNameAutocomplete({
+    testName: formData.test_name,
+    getInlineMethods,
+    onFieldsChange: handleNameFieldsChange,
+  });
 
   const handleClose = useCallback(() => {
     if (isSubmitting) return;
     setFormData(EMPTY_FORM);
     setError(null);
-    setAutoPopulatedRowIds(new Set());
-    lastAutoPopulatedOptionRef.current = '';
+    resetAutoPopulate();
     inlineTestRef.current?.clearComponents();
     onClose();
-  }, [isSubmitting, onClose]);
+  }, [isSubmitting, onClose, resetAutoPopulate]);
+
+  // Opened from inside another dialog: Escape closes this one only, through the guarded close
+  useNestedDialog(opened && !!subDialog, handleClose);
 
   const handleCreate = useCallback(async () => {
     if (!formData.test_name.trim()) {
@@ -159,6 +185,7 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
     setIsSubmitting(true);
     setError(null);
 
+    let createdLabResult: LabResult;
     try {
       const payload = {
         test_name: formData.test_name.trim(),
@@ -169,12 +196,14 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
           : null,
         test_category: formData.test_category || null,
         facility: formData.facility.trim() || null,
+        tags: formData.tags,
         patient_id: currentPatient.id,
         status: 'ordered',
         is_panel: true,
       };
 
       const labResult = await apiService.createLabResult(payload);
+      createdLabResult = labResult;
 
       await submitPendingTestComponents(
         labResult.id,
@@ -193,10 +222,8 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
 
       setFormData(EMPTY_FORM);
       setError(null);
-      setAutoPopulatedRowIds(new Set());
-      lastAutoPopulatedOptionRef.current = '';
+      resetAutoPopulate();
       inlineTestRef.current?.clearComponents();
-      onCreateSuccess(labResult);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
       logger.error('test_panel_create_error', {
@@ -205,10 +232,29 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
         component: 'TestPanelCreateDialog',
       });
       setError(message || t('medical:labResults.addPanel.createError'));
+      setIsSubmitting(false);
+      return;
+    }
+
+    // The panel exists now, so a failing callback must not read as "create failed" (a retry
+    // would duplicate it). Staying busy until it settles stops a second submit meanwhile.
+    try {
+      await onCreateSuccess(createdLabResult);
+    } catch (err: unknown) {
+      logger.error('test_panel_create_success_callback_failed', {
+        message: 'Panel created but the follow-up step failed',
+        error: err instanceof Error ? err.message : String(err),
+        component: 'TestPanelCreateDialog',
+      });
     } finally {
       setIsSubmitting(false);
     }
-  }, [formData, currentPatient, onCreateSuccess, t]);
+  }, [formData, currentPatient, onCreateSuccess, resetAutoPopulate, t]);
+
+  // Saving needs the panel name and a patient, and at least one test result: a test
+  // name is enough, its value may stay empty for a test that is ordered but not resulted
+  const hasName = formData.test_name.trim() !== '';
+  const canCreate = hasName && hasTestResult && !!currentPatient?.id;
 
   return (
     <Modal
@@ -223,8 +269,10 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
       centered
       closeOnClickOutside={!isSubmitting}
       closeOnEscape={!isSubmitting}
-      zIndex={2000}
+      zIndex={subDialog?.zIndex ?? 2000}
       scrollAreaComponent="div"
+      // The loading overlay covers the body, so it covers the whole form when scrolled
+      styles={{ body: { position: 'relative' } }}
     >
       <FormLoadingOverlay
         visible={isSubmitting}
@@ -243,52 +291,15 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
           placeholder={t('medical:labResults.addPanel.panelNamePlaceholder')}
           description={t('medical:labResults.addPanel.panelNameDescription')}
           value={formData.test_name}
-          onChange={value => {
-            setFormData(prev => ({ ...prev, test_name: value }));
-            if (autoPopulatedRowIds.size > 0 && value !== lastAutoPopulatedOptionRef.current) {
-              inlineTestRef.current?.setComponents(removeUnfilledAutoRows(autoPopulatedRowIds));
-              setAutoPopulatedRowIds(new Set());
-              lastAutoPopulatedOptionRef.current = '';
-            }
-          }}
-          onOptionSubmit={value => {
-            lastAutoPopulatedOptionRef.current = value;
-            const panelName = extractPanelName(value);
-            const panel = getPanelByOption(value);
-            const category = panel
-              ? (PANEL_CATEGORY_TO_FORM_CATEGORY[panel.category] ?? '')
-              : '';
-            setFormData(prev => ({
-              ...prev,
-              test_name: panelName,
-              test_category: category || prev.test_category,
-            }));
-            const cleaned = removeUnfilledAutoRows(autoPopulatedRowIds);
-            const templateRows = getTemplateRowsForPanel(panelName);
-            if (templateRows) {
-              const combined = [
-                ...cleaned.filter(r => r.test_name.trim() !== ''),
-                ...templateRows,
-              ];
-              inlineTestRef.current?.setComponents(combined.length > 0 ? combined : templateRows);
-              setAutoPopulatedRowIds(new Set(templateRows.map(r => r._rowId)));
-            } else {
-              inlineTestRef.current?.setComponents(cleaned);
-              setAutoPopulatedRowIds(new Set());
-            }
-          }}
+          onChange={handleNameChange}
+          onOptionSubmit={handleNameOptionSubmit}
           rightSection={
             formData.test_name ? (
               <ActionIcon
                 size="sm"
                 variant="subtle"
                 color="gray"
-                onClick={() => {
-                  inlineTestRef.current?.setComponents(removeUnfilledAutoRows(autoPopulatedRowIds));
-                  setAutoPopulatedRowIds(new Set());
-                  lastAutoPopulatedOptionRef.current = '';
-                  setFormData(prev => ({ ...prev, test_name: '' }));
-                }}
+                onClick={handleNameClear}
                 aria-label={t('common:buttons.clear', 'Clear')}
                 disabled={isSubmitting}
               >
@@ -296,9 +307,15 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
               </ActionIcon>
             ) : null
           }
-          data={getPanelAutocompleteOptions(formData.test_name)}
+          data={nameOptions}
           limit={50}
           filter={({ options, limit }) => options.slice(0, limit)}
+          renderOption={({ option }) => (
+            <NameAutocompleteOption
+              option={option.value}
+              query={formData.test_name}
+            />
+          )}
           maxDropdownHeight={300}
           comboboxProps={{ zIndex: 3001 }}
           required
@@ -344,6 +361,15 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
               popoverProps={{ withinPortal: true, zIndex: 3000 }}
               disabled={isSubmitting}
             />
+            <SameAsOrderedLink
+              onClick={() =>
+                setFormData(prev => ({
+                  ...prev,
+                  completed_date: prev.ordered_date,
+                }))
+              }
+              disabled={isSubmitting || !formData.ordered_date}
+            />
           </Grid.Col>
           <Grid.Col span={{ base: 12, sm: 6 }}>
             <PractitionerSelectWithCreate
@@ -382,31 +408,52 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
               disabled={isSubmitting}
             />
           </Grid.Col>
+          <Grid.Col span={12}>
+            <TagsField
+              value={formData.tags}
+              onChange={tags => setFormData(prev => ({ ...prev, tags }))}
+              disabled={isSubmitting}
+            />
+          </Grid.Col>
         </Grid>
 
         <InlineTestComponentEntry
-          onRef={methods => {
-            inlineTestRef.current = methods;
-          }}
+          onRef={handleInlineTestRef}
           defaultExpanded
           disabled={isSubmitting}
         />
 
         <Group justify="space-between" gap="sm" mt="sm">
-          <AdvancedModeSwitch
-            checked={advancedMode}
-            onChange={onAdvancedModeChange}
-            disabled={isSubmitting}
-          />
+          {onAdvancedModeChange ? (
+            <AdvancedModeSwitch
+              checked={!!advancedMode}
+              onChange={onAdvancedModeChange}
+              disabled={isSubmitting}
+            />
+          ) : (
+            <span />
+          )}
           <Group gap="sm">
             <Button variant="default" onClick={handleClose} disabled={isSubmitting}>
               {t('shared:fields.cancel', 'Cancel')}
             </Button>
-            <Button onClick={handleCreate} loading={isSubmitting}>
+            <Button
+              onClick={handleCreate}
+              loading={isSubmitting}
+              disabled={!canCreate}
+            >
               {t('medical:labResults.addPanel.createButton')}
             </Button>
           </Group>
         </Group>
+        {hasName && !hasTestResult && (
+          <Text size="xs" c="dimmed" ta="right">
+            {t(
+              'medical:labResults.addPanel.testResultRequired',
+              'At least one test result is required'
+            )}
+          </Text>
+        )}
       </Stack>
     </Modal>
   );

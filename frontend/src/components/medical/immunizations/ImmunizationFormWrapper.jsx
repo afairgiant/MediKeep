@@ -9,7 +9,6 @@ import {
   Button,
   Grid,
   TextInput,
-  Textarea,
   Select,
   Text,
   NumberInput,
@@ -32,14 +31,19 @@ import {
   formatDateInputChange,
 } from '../../../utils/dateUtils';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
-import { TagInput } from '../../common/TagInput';
+import TagsField from '../../shared/TagsField';
 import logger from '../../../services/logger';
 import PractitionerSelectWithCreate from '../practitioners/PractitionerSelectWithCreate';
 import {
   getAutocompleteEntries,
   getVaccineByName,
   extractVaccineName,
+  isAmbiguousVaccineName,
 } from '../../../constants/vaccineLibrary';
+import { getRememberedEditTab } from '../../../utils/editTabHandoff';
+import NotesField from '../../shared/NotesField';
+import FormErrorPopup from '../../shared/FormErrorPopup';
+import RecordForm from '../../shared/RecordForm';
 
 const ImmunizationFormWrapper = ({
   isOpen,
@@ -54,7 +58,7 @@ const ImmunizationFormWrapper = ({
   statusMessage,
   onDocumentManagerRef,
   onFileUploadComplete,
-  onError,
+  formError = null,
 }) => {
   const { t } = useTranslation(['common', 'shared']);
   const { dateInputFormat, dateParser } = useDateFormat();
@@ -72,10 +76,6 @@ const ImmunizationFormWrapper = ({
       error: error,
       component: 'ImmunizationFormWrapper',
     });
-
-    if (onError) {
-      onError(error);
-    }
   };
 
   const handleDocumentUploadComplete = (
@@ -169,7 +169,7 @@ const ImmunizationFormWrapper = ({
   // Reset tab when modal opens/closes
   useEffect(() => {
     if (isOpen) {
-      setActiveTab('basic');
+      setActiveTab(getRememberedEditTab('immunizations', 'basic'));
     }
     if (!isOpen) {
       setIsSubmitting(false);
@@ -207,6 +207,8 @@ const ImmunizationFormWrapper = ({
       zIndex={2000}
       closeOnClickOutside={!isLoading}
       closeOnEscape={!isLoading}
+      // The loading overlay covers the body, so it covers the whole form when scrolled
+      styles={{ body: { position: 'relative' } }}
     >
       <FormLoadingOverlay
         visible={isSubmitting || isLoading}
@@ -218,7 +220,10 @@ const ImmunizationFormWrapper = ({
         type={statusMessage?.type || 'loading'}
       />
 
-      <form onSubmit={handleSubmit}>
+      {/* Mark mandatory fields `required`: RecordForm checks them on every tab */}
+      <RecordForm onSubmit={handleSubmit}>
+        {/* Why a save failed, in a popup over the form (dismissed with OK) */}
+        <FormErrorPopup error={formError} />
         <Stack gap="lg">
           {/* Tabbed Content */}
           <Tabs value={activeTab} onChange={setActiveTab}>
@@ -235,9 +240,6 @@ const ImmunizationFormWrapper = ({
               >
                 {t('shared:tabs.administration', 'Administration')}
               </Tabs.Tab>
-              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
-                {t('shared:tabs.notes', 'Notes')}
-              </Tabs.Tab>
               <Tabs.Tab
                 value="documents"
                 leftSection={<IconFileText size={16} />}
@@ -245,6 +247,9 @@ const ImmunizationFormWrapper = ({
                 {editingImmunization
                   ? t('shared:tabs.documents', 'Documents')
                   : t('shared:tabs.addFiles', 'Add Files')}
+              </Tabs.Tab>
+              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
+                {t('shared:tabs.notes', 'Notes')}
               </Tabs.Tab>
             </Tabs.List>
 
@@ -326,7 +331,7 @@ const ImmunizationFormWrapper = ({
                       // record will link it to the vaccine library, so the
                       // "Link to library" affordance from the History tab has
                       // an obvious endpoint. Resolution mirrors the backend
-                      // resolver: canonical name, common_names, or short_name.
+                      // resolver, including names shared by several entries.
                       const trimmed = (formData.vaccine_name || '').trim();
                       if (!trimmed) return null;
                       const matchedEntry = getVaccineByName(trimmed);
@@ -337,6 +342,31 @@ const ImmunizationFormWrapper = ({
                               'medical:immunizations.form.linkStatusLinked',
                               '✓ Linked to library: {{name}}',
                               { name: matchedEntry.vaccine_name }
+                            )}
+                          </Text>
+                        );
+                      }
+                      // Raw comparison, as on submit: any edit, even whitespace, unlinks.
+                      const keepsLink =
+                        editingImmunization?.standardized_vaccine_id != null &&
+                        formData.vaccine_name ===
+                          editingImmunization.vaccine_name;
+                      if (keepsLink) {
+                        return (
+                          <Text size="xs" c="green" mt={4}>
+                            {t(
+                              'medical:immunizations.form.linkStatusKept',
+                              '✓ Linked to library'
+                            )}
+                          </Text>
+                        );
+                      }
+                      if (isAmbiguousVaccineName(trimmed)) {
+                        return (
+                          <Text size="xs" c="orange" mt={4}>
+                            {t(
+                              'medical:immunizations.form.linkStatusAmbiguous',
+                              '⚠ Matches several library entries. Pick the exact vaccine from the dropdown to link.'
                             )}
                           </Text>
                         );
@@ -464,26 +494,19 @@ const ImmunizationFormWrapper = ({
                     />
                   </Grid.Col>
                   <Grid.Col span={12}>
-                    <Box>
-                      <Text size="sm" fw={500} mb="xs">
-                        {t('shared:labels.tags', 'Tags')}
-                      </Text>
-                      <Text size="xs" c="dimmed" mb="xs">
-                        {t(
-                          'immunizations.form.tagsDesc',
-                          'Add tags to categorize and organize immunizations'
-                        )}
-                      </Text>
-                      <TagInput
-                        value={formData.tags || []}
-                        onChange={tags => {
-                          onInputChange({
-                            target: { name: 'tags', value: tags },
-                          });
-                        }}
-                        placeholder={t('shared:fields.addTags', 'Add tags...')}
-                      />
-                    </Box>
+                    <TagsField
+                      value={formData.tags || []}
+                      onChange={tags => {
+                        onInputChange({
+                          target: { name: 'tags', value: tags },
+                        });
+                      }}
+                      description={t(
+                        'immunizations.form.tagsDesc',
+                        'Add tags to categorize and organize immunizations'
+                      )}
+                      placeholder={t('shared:fields.addTags', 'Add tags...')}
+                    />
                   </Grid.Col>
                 </Grid>
               </Box>
@@ -715,7 +738,8 @@ const ImmunizationFormWrapper = ({
             {/* Notes Tab */}
             <Tabs.Panel value="notes">
               <Box mt="md">
-                <Textarea
+                <NotesField
+                  name="notes"
                   label={t('shared:labels.clinicalNotes', 'Clinical Notes')}
                   value={formData.notes || ''}
                   onChange={handleTextInputChange('notes')}
@@ -727,9 +751,6 @@ const ImmunizationFormWrapper = ({
                     'immunizations.form.clinicalNotesDesc',
                     'Additional information about this immunization'
                   )}
-                  rows={5}
-                  minRows={3}
-                  autosize
                 />
               </Box>
             </Tabs.Panel>
@@ -777,7 +798,7 @@ const ImmunizationFormWrapper = ({
             </SubmitButton>
           </Group>
         </Stack>
-      </form>
+      </RecordForm>
     </Modal>
   );
 };

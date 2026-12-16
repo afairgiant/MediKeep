@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import PropTypes from 'prop-types';
 import {
   Modal,
   Tabs,
@@ -11,16 +12,15 @@ import {
   Select,
   Textarea,
   NumberInput,
-  Text,
-  MultiSelect,
 } from '@mantine/core';
+import { TimeInput } from '@mantine/dates';
 import { DateInput } from '../adapters/DateInput';
 import {
+  IconBell,
   IconInfoCircle,
   IconStethoscope,
   IconNotes,
   IconFileText,
-  IconFlask,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { visitFormFields } from '../../utils/medicalFormFields';
@@ -30,12 +30,22 @@ import { translateField } from '../../utils/translateField';
 import { useDateFormat } from '../../hooks/useDateFormat';
 import FormLoadingOverlay from '../shared/FormLoadingOverlay';
 import DocumentManagerWithProgress from '../shared/DocumentManagerWithProgress';
-import EncounterLabResultRelationships from './visits/EncounterLabResultRelationships';
-import { TagInput } from '../common/TagInput';
+import {
+  VisitLinkTabButtons,
+  VisitLinkTabPanels,
+} from './visits/VisitLinkTabs';
+import TagsField from '../shared/TagsField';
 import logger from '../../services/logger';
+import NotesField from '../shared/NotesField';
 import PractitionerSelectWithCreate from './practitioners/PractitionerSelectWithCreate';
+import { getRememberedEditTab } from '../../utils/editTabHandoff';
+import { useSubDialog } from '../../contexts/SubDialogContext';
+import VisitRemindersPanel from './visits/VisitRemindersPanel';
+import FormErrorPopup from '../shared/FormErrorPopup';
+import RecordForm from '../shared/RecordForm';
 
 const MantineVisitForm = ({
+  formError,
   isOpen,
   onClose,
   title,
@@ -43,14 +53,10 @@ const MantineVisitForm = ({
   onInputChange,
   onSubmit,
   practitioners = [],
-  conditionsOptions = [],
-  conditionsLoading: _conditionsLoading = false,
   editingVisit = null,
   isLoading = false,
-  statusMessage: _statusMessage,
-  labResults = [],
-  encounterLabResults = {},
-  fetchEncounterLabResults,
+  statusMessage,
+  patientId,
   navigate,
   onDocumentManagerRef,
   onFileUploadComplete,
@@ -59,6 +65,8 @@ const MantineVisitForm = ({
 }) => {
   // Translation hooks - medical for field translations, common for UI elements
   const { t } = useTranslation(['medical', 'common', 'shared']);
+  // Set when this dialog was opened from inside another one (inline create)
+  const subDialog = useSubDialog();
   const { dateInputFormat, dateParser } = useDateFormat();
 
   // Tab state management
@@ -71,18 +79,14 @@ const MantineVisitForm = ({
   // Reset tab when modal opens/closes
   useEffect(() => {
     if (isOpen) {
-      setActiveTab('info');
+      setActiveTab(
+        subDialog ? 'info' : getRememberedEditTab('visits', 'info')
+      );
     }
     if (!isOpen) {
       setIsSubmitting(false);
     }
-  }, [isOpen]);
-
-  // Convert conditions to options
-  const conditionOptions = conditionsOptions.map(cond => ({
-    value: cond.id.toString(),
-    label: cond.diagnosis,
-  }));
+  }, [isOpen, subDialog]);
 
   // Handle form submission
   const handleSubmit = async e => {
@@ -137,11 +141,7 @@ const MantineVisitForm = ({
       );
     }
 
-    // Get dynamic options
-    let options = translatedField.options;
-    if (translatedField.dynamicOptions === 'conditions') {
-      options = conditionOptions;
-    }
+    const options = translatedField.options;
 
     switch (translatedField.type) {
       case 'text':
@@ -195,6 +195,15 @@ const MantineVisitForm = ({
           />
         );
 
+      case 'time':
+        return (
+          <TimeInput
+            {...commonProps}
+            value={formData[translatedField.name] || ''}
+            onChange={handleTextInputChange(translatedField.name)}
+          />
+        );
+
       case 'number':
         return (
           <NumberInput
@@ -220,32 +229,32 @@ const MantineVisitForm = ({
           />
         );
 
+      case 'markdown':
+        return (
+          <NotesField
+            {...commonProps}
+            name={translatedField.name}
+            value={formData[translatedField.name] || ''}
+            onChange={handleTextInputChange(translatedField.name)}
+          />
+        );
+
       case 'custom':
         if (translatedField.component === 'TagInput') {
           return (
-            <Box key={translatedField.name}>
-              <Text size="sm" fw={500} mb="xs">
-                {translatedField.label}
-                {translatedField.required && (
-                  <span style={{ color: 'red' }}> *</span>
-                )}
-              </Text>
-              {translatedField.description && (
-                <Text size="xs" c="dimmed" mb="xs">
-                  {translatedField.description}
-                </Text>
-              )}
-              <TagInput
-                value={formData[translatedField.name] || []}
-                onChange={tags => {
-                  onInputChange({
-                    target: { name: translatedField.name, value: tags },
-                  });
-                }}
-                placeholder={translatedField.placeholder}
-                maxTags={translatedField.maxTags}
-              />
-            </Box>
+            <TagsField
+              key={translatedField.name}
+              value={formData[translatedField.name] || []}
+              onChange={tags => {
+                onInputChange({
+                  target: { name: translatedField.name, value: tags },
+                });
+              }}
+              label={translatedField.label}
+              description={translatedField.description}
+              placeholder={translatedField.placeholder}
+              maxTags={translatedField.maxTags}
+            />
           );
         }
         return null;
@@ -260,10 +269,10 @@ const MantineVisitForm = ({
     [
       'reason',
       'date',
+      'visit_time',
       'practitioner_id',
       'visit_type',
       'priority',
-      'condition_id',
       'chief_complaint',
       'duration_minutes',
       'location',
@@ -284,7 +293,7 @@ const MantineVisitForm = ({
       title={title}
       size="xl"
       centered
-      zIndex={2000}
+      zIndex={subDialog?.zIndex ?? 2000}
       styles={{
         body: {
           maxHeight: 'calc(100vh - 200px)',
@@ -294,10 +303,18 @@ const MantineVisitForm = ({
     >
       <FormLoadingOverlay
         visible={isSubmitting || isLoading}
-        message={t('common:visits.form.savingVisit', 'Saving visit...')}
+        message={
+          statusMessage?.title ||
+          t('common:visits.form.savingVisit', 'Saving visit...')
+        }
+        submessage={statusMessage?.message}
+        type={statusMessage?.type || 'loading'}
       />
 
-      <form onSubmit={handleSubmit}>
+      {/* Mark mandatory fields `required`: RecordForm checks them on every tab */}
+      <RecordForm onSubmit={handleSubmit}>
+        {/* Why a save failed, in a popup over the form (dismissed with OK) */}
+        <FormErrorPopup error={formError} />
         <Stack gap="lg">
           {/* Tabbed Content */}
           <Tabs value={activeTab} onChange={setActiveTab}>
@@ -311,6 +328,17 @@ const MantineVisitForm = ({
               >
                 {t('common:visits.form.tabs.clinical', 'Clinical')}
               </Tabs.Tab>
+              <Tabs.Tab value="reminders" leftSection={<IconBell size={16} />}>
+                {t('medical:visits.reminders.tabLabel', 'Reminders')}
+              </Tabs.Tab>
+              {!subDialog && (
+                <VisitLinkTabButtons
+                  visitId={editingVisit?.id}
+                  pendingLinks={formData.pending_links}
+                  activeTab={activeTab}
+                  onSelectTab={setActiveTab}
+                />
+              )}
               <Tabs.Tab
                 value="documents"
                 leftSection={<IconFileText size={16} />}
@@ -318,12 +346,6 @@ const MantineVisitForm = ({
                 {editingVisit
                   ? t('shared:tabs.documents', 'Documents')
                   : t('shared:tabs.addFiles', 'Add Files')}
-              </Tabs.Tab>
-              <Tabs.Tab
-                value="lab-results"
-                leftSection={<IconFlask size={16} />}
-              >
-                {t('shared:categories.lab_results', 'Lab Results')}
               </Tabs.Tab>
               <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
                 {t('shared:tabs.notes', 'Notes')}
@@ -355,6 +377,18 @@ const MantineVisitForm = ({
               </Box>
             </Tabs.Panel>
 
+            <Tabs.Panel value="reminders">
+              <Box mt="md">
+                {activeTab === 'reminders' && (
+                  <VisitRemindersPanel
+                    formData={formData}
+                    onInputChange={onInputChange}
+                    visitId={editingVisit?.id}
+                  />
+                )}
+              </Box>
+            </Tabs.Panel>
+
             {/* Documents Tab */}
             <Tabs.Panel value="documents">
               <Box mt="md">
@@ -370,51 +404,21 @@ const MantineVisitForm = ({
               </Box>
             </Tabs.Panel>
 
-            {/* Lab Results Tab */}
-            <Tabs.Panel value="lab-results">
-              <Box mt="md">
-                {editingVisit && fetchEncounterLabResults ? (
-                  <EncounterLabResultRelationships
-                    encounterId={editingVisit.id}
-                    encounterLabResults={encounterLabResults}
-                    labResults={labResults}
-                    fetchEncounterLabResults={fetchEncounterLabResults}
-                    navigate={navigate}
-                  />
-                ) : (
-                  <MultiSelect
-                    label={t(
-                      'common:visits.form.selectLabResults',
-                      'Select Lab Results'
-                    )}
-                    placeholder={t(
-                      'common:visits.form.chooseLabResultsToLink',
-                      'Choose lab results to link'
-                    )}
-                    description={t(
-                      'common:visits.form.labResultsDescription',
-                      'Link lab results relevant to this visit. You can set purpose and notes after creating the visit.'
-                    )}
-                    data={(labResults || []).map(lr => ({
-                      value: lr.id.toString(),
-                      label: `${lr.test_name}${lr.ordered_date ? ` (${lr.ordered_date})` : ''}${lr.status ? ` - ${lr.status}` : ''}`,
-                    }))}
-                    value={formData.pending_lab_result_ids || []}
-                    onChange={values => {
-                      onInputChange({
-                        target: {
-                          name: 'pending_lab_result_ids',
-                          value: values,
-                        },
-                      });
-                    }}
-                    searchable
-                    clearable
-                    comboboxProps={{ withinPortal: true, zIndex: 3000 }}
-                  />
-                )}
-              </Box>
-            </Tabs.Panel>
+            {/* One tab per linked record type (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <VisitLinkTabPanels
+                activeTab={activeTab}
+                visitId={editingVisit?.id}
+                patientId={patientId}
+                pendingLinks={formData.pending_links}
+                onPendingChange={next =>
+                  onInputChange({
+                    target: { name: 'pending_links', value: next },
+                  })
+                }
+                navigate={navigate}
+              />
+            )}
 
             {/* Notes Tab */}
             <Tabs.Panel value="notes">
@@ -441,9 +445,29 @@ const MantineVisitForm = ({
             </Button>
           </Group>
         </Stack>
-      </form>
+      </RecordForm>
     </Modal>
   );
+};
+
+MantineVisitForm.propTypes = {
+  formError: PropTypes.string,
+  isOpen: PropTypes.bool,
+  onClose: PropTypes.func,
+  title: PropTypes.string,
+  formData: PropTypes.object,
+  onInputChange: PropTypes.func,
+  onSubmit: PropTypes.func,
+  practitioners: PropTypes.array,
+  editingVisit: PropTypes.object,
+  isLoading: PropTypes.bool,
+  statusMessage: PropTypes.object,
+  patientId: PropTypes.number,
+  navigate: PropTypes.func,
+  onDocumentManagerRef: PropTypes.func,
+  onFileUploadComplete: PropTypes.func,
+  onDocumentError: PropTypes.func,
+  children: PropTypes.node,
 };
 
 export default MantineVisitForm;

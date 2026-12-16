@@ -4,6 +4,9 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.api.v1.endpoints.injury_symptom_links import (
+    register_record_injury_symptom_routes,
+)
 from app.api.v1.endpoints.utils import (
     handle_create_with_logging,
     handle_delete_with_logging,
@@ -267,6 +270,7 @@ def delete_treatment(
         request=request,
         current_user=current_user,
         current_user_patient_id=current_user_patient_id,
+        file_entity_types=("treatment",),
     )
 
 
@@ -275,7 +279,7 @@ def get_active_treatments(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """Get all active treatments for a patient."""
@@ -296,32 +300,6 @@ def get_active_treatments(
         return treatments
 
 
-@router.get("/ongoing", response_model=List[TreatmentResponse])
-def get_ongoing_treatments(
-    *,
-    request: Request,
-    db: Session = Depends(deps.get_db),
-    patient_id: Optional[int] = Query(None),
-    current_user_id: int = Depends(deps.get_current_user_id),
-) -> Any:
-    """Get treatments that are currently ongoing."""
-    with handle_database_errors(request=request):
-        treatments = treatment.get_ongoing(db, patient_id=patient_id)
-
-        log_data_access(
-            logger,
-            request,
-            current_user_id,
-            "read",
-            "Treatment",
-            patient_id=patient_id,
-            count=len(treatments),
-            status="ongoing",
-        )
-
-        return treatments
-
-
 @router.get(
     "/patients/{patient_id}/treatments/", response_model=List[TreatmentResponse]
 )
@@ -329,7 +307,7 @@ def get_patient_treatments(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     skip: int = 0,
     limit: int = Query(default=10000, le=10000),
     current_user_id: int = Depends(deps.get_current_user_id),
@@ -1559,3 +1537,6 @@ def delete_treatment_equipment_link(
         )
 
         return {"status": "success", "message": "Equipment link removed"}
+
+
+register_record_injury_symptom_routes(router, "treatments")

@@ -60,12 +60,15 @@ import {
   calculateStatus,
   capitalizeStatus,
   createEmptyRow,
+  getResultTypeSwitchFields,
   getStatusInputColor,
   hasFilledValue,
   sanitizeComponentForApi,
   ComponentRowData,
+  MAX_TEXTUAL_VALUE_LENGTH,
 } from '../../../utils/labTestComponentUtils';
 import { TestTemplate, PANEL_TEMPLATES } from '../../../constants/panelTemplateMap';
+import ResultTypeSelector from './ResultTypeSelector';
 
 interface TestComponentTemplatesProps {
   labResultId: number;
@@ -533,6 +536,11 @@ function TestComponentTemplates({
                               {t('shared:fields.testCode')}
                             </Text>
                           </Box>
+                          <Box style={{ width: '140px', minWidth: '140px' }}>
+                            <Text size="xs" fw={600}>
+                              {t('labresults:testComponents.resultType.label', 'Result type')}
+                            </Text>
+                          </Box>
                         </>
                       )}
                       <Box style={{ width: '100px', minWidth: '100px' }}>
@@ -730,6 +738,20 @@ function TestComponentTemplates({
                                   }
                                 />
                               </Box>
+                              <Box
+                                style={{ width: '140px', minWidth: '140px' }}
+                              >
+                                <ResultTypeSelector
+                                  value={component.result_type}
+                                  onChange={resultType =>
+                                    updateComponentFields(
+                                      index,
+                                      getResultTypeSwitchFields(resultType)
+                                    )
+                                  }
+                                  showLabel={false}
+                                />
+                              </Box>
                             </>
                           )}
                           <Box style={{ width: '100px', minWidth: '100px' }}>
@@ -768,7 +790,7 @@ function TestComponentTemplates({
                                 minRows={1}
                                 autosize
                                 maxRows={3}
-                                maxLength={5000}
+                                maxLength={MAX_TEXTUAL_VALUE_LENGTH}
                               />
                             </Box>
                           ) : (

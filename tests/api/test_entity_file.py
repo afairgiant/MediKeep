@@ -5,15 +5,29 @@ Tests for Entity File API endpoints.
 import io
 import pytest
 from datetime import date
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.api.v1.endpoints import entity_file as entity_file_endpoint
 from app.crud.patient import patient as patient_crud
 from app.crud.lab_result import lab_result as lab_result_crud
-from app.models.models import PatientShare
+from app.models.models import (
+    EntityFile,
+    MedicalEquipment,
+    PatientShare,
+    UserPreferences,
+    get_utc_now,
+)
 from app.schemas.patient import PatientCreate
 from app.schemas.lab_result import LabResultCreate
+from tests.utils.attachment_records import add_record_for_every_file_entity_type
 from tests.utils.user import create_random_user, create_user_token_headers
+
+NON_LATIN1_FILENAME = "ВитаминD.txt"
+NON_LATIN1_QUOTED_STEM = "%D0%92%D0%B8%D1%82%D0%B0%D0%BC%D0%B8%D0%BDD"
+INTERNAL_ERROR_TEXT = "internal secret detail"
 
 
 class TestEntityFileAPI:
@@ -282,7 +296,192 @@ class TestEntityFileAPI:
         )
 
         assert response.status_code == 200
-        assert "inline" in response.headers.get("content-disposition", "")
+        assert (
+            response.headers["content-disposition"]
+            == 'inline; filename="view_test.txt"'
+        )
+        assert response.headers["x-content-type-options"] == "nosniff"
+
+    def _upload_non_latin1_file(self, client, headers, lab_result_id):
+        files = {
+            "file": (NON_LATIN1_FILENAME, io.BytesIO(b"Vitamin D panel"), "text/plain")
+        }
+        response = client.post(
+            f"/api/v1/entity-files/lab-result/{lab_result_id}/files",
+            headers=headers,
+            files=files,
+        )
+        assert response.status_code == 201
+        return response.json()["id"]
+
+    @pytest.mark.parametrize(
+        "endpoint, disposition", [("view", "inline"), ("download", "attachment")]
+    )
+    def test_local_storage_non_latin1_filename(
+        self,
+        client: TestClient,
+        authenticated_headers,
+        test_lab_result,
+        endpoint,
+        disposition,
+    ):
+        """Regression #1047: non-Latin-1 filenames must not 500."""
+        file_id = self._upload_non_latin1_file(
+            client, authenticated_headers, test_lab_result.id
+        )
+
+        response = client.get(
+            f"/api/v1/entity-files/files/{file_id}/{endpoint}",
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 200
+        assert response.headers["content-disposition"] == (
+            f"{disposition}; filename*=utf-8''{NON_LATIN1_QUOTED_STEM}.txt"
+        )
+
+    @pytest.mark.parametrize(
+        "endpoint, service_method, disposition",
+        [
+            ("view", "get_file_view_info", "inline"),
+            ("download", "get_file_download_info", "attachment"),
+        ],
+    )
+    def test_remote_storage_non_latin1_filename(
+        self,
+        client: TestClient,
+        authenticated_headers,
+        test_lab_result,
+        endpoint,
+        service_method,
+        disposition,
+    ):
+        """Paperless/Papra content is served from bytes, not a FileResponse."""
+        file_id = self._upload_non_latin1_file(
+            client, authenticated_headers, test_lab_result.id
+        )
+        remote = AsyncMock(
+            return_value=(b"%PDF-1.4 test", NON_LATIN1_FILENAME, "application/pdf")
+        )
+
+        with patch.object(entity_file_endpoint.file_service, service_method, remote):
+            response = client.get(
+                f"/api/v1/entity-files/files/{file_id}/{endpoint}",
+                headers=authenticated_headers,
+            )
+
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "application/pdf"
+        assert response.headers["content-disposition"] == (
+            f"{disposition}; filename*=utf-8''{NON_LATIN1_QUOTED_STEM}.pdf"
+        )
+
+    def test_view_file_error_hides_internal_detail(
+        self, client: TestClient, authenticated_headers, test_lab_result
+    ):
+        file_id = self._upload_non_latin1_file(
+            client, authenticated_headers, test_lab_result.id
+        )
+        failing = AsyncMock(side_effect=RuntimeError(INTERNAL_ERROR_TEXT))
+
+        with patch.object(
+            entity_file_endpoint.file_service, "get_file_view_info", failing
+        ):
+            response = client.get(
+                f"/api/v1/entity-files/files/{file_id}/view",
+                headers=authenticated_headers,
+            )
+
+        assert response.status_code == 500
+        assert INTERNAL_ERROR_TEXT not in response.text
+
+    def _move_file_to_remote_storage(self, db_session, user, file_id, backend):
+        file_record = db_session.get(EntityFile, file_id)
+        file_record.storage_backend = backend
+        if backend == "paperless":
+            file_record.paperless_document_id = "123"
+        else:
+            file_record.papra_document_id = "doc-123"
+
+        prefs = db_session.query(UserPreferences).filter_by(user_id=user.id).first()
+        if not prefs:
+            prefs = UserPreferences(user_id=user.id)
+            db_session.add(prefs)
+        setattr(prefs, f"{backend}_enabled", True)
+        setattr(prefs, f"{backend}_url", "https://storage.invalid")
+        db_session.commit()
+
+    @pytest.mark.parametrize(
+        "backend, endpoint, failing_target, expected_detail",
+        [
+            (
+                "local",
+                "view",
+                "app.services.generic_entity_file_service.resolve_stored_file",
+                "Failed to retrieve file for viewing",
+            ),
+            (
+                "local",
+                "download",
+                "app.services.generic_entity_file_service.resolve_stored_file",
+                "Failed to get file download info",
+            ),
+            (
+                "paperless",
+                "view",
+                "app.services.paperless_service.create_paperless_service",
+                "Failed to retrieve file for viewing",
+            ),
+            (
+                "paperless",
+                "download",
+                "app.services.generic_entity_file_service."
+                "GenericEntityFileService._create_paperless_client",
+                "Failed to download file from paperless",
+            ),
+            (
+                "papra",
+                "view",
+                "app.services.papra_client.create_papra_client",
+                "Failed to download file from Papra",
+            ),
+            (
+                "papra",
+                "download",
+                "app.services.papra_client.create_papra_client",
+                "Failed to download file from Papra",
+            ),
+        ],
+    )
+    def test_storage_failure_hides_internal_detail(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+        test_lab_result,
+        backend,
+        endpoint,
+        failing_target,
+        expected_detail,
+    ):
+        file_id = self._upload_non_latin1_file(
+            client, authenticated_headers, test_lab_result.id
+        )
+        if backend != "local":
+            self._move_file_to_remote_storage(
+                db_session, user_with_patient["user"], file_id, backend
+            )
+
+        with patch(failing_target, side_effect=RuntimeError(INTERNAL_ERROR_TEXT)):
+            response = client.get(
+                f"/api/v1/entity-files/files/{file_id}/{endpoint}",
+                headers=authenticated_headers,
+            )
+
+        assert response.status_code == 500
+        assert response.json()["message"] == expected_detail
+        assert INTERNAL_ERROR_TEXT not in response.text
 
     def test_batch_file_counts(
         self,
@@ -880,3 +1079,170 @@ class TestEntityFileSupportedTypes:
             headers=authenticated_headers,
         )
         assert response_visit.status_code == 200
+
+    def test_files_on_every_type_count_towards_storage_stats(
+        self,
+        client: TestClient,
+        db_session: Session,
+        authenticated_headers,
+        user_with_patient,
+    ):
+        # Regression for #1267: only five types were counted.
+        pairs = add_record_for_every_file_entity_type(
+            db_session, user_with_patient["patient"].id, date(2026, 1, 1)
+        )
+        for entity_type, record in pairs:
+            db_session.add(
+                EntityFile(
+                    entity_type=entity_type,
+                    entity_id=record.id,
+                    file_name="doc.pdf",
+                    file_path="paperless://",
+                    file_type="application/pdf",
+                    file_size=100,
+                    uploaded_at=get_utc_now(),
+                    storage_backend="paperless",
+                    paperless_document_id=entity_type,
+                )
+            )
+        db_session.commit()
+
+        response = client.get(
+            "/api/v1/paperless/storage-stats", headers=authenticated_headers
+        )
+
+        assert response.status_code == 200
+        assert response.json()["paperless"] == {
+            "count": len(pairs),
+            "size": 100 * len(pairs),
+        }
+
+
+class TestEntityFileMedicalEquipment:
+    """Files attached to medical equipment."""
+
+    @pytest.fixture
+    def equipment(self, db_session: Session, user_with_patient):
+        record = MedicalEquipment(
+            patient_id=user_with_patient["patient"].id,
+            equipment_name="CPAP",
+            equipment_type="cpap",
+            status="active",
+        )
+        db_session.add(record)
+        db_session.commit()
+        db_session.refresh(record)
+        return record
+
+    @staticmethod
+    def _files_url(equipment_id):
+        return f"/api/v1/entity-files/medical-equipment/{equipment_id}/files"
+
+    def _upload(self, client, headers, equipment_id, content=b"CPAP manual"):
+        files = {"file": ("manual.txt", io.BytesIO(content), "text/plain")}
+        return client.post(self._files_url(equipment_id), headers=headers, files=files)
+
+    @staticmethod
+    def _other_user_headers(db_session):
+        other = create_random_user(db_session)
+        patient = patient_crud.create_for_user(
+            db_session,
+            user_id=other["user"].id,
+            patient_data=PatientCreate(
+                first_name="Other",
+                last_name="User",
+                birth_date=date(1990, 1, 1),
+                gender="F",
+            ),
+        )
+        other["user"].active_patient_id = patient.id
+        db_session.commit()
+        return create_user_token_headers(other["user"].username)
+
+    def test_upload_list_download_and_delete(
+        self, client: TestClient, authenticated_headers, equipment
+    ):
+        content = b"CPAP manual"
+        upload = self._upload(client, authenticated_headers, equipment.id, content)
+
+        assert upload.status_code == 201
+        uploaded = upload.json()
+        assert uploaded["entity_type"] == "medical-equipment"
+        assert uploaded["entity_id"] == equipment.id
+        assert Path(uploaded["file_path"]).parent.name == "medical-equipment"
+
+        listed = client.get(
+            self._files_url(equipment.id), headers=authenticated_headers
+        )
+        assert listed.status_code == 200
+        assert [f["id"] for f in listed.json()] == [uploaded["id"]]
+
+        download = client.get(
+            f"/api/v1/entity-files/files/{uploaded['id']}/download",
+            headers=authenticated_headers,
+        )
+        assert download.status_code == 200
+        assert download.content == content
+
+        deleted = client.delete(
+            f"/api/v1/entity-files/files/{uploaded['id']}",
+            headers=authenticated_headers,
+        )
+        assert deleted.status_code == 200
+        listed = client.get(
+            self._files_url(equipment.id), headers=authenticated_headers
+        )
+        assert listed.json() == []
+
+    def test_upload_to_nonexistent_equipment_is_rejected(
+        self, client: TestClient, authenticated_headers
+    ):
+        response = self._upload(client, authenticated_headers, 999999)
+
+        assert response.status_code == 404
+
+    def test_other_user_cannot_reach_the_files(
+        self, client: TestClient, db_session: Session, authenticated_headers, equipment
+    ):
+        file_id = self._upload(client, authenticated_headers, equipment.id).json()["id"]
+        other_headers = self._other_user_headers(db_session)
+
+        upload = self._upload(client, other_headers, equipment.id, b"not yours")
+        assert upload.status_code == 403
+        listed = client.get(self._files_url(equipment.id), headers=other_headers)
+        assert listed.status_code == 200
+        assert listed.json() == []
+        download = client.get(
+            f"/api/v1/entity-files/files/{file_id}/download", headers=other_headers
+        )
+        # Denied, but as a 500 for every entity type: the endpoint's catch-all
+        # turns the access error into one (see test_file_patient_isolation)
+        assert download.status_code in (403, 404, 500)
+        assert download.content != b"CPAP manual"
+        delete = client.delete(
+            f"/api/v1/entity-files/files/{file_id}", headers=other_headers
+        )
+        assert delete.status_code == 403
+        # the owner's file is untouched
+        listed = client.get(
+            self._files_url(equipment.id), headers=authenticated_headers
+        )
+        assert [f["id"] for f in listed.json()] == [file_id]
+
+    def test_equipment_files_count_towards_storage_stats(
+        self, client: TestClient, db_session: Session, authenticated_headers, equipment
+    ):
+        content = b"CPAP manual"
+        self._upload(client, authenticated_headers, equipment.id, content)
+
+        mine = client.get(
+            "/api/v1/paperless/storage-stats", headers=authenticated_headers
+        )
+        theirs = client.get(
+            "/api/v1/paperless/storage-stats",
+            headers=self._other_user_headers(db_session),
+        )
+
+        assert mine.status_code == 200
+        assert mine.json()["local"] == {"count": 1, "size": len(content)}
+        assert theirs.json()["local"] == {"count": 0, "size": 0}

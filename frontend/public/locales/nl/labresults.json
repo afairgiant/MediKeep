@@ -35,18 +35,27 @@
     "extractedChars": "{{charCount}} tekens uit {{pageCount}} pagina",
     "extractedChars_one": "{{charCount}} tekens uit {{pageCount}} pagina",
     "extractedChars_other": "{{charCount}} tekens uit {{pageCount}} pagina's",
+    "extractedCharsWithDate": "{{charCount}} tekens uit {{pageCount}} pagina. Testdatum: {{date}}",
+    "extractedCharsWithDate_one": "{{charCount}} tekens uit {{pageCount}} pagina. Testdatum: {{date}}",
+    "extractedCharsWithDate_other": "{{charCount}} tekens uit {{pageCount}} pagina's. Testdatum: {{date}}",
+    "extractingText": "Tekst uit PDF extraheren...",
+    "extractionFailedMessage": "Kan geen tekst uit de PDF halen.",
     "fastExtraction": "Snelle extractie",
     "firstColumnName": "Eerste kolom als testnaam beschouwen",
     "firstColumnNameDesc": "Eerste kolom als testnaam behandelen in tabelgegevens",
     "foundComponents": "{{count}} geldig component gevonden, klaar voor beoordeling",
     "foundComponents_one": "{{count}} geldig component gevonden, klaar voor beoordeling",
     "foundComponents_other": "{{count}} geldige componenten gevonden, klaar voor beoordeling",
+    "foundTestResults": "{{count}} testresultaat gevonden",
+    "foundTestResults_one": "{{count}} testresultaat gevonden",
+    "foundTestResults_other": "{{count}} testresultaten gevonden",
     "labResultsText": "Labresultatentekst",
     "linked": "Gekoppeld: {{name}}",
     "manualParsing": "Handmatig verwerken",
     "noMatch": "Geen standaardovereenkomst",
     "noParsedComponents": "Geen verwerkte componenten",
     "noParsedDescription": "Ga naar het tabblad Tekstinvoer en plak labresultaten om te beginnen",
+    "noRangeDetected": "Niet gedetecteerd",
     "ocrExtraction": "OCR-extractie",
     "parseMode": "Verwerkingsmodus",
     "parseResults": "Verwerkingsresultaten",
@@ -56,6 +65,8 @@
     "pastePlaceholder": "Plak hier uw labresultaten...",
     "pdfAccepted": "Geaccepteerd: alleen PDF. Maximale grootte: 15MB",
     "pdfAutoExtract": "Labresultaten worden automatisch geëxtraheerd en verwerkt",
+    "pdfParsed": "PDF geanalyseerd",
+    "pdfProcessed": "PDF verwerkt",
     "pdfUpload": "PDF uploaden",
     "previewComponents": "{{count}} component bekijken",
     "previewComponents_one": "{{count}} component bekijken",
@@ -63,6 +74,7 @@
     "previewCount": "Voorbeeld ({{count}})",
     "previewCount_one": "Voorbeeld ({{count}})",
     "previewCount_other": "Voorbeeld ({{count}})",
+    "processingPdf": "PDF verwerken...",
     "qualitativeResults": "Kwalitatieve resultaten (positief/negatief)",
     "skipEmptyLines": "Lege regels overslaan",
     "skipEmptyLinesDesc": "Blanco regels negeren tijdens verwerking",
@@ -72,6 +84,7 @@
     "textInput": "Tekstinvoer",
     "tryExamples": "Probeer de volgende voorbeeldformaten te kopiëren en plakken:",
     "tryTextInput": "Probeer het tabblad Tekstinvoer om uw resultaten handmatig te plakken.",
+    "uploadingPdf": "PDF uploaden...",
     "useExample": "Voorbeeld gebruiken",
     "validComponents": "{{count}} geldige componenten",
     "validComponents_one": "{{count}} geldig component",
@@ -98,7 +111,8 @@
   "completedDate": {
     "description": "Datum waarop de resultaten zijn afgerond",
     "label": "Voltooiingsdatum",
-    "placeholder": "Wanneer resultaten beschikbaar waren"
+    "placeholder": "Wanneer resultaten beschikbaar waren",
+    "sameAsOrdered": "Zelfde als besteldatum"
   },
   "continueEditing": "Doorgaan met bewerken",
   "createAndContinue": "Aanmaken en PDF uploaden",
@@ -128,12 +142,7 @@
     "autoCalculated": "Automatisch berekend",
     "cannotRemoveLastRow": "Laatste rij kan niet worden verwijderd",
     "componentCreationWarning": "Labresultaat opgeslagen maar testcomponenten konden niet worden toegevoegd. U kunt ze toevoegen via de weergavepagina.",
-    "linkConditionsDescription": "Koppel dit labresultaat aan relevante medische aandoeningen voor betere tracking en organisatie.",
-    "linkConditionsTitle": "Medische aandoeningen koppelen",
     "linkedVisits": "Gekoppelde consulten",
-    "linkMedicationsTitle": "Link to Medications",
-    "linkProceduresTitle": "Link to Procedures",
-    "linkTreatmentsTitle": "Link to Treatments",
     "linkVisitsDescription": "Koppel dit labresultaat aan consulten waarbij het is aangevraagd of beoordeeld.",
     "linkVisitsTitle": "Koppelen aan consulten",
     "matchedCommonName": "overeenkomst: {{name}}",
@@ -149,7 +158,6 @@
     "statusIndicator": "Statusindicator:",
     "testCodePlaceholder": "bijv. 718-7",
     "testComponents": "Testcomponenten (optioneel)",
-    "testDetails": "Testdetails",
     "unit": "Eenheid"
   },
   "keepEmptyLabResult": "Labresultaat behouden",
@@ -164,14 +172,9 @@
   "loadingHint": "Als dit te lang duurt, vernieuw dan de pagina",
   "messages": {
     "confirmDiscardAdvancedForm": "Als u van modus wisselt, gaat wat u tot nu toe hebt ingevoerd verloren. Doorgaan?",
-    "noRelationshipsAvailable": "Geen medische aandoeningen of bezoeken geregistreerd. Voeg deze eerst toe om ze hier te koppelen.",
-    "noRelationshipsOnRecord": "No medical conditions, visits, medications, procedures, or treatments on record for this patient.",
-    "relationshipsCreateInfo": "Koppelingen kunnen worden toegevoegd na het opslaan van het labresultaat.",
-    "relationshipsSaveFirst": "Sla het labresultaat eerst op om koppelingen aan te maken.",
     "testComponentsEditInfo": "Testcomponenten kunnen na het opslaan worden beheerd via de weergavepagina."
   },
   "modal": {
-    "editLabResult": "Labresultaat bewerken",
     "labels": {
       "referenceRange": "Referentiebereik",
       "testType": "Testtype"
@@ -215,12 +218,6 @@
     "placeholder": "Selecteer arts"
   },
   "patientIdRequired": "Patiënt-ID is vereist. Selecteer eerst een patiënt.",
-  "pendingRelationships": {
-    "addCondition": "Aandoening toevoegen",
-    "addVisit": "Bezoek toevoegen",
-    "removeCondition": "Aandoening verwijderen",
-    "removeVisit": "Bezoek verwijderen"
-  },
   "quickFormInstructions": "Voer een naam in voor dit labresultaat, daarna kunt u uw PDF uploaden en verwerken.",
   "quickImportModalTitle": "Snelle PDF-import - Stap {{step}} van 2",
   "quickImportSuccess": "Labresultaat en testcomponenten succesvol geïmporteerd",
@@ -247,15 +244,7 @@
     "viewTrends": "Trends bekijken"
   },
   "stackedView": {
-    "dateRange": "{{from}} – {{to}}",
-    "fromPanel": "Uit het paneel",
-    "latestResult": "Laatste",
-    "noResults": "Geen resultaten in deze groep",
-    "panel": "Paneel",
-    "results": "{{count}} resultaat",
-    "results_one": "{{count}} resultaat",
-    "results_other": "{{count}} resultaten",
-    "trendChart": "Waarde in de loop van de tijd"
+    "panel": "Paneel"
   },
   "startAdding": "Begin met het toevoegen van uw eerste labresultaat.",
   "stats": {
@@ -329,7 +318,6 @@
     "bulkEntry": "Bulkinvoer",
     "noComponentsDescription": "Voeg testresultaten toe met behulp van de sjablonen of bulkinvoerhulpmiddelen hieronder om individuele labwaarden en trends bij te houden.",
     "noComponentsYet": "Nog geen testresultaten",
-    "relationships": "Koppelingen",
     "resultsStatus": "Resultaten en status",
     "templates": "Sjablonen"
   },
@@ -372,6 +360,7 @@
   "testComponents": {
     "addTestComponents": "Tests toevoegen",
     "addTests": "Tests toevoegen",
+    "confirmDelete": "Weet u zeker dat u dit testresultaat wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
     "categories": {
       "cardiology": "Cardiologie - Hart- en cardiale markers",
       "chemistry": "Chemie - Elektrolyten en mineralen",
@@ -431,10 +420,12 @@
     "noComponentsDescription": "Dit labresultaat heeft nog geen tests.",
     "notifications": {
       "componentDeleted": "Component verwijderd",
-      "hasBeenDeleted": "{{name}} is verwijderd"
+      "hasBeenDeleted": "{{name}} is verwijderd",
+      "legacyResultNotFound": "Kan het te bewerken labresultaat niet vinden"
     },
     "refreshComponents": "Componenten vernieuwen",
     "resultType": {
+      "label": "Resultaattype",
       "qualitative": "Kwalitatief (Pos/Neg)",
       "quantitative": "Kwantitatief (Numeriek)",
       "textual": "Tekstueel (Rapport)"
@@ -535,5 +526,6 @@
   "unsavedDataInstructions": "Klik op \"Componenten toevoegen\" in het tabblad Voorbeeld om uw verwerkte gegevens op te slaan voordat u sluit.",
   "unsavedDataMessage_one": "U heeft {{count}} verwerkt testcomponent dat nog niet is toegevoegd. Als u nu sluit, verliest u deze verwerkte gegevens.",
   "unsavedDataMessage_other": "U heeft {{count}} verwerkte testcomponenten die nog niet zijn toegevoegd. Als u nu sluit, verliest u deze verwerkte gegevens.",
-  "unsavedDataWarning": "Niet-opgeslagen verwerkte gegevens"
+  "unsavedDataWarning": "Niet-opgeslagen verwerkte gegevens",
+  "bulkImport": "Bulkimport"
 }

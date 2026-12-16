@@ -3,16 +3,28 @@
     "buttons": {
       "addRecords": "Dodaj dokumentację medyczną",
       "clearSelections": "Wyczyść wszystkie zaznaczenia",
-      "generateReport": "Generuj raport ({{count}} rekordów)",
-      "generateReport_one": "Generuj raport ({{count}} rekord)",
-      "generateReport_other": "Generuj raport ({{count}} rekordów)",
-      "generateReportChartsOnly": "Generuj raport ({{chartCount}} wykresów)",
-      "generateReportWithCharts": "Generuj raport ({{recordCount}} rekordów, {{chartCount}} wykresów)",
-      "selectAll": "Zaznacz wszystkie rekordy"
+      "generateReportSummary": "Generuj raport ({{summary}})",
+      "selectAll": "Zaznacz wszystkie rekordy",
+      "selectAllRecordTypes": "Zaznacz wszystkie typy rekordów"
     },
     "configuration": {
-      "description": "Wybierz dokumentację medyczną do uwzględnienia w niestandardowym raporcie",
+      "description": "Wybierz poniżej, co uwzględnić, i zaznacz elementy, a następnie wygeneruj raport. Możesz tu także wczytać zapisany szablon lub zmienić ustawienia raportu.",
       "title": "Konfiguracja raportu"
+    },
+    "counts": {
+      "charts_few": "{{count}} wykresy",
+      "charts_many": "{{count}} wykresów",
+      "charts_one": "{{count}} wykres",
+      "charts_other": "{{count}} wykresu"
+    },
+    "flow": {
+      "chartsDescription": "Dodaj parametry życiowe lub badania laboratoryjne, które chcesz przedstawić na wykresie w czasie.",
+      "chooseDescription": "Przełączaj się między dokumentacją medyczną a wykresami trendów. Jeden raport może zawierać oba.",
+      "chooseTitle": "1. Wybierz, co uwzględnić",
+      "generateDescription": "Sprawdź swój wybór, a następnie wygeneruj raport.",
+      "generateTitle": "3. Wygeneruj raport",
+      "recordsDescription": "Wybierz kartę typu rekordu, a następnie włącz wybrane rekordy lub zaznacz wszystko naraz.",
+      "selectTitle": "2. Wybierz elementy"
     },
     "icon": "📊",
     "loading": "Ładowanie kreatora raportów...",
@@ -21,6 +33,8 @@
       "title": "Brak dostępnych danych medycznych"
     },
     "notifications": {
+      "noRecordsFound": "Nie znaleziono rekordów",
+      "noRecordsFoundMessage": "Nie znaleziono rekordów dla raportu.",
       "templateLoaded": "Szablon załadowany",
       "templateLoadedMessage": "Szablon \"{{name}}\" został załadowany."
     },
@@ -28,6 +42,10 @@
       "recordsSelected": "Wybrane rekordy"
     },
     "settingsModal": {
+      "includeHeaderFooter": {
+        "description": "Drukuj nazwę raportu u góry oraz numer strony i datę na dole każdej strony",
+        "label": "Dołącz nagłówek i stopkę"
+      },
       "includePatientInfo": {
         "description": "Dodaj dane demograficzne i kontaktowe",
         "label": "Dołącz informacje o pacjencie"
@@ -52,6 +70,11 @@
       "emptyState": "Brak danych trendów. Dodaj parametry życiowe lub wyniki badań laboratoryjnych, aby włączyć wykresy trendów.",
       "labTestCharts": {
         "description": "Wyszukaj i wybierz badania laboratoryjne do wykresów",
+        "resultCount": "wyników: {{count}}",
+        "resultCount_few": "{{count}} wyniki",
+        "resultCount_many": "{{count}} wyników",
+        "resultCount_one": "{{count}} wynik",
+        "resultCount_other": "{{count}} wyniku",
         "searchPlaceholder": "Wyszukaj badania laboratoryjne...",
         "title": "Wykresy badań laboratoryjnych"
       },
@@ -68,37 +91,59 @@
         "description": "Wybierz parametry życiowe do wykresów",
         "title": "Wykresy parametrów życiowych"
       }
+    },
+    "filters": {
+      "title": "Filtry",
+      "description": "Poniżej można wybrać tylko rekordy pasujące do tych filtrów. Filtry są zapisywane w szablonach.",
+      "startDate": "Data początkowa",
+      "endDate": "Data końcowa",
+      "invalidRange": "Data końcowa nie może być wcześniejsza niż początkowa",
+      "tags": "Tagi",
+      "tagsPlaceholder": "Dodaj tagi do filtrowania...",
+      "note": "Rekord pasuje, jeśli ma dowolny z tagów. Rekordy bez daty są pomijane, gdy ustawiono datę. Wykresy trendów używają własnych dat.",
+      "chips": {
+        "dateBetween": "{{start}} do {{end}}",
+        "dateFrom": "Od {{date}}",
+        "dateUntil": "Do {{date}}",
+        "none": "Brak zastosowanych filtrów",
+        "remove": "Usuń filtr {{name}}"
+      }
+    },
+    "matchingCount": {
+      "loading": "Liczenie pasujących rekordów...",
+      "none": "Żadne rekordy nie pasują do bieżącego wyboru i filtrów. Zmień je, aby wygenerować raport.",
+      "result": "{{count}} rekordów zostanie uwzględnionych w raporcie",
+      "result_few": "{{count}} rekordy zostaną uwzględnione w raporcie",
+      "result_many": "{{count}} rekordów zostanie uwzględnionych w raporcie",
+      "result_one": "{{count}} rekord zostanie uwzględniony w raporcie",
+      "result_other": "{{count}} rekordu zostanie uwzględnionego w raporcie"
+    },
+    "recordsPanel": {
+      "title": "Wybierz rekordy do raportu",
+      "filtering": "Filtrowanie danych..."
     }
   },
   "categories": {
+    "clearSelection": "Wyczyść zaznaczenie",
+    "hideRecords": "Ukryj rekordy",
     "noCategories": "Brak dostępnych kategorii",
     "noCategoriesDescription": "Brak dostępnych kategorii danych medycznych do generowania raportów.",
     "noRecords": "Brak dostępnych rekordów",
     "recordCount": "{{count}} rekordów",
+    "recordCount_few": "{{count}} rekordy",
+    "recordCount_many": "{{count}} rekordów",
     "recordCount_one": "{{count}} rekord",
     "recordCount_other": "{{count}} rekordów",
     "selected": "{{count}} wybranych",
     "selected_one": "{{count}} wybrany",
     "selected_other": "{{count}} wybranych",
+    "showRecords": "Pokaż rekordy",
     "showingFirst": "Wyświetlanie pierwszych {{count}} rekordów. Więcej rekordów jest dostępnych, ale nie są wyświetlane ze względów wydajnościowych.",
     "showingFirst_one": "Wyświetlanie pierwszego {{count}} rekordu. Więcej rekordów jest dostępnych, ale nie są wyświetlane ze względów wydajnościowych.",
     "showingFirst_other": "Wyświetlanie pierwszych {{count}} rekordów. Więcej rekordów jest dostępnych, ale nie są wyświetlane ze względów wydajnościowych.",
     "totalCount": "{{count}} łącznie",
     "totalCount_one": "{{count}} łącznie",
     "totalCount_other": "{{count}} łącznie"
-  },
-  "dataExport": {
-    "availableData": "Dostępne dane",
-    "bulkExport": "Eksport zbiorczy",
-    "csvDescription": "Format CSV jest idealny do arkuszy kalkulacyjnych",
-    "dateFilterNote": "Filtry dat dotyczą wszystkich wybranych typów",
-    "exportInfo": "Informacje eksportu",
-    "exportTitle": "Eksportuj dokumentację medyczną",
-    "includeFilesNote": "Może to znacznie zwiększyć rozmiar pobieranego pliku",
-    "jsonDescription": "Format JSON zapewnia pełną strukturę danych",
-    "pdfDescription": "Format PDF tworzy raporty do wydruku",
-    "singleExport": "Eksport pojedynczy",
-    "zipDescription": "Eksporty zbiorcze są pakowane w plik ZIP"
   },
   "export": {
     "availableData": {
@@ -133,6 +178,15 @@
         "placeholder": "Wybierz format"
       },
       "includeFiles": "Dołącz załączniki plików (tworzy plik ZIP)",
+      "includeImagingFiles": {
+        "description": "{{count}} badań obrazowych, łącznie {{size}}",
+        "description_few": "{{count}} badania obrazowe, łącznie {{size}}",
+        "description_many": "{{count}} badań obrazowych, łącznie {{size}}",
+        "description_one": "{{count}} badanie obrazowe, łącznie {{size}}",
+        "description_other": "{{count}} badania obrazowego, łącznie {{size}}",
+        "label": "Dołącz pliki obrazowe (DICOM, tworzy plik ZIP)",
+        "overLimit": "Wszystkie badania obrazowe zajmują {{size}}, ponad limit eksportu {{limit}}. Zakres dat obejmujący mniej badań może się zmieścić; jeśli pojedyncze badanie samo przekracza limit, pomiń pliki obrazowe."
+      },
       "includePatientInfo": {
         "description": "Odznacz, aby wykluczyć osobiste dane pacjenta w celu ochrony prywatności",
         "label": "Dołącz informacje o pacjencie (imię, nazwisko, dane demograficzne itp.)"
@@ -145,6 +199,7 @@
       "bulkInvalidSettings": "Sprawdź ustawienia eksportu zbiorczego. Upewnij się, że wybrałeś co najmniej jeden typ danych i prawidłowy format.",
       "bulkNoDataFound": "Nie znaleziono danych dla wybranych kryteriów eksportu. Spróbuj wybrać inne typy danych lub dostosować zakres dat.",
       "exportFailed": "Eksport nieudany: {{message}}",
+      "imagingTooLarge": "Pliki obrazowe przekraczają maksymalny rozmiar eksportu. Zakres dat obejmujący mniej badań może się zmieścić; jeśli pojedyncze badanie samo przekracza limit, pomiń pliki obrazowe.",
       "invalidSettings": "Sprawdź ustawienia eksportu. Upewnij się, że wybrałeś prawidłowy typ danych i format.",
       "loadFailed": "Nie udało się załadować danych eksportu: {{message}}",
       "noActivePatient": "Aktualnie nie wybrano profilu pacjenta. Wybierz pacjenta z panelu głównego, aby skorzystać z funkcji eksportu.",
@@ -154,7 +209,7 @@
       "validationFailed": "{{errors}}"
     },
     "exportMode": {
-      "bulkDescription": "Eksportuj wiele typów danych razem w pliku ZIP",
+      "bulkDescription": "Eksportuj wiele typów danych razem w pliku ZIP, wraz z załącznikami",
       "bulkExport": "Eksport zbiorczy",
       "singleDescription": "Eksportuj jeden typ danych w wybranym formacie",
       "singleExport": "Eksport pojedynczy",
@@ -171,7 +226,7 @@
         "title": "Format CSV:"
       },
       "fileAttachments": {
-        "description": "Gdy dostępne dla eksportów PDF, pliki wyników badań laboratoryjnych mogą być dołączone w archiwum ZIP.",
+        "description": "Załączniki wyeksportowanych rekordów są dodawane do archiwum ZIP: zawsze przy eksporcie zbiorczym oraz przy eksporcie pojedynczym, gdy wybrana jest opcja załączników plików.",
         "title": "Załączniki plików:"
       },
       "json": {

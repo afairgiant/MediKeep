@@ -10,6 +10,8 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.api.v1.endpoints.encounter_links import register_record_encounter_routes
+from app.api.v1.endpoints.injury_symptom_links import update_owned_link
 from app.api.deps import BusinessLogicException, NotFoundException
 from app.api.v1.endpoints.utils import (
     handle_create_with_logging,
@@ -37,16 +39,20 @@ from app.models.models import User
 from app.schemas.injury import (
     InjuryConditionCreate,
     InjuryConditionResponse,
+    InjuryConditionUpdate,
     InjuryConditionWithDetails,
     InjuryCreate,
     InjuryMedicationCreate,
     InjuryMedicationResponse,
+    InjuryMedicationUpdate,
     InjuryMedicationWithDetails,
     InjuryProcedureCreate,
     InjuryProcedureResponse,
+    InjuryProcedureUpdate,
     InjuryProcedureWithDetails,
     InjuryTreatmentCreate,
     InjuryTreatmentResponse,
+    InjuryTreatmentUpdate,
     InjuryTreatmentWithDetails,
     InjuryUpdate,
     InjuryWithRelations,
@@ -237,6 +243,7 @@ def delete_injury(
         request=request,
         current_user=current_user,
         current_user_patient_id=current_user_patient_id,
+        file_entity_types=("injury",),
     )
 
 
@@ -276,6 +283,8 @@ def get_injury_medications(
         enhanced = []
         for rel in relationships:
             med = medication_crud.get(db, id=rel.medication_id)
+            if med and med.patient_id != db_injury.patient_id:
+                continue
             enhanced.append(
                 {
                     "id": rel.id,
@@ -305,7 +314,7 @@ def get_injury_medications(
             "InjuryMedication",
             record_id=injury_id,
             patient_id=current_user_patient_id,
-            count=len(relationships),
+            count=len(enhanced),
         )
 
         return enhanced
@@ -371,6 +380,38 @@ def create_injury_medication(
         )
 
         return relationship
+
+
+@router.put(
+    "/{injury_id}/medications/{medication_id}", response_model=InjuryMedicationResponse
+)
+def update_injury_medication(
+    *,
+    injury_id: int,
+    medication_id: int,
+    link_in: InjuryMedicationUpdate,
+    request: Request,
+    db: Session = Depends(deps.get_db),
+    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """Change the note on an injury's medication link."""
+    return update_owned_link(
+        db=db,
+        request=request,
+        owner_crud=injury,
+        owner_id=injury_id,
+        owner_label="Injury",
+        find_link=lambda: injury_medication.get_by_injury_and_medication(
+            db, injury_id=injury_id, medication_id=medication_id
+        ),
+        link_crud=injury_medication,
+        link_in=link_in,
+        model_name="InjuryMedication",
+        not_found_message="Medication relationship not found",
+        current_user=current_user,
+        current_user_patient_id=current_user_patient_id,
+    )
 
 
 @router.delete("/{injury_id}/medications/{medication_id}")
@@ -454,6 +495,8 @@ def get_injury_conditions(
         enhanced = []
         for rel in relationships:
             cond = condition_crud.get(db, id=rel.condition_id)
+            if cond and cond.patient_id != db_injury.patient_id:
+                continue
             enhanced.append(
                 {
                     "id": rel.id,
@@ -483,7 +526,7 @@ def get_injury_conditions(
             "InjuryCondition",
             record_id=injury_id,
             patient_id=current_user_patient_id,
-            count=len(relationships),
+            count=len(enhanced),
         )
 
         return enhanced
@@ -546,6 +589,38 @@ def create_injury_condition(
         )
 
         return relationship
+
+
+@router.put(
+    "/{injury_id}/conditions/{condition_id}", response_model=InjuryConditionResponse
+)
+def update_injury_condition(
+    *,
+    injury_id: int,
+    condition_id: int,
+    link_in: InjuryConditionUpdate,
+    request: Request,
+    db: Session = Depends(deps.get_db),
+    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """Change the note on an injury's condition link."""
+    return update_owned_link(
+        db=db,
+        request=request,
+        owner_crud=injury,
+        owner_id=injury_id,
+        owner_label="Injury",
+        find_link=lambda: injury_condition.get_by_injury_and_condition(
+            db, injury_id=injury_id, condition_id=condition_id
+        ),
+        link_crud=injury_condition,
+        link_in=link_in,
+        model_name="InjuryCondition",
+        not_found_message="Condition relationship not found",
+        current_user=current_user,
+        current_user_patient_id=current_user_patient_id,
+    )
 
 
 @router.delete("/{injury_id}/conditions/{condition_id}")
@@ -628,6 +703,8 @@ def get_injury_treatments(
         enhanced = []
         for rel in relationships:
             treat = treatment_crud.get(db, id=rel.treatment_id)
+            if treat and treat.patient_id != db_injury.patient_id:
+                continue
             enhanced.append(
                 {
                     "id": rel.id,
@@ -656,7 +733,7 @@ def get_injury_treatments(
             "InjuryTreatment",
             record_id=injury_id,
             patient_id=current_user_patient_id,
-            count=len(relationships),
+            count=len(enhanced),
         )
 
         return enhanced
@@ -719,6 +796,38 @@ def create_injury_treatment(
         )
 
         return relationship
+
+
+@router.put(
+    "/{injury_id}/treatments/{treatment_id}", response_model=InjuryTreatmentResponse
+)
+def update_injury_treatment(
+    *,
+    injury_id: int,
+    treatment_id: int,
+    link_in: InjuryTreatmentUpdate,
+    request: Request,
+    db: Session = Depends(deps.get_db),
+    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """Change the note on an injury's treatment link."""
+    return update_owned_link(
+        db=db,
+        request=request,
+        owner_crud=injury,
+        owner_id=injury_id,
+        owner_label="Injury",
+        find_link=lambda: injury_treatment.get_by_injury_and_treatment(
+            db, injury_id=injury_id, treatment_id=treatment_id
+        ),
+        link_crud=injury_treatment,
+        link_in=link_in,
+        model_name="InjuryTreatment",
+        not_found_message="Treatment relationship not found",
+        current_user=current_user,
+        current_user_patient_id=current_user_patient_id,
+    )
 
 
 @router.delete("/{injury_id}/treatments/{treatment_id}")
@@ -801,6 +910,8 @@ def get_injury_procedures(
         enhanced = []
         for rel in relationships:
             proc = procedure_crud.get(db, id=rel.procedure_id)
+            if proc and proc.patient_id != db_injury.patient_id:
+                continue
             enhanced.append(
                 {
                     "id": rel.id,
@@ -829,7 +940,7 @@ def get_injury_procedures(
             "InjuryProcedure",
             record_id=injury_id,
             patient_id=current_user_patient_id,
-            count=len(relationships),
+            count=len(enhanced),
         )
 
         return enhanced
@@ -894,6 +1005,38 @@ def create_injury_procedure(
         return relationship
 
 
+@router.put(
+    "/{injury_id}/procedures/{procedure_id}", response_model=InjuryProcedureResponse
+)
+def update_injury_procedure(
+    *,
+    injury_id: int,
+    procedure_id: int,
+    link_in: InjuryProcedureUpdate,
+    request: Request,
+    db: Session = Depends(deps.get_db),
+    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """Change the note on an injury's procedure link."""
+    return update_owned_link(
+        db=db,
+        request=request,
+        owner_crud=injury,
+        owner_id=injury_id,
+        owner_label="Injury",
+        find_link=lambda: injury_procedure.get_by_injury_and_procedure(
+            db, injury_id=injury_id, procedure_id=procedure_id
+        ),
+        link_crud=injury_procedure,
+        link_in=link_in,
+        model_name="InjuryProcedure",
+        not_found_message="Procedure relationship not found",
+        current_user=current_user,
+        current_user_patient_id=current_user_patient_id,
+    )
+
+
 @router.delete("/{injury_id}/procedures/{procedure_id}")
 def delete_injury_procedure(
     *,
@@ -952,7 +1095,7 @@ def get_active_injuries(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """Get all active injuries for a patient."""
@@ -970,3 +1113,6 @@ def get_active_injuries(
         )
 
         return injuries
+
+
+register_record_encounter_routes(router, "injuries")

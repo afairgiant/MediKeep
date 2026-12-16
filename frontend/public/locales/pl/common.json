@@ -1,7 +1,7 @@
 {
   "actions": {
-    "delete": "Delete",
-    "view": "View"
+    "delete": "Usuń",
+    "view": "Zobacz"
   },
   "allergies": {
     "messages": {
@@ -12,20 +12,17 @@
     "addNew": "Dodaj nowy",
     "back": "Wstecz",
     "cancelSelection": "Anuluj wybór",
-    "clear": "Clear",
+    "clear": "Wyczyść",
     "create": "Utwórz",
     "delete": "Usuń",
     "done": "Gotowe",
     "link": "Połącz",
-    "linkCondition": "Połącz schorzenie",
-    "linkConditions": "Połącz schorzenia",
     "linkEquipment": "Połącz sprzęt",
     "linkLabResult": "Połącz wynik badania",
     "linkMedication": "Połącz lek",
     "linkMedications": "Połącz leki",
-    "linkProcedure": "Link Procedure",
-    "linkTreatment": "Link Treatment",
     "linkVisit": "Połącz wizytę",
+    "openCalendar": "Otwórz kalendarz",
     "print": "Drukuj",
     "refresh": "Odśwież",
     "restore": "Przywróć",
@@ -61,8 +58,6 @@
         "snomedCode": "Kod SNOMED CT",
         "tags": "Dodaj tagi, aby kategoryzować i organizować schorzenia"
       },
-      "labResultsDescription": "Link lab results that relate to or monitor this condition.",
-      "medicationsDescription": "Połącz leki stosowane w leczeniu lub kontrolowaniu tego schorzenia.",
       "placeholders": {
         "codeDescription": "Opis kodu medycznego",
         "conditionName": "Wprowadź nazwę schorzenia",
@@ -72,7 +67,6 @@
         "severity": "Wybierz nasilenie",
         "snomedCode": "np. 44054006"
       },
-      "saveFirstToLinkLabResults": "Save the condition first, then return to edit mode to link lab results.",
       "saving": "Zapisywanie schorzenia...",
       "severity": {
         "lifeThreatening": "Zagrażający życiu",
@@ -107,6 +101,11 @@
       "icd10": "ICD-10"
     }
   },
+  "device": {
+    "name": "{{browser}} w systemie {{os}}",
+    "unknown": "Nieznana przeglądarka",
+    "mcpClient": "Klient MCP"
+  },
   "emergencyContacts": {
     "actions": {
       "addNew": "Dodaj kontakt alarmowy"
@@ -134,7 +133,6 @@
     },
     "viewModal": {
       "contactInfo": "📞 Informacje kontaktowe",
-      "editContact": "Edytuj kontakt",
       "icon": "🚨",
       "notes": "📝 Notatki",
       "primaryPhone": "Telefon główny",
@@ -427,6 +425,26 @@
       "vaccineInfo": "Informacje o szczepionce"
     }
   },
+  "inlineCreate": {
+    "add": {
+      "condition": "Dodaj schorzenie",
+      "injury": "Dodaj uraz",
+      "medication": "Dodaj lek",
+      "treatment": "Dodaj leczenie",
+      "labResult": "Dodaj wynik badania laboratoryjnego",
+      "equipment": "Dodaj sprzęt",
+      "procedure": "Dodaj procedurę",
+      "symptom": "Dodaj objaw",
+      "visit": "Dodaj wizytę"
+    },
+    "createError": "Nie udało się utworzyć. Spróbuj ponownie.",
+    "created": "Utworzono.",
+    "createdLinked": "Utworzono i powiązano.",
+    "createdPending": "Utworzono. Zostanie powiązane po zapisaniu.",
+    "linkFailed": "Utworzono, ale nie udało się powiązać. Możesz powiązać z listy.",
+    "loadError": "Nie udało się otworzyć tego formularza. Nic nie zmieniło się w oknie za nim. Spróbuj ponownie.",
+    "uploadFailed": "Utworzono, ale nie udało się przesłać niektórych plików. Możesz je dodać, edytując."
+  },
   "insurance": {
     "actions": {
       "addNew": "+ Dodaj nowe ubezpieczenie"
@@ -499,60 +517,41 @@
   "key": "Domyślny {{var}}",
   "labels": {
     "addCustom": "+ Dodaj \"{{value}}\"",
-    "cancelEdit": "Cancel edit",
     "conditionsAvailableToLink": "Dostępne do połączenia: {{count}} schorzeń",
-    "deleteRelationship": "Delete relationship",
-    "editRelationship": "Edit relationship",
-    "expectedFrequency": "Expected frequency",
-    "labResultsAvailableToLink_one": "{{count}} lab results available to link",
-    "labResultsAvailableToLink_other": "{{count}} lab results available to link",
-    "linkedLabResults": "Powiązane wyniki badań",
-    "linkedMedications": "Powiązane leki",
+    "expectedFrequency": "Oczekiwana częstotliwość",
+    "labResultsAvailableToLink_one": "Wyniki laboratoryjne dostępne do połączenia: {{count}}",
+    "labResultsAvailableToLink_other": "Wyniki laboratoryjne dostępne do połączenia: {{count}}",
     "loading": "Ładowanie...",
-    "loadingLabResults": "Ładowanie wyników badań...",
+    "opensInNewTab": "(otwiera się w nowej karcie)",
+    "verifyingAuthentication": "Weryfikowanie uwierzytelnienia...",
     "loadingOption": "Ładowanie {{option}}...",
-    "loadingRelatedConditions": "Ładowanie powiązanych schorzeń...",
     "medicationsAvailableToLink": "Dostępne do połączenia: {{count}} leków",
     "new": "Nowy",
     "no": "Nie",
-    "noConditionsLinked": "Brak schorzeń powiązanych z tym wynikiem laboratoryjnym",
     "noConditionsLinkedToMedication": "Brak schorzeń powiązanych z tym lekiem",
-    "noDate": "No date",
+    "noDate": "Brak daty",
     "noEncountersLinked": "Brak wizyt połączonych z tym leczeniem",
     "noEquipmentLinked": "Brak sprzętu połączonego z tym leczeniem",
     "noLabResultsLinked": "Brak wyników badań połączonych z tą wizytą",
-    "noLabResultsLinkedToCondition": "Brak wyników badań powiązanych z tym schorzeniem",
     "noMedicationsLinked": "Brak leków powiązanych z tym schorzeniem",
-    "noMedicationsLinkedToLabResult": "No medications linked to this lab result",
     "none": "Brak",
-    "noProceduresLinked": "No procedures linked to this lab result",
     "noRating": "Brak oceny",
     "notAvailable": "N/D",
     "notCompleted": "Nie ukończono",
-    "noTreatmentsLinked": "No treatments linked to this lab result",
-    "noVisitsLinked": "Brak wizyt połączonych z tym wynikiem badania",
     "ordered": "Zlecono",
     "phoneNumber": "Numer telefonu",
     "pleaseTryAgain": "Spróbuj ponownie.",
     "ratingStars": "{{count}}/5 gwiazdek",
     "ratingStars_one": "{{count}}/5 gwiazdki",
     "ratingStars_other": "{{count}}/5 gwiazdek",
-    "saveRelationship": "Save relationship",
-    "selectPurpose": "Wybierz cel",
     "viewDetails": "Zobacz szczegóły",
     "viewPharmacyDetails": "Zobacz szczegóły apteki",
-    "visitDate": "Data wizyty",
     "visitWebsite": "Odwiedź stronę ↗",
     "yes": "Tak"
   },
   "labResults": {
     "emptyLabResultMessage": "Utworzono wynik badania, ale nie dodano żadnych składników testu. Czy chcesz usunąć ten wynik badania?",
     "emptyLabResultWarning": "Utworzony wynik badania jest pusty",
-    "form": {
-      "linkedVisits": "Powiązane wizyty",
-      "linkVisitsDescription": "Powiąż ten wynik badania z wizytami, podczas których został zlecony lub przeanalizowany.",
-      "linkVisitsTitle": "Powiąż z wizytami"
-    },
     "labResultCreated": "Utworzono wynik badania \"{{testName}}\". Teraz możesz przesłać i przeanalizować plik PDF.",
     "quickFormInstructions": "Wprowadź nazwę tego wyniku badania, a następnie będziesz mógł przesłać i przeanalizować plik PDF.",
     "quickImportModalTitle": "Szybki import PDF - Krok {{step}} z 2",
@@ -574,7 +573,6 @@
     },
     "loading": "Ładowanie leków...",
     "modal": {
-      "editMedication": "Edytuj lek",
       "labels": {
         "alternativeName": "Nazwa alternatywna",
         "form": "Forma",
@@ -608,79 +606,35 @@
   "messages": {
     "checkBackSoon": "Sprawdź ponownie wkrótce, aby uzyskać aktualizacje!",
     "clearAll": "Wyczyść wszystko",
-    "confirmRemoveConditionRelationship": "Czy na pewno chcesz usunąć to powiązanie ze schorzeniem?",
+    "confirmDeleteEntity": "Czy na pewno chcesz usunąć ten element ({{entity}})?",
+    "entityCreated": "Utworzono pomyślnie: {{entity}}!",
+    "entityUpdated": "Zaktualizowano pomyślnie: {{entity}}!",
+    "entityDeleted": "Usunięto pomyślnie: {{entity}}!",
     "confirmRemoveEquipmentRelationship": "Czy na pewno chcesz usunąć to połączenie ze sprzętem?",
     "confirmRemoveLabResultLink": "Usunąć to połączenie z wynikiem badania?",
-    "confirmRemoveLabResultRelationship": "Remove this lab result link?",
-    "confirmRemoveMedicationLink": "Remove this medication link?",
+    "confirmRemoveLabResultRelationship": "Usunąć połączenie z tym wynikiem laboratoryjnym?",
     "confirmRemoveMedicationRelationship": "Czy na pewno chcesz usunąć to powiązanie z lekiem?",
-    "confirmRemoveProcedureLink": "Remove this procedure link?",
-    "confirmRemoveTreatmentLink": "Remove this treatment link?",
-    "confirmRemoveVisitLink": "Usunąć to połączenie z wizytą?",
     "displayError": "Nie można wyświetlić tego elementu. Spróbuj odświeżyć stronę.",
     "doNotClose": "Proszę nie zamykać tego okna ani nie nawigować do innej strony",
     "failedToLinkLabResult": "Nie udało się połączyć wyniku badania",
-    "failedToLinkMedication": "Failed to link medication",
-    "failedToLinkProcedure": "Failed to link procedure",
-    "failedToLinkTreatment": "Failed to link treatment",
-    "failedToLinkVisit": "Nie udało się połączyć wizyty",
     "failedToUnlinkLabResult": "Nie udało się odłączyć wyniku badania",
-    "failedToUnlinkMedication": "Failed to unlink medication",
-    "failedToUnlinkProcedure": "Failed to unlink procedure",
-    "failedToUnlinkTreatment": "Failed to unlink treatment",
-    "failedToUnlinkVisit": "Nie udało się odłączyć wizyty",
-    "failedToUpdateRelationship": "Nie udało się zaktualizować powiązania",
     "processing": "Przetwarzanie...",
     "selectLabResult": "Proszę wybrać wynik badania",
-    "selectMedication": "Please select a medication",
-    "selectProcedure": "Please select a procedure",
-    "selectTreatment": "Please select a treatment",
-    "selectVisit": "Proszę wybrać wizytę",
     "underDevelopment": "Ta sekcja jest obecnie w trakcie rozwoju.",
     "updateSuccess": "Zaktualizowano pomyślnie"
   },
   "modals": {
-    "chooseConditionsToLink": "Wybierz schorzenia do połączenia",
-    "chooseConditionToLink": "Wybierz schorzenie do połączenia",
-    "chooseLabResultsToLink": "Choose lab results to link",
     "chooseLabResultToLink": "Wybierz wynik badania do połączenia",
-    "chooseMedicationToLink": "Wybierz leki do połączenia",
-    "chooseOneMedicationToLink": "Choose a medication to link",
-    "chooseProcedureToLink": "Choose a procedure to link",
-    "chooseTreatmentToLink": "Choose a treatment to link",
-    "chooseVisitToLink": "Wybierz wizytę do połączenia",
-    "describeConditionRelevance": "Opisz, jak to schorzenie odnosi się do wyniku laboratoryjnego (opcjonalnie)",
     "describeConditionRelevanceMedication": "Opisz, jak to schorzenie odnosi się do leku",
-    "describeLabResultRelevance": "Opisz, jak ten wynik badania odnosi się do tej wizyty",
-    "describeMedicationLabResultRelevance": "Describe how this medication relates to this lab result",
     "describeMedicationRelevance": "Opisz, jak ten lek odnosi się do schorzenia",
-    "describeProcedureRelevance": "Describe how this procedure relates to this lab result",
-    "describeTreatmentRelevance": "Describe how this treatment relates to this lab result",
-    "describeVisitRelevance": "Opisz, jak ta wizyta odnosi się do tego wyniku badania",
-    "expectedFrequencyPlaceholder": "e.g. Monthly, Every 3 months",
     "linkConditionsToMedication": "Połącz schorzenia z lekiem",
-    "linkConditionToLabResult": "Połącz schorzenie z wynikiem laboratoryjnym",
-    "linkLabResultsToCondition": "Link Lab Results to Condition",
     "linkLabResultToVisit": "Połącz wynik badania z wizytą",
     "linkMedicationsToCondition": "Połącz leki ze schorzeniem",
-    "linkMedicationToLabResult": "Link Medication to Lab Result",
-    "linkProcedureToLabResult": "Link Procedure to Lab Result",
-    "linkTreatmentToLabResult": "Link Treatment to Lab Result",
-    "linkVisitToLabResult": "Połącz wizytę z wynikiem badania",
     "noRelevanceNoteProvided": "Nie podano notatki o znaczeniu",
-    "purpose": "Cel",
     "relevanceNote": "Notatka o znaczeniu",
     "relevanceNoteOptional": "Notatka o znaczeniu (opcjonalnie)",
-    "selectCondition": "Wybierz schorzenie",
     "selectConditions": "Wybierz schorzenia",
-    "selectLabResult": "Wybierz wynik badania",
-    "selectLabResults": "Select Lab Results",
-    "selectMedication": "Select Medication",
-    "selectMedications": "Wybierz leki",
-    "selectProcedure": "Select Procedure",
-    "selectPurpose": "Wybierz cel",
-    "selectTreatment": "Select Treatment",
-    "selectVisit": "Wybierz wizytę"
+    "selectLabResult": "Wybierz wynik badania"
   },
   "noResults": "Nie znaleziono lekarzy",
   "pagination": {
@@ -857,7 +811,6 @@
     "loading": "Ładowanie aptek...",
     "viewModal": {
       "contact": "INFORMACJE KONTAKTOWE",
-      "editButton": "Edytuj aptekę",
       "location": "LOKALIZACJA",
       "storeNumber": "Sklep nr",
       "title": "Szczegóły apteki"
@@ -991,6 +944,38 @@
       "title": "Szczegóły procedury"
     }
   },
+  "linkPanels": {
+    "addRelated": "Dodaj {{items}} powiązane z {{record}}.",
+    "items": {
+      "medications": "leki",
+      "labResults": "wyniki laboratoryjne",
+      "visits": "wizyty",
+      "procedures": "procedury",
+      "treatments": "zabiegi",
+      "injuries": "urazy",
+      "symptoms": "objawy",
+      "conditions": "schorzenia",
+      "equipment": "urządzenia medyczne",
+      "imagingStudies": "badania obrazowe"
+    },
+    "records": {
+      "visit": "tą wizytą",
+      "labResult": "tym wynikiem laboratoryjnym",
+      "medication": "tym lekiem",
+      "procedure": "tą procedurą",
+      "condition": "tym schorzeniem",
+      "treatment": "tym zabiegiem",
+      "injury": "tym urazem",
+      "symptom": "tym objawem",
+      "imagingStudy": "tym badaniem obrazowym"
+    }
+  },
+  "recordRelationships": {
+    "linkFailed": "Rekord został utworzony, ale nie udało się zapisać niektórych powiązań z wizytami. Możesz je dodać, edytując rekord.",
+    "labResultLinkFailed": "Rekord został utworzony, ale nie udało się zapisać niektórych powiązań z wynikami laboratoryjnymi. Możesz je dodać, edytując rekord.",
+    "imagingStudyLinkFailed": "Rekord został utworzony, ale nie udało się zapisać niektórych powiązań z badaniami obrazowymi. Możesz je dodać, edytując rekord.",
+    "recordLinkFailed": "Rekord został utworzony, ale nie udało się zapisać niektórych powiązań. Możesz je dodać, edytując rekord."
+  },
   "search": {
     "activeFilterCount": "{{count}} aktywnych filtrów",
     "activeFilterCount_one": "{{count}} aktywny filtr",
@@ -1005,9 +990,12 @@
     "columnType": "Typ rekordu",
     "dateLabels": {
       "diagnosed": "Zdiagnozowano",
+      "donated": "Oddano",
       "given": "Podano",
       "identified": "Zidentyfikowano",
+      "injured": "Uraz z dnia",
       "performed": "Wykonano",
+      "prescribed": "Przepisano",
       "recorded": "Zarejestrowano",
       "started": "Rozpoczęto",
       "tested": "Badano",
@@ -1019,11 +1007,15 @@
     "expandFilters": "Rozwiń filtry",
     "fallbacks": {
       "allergy": "Alergia",
+      "donation": "Donacja",
       "encounter": "Wizyta",
+      "equipment": "Sprzęt",
       "immunization": "Szczepienie",
+      "injury": "Uraz",
       "medication": "Lek",
       "procedure": "Procedura",
-      "record": "Rekord"
+      "record": "Rekord",
+      "symptom": "Objaw"
     },
     "filterByTag": "Filtruj według tagu: {{tag}}",
     "filtered": "(przefiltrowano)",
@@ -1065,7 +1057,6 @@
     "sortDateNewest": "Data (najnowsze pierwsze)",
     "sortDateOldest": "Data (najstarsze pierwsze)",
     "sortRelevance": "Trafność",
-    "sortTitle": "Tytuł",
     "subtitle": "Przeszukuj całą dokumentację medyczną",
     "subtitles": {
       "result": "Wynik: {{value}}"
@@ -1085,6 +1076,7 @@
     "allergies": "Szukaj alergii, reakcji, tagów...",
     "conditions": "Szukaj schorzeń, notatek, tagów...",
     "emergencyContacts": "Szukaj kontaktów, relacji, telefonu, e-maila...",
+    "equipment": "Szukaj sprzętu...",
     "familyHistory": "Szukaj członków rodziny, schorzeń, notatek...",
     "generic": "Szukaj...",
     "immunizations": "Szukaj szczepień, szczepionek, tagów...",
@@ -1107,6 +1099,7 @@
     "mildImpact": "Łagodny - Niewielki wpływ",
     "moderate": "Umiarkowany - Zauważalne objawy",
     "moderateImpact": "Umiarkowany - Zauważalny wpływ",
+    "none": "Brak - Brak dyskomfortu",
     "severe": "Ciężki - Znacząca reakcja",
     "severeImpact": "Ciężki - Znaczący wpływ"
   },
@@ -1185,7 +1178,6 @@
     "viewModal": {
       "acute": "Ostry",
       "confirmDeleteEpisode": "Czy na pewno chcesz usunąć ten epizod?",
-      "deleteSymptom": "Usuń objaw",
       "editSymptom": "Edytuj objaw",
       "episodeHistory": "Historia epizodów",
       "generalNotes": "Notatki ogólne",
@@ -1228,6 +1220,7 @@
       "createFailed": "Nie udało się utworzyć tagu",
       "deleteFailed": "Nie udało się usunąć tagu",
       "editFailed": "Nie udało się zaktualizować tagu",
+      "invalidCharacters": "Tagi mogą zawierać tylko litery, cyfry oraz . - :",
       "loadFailed": "Nie udało się załadować tagów",
       "replaceFailed": "Nie udało się zastąpić tagu"
     },
@@ -1239,7 +1232,7 @@
     "noTags": "Nie znaleziono tagów",
     "noTagsDescription": "Zacznij używać tagów w swojej dokumentacji medycznej, aby je tutaj zobaczyć.",
     "noTagsSearch": "Brak tagów pasujących do wyszukiwania.",
-    "pressEnterToAdd": "Naciśnij Enter, aby dodać tag",
+    "pressEnterToAdd": "Wpisz tag i naciśnij Enter, aby utworzyć nowy tag",
     "replaceModal": {
       "description": "Spowoduje to zastąpienie \"{{oldTag}}\" przez \"{{newTag}}\" we wszystkich {{count}} rekordach.",
       "description_one": "Spowoduje to zastąpienie \"{{oldTag}}\" przez \"{{newTag}}\" w {{count}} rekordzie.",
@@ -1287,7 +1280,6 @@
     "createNew": "Utwórz nowe",
     "form": {
       "createTreatment": "Utwórz leczenie",
-      "createWithLinks": "Tworzenie planu leczenia i łączenie elementów...",
       "creatingWithLinks": "Tworzenie leczenia i łączenie elementów...",
       "descriptionDesc": "Krótki opis leczenia",
       "descriptionPlaceholder": "Opisz leczenie",
@@ -1321,6 +1313,85 @@
       "updateTreatment": "Aktualizuj leczenie"
     },
     "linkExisting": "Powiąż istniejące",
+    "links": {
+      "addEquipmentFailed": "Nie udało się połączyć sprzętu",
+      "chooseEquipment": "Wybierz sprzęt do połączenia",
+      "chooseLabResults": "Wybierz wyniki laboratoryjne do połączenia",
+      "chooseMedications": "Wybierz leki do połączenia",
+      "chooseVisits": "Wybierz wizyty do połączenia",
+      "createAndLinkEquipment": "Utwórz i połącz sprzęt",
+      "deleteEquipmentFailed": "Nie udało się usunąć powiązania sprzętu",
+      "durationExample": "np. 2 tygodnie, do ustąpienia objawów",
+      "durationOptional": "Czas trwania (opcjonalnie)",
+      "durationPlaceholder": "Czas trwania (np. 2 tygodnie)",
+      "equipmentFallback": "ID sprzętu: {{id}}",
+      "equipmentModalTitle": "Połącz sprzęt z leczeniem",
+      "equipmentNotePlaceholder": "Opisz, jak ten sprzęt wiąże się z leczeniem",
+      "expectedFrequencyDescription": "Jak często należy wykonywać to badanie",
+      "expectedFrequencyExample": "np. co miesiąc, co tydzień, w razie potrzeby",
+      "expectedFrequencyOptional": "Oczekiwana częstotliwość (opcjonalnie)",
+      "expectedFrequencyPlaceholder": "Oczekiwana częstotliwość (np. co miesiąc)",
+      "labResultFallback": "ID wyniku laboratoryjnego: {{id}}",
+      "labResultNotePlaceholder": "Opisz, jak ten wynik laboratoryjny wiąże się z leczeniem",
+      "labResultsEmpty": "Połącz wyniki laboratoryjne, aby śledzić badania wyjściowe, kontrolne i oceniające efekty.",
+      "labResultsModalTitle": "Połącz wyniki laboratoryjne z leczeniem",
+      "linkSelectedCount": "Powiąż wybrane ({{count}})",
+      "linkSettings": "Ustawienia powiązania",
+      "loadEquipmentFailed": "Nie udało się wczytać powiązań sprzętu",
+      "medicationFallback": "ID leku: {{id}}",
+      "medicationNotePlaceholder": "Opisz, jak ten lek wiąże się z leczeniem",
+      "medicationsEmpty": "Połącz leki, aby śledzić, co przepisano w ramach tego planu leczenia.",
+      "medicationsModalTitle": "Połącz leki z leczeniem",
+      "model": "Numer modelu",
+      "overridePharmacy": "Zmień aptekę",
+      "overridePrescriber": "Zmień osobę przepisującą",
+      "pharmacy": "Apteka dla leczenia",
+      "pharmacyFallback": "Apteka nr {{id}}",
+      "prescriber": "Osoba przepisująca w leczeniu",
+      "purposeDescription": "Dlaczego to badanie jest częścią planu leczenia",
+      "purposeOptional": "Cel (opcjonalnie)",
+      "result": "Wynik",
+      "selectEquipment": "Wybierz sprzęt",
+      "selectLabResults": "Wybierz wyniki laboratoryjne",
+      "selectMedications": "Wybierz leki",
+      "selectPurpose": "Wybierz cel",
+      "selectVisitType": "Wybierz rodzaj wizyty",
+      "selectVisits": "Wybierz wizyty",
+      "specificDosageDescription": "Zastępuje domyślną dawkę leku w tym leczeniu",
+      "specificDosageExample": "np. 400 mg 3x dziennie z posiłkami",
+      "specificDosageOptional": "Dawka szczególna (opcjonalnie)",
+      "specificDosagePlaceholder": "Dawka szczególna (np. 400 mg 3x dziennie)",
+      "specificFrequencyPlaceholder": "Częstotliwość (np. co 8 godzin)",
+      "specificSettingsDescription": "Ustawienia sprzętu właściwe dla tego leczenia",
+      "specificSettingsExample": "np. Ciśnienie: 10 cmH2O, Przepływ: 2 l/min",
+      "specificSettingsOptional": "Ustawienia szczególne (opcjonalnie)",
+      "specificSettingsPlaceholder": "Ustawienia szczególne (np. Ciśnienie: 10 cmH2O)",
+      "timingExample": "np. Przyjąć 30 min przed fizjoterapią",
+      "timingOptional": "Wskazówki dotyczące pory przyjmowania (opcjonalnie)",
+      "timingPlaceholder": "Wskazówki dotyczące pory przyjmowania",
+      "updateEquipmentFailed": "Nie udało się zaktualizować powiązania sprzętu",
+      "usageFrequencyDescription": "Jak często ten sprzęt jest używany w tym leczeniu",
+      "usageFrequencyExample": "np. co noc, w razie potrzeby, 3x dziennie",
+      "usageFrequencyOptional": "Częstotliwość użycia (opcjonalnie)",
+      "usageFrequencyPlaceholder": "Częstotliwość użycia (np. co noc, w razie potrzeby)",
+      "visitFallback": "Wizyta",
+      "visitLabel": "Etykieta wizyty",
+      "visitLabelDescription": "Przypisz tę wizytę do etapu planu leczenia",
+      "visitLabelOptional": "Etykieta wizyty (opcjonalnie)",
+      "visitLabels": {
+        "final": "Wizyta końcowa",
+        "followUp": "Wizyta kontrolna",
+        "initial": "Wizyta wstępna",
+        "review": "Przegląd"
+      },
+      "visitNotePlaceholder": "Opisz, jak ta wizyta wiąże się z leczeniem",
+      "visitSequenceDescription": "Kolejność tej wizyty w planie leczenia",
+      "visitSequenceExample": "np. 1, 2, 3...",
+      "visitSequenceOptional": "Kolejność wizyty (opcjonalnie)",
+      "visitSequencePlaceholder": "Kolejność wizyty (1, 2, 3...)",
+      "visitsEmpty": "Połącz wizyty, aby śledzić wizyty związane z tym planem leczenia.",
+      "visitsModalTitle": "Połącz wizyty z leczeniem"
+    },
     "loadingTreatments": "Ładowanie leczenia...",
     "medications": {
       "default": "(z leku)",
@@ -1332,8 +1403,10 @@
     },
     "mode": {
       "advancedDescription": "Plan skoncentrowany na lekach z możliwością nadpisania dla każdego leku",
+      "confirmSimpleDropsMedications": "Tryb prosty nie łączy leków. Przełączyć na tryb prosty i usunąć wybrane leki?",
       "label": "Tryb leczenia",
       "simple": "Prosty",
+      "simpleBlockedByMedications": "Zapisany plan leczenia nie może przejść w tryb prosty, dopóki ma powiązane leki. Najpierw usuń powiązania na karcie Leki.",
       "simpleDescription": "Podstawowe śledzenie z harmonogramem i dawkowaniem"
     },
     "noEquipmentLinkedDescription": "Wyszukaj i powiąż sprzęt medyczny używany w tym leczeniu.",
@@ -1358,15 +1431,14 @@
     }
   },
   "validation": {
-    "fieldRequired": "{{field}} is required",
-    "noPatientSelected": "No patient selected. Please select a patient first."
+    "fieldRequired": "Pole {{field}} jest wymagane",
+    "noPatientSelected": "Nie wybrano pacjenta. Najpierw wybierz pacjenta."
   },
   "viewToggle": {
     "cards": "Karty",
     "components": "Wyniki testów",
     "label": "Tryb widoku",
     "labwork": "Badania",
-    "stacked": "Skumulowane",
     "table": "Tabela"
   },
   "visits": {
@@ -1379,10 +1451,7 @@
     "editVisit": "Edytuj wizytę",
     "form": {
       "addVisit": "Dodaj wizytę",
-      "chooseLabResultsToLink": "Choose lab results to link",
-      "labResultsDescription": "Link lab results relevant to this visit. You can set purpose and notes after creating the visit.",
       "savingVisit": "Zapisywanie wizyty...",
-      "selectLabResults": "Select Lab Results",
       "tabs": {
         "clinical": "Kliniczne",
         "visitInfo": "Informacje o wizycie"
@@ -1391,8 +1460,8 @@
     },
     "loadingVisits": "Ładowanie wizyt...",
     "notifications": {
-      "labResultLinkFailed": "Visit was created, but some lab results could not be linked. You can link them manually by editing the visit.",
-      "labResultLinkWarning": "Lab Result Linking Issue"
+      "relationshipLinkFailed": "Wizyta została utworzona, ale nie udało się zapisać niektórych powiązań. Możesz je dodać, edytując wizytę.",
+      "relationshipLinkWarning": "Problem z powiązaniami"
     },
     "noVisitsFound": "Nie znaleziono wizyt medycznych",
     "table": {
@@ -1403,7 +1472,6 @@
     "viewModal": {
       "chiefComplaint": "Główna dolegliwość",
       "clinicalInformation": "Informacje kliniczne",
-      "editVisit": "Edytuj wizytę",
       "followUpInstructions": "Instrukcje kontrolne",
       "generalVisit": "Wizyta ogólna",
       "location": "Lokalizacja",
@@ -1415,6 +1483,17 @@
       "title": "Wizyta - {{date}}",
       "treatmentPlan": "Plan leczenia",
       "visitInformation": "Informacje o wizycie"
+    },
+    "relationships": {
+      "availableToLink": "Dostępne do powiązania: {{count}}",
+      "confirmRemove": "Usunąć to powiązanie?",
+      "editLink": "Edytuj notatkę powiązania",
+      "linkSelected": "Powiąż wybrane",
+      "modalTitle": "Powiąż: {{section}}",
+      "none": "Nic jeszcze nie powiązano.",
+      "purpose": "Cel",
+      "removeLink": "Usuń powiązanie",
+      "selectPlaceholder": "Wybierz rekordy do powiązania"
     }
   },
   "vitals": {

@@ -3,17 +3,15 @@ from dataclasses import asdict, is_dataclass
 from datetime import datetime, timedelta
 from typing import Any, Dict, Generic, List, Optional, Type, TypeVar, Union
 
-from fastapi.encoders import jsonable_encoder
-from sqlalchemy import and_, asc, desc, text
+from sqlalchemy import and_, asc, desc, func, select, text
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.database.utils import get_database_type
 from app.core.logging.config import get_logger
-from app.core.logging.constants import (
-    LogFields,
-    format_log_message,
-    sanitize_log_input,
-)
+from app.core.logging.constants import LogFields, format_log_message
+from app.core.utils.datetime_utils import get_utc_now, to_utc
+from app.schemas.merged_rules import check_merged_rules
 
 # Define the type variables for the Generic class
 ModelType = TypeVar("ModelType")
@@ -72,8 +70,8 @@ class QueryMixin:
             # Get recent records
             records = crud.query(db, date_range={
                 "field": "created_at",
-                "start": datetime.now() - timedelta(days=7),
-                "end": datetime.now()
+                "start": get_utc_now() - timedelta(days=7),
+                "end": get_utc_now()
             })
 
             # Search by name
@@ -201,12 +199,12 @@ class QueryMixin:
         load_relations: Optional[List[str]] = None,
     ) -> List[ModelType]:
         """Backward compatibility wrapper for get_recent_records."""
-        start_date = datetime.now() - timedelta(days=days)
+        start_date = get_utc_now() - timedelta(days=days)
         return self.get_by_date_range(
             db=db,
             date_field=date_field,
             start_date=start_date,
-            end_date=datetime.now(),
+            end_date=get_utc_now(),
             skip=skip,
             limit=limit,
             order_by=order_by,
@@ -314,13 +312,13 @@ class QueryMixin:
         self, db: Session, date_field: str = "created_at", days: int = 7, **kwargs
     ) -> List[ModelType]:
         """Convenience method for getting recent records."""
-        start_date = datetime.now() - timedelta(days=days)
+        start_date = get_utc_now() - timedelta(days=days)
         return self.query(
             db,
             date_range={
                 "field": date_field,
                 "start": start_date,
-                "end": datetime.now(),
+                "end": get_utc_now(),
             },
             **kwargs,
         )
@@ -367,30 +365,6 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
         self.model_name = model.__name__.lower()
         self.logger = get_logger(f"crud.{self.model_name}", "app")
 
-    def _sanitize_for_logging(self, data: Dict[str, Any]) -> Dict[str, Any]:
-        """Sanitize sensitive data before logging."""
-        sanitized = {}
-        sensitive_fields = {
-            "password",
-            "token",
-            "secret",
-            "key",
-            "ssn",
-            "social_security",
-        }
-
-        for key, value in data.items():
-            if any(sensitive in key.lower() for sensitive in sensitive_fields):
-                sanitized[key] = "[REDACTED]"
-            elif isinstance(value, str):
-                sanitized[key] = sanitize_log_input(
-                    str(value)[:100]
-                )  # Truncate long strings
-            else:
-                sanitized[key] = str(value)[:100] if value is not None else None
-
-        return sanitized
-
     def _log_operation(self, operation: str, **context):
         """Log CRUD operations with consistent format."""
         log_data = {
@@ -407,8 +381,6 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
 
     def _convert_timezone_fields(self, obj_data: Dict[str, Any]) -> Dict[str, Any]:
         """Convert timezone fields from user input to UTC."""
-        from app.core.utils.datetime_utils import to_utc
-
         converted_data = obj_data.copy()
         for field in self.timezone_fields:
             if field in converted_data and converted_data[field] is not None:
@@ -517,6 +489,14 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
             self.logger.error("Error retrieving %s records: %s", self.model_name, e)
             raise
 
+    def _before_commit(self, db: Session, db_obj: ModelType) -> None:
+        """Hook run by ``create`` and ``update`` just before they commit.
+
+        Subclasses override it to write records that must be saved together with
+        ``db_obj`` or not at all. ``db_obj`` is in the session but may not be
+        flushed yet (``create`` has no id until it is).
+        """
+
     def create(self, db: Session, *, obj_in: CreateSchemaType) -> ModelType:
         """Create a new record with simplified error handling."""
         # Normalize input to dictionary, keeping Python types for SQLAlchemy
@@ -538,6 +518,7 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
         db.add(db_obj)
 
         try:
+            self._before_commit(db, db_obj)
             db.commit()
             db.refresh(db_obj)
             self.logger.info(
@@ -552,25 +533,34 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
                 f"Integrity error creating {self.model_name}: {error_msg}"
             )
 
-            # Try sequence fix for duplicate key errors
-            if "duplicate key" in error_msg.lower():
-                if self._fix_sequence(db):
+            message = error_msg.lower()
+            if "duplicate key" in message:
+                duplicate_orig = e.orig
+                # Only a clash on the id itself means the sequence fell behind
+                if "key (id)=" in message and self._fix_sequence(db):
                     self.logger.info(
                         f"Applied sequence fix for {self.model_name}, retrying creation"
                     )
                     db_obj = self.model(**obj_in_data)
                     db.add(db_obj)
-                    db.commit()
-                    db.refresh(db_obj)
-                    self.logger.info(
-                        f"Successfully created {self.model_name} record {db_obj.id} after sequence fix"
-                    )
-                    return db_obj
-                # If sequence fix didn't help, it's a real duplicate
+                    try:
+                        self._before_commit(db, db_obj)
+                        db.commit()
+                    except IntegrityError as retry_error:
+                        db.rollback()
+                        duplicate_orig = retry_error.orig
+                    else:
+                        db.refresh(db_obj)
+                        self.logger.info(
+                            f"Successfully created {self.model_name} record {db_obj.id} after sequence fix"
+                        )
+                        return db_obj
                 raise IntegrityError(
-                    f"Duplicate {self.model_name} record", orig=e.orig, params=None
+                    f"Duplicate {self.model_name} record",
+                    orig=duplicate_orig,
+                    params=None,
                 )
-            if "foreign key" in error_msg.lower():
+            if "foreign key" in message:
                 raise IntegrityError(
                     f"Invalid reference in {self.model_name}", orig=e.orig, params=None
                 )
@@ -587,39 +577,45 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
             raise
 
     def _fix_sequence(self, db: Session) -> bool:
-        """Simplified sequence fix for PostgreSQL."""
+        """Move the id sequence past the highest id; True on success.
+
+        PostgreSQL only: always False on other databases.
+        """
+        if get_database_type(db) != "postgresql":
+            return False
+        table_name = self.model.__tablename__
+        log_context = {
+            LogFields.MODEL: self.model_name,
+            LogFields.OPERATION: "sequence_fix",
+            "table_name": table_name,
+        }
         try:
-            table_name = self.model.__tablename__
-
             self.logger.debug(
-                f"Attempting sequence fix for {self.model_name}",
-                extra={
-                    LogFields.MODEL: self.model_name,
-                    LogFields.OPERATION: "sequence_fix",
-                    "table_name": table_name,
-                },
+                f"Attempting sequence fix for {self.model_name}", extra=log_context
             )
 
-            # Get max ID and reset sequence
-            max_id = (
-                db.execute(
-                    text(f"SELECT COALESCE(MAX(id), 0) FROM {table_name}")
-                ).scalar()
-                or 0
+            max_id = db.scalar(select(func.coalesce(func.max(self.model.id), 0)))
+            # is_called false on an empty table, so the next id is 1 rather than 2
+            new_value = db.scalar(
+                text(
+                    "SELECT setval(pg_get_serial_sequence(:table, 'id'), "
+                    "GREATEST(:max_id, 1), :max_id > 0)"
+                ),
+                {"table": table_name, "max_id": max_id},
             )
-            sequence_name = f"{table_name}_id_seq"
-            db.execute(text(f"SELECT setval('{sequence_name}', {max_id + 1})"))
+            if new_value is None:
+                # setval(NULL, ...) is a silent no-op: the id column owns no sequence
+                db.rollback()
+                self.logger.warning(
+                    f"No sequence owned by {self.model_name}.id; nothing to fix",
+                    extra=log_context,
+                )
+                return False
             db.commit()
 
             self.logger.info(
                 f"Successfully fixed sequence for {self.model_name}",
-                extra={
-                    LogFields.MODEL: self.model_name,
-                    LogFields.OPERATION: "sequence_fix",
-                    "table_name": table_name,
-                    "max_id": max_id,
-                    "new_sequence_value": max_id + 1,
-                },
+                extra={**log_context, "max_id": max_id},
             )
 
             return True
@@ -645,7 +641,13 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
         db_obj: ModelType,
         obj_in: Union[UpdateSchemaType, Dict[str, Any]],
     ) -> ModelType:
-        """Update an existing record."""
+        """Update an existing record.
+
+        Raises:
+            MergedRuleError: if ``obj_in``'s sent fields over ``db_obj`` break one
+                of its ``MERGED_RULES``; nothing is written
+        """
+        check_merged_rules(obj_in, db_obj)
         record_id = str(db_obj.id)  # type: ignore
 
         # Normalize input to dictionary, keeping Python types for SQLAlchemy
@@ -667,19 +669,18 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
                     old_value = getattr(db_obj, field, None)
                     setattr(db_obj, field, value)
 
-                    # Only log and count fields that actually changed
                     if old_value != value:
                         updated_fields.append(field)
-                        self.logger.debug(
-                            f"Updated {self.model_name}.{field}: {old_value} → {value}"
-                        )
 
             db.add(db_obj)
+            self._before_commit(db, db_obj)
             db.commit()
             db.refresh(db_obj)
 
+            # Field names only: values are patient data
             self.logger.info(
-                f"Successfully updated {self.model_name} record {record_id} ({len(updated_fields)} fields)"
+                f"Successfully updated {self.model_name} record {record_id} ({len(updated_fields)} fields)",
+                extra={"updated_fields": updated_fields},
             )
             return db_obj
 
@@ -718,8 +719,8 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
             )
             raise
 
-    def delete(self, db: Session, *, id: int) -> ModelType:
-        """Delete a record by ID."""
+    def delete(self, db: Session, *, id: int, commit: bool = True) -> ModelType:
+        """Delete and flush a record; commit only when requested."""
         record_id = str(id)
 
         self.logger.info(
@@ -747,23 +748,11 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
                 # This will be caught by endpoints and converted to NotFoundException
                 raise ValueError(f"{self.model_name} with id {id} not found")
 
-            # Log some key fields before deletion (for audit purposes)
-            obj_data = jsonable_encoder(obj)
-            sanitized_data = self._sanitize_for_logging(obj_data)
-
-            self.logger.info(
-                f"Deleting {self.model_name} record with data",
-                extra={
-                    LogFields.MODEL: self.model_name,
-                    LogFields.OPERATION: "delete",
-                    LogFields.RECORD_ID: record_id,
-                    LogFields.DATA: sanitized_data,
-                    LogFields.STATUS: "confirmed",
-                },
-            )
-
             db.delete(obj)
-            db.commit()
+            if commit:
+                db.commit()
+            else:
+                db.flush()
 
             self.logger.info(
                 f"Successfully deleted {self.model_name} record",
@@ -778,7 +767,8 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
             return obj
 
         except IntegrityError as e:
-            db.rollback()
+            if commit:
+                db.rollback()
             error_msg = str(e.orig)
             self.logger.error(
                 f"Integrity error deleting {self.model_name} {record_id}: {error_msg}",
@@ -798,7 +788,8 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
                 )
             raise
         except Exception as e:
-            db.rollback()
+            if commit:
+                db.rollback()
             self.logger.error(
                 f"Unexpected error deleting {self.model_name} record",
                 extra={

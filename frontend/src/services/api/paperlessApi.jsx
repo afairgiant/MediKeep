@@ -1,5 +1,6 @@
 import logger from '../logger';
 
+import { PAPERLESS_TASK_PERMISSION_DENIED_CODE } from '../../constants/paperlessSettings';
 import { apiService } from './index';
 
 /**
@@ -14,25 +15,36 @@ import { apiService } from './index';
  * @param {string} username - Username for authentication (optional if apiToken provided)
  * @param {string} password - Password for authentication (optional if apiToken provided)
  * @param {string} apiToken - API token for authentication (optional)
+ * @param {string} authMethod - Method whose saved credentials to test when none are typed (optional)
  * @returns {Promise} Connection test results
  */
 export const testPaperlessConnection = async (
   paperlessUrl,
   username,
   password,
-  apiToken
+  apiToken,
+  authMethod
 ) => {
   const payload = {
     paperless_url: paperlessUrl,
   };
 
+  if (authMethod) {
+    payload.paperless_auth_method = authMethod;
+  }
+
   // Add API token if provided (prioritized over username/password)
   if (apiToken) {
     payload.paperless_api_token = apiToken;
   } else {
-    // Only add username/password if no API token is provided
-    payload.paperless_username = username;
-    payload.paperless_password = password;
+    // Only add username/password if no API token is provided. Omit blank
+    // values so the backend falls back to the saved credentials.
+    if (username) {
+      payload.paperless_username = username;
+    }
+    if (password) {
+      payload.paperless_password = password;
+    }
   }
 
   return apiService.post('/paperless/test-connection', payload);
@@ -200,6 +212,8 @@ export const pollPaperlessTaskStatus = async (
   const FOREGROUND_ATTEMPTS = 30; // 30 seconds of foreground polling
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    let pollError = null;
+
     try {
       const response = await apiService.get(
         `/paperless/tasks/${taskUuid}/status`
@@ -217,44 +231,55 @@ export const pollPaperlessTaskStatus = async (
         );
         return response;
       }
-
-      // After 30 seconds (30 attempts), transition to background processing
-      if (attempt === FOREGROUND_ATTEMPTS - 1 && onBackgroundTransition) {
-        logger.info(
-          `🔄 Transitioning to background processing after ${FOREGROUND_ATTEMPTS} attempts`
-        );
-
-        // Notify caller that we're going to background
-        onBackgroundTransition(taskUuid);
-
-        // Return a special "processing" status to indicate background mode
+    } catch (error) {
+      // Retrying cannot help until the permission is granted; the server-side lookup takes over
+      if (error.errorCode === PAPERLESS_TASK_PERMISSION_DENIED_CODE) {
         return {
           status: 'PROCESSING_BACKGROUND',
           task_uuid: taskUuid,
-          message:
-            'Task is taking longer than expected, continuing in background',
+          taskPermissionDenied: true,
+          message: error.message,
         };
       }
-
-      // Wait before next attempt if task is still pending/running
-      if (attempt < maxAttempts - 1) {
-        // Use longer intervals after transitioning to background (if we somehow get here)
-        const currentInterval =
-          attempt >= FOREGROUND_ATTEMPTS ? 10000 : intervalMs;
-        logger.info(`⏱️ Waiting ${currentInterval}ms before next attempt...`);
-        await new Promise(resolve => setTimeout(resolve, currentInterval));
-      }
-    } catch (error) {
+      pollError = error;
       logger.info(
         `❌ Attempt ${attempt + 1}/${maxAttempts} failed:`,
         error.message
       );
-      // If we can't get task status, continue polling unless it's the last attempt
-      if (attempt === maxAttempts - 1) {
-        throw new Error(`Task status polling failed: ${error.message}`);
-      }
-      await new Promise(resolve => setTimeout(resolve, intervalMs));
     }
+
+    // After the foreground window, hand off to background processing whether
+    // the status checks are pending or failing. Otherwise an erroring status
+    // endpoint keeps the caller (and its upload dialog) waiting for the whole
+    // maxAttempts window.
+    if (attempt === FOREGROUND_ATTEMPTS - 1 && onBackgroundTransition) {
+      logger.info(
+        `🔄 Transitioning to background processing after ${FOREGROUND_ATTEMPTS} attempts`
+      );
+
+      // Notify caller that we're going to background
+      onBackgroundTransition(taskUuid);
+
+      // Return a special "processing" status to indicate background mode
+      return {
+        status: 'PROCESSING_BACKGROUND',
+        task_uuid: taskUuid,
+        message:
+          'Task is taking longer than expected, continuing in background',
+      };
+    }
+
+    if (attempt === maxAttempts - 1) {
+      if (pollError) {
+        throw new Error(`Task status polling failed: ${pollError.message}`);
+      }
+      break;
+    }
+
+    // Use longer intervals once past the foreground window (no background handler)
+    const currentInterval = attempt >= FOREGROUND_ATTEMPTS ? 10000 : intervalMs;
+    logger.info(`⏱️ Waiting ${currentInterval}ms before next attempt...`);
+    await new Promise(resolve => setTimeout(resolve, currentInterval));
   }
 
   throw new Error('Task polling timeout - task may still be processing');

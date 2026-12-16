@@ -42,14 +42,11 @@ import {
   SearchResultCard,
   SearchPreviewPanel,
   SearchResultsHeader,
-  ICON_MAP,
-  FALLBACK_ICON,
-  getTypeLabel,
-  RECORD_TYPE_TO_TAG_ENTITY,
-  getItemDateWithLabel,
+  toSearchRow,
   flattenTagResults,
   toISODateStr,
 } from '../components/search';
+import { RECORD_TYPE_TO_TAG_ENTITY } from '../constants/searchRecordTypes';
 import AnimatedCardGrid from '../components/shared/AnimatedCardGrid';
 import EmptyState from '../components/shared/EmptyState';
 import { useTagColors } from '../hooks/useTagColors';
@@ -58,6 +55,9 @@ import { useDateFormat } from '../hooks/useDateFormat';
 import { usePersistedViewMode } from '../hooks/usePersistedViewMode';
 import { useSearchHistory } from '../hooks/useSearchHistory';
 import logger from '../services/logger';
+import { timezoneService } from '../services/timezoneService';
+import { useTimezoneReady } from '../hooks/useTimezoneReady';
+import { formatDateInputChange } from '../utils/dateUtils';
 
 const DEFAULT_PAGE_SIZE = 10;
 const PAGE_SIZE_OPTIONS = ['10', '20', '50'];
@@ -67,8 +67,10 @@ const SearchResults = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { patient: currentPatient } = useCurrentPatient();
   const { formatDate } = useDateFormat();
+  // The date filter below uses the server's timezone
+  const timezoneReady = useTimezoneReady();
   const { getTagColor, tagEntries, isLoading: isLoadingTags } = useTagColors();
-  const { t } = useTranslation(['common', 'shared']);
+  const { t, i18n } = useTranslation(['common', 'shared']);
   const initialLoadDone = useRef(false);
   const initialTagSearchDone = useRef(false);
   const [viewMode, setViewMode] = usePersistedViewMode('search', 'table');
@@ -480,32 +482,18 @@ const SearchResults = () => {
 
   // All results are paginated client-side. The backend returns per-type batches
   // (not a single global page), so we combine everything and slice here.
-  const allFilteredResults = useMemo(() => {
-    const textRows = results.map(result => {
-      const IconComponent = ICON_MAP[result.icon] || FALLBACK_ICON;
-      const dateInfo = getItemDateWithLabel(
-        result.type,
-        result.data || result,
-        t
-      );
-      return {
-        type: result.type,
-        id: result.id,
-        title: result.title,
-        subtitle: result.subtitle,
-        date: result.date,
-        dateLabel: dateInfo.label,
-        icon: IconComponent,
-        color: result.color || 'gray',
-        typeLabel: getTypeLabel(t, result.type),
-        tags: result.tags || [],
-        route: searchService.getRecordRoute(result.type, result.id),
-        _source: 'text',
-      };
-    });
+  // Built from the raw items so translated text follows a language change
+  const textRows = useMemo(
+    () => results.map(r => toSearchRow(r.type, r.data, t, 'text')),
+    [results, t]
+  );
+  const tagRows = useMemo(
+    () => flattenTagResults(tagResults, t),
+    [tagResults, t]
+  );
 
+  const allFilteredResults = useMemo(() => {
     const hasTagFilter = selectedTags.length > 0;
-    const tagRows = flattenTagResults(tagResults, t);
 
     // No tag filter active: show text results only
     let merged;
@@ -527,11 +515,14 @@ const SearchResults = () => {
     // Apply client-side date range filter (tag search results lack server-side date filtering)
     let dateFiltered = merged;
     if (dateRange[0] !== null || dateRange[1] !== null) {
+      // Compared as calendar dates, so both end days are included
+      const from = formatDateInputChange(dateRange[0]);
+      const to = formatDateInputChange(dateRange[1]);
       dateFiltered = merged.filter(r => {
-        if (!r.date) return false;
-        const itemDate = new Date(r.date);
-        if (dateRange[0] && itemDate < dateRange[0]) return false;
-        if (dateRange[1] && itemDate > dateRange[1]) return false;
+        const day = timezoneService.getDateKey(r.date);
+        if (!day) return false;
+        if (from && day < from) return false;
+        if (to && day > to) return false;
         return true;
       });
     }
@@ -561,19 +552,39 @@ const SearchResults = () => {
         const bTitle = (b.title || '').toLowerCase();
         return bTitle.localeCompare(aTitle);
       }
+      if (sortBy === 'type' || sortBy === 'type_desc') {
+        const cmp = (a.typeLabel || '').localeCompare(
+          b.typeLabel || '',
+          i18n.language
+        );
+        return sortBy === 'type' ? cmp : -cmp;
+      }
       return 0;
     });
 
     return sorted;
-  }, [results, tagResults, selectedTags, query, sortBy, dateRange, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- timezoneReady is not read here: timezoneService is, and this redoes the result once its zone loads
+  }, [
+    textRows,
+    tagRows,
+    selectedTags,
+    query,
+    sortBy,
+    dateRange,
+    i18n.language,
+    timezoneReady,
+  ]);
+
+  const totalPages = Math.ceil(allFilteredResults.length / pageSize);
+  // The date filter can leave fewer pages than the page asked for (for example
+  // once the timezone loads), so show the last page rather than an empty one
+  const activePage = Math.min(currentPage, Math.max(1, totalPages));
 
   // Client-side page slice
   const mergedResults = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
+    const start = (activePage - 1) * pageSize;
     return allFilteredResults.slice(start, start + pageSize);
-  }, [allFilteredResults, currentPage, pageSize]);
-
-  const totalPages = Math.ceil(allFilteredResults.length / pageSize);
+  }, [allFilteredResults, activePage, pageSize]);
 
   // ---------------------------------------------------------------------------
   // Sortable column header helper
@@ -812,10 +823,20 @@ const SearchResults = () => {
                   <Table highlightOnHover striped>
                     <Table.Thead>
                       <Table.Tr>
-                        <Table.Th style={{ width: 140 }}>
-                          <Text size="sm" fw={500}>
-                            {t('search.columnType', 'Type')}
-                          </Text>
+                        <Table.Th
+                          onClick={() => handleColumnSort('type', 'type_desc')}
+                          style={{
+                            cursor: 'pointer',
+                            userSelect: 'none',
+                            width: 140,
+                          }}
+                        >
+                          <Group gap={4} wrap="nowrap">
+                            <Text size="sm" fw={500}>
+                              {t('search.columnType', 'Type')}
+                            </Text>
+                            {getSortIcon('type', 'type_desc')}
+                          </Group>
                         </Table.Th>
                         <Table.Th
                           onClick={() =>
@@ -910,7 +931,7 @@ const SearchResults = () => {
               {totalPages > 1 && (
                 <Pagination
                   total={totalPages}
-                  value={currentPage}
+                  value={activePage}
                   onChange={handlePageChange}
                   size="sm"
                 />

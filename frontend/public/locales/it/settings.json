@@ -30,6 +30,24 @@
       "title": "Segnala un Problema"
     }
   },
+  "integration": {
+    "enable": "Abilita l'integrazione con {{name}}",
+    "serverUrl": "URL Server",
+    "defaultUrlDescription": "HTTP è consentito per gli indirizzi locali, HTTPS è richiesto per gli URL esterni",
+    "urlRequired": "L'URL è obbligatorio",
+    "urlInvalid": "Formato URL non valido",
+    "urlBadScheme": "L'URL deve iniziare con http:// o https://",
+    "apiToken": "Token API",
+    "tokenPlaceholder": "Inserisci il tuo token API",
+    "tokenSavedPlaceholder": "Token salvato - lascia vuoto per mantenere quello attuale",
+    "tokenTooShort": "Il token sembra troppo corto",
+    "tokenRequired": "Il token API è obbligatorio",
+    "testConnection": "Testa Connessione",
+    "testing": "Test in corso...",
+    "connectedTo": "Connessione a {{name}} riuscita",
+    "connectionFailedTo": "Impossibile connettersi a {{name}}. Verifica l'URL e le credenziali.",
+    "statusConnected": "Connesso"
+  },
   "paperlessConnection": {
     "privateUrlNote": "Gli indirizzi privati e interni (localhost, 192.168.x.x, 10.x.x.x) sono supportati per le installazioni self-hosted. Gli indirizzi di metadati cloud e link-local (169.254.x.x) sono sempre bloccati per sicurezza. Se l'amministratore ha limitato le integrazioni agli indirizzi pubblici, gli URL privati verranno rifiutati.",
     "apiTokenHelp": "Il tuo token API paperless-ngx. Lo trovi nel pannello admin di Paperless sotto Impostazioni.",
@@ -47,7 +65,19 @@
     "urlLabel": "URL Server",
     "usernameHelp": "Il tuo nome utente paperless-ngx.",
     "usernameLabel": "Nome Utente",
-    "usernamePassword": "Nome Utente e Password"
+    "usernamePassword": "Nome Utente e Password",
+    "authMethodDescription": "I token API sono più sicuri. Generane uno nel pannello di amministrazione di Paperless-ngx.",
+    "noSavedCredentials": "Nessuna credenziale salvata per questo metodo. Inseriscile qui sotto per utilizzarlo.",
+    "usernamePlaceholder": "Inserisci il tuo nome utente",
+    "passwordPlaceholder": "Inserisci la tua password",
+    "passwordSavedPlaceholder": "Password salvata - lascia vuoto per mantenere quella attuale",
+    "autoSyncLabel": "Abilita il controllo automatico dello stato di sincronizzazione",
+    "autoSyncDescription": "Controlla automaticamente se i documenti esistono ancora in Paperless quando le pagine vengono caricate",
+    "syncTagsLabel": "Sincronizza tag e categorie dei documenti",
+    "syncTagsDescription": "Mantieni sincronizzati i metadati dei documenti con Paperless (In arrivo)",
+    "loadingSettings": "Caricamento impostazioni...",
+    "credentialsIncomplete": "Inserisci sia il nome utente sia la password per testare la connessione.",
+    "taskPermissionMissing": "Connesso, ma questo account Paperless non può leggere le attività di caricamento, quindi MediKeep deve cercare i nuovi caricamenti in base al nome del file. In Paperless, concedi all'account il permesso Visualizza su PaperlessTask (Impostazioni > Utenti e gruppi > modifica utente > Permessi)."
   },
   "papra": {
     "privateUrlNote": "Gli indirizzi privati e interni (localhost, 192.168.x.x, 10.x.x.x) sono supportati per le installazioni self-hosted. Gli indirizzi di metadati cloud e link-local (169.254.x.x) sono sempre bloccati per sicurezza. Se l'amministratore ha limitato le integrazioni agli indirizzi pubblici, gli URL privati verranno rifiutati.",
@@ -61,6 +91,16 @@
     "urlPlaceholder": "https://la-tua-istanza-papra.com"
   },
   "preferences": {
+    "hemoglobinUnit": {
+      "description": "Unità usata per inserire e mostrare i valori di emoglobina delle donazioni di sangue. I valori salvati non cambiano.",
+      "title": "Unità dell'emoglobina"
+    },
+    "bloodDonationIntervals": {
+      "days": "giorni",
+      "description": "Numero minimo di giorni dopo una donazione prima di poter donare di nuovo. Regola questi valori in base alle linee guida del tuo servizio di donazione del sangue.",
+      "reset": "Ripristina valori predefiniti",
+      "title": "Intervalli di Donazione del Sangue"
+    },
     "dateFormat": {
       "description": "Scegli come vengono visualizzate le date nell'applicazione",
       "dmy": "DD/MM/YYYY (UK/Internazionale)",
@@ -149,13 +189,100 @@
         "title": "Cambio Password Richiesto"
       },
       "newPassword": "Nuova Password",
-      "passwordHelp": "Almeno 6 caratteri, deve includere una lettera e un numero."
+      "passwordHelp": "Almeno 6 caratteri, deve includere una lettera e un numero.",
+      "revokeMcpTokens": "Revoca anche i token MCP (gli agenti IA perdono l'accesso)"
+    },
+    "sessions": {
+      "button": "Disconnetti gli altri dispositivi",
+      "confirmBody": "Tutti gli altri browser e dispositivi connessi al tuo account verranno disconnessi, e i browser memorizzati chiederanno di nuovo un codice. Qui rimarrai connesso.",
+      "confirmBodyMcp": "Anche i tuoi token MCP vengono revocati, quindi gli agenti IA che li usano perdono l'accesso.",
+      "confirmTitle": "Disconnettere gli altri dispositivi?",
+      "description": "Esci da MediKeep ovunque tranne che in questo browser.",
+      "title": "Altri dispositivi"
+    },
+    "trustedDevices": {
+      "added": "Memorizzato il {{date}}",
+      "count_one": "{{count}} browser accede senza codice.",
+      "count_other": "{{count}} browser accedono senza codice.",
+      "expires": "Memorizzato fino al {{date}}",
+      "forget": "Dimentica",
+      "forgetAll": "Dimentica tutti",
+      "forgetLabel": "Dimentica {{name}}",
+      "intro": "Questi browser possono accedere solo con la tua password fino alla data indicata. Se ne dimentichi uno, chiederà un codice al prossimo accesso. Cambiare la password o disconnettere gli altri dispositivi li dimentica tutti.",
+      "lastUsed": "Ultimo utilizzo: {{date}}",
+      "loadFailed": "Impossibile caricare i dispositivi memorizzati.",
+      "manage": "Gestisci",
+      "none": "Nessun browser salta il passaggio del codice.",
+      "title": "Dispositivi memorizzati"
+    },
+    "twoFactor": {
+      "backupCodes": {
+        "acknowledge": "Ho salvato questi codici in un posto sicuro",
+        "copied": "Copiato",
+        "copy": "Copia",
+        "description": "Usa un codice di backup per accedere se perdi l'accesso alla tua app di autenticazione. Ogni codice funziona una sola volta.",
+        "done": "Fatto",
+        "download": "Scarica",
+        "fileHeader": "Codici di backup MediKeep. Ogni codice funziona una sola volta.",
+        "listLabel": "Codici di backup",
+        "onlyOnce": "Questi codici non verranno mostrati di nuovo. Salvali prima di chiudere questa finestra.",
+        "print": "Stampa",
+        "title": "I tuoi codici di backup"
+      },
+      "blocked": {
+        "disabled_by_operator": "L'autenticazione a due fattori è stata disattivata su questo server dall'amministratore.",
+        "secret_key_not_configured": "L'autenticazione a due fattori richiede una SECRET_KEY permanente su questo server. Chiedi al tuo amministratore di impostarne una.",
+        "sso_account": "Il tuo account accede tramite il tuo provider di identità. Configura lì l'autenticazione a due fattori.",
+        "sso_only_mode": "Questo server consente l'accesso solo tramite il tuo provider di identità. Configura lì l'autenticazione a due fattori.",
+        "unknown": "L'autenticazione a due fattori non può essere attivata per questo account."
+      },
+      "cancel": "Annulla",
+      "codesRemaining_one": "{{count}} codice di backup rimasto.",
+      "codesRemaining_other": "{{count}} codici di backup rimasti.",
+      "confirmIdentity": {
+        "codeHelp": "Un codice a 6 cifre della tua app di autenticazione o uno dei tuoi codici di backup.",
+        "codeLabel": "Codice di autenticazione"
+      },
+      "description": "Richiedi un codice da un'app di autenticazione a ogni accesso con password.",
+      "disable": "Disattiva",
+      "disableModal": {
+        "description": "Per accedere servirà solo la password. Tutte le altre sessioni verranno disconnesse.",
+        "title": "Disattiva l'autenticazione a due fattori"
+      },
+      "enable": "Attiva",
+      "enabledDescription": "L'accesso con password richiede anche un codice dalla tua app di autenticazione.",
+      "failed": "Qualcosa è andato storto. Riprova.",
+      "loadFailed": "Impossibile caricare lo stato dell'autenticazione a due fattori.",
+      "lowCodes_one": "Rimane solo {{count}} codice di backup. Generane di nuovi per non restare bloccato.",
+      "lowCodes_other": "Rimangono solo {{count}} codici di backup. Generane di nuovi per non restare bloccato.",
+      "regenerate": "Nuovi codici di backup",
+      "regenerateModal": {
+        "description": "I codici di backup attuali smetteranno di funzionare e ne riceverai di nuovi.",
+        "title": "Genera nuovi codici di backup"
+      },
+      "retry": "Riprova",
+      "setup": {
+        "codeStep": "Per terminare, inserisci il codice a 6 cifre mostrato dall'app.",
+        "confirm": "Attiva",
+        "continue": "Continua",
+        "manualKey": "Non riesci a scansionare il codice? Inserisci invece questa chiave nell'app:",
+        "passwordStep": "Inserisci la password attuale per iniziare.",
+        "qrLabel": "Codice QR per la tua app di autenticazione",
+        "scanStep": "Scansiona questo codice QR con un'app di autenticazione come Google Authenticator, Microsoft Authenticator, Aegis o 1Password.",
+        "title": "Configura l'autenticazione a due fattori"
+      },
+      "statusOff": "Disattivata",
+      "statusOn": "Attiva",
+      "title": "Autenticazione a due fattori"
     }
   },
   "settings": {
     "releaseNotes": {
       "noChanges": "Nessuna modifica elencata per questa versione",
       "whatsNewSubtitle": "Ecco cosa è cambiato dall'ultimo aggiornamento"
+    },
+    "tabs": {
+      "mcp": "Accesso IA (MCP)"
     }
   },
   "sponsor": {
@@ -188,7 +315,153 @@
       "title": "Versione Applicazione",
       "unavailable": "Informazioni versione non disponibili",
       "unknownApp": "Applicazione Sconosciuta",
-      "unknownVersion": "Versione Sconosciuta"
+      "unknownVersion": "Versione Sconosciuta",
+      "updateAvailable": "(aggiornamento disponibile: {{version}})"
+    }
+  },
+  "mcp": {
+    "preview": "Anteprima",
+    "insecure": "Questa pagina non usa HTTPS. Token e dati viaggerebbero senza crittografia.",
+    "saveFailed": "Impossibile salvare la modifica. Riprova.",
+    "categories": {
+      "patient": "Dati del paziente",
+      "imaging_studies": "Esami di imaging",
+      "documents": "Documenti",
+      "directory": "Medici e farmacie"
+    },
+    "groups": {
+      "patient": "Paziente",
+      "records": "Dati clinici",
+      "other": "Assicurazione, documenti ed elenco"
+    },
+    "levels": {
+      "none": "Nessuno",
+      "read": "Lettura",
+      "write": "Lettura e scrittura",
+      "delete": "Completo"
+    },
+    "status": {
+      "title": "Accesso degli agenti IA (MCP)",
+      "switchLabel": "Consenti agli agenti IA di usare i miei dati",
+      "switchDescription": "Disattivandolo si bloccano subito tutti i token.",
+      "instanceOff": "L'accesso IA (MCP) è disattivato su questo server. Un amministratore può attivarlo.",
+      "notAllowed": "Un amministratore non ha consentito l'accesso IA (MCP) per il tuo account."
+    },
+    "notice": {
+      "admin_disallowed": "Un amministratore ha disattivato l'accesso IA (MCP) per il tuo account il {{date}}. I tuoi token MCP sono stati revocati.",
+      "admin_revoked": "Un amministratore ha revocato uno o più dei tuoi token MCP il {{date}}.",
+      "feature_disabled": "L'accesso IA (MCP) è stato disattivato su questo server il {{date}}: i tuoi token MCP sono stati revocati.",
+      "restore": "Questo server è stato ripristinato da un backup il {{date}}: i tuoi token MCP sono stati revocati."
+    },
+    "matrix": {
+      "title": "A cosa possono accedere gli agenti",
+      "description": "Imposta l'accesso massimo di qualsiasi tuo token MCP",
+      "setAll": "Imposta tutto:",
+      "readOnly": "Sola lettura",
+      "notAvailable": "Non ancora disponibile",
+      "save": "Salva accessi",
+      "discard": "Annulla modifiche",
+      "warnTitle": "Alcuni token smetteranno di funzionare",
+      "warnBody": "Questi token riguardano più pazienti e devono accedere ai loro dati per distinguerli:",
+      "saveAnyway": "Salva comunque"
+    },
+    "reauth": {
+      "title": "Conferma la tua identità",
+      "accessDescription": "Concedere più accesso agli agenti richiede conferma.",
+      "recentSignIn": "Il tuo account accede senza password, quindi serve un accesso degli ultimi 10 minuti.",
+      "signInAgain": "Accedi di nuovo"
+    },
+    "tokens": {
+      "title": "Token di accesso",
+      "description": "Un token permette a un agente IA di collegarsi a tuo nome. Dai a ogni agente IA il suo token.",
+      "empty": "Non hai token attivi.",
+      "create": "Crea token",
+      "needsInstance": "I token si possono creare quando MCP è attivo su questo server.",
+      "needsAllowed": "I token MCP si possono creare quando un amministratore ti consente l'accesso IA (MCP).",
+      "needsEnabled": "Attiva sopra l'accesso degli agenti IA per creare token.",
+      "needsAccess": "Scegli prima a cosa possono accedere gli agenti.",
+      "accessSame": "Uguale ai tuoi accessi",
+      "accessNothing": "Niente: le tue impostazioni lo bloccano",
+      "unknownPatient": "Paziente sconosciuto",
+      "expires": "Scade il {{date}}",
+      "neverUsed": "Mai usato",
+      "lastUsed": "Ultimo utilizzo {{date}}",
+      "lastUsedBy": "Ultimo utilizzo {{date}} da {{client}}",
+      "revoke": "Revoca",
+      "revokeNamed": "Revoca {{name}}",
+      "revokeTitle": "Revocare il token?",
+      "revokeBody": "Le app che usano \"{{name}}\" perdono subito l'accesso.",
+      "expired": "Scaduto il {{date}}",
+      "details": "Dettagli",
+      "detailsNamed": "Dettagli di {{name}}",
+      "accessRestricted": "Limitato: {{count}} tipi su {{total}}",
+      "patientCount": "{{count}} paziente/i",
+      "patientCount_one": "{{count}} paziente",
+      "patientCount_other": "{{count}} pazienti"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "Panoramica",
+        "access": "Accesso"
+      },
+      "fields": {
+        "token": "Token",
+        "created": "Creato",
+        "expires": "Scade",
+        "lastUsed": "Ultimo utilizzo",
+        "client": "Client",
+        "patients": "Pazienti"
+      },
+      "clientNote": "Indicato dall'app stessa, quindi non verificato.",
+      "intro": {
+        "restricted": "Questo token è stato limitato alla creazione. Raggiunge solo i tipi di dati elencati sotto.",
+        "nothing": "Le tue impostazioni di accesso attuali bloccano tutto ciò che è stato concesso a questo token, quindi non può leggere nulla."
+      },
+      "noAccess": "Nessun accesso",
+      "blocked": "Bloccato dalle tue impostazioni di accesso",
+      "blockedNote": "Concesso a questo token, ma le tue impostazioni di accesso ora sono più basse. Rialzarle lo ripristina, fino a ciò che era stato concesso al token."
+    },
+    "wizard": {
+      "title": "Crea token di accesso",
+      "steps": {
+        "name": "Nome",
+        "patients": "Pazienti",
+        "access": "Accesso",
+        "confirm": "Conferma",
+        "token": "Token"
+      },
+      "name": "Nome del token",
+      "nameHelp": "Per riconoscerlo, es. \"Assistente sul mio portatile\"",
+      "days": "Scade dopo (giorni)",
+      "daysHelp": "Al massimo {{max}} giorni",
+      "patients": "Pazienti",
+      "patientsHelp": "Solo i tuoi pazienti",
+      "noPatients": "Non hai pazienti tuoi a cui dare accesso.",
+      "patientRequired": "Necessario con più pazienti",
+      "accessIntro": "Per impostazione predefinita, un token riceve le impostazioni di accesso attuali. Seleziona \"Limita questo token\" per cambiare.",
+      "restrict": "Limita questo token",
+      "summary": "Token \"{{name}}\". Pazienti: {{names}}. Giorni di validità: {{days}}.",
+      "next": "Avanti",
+      "back": "Indietro",
+      "create": "Crea token",
+      "noAccess": "Scegli prima l'accesso in \"A cosa possono accedere gli agenti\".",
+      "created": "Il token di accesso è stato creato.",
+      "secretOnce": "Copia il token ora. Non verrà mostrato di nuovo.",
+      "done": "Fine"
+    },
+    "errors": {
+      "mcp_instance_off": "L'accesso IA (MCP) è disattivato su questo server.",
+      "mcp_not_allowed": "Un amministratore non ha consentito l'accesso IA (MCP) per il tuo account.",
+      "mcp_off": "Attiva l'accesso degli agenti IA prima di creare un token.",
+      "invalid_scopes": "Quel livello di accesso non è disponibile.",
+      "no_access": "Un token deve avere accesso ad almeno un tipo di dato.",
+      "scopes_exceed_access": "Un token non può avere più accesso di quanto consentono le tue impostazioni.",
+      "patient_not_found": "Uno o più pazienti non sono stati trovati.",
+      "patient_read_required": "Per scegliere più pazienti, concedi prima agli agenti la lettura dei dati del paziente.",
+      "token_limit": "Hai troppi token attivi. Revocane uno che non usi.",
+      "invalid_expiry": "Scegli una durata più breve per il token.",
+      "invalid_token_name": "Inserisci un nome senza caratteri di controllo.",
+      "no_patients": "Scegli almeno un paziente."
     }
   }
 }

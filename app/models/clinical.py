@@ -3,7 +3,6 @@ from sqlalchemy import (
     Boolean,
     Column,
     Date,
-    DateTime,
     Float,
     ForeignKey,
     Index,
@@ -16,6 +15,7 @@ from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class Medication(Base):
@@ -47,9 +47,9 @@ class Medication(Base):
     practitioner_id = Column(Integer, ForeignKey("practitioners.id"), nullable=True)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Tagging system
@@ -68,6 +68,11 @@ class Medication(Base):
     reminder_days = Column(JSON, nullable=True)
 
     # Table Relationships
+    # Many-to-Many relationship with encounters (visits) through junction table
+    encounter_relationships = orm_relationship(
+        "EncounterMedication", back_populates="medication", cascade="all, delete-orphan"
+    )
+
     patient = orm_relationship("Patient", back_populates="medications")
     practitioner = orm_relationship("Practitioner", back_populates="medications")
     pharmacy = orm_relationship("Pharmacy", back_populates="medications")
@@ -120,7 +125,6 @@ class Encounter(Base):
     id = Column(Integer, primary_key=True)
     patient_id = Column(Integer, ForeignKey("patients.id"))
     practitioner_id = Column(Integer, ForeignKey("practitioners.id"))
-    condition_id = Column(Integer, ForeignKey("conditions.id"), nullable=True)
 
     # Basic encounter information
     reason = Column(String, nullable=False)  # Reason for the encounter
@@ -153,10 +157,18 @@ class Encounter(Base):
         String, nullable=True
     )  # Use EncounterPriority enum: routine, urgent, emergency
 
+    # Facility-local wall-clock start; null means an all-day visit
+    visit_time = Column(Time, nullable=True)
+
+    # Reminder offsets are minutes before the visit start
+    reminder_enabled = Column(Boolean, nullable=False, default=False)
+    reminder_offsets = Column(JSON, nullable=True)
+    reminder_include_details = Column(Boolean, nullable=False, default=False)
+
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Tagging system
@@ -165,7 +177,6 @@ class Encounter(Base):
     # Table Relationships
     patient = orm_relationship("Patient", back_populates="encounters")
     practitioner = orm_relationship("Practitioner", back_populates="encounters")
-    condition = orm_relationship("Condition")
 
     # Many-to-Many relationship with treatments through junction table
     treatment_relationships = orm_relationship(
@@ -177,8 +188,41 @@ class Encounter(Base):
         "EncounterLabResult", back_populates="encounter", cascade="all, delete-orphan"
     )
 
+    # Many-to-Many relationship with procedures through junction table
+    procedure_relationships = orm_relationship(
+        "EncounterProcedure", back_populates="encounter", cascade="all, delete-orphan"
+    )
+    imaging_study_relationships = orm_relationship(
+        "EncounterImagingStudy",
+        back_populates="encounter",
+        cascade="all, delete-orphan",
+    )
+
+    # Many-to-Many relationship with symptoms through junction table
+    symptom_relationships = orm_relationship(
+        "EncounterSymptom", back_populates="encounter", cascade="all, delete-orphan"
+    )
+
+    # Many-to-Many relationship with injurys through junction table
+    injury_relationships = orm_relationship(
+        "EncounterInjury", back_populates="encounter", cascade="all, delete-orphan"
+    )
+
+    # Many-to-Many relationship with medications through junction table
+    medication_relationships = orm_relationship(
+        "EncounterMedication", back_populates="encounter", cascade="all, delete-orphan"
+    )
+
+    # Many-to-Many relationship with conditions through junction table
+    condition_relationships = orm_relationship(
+        "EncounterCondition", back_populates="encounter", cascade="all, delete-orphan"
+    )
+
     # Indexes for performance
-    __table_args__ = (Index("idx_encounters_patient_id", "patient_id"),)
+    __table_args__ = (
+        Index("idx_encounters_patient_id", "patient_id"),
+        Index("idx_encounters_reminder_enabled_date", "reminder_enabled", "date"),
+    )
 
 
 class Condition(Base):
@@ -211,15 +255,25 @@ class Condition(Base):
     code_description = Column(String, nullable=True)  # Description of the medical code
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Tagging system
     tags = Column(JSON, nullable=True, default=list)
 
     # Table Relationships
+    # Many-to-Many relationship with encounters (visits) through junction table
+    encounter_relationships = orm_relationship(
+        "EncounterCondition", back_populates="condition", cascade="all, delete-orphan"
+    )
+    imaging_study_relationships = orm_relationship(
+        "ImagingStudyCondition",
+        back_populates="condition",
+        cascade="all, delete-orphan",
+    )
+
     patient = orm_relationship("Patient", back_populates="conditions")
     practitioner = orm_relationship("Practitioner", back_populates="conditions")
     # Note: medication relationship removed - use medication_relationships instead
@@ -246,6 +300,17 @@ class Condition(Base):
     injury_relationships = orm_relationship(
         "InjuryCondition", back_populates="condition", cascade="all, delete-orphan"
     )
+
+    @property
+    def display_name(self):
+        """Name to show, else diagnosis, code description, ICD-10 code or id."""
+        return (
+            self.condition_name
+            or self.diagnosis
+            or self.code_description
+            or self.icd10_code
+            or f"Condition #{self.id}"
+        )
 
     # Indexes for performance
     __table_args__ = (
@@ -283,9 +348,9 @@ class Immunization(Base):
     notes = Column(Text, nullable=True)  # Additional notes
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Tagging system
@@ -344,9 +409,9 @@ class StandardizedVaccine(Base):
     default_manufacturer = Column(String(100), nullable=True)
     is_common = Column(Boolean, default=False, nullable=False)
     display_order = Column(Integer, nullable=True)
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     __table_args__ = (
@@ -379,9 +444,9 @@ class Allergy(Base):
     notes = Column(String, nullable=True)  # Additional notes about the allergy
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Tagging system
@@ -404,7 +469,7 @@ class Vitals(Base):
     practitioner_id = Column(Integer, ForeignKey("practitioners.id"), nullable=True)
 
     # Date and time when vitals were recorded
-    recorded_date = Column(DateTime, nullable=False)
+    recorded_date = Column(UtcDateTime, nullable=False)
 
     # Vital sign measurements
     systolic_bp = Column(Integer, nullable=True)  # Systolic blood pressure (mmHg)
@@ -435,18 +500,27 @@ class Vitals(Base):
         String, nullable=True, index=True
     )  # e.g., "dexcom_clarity"; NULL for manual entries
 
+    # Set only on the reading kept in step with a blood donation; NULL for readings
+    # entered by hand. The reading is deleted with its donation.
+    blood_donation_id = Column(
+        Integer, ForeignKey("blood_donations.id", ondelete="CASCADE"), nullable=True
+    )
+
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
     patient = orm_relationship("Patient", back_populates="vitals")
     practitioner = orm_relationship("Practitioner", back_populates="vitals")
 
-    # Indexes for performance
-    __table_args__ = (Index("idx_vitals_patient_id", "patient_id"),)
+    # Indexes for performance; a donation has at most one linked reading
+    __table_args__ = (
+        Index("idx_vitals_patient_id", "patient_id"),
+        Index("idx_vitals_blood_donation_id", "blood_donation_id", unique=True),
+    )
 
 
 class Symptom(Base):
@@ -484,12 +558,17 @@ class Symptom(Base):
     tags = Column(JSON, nullable=True, default=list)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
+    # Many-to-Many relationship with encounters (visits) through junction table
+    encounter_relationships = orm_relationship(
+        "EncounterSymptom", back_populates="symptom", cascade="all, delete-orphan"
+    )
+
     patient = orm_relationship("Patient", back_populates="symptoms")
 
     # One-to-Many relationship with occurrences
@@ -497,7 +576,10 @@ class Symptom(Base):
         "SymptomOccurrence",
         back_populates="symptom",
         cascade="all, delete-orphan",
-        order_by="SymptomOccurrence.occurrence_date.desc()",
+        order_by=(
+            "SymptomOccurrence.occurrence_date.desc(), "
+            "SymptomOccurrence.occurrence_time.desc().nulls_last()"
+        ),
     )
 
     # Many-to-Many relationships through junction tables
@@ -572,9 +654,9 @@ class SymptomOccurrence(Base):
     notes = Column(Text, nullable=True)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
@@ -586,4 +668,54 @@ class SymptomOccurrence(Base):
         Index("idx_symptom_occ_date", "occurrence_date"),
         Index("idx_symptom_occ_severity", "severity"),
         Index("idx_symptom_occ_symptom_date", "symptom_id", "occurrence_date"),
+    )
+
+
+class BloodDonation(Base):
+    """
+    A single blood donation by a patient (whole blood, plasma, platelets, ...).
+    Optional screening values mirror what donation services record before a
+    donation. Temperature is stored in Fahrenheit like Vitals.
+    """
+
+    __tablename__ = "blood_donations"
+
+    id = Column(Integer, primary_key=True)
+    patient_id = Column(
+        Integer, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False
+    )
+
+    donation_date = Column(Date, nullable=False)
+    donation_type = Column(String(50), nullable=False)  # DonationType enum values
+    location = Column(String, nullable=True)
+
+    # Pre-donation screening (all optional)
+    systolic_bp = Column(Integer, nullable=True)  # mmHg
+    diastolic_bp = Column(Integer, nullable=True)  # mmHg
+    temperature = Column(Float, nullable=True)  # Fahrenheit
+    hemoglobin = Column(Float, nullable=True)  # g/dL
+
+    notes = Column(Text, nullable=True)
+    tags = Column(JSON, nullable=True, default=list)
+
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
+    updated_at = Column(
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+    )
+
+    patient = orm_relationship("Patient", back_populates="blood_donations")
+
+    # The Vitals reading holding this donation's blood pressure and temperature.
+    # Not delete-orphan: readings without a donation are the normal case.
+    vitals_reading = orm_relationship(
+        "Vitals", uselist=False, cascade="all", passive_deletes=True
+    )
+
+    @property
+    def vitals_reading_id(self):
+        """Id of the linked Vitals reading, None when the donation has none."""
+        return self.vitals_reading.id if self.vitals_reading else None
+
+    __table_args__ = (
+        Index("idx_blood_donations_patient_date", "patient_id", "donation_date"),
     )

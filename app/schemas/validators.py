@@ -21,6 +21,8 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
 
+from app.core.constants import LAB_RESULT_LINK_PURPOSES
+
 
 def validate_text_field(
     value: Optional[str],
@@ -437,3 +439,45 @@ def validate_blood_type(value: Optional[str]) -> Optional[str]:
         )
 
     return upper_value
+
+
+def validate_lab_result_link_purpose(value: Optional[str]) -> Optional[str]:
+    """
+    Validate why a lab result is linked to a treatment, condition or procedure.
+
+    Args:
+        value: The purpose to validate
+
+    Returns:
+        Lowercase purpose, or None when empty
+
+    Raises:
+        ValueError: If purpose is not one of LAB_RESULT_LINK_PURPOSES
+    """
+    if value is None:
+        return None
+    purpose = value.strip().lower()
+    if not purpose:
+        return None
+    if purpose not in LAB_RESULT_LINK_PURPOSES:
+        raise ValueError(
+            f"Purpose must be one of: {', '.join(LAB_RESULT_LINK_PURPOSES)}"
+        )
+    return purpose
+
+
+def validate_link_note(value: Optional[str]) -> Optional[str]:
+    """Trimmed relevance note of a record link, or None when empty."""
+    if value and len(value.strip()) > 500:
+        raise ValueError("Relevance note must be less than 500 characters")
+    return value.strip() if value else None
+
+
+def validate_link_ids(value: List[int], label: str) -> List[int]:
+    """Positive record IDs for a bulk link, de-duplicated in order."""
+    if not value:
+        raise ValueError(f"At least one {label} ID is required")
+    for id_val in value:
+        if id_val <= 0:
+            raise ValueError(f"All {label} IDs must be positive integers")
+    return list(dict.fromkeys(value))

@@ -35,18 +35,27 @@
     "extractedChars": "{{charCount}} Zeichen aus {{pageCount}} Seite",
     "extractedChars_one": "{{charCount}} Zeichen aus {{pageCount}} Seite",
     "extractedChars_other": "{{charCount}} Zeichen aus {{pageCount}} Seiten",
+    "extractedCharsWithDate": "{{charCount}} Zeichen aus {{pageCount}} Seite. Testdatum: {{date}}",
+    "extractedCharsWithDate_one": "{{charCount}} Zeichen aus {{pageCount}} Seite. Testdatum: {{date}}",
+    "extractedCharsWithDate_other": "{{charCount}} Zeichen aus {{pageCount}} Seiten. Testdatum: {{date}}",
+    "extractingText": "Text wird aus PDF extrahiert...",
+    "extractionFailedMessage": "Text konnte nicht aus der PDF extrahiert werden.",
     "fastExtraction": "Schnellextraktion",
     "firstColumnName": "Erste Spalte als Testname annehmen",
     "firstColumnNameDesc": "Erste Spalte als Testname in tabellarischen Daten behandeln",
     "foundComponents": "{{count}} gültige Komponente zur Überprüfung bereit gefunden",
     "foundComponents_one": "{{count}} gültige Komponente zur Überprüfung bereit gefunden",
     "foundComponents_other": "{{count}} gültige Komponenten zur Überprüfung bereit gefunden",
+    "foundTestResults": "{{count}} Testergebnis gefunden",
+    "foundTestResults_one": "{{count}} Testergebnis gefunden",
+    "foundTestResults_other": "{{count}} Testergebnisse gefunden",
     "labResultsText": "Laborergebnistext",
     "linked": "Verknüpft: {{name}}",
     "manualParsing": "Manuelle Analyse",
     "noMatch": "Keine Standardübereinstimmung",
     "noParsedComponents": "Keine analysierten Komponenten",
     "noParsedDescription": "Gehen Sie zum Tab Texteingabe und fügen Sie Laborergebnisse ein, um zu beginnen",
+    "noRangeDetected": "Nicht erkannt",
     "ocrExtraction": "OCR-Extraktion",
     "parseMode": "Analysemodus",
     "parseResults": "Analyseergebnisse",
@@ -56,6 +65,8 @@
     "pastePlaceholder": "Laborergebnisse hier einfügen...",
     "pdfAccepted": "Akzeptiert: Nur PDF. Maximale Größe: 15 MB",
     "pdfAutoExtract": "Laborergebnisse werden automatisch extrahiert und analysiert",
+    "pdfParsed": "PDF analysiert",
+    "pdfProcessed": "PDF verarbeitet",
     "pdfUpload": "PDF-Upload",
     "previewComponents": "{{count}} Komponente anzeigen",
     "previewComponents_one": "{{count}} Komponente anzeigen",
@@ -63,6 +74,7 @@
     "previewCount": "Vorschau ({{count}})",
     "previewCount_one": "Vorschau ({{count}})",
     "previewCount_other": "Vorschau ({{count}})",
+    "processingPdf": "PDF wird verarbeitet...",
     "qualitativeResults": "Qualitative Ergebnisse (positiv/negativ)",
     "skipEmptyLines": "Leere Zeilen überspringen",
     "skipEmptyLinesDesc": "Leere Zeilen bei der Analyse ignorieren",
@@ -72,6 +84,7 @@
     "textInput": "Texteingabe",
     "tryExamples": "Versuchen Sie, diese Beispielformate zu kopieren und einzufügen:",
     "tryTextInput": "Versuchen Sie, den Tab Texteingabe zu verwenden, um Ihre Ergebnisse manuell einzufügen.",
+    "uploadingPdf": "PDF wird hochgeladen...",
     "useExample": "Beispiel verwenden",
     "validComponents": "{{count}} gültige Komponenten",
     "validComponents_one": "{{count}} gültige Komponenten",
@@ -98,7 +111,8 @@
   "completedDate": {
     "description": "Datum, an dem die Ergebnisse fertiggestellt wurden",
     "label": "Abschlussdatum",
-    "placeholder": "Wann Ergebnisse verfügbar waren"
+    "placeholder": "Wann Ergebnisse verfügbar waren",
+    "sameAsOrdered": "Wie Bestelldatum"
   },
   "continueEditing": "Bearbeitung fortsetzen",
   "createAndContinue": "Erstellen & PDF hochladen",
@@ -128,18 +142,13 @@
     "autoCalculated": "Automatisch berechnet",
     "cannotRemoveLastRow": "Letzte Zeile kann nicht entfernt werden",
     "componentCreationWarning": "Laborergebnis gespeichert, aber Testkomponenten konnten nicht hinzugefügt werden. Sie können sie über die Ansichtsseite hinzufügen.",
-    "linkConditionsDescription": "Verknüpfen Sie dieses Laborergebnis mit relevanten medizinischen Bedingungen für bessere Nachverfolgung und Organisation.",
-    "linkConditionsTitle": "Medizinische Bedingungen verknüpfen",
     "linkedVisits": "Verknüpfte Besuche",
-    "linkMedicationsTitle": "Link to Medications",
-    "linkProceduresTitle": "Link to Procedures",
-    "linkTreatmentsTitle": "Link to Treatments",
     "linkVisitsDescription": "Verknüpfen Sie dieses Laborergebnis mit Besuchen, bei denen es angeordnet oder überprüft wurde.",
     "linkVisitsTitle": "Mit Besuchen verknüpfen",
     "matchedCommonName": "Treffer: {{name}}",
     "notesOptional": "Notizen (optional)",
-    "refMax": "Ref Max",
-    "refMin": "Ref Min",
+    "refMax": "Ref. Max",
+    "refMin": "Ref. Min",
     "relationshipCreationWarning": "Laborergebnis gespeichert, aber einige Verknüpfungen konnten nicht erstellt werden. Sie können sie über die Bearbeitungsseite hinzufügen.",
     "removeRow": "Zeile entfernen",
     "result": "Ergebnis",
@@ -149,7 +158,6 @@
     "statusIndicator": "Statusindikator:",
     "testCodePlaceholder": "z. B. 718-7",
     "testComponents": "Testkomponenten (Optional)",
-    "testDetails": "Testdetails",
     "unit": "Einheit"
   },
   "keepEmptyLabResult": "Laborergebnis behalten",
@@ -164,14 +172,9 @@
   "loadingHint": "Falls dies zu lange dauert, aktualisieren Sie bitte die Seite",
   "messages": {
     "confirmDiscardAdvancedForm": "Beim Wechseln des Modus gehen die bisher eingegebenen Daten verloren. Fortfahren?",
-    "noRelationshipsAvailable": "Keine medizinischen Erkrankungen oder Besuche vorhanden. Fügen Sie diese zuerst hinzu, um sie hier zu verknüpfen.",
-    "noRelationshipsOnRecord": "No medical conditions, visits, medications, procedures, or treatments on record for this patient.",
-    "relationshipsCreateInfo": "Verknüpfungen können nach dem Speichern des Laborergebnisses hinzugefügt werden.",
-    "relationshipsSaveFirst": "Speichern Sie zuerst das Laborergebnis, um Verknüpfungen zu erstellen.",
     "testComponentsEditInfo": "Testkomponenten können nach dem Speichern über die Ansichtsseite verwaltet werden."
   },
   "modal": {
-    "editLabResult": "Laborergebnis bearbeiten",
     "labels": {
       "referenceRange": "Referenzbereich",
       "testType": "Testtyp"
@@ -215,12 +218,6 @@
     "placeholder": "Arzt auswählen"
   },
   "patientIdRequired": "Patienten-ID ist erforderlich. Bitte wählen Sie zuerst einen Patienten aus.",
-  "pendingRelationships": {
-    "addCondition": "Erkrankung hinzufügen",
-    "addVisit": "Besuch hinzufügen",
-    "removeCondition": "Erkrankung entfernen",
-    "removeVisit": "Besuch entfernen"
-  },
   "quickFormInstructions": "Geben Sie einen Namen für dieses Laborergebnis ein, dann können Sie Ihr PDF hochladen und analysieren.",
   "quickImportModalTitle": "Schneller PDF-Import - Schritt {{step}} von 2",
   "quickImportSuccess": "Laborergebnis und Testkomponenten erfolgreich importiert",
@@ -241,25 +238,17 @@
     "expandAll": "Alle erweitern",
     "noResults": "Keine Testergebnisse entsprechen den aktuellen Filtern",
     "results": "{{count}} Ergebnis",
-    "results_one": "{{count}} results",
+    "results_one": "{{count}} Ergebnis",
     "results_other": "{{count}} Ergebnisse",
     "source": "Quelle",
     "viewTrends": "Trends anzeigen"
   },
   "stackedView": {
-    "dateRange": "{{from}} – {{to}}",
-    "fromPanel": "Aus dem Panel",
-    "latestResult": "Aktuell",
-    "noResults": "Keine Ergebnisse in dieser Gruppe",
-    "panel": "Panel",
-    "results": "{{count}} Ergebnis",
-    "results_one": "{{count}} Ergebnis",
-    "results_other": "{{count}} Ergebnisse",
-    "trendChart": "Wert im Zeitverlauf"
+    "panel": "Panel"
   },
   "startAdding": "Beginnen Sie mit dem Hinzufügen Ihres ersten Laborergebnisses.",
   "stats": {
-    "abnormal": "Abnormal",
+    "abnormal": "Auffällig",
     "actionRequired": "Handlungsbedarf:",
     "basedOn": "Basierend auf {{count}} Test mit Referenzbereichen",
     "basedOn_one": "Basierend auf {{count}} Test mit Referenzbereichen",
@@ -329,7 +318,6 @@
     "bulkEntry": "Masseneingabe",
     "noComponentsDescription": "Fügen Sie Testergebnisse mit den Vorlagen oder Masseneingabe-Tools unten hinzu, um einzelne Laborwerte und Trends zu verfolgen.",
     "noComponentsYet": "Noch keine Testergebnisse",
-    "relationships": "Verknüpfungen",
     "resultsStatus": "Ergebnisse & Status",
     "templates": "Vorlagen"
   },
@@ -372,6 +360,7 @@
   "testComponents": {
     "addTestComponents": "Tests hinzufügen",
     "addTests": "Tests hinzufügen",
+    "confirmDelete": "Sind Sie sicher, dass Sie dieses Testergebnis löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
     "categories": {
       "cardiology": "Kardiologie - Herz- & Herzmarker",
       "chemistry": "Klinische Chemie - Elektrolyte & Mineralien",
@@ -431,10 +420,12 @@
     "noComponentsDescription": "Dieses Laborergebnis hat noch keine Tests.",
     "notifications": {
       "componentDeleted": "Komponente gelöscht",
-      "hasBeenDeleted": "{{name}} wurde gelöscht"
+      "hasBeenDeleted": "{{name}} wurde gelöscht",
+      "legacyResultNotFound": "Das zu bearbeitende Laborergebnis konnte nicht gefunden werden"
     },
     "refreshComponents": "Komponenten aktualisieren",
     "resultType": {
+      "label": "Ergebnistyp",
       "qualitative": "Qualitativ (Pos/Neg)",
       "quantitative": "Quantitativ (Numerisch)",
       "textual": "Textuell (Bericht)"
@@ -499,7 +490,7 @@
     "referenceValue": "Referenz: {{min}} - {{max}}"
   },
   "trends": {
-    "abnormalLabel": "Abnormal:",
+    "abnormalLabel": "Auffällig:",
     "average": "Durchschnitt",
     "chart": "Diagramm",
     "dataPoints": "{{count}} Datenpunkte",
@@ -535,5 +526,6 @@
   "unsavedDataInstructions": "Klicken Sie auf \"Komponenten hinzufügen\" im Vorschau-Tab, um Ihre analysierten Daten vor dem Schließen zu speichern.",
   "unsavedDataMessage_one": "Sie haben {{count}} analysierte Testkomponente(n), die noch nicht hinzugefügt wurde(n). Wenn Sie jetzt schließen, gehen diese analysierten Daten verloren.",
   "unsavedDataMessage_other": "Sie haben {{count}} analysierte Testkomponente(n), die noch nicht hinzugefügt wurden. Wenn Sie jetzt schließen, gehen diese analysierten Daten verloren.",
-  "unsavedDataWarning": "Nicht gespeicherte analysierte Daten"
+  "unsavedDataWarning": "Nicht gespeicherte analysierte Daten",
+  "bulkImport": "Massenimport"
 }

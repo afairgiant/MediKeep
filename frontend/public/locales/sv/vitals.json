@@ -34,7 +34,6 @@
     "measurementLocation": "Mätplats",
     "missingPatientInfo": "Saknad patientinformation",
     "notesPlaceholder": "Ytterligare anteckningar om vitalparametermätningen...",
-    "openCalendar": "Öppna kalender",
     "painScaleUnit": "(0-10)",
     "pasteDateTimeDescription": "Skriv eller klistra in datum/tid, eller klicka på kalendern för att välja",
     "patientHeight": "Patientlängd: {{height}} tum (från profil)",
@@ -73,7 +72,15 @@
       "usernameLength": "Användarnamn måste vara minst 3 tecken långt",
       "weightMax": "Vikt kan inte överstiga {{max}} {{unit}}",
       "weightMin": "Vikt måste vara minst {{min}} {{unit}}"
-    }
+    },
+    "exampleValue": "t.ex. {{value}}"
+  },
+  "fromBloodDonation": {
+    "label": "Blodgivning",
+    "open": "Öppna blodgivningen som den här mätningen kommer från",
+    "edit": "Redigera blodgivningen för att ändra den här mätningen",
+    "delete": "Tas bort när blodgivningen raderas eller dess värden rensas",
+    "notice": "Den här mätningen kommer från en blodgivning. Redigera blodgivningen för att ändra den."
   },
   "glucoseContext": {
     "after_meal": "Efter måltid",

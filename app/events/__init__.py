@@ -24,7 +24,17 @@ from app.events.collaboration_events import (
     ShareRevokedEvent,
 )
 from app.events.medication_events import MedicationReminderDueEvent
-from app.events.security_events import PasswordChangedEvent
+from app.events.security_events import (
+    BackupCodeUsedEvent,
+    McpAccessResetEvent,
+    McpAccessRevokedByAdminEvent,
+    McpTokenCreatedEvent,
+    PasswordChangedEvent,
+    SessionsRevokedEvent,
+    TwoFactorDisabledEvent,
+    TwoFactorFailuresEvent,
+)
+from app.events.visit_events import VisitReminderDueEvent
 
 __all__ = [
     # Backup Events
@@ -36,6 +46,14 @@ __all__ = [
     "ShareRevokedEvent",
     # Security Events
     "PasswordChangedEvent",
+    "TwoFactorDisabledEvent",
+    "BackupCodeUsedEvent",
+    "SessionsRevokedEvent",
+    "TwoFactorFailuresEvent",
+    "McpTokenCreatedEvent",
+    "McpAccessRevokedByAdminEvent",
+    "McpAccessResetEvent",
     # Medical Events
     "MedicationReminderDueEvent",
+    "VisitReminderDueEvent",
 ]

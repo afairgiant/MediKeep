@@ -18,14 +18,15 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.api import deps
 from app.api.activity_logging import log_create, log_delete
+from app.api.v1.endpoints.utils import handle_create_with_logging
 from app.core.logging.config import get_logger
-from app.core.logging.constants import LogFields
 from app.core.logging.helpers import (
     log_endpoint_access,
     log_endpoint_error,
     log_security_event,
 )
 from app.crud.patient import patient
+from app.crud.practitioner import practitioner
 from app.models.activity_log import ActivityLog
 from app.models.activity_log import EntityType as ActivityEntityType
 from app.models.models import Patient as PatientModel
@@ -33,6 +34,7 @@ from app.models.models import User
 from app.schemas.medication import MedicationCreate, MedicationResponse
 from app.schemas.patient import Patient, PatientCreate, PatientUpdate
 from app.schemas.patient_photo import PatientPhotoResponse
+from app.services.patient_access import PatientAccessService
 from app.services.patient_photo_service import patient_photo_service
 
 router = APIRouter()
@@ -49,6 +51,11 @@ class UserRecentActivity(BaseModel):
     action: str = Field(..., description="The action performed")
     description: str = Field(..., description="Description of the activity")
     timestamp: datetime = Field(..., description="When the activity occurred")
+    # Set on entries an agent made through a token. The token and client names are
+    # only given to the person whose token it was: others see the patient's activity too
+    actor_type: Optional[str] = None
+    agent_token_name: Optional[str] = None
+    agent_client: Optional[str] = None
 
 
 class PatientDashboardStats(BaseModel):
@@ -191,6 +198,19 @@ def update_my_patient_record(
 
     patient_id = getattr(existing_patient, "id", None)
 
+    if patient_in.physician_id is not None and not practitioner.get(
+        db, id=patient_in.physician_id
+    ):
+        log_endpoint_access(
+            logger,
+            request,
+            user_id,
+            "patient_record_update_invalid_physician",
+            patient_id=patient_id,
+            message="Patient update rejected: assigned practitioner not found",
+        )
+        raise HTTPException(status_code=400, detail="Practitioner not found")
+
     try:
         # Log update attempt without sensitive data
         log_endpoint_access(
@@ -323,7 +343,7 @@ def get_current_patient_record(
 
 @router.get("/{patient_id}/medications/")
 def get_patient_medications(
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     db: Session = Depends(deps.get_db),
 ):
     """Get medications for a specific patient"""
@@ -337,39 +357,30 @@ def get_patient_medications(
 @router.post("/{patient_id}/medications/", response_model=MedicationResponse)
 def create_patient_medication(
     medication_in: MedicationCreate,
-    patient_id: int = Depends(deps.verify_patient_access),
+    request: Request,
+    patient_id: int = Depends(deps.verify_patient_edit_access),
     db: Session = Depends(deps.get_db),
-    current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
 ):
     """Create a new medication for a specific patient"""
     from app.crud.medication import medication
 
-    # Ensure the medication is associated with the correct patient
-    medication_data = medication_in.model_dump()
-    medication_data["patient_id"] = patient_id
-
-    # Create the medication record
-    medication_obj = medication.create(
-        db=db, obj_in=MedicationCreate(**medication_data)
+    return handle_create_with_logging(
+        db=db,
+        crud_obj=medication,
+        obj_in=medication_in.model_copy(update={"patient_id": patient_id}),
+        entity_type=ActivityEntityType.MEDICATION,
+        user_id=current_user.id,
+        entity_name="Medication",
+        request=request,
+        current_user_patient_id=patient_id,
+        current_user=current_user,
     )
-
-    # Note: Request object not available in this endpoint, using structured logging
-    logger.info(
-        "Medication created for patient",
-        extra={
-            LogFields.CATEGORY: "app",
-            LogFields.EVENT: "medication_created",
-            LogFields.PATIENT_ID: patient_id,
-            LogFields.RECORD_ID: medication_obj.id,
-            LogFields.USER_ID: current_user_id,
-        },
-    )
-    return medication_obj
 
 
 @router.get("/{patient_id}/conditions/")
 def get_patient_conditions(
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     db: Session = Depends(deps.get_db),
 ):
     """Get conditions for a specific patient"""
@@ -382,7 +393,7 @@ def get_patient_conditions(
 
 @router.get("/{patient_id}/allergies/")
 def get_patient_allergies(
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     db: Session = Depends(deps.get_db),
 ):
     """Get allergies for a specific patient"""
@@ -393,7 +404,7 @@ def get_patient_allergies(
 
 @router.get("/{patient_id}/immunizations/")
 def get_patient_immunizations(
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     db: Session = Depends(deps.get_db),
 ):
     """Get immunizations for a specific patient"""
@@ -406,7 +417,7 @@ def get_patient_immunizations(
 
 @router.get("/{patient_id}/procedures/")
 def get_patient_procedures(
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     db: Session = Depends(deps.get_db),
 ):
     """Get procedures for a specific patient"""
@@ -419,7 +430,7 @@ def get_patient_procedures(
 
 @router.get("/{patient_id}/treatments/")
 def get_patient_treatments(
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     db: Session = Depends(deps.get_db),
 ):
     """Get treatments for a specific patient"""
@@ -432,7 +443,7 @@ def get_patient_treatments(
 
 @router.get("/{patient_id}/lab-results/")
 def get_patient_lab_results(
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     db: Session = Depends(deps.get_db),
 ):
     """Get lab results for a specific patient"""
@@ -445,7 +456,7 @@ def get_patient_lab_results(
 
 @router.get("/{patient_id}/encounters/")
 def get_patient_encounters(
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     db: Session = Depends(deps.get_db),
 ):
     """Get encounters for a specific patient"""
@@ -483,7 +494,9 @@ def get_my_recent_activity(
         # Query the activity log for the user's recent activities
         activities = (
             db.query(ActivityLog)
-            .filter(ActivityLog.user_id == user_id)
+            .filter(
+                ActivityLog.user_id == user_id, ActivityLog.excluding_agent_reads()
+            )
             .order_by(desc(ActivityLog.timestamp))
             .limit(limit)
             .all()
@@ -546,8 +559,6 @@ async def get_my_dashboard_stats(
         # Get the target patient ID
         if patient_id:
             # Phase 1: Use provided patient_id with access control
-            from app.services.patient_access import PatientAccessService
-
             access_service = PatientAccessService(db)
 
             # Get the patient record
@@ -652,7 +663,6 @@ def get_user_recent_activity(
         if patient_id:
             # Validate patient access using patient_access service
             from app.crud.user import user as user_crud
-            from app.services.patient_access import PatientAccessService
 
             # Get user and patient objects
             user_obj = user_crud.get(db, id=current_user_id)
@@ -694,6 +704,7 @@ def get_user_recent_activity(
             "pharmacy",  # Pharmacies page
             "lab_result_file",  # Lab result file uploads
             "insurance",  # Insurance page
+            "tag",  # Bulk tag rename, delete and replace
         ]
 
         # Define universal entity types that should be shown regardless of patient
@@ -715,7 +726,11 @@ def get_user_recent_activity(
         activity_logs = (
             db.query(ActivityLog)
             .options(joinedload(ActivityLog.user), joinedload(ActivityLog.patient))
-            .filter(ActivityLog.entity_type.in_(medical_entity_types), main_filter)
+            .filter(
+                ActivityLog.entity_type.in_(medical_entity_types),
+                main_filter,
+                ActivityLog.excluding_agent_reads(),
+            )
             .order_by(desc(ActivityLog.timestamp))
             .limit(limit)
             .all()
@@ -792,6 +807,8 @@ def get_user_recent_activity(
                 # Fallback if no description
                 description = f"{action.title()} {activity_type}"
 
+            # Names of a token and its client belong to that token's owner
+            own_entry = log.user_id == current_user_id
             recent_activities.append(
                 UserRecentActivity(
                     id=entity_id or 0,
@@ -799,6 +816,9 @@ def get_user_recent_activity(
                     action=action,
                     description=description,
                     timestamp=getattr(log, "timestamp", datetime.utcnow()),
+                    actor_type=log.actor_type,
+                    agent_token_name=log.agent_token_name if own_entry else None,
+                    agent_client=log.agent_client if own_entry else None,
                 )
             )
 
@@ -841,20 +861,17 @@ async def upload_patient_photo(
         file_name=file.filename,
     )
 
-    # Verify patient ownership
     patient_obj = patient.get(db, id=patient_id)
     if not patient_obj:
         raise HTTPException(status_code=404, detail="Patient not found")
 
-    if patient_obj.owner_user_id != current_user.id:
-        # Check if user has access via sharing
-        from app.crud.patient_share import patient_share as share_crud
-
-        if not share_crud.user_has_access(db, patient_id, current_user.id):
-            raise HTTPException(
-                status_code=403,
-                detail="You don't have permission to update this patient's photo",
-            )
+    if not PatientAccessService(db).can_access_patient(
+        current_user, patient_obj, "edit"
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="You don't have permission to update this patient's photo",
+        )
 
     try:
         # Upload and process the photo

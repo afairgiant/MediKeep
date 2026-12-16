@@ -289,11 +289,31 @@ class TestCanonicalTestMatchingService:
         result = matching_service.find_canonical_match("BUN/Cr")
         assert result == "BUN/Creatinine Ratio"
 
-        result = matching_service.find_canonical_match("LDL/HDL Ratio")
-        assert result == "LDL/HDL Ratio"
+    @pytest.mark.parametrize(
+        "name", ["LDL/HDL Ratio", "LDL/HDL", "LDL/HDL Index", "LDL/HDL Quotient"]
+    )
+    def test_ldl_hdl_ratio_aliases(self, matching_service, name):
+        assert matching_service.find_canonical_match(name) == "LDL/HDL Ratio"
 
-        result = matching_service.find_canonical_match("Cholesterol Ratio")
-        assert result == "LDL/HDL Ratio"
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "Total Cholesterol/HDL Ratio",
+            "Cholesterol/HDL Ratio",
+            "CHOL/HDLC RATIO",
+            "Cholesterol Ratio",
+            "Chol/HDL Ratio",
+            "T. Chol/HDL Ratio",
+            "TC/HDL Ratio",
+            "TC/HDL",
+            "CHOL/HDL",
+        ],
+    )
+    def test_total_cholesterol_hdl_ratio_aliases(self, matching_service, name):
+        """Regression for #1221: total cholesterol/HDL is a different test from LDL/HDL."""
+        assert (
+            matching_service.find_canonical_match(name) == "Total Cholesterol/HDL Ratio"
+        )
 
     # Test specific important tests
     def test_glucose_matching(self, matching_service):
@@ -400,3 +420,136 @@ class TestLookupCollisionWarning:
             "Test library collision detected at startup" in record.message
             for record in caplog.records
         )
+
+
+class TestHepatitisAndAutoimmuneGastritisAliases:
+    """Lock in which lab order names link to the HBsAg, APCA and IFAB entries."""
+
+    @pytest.mark.parametrize(
+        "lab_name, canonical",
+        [
+            ("HBsAg", "Hepatitis B Surface Antigen"),
+            ("HBs-Antigen", "Hepatitis B Surface Antigen"),
+            ("HBsAg Screen", "Hepatitis B Surface Antigen"),
+            ("Hepatitis B Surface Ag Screen", "Hepatitis B Surface Antigen"),
+            (
+                "Hepatitis B Surface Antigen w/Reflex Confirmation",
+                "Hepatitis B Surface Antigen",
+            ),
+            ("Parietal Cell Antibody, ELISA", "Parietal Cell Antibody"),
+            ("Parietal Cell Antibodies, IgG", "Parietal Cell Antibody"),
+            ("Antiparietal Cell Antibody", "Parietal Cell Antibody"),
+            ("Intrinsic Factor Ab", "Intrinsic Factor Antibody"),
+            ("Anti-Intrinsic Factor Antibody", "Intrinsic Factor Antibody"),
+        ],
+    )
+    def test_lab_names_resolve_to_their_entry(self, lab_name, canonical):
+        assert canonical_test_matching.find_canonical_match(lab_name) == canonical
+
+    def test_surface_antibody_stays_separate_from_antigen(self):
+        """Anti-HBs shows immunity and HBsAg shows infection: never the same trend."""
+        assert (
+            canonical_test_matching.find_canonical_match("Anti-HBs")
+            == "Hepatitis B Surface Antibody"
+        )
+
+    @pytest.mark.parametrize(
+        "lab_name",
+        [
+            # A separate qualitative test (LOINC 31444-3), not this U/mL entry.
+            "Intrinsic Factor Blocking Antibody",
+            "Intrinsic Factor Blocking Ab",
+            # Screen-plus-titer orders would put "1:40" on the U/mL trend.
+            "Parietal Cell Ab W/Refl Titer",
+            "Parietal Cell Antibody with Reflex to Titer",
+        ],
+    )
+    def test_different_assays_do_not_resolve(self, lab_name):
+        assert canonical_test_matching.find_canonical_match(lab_name) is None
+
+
+class TestBiopsyEntries:
+    """Lock in the biopsy library entries: qualitative pathology results."""
+
+    @pytest.mark.parametrize(
+        "lab_name, canonical",
+        [
+            ("Biopsy", "Biopsy"),
+            ("Tissue Biopsy", "Biopsy"),
+            ("Skin Biopsy", "Skin Biopsy"),
+            ("Skin Punch Biopsy", "Skin Biopsy"),
+            ("Dermatopathology", "Skin Biopsy"),
+            ("Bone Marrow Biopsy", "Bone Marrow Biopsy"),
+            ("BMB", "Bone Marrow Biopsy"),
+            ("Bone Marrow Trephine Biopsy", "Bone Marrow Biopsy"),
+        ],
+    )
+    def test_lab_names_resolve_to_their_entry(self, lab_name, canonical):
+        assert canonical_test_matching.find_canonical_match(lab_name) == canonical
+
+    @pytest.mark.parametrize("name", ["Biopsy", "Skin Biopsy", "Bone Marrow Biopsy"])
+    def test_entries_are_qualitative_pathology_results(self, name):
+        """A biopsy is a finding, not a number: it must not default to quantitative."""
+        info = canonical_test_matching.get_test_info(name)
+        assert info is not None
+        assert info["category"] == "pathology"
+        assert info["result_type"] == "qualitative"
+        assert info["default_unit"] == ""
+
+    def test_histopathology_is_not_treated_as_a_biopsy(self):
+        """Histopathology also covers resections; the form maps it to the report panel."""
+        assert canonical_test_matching.find_canonical_match("Histopathology") is None
+
+    def test_specific_biopsy_names_do_not_collapse_into_generic_entry(self):
+        """Organ-specific entries keep their own trend instead of the generic one."""
+        assert canonical_test_matching.find_canonical_match("Skin Biopsy") != "Biopsy"
+        assert (
+            canonical_test_matching.find_canonical_match("Bone Marrow Biopsy")
+            != "Biopsy"
+        )
+
+
+class TestCytologyMolecularAndFlowEntries:
+    """Lock in the cytology, IHC, molecular, flow cytometry and cytogenetics entries."""
+
+    EXPECTED_RESULT_TYPES = {
+        "Cytology": "qualitative",
+        "Immunohistochemistry": "qualitative",
+        "Molecular Pathology": "qualitative",
+        "Flow Cytometry": "textual",
+        "Cytogenetics": "textual",
+    }
+
+    @pytest.mark.parametrize(
+        "lab_name, canonical",
+        [
+            ("Cytology", "Cytology"),
+            ("Pap Smear", "Cytology"),
+            ("Papanicolaou Test", "Cytology"),
+            ("Fine Needle Aspiration", "Cytology"),
+            ("FNA", "Cytology"),
+            ("IHC", "Immunohistochemistry"),
+            ("Immunohistochemical Staining", "Immunohistochemistry"),
+            ("In Situ Hybridization", "Molecular Pathology"),
+            ("FISH", "Molecular Pathology"),
+            ("Immunophenotyping", "Flow Cytometry"),
+            ("Flow Cytometry Report", "Flow Cytometry"),
+            ("Karyotype", "Cytogenetics"),
+            ("Chromosome Analysis", "Cytogenetics"),
+        ],
+    )
+    def test_lab_names_resolve_to_their_entry(self, lab_name, canonical):
+        assert canonical_test_matching.find_canonical_match(lab_name) == canonical
+
+    @pytest.mark.parametrize("name", list(EXPECTED_RESULT_TYPES))
+    def test_entries_are_pathology_with_the_expected_result_type(self, name):
+        """Pap, IHC and molecular results are pos/neg; flow and cytogenetics are reports."""
+        info = canonical_test_matching.get_test_info(name)
+        assert info is not None
+        assert info["category"] == "pathology"
+        assert info["result_type"] == self.EXPECTED_RESULT_TYPES[name]
+        assert info["default_unit"] == ""
+
+    def test_pcr_stays_with_infectious_disease_tests(self):
+        """PCR is used far beyond pathology, so it is not an alias of the molecular entry."""
+        assert canonical_test_matching.find_canonical_match("PCR") is None

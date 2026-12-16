@@ -3,6 +3,7 @@
  * Displays a list of patient vital signs with options to edit/delete/view details
  */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { notifySuccess, notifyError } from '../../utils/notifyTranslated';
 import {
@@ -26,6 +27,7 @@ import {
   Select,
   Pagination,
   Badge,
+  Tooltip as MantineTooltip,
 } from '@mantine/core';
 import {
   IconEdit,
@@ -70,7 +72,11 @@ import {
   unitLabels,
 } from '../../utils/unitConversion';
 import logger from '../../services/logger';
+import NotesView from '../shared/NotesView';
+import BloodDonationSource from './vitals/BloodDonationSource';
+import { formatBloodPressure } from '../../utils/formatBloodPressure';
 import { timezoneService } from '../../services/timezoneService';
+import { useTimezoneReady } from '../../hooks/useTimezoneReady';
 import {
   GLUCOSE_CONTEXT_MANTINE_COLORS,
   GLUCOSE_DEFAULT_MANTINE_COLOR,
@@ -91,6 +97,9 @@ function normalizePageSize(value) {
   );
 }
 
+// A reading kept in step with a blood donation is changed only through the donation
+const isDonationReading = vital => Boolean(vital.blood_donation_id);
+
 const VitalsList = ({
   patientId,
   onEdit,
@@ -101,11 +110,27 @@ const VitalsList = ({
   loading,
   error,
   showActions = true,
+  disableActions = false,
+  disableActionsTooltip,
   limit = 10,
 }) => {
   const { t } = useTranslation(['common', 'shared']);
+
+  // lockedReason explains an action that is unavailable for this row alone
+  const withActionsTooltip = (actionIcon, lockedReason) => {
+    const label = disableActions ? disableActionsTooltip : lockedReason;
+    return (
+      <MantineTooltip label={label} disabled={!label}>
+        {actionIcon}
+      </MantineTooltip>
+    );
+  };
   const { unitSystem } = useUserPreferences();
   const { formatDate, formatDateTime } = useDateFormat();
+  // Imported readings are grouped, and deleted, by the server's day
+  const timezoneReady = useTimezoneReady();
+  // Until the timezone is known the row's day may not be the server's
+  const deleteDayDisabled = disableActions || !timezoneReady;
   // Use passed data if available, otherwise load internally
   const [internalVitals, setInternalVitals] = useState([]);
   const [internalLoading, setInternalLoading] = useState(true);
@@ -213,7 +238,11 @@ const VitalsList = ({
   const handleDelete = async (vitalsId, skipConfirm = false) => {
     if (
       !skipConfirm &&
-      !window.confirm('Are you sure you want to delete this vitals record?')
+      !window.confirm(
+        t('messages.confirmDeleteEntity', {
+          entity: t('medical:entityNames.vitals'),
+        })
+      )
     ) {
       return;
     }
@@ -251,10 +280,8 @@ const VitalsList = ({
     }
   };
 
-  const getBPDisplay = (systolic, diastolic) => {
-    if (!systolic || !diastolic) return 'N/A';
-    return `${systolic}/${diastolic}`;
-  };
+  const getBPDisplay = (systolic, diastolic) =>
+    formatBloodPressure(systolic, diastolic, 'N/A');
 
   const getBMIDisplay = (weight, height) => {
     if (!weight || !height) return 'N/A';
@@ -543,9 +570,7 @@ const VitalsList = ({
               </ActionIcon>
               <Title order={4}>{t('shared:tabs.notes')}</Title>
             </Group>
-            <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-              {selectedVital.notes}
-            </Text>
+            <NotesView value={selectedVital.notes} />
           </Paper>
         )}
 
@@ -613,8 +638,8 @@ const VitalsList = ({
       if (!vital.import_source) {
         manualRecords.push({ type: 'individual', record: vital });
       } else {
-        const d = new Date(vital.recorded_date);
-        const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        // The server's day, which "delete this day" removes by
+        const dateKey = timezoneService.getDateKey(vital.recorded_date);
         const groupKey = `${dateKey}|${vital.import_source}`;
         if (!importGroups[groupKey]) {
           importGroups[groupKey] = [];
@@ -666,7 +691,8 @@ const VitalsList = ({
     });
 
     return allItems;
-  }, [sortedVitals, sortConfig.direction]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- timezoneReady is not read here: timezoneService is, and this redoes the result once its zone loads
+  }, [sortedVitals, sortConfig.direction, timezoneReady]);
 
   // For server-side pagination: data is already paginated, just sort it
   // For client-side (when vitalsData is provided): slice after sorting
@@ -769,32 +795,14 @@ const VitalsList = ({
     );
   }
 
-  // Reusable N/A cell for summary rows where columns are not applicable
-  const naCell = (
-    <Table.Td>
-      <Text size="sm" c="dimmed">
-        {t('labels.notAvailable')}
-      </Text>
-    </Table.Td>
-  );
-
-  // Render a single vital row (used for both individual records and expanded group readings)
-  const renderVitalRow = (vital, isNested = false) => (
-    <Table.Tr
-      key={vital.id}
-      style={
-        isNested ? { backgroundColor: 'var(--color-bg-secondary)' } : undefined
-      }
-    >
+  // Render the eight value columns (Blood Pressure -> O2 Sat) for a reading.
+  // Shared by individual rows, expanded group readings, and summary rows (which
+  // pass either the single reading for the day or an averaged pseudo-reading).
+  // Any field that is null falls back to the dimmed "N/A" cell per column.
+  const renderVitalValueCells = (vital, glucoseRange = null) => (
+    <>
       <Table.Td>
-        <Text size="sm" fw={500} pl={isNested ? 'md' : undefined}>
-          {isNested
-            ? formatDateTime(vital.recorded_date)
-            : formatDate(vital.recorded_date)}
-        </Text>
-      </Table.Td>
-      <Table.Td>
-        {vital.systolic_bp && vital.diastolic_bp ? (
+        {vital.systolic_bp != null || vital.diastolic_bp != null ? (
           <Text size="sm" fw={500}>
             {getBPDisplay(vital.systolic_bp, vital.diastolic_bp)}
           </Text>
@@ -805,7 +813,7 @@ const VitalsList = ({
         )}
       </Table.Td>
       <Table.Td>
-        {vital.heart_rate ? (
+        {vital.heart_rate != null ? (
           <Text size="sm" fw={500}>
             {vital.heart_rate} BPM
           </Text>
@@ -816,7 +824,7 @@ const VitalsList = ({
         )}
       </Table.Td>
       <Table.Td>
-        {vital.temperature ? (
+        {vital.temperature != null ? (
           <Text size="sm" fw={500}>
             {formatMeasurement(
               convertForDisplay(vital.temperature, 'temperature', unitSystem),
@@ -831,7 +839,7 @@ const VitalsList = ({
         )}
       </Table.Td>
       <Table.Td>
-        {vital.weight ? (
+        {vital.weight != null ? (
           <Text size="sm" fw={500}>
             {formatMeasurement(
               convertForDisplay(vital.weight, 'weight', unitSystem),
@@ -846,9 +854,18 @@ const VitalsList = ({
         )}
       </Table.Td>
       <Table.Td>
-        {vital.weight && vital.height ? (
+        {vital.weight != null && vital.height != null ? (
+          // Single reading: derive BMI from its own weight + height.
           <Text size="sm" fw={500}>
             {getBMIDisplay(vital.weight, vital.height)}
+          </Text>
+        ) : vital._aggregate && vital.bmi != null ? (
+          // Aggregate summary row only: BMI precomputed as the mean of
+          // per-reading BMIs, each derived from a reading having BOTH weight
+          // and height. Real rows never show a stored BMI without a height, so
+          // summary and individual rows apply the same weight+height rule.
+          <Text size="sm" fw={500}>
+            {vital.bmi}
           </Text>
         ) : (
           <Text size="sm" c="dimmed">
@@ -857,11 +874,19 @@ const VitalsList = ({
         )}
       </Table.Td>
       <Table.Td>
-        {vital.blood_glucose ? (
+        {vital.blood_glucose != null ? (
           <Group gap="xs" wrap="nowrap">
             <Text size="sm" fw={500}>
               {vital.blood_glucose} {t('vitals:units.mgdl')}
             </Text>
+            {glucoseRange &&
+              glucoseRange.min != null &&
+              glucoseRange.max != null &&
+              glucoseRange.min !== glucoseRange.max && (
+                <Text size="xs" c="dimmed">
+                  ({glucoseRange.min}–{glucoseRange.max})
+                </Text>
+              )}
             {vital.glucose_context && (
               <Badge
                 size="xs"
@@ -885,7 +910,7 @@ const VitalsList = ({
         )}
       </Table.Td>
       <Table.Td>
-        {vital.a1c ? (
+        {vital.a1c != null ? (
           <Text size="sm" fw={500}>
             {vital.a1c}%
           </Text>
@@ -896,7 +921,7 @@ const VitalsList = ({
         )}
       </Table.Td>
       <Table.Td>
-        {vital.oxygen_saturation ? (
+        {vital.oxygen_saturation != null ? (
           <Text size="sm" fw={500}>
             {vital.oxygen_saturation}%
           </Text>
@@ -906,6 +931,90 @@ const VitalsList = ({
           </Text>
         )}
       </Table.Td>
+    </>
+  );
+
+  // Build an averaged pseudo-reading from a day's grouped readings so that a
+  // multi-reading summary row can show a representative value in every column,
+  // not just glucose. Fields with no values are left undefined so their column
+  // falls back to the N/A cell. Used only for display in the collapsed summary
+  // row; the expanded day view still shows every individual reading.
+  const aggregateReadings = readings => {
+    const avgField = (field, decimals = 0) => {
+      const values = readings.map(r => r[field]).filter(v => v != null);
+      if (values.length === 0) return undefined;
+      const factor = 10 ** decimals;
+      return (
+        Math.round(
+          (values.reduce((a, b) => a + b, 0) / values.length) * factor
+        ) / factor
+      );
+    };
+
+    // BMI is averaged over per-reading BMIs, computed only from readings that
+    // have BOTH weight and height. Averaging weight and height independently
+    // and deriving a single BMI would invent a value when no reading has both,
+    // and would not equal the mean of the per-reading BMIs. `height` is
+    // deliberately omitted from the result so the BMI cell uses this precomputed
+    // value rather than re-deriving it from an averaged height.
+    const perReadingBmi = readings
+      .filter(r => r.weight != null && r.height != null)
+      .map(r => vitalsService.calculateBMI(r.weight, r.height))
+      .filter(v => v != null && v > 0);
+    const bmi =
+      perReadingBmi.length > 0
+        ? Math.round(
+            (perReadingBmi.reduce((a, b) => a + b, 0) / perReadingBmi.length) *
+              10
+          ) / 10
+        : undefined;
+
+    // Blood pressure is a coupled (systolic, diastolic) pair. Averaging the two
+    // fields independently would synthesize a pair that never occurred in any
+    // single measurement, so instead surface the most recent reading that has
+    // BOTH values — a real, co-occurring measurement. The scalar vitals above
+    // are averaged; BP is the coupled-pair exception.
+    const latestBpReading = readings
+      .filter(r => r.systolic_bp != null && r.diastolic_bp != null)
+      .sort((a, b) => new Date(b.recorded_date) - new Date(a.recorded_date))[0];
+
+    return {
+      id: `agg-${readings[0]?.id ?? 'group'}`,
+      recorded_date: readings[0]?.recorded_date,
+      // Marks this as a display-only aggregate pseudo-reading (never a real
+      // record). The BMI cell honors a precomputed `bmi` only when this is set.
+      _aggregate: true,
+      systolic_bp: latestBpReading?.systolic_bp,
+      diastolic_bp: latestBpReading?.diastolic_bp,
+      heart_rate: avgField('heart_rate'),
+      temperature: avgField('temperature', 1),
+      weight: avgField('weight', 1),
+      bmi,
+      blood_glucose: avgField('blood_glucose'),
+      a1c: avgField('a1c', 1),
+      oxygen_saturation: avgField('oxygen_saturation'),
+    };
+  };
+
+  // Render a single vital row (used for both individual records and expanded group readings)
+  const renderVitalRow = (vital, isNested = false) => (
+    <Table.Tr
+      key={vital.id}
+      style={
+        isNested ? { backgroundColor: 'var(--color-bg-secondary)' } : undefined
+      }
+    >
+      <Table.Td>
+        <Text size="sm" fw={500} pl={isNested ? 'md' : undefined}>
+          {isNested
+            ? formatDateTime(vital.recorded_date)
+            : formatDate(vital.recorded_date)}
+        </Text>
+        {isDonationReading(vital) && (
+          <BloodDonationSource donationId={vital.blood_donation_id} />
+        )}
+      </Table.Td>
+      {renderVitalValueCells(vital)}
       {showActions && (
         <Table.Td>
           {!isNested && (
@@ -922,30 +1031,57 @@ const VitalsList = ({
               >
                 <IconEye size={14} />
               </ActionIcon>
-              <ActionIcon
-                variant="filled"
-                color="blue"
-                size="sm"
-                onClick={e => {
-                  e.stopPropagation();
-                  onEdit(vital);
-                }}
-                title="Edit vitals"
-              >
-                <IconEdit size={14} />
-              </ActionIcon>
-              <ActionIcon
-                variant="filled"
-                color="red"
-                size="sm"
-                onClick={e => {
-                  e.stopPropagation();
-                  handleDelete(vital.id);
-                }}
-                title="Delete vitals"
-              >
-                <IconTrash size={14} />
-              </ActionIcon>
+              {withActionsTooltip(
+                <ActionIcon
+                  variant="filled"
+                  color="blue"
+                  size="sm"
+                  data-disabled={disableActions || undefined}
+                  aria-disabled={disableActions || undefined}
+                  onClick={e => {
+                    e.stopPropagation();
+                    if (!disableActions) onEdit(vital);
+                  }}
+                  title={
+                    isDonationReading(vital)
+                      ? t(
+                          'vitals:fromBloodDonation.edit',
+                          'Edit the blood donation to change this reading'
+                        )
+                      : 'Edit vitals'
+                  }
+                >
+                  <IconEdit size={14} />
+                </ActionIcon>
+              )}
+              {withActionsTooltip(
+                <ActionIcon
+                  variant="filled"
+                  color="red"
+                  size="sm"
+                  data-disabled={
+                    disableActions || isDonationReading(vital) || undefined
+                  }
+                  aria-disabled={
+                    disableActions || isDonationReading(vital) || undefined
+                  }
+                  onClick={e => {
+                    e.stopPropagation();
+                    if (!disableActions && !isDonationReading(vital)) {
+                      handleDelete(vital.id);
+                    }
+                  }}
+                  title="Delete vitals"
+                >
+                  <IconTrash size={14} />
+                </ActionIcon>,
+                isDonationReading(vital)
+                  ? t(
+                      'vitals:fromBloodDonation.delete',
+                      'Removed when its blood donation is deleted or its values are cleared'
+                    )
+                  : undefined
+              )}
             </Group>
           )}
         </Table.Td>
@@ -955,8 +1091,9 @@ const VitalsList = ({
 
   // Handle deleting all imported readings for a day
   const handleDeleteDay = async item => {
-    const d = new Date(item.date);
-    const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (!timezoneReady) return;
+    // The day the row is grouped by, which is the day the server deletes
+    const dateStr = item.groupKey.split('|')[0];
     if (
       !window.confirm(
         t(
@@ -1156,15 +1293,39 @@ const VitalsList = ({
                         </Table.Td>
                         {showActions && (
                           <Table.Td>
-                            <ActionIcon
-                              variant="subtle"
-                              color="red"
-                              size="xs"
-                              onClick={() => handleDelete(vital.id, true)}
-                              title={t('buttons.delete', 'Delete')}
-                            >
-                              <IconTrash size={12} />
-                            </ActionIcon>
+                            <Group gap="xs" wrap="nowrap">
+                              {withActionsTooltip(
+                                <ActionIcon
+                                  variant="subtle"
+                                  color="blue"
+                                  size="xs"
+                                  data-disabled={disableActions || undefined}
+                                  aria-disabled={disableActions || undefined}
+                                  onClick={() => {
+                                    if (!disableActions) onEdit(vital);
+                                  }}
+                                  title={t('buttons.edit', 'Edit')}
+                                >
+                                  <IconEdit size={12} />
+                                </ActionIcon>
+                              )}
+                              {withActionsTooltip(
+                                <ActionIcon
+                                  variant="subtle"
+                                  color="red"
+                                  size="xs"
+                                  data-disabled={disableActions || undefined}
+                                  aria-disabled={disableActions || undefined}
+                                  onClick={() => {
+                                    if (!disableActions)
+                                      handleDelete(vital.id, true);
+                                  }}
+                                  title={t('buttons.delete', 'Delete')}
+                                >
+                                  <IconTrash size={12} />
+                                </ActionIcon>
+                              )}
+                            </Group>
                           </Table.Td>
                         )}
                       </Table.Tr>
@@ -1205,7 +1366,9 @@ const VitalsList = ({
   };
 
   // Render a summary row that looks like a normal vitals row.
-  // Shows date + count badge, avg glucose in the glucose column, and expands on click.
+  // Shows date + count badge and a value in every column: the single reading's
+  // values when the day has one reading, otherwise the per-vital average across
+  // the day's readings. Expands on click to the full per-reading day view.
   const renderSummaryRow = item => {
     const isExpanded = expandedGroup === item.groupKey;
 
@@ -1230,31 +1393,16 @@ const VitalsList = ({
               </Badge>
             </Group>
           </Table.Td>
-          {/* BP, Heart Rate, Temperature, Weight, BMI - not applicable for grouped rows */}
-          {naCell}
-          {naCell}
-          {naCell}
-          {naCell}
-          {naCell}
-          {/* Glucose - show avg (min-max) */}
-          <Table.Td>
-            {item.stats ? (
-              <Text size="sm" fw={500}>
-                {item.stats.avg}{' '}
-                <Text span size="xs" c="dimmed">
-                  ({item.stats.min}-{item.stats.max})
-                </Text>{' '}
-                {t('vitals:units.mgdl')}
-              </Text>
-            ) : (
-              <Text size="sm" c="dimmed">
-                {t('labels.notAvailable')}
-              </Text>
-            )}
-          </Table.Td>
-          {/* A1C, O2 Sat - not applicable for grouped rows */}
-          {naCell}
-          {naCell}
+          {/* Value columns: a single reading shows its own values; a day with
+              multiple readings shows the per-vital average, plus the glucose
+              min–max range beside the average. Every individual reading remains
+              available in the expanded day view. */}
+          {renderVitalValueCells(
+            item.count === 1
+              ? item.readings[0]
+              : aggregateReadings(item.readings),
+            item.count > 1 ? item.stats : null
+          )}
           {showActions && (
             <Table.Td>
               <Group gap="xs">
@@ -1270,35 +1418,43 @@ const VitalsList = ({
                 >
                   <IconEye size={14} />
                 </ActionIcon>
-                <ActionIcon
-                  variant="filled"
-                  color="blue"
-                  size="sm"
-                  onClick={e => {
-                    e.stopPropagation();
-                    // Pass first reading with locked glucose flag when multiple readings exist
-                    const record = { ...item.readings[0] };
-                    if (item.count > 1) {
-                      record._lockedFields = ['blood_glucose'];
-                    }
-                    onEdit(record);
-                  }}
-                  title="Edit vitals"
-                >
-                  <IconEdit size={14} />
-                </ActionIcon>
-                <ActionIcon
-                  variant="filled"
-                  color="red"
-                  size="sm"
-                  onClick={e => {
-                    e.stopPropagation();
-                    handleDeleteDay(item);
-                  }}
-                  title={t('vitals:summary.deleteDay', 'Delete Day')}
-                >
-                  <IconTrash size={14} />
-                </ActionIcon>
+                {/* A multi-reading summary row shows aggregated values, which
+                    are not a single editable record; editing happens per
+                    reading in the expanded day view. A single-reading day is a
+                    real record, so it keeps the inline edit. */}
+                {item.count === 1 &&
+                  withActionsTooltip(
+                    <ActionIcon
+                      variant="filled"
+                      color="blue"
+                      size="sm"
+                      data-disabled={disableActions || undefined}
+                      aria-disabled={disableActions || undefined}
+                      onClick={e => {
+                        e.stopPropagation();
+                        if (!disableActions) onEdit(item.readings[0]);
+                      }}
+                      title="Edit vitals"
+                    >
+                      <IconEdit size={14} />
+                    </ActionIcon>
+                  )}
+                {withActionsTooltip(
+                  <ActionIcon
+                    variant="filled"
+                    color="red"
+                    size="sm"
+                    data-disabled={deleteDayDisabled || undefined}
+                    aria-disabled={deleteDayDisabled || undefined}
+                    onClick={e => {
+                      e.stopPropagation();
+                      if (!deleteDayDisabled) handleDeleteDay(item);
+                    }}
+                    title={t('vitals:summary.deleteDay', 'Delete Day')}
+                  >
+                    <IconTrash size={14} />
+                  </ActionIcon>
+                )}
               </Group>
             </Table.Td>
           )}
@@ -1474,6 +1630,21 @@ const VitalsList = ({
       </Modal>
     </>
   );
+};
+
+VitalsList.propTypes = {
+  patientId: PropTypes.number,
+  onEdit: PropTypes.func,
+  onDelete: PropTypes.func,
+  onView: PropTypes.func,
+  onRefresh: PropTypes.func,
+  vitalsData: PropTypes.arrayOf(PropTypes.object),
+  loading: PropTypes.bool,
+  error: PropTypes.oneOfType([PropTypes.string, PropTypes.object]),
+  showActions: PropTypes.bool,
+  disableActions: PropTypes.bool,
+  disableActionsTooltip: PropTypes.string,
+  limit: PropTypes.number,
 };
 
 export default VitalsList;

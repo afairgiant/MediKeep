@@ -17,15 +17,14 @@ import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
 import { usePersistedToggle } from '../../hooks/usePersistedToggle';
 import { usePagination } from '../../hooks/usePagination';
 import logger from '../../services/logger';
-import {
-  ERROR_MESSAGES,
-} from '../../constants/errorMessages';
+import { patientNotSelectedMessage } from '../../utils/formCheckMessages';
 import { ResponsiveTable } from '../../components/adapters';
 import MedicalPageActions from '../../components/shared/MedicalPageActions';
 import MedicalPageFilters from '../../components/shared/MedicalPageFilters';
 import FileCountBadge from '../../components/shared/FileCountBadge';
 import FormLoadingOverlay from '../../components/shared/FormLoadingOverlay';
 import EmptyState from '../../components/shared/EmptyState';
+import PrintButton from '../../components/shared/PrintButton';
 import MedicalPageAlerts from '../../components/shared/MedicalPageAlerts';
 import MedicalPageLoading from '../../components/shared/MedicalPageLoading';
 import AnimatedCardGrid from '../../components/shared/AnimatedCardGrid';
@@ -36,14 +35,12 @@ import LabResultFormWrapper from '../../components/medical/labresults/LabResultF
 import TestPanelCreateDialog from '../../components/medical/labresults/TestPanelCreateDialog';
 import LabResultQuickImportModal from '../../components/medical/labresults/LabResultQuickImportModal';
 import TestComponentCatalog from '../../components/medical/labresults/TestComponentCatalog';
-import LabResultStackCard from '../../components/medical/labresults/LabResultStackCard';
-import LabResultStackPanel from '../../components/medical/labresults/LabResultStackPanel';
 import { notifications } from '@mantine/notifications';
 import { labTestComponentApi } from '../../services/api/labTestComponentApi';
 import { submitPendingTestComponents } from '../../utils/labTestComponentUtils';
 import { useFormSubmissionWithUploads } from '../../hooks/useFormSubmissionWithUploads';
 import { Button, Container, Stack, Paper } from '@mantine/core';
-import { IconFileUpload, IconTable, IconLayoutGrid, IconStack2, IconPrinter } from '@tabler/icons-react';
+import { IconFileUpload, IconTable, IconLayoutGrid } from '@tabler/icons-react';
 import LabResultsComponentTable from '../../components/medical/labresults/LabResultsComponentTable';
 import TestComponentEditModal from '../../components/medical/labresults/TestComponentEditModal';
 import { usePatientPermissions } from '../../hooks/usePatientPermissions';
@@ -99,7 +96,7 @@ const LabResults = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const responsive = useResponsive();
-  const [viewMode, setViewMode] = usePersistedViewMode('lab-results');
+  const [viewMode, setViewMode] = usePersistedViewMode('lab-results', 'panels');
   const [tableLayout, setTableLayout] = useState(() => viewMode === 'table');
   const [isPrintingAll, setIsPrintingAll] = useState(false);
   const {
@@ -118,7 +115,7 @@ const LabResults = () => {
   const {
     items: labResults,
     currentPatient,
-    loading: labResultsLoading,
+    listLoading: labResultsListLoading,
     error,
     successMessage,
     createItem,
@@ -126,9 +123,11 @@ const LabResults = () => {
     deleteItem,
     refreshData,
     clearError,
-    setError,
+    formError,
+    setFormError,
   } = useMedicalData({
     entityName: 'lab-result',
+    entityLabel: t('medical:entityNames.labResult'),
     apiMethodsConfig: {
       getAll: signal => apiService.getLabResults(signal),
       getByPatient: (patientId, signal) =>
@@ -167,6 +166,7 @@ const LabResults = () => {
     statusMessage,
   } = useFormSubmissionWithUploads({
     entityType: 'lab-result',
+    onFormError: setFormError,
     onSuccess: () => {
       const newResult = newlyCreatedResultRef.current;
       newlyCreatedResultRef.current = null;
@@ -192,12 +192,6 @@ const LabResults = () => {
       setEditingLabResult(null);
       setPostCreateMode(false);
       setFormData(EMPTY_FORM_DATA);
-
-      // Re-open the stack panel if the edit was triggered from within it
-      if (returningToStackRef.current) {
-        returningToStackRef.current = false;
-        setStackPanelOpen(true);
-      }
 
       // Sync the components table — tests may have been added via TestComponentsTab
       refreshPatientComponents();
@@ -234,100 +228,18 @@ const LabResults = () => {
   // Use standardized data management
   const dataManagement = useDataManagement(labResults || [], config);
 
-  // Get patient conditions for linking
-  const [conditions, setConditions] = useState([]);
+  // Saved links of each lab result, loaded when a lab result is opened
   const [labResultConditions, setLabResultConditions] = useState({});
-
-  // Encounters for lab result-encounter linking
-  const [patientEncounters, setPatientEncounters] = useState([]);
-  const [labResultEncounters, setLabResultEncounters] = useState({});
-
-  // Medications, procedures, treatments for lab result relationship linking
-  const [patientMedications, setPatientMedications] = useState([]);
   const [labResultMedications, setLabResultMedications] = useState({});
-  const [patientProcedures, setPatientProcedures] = useState([]);
   const [labResultProcedures, setLabResultProcedures] = useState({});
-  const [patientTreatments, setPatientTreatments] = useState([]);
   const [labResultTreatments, setLabResultTreatments] = useState({});
 
-  useEffect(() => {
-    if (currentPatient?.id) {
-      apiService
-        .getPatientConditions(currentPatient.id)
-        .then(response => {
-          setConditions(response || []);
-        })
-        .catch(err => {
-          logger.error('medical_conditions_fetch_error', {
-            message: 'Failed to fetch conditions for lab results',
-            patientId: currentPatient.id,
-            error: err.message,
-            component: 'LabResults',
-          });
-          setConditions([]);
-        });
-
-      apiService
-        .getPatientEncounters(currentPatient.id)
-        .then(response => {
-          setPatientEncounters(response || []);
-        })
-        .catch(err => {
-          logger.error('medical_encounters_fetch_error', {
-            message: 'Failed to fetch encounters for lab results',
-            patientId: currentPatient.id,
-            error: err.message,
-            component: 'LabResults',
-          });
-          setPatientEncounters([]);
-        });
-
-      apiService
-        .getPatientMedications(currentPatient.id)
-        .then(response => {
-          setPatientMedications(response || []);
-        })
-        .catch(err => {
-          logger.error('medical_medications_fetch_error', {
-            message: 'Failed to fetch medications for lab results',
-            patientId: currentPatient.id,
-            error: err.message,
-            component: 'LabResults',
-          });
-          setPatientMedications([]);
-        });
-
-      apiService
-        .getPatientProcedures(currentPatient.id)
-        .then(response => {
-          setPatientProcedures(response || []);
-        })
-        .catch(err => {
-          logger.error('medical_procedures_fetch_error', {
-            message: 'Failed to fetch procedures for lab results',
-            patientId: currentPatient.id,
-            error: err.message,
-            component: 'LabResults',
-          });
-          setPatientProcedures([]);
-        });
-
-      apiService
-        .getPatientTreatments(currentPatient.id)
-        .then(response => {
-          setPatientTreatments(response || []);
-        })
-        .catch(err => {
-          logger.error('medical_treatments_fetch_error', {
-            message: 'Failed to fetch treatments for lab results',
-            patientId: currentPatient.id,
-            error: err.message,
-            component: 'LabResults',
-          });
-          setPatientTreatments([]);
-        });
-    }
-  }, [currentPatient?.id]);
+  // A list that could not be loaded is null, so its tab does not wait for it; a list
+  // loaded earlier is kept
+  const markLinksFailed = (setLinks, labResultId) =>
+    setLinks(prev =>
+      prev[labResultId] === undefined ? { ...prev, [labResultId]: null } : prev
+    );
 
   // Helper function to fetch condition relationships for a lab result
   const fetchLabResultConditions = async labResultId => {
@@ -346,27 +258,7 @@ const LabResults = () => {
         error: err.message,
         component: 'LabResults',
       });
-      return [];
-    }
-  };
-
-  // Helper function to fetch encounter relationships for a lab result
-  const fetchLabResultEncounters = async labResultId => {
-    try {
-      const relationships =
-        await apiService.getLabResultEncounters(labResultId);
-      setLabResultEncounters(prev => ({
-        ...prev,
-        [labResultId]: relationships || [],
-      }));
-      return relationships || [];
-    } catch (err) {
-      logger.error('medical_encounters_fetch_error', {
-        message: 'Failed to fetch lab result encounters',
-        labResultId,
-        error: err.message,
-        component: 'LabResults',
-      });
+      markLinksFailed(setLabResultConditions, labResultId);
       return [];
     }
   };
@@ -388,6 +280,7 @@ const LabResults = () => {
         error: err.message,
         component: 'LabResults',
       });
+      markLinksFailed(setLabResultMedications, labResultId);
       return [];
     }
   };
@@ -409,6 +302,7 @@ const LabResults = () => {
         error: err.message,
         component: 'LabResults',
       });
+      markLinksFailed(setLabResultProcedures, labResultId);
       return [];
     }
   };
@@ -430,6 +324,7 @@ const LabResults = () => {
         error: err.message,
         component: 'LabResults',
       });
+      markLinksFailed(setLabResultTreatments, labResultId);
       return [];
     }
   };
@@ -438,13 +333,7 @@ const LabResults = () => {
   const filteredLabResults = dataManagement.data;
   const paginatedLabResults = paginateData(filteredLabResults);
 
-  // Stack view state
-  const [stackPanelOpen, setStackPanelOpen] = useState(false);
-  const [selectedGroupKey, setSelectedGroupKey] = useState(null);
-  // Set to true before triggering view/edit from the stack panel so close handlers re-open it
-  const returningToStackRef = useRef(false);
-
-  // All test components for the current patient, loaded when entering stacked view
+  // All test components for the current patient
   const [patientComponents, setPatientComponents] = useState([]);
   const [patientComponentsLoading, setPatientComponentsLoading] = useState(false);
 
@@ -464,9 +353,14 @@ const LabResults = () => {
     return () => { controller.abort(); };
   }, [currentPatient?.id, refreshPatientComponents]);
 
-  // IDs of lab results that are "PDF masters" (have at least one test component)
+  // IDs of lab results that are "PDF masters" (have at least one real test component).
+  // Excludes synthesized `is_legacy` pseudo-components (#1014), whose lab_result_id
+  // points back at the component-less LabResult they were synthesized from - counting
+  // those would wrongly mark that result as a PDF master and hide it from the list.
   const parentIdsWithComponents = useMemo(
-    () => new Set(patientComponents.map(c => c.lab_result_id)),
+    () => new Set(
+      patientComponents.filter(c => !c.is_legacy).map(c => c.lab_result_id)
+    ),
     [patientComponents]
   );
 
@@ -483,212 +377,17 @@ const LabResults = () => {
     return map;
   }, [patientComponents, parentIdsWithComponents]);
 
-  const getGroupKey = r => {
-    const code = (r.test_code || '').trim().toUpperCase();
-    return code ? `code:${code}` : `name:${(r.test_name || '').toLowerCase().trim()}`;
-  };
-
-
-  const groupedLabResults = useMemo(() => {
-    const map = new Map();
-    for (const r of filteredLabResults) {
-      // Exclude panels (is_panel flag) and PDF masters (have test components)
-      if (r.is_panel || parentIdsWithComponents.has(r.id)) continue;
-      const key = getGroupKey(r);
-      if (!map.has(key)) map.set(key, []);
-      map.get(key).push(r);
-    }
-    return [...map.values()].map(results => {
-      const sorted = [...results].sort((a, b) => {
-        const da = a.completed_date || a.ordered_date || a.created_at || '';
-        const db = b.completed_date || b.ordered_date || b.created_at || '';
-        return db.localeCompare(da);
-      });
-      return {
-        key: getGroupKey(sorted[0]),
-        test_name: sorted[0].test_name,
-        results: sorted,
-        count: sorted.length,
-        latest_date: sorted[0]?.completed_date || sorted[0]?.ordered_date || null,
-        earliest_date:
-          sorted[sorted.length - 1]?.completed_date ||
-          sorted[sorted.length - 1]?.ordered_date ||
-          null,
-        latest_status: sorted[0]?.labs_result || null,
-      };
-    }).sort((a, b) => {
-      if (!a.latest_date && !b.latest_date) return 0;
-      if (!a.latest_date) return 1;
-      if (!b.latest_date) return -1;
-      return b.latest_date.localeCompare(a.latest_date);
-    });
-  }, [filteredLabResults, parentIdsWithComponents]);
-
-  const hasStackableResults = useMemo(() => {
-    if (!labResults?.length) return false;
-    const counts = new Map();
-    for (const r of labResults) {
-      if (r.is_panel || parentIdsWithComponents.has(r.id)) continue;
-      const key = getGroupKey(r);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    return [...counts.values()].some(n => n > 1);
-  }, [labResults, parentIdsWithComponents]);
-
-  const currentSelectedGroup = useMemo(
-    () =>
-      selectedGroupKey
-        ? (groupedLabResults.find(g => g.key === selectedGroupKey) ?? null)
-        : null,
-    [groupedLabResults, selectedGroupKey]
-  );
-
-  // Enrich the selected group with matching test components from PDF masters
-  const enrichedSelectedGroup = useMemo(() => {
-    if (!currentSelectedGroup) return null;
-    const groupKey = currentSelectedGroup.key;
-    const groupName = currentSelectedGroup.test_name.toLowerCase().trim();
-    const existingGroupKeys = new Set(groupedLabResults.map(g => g.key));
-    const matchingComponents = patientComponents.filter(comp => {
-      const compCode = (comp.test_code || '').trim().toUpperCase();
-      // If the component has a code, first try an exact code-group match.
-      // If a different code-keyed group exists for this code, don't steal it (avoids double-counting).
-      // If no code-keyed group exists at all, fall through to name matching.
-      if (compCode) {
-        const compCodeKey = `code:${compCode}`;
-        if (compCodeKey === groupKey) return true;
-        if (existingGroupKeys.has(compCodeKey)) return false;
-      }
-      const compCanonical = (comp.canonical_test_name || '').toLowerCase().trim();
-      const compTestName = (comp.test_name || '').toLowerCase().trim();
-      return (!!compCanonical && compCanonical === groupName) || compTestName === groupName;
-    });
-    // PDF masters whose key matches the group are excluded from group building but should
-    // still appear as regular results in the drill-down (they represent real measurements)
-    const matchingPDFMasters = filteredLabResults.filter(r => {
-      if (!(r.is_panel || parentIdsWithComponents.has(r.id))) return false;
-      return getGroupKey(r) === groupKey;
-    });
-    if (matchingComponents.length === 0 && matchingPDFMasters.length === 0) return currentSelectedGroup;
-    const componentResults = matchingComponents.map(comp => ({
-      id: comp.id,
-      test_name: comp.test_name,
-      labs_result: comp.status ?? null,
-      ordered_date: comp.ordered_date ?? null,
-      completed_date: comp.completed_date ?? null,
-      notes: comp.notes ?? null,
-      status: null,
-      facility: comp.facility ?? null,
-      test_category: comp.category ?? null,
-      value: comp.value ?? null,
-      unit: comp.unit ?? null,
-      ref_range_min: comp.ref_range_min ?? null,
-      ref_range_max: comp.ref_range_max ?? null,
-      ref_range_text: comp.ref_range_text ?? null,
-      source: 'component',
-      parent_lab_result_id: comp.lab_result_id,
-      result_type: comp.result_type ?? null,
-      qualitative_value: comp.qualitative_value ?? null,
-      textual_value: comp.textual_value ?? null,
-    }));
-    const allResults = [
-      ...currentSelectedGroup.results,
-      ...matchingPDFMasters,
-      ...componentResults,
-    ].sort((a, b) => {
-      const da = a.completed_date || a.ordered_date || a.created_at || '';
-      const db = b.completed_date || b.ordered_date || b.created_at || '';
-      return db.localeCompare(da);
-    });
-    return { ...currentSelectedGroup, results: allResults, count: allResults.length };
-  }, [currentSelectedGroup, patientComponents, filteredLabResults, parentIdsWithComponents, groupedLabResults]);
-
-  // Total display count per group key: base results + matching components + matching PDF masters.
-  // Uses the same predicate as enrichedSelectedGroup so badge counts always match drill-down counts.
-  const displayCountByGroupKey = useMemo(() => {
-    if (patientComponents.length === 0 && parentIdsWithComponents.size === 0) return {};
-    const existingGroupKeys = new Set(groupedLabResults.map(g => g.key));
-    const map = {};
-    for (const group of groupedLabResults) {
-      const groupKey = group.key;
-      const groupName = group.test_name.toLowerCase().trim();
-      let extra = 0;
-      for (const comp of patientComponents) {
-        const compCode = (comp.test_code || '').trim().toUpperCase();
-        if (compCode) {
-          if (`code:${compCode}` === groupKey) { extra++; continue; }
-          if (existingGroupKeys.has(`code:${compCode}`)) continue;
-        }
-        const compCanonical = (comp.canonical_test_name || '').toLowerCase().trim();
-        const compTestName = (comp.test_name || '').toLowerCase().trim();
-        if ((!!compCanonical && compCanonical === groupName) || compTestName === groupName) {
-          extra++;
-        }
-      }
-      for (const r of filteredLabResults) {
-        if (!(r.is_panel || parentIdsWithComponents.has(r.id))) continue;
-        if (getGroupKey(r) === groupKey) extra++;
-      }
-      if (extra > 0) map[groupKey] = group.count + extra;
-    }
-    return map;
-  }, [groupedLabResults, patientComponents, filteredLabResults, parentIdsWithComponents]);
-
-  // Auto-close the stack panel when the selected group no longer exists (e.g. all items deleted)
-  useEffect(() => {
-    if (stackPanelOpen && selectedGroupKey && !currentSelectedGroup) {
-      setStackPanelOpen(false);
-      setSelectedGroupKey(null);
-    }
-  }, [stackPanelOpen, selectedGroupKey, currentSelectedGroup]);
-
-  // Close the stack panel whenever the user leaves stacked view
-  useEffect(() => {
-    if (viewMode !== 'stacked') {
-      setStackPanelOpen(false);
-    }
-  }, [viewMode]);
-
   // Coerce legacy persisted 'table' or 'cards' viewMode to 'panels'
   useEffect(() => {
     if (viewMode === 'table' || viewMode === 'cards') setViewMode('panels');
   }, [viewMode, setViewMode]);
 
-  // Fall back from stacked view if there are no longer any stackable results
-  useEffect(() => {
-    if (viewMode === 'stacked' && !hasStackableResults) setViewMode('panels');
-  }, [hasStackableResults, viewMode, setViewMode]);
-
-  // Combined list for stacked view: stack groups + individual PDF-master results (sorted newest-first).
-  const stackedViewItems = useMemo(() => {
-    if (viewMode !== 'stacked') return [];
-    const stackItems = groupedLabResults.map(g => ({
-      type: 'stack',
-      key: g.key,
-      sortDate: g.latest_date || '',
-      data: g,
-    }));
-    const pdfItems = filteredLabResults
-      .filter(r => r.is_panel || parentIdsWithComponents.has(r.id))
-      .map(r => ({
-        type: 'pdf',
-        key: `pdf:${r.id}`,
-        sortDate: r.completed_date || r.ordered_date || '',
-        data: r,
-      }));
-    return [...stackItems, ...pdfItems].sort((a, b) => b.sortDate.localeCompare(a.sortDate));
-  }, [viewMode, groupedLabResults, filteredLabResults, parentIdsWithComponents]);
-
-  const paginatedStackedItems = paginateData(stackedViewItems);
-
   useEffect(() => {
     resetPage();
   }, [dataManagement.hasActiveFilters, resetPage]);
   useEffect(() => {
-    const count =
-      viewMode === 'stacked' ? stackedViewItems.length : filteredLabResults.length;
-    clampPage(count);
-  }, [filteredLabResults.length, stackedViewItems.length, viewMode, clampPage]);
+    clampPage(filteredLabResults.length);
+  }, [filteredLabResults.length, clampPage]);
 
   // Restore normal pagination after the browser print dialog closes (covers
   // both completed prints and cancellations).
@@ -707,10 +406,10 @@ const LabResults = () => {
     });
   };
 
-  // Combined loading state — include component fetch when in stacked or results-table view to avoid content flash.
+  // Combined loading state — include component fetch when in results-table view to avoid content flash.
   // For the components table specifically, only block on initial load (empty array); subsequent refreshes must not
   // unmount the table or the expanded-row state (local useState) is destroyed.
-  const loading = labResultsLoading || practitionersLoading || (viewMode === 'stacked' && patientComponentsLoading) || (viewMode === 'components' && tableLayout && patientComponentsLoading && patientComponents.length === 0);
+  const loading = labResultsListLoading || practitionersLoading || (viewMode === 'components' && tableLayout && patientComponentsLoading && patientComponents.length === 0);
 
   // Document management state
   const [documentManagerMethods, setDocumentManagerMethods] = useState(null);
@@ -741,14 +440,7 @@ const LabResults = () => {
   } = useViewModalNavigation({
     items: labResults,
     loading,
-    onClose: labResult => {
-      if (labResult) {
-        refreshFileCount(labResult.id);
-      }
-      if (returningToStackRef.current) {
-        returningToStackRef.current = false;
-        setStackPanelOpen(true);
-      }
+    onClose: () => {
       setInitialViewTab('overview');
     },
   });
@@ -764,11 +456,6 @@ const LabResults = () => {
   const [editingLabResult, setEditingLabResult] = useState(null);
   const [formData, setFormData] = useState(EMPTY_FORM_DATA);
 
-  const handleViewModeChange = useCallback((mode) => {
-    setViewMode(mode);
-    if (mode === 'stacked') setTableLayout(false);
-  }, [setViewMode]);
-
   const handlePanelCreateSuccess = useCallback(
     labResult => {
       setShowPanelCreateDialog(false);
@@ -778,26 +465,28 @@ const LabResults = () => {
 
       if (labResult) {
         resetSubmission();
+        setFormError(null);
         setEditingLabResult(labResult);
         setFormData(labResultToFormData(labResult));
         setPostCreateMode(true);
         setShowModal(true);
       }
     },
-    [refreshData, refreshPatientComponents, resetSubmission]
+    [refreshData, refreshPatientComponents, resetSubmission, setFormError]
   );
 
   // Opens the full tabbed form directly (relationships, notes, files) instead of
   // the quick panel-creation dialog. Shared by the "Add" button and the in-form toggle.
   const openAdvancedForm = useCallback(() => {
     resetSubmission();
+    setFormError(null);
     setEditingLabResult(null);
     setDocumentManagerMethods(null);
     setPendingRelationshipsMethods(null);
     setPendingComponentsMethods(null);
     setFormData(EMPTY_FORM_DATA);
     setShowModal(true);
-  }, [resetSubmission]);
+  }, [resetSubmission, setFormError]);
 
   // Modern CRUD handlers using useMedicalData - memoized to prevent LabResultCard re-renders
   const handleAddLabResult = useCallback(() => {
@@ -811,11 +500,12 @@ const LabResults = () => {
   const handleEditLabResult = useCallback(
     async labResult => {
       resetSubmission(); // Reset submission state to prevent modal flash
+      setFormError(null);
       setEditingLabResult(labResult);
       setFormData(labResultToFormData(labResult));
       setShowModal(true);
     },
-    [resetSubmission]
+    [resetSubmission, setFormError]
   );
 
   const handleLabResultUpdated = useCallback(async () => {
@@ -848,46 +538,35 @@ const LabResults = () => {
     await refreshData();
   }, [viewingLabResult, refreshData, setViewingLabResult]);
 
-  const handleViewComponent = useCallback(
-    async result => {
-      returningToStackRef.current = true;
-      const parentId = result.parent_lab_result_id;
-      const parent = labResults?.find(r => r.id === parentId);
-      const openParent = lr => {
-        setInitialViewTab('test-components');
-        setViewingLabResult(lr);
-        setShowViewModal(true);
-      };
-      if (parent) {
-        openParent(parent);
-      } else {
-        try {
-          const fetched = await apiService.getLabResult(parentId);
-          if (fetched) openParent(fetched);
-        } catch {
-          returningToStackRef.current = false;
-        }
-      }
-    },
-    [labResults, setViewingLabResult, setShowViewModal]
-  );
-
-  const handleViewComponentFromTable = useCallback(
+  const handleEditComponentFromTable = useCallback(
     comp => {
-      setInitialViewTab('test-components');
-      const lr = labResults.find(r => r.id === comp.lab_result_id);
-      if (lr) {
-        setViewingLabResult(lr);
-        setShowViewModal(true);
+      // Legacy (component-less) results have no component record to edit —
+      // editing means editing the lab result's own value/unit/range fields (#1014).
+      if (comp.is_legacy) {
+        const lr = labResults.find(r => r.id === comp.lab_result_id);
+        if (lr) {
+          handleEditLabResult(lr);
+        } else {
+          logger.warn('legacy_component_edit_lab_result_missing', {
+            component: 'LabResults',
+            labResultId: comp.lab_result_id,
+          });
+          notifications.show({
+            title: t('shared:labels.error', 'Error'),
+            message: t(
+              'labresults:testComponents.notifications.legacyResultNotFound',
+              'Could not find the lab result to edit'
+            ),
+            color: 'red',
+          });
+        }
+        return;
       }
+      setEditingComponent(comp);
+      setEditComponentModalOpen(true);
     },
-    [labResults, setViewingLabResult, setShowViewModal]
+    [labResults, handleEditLabResult]
   );
-
-  const handleEditComponentFromTable = useCallback(comp => {
-    setEditingComponent(comp);
-    setEditComponentModalOpen(true);
-  }, []);
 
   const handleSaveComponent = useCallback(
     async updatedData => {
@@ -900,25 +579,52 @@ const LabResults = () => {
     [editingComponent, currentPatient?.id, refreshPatientComponents]
   );
 
-  const handleDeleteComponent = useCallback(
-    async compId => {
+  const handleDeleteComponentFromTable = useCallback(
+    async comp => {
+      if (
+        !window.confirm(
+          t(
+            'labresults:testComponents.confirmDelete',
+            'Are you sure you want to delete this test result? This action cannot be undone.'
+          )
+        )
+      ) {
+        return false;
+      }
       try {
-        await labTestComponentApi.delete(compId, currentPatient?.id);
+        // Legacy (component-less) results have no component record to delete —
+        // deleting means deleting the whole lab result they represent (#1025,
+        // mirrors handleEditComponentFromTable's is_legacy branch above). That
+        // also means refreshing labResults and cleaning up its file count, the
+        // same as handleDeleteLabResult does below — deleting only through
+        // patientComponents would leave a ghost entry in Panels view
+        // that 404s when opened.
+        if (comp.is_legacy) {
+          await apiService.deleteLabResult(comp.lab_result_id);
+          await refreshData();
+          cleanupFileCount(comp.lab_result_id);
+        } else {
+          await labTestComponentApi.delete(comp.id, currentPatient?.id);
+        }
         refreshPatientComponents();
         notifications.show({
           title: t('shared:labels.success', 'Success'),
-          message: t('labresults:testComponents.notifications.componentDeleted', 'Component deleted'),
+          message: comp.is_legacy
+            ? t('labresults:labResultDeleted', 'Lab result deleted')
+            : t('labresults:testComponents.notifications.componentDeleted', 'Component deleted'),
           color: 'green',
         });
+        return true;
       } catch {
         notifications.show({
           title: t('shared:labels.error', 'Error'),
           message: t('shared:labels.deleteFailed', 'Delete Failed'),
           color: 'red',
         });
+        return false;
       }
     },
-    [currentPatient?.id, refreshPatientComponents, t]
+    [currentPatient?.id, refreshPatientComponents, refreshData, cleanupFileCount, t]
   );
 
   const handleQuickImportSuccess = useCallback(
@@ -988,12 +694,12 @@ const LabResults = () => {
 
       // Basic validation first
       if (!formData.test_name.trim()) {
-        setError(ERROR_MESSAGES.REQUIRED_FIELD_MISSING);
+        setFormError(t('labresults:testNameRequired', 'Test name is required'));
         return;
       }
 
       if (!currentPatient?.id) {
-        setError(ERROR_MESSAGES.PATIENT_NOT_SELECTED);
+        setFormError(patientNotSelectedMessage());
         return;
       }
 
@@ -1068,6 +774,7 @@ const LabResults = () => {
                 apiService.createLabResultCondition(resultId, {
                   lab_result_id: resultId,
                   condition_id: condRel.condition_id,
+                  purpose: condRel.purpose || null,
                   relevance_note: condRel.relevance_note,
                 })
               );
@@ -1092,6 +799,7 @@ const LabResults = () => {
                 apiService.createLabResultProcedure(resultId, {
                   lab_result_id: resultId,
                   procedure_id: procRel.procedure_id,
+                  purpose: procRel.purpose || null,
                   relevance_note: procRel.relevance_note,
                 })
               );
@@ -1205,6 +913,15 @@ const LabResults = () => {
                 0,
                 documentManagerMethods.getPendingFilesCount()
               );
+              // Saved now, so Save again updates it instead of adding a copy.
+              // onSuccess makes the same switch after a full save.
+              const createdLabResult = newlyCreatedResultRef.current;
+              if (createdLabResult) {
+                newlyCreatedResultRef.current = null;
+                setEditingLabResult(createdLabResult);
+                setFormData(labResultToFormData(createdLabResult));
+                setPostCreateMode(true);
+              }
             }
           } else {
             // No files to upload, complete immediately
@@ -1226,7 +943,7 @@ const LabResults = () => {
       pendingRelationshipsMethods,
       pendingComponentsMethods,
       startSubmission,
-      setError,
+      setFormError,
       completeFormSubmission,
       startFileUpload,
       completeFileUpload,
@@ -1291,21 +1008,32 @@ const LabResults = () => {
       return;
     }
 
+    // Files added in the Edit form are attached straight away, so refresh
+    // the card's count even when the form closes without saving
+    if (editingLabResult) refreshFileCount(editingLabResult.id);
     resetSubmission(); // Reset submission state
     setShowModal(false);
     setEditingLabResult(null);
     setPostCreateMode(false);
-    if (returningToStackRef.current) {
-      returningToStackRef.current = false;
-      setStackPanelOpen(true);
-    }
     setDocumentManagerMethods(null); // Reset document manager methods
     setPendingRelationshipsMethods(null); // Reset pending relationships
     setPendingComponentsMethods(null); // Reset pending test components
     // Sync the components table — tests may have been added via TestComponentsTab
     refreshPatientComponents();
     setFormData(EMPTY_FORM_DATA);
-  }, [isBlocking, resetSubmission, refreshPatientComponents]);
+    // A new record whose upload failed is saved but not listed yet
+    if (needsRefreshAfterSubmissionRef.current) {
+      needsRefreshAfterSubmissionRef.current = false;
+      refreshData();
+    }
+  }, [
+    isBlocking,
+    editingLabResult,
+    refreshFileCount,
+    resetSubmission,
+    refreshPatientComponents,
+    refreshData,
+  ]);
 
   // Shared by handleAdvancedModeToggle and handleSwitchToQuickImport: whether the
   // advanced create form has anything a user would lose by abandoning it.
@@ -1378,9 +1106,9 @@ const LabResults = () => {
             labResults={labResults}
             practitioners={practitioners}
             patientId={currentPatient?.id}
-            onView={handleViewComponentFromTable}
             onEdit={handleEditComponentFromTable}
-            onDelete={handleDeleteComponent}
+            onDelete={handleDeleteComponentFromTable}
+            onRefresh={refreshPatientComponents}
             disableActions={isViewOnly}
           />
         );
@@ -1392,6 +1120,10 @@ const LabResults = () => {
           practitioners={practitioners || []}
           loading={patientComponentsLoading}
           patientId={currentPatient.id}
+          onEdit={isViewOnly ? undefined : handleEditComponentFromTable}
+          onDelete={isViewOnly ? undefined : handleDeleteComponentFromTable}
+          onRefresh={refreshPatientComponents}
+          readOnly={isViewOnly}
         />
       ) : null;
     }
@@ -1415,50 +1147,6 @@ const LabResults = () => {
               {t('medical:labResults.buttons.addLabResults', 'Add Lab Results')}
             </Button>
           }
-        />
-      );
-    }
-
-    if (viewMode === 'stacked') {
-      return (
-        <AnimatedCardGrid
-          items={paginatedStackedItems}
-          keyExtractor={item => item.key}
-          columns={{ base: 12, sm: 6, lg: 4 }}
-          renderCard={item => {
-            if (item.type === 'stack') {
-              const group = item.data;
-              return (
-                <LabResultStackCard
-                  group={
-                    displayCountByGroupKey[group.key]
-                      ? { ...group, count: displayCountByGroupKey[group.key] }
-                      : group
-                  }
-                  onDrillDown={g => {
-                    setSelectedGroupKey(g.key);
-                    setStackPanelOpen(true);
-                  }}
-                />
-              );
-            }
-            return (
-              <LabResultCard
-                labResult={item.data}
-                onEdit={handleEditLabResult}
-                onDelete={() => handleDeleteLabResult(item.data.id)}
-                onView={handleViewLabResult}
-                practitioners={practitioners}
-                fileCount={fileCounts[item.data.id] || 0}
-                fileCountLoading={fileCountsLoading[item.data.id] || false}
-                navigate={navigate}
-                disableActions={isViewOnly}
-                disableActionsTooltip={viewOnlyTooltip}
-                isGroupedResult={true}
-                worstComponentStatus={worstStatusByPanelId.get(item.data.id) ?? null}
-              />
-            );
-          }}
         />
       );
     }
@@ -1628,7 +1316,7 @@ const LabResults = () => {
               },
             ]}
             viewMode={viewMode}
-            onViewModeChange={handleViewModeChange}
+            onViewModeChange={setViewMode}
             viewModes={['panels', 'components']}
             viewToggleSize="sm"
             mb={0}
@@ -1637,41 +1325,23 @@ const LabResults = () => {
                 <Button.Group>
                   <Button
                     size="sm"
-                    variant={viewMode !== 'stacked' && !tableLayout ? 'filled' : 'default'}
+                    variant={!tableLayout ? 'filled' : 'default'}
                     leftSection={<IconLayoutGrid size={14} />}
-                    onClick={() => { setTableLayout(false); if (viewMode === 'stacked') handleViewModeChange('panels'); }}
+                    onClick={() => setTableLayout(false)}
                   >
                     {t('common:viewToggle.cards', 'Cards')}
                   </Button>
                   <Button
                     size="sm"
-                    variant={viewMode !== 'stacked' && tableLayout ? 'filled' : 'default'}
+                    variant={tableLayout ? 'filled' : 'default'}
                     leftSection={<IconTable size={14} />}
-                    onClick={() => { setTableLayout(true); if (viewMode === 'stacked') handleViewModeChange('panels'); }}
+                    onClick={() => setTableLayout(true)}
                   >
                     {t('common:viewToggle.table', 'Table')}
                   </Button>
-                  {hasStackableResults && (
-                    <Button
-                      size="sm"
-                      variant={viewMode === 'stacked' ? 'filled' : 'default'}
-                      leftSection={<IconStack2 size={14} />}
-                      onClick={() => handleViewModeChange('stacked')}
-                    >
-                      {t('common:viewToggle.stacked', 'Stacked')}
-                    </Button>
-                  )}
                 </Button.Group>
-                {viewMode !== 'stacked' && tableLayout && (
-                  <Button
-                    className="print-button"
-                    size="sm"
-                    variant="light"
-                    leftSection={<IconPrinter size={14} />}
-                    onClick={handlePrintTable}
-                  >
-                    {t('common:buttons.print', 'Print')}
-                  </Button>
+                {tableLayout && (
+                  <PrintButton onClick={handlePrintTable} />
                 )}
               </>
             }
@@ -1686,23 +1356,12 @@ const LabResults = () => {
           )}
 
           {renderViewContent()}
-          {viewMode !== 'components' &&
-            (viewMode === 'stacked'
-              ? stackedViewItems.length > 0
-              : filteredLabResults.length > 0) && (
+          {viewMode !== 'components' && filteredLabResults.length > 0 && (
             <PaginationControls
               page={page}
-              totalPages={totalPages(
-                viewMode === 'stacked'
-                  ? stackedViewItems.length
-                  : filteredLabResults.length
-              )}
+              totalPages={totalPages(filteredLabResults.length)}
               pageSize={pageSize}
-              totalRecords={
-                viewMode === 'stacked'
-                  ? stackedViewItems.length
-                  : filteredLabResults.length
-              }
+              totalRecords={filteredLabResults.length}
               onPageChange={setPage}
               onPageSizeChange={handlePageSizeChange}
               pageSizeOptions={PAGE_SIZE_OPTIONS}
@@ -1710,28 +1369,6 @@ const LabResults = () => {
           )}
         </Stack>
       </Container>
-
-      {/* Stack drill-down panel */}
-      {currentPatient?.id && (
-        <LabResultStackPanel
-          opened={stackPanelOpen}
-          onClose={() => setStackPanelOpen(false)}
-          group={enrichedSelectedGroup}
-          onViewResult={result => {
-            returningToStackRef.current = true;
-            setInitialViewTab('overview');
-            const fullResult = labResults?.find(r => r.id === result.id) || result;
-            handleViewLabResult(fullResult);
-          }}
-          onEditResult={result => {
-            returningToStackRef.current = true;
-            handleEditLabResult(result);
-          }}
-          onDeleteResult={result => handleDeleteLabResult(result.id)}
-          onViewComponent={handleViewComponent}
-          disableActions={isViewOnly}
-        />
-      )}
 
       {/* Test Panel Create Dialog */}
       <TestPanelCreateDialog
@@ -1747,6 +1384,7 @@ const LabResults = () => {
       {/* Create/Edit Form Modal */}
       {showModal && (
         <LabResultFormWrapper
+          formError={formError}
           isOpen={showModal}
           onClose={() => !isBlocking && handleCloseModal()}
           title={
@@ -1761,19 +1399,13 @@ const LabResults = () => {
           onSubmit={handleSubmit}
           practitioners={practitioners}
           editingItem={editingLabResult}
-          conditions={conditions}
+          patientId={currentPatient?.id}
           labResultConditions={labResultConditions}
           fetchLabResultConditions={fetchLabResultConditions}
-          encounters={patientEncounters}
-          labResultEncounters={labResultEncounters}
-          fetchLabResultEncounters={fetchLabResultEncounters}
-          medications={patientMedications}
           labResultMedications={labResultMedications}
           fetchLabResultMedications={fetchLabResultMedications}
-          procedures={patientProcedures}
           labResultProcedures={labResultProcedures}
           fetchLabResultProcedures={fetchLabResultProcedures}
-          treatments={patientTreatments}
           labResultTreatments={labResultTreatments}
           fetchLabResultTreatments={fetchLabResultTreatments}
           navigate={navigate}
@@ -1810,29 +1442,17 @@ const LabResults = () => {
         practitioners={practitioners}
         disableEdit={isViewOnly}
         disableEditTooltip={viewOnlyTooltip}
-        conditions={conditions}
         labResultConditions={labResultConditions}
         fetchLabResultConditions={fetchLabResultConditions}
         navigate={navigate}
         isBlocking={isBlocking}
         initialTab={initialViewTab}
         isGroupedResult={!!(viewingLabResult && (viewingLabResult.is_panel || parentIdsWithComponents.has(viewingLabResult.id)))}
-        onFileUploadComplete={success => {
-          if (success && viewingLabResult) {
-            refreshFileCount(viewingLabResult.id);
-          }
-        }}
         onLabResultUpdated={handleLabResultUpdated}
-        encounters={patientEncounters}
-        labResultEncounters={labResultEncounters}
-        fetchLabResultEncounters={fetchLabResultEncounters}
-        medications={patientMedications}
         labResultMedications={labResultMedications}
         fetchLabResultMedications={fetchLabResultMedications}
-        procedures={patientProcedures}
         labResultProcedures={labResultProcedures}
         fetchLabResultProcedures={fetchLabResultProcedures}
-        treatments={patientTreatments}
         labResultTreatments={labResultTreatments}
         fetchLabResultTreatments={fetchLabResultTreatments}
       />

@@ -26,7 +26,6 @@
     "viewFailed": "Echec de l'ouverture du fichier pour le visionner. Veuillez réessayer."
   },
   "form": {
-    "conditionNotSelected": "Veuillez sélectionner une condition",
     "entityNotFound": "L'objet demandé n'a pas pu être trouvé.",
     "equipmentFieldsRequired": "Le nom et le type de l'équipement sont requis",
     "equipmentNotSelected": "Veuillez sélectionner au moins un équipement",
@@ -35,12 +34,23 @@
     "invalidPhone": "Veuillez saisir un numéro de téléphone valide.",
     "invalidPhoneDigits": "Veuillez saisir un numéro de téléphone valide",
     "invalidWebsiteUrl": "Veuillez saisir une URL de site web valide",
-    "labResultNotSelected": "Please select at least one lab result",
+    "labResultNotSelected": "Veuillez sélectionner au moins un résultat d'analyse",
     "medicationNotSelected": "Veuillez sélectionner un médicament",
     "mustBeValidNumber": "Le chiffre doit être valide",
     "patientNotSelected": "Veuillez sélectionner un patient.",
     "requiredFieldMissing": "Veuillez remplir tous les champs requis.",
-    "submissionFailed": "Echec de la sauvegarde du formulaire. Veuillez vérifier votre saisie et réessayer."
+    "submissionFailed": "Echec de la sauvegarde du formulaire. Veuillez vérifier votre saisie et réessayer.",
+    "endBeforeStart": "La date de fin ne peut pas être antérieure à la date de début",
+    "endBeforeOnset": "La date de fin ne peut pas être antérieure à la date d'apparition",
+    "dateInFuture": "{{field}} ({{date}}) ne peut pas être dans le futur. Choisissez une date au plus tard aujourd'hui ({{today}}).",
+    "requiredForPrescription": "{{field}} : obligatoire pour une assurance médicaments",
+    "expirationBeforeEffective": "La date d'expiration doit être postérieure à la date d'effet",
+    "invalidFormat": "Le format n'est pas valide.",
+    "tooShort": "Utilisez au moins {{min}} caractères.",
+    "tooLong": "Utilisez au plus {{max}} caractères.",
+    "belowMinimum": "Doit être au moins {{min}}.",
+    "aboveMaximum": "Doit être au plus {{max}}.",
+    "invalidValue": "Cette valeur n'est pas valide."
   },
   "general": {
     "maintenanceMode": "Le système est actuellement en cours de maintenance. Veuillez réessayer plus tard.",
@@ -78,11 +88,9 @@
   },
   "patientNotAvailable": "Informations du patient non disponibles",
   "relationships": {
-    "addConditionFailed": "Echec de l'ajout d'une connexion à une condition",
     "addFailed": "Echec de l'ajout d'une connexion",
     "addMedicationFailed": "Echec de l'ajout d'une connexion à un médicament",
     "deleteFailed": "Echec de la suppression d'une connexion",
-    "fetchFailed": "Echec du chargement des connexions",
     "updateFailed": "Echec de la mise à jour d'une connexion"
   },
   "success": {
@@ -109,5 +117,6 @@
     "largeFileWarning": "Fichier lourd détecté. Le téléversement peut prendre plusieurs minutes.",
     "partialSuccess": "Opération complétée avec des alertes.",
     "slowConnection": "Le téléversement prend plus de temps que d'habitude en raison d'une connexion lente."
-  }
+  },
+  "symptomNotAvailable": "Informations sur le symptôme non disponibles"
 }

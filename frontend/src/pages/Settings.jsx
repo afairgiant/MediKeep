@@ -16,8 +16,14 @@ import DeleteAccountModal from '../components/auth/DeleteAccountModal';
 import PaperlessSettings from '../components/settings/PaperlessSettings';
 import PapraSettings from '../components/settings/PapraSettings';
 import StoragePreferencesCard from '../components/settings/StoragePreferencesCard';
+import BloodDonationIntervalsCard from '../components/settings/BloodDonationIntervalsCard';
+import HemoglobinUnitCard from '../components/settings/HemoglobinUnitCard';
 import NotificationSettings from '../components/settings/NotificationSettings';
 import ProfileSettings from '../components/settings/ProfileSettings';
+import TwoFactorSettings from '../components/settings/TwoFactorSettings';
+import OtherSessionsSetting from '../components/settings/OtherSessionsSetting';
+import McpSettings from '../components/settings/mcp/McpSettings';
+import { useFeatureFlags } from '../hooks/useFeatureFlags';
 import { useAuth } from '../contexts/AuthContext';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';
 import { getVersionInfo } from '../services/systemService';
@@ -26,6 +32,7 @@ import { cleanupOutOfSyncFiles } from '../services/api/paperlessApi.jsx';
 import frontendLogger from '../services/frontendLogger';
 import {
   PAPERLESS_SETTING_KEYS,
+  hasPaperlessCredentials,
   isPaperlessSetting,
 } from '../constants/paperlessSettings';
 import { isPapraSetting } from '../constants/papraSettings';
@@ -37,9 +44,17 @@ import {
 } from '../utils/notifyTranslated';
 import { timezoneService } from '../services/timezoneService';
 import ReleaseNotesHistory from '../components/settings/ReleaseNotesHistory';
+import UpdateAvailableLabel from '../components/shared/UpdateAvailableLabel';
+import { useLatestVersion } from '../hooks/useLatestVersion';
+import { SETTINGS_TABS } from '../constants/settingsTabs';
+import { useSettingsTab } from '../hooks/useSettingsTab';
 import '../styles/pages/Settings.css';
 
-const SETTINGS_TABS = ['general', 'documents', 'notifications', 'about'];
+// Set by the server when a connection test succeeds; never edited or saved from here
+const SERVER_DERIVED_KEYS = [
+  'paperless_connection_verified',
+  'papra_connection_verified',
+];
 const DEFAULT_SESSION_TIMEOUT = 30;
 
 /**
@@ -65,18 +80,48 @@ function buildDefaultPreferences(prefs) {
 }
 
 /**
+ * Compares two preference values for equality, treating objects (e.g.
+ * `blood_donation_intervals`) by value rather than by reference so that
+ * setting a field back to its original value doesn't register as a change.
+ */
+export function isSameValue(a, b) {
+  if (a === b) return true;
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+  return false;
+}
+
+/**
  * Returns the keys from localPreferences that differ from serverPreferences,
  * optionally filtered by a predicate on the key name.
  */
-function getChangedKeys(localPreferences, serverPreferences, keyFilter) {
+export function getChangedKeys(localPreferences, serverPreferences, keyFilter) {
   if (!serverPreferences || Object.keys(localPreferences).length === 0) {
     return [];
   }
 
   return Object.keys(localPreferences).filter(key => {
+    if (SERVER_DERIVED_KEYS.includes(key)) return false;
     if (keyFilter && !keyFilter(key)) return false;
-    return localPreferences[key] !== serverPreferences[key];
+    return !isSameValue(localPreferences[key], serverPreferences[key]);
   });
+}
+
+/**
+ * Throws when the changes select a Paperless authentication method that has no
+ * saved or typed credentials. Saving that would break every Paperless operation.
+ */
+export function assertPaperlessAuthMethodUsable(
+  fieldsToUpdate,
+  localPreferences
+) {
+  const method = fieldsToUpdate.paperless_auth_method;
+  if (method && !hasPaperlessCredentials(localPreferences, method)) {
+    throw new Error(
+      'The selected Paperless authentication method has no credentials'
+    );
+  }
 }
 
 /**
@@ -123,12 +168,16 @@ const Settings = () => {
     loading: loadingPreferences,
     updateLocalPreferences,
   } = useUserPreferences();
-  const [activeTab, setActiveTab] = useState('general');
+  const [activeTab, setActiveTab] = useSettingsTab();
+  const { flags } = useFeatureFlags();
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  // Raised when other sessions are signed out, which also ends every remembered device
+  const [sessionsRevision, setSessionsRevision] = useState(0);
   const [isDeleteAccountModalOpen, setIsDeleteAccountModalOpen] =
     useState(false);
   const [versionInfo, setVersionInfo] = useState(null);
   const [loadingVersion, setLoadingVersion] = useState(true);
+  const latestVersion = useLatestVersion();
   const [localPreferences, setLocalPreferences] = useState({});
   const [savingPreferences, setSavingPreferences] = useState(false);
   const [cleaningFiles, setCleaningFiles] = useState(false);
@@ -199,6 +248,8 @@ const Settings = () => {
       // Filter out unchanged fields to avoid validation issues
       const fieldsToUpdate = {};
       Object.keys(localPreferences).forEach(key => {
+        if (SERVER_DERIVED_KEYS.includes(key)) return;
+
         let localValue = localPreferences[key];
         let serverValue = userPreferences?.[key];
 
@@ -208,7 +259,7 @@ const Settings = () => {
           serverValue = safeParseTimeout(serverValue);
         }
 
-        if (localValue !== serverValue) {
+        if (!isSameValue(localValue, serverValue)) {
           fieldsToUpdate[key] =
             key === 'session_timeout_minutes'
               ? localValue
@@ -231,6 +282,11 @@ const Settings = () => {
         frontendLogger.logInfo('No changes to save', { component: 'Settings' });
         return userPreferences;
       }
+
+      // Selecting a method with no credentials would break every Paperless
+      // operation. Stop before anything is saved: general settings are saved
+      // before the Paperless ones and could not be rolled back.
+      assertPaperlessAuthMethodUsable(fieldsToUpdate, localPreferences);
 
       // Split fields into paperless, papra, and general settings
       const paperlessFields = {};
@@ -436,6 +492,8 @@ const Settings = () => {
       <span>
         <strong>{appName}</strong> {'v'}
         {version}
+        {latestVersion && ' '}
+        <UpdateAvailableLabel version={latestVersion} />
       </span>
     );
   }
@@ -472,7 +530,7 @@ const Settings = () => {
       <PageHeader title={t('shared:labels.settings', 'Settings')} />
 
       <div className="settings-tabs" role="tablist">
-        {SETTINGS_TABS.map(tab => (
+        {SETTINGS_TABS.filter(tab => tab !== 'mcp' || flags.mcp).map(tab => (
           <button
             key={tab}
             role="tab"
@@ -528,6 +586,11 @@ const Settings = () => {
                   </Button>
                 </div>
               </div>
+
+              <TwoFactorSettings sessionsRevision={sessionsRevision} />
+              <OtherSessionsSetting
+                onSignedOut={() => setSessionsRevision(n => n + 1)}
+              />
             </div>
           </Card>
 
@@ -745,6 +808,28 @@ const Settings = () => {
             </div>
           </Card>
 
+          <BloodDonationIntervalsCard
+            intervals={localPreferences?.blood_donation_intervals ?? null}
+            onChange={newIntervals =>
+              setLocalPreferences(prev => ({
+                ...prev,
+                blood_donation_intervals: newIntervals,
+              }))
+            }
+            disabled={loadingPreferences || savingPreferences}
+          />
+
+          <HemoglobinUnitCard
+            unit={localPreferences?.hemoglobin_unit ?? null}
+            onChange={newUnit =>
+              setLocalPreferences(prev => ({
+                ...prev,
+                hemoglobin_unit: newUnit,
+              }))
+            }
+            disabled={loadingPreferences || savingPreferences}
+          />
+
           <SaveResetBar
             visible={hasGeneralChanges}
             saving={savingPreferences}
@@ -798,8 +883,8 @@ const Settings = () => {
                       fw={500}
                     >
                       {localPreferences?.paperless_connection_verified
-                        ? 'Connected'
-                        : 'Enabled'}
+                        ? t('integration.statusConnected', 'Connected')
+                        : t('shared:labels.enabled', 'Enabled')}
                     </Text>
                   )}
                 </Group>
@@ -854,8 +939,8 @@ const Settings = () => {
                       fw={500}
                     >
                       {localPreferences?.papra_connection_verified
-                        ? 'Connected'
-                        : 'Enabled'}
+                        ? t('integration.statusConnected', 'Connected')
+                        : t('shared:labels.enabled', 'Enabled')}
                     </Text>
                   )}
                 </Group>
@@ -932,6 +1017,18 @@ const Settings = () => {
           aria-labelledby="settings-tab-notifications"
         >
           <NotificationSettings />
+        </div>
+      )}
+
+      {/* MCP Tab Content */}
+      {activeTab === 'mcp' && flags.mcp && (
+        <div
+          className="settings-content"
+          role="tabpanel"
+          id="settings-tabpanel-mcp"
+          aria-labelledby="settings-tab-mcp"
+        >
+          <McpSettings />
         </div>
       )}
 

@@ -26,7 +26,6 @@
     "viewFailed": "Apertura del file per la visualizzazione non riuscita. Riprovare."
   },
   "form": {
-    "conditionNotSelected": "Si prega di selezionare una condizione",
     "entityNotFound": "L'elemento richiesto non è stato trovato.",
     "equipmentFieldsRequired": "Il nome e il tipo dell'attrezzatura sono obbligatori",
     "equipmentNotSelected": "Si prega di selezionare almeno un'attrezzatura",
@@ -35,12 +34,23 @@
     "invalidPhone": "Si prega di inserire un numero di telefono valido.",
     "invalidPhoneDigits": "Si prega di inserire un numero di telefono valido",
     "invalidWebsiteUrl": "Si prega di inserire un URL del sito web valido",
-    "labResultNotSelected": "Please select at least one lab result",
+    "labResultNotSelected": "Seleziona almeno un risultato di laboratorio",
     "medicationNotSelected": "Si prega di selezionare un farmaco",
     "mustBeValidNumber": "Deve essere un numero valido",
     "patientNotSelected": "Si prega di selezionare un paziente.",
     "requiredFieldMissing": "Si prega di compilare tutti i campi obbligatori.",
-    "submissionFailed": "Salvataggio del modulo non riuscito. Verificare i dati inseriti e riprovare."
+    "submissionFailed": "Salvataggio del modulo non riuscito. Verificare i dati inseriti e riprovare.",
+    "endBeforeStart": "La data di fine non può essere precedente alla data di inizio",
+    "endBeforeOnset": "La data di fine non può essere precedente alla data di insorgenza",
+    "dateInFuture": "{{field}} ({{date}}) non può essere nel futuro. Seleziona una data non successiva a oggi ({{today}}).",
+    "requiredForPrescription": "{{field}}: obbligatorio per l'assicurazione farmaci",
+    "expirationBeforeEffective": "La data di scadenza deve essere successiva alla data di decorrenza",
+    "invalidFormat": "Il formato non è valido.",
+    "tooShort": "Usa almeno {{min}} caratteri.",
+    "tooLong": "Usa al massimo {{max}} caratteri.",
+    "belowMinimum": "Deve essere almeno {{min}}.",
+    "aboveMaximum": "Deve essere al massimo {{max}}.",
+    "invalidValue": "Questo valore non è valido."
   },
   "general": {
     "maintenanceMode": "Il sistema è attualmente in manutenzione. Riprovare più tardi.",
@@ -78,11 +88,9 @@
   },
   "patientNotAvailable": "Informazioni del paziente non disponibili",
   "relationships": {
-    "addConditionFailed": "Aggiunta della relazione condizione non riuscita",
     "addFailed": "Aggiunta della relazione non riuscita",
     "addMedicationFailed": "Aggiunta della relazione farmaco non riuscita",
     "deleteFailed": "Eliminazione della relazione non riuscita",
-    "fetchFailed": "Caricamento delle relazioni non riuscito",
     "updateFailed": "Aggiornamento della relazione non riuscito"
   },
   "success": {
@@ -109,5 +117,6 @@
     "largeFileWarning": "File di grandi dimensioni rilevato. Il caricamento potrebbe richiedere diversi minuti.",
     "partialSuccess": "Operazione completata con alcuni avvisi.",
     "slowConnection": "Il caricamento sta richiedendo più tempo del normale a causa della connessione lenta."
-  }
+  },
+  "symptomNotAvailable": "Informazioni sul sintomo non disponibili"
 }

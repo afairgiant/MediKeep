@@ -26,7 +26,6 @@
     "viewFailed": "Nie udało się otworzyć pliku do podglądu. Proszę spróbować ponownie."
   },
   "form": {
-    "conditionNotSelected": "Proszę wybrać schorzenie",
     "entityNotFound": "Żądany element nie został znaleziony.",
     "equipmentFieldsRequired": "Nazwa i typ sprzętu są wymagane",
     "equipmentNotSelected": "Proszę wybrać co najmniej jeden sprzęt",
@@ -35,12 +34,23 @@
     "invalidPhone": "Proszę podać prawidłowy numer telefonu.",
     "invalidPhoneDigits": "Proszę podać prawidłowy numer telefonu",
     "invalidWebsiteUrl": "Proszę podać prawidłowy adres URL strony internetowej",
-    "labResultNotSelected": "Please select at least one lab result",
+    "labResultNotSelected": "Wybierz co najmniej jeden wynik laboratoryjny",
     "medicationNotSelected": "Proszę wybrać lek",
     "mustBeValidNumber": "Musi być prawidłową liczbą",
     "patientNotSelected": "Proszę wybrać pacjenta.",
     "requiredFieldMissing": "Proszę wypełnić wszystkie wymagane pola.",
-    "submissionFailed": "Nie udało się zapisać formularza. Proszę sprawdzić wprowadzone dane i spróbować ponownie."
+    "submissionFailed": "Nie udało się zapisać formularza. Proszę sprawdzić wprowadzone dane i spróbować ponownie.",
+    "endBeforeStart": "Data zakończenia nie może być wcześniejsza niż data rozpoczęcia",
+    "endBeforeOnset": "Data zakończenia nie może być wcześniejsza niż data wystąpienia",
+    "dateInFuture": "{{field}} ({{date}}): data nie może być z przyszłości. Wybierz datę nie późniejszą niż dzisiaj ({{today}}).",
+    "requiredForPrescription": "{{field}}: pole wymagane dla ubezpieczenia na leki",
+    "expirationBeforeEffective": "Data wygaśnięcia musi być późniejsza niż data wejścia w życie",
+    "invalidFormat": "Format jest nieprawidłowy.",
+    "tooShort": "Użyj co najmniej {{min}} znaków.",
+    "tooLong": "Użyj najwyżej {{max}} znaków.",
+    "belowMinimum": "Musi wynosić co najmniej {{min}}.",
+    "aboveMaximum": "Może wynosić najwyżej {{max}}.",
+    "invalidValue": "Ta wartość jest nieprawidłowa."
   },
   "general": {
     "maintenanceMode": "System jest obecnie w trakcie konserwacji. Proszę spróbować ponownie później.",
@@ -78,11 +88,9 @@
   },
   "patientNotAvailable": "Informacje o pacjencie niedostępne",
   "relationships": {
-    "addConditionFailed": "Nie udało się dodać powiązania ze schorzeniem",
     "addFailed": "Nie udało się dodać powiązania",
     "addMedicationFailed": "Nie udało się dodać powiązania z lekiem",
     "deleteFailed": "Nie udało się usunąć powiązania",
-    "fetchFailed": "Nie udało się załadować powiązań",
     "updateFailed": "Nie udało się zaktualizować powiązania"
   },
   "success": {
@@ -109,5 +117,6 @@
     "largeFileWarning": "Wykryto duży plik. Przesyłanie może potrwać kilka minut.",
     "partialSuccess": "Operacja została zakończona z pewnymi ostrzeżeniami.",
     "slowConnection": "Przesyłanie trwa dłużej niż zwykle z powodu wolnego połączenia."
-  }
+  },
+  "symptomNotAvailable": "Informacje o objawie są niedostępne"
 }

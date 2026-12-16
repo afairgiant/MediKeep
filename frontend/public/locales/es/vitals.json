@@ -34,7 +34,6 @@
     "measurementLocation": "Lugar de medición",
     "missingPatientInfo": "Información del paciente faltante",
     "notesPlaceholder": "Notas adicionales sobre la medición de signos vitales...",
-    "openCalendar": "Abrir calendario",
     "painScaleUnit": "(0-10)",
     "pasteDateTimeDescription": "Escriba o pegue la fecha/hora, o haga clic en el calendario para seleccionar",
     "patientHeight": "Estatura del paciente: {{height}} pulgadas (del perfil)",
@@ -73,7 +72,15 @@
       "usernameLength": "El nombre de usuario debe tener al menos 3 caracteres",
       "weightMax": "El peso no puede superar {{max}} {{unit}}",
       "weightMin": "El peso debe ser al menos {{min}} {{unit}}"
-    }
+    },
+    "exampleValue": "p. ej., {{value}}"
+  },
+  "fromBloodDonation": {
+    "label": "Donación de sangre",
+    "open": "Abrir la donación de sangre de la que proviene este registro",
+    "edit": "Edite la donación de sangre para cambiar este registro",
+    "delete": "Se elimina cuando se borra la donación de sangre o se vacían sus valores",
+    "notice": "Este registro proviene de una donación de sangre. Para cambiarlo, edite la donación."
   },
   "glucoseContext": {
     "after_meal": "Después de comer",

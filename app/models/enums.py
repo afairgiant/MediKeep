@@ -107,6 +107,7 @@ class EncounterPriority(Enum):
 class SeverityLevel(Enum):
     """Severity levels for conditions, allergies, etc."""
 
+    NONE = "none"
     MILD = "mild"
     MODERATE = "moderate"
     SEVERE = "severe"
@@ -188,6 +189,7 @@ class InsuranceStatus(Enum):
 class SymptomSeverity(Enum):
     """Severity levels for symptoms"""
 
+    NONE = "none"
     MILD = "mild"
     MODERATE = "moderate"
     SEVERE = "severe"
@@ -218,6 +220,23 @@ class Laterality(Enum):
     RIGHT = "right"
     BILATERAL = "bilateral"
     NOT_APPLICABLE = "not_applicable"
+
+
+class DonationType(Enum):
+    """Types of blood donation"""
+
+    WHOLE_BLOOD = "whole_blood"
+    PLASMA = "plasma"
+    PLATELETS = "platelets"
+    DOUBLE_RED_CELLS = "double_red_cells"
+
+
+class HemoglobinUnit(Enum):
+    """Units a user can choose to enter and view hemoglobin in"""
+
+    G_DL = "g_dl"
+    G_L = "g_l"
+    MMOL_L = "mmol_l"
 
 
 class VaccineCategory(str, Enum):
@@ -325,6 +344,16 @@ def get_all_symptom_statuses():
 def get_all_injury_statuses():
     """Get all valid injury status values"""
     return get_status_values(InjuryStatus)
+
+
+def get_all_donation_types():
+    """Get all valid blood donation type values"""
+    return get_status_values(DonationType)
+
+
+def get_all_hemoglobin_units():
+    """Get all valid hemoglobin unit values"""
+    return get_status_values(HemoglobinUnit)
 
 
 def get_all_laterality_values():

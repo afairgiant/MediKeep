@@ -1,7 +1,10 @@
 import { Tabs, Badge, Text, Stack, Center } from '@mantine/core';
 import { IconFileDescription } from '@tabler/icons-react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { sortCategoriesByName } from '../../utils/reportLabels';
 import RecordSelector from './RecordSelector';
+import './CategoryTabs.css';
 
 /**
  * CategoryTabs Component
@@ -17,9 +20,27 @@ const CategoryTabs = ({
   onTabChange,
   onToggleRecord,
   onToggleCategory,
+  onClearCategory,
   categoryDisplayNames = {},
+  showRecords = false,
+  onShowRecordsChange,
 }) => {
-  const { t } = useTranslation('reports');
+  const { t, i18n } = useTranslation('reports');
+  const sortedCategories = useMemo(
+    () =>
+      sortCategoriesByName(
+        categories || [],
+        Object.fromEntries(
+          (categories || []).map(category => [
+            category,
+            categoryDisplayNames[category] || formatCategoryName(category),
+          ])
+        ),
+        i18n.language
+      ),
+    [categories, categoryDisplayNames, i18n.language]
+  );
+
   // If no categories available, show empty state
   if (!categories || categories.length === 0) {
     return (
@@ -44,9 +65,14 @@ const CategoryTabs = ({
   }
 
   return (
-    <Tabs value={activeTab} onChange={onTabChange} variant="outline">
+    <Tabs
+      value={activeTab}
+      onChange={onTabChange}
+      variant="unstyled"
+      className="record-type-tabs"
+    >
       <Tabs.List>
-        {categories.map(category => {
+        {sortedCategories.map(category => {
           const categoryData = dataSummary?.categories?.[category];
           const selectedInCategory = Object.keys(
             selectedRecords[category] || {}
@@ -56,6 +82,7 @@ const CategoryTabs = ({
             <Tabs.Tab
               key={category}
               value={category}
+              className="record-type-tab"
               rightSection={
                 selectedInCategory > 0 ? (
                   <Badge size="sm" color="green" variant="filled">
@@ -65,7 +92,7 @@ const CategoryTabs = ({
               }
             >
               <Stack gap={2} align="center">
-                <Text size="sm" fw={500}>
+                <Text size="sm" fw={500} className="record-type-tab-name">
                   {categoryDisplayNames[category] ||
                     formatCategoryName(category)}
                 </Text>
@@ -80,7 +107,7 @@ const CategoryTabs = ({
         })}
       </Tabs.List>
 
-      {categories.map(category => (
+      {sortedCategories.map(category => (
         <Tabs.Panel key={category} value={category} pt="lg">
           <RecordSelector
             category={category}
@@ -88,6 +115,9 @@ const CategoryTabs = ({
             selectedRecords={selectedRecords[category] || {}}
             onToggleRecord={onToggleRecord}
             onToggleCategory={onToggleCategory}
+            onClearCategory={onClearCategory}
+            expanded={showRecords}
+            onExpandedChange={onShowRecordsChange}
             categoryDisplayName={
               categoryDisplayNames[category] || formatCategoryName(category)
             }

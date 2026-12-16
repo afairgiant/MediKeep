@@ -9,8 +9,13 @@ from sqlalchemy.orm import Session
 from app.api import deps
 from app.core.database.database import get_db
 from app.core.logging.config import get_logger
-from app.core.logging.helpers import log_data_access, log_endpoint_access
+from app.core.logging.helpers import (
+    log_data_access,
+    log_endpoint_access,
+    log_validation_error,
+)
 from app.models.models import User
+from app.schemas.base_tags import normalize_and_validate_tag
 from app.services.tag_service import tag_service
 
 logger = get_logger(__name__, "app")
@@ -27,6 +32,11 @@ _SYNC_INTERVAL_SECONDS = 300  # 5 minutes
 
 class TagCreateRequest(BaseModel):
     tag: str
+
+    @field_validator("tag")
+    @classmethod
+    def validate_tag(cls, v):
+        return normalize_and_validate_tag(v)
 
 
 class TagColorUpdateRequest(BaseModel):
@@ -53,6 +63,11 @@ async def get_popular_tags_across_entities(
             "treatment",
             "encounter",
             "allergy",
+            "injury",
+            "symptom",
+            "medical_equipment",
+            "blood_donation",
+            "imaging_study",
         ],
         description="Entity types to search",
     ),
@@ -97,6 +112,11 @@ async def search_by_tags_across_entities(
             "treatment",
             "encounter",
             "allergy",
+            "injury",
+            "symptom",
+            "medical_equipment",
+            "blood_donation",
+            "imaging_study",
         ],
         description="Entity types to search",
     ),
@@ -118,7 +138,7 @@ async def search_by_tags_across_entities(
         request,
         current_user.id,
         "tags_search_performed",
-        tags=tags,
+        tag_count=len(tags),
         entity_types=entity_types,
         limit_per_entity=limit_per_entity,
         match_mode=match_mode,
@@ -150,11 +170,13 @@ async def autocomplete_tags(
         request,
         current_user.id,
         "tag_autocomplete_requested",
-        query=q,
+        query_length=len(q),
         limit=limit,
     )
 
-    return tag_service.autocomplete_tags(db, query=q, limit=limit)
+    return tag_service.autocomplete_tags(
+        db, query=q, user_id=current_user.id, limit=limit
+    )
 
 
 @router.get("/suggestions", response_model=List[str])
@@ -200,23 +222,28 @@ async def rename_tag(
 ):
     """Rename a tag across all entities owned by the current user"""
 
+    try:
+        new_tag = normalize_and_validate_tag(new_tag)
+    except ValueError as e:
+        log_validation_error(logger, request, str(e), user_id=current_user.id)
+        raise HTTPException(status_code=400, detail=str(e))
+
     log_data_access(
-        logger,
-        request,
-        current_user.id,
-        "update",
-        "Tag",
-        old_tag=old_tag,
-        new_tag=new_tag,
+        logger, request, current_user.id, "update", "Tag", operation_type="rename"
     )
 
     result = tag_service.rename_tag_across_entities(
-        db, old_tag=old_tag, new_tag=new_tag, user_id=current_user.id
+        db,
+        old_tag=old_tag,
+        new_tag=new_tag,
+        user_id=current_user.id,
+        request=request,
     )
 
     return {
         "message": f"Successfully renamed '{old_tag}' to '{new_tag}'",
-        "records_updated": result,
+        "records_updated": result.records_updated,
+        "new_tag": new_tag,
     }
 
 
@@ -229,13 +256,16 @@ async def delete_tag(
 ):
     """Delete a tag from all entities owned by the current user"""
 
-    log_data_access(logger, request, current_user.id, "delete", "Tag", tag=tag)
+    log_data_access(logger, request, current_user.id, "delete", "Tag")
 
     result = tag_service.delete_tag_across_entities(
-        db, tag=tag, user_id=current_user.id
+        db, tag=tag, user_id=current_user.id, request=request
     )
 
-    return {"message": f"Successfully deleted tag '{tag}'", "records_updated": result}
+    return {
+        "message": f"Successfully deleted tag '{tag}'",
+        "records_updated": result.records_updated,
+    }
 
 
 @router.put("/replace", response_model=Dict[str, Any])
@@ -248,24 +278,28 @@ async def replace_tag(
 ):
     """Replace one tag with another across all entities owned by the current user"""
 
+    try:
+        new_tag = normalize_and_validate_tag(new_tag)
+    except ValueError as e:
+        log_validation_error(logger, request, str(e), user_id=current_user.id)
+        raise HTTPException(status_code=400, detail=str(e))
+
     log_data_access(
-        logger,
-        request,
-        current_user.id,
-        "update",
-        "Tag",
-        old_tag=old_tag,
-        new_tag=new_tag,
-        operation_type="replace",
+        logger, request, current_user.id, "update", "Tag", operation_type="replace"
     )
 
     result = tag_service.replace_tag_across_entities(
-        db, old_tag=old_tag, new_tag=new_tag, user_id=current_user.id
+        db,
+        old_tag=old_tag,
+        new_tag=new_tag,
+        user_id=current_user.id,
+        request=request,
     )
 
     return {
         "message": f"Successfully replaced '{old_tag}' with '{new_tag}'",
-        "records_updated": result,
+        "records_updated": result.records_updated,
+        "new_tag": new_tag,
     }
 
 
@@ -278,9 +312,9 @@ async def create_tag(
 ):
     """Create a new tag in the user tags registry"""
 
-    log_data_access(logger, req, current_user.id, "create", "Tag", tag=request.tag)
+    log_data_access(logger, req, current_user.id, "create", "Tag")
 
-    result = tag_service.create_tag(db, tag=request.tag, user_id=current_user.id)
+    tag_service.create_tag(db, tag=request.tag, user_id=current_user.id)
 
     return {"message": f"Successfully created tag '{request.tag}'", "tag": request.tag}
 

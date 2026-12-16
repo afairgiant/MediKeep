@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import PropTypes from 'prop-types';
 import {
   Modal,
   Tabs,
@@ -8,7 +9,6 @@ import {
   Button,
   Grid,
   TextInput,
-  Textarea,
   Select,
 } from '@mantine/core';
 import { DateInput } from '../../adapters/DateInput';
@@ -19,18 +19,35 @@ import {
   IconNotes,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { useLinkPanelDescription } from '../../../hooks/useLinkPanelDescription';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import FormLoadingOverlay from '../../shared/FormLoadingOverlay';
 import SubmitButton from '../../shared/SubmitButton';
 import { useFormHandlers } from '../../../hooks/useFormHandlers';
 import { parseDateInput, getTodayEndOfDay } from '../../../utils/dateUtils';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
-import { TagInput } from '../../common/TagInput';
+import TagsField from '../../shared/TagsField';
 import InjuryTypeSelect from './InjuryTypeSelect';
 import PractitionerSelectWithCreate from '../practitioners/PractitionerSelectWithCreate';
 import logger from '../../../services/logger';
+import RecordVisitsTab from '../../shared/RecordVisitsTab';
+import { getRememberedEditTab } from '../../../utils/editTabHandoff';
+import { useSubDialog } from '../../../contexts/SubDialogContext';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { OWNER_LINK_KINDS } from '../../../constants/injurySymptomLinks';
+import {
+  PENDING_LINK_FIELDS,
+  pendingByKind,
+} from '../../../utils/pendingRecordLinks';
+import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
+import NotesField from '../../shared/NotesField';
+import FormErrorPopup from '../../shared/FormErrorPopup';
+import RecordForm from '../../shared/RecordForm';
 
 const InjuryFormWrapper = ({
+  formError,
+  patientId,
+  navigate,
   isOpen,
   onClose,
   title,
@@ -46,11 +63,13 @@ const InjuryFormWrapper = ({
   statusMessage,
   onDocumentManagerRef,
   onFileUploadComplete,
-  onError,
   onPractitionerCreated = undefined,
 }) => {
   // Translation hooks
   const { t } = useTranslation(['medical', 'common', 'shared']);
+  const linkPanelDescription = useLinkPanelDescription();
+  // Set when this dialog was opened from inside another one (inline create)
+  const subDialog = useSubDialog();
   const { dateInputFormat, dateParser } = useDateFormat();
 
   // Tab state management
@@ -77,10 +96,6 @@ const InjuryFormWrapper = ({
       error: error,
       component: 'InjuryFormWrapper',
     });
-
-    if (onError) {
-      onError(error);
-    }
   };
 
   const handleDocumentUploadComplete = (
@@ -105,12 +120,14 @@ const InjuryFormWrapper = ({
   // Reset tab when modal opens/closes
   useEffect(() => {
     if (isOpen) {
-      setActiveTab('basic');
+      setActiveTab(
+        subDialog ? 'basic' : getRememberedEditTab('injuries', 'basic')
+      );
     }
     if (!isOpen) {
       setIsSubmitting(false);
     }
-  }, [isOpen]);
+  }, [isOpen, subDialog]);
 
   // Handle form submission
   const handleSubmit = async e => {
@@ -140,9 +157,11 @@ const InjuryFormWrapper = ({
       title={title}
       size="xl"
       centered
-      zIndex={2000}
+      zIndex={subDialog?.zIndex ?? 2000}
       closeOnClickOutside={!isLoading}
       closeOnEscape={!isLoading}
+      // The loading overlay covers the body, so it covers the whole form when scrolled
+      styles={{ body: { position: 'relative' } }}
     >
       <FormLoadingOverlay
         visible={isSubmitting || isLoading}
@@ -154,7 +173,10 @@ const InjuryFormWrapper = ({
         type={statusMessage?.type || 'loading'}
       />
 
-      <form onSubmit={handleSubmit}>
+      {/* Mark mandatory fields `required`: RecordForm checks them on every tab */}
+      <RecordForm onSubmit={handleSubmit}>
+        {/* Why a save failed, in a popup over the form (dismissed with OK) */}
+        <FormErrorPopup error={formError} />
         <Stack gap="lg">
           {/* Tabbed Content */}
           <Tabs value={activeTab} onChange={setActiveTab}>
@@ -169,8 +191,20 @@ const InjuryFormWrapper = ({
                 value="treatment"
                 leftSection={<IconBandage size={16} />}
               >
-                {t('shared:labels.treatment', 'Treatment')}
+                {t('shared:tabs.careAndRecovery', 'Care and Recovery')}
               </Tabs.Tab>
+              {!subDialog && (
+                <RecordLinkTabButtons
+                  recordPath="injuries"
+                  recordId={editingInjury?.id}
+                  pendingLinks={{
+                    visits: formData.pending_visit_links,
+                    ...pendingByKind(formData, OWNER_LINK_KINDS.injuries),
+                  }}
+                  activeTab={activeTab}
+                  onSelectTab={setActiveTab}
+                />
+              )}
               <Tabs.Tab
                 value="documents"
                 leftSection={<IconFileText size={16} />}
@@ -303,6 +337,13 @@ const InjuryFormWrapper = ({
                       value={formData.severity || null}
                       data={[
                         {
+                          value: 'none',
+                          label: t(
+                            'injuries.severity.options.none',
+                            'None - No discomfort'
+                          ),
+                        },
+                        {
                           value: 'mild',
                           label: t(
                             'injuries.severity.options.mild',
@@ -380,6 +421,7 @@ const InjuryFormWrapper = ({
                       ]}
                       onChange={handleSelectChange('status')}
                       required
+                      allowDeselect={false}
                       comboboxProps={{ withinPortal: true, zIndex: 3000 }}
                       description={t(
                         'injuries.status.description',
@@ -418,6 +460,24 @@ const InjuryFormWrapper = ({
                       onPractitionerCreated={onPractitionerCreated}
                     />
                   </Grid.Col>
+                  <Grid.Col span={12}>
+                    <TagsField
+                      value={formData.tags || []}
+                      onChange={tags => {
+                        onInputChange({
+                          target: { name: 'tags', value: tags },
+                        });
+                      }}
+                      description={t(
+                        'common:fields.tags.description',
+                        'Add tags to help organize and search'
+                      )}
+                      placeholder={t(
+                        'common:fields.tags.placeholder',
+                        'Add tags to organize...'
+                      )}
+                    />
+                  </Grid.Col>
                 </Grid>
               </Box>
             </Tabs.Panel>
@@ -427,7 +487,8 @@ const InjuryFormWrapper = ({
               <Box mt="md">
                 <Grid>
                   <Grid.Col span={12}>
-                    <Textarea
+                    <NotesField
+                      name="mechanism"
                       label={t('injuries.mechanism.label', 'How It Happened')}
                       value={formData.mechanism || ''}
                       onChange={handleTextInputChange('mechanism')}
@@ -435,8 +496,6 @@ const InjuryFormWrapper = ({
                         'injuries.mechanism.placeholder',
                         'e.g., Fell while hiking'
                       )}
-                      minRows={3}
-                      maxRows={6}
                       description={t(
                         'injuries.mechanism.description',
                         'Describe how the injury occurred'
@@ -444,7 +503,8 @@ const InjuryFormWrapper = ({
                     />
                   </Grid.Col>
                   <Grid.Col span={12}>
-                    <Textarea
+                    <NotesField
+                      name="treatment_received"
                       label={t(
                         'shared:fields.treatmentReceived',
                         'Treatment Received'
@@ -455,8 +515,6 @@ const InjuryFormWrapper = ({
                         'injuries.treatmentReceived.placeholder',
                         'e.g., RICE protocol, cast applied'
                       )}
-                      minRows={3}
-                      maxRows={6}
                       description={t(
                         'injuries.treatmentReceived.description',
                         'Description of treatment received'
@@ -464,7 +522,8 @@ const InjuryFormWrapper = ({
                     />
                   </Grid.Col>
                   <Grid.Col span={12}>
-                    <Textarea
+                    <NotesField
+                      name="recovery_notes"
                       label={t(
                         'injuries.recoveryNotes.label',
                         'Recovery Notes'
@@ -475,8 +534,6 @@ const InjuryFormWrapper = ({
                         'injuries.recoveryNotes.placeholder',
                         'Progress updates, milestones, or observations'
                       )}
-                      minRows={3}
-                      maxRows={6}
                       description={t(
                         'injuries.recoveryNotes.description',
                         'Notes about recovery progress'
@@ -502,12 +559,58 @@ const InjuryFormWrapper = ({
               </Box>
             </Tabs.Panel>
 
+            {/* Linked record tabs (not offered in a sub-dialog, like Visits below) */}
+            {!subDialog && (
+              <RecordLinkPanels
+                kinds={OWNER_LINK_KINDS.injuries}
+                recordPath="injuries"
+                record="injury"
+                recordId={editingInjury?.id}
+                activeTab={activeTab}
+                patientId={patientId}
+                pendingLinks={pendingByKind(
+                  formData,
+                  OWNER_LINK_KINDS.injuries
+                )}
+                onPendingChange={(kind, next) =>
+                  onInputChange({
+                    target: { name: PENDING_LINK_FIELDS[kind], value: next },
+                  })
+                }
+                navigate={navigate}
+              />
+            )}
+
+            {/* Visits Tab (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <Tabs.Panel value="visits">
+                <Box mt="md">
+                  {activeTab === 'visits' && (
+                    <RecordVisitsTab
+                      recordType="injuries"
+                      recordId={editingInjury?.id}
+                      description={linkPanelDescription('visits', 'injury')}
+                      patientId={patientId}
+                      pendingLinks={formData.pending_visit_links}
+                      onPendingChange={next =>
+                        onInputChange({
+                          target: { name: 'pending_visit_links', value: next },
+                        })
+                      }
+                      navigate={navigate}
+                    />
+                  )}
+                </Box>
+              </Tabs.Panel>
+            )}
+
             {/* Notes Tab */}
             <Tabs.Panel value="notes">
               <Box mt="md">
                 <Grid>
                   <Grid.Col span={12}>
-                    <Textarea
+                    <NotesField
+                      name="notes"
                       label={t(
                         'shared:fields.additionalNotes',
                         'Additional Notes'
@@ -518,32 +621,10 @@ const InjuryFormWrapper = ({
                         'injuries.notes.placeholder',
                         'Any other relevant information...'
                       )}
-                      minRows={3}
-                      maxRows={6}
                       description={t(
                         'injuries.notes.description',
                         'General notes or additional details'
                       )}
-                    />
-                  </Grid.Col>
-                  <Grid.Col span={12}>
-                    <TagInput
-                      label={t('shared:labels.tags', 'Tags')}
-                      value={formData.tags || []}
-                      onChange={tags => {
-                        onInputChange({
-                          target: { name: 'tags', value: tags },
-                        });
-                      }}
-                      placeholder={t(
-                        'common:fields.tags.placeholder',
-                        'Add tags to organize...'
-                      )}
-                      description={t(
-                        'common:fields.tags.description',
-                        'Add tags to help organize and search'
-                      )}
-                      maxTags={15}
                     />
                   </Grid.Col>
                 </Grid>
@@ -556,16 +637,22 @@ const InjuryFormWrapper = ({
             <Button variant="subtle" onClick={onClose} disabled={isSubmitting}>
               {t('shared:fields.cancel', 'Cancel')}
             </Button>
-            <SubmitButton isLoading={isSubmitting}>
+            <SubmitButton loading={isLoading || isSubmitting}>
               {editingInjury
                 ? t('common:buttons.saveChanges', 'Save Changes')
                 : t('common:buttons.create', 'Create')}
             </SubmitButton>
           </Group>
         </Stack>
-      </form>
+      </RecordForm>
     </Modal>
   );
+};
+
+InjuryFormWrapper.propTypes = {
+  formError: PropTypes.string,
+  patientId: PropTypes.number,
+  navigate: PropTypes.func,
 };
 
 export default InjuryFormWrapper;

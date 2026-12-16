@@ -32,11 +32,14 @@ vi.mock('../../../../services/logger', () => ({
   default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
 }));
 
+const documentManagerProps = vi.hoisted(() => ({ current: null }));
 vi.mock('../../../shared/DocumentManagerWithProgress', () => ({
-  default: () => null,
+  default: props => {
+    documentManagerProps.current = props;
+    return null;
+  },
 }));
 vi.mock('../MedicationTreatmentsList', () => ({ default: () => null }));
-vi.mock('../../MedicationRelationships', () => ({ default: () => null }));
 vi.mock('../../StatusBadge', () => ({
   default: ({ status }) => <span>{status}</span>,
 }));
@@ -72,8 +75,6 @@ describe('MedicationViewModal - alternative_name', () => {
     medication: baseMedication,
     onEdit: vi.fn(),
     navigate: vi.fn(),
-    onError: vi.fn(),
-    onFileUploadComplete: vi.fn(),
     practitioners: [],
     conditions: [],
   };
@@ -112,5 +113,75 @@ describe('MedicationViewModal - alternative_name', () => {
     expect(screen.getByText('Medication Name')).toBeInTheDocument();
     // "Acetaminophen" appears in both the modal title header and the field value
     expect(screen.getAllByText('Acetaminophen').length).toBeGreaterThan(0);
+  });
+});
+
+describe('MedicationViewModal - footer actions', () => {
+  const medication = {
+    id: 1,
+    medication_name: 'Acetaminophen',
+    medication_type: 'otc',
+    status: 'active',
+    tags: [],
+    practitioner: null,
+    pharmacy: null,
+  };
+
+  const renderModal = props =>
+    render(
+      <MantineWrapper>
+        <MedicationViewModal
+          isOpen
+          onClose={vi.fn()}
+          medication={medication}
+          onEdit={vi.fn()}
+          navigate={vi.fn()}
+          practitioners={[]}
+          conditions={[]}
+          {...props}
+        />
+      </MantineWrapper>
+    );
+
+  it('lists Close before a plain Edit button', () => {
+    renderModal();
+
+    const close = screen.getByRole('button', { name: 'Close' });
+    const edit = screen.getByRole('button', { name: 'Edit' });
+    expect(
+      close.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('disables Edit but keeps Close usable when editing is disabled', () => {
+    renderModal({ disableEdit: true });
+
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
+  });
+});
+
+describe('MedicationViewModal - document errors', () => {
+  it('does not pass document errors on to the page behind the dialog', () => {
+    documentManagerProps.current = null;
+    const onError = vi.fn();
+    render(
+      <MantineWrapper>
+        <MedicationViewModal
+          isOpen
+          onClose={vi.fn()}
+          medication={{ id: 1, medication_name: 'Acetaminophen', tags: [] }}
+          onEdit={vi.fn()}
+          navigate={vi.fn()}
+          onError={onError}
+          practitioners={[]}
+        />
+      </MantineWrapper>
+    );
+
+    // The document manager shows this error inside the dialog itself.
+    documentManagerProps.current.onError('Failed to load files');
+
+    expect(onError).not.toHaveBeenCalled();
   });
 });

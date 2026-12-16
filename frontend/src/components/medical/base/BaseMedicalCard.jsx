@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import {
   Card,
@@ -12,7 +13,9 @@ import {
 } from '@mantine/core';
 import StatusBadge from '../StatusBadge';
 import FileCountBadge from '../../shared/FileCountBadge';
-import { ClickableTagBadge } from '../../common/ClickableTagBadge';
+import NotesView from '../../shared/NotesView';
+import { notesToPlainText } from '../../../utils/notesMarkdown';
+import CardTagBadges from '../../shared/CardTagBadges';
 import { useTagColors } from '../../../hooks/useTagColors';
 import logger from '../../../services/logger';
 import { createCardClickHandler } from '../../../utils/helpers';
@@ -33,6 +36,8 @@ const BaseMedicalCard = ({
   onDelete,
   entityType,
   children,
+  // Extra buttons shown right after View
+  actions,
   onError,
   disableCardClick = false,
   disableActions = false,
@@ -43,6 +48,10 @@ const BaseMedicalCard = ({
   const [notesExpanded, setNotesExpanded] = useState(false);
   const { getTagColor: getTagColorHook } = useTagColors();
   const getTagColor = getTagColorProp || getTagColorHook;
+  const notesPreview = useMemo(() => notesToPlainText(notes), [notes]);
+  // Multi-line notes carry lists or paragraphs the collapsed preview flattens.
+  const notesExpandable =
+    notesPreview.length > 120 || notes?.trim().includes('\n');
   const handleError = (error, action) => {
     logger.error('base_medical_card_error', {
       message: `Error in BaseMedicalCard during ${action}`,
@@ -124,23 +133,7 @@ const BaseMedicalCard = ({
                     {badge.label}
                   </Badge>
                 ))}
-                {tags.length > 0 &&
-                  tags
-                    .slice(0, 2)
-                    .map(tag => (
-                      <ClickableTagBadge
-                        key={tag}
-                        tag={tag}
-                        color={getTagColor(tag)}
-                        size="sm"
-                        compact
-                      />
-                    ))}
-                {tags.length > 2 && (
-                  <Text size="xs" c="dimmed">
-                    +{tags.length - 2}
-                  </Text>
-                )}
+                <CardTagBadges tags={tags} getTagColor={getTagColor} />
                 {entityType && (
                   <FileCountBadge
                     count={fileCount}
@@ -185,10 +178,14 @@ const BaseMedicalCard = ({
               <Text size="sm" fw={500} c="dimmed">
                 {t('shared:tabs.notes', 'Notes')}
               </Text>
-              <Text size="sm" lineClamp={notesExpanded ? undefined : 2}>
-                {notes}
-              </Text>
-              {notes.length > 120 && (
+              {notesExpanded || !notesExpandable ? (
+                <NotesView value={notes} />
+              ) : (
+                <Text size="sm" lineClamp={2}>
+                  {notesPreview}
+                </Text>
+              )}
+              {notesExpandable && (
                 <Button
                   variant="subtle"
                   size="compact-xs"
@@ -211,6 +208,7 @@ const BaseMedicalCard = ({
             <Button variant="filled" size="xs" onClick={safeOnView}>
               {t('buttons.view')}
             </Button>
+            {actions}
             <Tooltip
               label={disableActionsTooltip}
               disabled={!disableActions || !disableActionsTooltip}
@@ -262,6 +260,10 @@ const BaseMedicalCard = ({
       </Card>
     );
   }
+};
+
+BaseMedicalCard.propTypes = {
+  actions: PropTypes.node,
 };
 
 export default BaseMedicalCard;

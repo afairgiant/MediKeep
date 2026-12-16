@@ -42,14 +42,24 @@ import {
   CATEGORY_SELECT_OPTIONS,
   QUALITATIVE_SELECT_OPTIONS,
 } from '../../../constants/labCategories';
+import { ResultType } from '../../../constants/testLibraryTypes';
 import {
+  applyDefaultResultTypeToPristineRows,
   calculateStatus,
   capitalizeStatus,
+  getResultTypeSwitchFields,
   getStatusInputColor,
   createEmptyRow,
   isSubmittableComponent,
+  pickPreviousReferenceRange,
+  normalizeUnit,
   ComponentRowData,
+  MAX_TEXTUAL_VALUE_LENGTH,
 } from '../../../utils/labTestComponentUtils';
+import { labTestComponentApi } from '../../../services/api/labTestComponentApi';
+import { useCurrentPatient } from '../../../hooks/useGlobalData';
+import logger from '../../../services/logger';
+import ResultTypeSelector from './ResultTypeSelector';
 
 export interface InlineTestComponentMethods {
   hasPendingComponents: () => boolean;
@@ -63,19 +73,34 @@ interface InlineTestComponentEntryProps {
   onRef?: (_methods: InlineTestComponentMethods | null) => void;
   disabled?: boolean;
   defaultExpanded?: boolean;
+  /** Result type that new, untouched rows start with (from the lab result category). */
+  defaultResultType?: ResultType;
 }
 
 function InlineTestComponentEntry({
   onRef,
   disabled = false,
   defaultExpanded = false,
+  defaultResultType = 'quantitative',
 }: InlineTestComponentEntryProps): React.ReactElement {
   const { t } = useTranslation(['medical', 'shared', 'labresults']);
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const [components, setComponents] = useState<ComponentRowData[]>([
-    createEmptyRow(1),
+  const [components, setComponents] = useState<ComponentRowData[]>(() => [
+    createEmptyRow(1, defaultResultType),
   ]);
+  // Read through a ref so rows created by the callbacks below (including ones
+  // the parent triggers via onRef) always get the current category's default.
+  const defaultResultTypeRef = useRef(defaultResultType);
+  defaultResultTypeRef.current = defaultResultType;
   const justSelectedRef = useRef<{ index: number; value: string } | null>(null);
+  const { patient } = useCurrentPatient() as any;
+  const patientId = patient?.id;
+  const prefillControllers = useRef<Map<number, AbortController>>(new Map());
+
+  useEffect(() => {
+    const controllers = prefillControllers.current;
+    return () => controllers.forEach(controller => controller.abort());
+  }, []);
 
   const getPendingComponents = useCallback((): ComponentRowData[] => {
     return components.filter(isSubmittableComponent);
@@ -90,13 +115,50 @@ function InlineTestComponentEntry({
   }, [components]);
 
   const clearComponents = useCallback(() => {
-    setComponents([createEmptyRow(1)]);
+    setComponents([createEmptyRow(1, defaultResultTypeRef.current)]);
     setExpanded(false);
   }, []);
 
+  // Untouched rows follow the category's default when it changes (e.g. picking
+  // the MRI panel); rows with entered data keep their type.
+  useEffect(() => {
+    setComponents(prev =>
+      applyDefaultResultTypeToPristineRows(prev, defaultResultType)
+    );
+  }, [defaultResultType]);
+
+  // Assigned once prefillReferenceRange is defined below.
+  const prefillRef = useRef<
+    (_rowId: number, _name: string, _lookup: string, _unit: string) => void
+  >(() => {});
+
   const applyTemplateRows = useCallback((rows: ComponentRowData[]) => {
-    setComponents(rows.length > 0 ? rows : [createEmptyRow(1)]);
+    const resultType = defaultResultTypeRef.current;
+    setComponents(
+      rows.length > 0
+        ? applyDefaultResultTypeToPristineRows(rows, resultType)
+        : [createEmptyRow(1, resultType)]
+    );
     if (rows.length > 0) setExpanded(true);
+    rows.forEach(row => {
+      const name = row.test_name.trim();
+      const hasRange =
+        row.ref_range_min !== '' ||
+        row.ref_range_max !== '' ||
+        !!row.ref_range_text;
+      if (
+        name &&
+        !hasRange &&
+        (row.result_type ?? 'quantitative') === 'quantitative'
+      ) {
+        prefillRef.current(
+          row._rowId,
+          row.test_name,
+          row.canonical_test_name || name,
+          row.unit
+        );
+      }
+    });
   }, []);
 
   useEffect(() => {
@@ -147,9 +209,99 @@ function InlineTestComponentEntry({
     []
   );
 
+  // Default the reference range to the most recent previous result of the same
+  // test. Never overwrites a range the user has already entered.
+  const prefillReferenceRange = useCallback(
+    async (
+      rowId: number,
+      testName: string,
+      lookupName: string,
+      unit: string,
+      lookupUnit: string = unit
+    ) => {
+      if (!patientId || !lookupName.trim()) return;
+
+      prefillControllers.current.get(rowId)?.abort();
+      const controller = new AbortController();
+      prefillControllers.current.set(rowId, controller);
+
+      try {
+        const trend = await labTestComponentApi.getTrendsByPatientAndTest(
+          patientId,
+          lookupName,
+          { unit: lookupUnit, limit: 20 },
+          controller.signal
+        );
+        if (controller.signal.aborted) return;
+
+        const range = pickPreviousReferenceRange(
+          trend?.data_points ?? [],
+          lookupUnit
+        );
+        if (!range) return;
+
+        setComponents(prev =>
+          prev.map(comp => {
+            if (
+              comp._rowId !== rowId ||
+              comp.test_name !== testName ||
+              normalizeUnit(comp.unit) !== normalizeUnit(unit) ||
+              comp.ref_range_min !== '' ||
+              comp.ref_range_max !== '' ||
+              comp.ref_range_text
+            ) {
+              return comp;
+            }
+            return {
+              ...comp,
+              ...range,
+              // The range was looked up in lookupUnit; keep the row consistent
+              // when that unit came from the library default rather than the row.
+              unit: comp.unit || lookupUnit,
+              status: calculateStatus(
+                comp.value,
+                range.ref_range_min,
+                range.ref_range_max,
+                range.ref_range_text
+              ),
+            };
+          })
+        );
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        logger.warn('reference_range_prefill_failed', {
+          component: 'InlineTestComponentEntry',
+          error: error instanceof Error ? error.message : String(error),
+        });
+      } finally {
+        if (prefillControllers.current.get(rowId) === controller) {
+          prefillControllers.current.delete(rowId);
+        }
+      }
+    },
+    [patientId]
+  );
+
+  prefillRef.current = prefillReferenceRange;
+
   const addRow = useCallback(() => {
-    setComponents(prev => [...prev, createEmptyRow(prev.length + 1)]);
+    setComponents(prev => [
+      ...prev,
+      createEmptyRow(prev.length + 1, defaultResultTypeRef.current),
+    ]);
   }, []);
+
+  /** Switch a row to another result type, clearing what was entered under the old one. */
+  const changeResultType = useCallback(
+    (index: number, rowId: number, resultType: ResultType) => {
+      // A reference-range prefill still in flight must not land on a row that
+      // is no longer numeric.
+      prefillControllers.current.get(rowId)?.abort();
+      prefillControllers.current.delete(rowId);
+      updateComponentFields(index, getResultTypeSwitchFields(resultType));
+    },
+    [updateComponentFields]
+  );
 
   const removeRow = useCallback((index: number) => {
     setComponents(prev =>
@@ -255,6 +407,17 @@ function InlineTestComponentEntry({
                           }),
                         };
                         updateComponentFields(index, autoFillFields);
+                        if (
+                          (libraryTest?.result_type ?? component.result_type) ===
+                          'quantitative'
+                        ) {
+                          prefillReferenceRange(
+                            component._rowId,
+                            cleanTestName,
+                            libraryTest?.test_name ?? cleanTestName,
+                            libraryTest?.default_unit ?? component.unit
+                          );
+                        }
                       }}
                       data={getAutocompleteOptions(
                         component.test_name || '',
@@ -288,6 +451,24 @@ function InlineTestComponentEntry({
                         transitionProps: { duration: 0, transition: 'pop' },
                       }}
                       withScrollArea
+                      onBlur={() => {
+                        const name = component.test_name.trim();
+                        if (
+                          name &&
+                          (component.result_type ?? 'quantitative') ===
+                            'quantitative'
+                        ) {
+                          prefillReferenceRange(
+                            component._rowId,
+                            component.test_name,
+                            component.canonical_test_name || name,
+                            component.unit,
+                            component.unit ||
+                              getTestByName(name)?.default_unit ||
+                              ''
+                          );
+                        }
+                      }}
                       disabled={disabled}
                     />
                   </Grid.Col>
@@ -327,6 +508,16 @@ function InlineTestComponentEntry({
                     />
                   </Grid.Col>
 
+                  <Grid.Col span={12}>
+                    <ResultTypeSelector
+                      value={component.result_type}
+                      onChange={resultType =>
+                        changeResultType(index, component._rowId, resultType)
+                      }
+                      disabled={disabled}
+                    />
+                  </Grid.Col>
+
                   {component.result_type === 'textual' ? (
                     <Grid.Col span={12}>
                       <Textarea
@@ -343,7 +534,7 @@ function InlineTestComponentEntry({
                         minRows={2}
                         autosize
                         maxRows={5}
-                        maxLength={5000}
+                        maxLength={MAX_TEXTUAL_VALUE_LENGTH}
                         disabled={disabled}
                       />
                     </Grid.Col>

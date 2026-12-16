@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import PropTypes from 'prop-types';
 import {
   Modal,
   Badge,
@@ -13,7 +14,7 @@ import {
   Paper,
   Loader,
   Center,
-  Tooltip,
+  Pagination,
 } from '@mantine/core';
 import {
   IconInfoCircle,
@@ -22,35 +23,44 @@ import {
   IconFileText,
   IconClockHour4,
   IconNote,
-  IconEdit,
-  IconTrash,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useDateFormat } from '../../../hooks/useDateFormat';
-import { formatTimeToAmPm } from '../../../utils/dateUtils';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
+import OccurrenceFields from './OccurrenceFields';
 import logger from '../../../services/logger';
 import { symptomApi } from '../../../services/api/symptomApi';
 import {
   SYMPTOM_STATUS_COLORS,
   SYMPTOM_SEVERITY_COLORS,
 } from '../../../constants/symptomEnums';
+import RecordVisitsTab from '../../shared/RecordVisitsTab';
+import { rememberEditTab } from '../../../utils/editTabHandoff';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { OWNER_LINK_KINDS } from '../../../constants/injurySymptomLinks';
+import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
+import { OCCURRENCE_SEVERITY_LABEL_KEYS } from '../../../utils/medicalFormFields/symptomOccurrence';
+import { usePagination } from '../../../hooks/usePagination';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
 
 const SymptomViewModal = ({
+  navigate,
   isOpen,
   onClose,
   symptom,
   onEdit,
-  onDelete,
   onLogEpisode,
   onEditOccurrence,
   onRefresh,
   disableEdit = false,
   disableEditTooltip,
 }) => {
-  const { t } = useTranslation(['common', 'shared']);
+  const { t } = useTranslation(['common', 'shared', 'medical']);
   const { formatDate } = useDateFormat();
   const [activeTab, setActiveTab] = useState('overview');
+  const { page, setPage, paginateData, totalPages, resetPage, clampPage } =
+    usePagination();
   const [occurrences, setOccurrences] = useState([]);
   const [loadingOccurrences, setLoadingOccurrences] = useState(false);
 
@@ -58,8 +68,13 @@ const SymptomViewModal = ({
   useEffect(() => {
     if (isOpen) {
       setActiveTab('overview');
+      resetPage();
     }
-  }, [isOpen, symptom?.id]);
+  }, [isOpen, symptom?.id, resetPage]);
+
+  useEffect(() => {
+    clampPage(occurrences.length);
+  }, [occurrences.length, clampPage]);
 
   // Fetch occurrences when symptom changes or modal opens
   useEffect(() => {
@@ -129,11 +144,13 @@ const SymptomViewModal = ({
 
   // Calculate occurrence statistics from actual occurrence dates
   const totalOccurrences = occurrences.length;
-  const occurrenceDates = occurrences.map(o => new Date(o.occurrence_date));
-  const firstOccurrenceDate =
-    occurrenceDates.length > 0 ? new Date(Math.min(...occurrenceDates)) : null;
+  const occurrenceDates = occurrences.map(o => o.occurrence_date).sort();
+  const firstOccurrenceDate = occurrenceDates[0] ?? null;
   const lastOccurrenceDate =
-    occurrenceDates.length > 0 ? new Date(Math.max(...occurrenceDates)) : null;
+    occurrenceDates[occurrenceDates.length - 1] ?? null;
+
+  const episodePageCount = totalPages(totalOccurrences);
+  const visibleOccurrences = paginateData(occurrences);
 
   return (
     <Modal
@@ -205,14 +222,19 @@ const SymptomViewModal = ({
                 count: occurrences.length,
               })}
             </Tabs.Tab>
-            <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
-              {t('shared:tabs.notes', 'Notes')}
-            </Tabs.Tab>
+            <RecordLinkTabButtons
+              recordPath="symptoms"
+              recordId={symptom.id}
+              isViewMode
+            />
             <Tabs.Tab
               value="documents"
               leftSection={<IconFileText size={16} />}
             >
               {t('shared:tabs.documents', 'Documents')}
+            </Tabs.Tab>
+            <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
+              {t('shared:tabs.notes', 'Notes')}
             </Tabs.Tab>
           </Tabs.List>
 
@@ -426,7 +448,7 @@ const SymptomViewModal = ({
                   </Paper>
                 ) : (
                   <Stack gap="sm">
-                    {occurrences.map(occurrence => (
+                    {visibleOccurrences.map(occurrence => (
                       <Paper key={occurrence.id} p="md" withBorder>
                         <Group justify="space-between" align="flex-start">
                           <Stack gap="xs" style={{ flex: 1 }}>
@@ -440,7 +462,12 @@ const SymptomViewModal = ({
                                 }
                                 size="sm"
                               >
-                                {occurrence.severity}
+                                {t(
+                                  OCCURRENCE_SEVERITY_LABEL_KEYS[
+                                    occurrence.severity
+                                  ],
+                                  occurrence.severity
+                                )}
                               </Badge>
                               {occurrence.pain_scale !== null && (
                                 <Badge color="red" variant="outline" size="sm">
@@ -450,86 +477,17 @@ const SymptomViewModal = ({
                               )}
                             </Group>
 
-                            {occurrence.occurrence_time && (
-                              <Text size="xs" c="dimmed">
-                                {t('shared:labels.time', 'Time')}:{' '}
-                                {formatTimeToAmPm(occurrence.occurrence_time)}
-                              </Text>
-                            )}
-
-                            {occurrence.duration && (
-                              <Text size="xs" c="dimmed">
-                                {t('shared:labels.duration', 'Duration')}:{' '}
-                                {occurrence.duration}
-                              </Text>
-                            )}
-
-                            {occurrence.location && (
-                              <Text size="xs" c="dimmed">
-                                {t('shared:labels.location', 'Location')}:{' '}
-                                {occurrence.location}
-                              </Text>
-                            )}
-
-                            {occurrence.impact_level && (
-                              <Text size="xs" c="dimmed">
-                                {t('symptoms.viewModal.impact', 'Impact')}:{' '}
-                                {occurrence.impact_level.replace('_', ' ')}
-                              </Text>
-                            )}
-
-                            {occurrence.triggers &&
-                              occurrence.triggers.length > 0 && (
-                                <Group gap="xs">
-                                  <Text size="xs" c="dimmed">
-                                    {t(
-                                      'symptoms.viewModal.triggers',
-                                      'Triggers'
-                                    )}
-                                    :
-                                  </Text>
-                                  {occurrence.triggers.map((trigger, idx) => (
-                                    <Badge key={idx} size="xs" variant="dot">
-                                      {trigger}
-                                    </Badge>
-                                  ))}
-                                </Group>
-                              )}
-
-                            {occurrence.relief_methods &&
-                              occurrence.relief_methods.length > 0 && (
-                                <Group gap="xs">
-                                  <Text size="xs" c="dimmed">
-                                    {t('symptoms.viewModal.relief', 'Relief')}:
-                                  </Text>
-                                  {occurrence.relief_methods.map(
-                                    (method, idx) => (
-                                      <Badge
-                                        key={idx}
-                                        size="xs"
-                                        color="green"
-                                        variant="dot"
-                                      >
-                                        {method}
-                                      </Badge>
-                                    )
-                                  )}
-                                </Group>
-                              )}
-
-                            {occurrence.notes && (
-                              <Text size="xs" lineClamp={2}>
-                                {occurrence.notes}
-                              </Text>
-                            )}
+                            <OccurrenceFields
+                              occurrence={occurrence}
+                              size="xs"
+                            />
                           </Stack>
 
                           <Group gap="xs">
                             {onEditOccurrence && !disableEdit && (
                               <Button
                                 size="xs"
-                                variant="light"
-                                leftSection={<IconEdit size={14} />}
+                                variant="filled"
                                 onClick={() => {
                                   onClose();
                                   setTimeout(
@@ -544,9 +502,8 @@ const SymptomViewModal = ({
                             {!disableEdit && (
                               <Button
                                 size="xs"
-                                variant="light"
+                                variant="filled"
                                 color="red"
-                                leftSection={<IconTrash size={14} />}
                                 onClick={() =>
                                   handleDeleteOccurrence(occurrence.id)
                                 }
@@ -558,9 +515,44 @@ const SymptomViewModal = ({
                         </Group>
                       </Paper>
                     ))}
+                    {episodePageCount > 1 && (
+                      <Center>
+                        <Pagination
+                          total={episodePageCount}
+                          value={page}
+                          onChange={setPage}
+                          size="sm"
+                        />
+                      </Center>
+                    )}
                   </Stack>
                 )}
               </Stack>
+            </Box>
+          </Tabs.Panel>
+
+          {/* Linked record tabs */}
+          <RecordLinkPanels
+            kinds={OWNER_LINK_KINDS.symptoms}
+            recordPath="symptoms"
+            record="symptom"
+            recordId={symptom.id}
+            activeTab={activeTab}
+            isViewMode
+            navigate={navigate}
+          />
+
+          {/* Visits Tab */}
+          <Tabs.Panel value="visits">
+            <Box mt="md">
+              {activeTab === 'visits' && (
+                <RecordVisitsTab
+                  recordType="symptoms"
+                  recordId={symptom.id}
+                  isViewMode
+                  navigate={navigate}
+                />
+              )}
             </Box>
           </Tabs.Panel>
 
@@ -573,17 +565,13 @@ const SymptomViewModal = ({
                     {t('symptoms.viewModal.generalNotes', 'General Notes')}
                   </Title>
                   <Paper withBorder p="md" bg="var(--color-bg-secondary)">
-                    <Text
-                      size="sm"
-                      style={{ whiteSpace: 'pre-wrap' }}
-                      c={symptom.general_notes ? 'inherit' : 'dimmed'}
-                    >
-                      {symptom.general_notes ||
-                        t(
-                          'symptoms.viewModal.noNotesProvided',
-                          'No notes provided'
-                        )}
-                    </Text>
+                    <NotesView
+                      value={symptom.general_notes}
+                      emptyText={t(
+                        'symptoms.viewModal.noNotesProvided',
+                        'No notes provided'
+                      )}
+                    />
                   </Paper>
                 </div>
               </Stack>
@@ -607,50 +595,29 @@ const SymptomViewModal = ({
                       error
                     );
                   }}
-                  showProgressModal={true}
                 />
               </Stack>
             </Box>
           </Tabs.Panel>
         </Tabs>
 
-        {/* Action Buttons */}
-        <Group justify="flex-end" mt="md">
-          {onDelete && !disableEdit && (
-            <Button
-              variant="light"
-              color="red"
-              onClick={() => {
-                onClose();
-                setTimeout(() => {
-                  onDelete(symptom.id);
-                }, 100);
-              }}
-            >
-              {t('symptoms.viewModal.deleteSymptom', 'Delete Symptom')}
-            </Button>
-          )}
-          {onEdit && (
-            <Tooltip
-              label={disableEditTooltip}
-              disabled={!disableEdit || !disableEditTooltip}
-            >
-              <span>
-                <Button
-                  variant="light"
-                  onClick={() => {
-                    onClose();
-                    setTimeout(() => {
-                      onEdit(symptom);
-                    }, 100);
-                  }}
-                  disabled={disableEdit}
-                >
-                  {t('symptoms.viewModal.editSymptom', 'Edit Symptom')}
-                </Button>
-              </span>
-            </Tooltip>
-          )}
+        <ViewModalFooter
+          onClose={onClose}
+          onEdit={
+            onEdit
+              ? () => {
+                  rememberEditTab('symptoms', activeTab);
+                  onClose();
+                  setTimeout(() => {
+                    onEdit(symptom);
+                  }, 100);
+                }
+              : undefined
+          }
+          editLabel={t('symptoms.viewModal.editSymptom', 'Edit Symptom')}
+          disableEdit={disableEdit}
+          disableEditTooltip={disableEditTooltip}
+        >
           {onLogEpisode && !disableEdit && (
             <Button
               variant="filled"
@@ -664,13 +631,14 @@ const SymptomViewModal = ({
               {t('symptoms.logEpisode', 'Log Episode')}
             </Button>
           )}
-          <Button variant="filled" onClick={onClose}>
-            {t('shared:labels.close', 'Close')}
-          </Button>
-        </Group>
+        </ViewModalFooter>
       </Stack>
     </Modal>
   );
+};
+
+SymptomViewModal.propTypes = {
+  navigate: PropTypes.func,
 };
 
 export default SymptomViewModal;

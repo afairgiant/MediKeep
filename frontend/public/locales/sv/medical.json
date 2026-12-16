@@ -1,4 +1,22 @@
 {
+  "entityNames": {
+    "allergy": "allergi",
+    "bloodDonation": "blodgivning",
+    "condition": "tillstånd",
+    "equipment": "utrustning",
+    "familyMember": "familjemedlem",
+    "immunization": "vaccination",
+    "injury": "skada",
+    "insurance": "försäkring",
+    "labResult": "labbresultat",
+    "medication": "läkemedel",
+    "pharmacy": "apotek",
+    "practitioner": "vårdgivare",
+    "procedure": "ingrepp",
+    "treatment": "behandling",
+    "visit": "besök",
+    "vitals": "vitalvärdespost"
+  },
   "allergies": {
     "allergen": {
       "description": "Namn på allergenet",
@@ -75,11 +93,72 @@
       }
     }
   },
+  "bloodDonations": {
+    "loading": "Laddar blodgivningar...",
+    "add": "+ Lägg till givning",
+    "addTitle": "Lägg till blodgivning",
+    "editTitle": "Redigera blodgivning",
+    "noneFound": "Inga blodgivningar hittades",
+    "startAdding": "Börja med att registrera din första blodgivning.",
+    "addFirst": "Registrera din första givning",
+    "types": {
+      "whole_blood": "Helblod",
+      "plasma": "Plasma",
+      "platelets": "Blodplättar",
+      "double_red_cells": "Dubbla röda blodkroppar"
+    },
+    "fields": {
+      "donationDate": "Givningsdatum",
+      "donationType": "Typ av givning",
+      "location": "Plats",
+      "bloodPressure": "Blodtryck",
+      "systolic": "Systoliskt (mmHg)",
+      "diastolic": "Diastoliskt (mmHg)",
+      "temperature": "Temperatur",
+      "hemoglobin": "Hemoglobin"
+    },
+    "tabs": {
+      "donation": "Givning",
+      "screening": "Hälsokontroll före givning"
+    },
+    "form": {
+      "locationPlaceholder": "t.ex. Röda Korsets blodgivning, Stadssjukhuset",
+      "notesPlaceholder": "Ytterligare anteckningar om denna givning",
+      "save": "Spara givning",
+      "update": "Uppdatera givning",
+      "saving": "Sparar givning...",
+      "vitalsNote": "Blodtryck och temperatur registreras också under Vitalparametrar."
+    },
+    "viewModal": {
+      "title": "Information om blodgivningen",
+      "viewInVitals": "Visa under Vitalparametrar"
+    },
+    "eligibility": {
+      "title": "Nästa givning",
+      "eligibleNow": "Du kan ge blod nu",
+      "nextDate": "Berättigad igen {{date}}",
+      "daysRemaining_one": "{{count}} dag kvar",
+      "daysRemaining_other": "{{count}} dagar kvar",
+      "basedOn": "Baserat på donationen ({{type}}) den {{date}} och ett intervall på {{days}} dagar",
+      "estimateNote": "Detta är bara en uppskattning. Donationsverksamhetens regler gäller i första hand.",
+      "noDonations": "Inga givningar registrerade än",
+      "loadError": "Kunde inte beräkna nästa givningsdatum"
+    },
+    "validation": {
+      "dateRequired": "Givningsdatum krävs",
+      "typeRequired": "Typ av givning krävs",
+      "bpOrder": "Systoliskt tryck måste vara högre än diastoliskt",
+      "outOfRange": "{{field}} måste vara mellan {{min}} och {{max}}"
+    },
+    "filters": {
+      "allTypes": "Alla typer",
+      "allLocations": "Alla platser"
+    }
+  },
   "componentCatalog": {
     "fetchError": "Kunde inte ladda testkatalog",
     "noData": "Lägg till labbresultat för att se dem här.",
     "noResults": "Inga labbresultat hittades",
-    "readingCount_one": "{{count}} värde",
     "refRange": "Ref",
     "searchPlaceholder": "Sök prover...",
     "sort": {
@@ -161,7 +240,15 @@
     }
   },
   "emergencyContacts": {
+    "entityName": "nödkontakt",
+    "filters": {
+      "allRelationships": "Alla relationer"
+    },
     "form": {
+      "actions": {
+        "create": "Skapa nödkontakt",
+        "update": "Uppdatera nödkontakt"
+      },
       "address": {
         "description": "Kontaktpersonens adress (valfritt)",
         "label": "Adress",
@@ -190,14 +277,40 @@
         "placeholder": "Ytterligare information (t.ex. 'Tillgänglig vardagar', 'Talar engelska')"
       },
       "primaryPhone": {
-        "description": "Primärt telefonnummer",
         "label": "Primärt telefonnummer",
         "placeholder": "t.ex. +46 70 123 45 67"
       },
       "relationship": {
         "description": "Relation till patienten",
         "label": "Relation",
-        "placeholder": "Välj relation"
+        "placeholder": "Välj relation",
+        "options": {
+          "aunt": "Faster/moster",
+          "brother": "Bror",
+          "caregiver": "Vårdare",
+          "child": "Barn",
+          "cousin": "Kusin",
+          "daughter": "Dotter",
+          "father": "Far",
+          "friend": "Vän",
+          "grandchild": "Barnbarn",
+          "granddaughter": "Dotterdotter/sondotter",
+          "grandfather": "Morfar/farfar",
+          "grandmother": "Mormor/farmor",
+          "grandparent": "Far-/morförälder",
+          "grandson": "Dotterson/sonson",
+          "guardian": "Förmyndare",
+          "mother": "Mor",
+          "neighbor": "Granne",
+          "other": "Annan",
+          "parent": "Förälder",
+          "partner": "Partner",
+          "sibling": "Syskon",
+          "sister": "Syster",
+          "son": "Son",
+          "spouse": "Make/maka",
+          "uncle": "Farbror/morbror"
+        }
       },
       "secondaryPhone": {
         "description": "Valfritt sekundärt telefonnummer",
@@ -254,6 +367,7 @@
           "critical": "🚨 Kritiskt - Livshotande",
           "mild": "💛 Lindrig - Mindre påverkan",
           "moderate": "⚡ Måttlig - Märkbar påverkan",
+          "none": "🚫 Ingen - Inget obehag",
           "severe": "⚠️ Svår - Betydande påverkan"
         },
         "status": {
@@ -355,14 +469,16 @@
     },
     "form": {
       "linkStatusLinked": "✓ Länkad till biblioteket: {{name}}",
-      "linkStatusUnlinked": "⚠ Inte länkad till biblioteket. Välj ett vaccin i listan för att länka."
+      "linkStatusKept": "✓ Länkad till biblioteket",
+      "linkStatusUnlinked": "⚠ Inte länkad till biblioteket. Välj ett vaccin i listan för att länka.",
+      "linkStatusAmbiguous": "⚠ Matchar flera poster i biblioteket. Välj det exakta vaccinet i listan för att länka."
     },
     "history": {
       "dateRangePlaceholder": "Filtrera efter datumintervall",
       "doseLabel": "Dos {{n}}",
       "dosesCount": "{{count}} doser",
-      "dosesCount_one": "{{count}} doses",
-      "dosesCount_other": "{{count}} doses",
+      "dosesCount_one": "{{count}} doser",
+      "dosesCount_other": "{{count}} doser",
       "dosesCountSingular": "1 dos",
       "emptyAll": "Inga vaccinationer registrerade ännu.",
       "emptyRange": "Inga vaccinationer i detta intervall.",
@@ -372,13 +488,13 @@
       "miscGroupHint": "Dessa poster är ännu inte länkade till vaccinbiblioteket. Klicka på en för att redigera och välja en bibliotekspost.",
       "noDiseaseData": "Inga vaccinationer är länkade till biblioteket. Växla till vyn \"Efter datum\" för att se alla poster, eller redigera en post och välj ett vaccin igen från autoifyllningen för att länka det.",
       "recordCount": "{{count}} vaccinationer",
-      "recordCount_one": "{{count}} vaccinations",
-      "recordCount_other": "{{count}} vaccinations",
+      "recordCount_one": "{{count}} vaccinationer",
+      "recordCount_other": "{{count}} vaccinationer",
       "recordCountSingular": "1 vaccination",
       "unlinkedTag": "Inte länkad",
       "unmatchedBanner": "{{count}} poster är inte länkade. Redigera en post och välj den igen från autoifyllningen för att länka den.",
-      "unmatchedBanner_one": "{{count}} records aren't linked. Edit a record and re-select from the autocomplete to link it.",
-      "unmatchedBanner_other": "{{count}} records aren't linked. Edit a record and re-select from the autocomplete to link it.",
+      "unmatchedBanner_one": "{{count}} poster är inte länkade. Redigera en post och välj den igen från autocomplete för att länka den.",
+      "unmatchedBanner_other": "{{count}} poster är inte länkade. Redigera en post och välj den igen från autocomplete för att länka den.",
       "unmatchedTitle": "Vissa poster är inte länkade till vaccinbiblioteket",
       "viewMode": {
         "byDate": "Efter datum",
@@ -533,6 +649,7 @@
         "lifeThreatening": "Livshotande - Akutvård behövs",
         "mild": "Lindrig - Mindre obehag",
         "moderate": "Måttlig - Märkbar påverkan",
+        "none": "Ingen - Inget obehag",
         "severe": "Allvarlig - Betydande påverkan"
       },
       "placeholder": "Välj svårighetsgrad"
@@ -839,16 +956,21 @@
         "placeholder": "t.ex. https://medlem.forsakring.se"
       }
     },
+    "print": {
+      "errorTitle": "Utskriftsfel",
+      "readyMessage": "Fullständiga försäkringsuppgifter skickade till skrivaren",
+      "readyTitle": "Klar för utskrift"
+    },
     "viewModal": {
       "coverageDetails": "Täckningsdetaljer"
     }
   },
   "labResults": {
     "addPanel": {
-      "componentPartialSaveMessage": "The panel was created but some test components failed to save. Edit the panel to review.",
-      "componentPartialSaveTitle": "Some components not saved",
-      "componentSaveFailedMessage": "The panel was created but test components could not be saved. Edit the panel to add them.",
-      "componentSaveFailedTitle": "Test components not saved",
+      "componentPartialSaveMessage": "Panelen skapades, men vissa testkomponenter kunde inte sparas. Redigera panelen för att granska.",
+      "componentPartialSaveTitle": "Vissa komponenter sparades inte",
+      "componentSaveFailedMessage": "Panelen skapades, men testkomponenterna kunde inte sparas. Redigera panelen för att lägga till dem.",
+      "componentSaveFailedTitle": "Testkomponenter sparades inte",
       "createButton": "Spara resultat",
       "createError": "Det gick inte att skapa testpanel",
       "creating": "Skapar panel...",
@@ -884,8 +1006,6 @@
       "conditionLinkPartialFailure": "{{count}} tillståndslänk misslyckades",
       "conditionLinkPartialFailure_one": "{{count}} tillståndslänk misslyckades",
       "conditionLinkPartialFailure_other": "{{count}} tillståndslänkar misslyckades",
-      "linkConditionsDescription": "Länka valfritt detta läkemedel till befintliga tillstånd",
-      "noConditionsFound": "Inga tillstånd hittades",
       "saving": "Sparar läkemedel...",
       "updateMedication": "Uppdatera läkemedel"
     },
@@ -965,8 +1085,8 @@
         "invalid": "Tiden måste anges som HH:MM (24 timmar)",
         "label": "Påminnelsetider",
         "max": "Högst {{count}} tider",
-        "max_one": "Maximum of {{count}} times",
-        "max_other": "Maximum of {{count}} times",
+        "max_one": "Högst {{count}} tider",
+        "max_other": "Högst {{count}} tider",
         "removeAriaLabel": "Ta bort tid"
       },
       "viewNone": "Inga påminnelser konfigurerade"
@@ -1540,6 +1660,14 @@
     "diagnosisAssessment": {
       "label": "Diagnos/Bedömning"
     },
+    "filters": {
+      "timing": {
+        "all": "Alla besök",
+        "past": "Tidigare",
+        "placeholder": "Kommande eller tidigare",
+        "upcoming": "Kommande"
+      }
+    },
     "followUpInstructions": {
       "label": "Uppföljningsinstruktioner"
     },
@@ -1588,19 +1716,18 @@
           "label": "Orsak till besök",
           "placeholder": "t.ex. Årskontroll, Uppföljning, Symptomgenomgång"
         },
-        "relatedCondition": {
-          "description": "Koppla detta besök till ett specifikt tillstånd om tillämpligt",
-          "label": "Relaterat tillstånd (valfritt)",
-          "placeholder": "Välj ett tillstånd som detta besök är relaterat till"
-        },
         "treatmentPlan": {
           "description": "Behandlingsrekommendationer och ordinerade åtgärder",
           "placeholder": "Rekommenderad behandling eller nästa steg..."
         },
         "visitDate": {
-          "description": "När besöket ägde rum",
+          "description": "När besöket ägde rum eller är planerat",
           "label": "Besöksdatum",
           "placeholder": "Välj besöksdatum"
+        },
+        "visitTime": {
+          "description": "Lämna tomt för ett heldagsbesök",
+          "label": "Starttid"
         },
         "visitType": {
           "description": "Typ av läkarbesök",
@@ -1630,12 +1757,59 @@
         "specialistReferral": "Specialistremiss"
       }
     },
-    "relatedCondition": {
-      "label": "Relaterat tillstånd (valfritt)"
+    "reminders": {
+      "allDayNote": "Ingen starttid, så detta är ett heldagsbesök: påminnelser skickas kl. {{time}}. Lägg till en starttid på fliken Besöksinfo för att använda påminnelser i timmar eller minuter.",
+      "custom": {
+        "add": "Lägg till",
+        "label": "Egen tid före besöket",
+        "unit": "Enhet"
+      },
+      "enabled": {
+        "description": "Skickar en avisering via dina aviseringskanaler.",
+        "label": "Påminn mig om det här besöket"
+      },
+      "includeDetails": {
+        "description": "Som standard visar en påminnelse bara besökets orsak och tid.",
+        "label": "Ta med vårdgivare och plats"
+      },
+      "noChannelsTitle": "Ingen aviseringskanal aktiverad",
+      "noChannelsWarning": "Ingen aviseringskanal är aktiverad för besökspåminnelser. Öppna aviseringsinställningarna för att aktivera en.",
+      "noneSelected": "Välj minst en påminnelse.",
+      "off": "Av",
+      "offsets": {
+        "dayOf": "Besöksdagen",
+        "daysBefore_one": "{{count}} dag före",
+        "daysBefore_other": "{{count}} dagar före",
+        "hoursBefore_one": "{{count}} timme före",
+        "hoursBefore_other": "{{count}} timmar före",
+        "minutesBefore_one": "{{count}} minut före",
+        "minutesBefore_other": "{{count}} minuter före"
+      },
+      "openSettings": "Öppna aviseringsinställningar",
+      "pastVisit": "Datumet för det här besöket har passerat, så påminnelserna skickas inte.",
+      "problems": {
+        "duplicate": "Den påminnelsen finns redan.",
+        "needsTime": "Påminnelser i timmar eller minuter kräver en starttid.",
+        "tooFar": "Påminnelser kan som mest ligga 30 dagar före besöket.",
+        "tooMany": "Du kan ställa in upp till {{max}} påminnelser."
+      },
+      "saveBeforeTest": "Spara besöket först för att skicka en testpåminnelse.",
+      "tabLabel": "Påminnelser",
+      "testButton": "Skicka testpåminnelse nu",
+      "testError": "Det gick inte att skicka testpåminnelsen",
+      "testSuccess": "Testpåminnelse skickad",
+      "timedNote": "Påminnelser i dagar skickas kl. {{time}}; påminnelser i timmar eller minuter räknas bakåt från starttiden.",
+      "units": {
+        "days": "Dagar",
+        "hours": "Timmar",
+        "minutes": "Minuter"
+      },
+      "when": "När"
     },
     "table": {
       "visitType": "Besökstyp"
     },
+    "upcoming": "Kommande",
     "viewModal": {
       "chiefComplaint": "Huvudbesvär",
       "followUpInstructions": "Uppföljningsinstruktioner",

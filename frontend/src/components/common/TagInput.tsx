@@ -13,6 +13,11 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import apiService from '../../services/api';
 import logger from '../../services/logger';
+import { isValidTagName } from '../../utils/tagValidation';
+
+// Theme-aware: a fixed light grey made the suggestion text unreadable in dark mode
+const SUGGESTION_HOVER_BG =
+  'light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-4))';
 
 interface TagInputProps {
   value: string[];
@@ -22,6 +27,7 @@ interface TagInputProps {
   disabled?: boolean;
   error?: string;
   disableSuggestions?: boolean;
+  id?: string;
 }
 
 export function TagInput({
@@ -32,6 +38,7 @@ export function TagInput({
   disabled = false,
   error,
   disableSuggestions = false,
+  id,
 }: TagInputProps) {
   const [inputValue, setInputValue] = useState('');
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -60,7 +67,11 @@ export function TagInput({
     const fetchPopularTags = async () => {
       try {
         const response = await apiService.get('/tags/suggestions?limit=20');
-        setPopularTags(response.data || response || []);
+        const tags = response.data || response || [];
+        // A legacy tag written before the character allowlist existed would
+        // otherwise be offered here and then rejected by addTag() the
+        // moment it's clicked, with no way for the user to reuse it.
+        setPopularTags(tags.filter(isValidTagName));
       } catch (error) {
         logger.error('Failed to fetch popular tags', {
           component: 'TagInput',
@@ -90,9 +101,12 @@ export function TagInput({
           `/tags/autocomplete?q=${encodeURIComponent(debouncedInput)}&limit=10`
         );
 
-        // Filter out already selected tags
+        // Filter out already-selected tags and any legacy tag that predates
+        // the character allowlist (see fetchPopularTags above).
         const tags = response.data || response || [];
-        const filtered = tags.filter((tag: string) => !value.includes(tag));
+        const filtered = tags.filter(
+          (tag: string) => !value.includes(tag) && isValidTagName(tag)
+        );
 
         setSuggestions(filtered);
         setShowSuggestions(filtered.length > 0);
@@ -140,6 +154,20 @@ export function TagInput({
       logger.debug('Tag exceeds character limit', {
         tag: trimmedTag,
         length: trimmedTag.length,
+        component: 'TagInput',
+      });
+      return;
+    }
+
+    if (!isValidTagName(trimmedTag)) {
+      setValidationError(
+        t(
+          'tagManagement.errors.invalidCharacters',
+          'Tags may only contain letters, numbers, and . - :'
+        )
+      );
+      logger.debug('Tag contains invalid characters', {
+        tag: trimmedTag,
         component: 'TagInput',
       });
       return;
@@ -200,6 +228,7 @@ export function TagInput({
             {!disabled && value.length < maxTags && (
               <TextInput
                 ref={inputRef}
+                id={id}
                 value={inputValue}
                 onChange={e => {
                   setInputValue(e.target.value);
@@ -282,7 +311,8 @@ export function TagInput({
                       transition: 'background-color 0.2s',
                     }}
                     onMouseEnter={e => {
-                      e.currentTarget.style.backgroundColor = '#f0f0f0';
+                      e.currentTarget.style.backgroundColor =
+                        SUGGESTION_HOVER_BG;
                     }}
                     onMouseLeave={e => {
                       e.currentTarget.style.backgroundColor = 'transparent';
@@ -301,7 +331,10 @@ export function TagInput({
       <Text size="xs" c="dimmed" mt={4}>
         {/* eslint-disable-next-line i18next/no-literal-string -- tag count format */}
         {`${value.length}/${maxTags}`}{' '}
-        {t('tagManagement.pressEnterToAdd', 'Press Enter to add a tag')}
+        {t(
+          'tagManagement.pressEnterToAdd',
+          'Type tag and press Enter to create new tag'
+        )}
       </Text>
 
       {(validationError || error) && (

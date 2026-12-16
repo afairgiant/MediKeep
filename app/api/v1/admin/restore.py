@@ -22,7 +22,13 @@ from app.core.logging.helpers import (
     log_validation_error,
 )
 from app.models.models import User
-from app.services.restore_service import RestoreService
+from app.services.backup_service import DATABASE_DUMP_SUFFIX
+from app.services.restore_service import (
+    RESTORE_BUSY_MESSAGE,
+    USER_FACING_RESTORE_ERRORS,
+    RestoreInProgressError,
+    RestoreService,
+)
 
 logger = get_logger(__name__, "app")
 
@@ -71,7 +77,7 @@ async def upload_backup_file(
 ) -> UploadBackupResponse:
     """
     Upload an external backup file for restore.
-    Supports .sql (database), .zip (files or full backup) files.
+    Supports .dump and legacy .sql (database), .zip (files or full backup) files.
     """
     try:
         if not file.filename:
@@ -79,14 +85,16 @@ async def upload_backup_file(
 
         # Validate file type
         filename = file.filename.lower()
-        if not (filename.endswith(".sql") or filename.endswith(".zip")):
+        if not filename.endswith((DATABASE_DUMP_SUFFIX, ".sql", ".zip")):
             raise HTTPException(
-                status_code=400, detail="Only .sql and .zip backup files are supported"
+                status_code=400,
+                detail="Only .dump, .sql and .zip backup files are supported",
             )
 
         # Create temporary file to store upload
         temp_dir = Path(tempfile.mkdtemp(prefix="backup_upload_"))
-        temp_file = temp_dir / file.filename
+        # The client names the file, so keep only its base name inside the temp dir.
+        temp_file = temp_dir / Path(file.filename).name
 
         try:
             # Save uploaded file
@@ -130,9 +138,7 @@ async def upload_backup_file(
         log_endpoint_error(
             logger, request, "Failed to upload backup file", e, user_id=current_user.id
         )
-        raise HTTPException(
-            status_code=500, detail=f"Failed to upload backup file: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail="Failed to upload backup file")
 
 
 @router.post("/preview/{backup_id}", response_model=RestorePreviewResponse)
@@ -175,9 +181,7 @@ async def preview_restore(
             user_id=current_user.id,
             backup_id=backup_id,
         )
-        raise HTTPException(
-            status_code=500, detail=f"Failed to preview restore: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail="Failed to preview restore")
 
 
 @router.post("/execute/{backup_id}", response_model=RestoreExecuteResponse)
@@ -192,11 +196,10 @@ async def execute_restore(
     Execute a restore operation with safety checks.
     Requires a valid confirmation token.
     """
+    # Read before the restore: a failed restore rolls back and expires current_user.
+    username = current_user.username
+    user_id = current_user.id
     try:
-        # Extract user info before restore to prevent session issues
-        username = current_user.username
-        user_id = current_user.id
-
         restore_service = RestoreService(db)
         result = await restore_service.execute_restore(
             backup_id, restore_request.confirmation_token
@@ -214,9 +217,11 @@ async def execute_restore(
 
         return RestoreExecuteResponse(**result)
 
-    except ValueError as e:
+    except RestoreInProgressError:
+        raise HTTPException(status_code=409, detail=RESTORE_BUSY_MESSAGE)
+    except (ValueError, *USER_FACING_RESTORE_ERRORS) as e:
         log_validation_error(
-            logger, request, str(e), user_id=current_user.id, backup_id=backup_id
+            logger, request, str(e), user_id=user_id, backup_id=backup_id
         )
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -225,12 +230,10 @@ async def execute_restore(
             request,
             "Failed to execute restore",
             e,
-            user_id=current_user.id,
+            user_id=user_id,
             backup_id=backup_id,
         )
-        raise HTTPException(
-            status_code=500, detail=f"Failed to execute restore: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail="Failed to execute restore")
 
 
 @router.get("/confirmation-token/{backup_id}")
@@ -275,5 +278,5 @@ async def get_confirmation_token(
             backup_id=backup_id,
         )
         raise HTTPException(
-            status_code=500, detail=f"Failed to generate confirmation token: {str(e)}"
+            status_code=500, detail="Failed to generate confirmation token"
         )

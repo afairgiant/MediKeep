@@ -5,39 +5,33 @@ Provides admin-only endpoints for backup and restore operations.
 Phase 1 implementation: Basic manual backup functionality.
 """
 
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, PrivateAttr, StrictInt, model_validator
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin_user, get_db
 from app.api.v1.admin.csv_utils import stream_csv
-from app.core.auth_mode import sealed_instance_warning
 from app.core.config import settings
 from app.core.logging.config import get_logger
-from app.core.logging.constants import LogFields
 from app.core.logging.helpers import (
     log_endpoint_access,
     log_endpoint_error,
     log_security_event,
 )
 from app.core.persisted_settings import (
-    KEY_ALLOW_USER_REGISTRATION,
-    KEY_BACKUP_MAX_COUNT,
     KEY_BACKUP_MIN_COUNT,
     KEY_BACKUP_RETENTION_DAYS,
-    KEY_TRASH_RETENTION_DAYS,
-    persist_setting,
+    PERSISTED_SETTINGS,
 )
 from app.models.models import User
-from app.services.backup_scheduler_service import (
-    TIME_FORMAT_RE,
-    VALID_DAYS_OF_WEEK,
-    VALID_PRESETS,
-)
+from app.services.backup_scheduler_service import clean_schedule
 from app.services.backup_service import BackupService
+
+_RETENTION_DAYS = PERSISTED_SETTINGS[KEY_BACKUP_RETENTION_DAYS]
+_MIN_COUNT = PERSISTED_SETTINGS[KEY_BACKUP_MIN_COUNT]
 
 logger = get_logger(__name__, "app")
 
@@ -58,62 +52,64 @@ class BackupResponse(BaseModel):
     description: Optional[str]
 
 
-class RetentionSettingsResponse(BaseModel):
-    backup_retention_days: int
-    trash_retention_days: int
-    backup_min_count: int
-    backup_max_count: int
-    allow_user_registration: bool
-
-
-class RetentionSettingsUpdate(BaseModel):
-    backup_retention_days: Optional[int] = None
-    trash_retention_days: Optional[int] = None
-    backup_min_count: Optional[int] = None
-    backup_max_count: Optional[int] = None
-    allow_user_registration: Optional[bool] = None
-
-
 class AutoBackupScheduleResponse(BaseModel):
     preset: str
     time_of_day: str
-    day_of_week: Optional[str] = None
+    interval_hours: int
+    days_of_week: List[str]
+    day_of_month: int
     enabled: bool
     last_run_at: Optional[str] = None
     last_run_status: Optional[str] = None
     last_run_error: Optional[str] = None
     next_run_at: Optional[str] = None
+    upcoming_runs: List[str] = []
+    timezone: str
 
 
 class AutoBackupScheduleUpdate(BaseModel):
     preset: str
     time_of_day: Optional[str] = None
-    day_of_week: Optional[str] = None
+    # Strict so a JSON true or 5.0 is rejected rather than read as a number.
+    interval_hours: Optional[StrictInt] = None
+    days_of_week: Optional[List[str]] = None
+    day_of_month: Optional[StrictInt] = None
+    _cleaned: dict = PrivateAttr(default_factory=dict)
 
-    @field_validator("preset")
-    @classmethod
-    def validate_preset(cls, v):
-        if v not in VALID_PRESETS:
-            raise ValueError(f"Must be one of: {', '.join(sorted(VALID_PRESETS))}")
-        return v
+    @model_validator(mode="after")
+    def validate_for_preset(self):
+        # ScheduleValidationError is a ValueError, so it becomes a 422.
+        self._cleaned = clean_schedule(
+            self.preset,
+            self.time_of_day,
+            self.interval_hours,
+            self.days_of_week,
+            self.day_of_month,
+        )
+        return self
 
-    @field_validator("time_of_day")
-    @classmethod
-    def validate_time_of_day(cls, v):
-        if v is None:
-            return v
-        if not TIME_FORMAT_RE.match(v):
-            raise ValueError("Must be in HH:MM format (24-hour)")
-        return v
+    def cleaned(self) -> dict:
+        """The validated fields for this preset, as clean_schedule() returns them."""
+        return self._cleaned
 
-    @field_validator("day_of_week")
-    @classmethod
-    def validate_day_of_week(cls, v):
-        if v is None:
-            return v
-        if v not in VALID_DAYS_OF_WEEK:
-            raise ValueError(f"Must be one of: {', '.join(sorted(VALID_DAYS_OF_WEEK))}")
-        return v
+
+class AutoBackupSchedulePreviewRequest(AutoBackupScheduleUpdate):
+    """A draft schedule plus draft retention settings; omitted settings use the saved ones."""
+
+    backup_retention_days: Optional[int] = Field(
+        None, ge=_RETENTION_DAYS.min_value, le=_RETENTION_DAYS.max_value
+    )
+    backup_min_count: Optional[int] = Field(
+        None, ge=_MIN_COUNT.min_value, le=_MIN_COUNT.max_value
+    )
+
+
+class AutoBackupSchedulePreviewResponse(BaseModel):
+    upcoming_runs: List[str]
+    timezone: str
+    latest_backup_size_bytes: Optional[int] = None
+    retained_count: Optional[int] = None
+    estimated_bytes: Optional[int] = None
 
 
 @router.post("/create-database", response_model=BackupResponse)
@@ -165,7 +161,7 @@ async def create_database_backup(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create database backup: {str(e)}",
+            detail="Failed to create database backup",
         )
 
 
@@ -214,7 +210,7 @@ async def create_files_backup(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create files backup: {str(e)}",
+            detail="Failed to create files backup",
         )
 
 
@@ -263,7 +259,7 @@ async def create_full_backup(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create full backup: {str(e)}",
+            detail="Failed to create full backup",
         )
 
 
@@ -290,7 +286,7 @@ async def list_backups(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to list backups: {str(e)}",
+            detail="Failed to list backups",
         )
 
 
@@ -417,7 +413,7 @@ async def download_backup(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to download backup: {str(e)}",
+            detail="Failed to download backup",
         )
 
 
@@ -503,7 +499,7 @@ async def delete_backup(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete backup: {str(e)}",
+            detail="Failed to delete backup",
         )
 
 
@@ -538,7 +534,7 @@ async def cleanup_old_backups(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to cleanup backups: {str(e)}",
+            detail="Failed to cleanup backups",
         )
 
 
@@ -577,7 +573,7 @@ async def cleanup_orphaned_files(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to cleanup orphaned files: {str(e)}",
+            detail="Failed to cleanup orphaned files",
         )
 
 
@@ -612,199 +608,7 @@ async def cleanup_all_old_data(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to cleanup old data: {str(e)}",
-        )
-
-
-@router.get("/settings/retention", response_model=RetentionSettingsResponse)
-async def get_retention_settings(
-    current_user: User = Depends(get_current_admin_user),
-) -> RetentionSettingsResponse:
-    """Get current admin settings including retention and user management."""
-    return RetentionSettingsResponse(
-        backup_retention_days=settings.BACKUP_RETENTION_DAYS,
-        trash_retention_days=settings.TRASH_RETENTION_DAYS,
-        backup_min_count=settings.BACKUP_MIN_COUNT,
-        backup_max_count=settings.BACKUP_MAX_COUNT,
-        allow_user_registration=settings.ALLOW_USER_REGISTRATION,
-    )
-
-
-@router.post("/settings/retention")
-async def update_retention_settings(
-    settings_update: RetentionSettingsUpdate,
-    request: Request,
-    current_user: User = Depends(get_current_admin_user),
-    db: Session = Depends(get_db),
-):
-    """Update admin settings including retention and user management."""
-    try:
-        # Phase 1: validate every submitted field before any side effects.
-        # Staging changes first keeps the endpoint atomic: if any field fails
-        # validation, no earlier field gets persisted to system_settings.
-        pending: list[tuple[str, str, object, str]] = []
-
-        if settings_update.backup_retention_days is not None:
-            if settings_update.backup_retention_days < 1:
-                raise HTTPException(
-                    status_code=400, detail="Backup retention days must be at least 1"
-                )
-            pending.append(
-                (
-                    "BACKUP_RETENTION_DAYS",
-                    KEY_BACKUP_RETENTION_DAYS,
-                    settings_update.backup_retention_days,
-                    "backup_retention_days",
-                )
-            )
-
-        if settings_update.trash_retention_days is not None:
-            if settings_update.trash_retention_days < 1:
-                raise HTTPException(
-                    status_code=400, detail="Trash retention days must be at least 1"
-                )
-            pending.append(
-                (
-                    "TRASH_RETENTION_DAYS",
-                    KEY_TRASH_RETENTION_DAYS,
-                    settings_update.trash_retention_days,
-                    "trash_retention_days",
-                )
-            )
-
-        if settings_update.backup_min_count is not None:
-            if settings_update.backup_min_count < 1:
-                raise HTTPException(
-                    status_code=400, detail="Minimum backup count must be at least 1"
-                )
-            current_max = (
-                settings_update.backup_max_count
-                if settings_update.backup_max_count is not None
-                else settings.BACKUP_MAX_COUNT
-            )
-            if settings_update.backup_min_count > current_max:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Minimum backup count must be less than or equal to maximum backup count",
-                )
-            pending.append(
-                (
-                    "BACKUP_MIN_COUNT",
-                    KEY_BACKUP_MIN_COUNT,
-                    settings_update.backup_min_count,
-                    "backup_min_count",
-                )
-            )
-
-        if settings_update.backup_max_count is not None:
-            if settings_update.backup_max_count < 1:
-                raise HTTPException(
-                    status_code=400, detail="Maximum backup count must be at least 1"
-                )
-            current_min = (
-                settings_update.backup_min_count
-                if settings_update.backup_min_count is not None
-                else settings.BACKUP_MIN_COUNT
-            )
-            if settings_update.backup_max_count < current_min:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Maximum backup count must be greater than or equal to minimum backup count",
-                )
-            pending.append(
-                (
-                    "BACKUP_MAX_COUNT",
-                    KEY_BACKUP_MAX_COUNT,
-                    settings_update.backup_max_count,
-                    "backup_max_count",
-                )
-            )
-
-        if settings_update.allow_user_registration is not None:
-            pending.append(
-                (
-                    "ALLOW_USER_REGISTRATION",
-                    KEY_ALLOW_USER_REGISTRATION,
-                    settings_update.allow_user_registration,
-                    "allow_user_registration",
-                )
-            )
-
-        # Phase 2: persist — stage every row in a single transaction so a
-        # mid-loop failure can't leave system_settings half-written or drift
-        # from the in-memory `settings` object.
-        try:
-            for _, key, value, _ in pending:
-                persist_setting(db, key, value, commit=False)
-            db.commit()
-        except Exception:
-            db.rollback()
-            raise
-
-        # Phase 3: mirror to in-memory only after the DB transaction committed.
-        updated_settings = {}
-        for attr, key, value, response_name in pending:
-            setattr(settings, attr, value)
-            updated_settings[response_name] = value
-
-        if settings_update.allow_user_registration is not None:
-            log_security_event(
-                logger,
-                "user_registration_toggled",
-                request,
-                f"User registration {'enabled' if settings_update.allow_user_registration else 'disabled'}",
-                user_id=current_user.id,
-                username=current_user.username,
-                registration_enabled=settings_update.allow_user_registration,
-            )
-
-        # The boot-time check cannot see a toggle, so the same warning is raised here
-        # and returned to the caller. Warn, never refuse - a sealed instance is a
-        # legitimate configuration.
-        warnings = []
-        if settings_update.allow_user_registration is False:
-            sealed = sealed_instance_warning(
-                settings.SSO_ONLY_MODE, settings.ALLOW_USER_REGISTRATION
-            )
-            if sealed:
-                event, message = sealed
-                logger.warning(
-                    message,
-                    extra={LogFields.CATEGORY: "app", LogFields.EVENT: event},
-                )
-                warnings.append({"code": event, "message": message})
-
-        log_security_event(
-            logger,
-            "settings_updated",
-            request,
-            "Admin settings updated",
-            user_id=current_user.id,
-            username=current_user.username,
-            updated_settings=str(updated_settings),
-        )
-
-        return {
-            "message": "Settings updated successfully",
-            "updated_settings": updated_settings,
-            "warnings": warnings,
-            "current_settings": {
-                "backup_retention_days": settings.BACKUP_RETENTION_DAYS,
-                "trash_retention_days": settings.TRASH_RETENTION_DAYS,
-                "backup_min_count": settings.BACKUP_MIN_COUNT,
-                "backup_max_count": settings.BACKUP_MAX_COUNT,
-                "allow_user_registration": settings.ALLOW_USER_REGISTRATION,
-            },
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        log_endpoint_error(
-            logger, request, "Failed to update settings", e, user_id=current_user.id
-        )
-        raise HTTPException(
-            status_code=500, detail=f"Failed to update settings: {str(e)}"
+            detail="Failed to cleanup old data",
         )
 
 
@@ -828,9 +632,7 @@ async def get_retention_stats(
         log_endpoint_error(
             logger, request, "Failed to get retention stats", e, user_id=current_user.id
         )
-        raise HTTPException(
-            status_code=500, detail=f"Failed to get retention stats: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail="Failed to get retention stats")
 
 
 @router.get("/settings/schedule", response_model=AutoBackupScheduleResponse)
@@ -845,6 +647,44 @@ async def get_auto_backup_schedule(
     return AutoBackupScheduleResponse(**config)
 
 
+@router.post(
+    "/settings/schedule/preview", response_model=AutoBackupSchedulePreviewResponse
+)
+def preview_auto_backup_schedule(
+    preview_request: AutoBackupSchedulePreviewRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_admin_user),
+) -> AutoBackupSchedulePreviewResponse:
+    """Upcoming runs and disk estimate for a draft schedule; saves nothing."""
+    from app.services.backup_scheduler_service import BackupSchedulerService
+
+    retention_days = preview_request.backup_retention_days
+    min_count = preview_request.backup_min_count
+    try:
+        preview = BackupSchedulerService.get_instance().preview_schedule(
+            preview_request.cleaned(),
+            retention_days=(
+                settings.BACKUP_RETENTION_DAYS
+                if retention_days is None
+                else retention_days
+            ),
+            min_count=settings.BACKUP_MIN_COUNT if min_count is None else min_count,
+            latest_backup_size=BackupService(db).latest_full_backup_size(),
+        )
+    except Exception as e:
+        log_endpoint_error(
+            logger,
+            request,
+            "Failed to preview auto-backup schedule",
+            e,
+            user_id=current_user.id,
+            exc_info=True,
+        )
+        raise HTTPException(status_code=500, detail="Failed to preview schedule")
+    return AutoBackupSchedulePreviewResponse(**preview)
+
+
 @router.post("/settings/schedule")
 async def update_auto_backup_schedule(
     schedule_update: AutoBackupScheduleUpdate,
@@ -856,11 +696,7 @@ async def update_auto_backup_schedule(
 
     try:
         scheduler_service = BackupSchedulerService.get_instance()
-        config = scheduler_service.update_schedule(
-            preset=schedule_update.preset,
-            time_of_day=schedule_update.time_of_day,
-            day_of_week=schedule_update.day_of_week,
-        )
+        config = scheduler_service.update_schedule(**schedule_update.cleaned())
 
         log_security_event(
             logger,
@@ -877,8 +713,6 @@ async def update_auto_backup_schedule(
             "schedule": config,
         }
 
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         log_endpoint_error(
             logger,
@@ -886,8 +720,9 @@ async def update_auto_backup_schedule(
             "Failed to update auto-backup schedule",
             e,
             user_id=current_user.id,
+            exc_info=True,
         )
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to update schedule: {str(e)}",
+            detail="Failed to update schedule",
         )

@@ -1,7 +1,15 @@
 from .activity_log import ActivityLog
 from .associations import (
     ConditionMedication,
+    EncounterCondition,
+    EncounterImagingStudy,
+    EncounterInjury,
     EncounterLabResult,
+    EncounterMedication,
+    EncounterProcedure,
+    EncounterSymptom,
+    ImagingStudyCondition,
+    ImagingStudyProcedure,
     InjuryCondition,
     InjuryMedication,
     InjuryProcedure,
@@ -20,6 +28,7 @@ from .associations import (
 from .base import Base, get_utc_now
 from .clinical import (
     Allergy,
+    BloodDonation,
     Condition,
     Encounter,
     Immunization,
@@ -37,9 +46,25 @@ from .files import (
     BackupRecord,
     EntityFile,
 )
+from .imaging import (
+    ImagingInstance,
+    ImagingSeries,
+    ImagingStudy,
+)
+from .import_provenance import ImportProvenance
 from .injuries import (
     Injury,
     InjuryType,
+)
+from .mcp import (
+    McpToken,
+    McpTokenPatient,
+    McpUserAccess,
+)
+from .mfa import (
+    TrustedDevice,
+    UserBackupCode,
+    UserTotp,
 )
 from .labs import (
     LabResult,
@@ -92,6 +117,12 @@ __all__ = [
     "User",
     "UserPreferences",
     "UserTag",
+    "UserTotp",
+    "UserBackupCode",
+    "TrustedDevice",
+    "McpUserAccess",
+    "McpToken",
+    "McpTokenPatient",
     "SystemSetting",
     "Patient",
     "PatientPhoto",
@@ -107,6 +138,7 @@ __all__ = [
     "Immunization",
     "Allergy",
     "Vitals",
+    "BloodDonation",
     "Symptom",
     "SymptomOccurrence",
     "LabResult",
@@ -126,6 +158,10 @@ __all__ = [
     "FamilyHistoryShare",
     "EntityFile",
     "BackupRecord",
+    "ImportProvenance",
+    "ImagingStudy",
+    "ImagingSeries",
+    "ImagingInstance",
     "ReportTemplate",
     "ReportGenerationAudit",
     "NotificationChannel",
@@ -147,4 +183,12 @@ __all__ = [
     "TreatmentLabResult",
     "TreatmentEquipment",
     "EncounterLabResult",
+    "EncounterProcedure",
+    "EncounterSymptom",
+    "EncounterInjury",
+    "EncounterMedication",
+    "EncounterCondition",
+    "EncounterImagingStudy",
+    "ImagingStudyProcedure",
+    "ImagingStudyCondition",
 ]

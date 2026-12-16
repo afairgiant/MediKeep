@@ -6,19 +6,16 @@ import {
   Group,
   Text,
   Badge,
-  Button,
   Box,
   SimpleGrid,
   Title,
   Paper,
-  Tooltip,
 } from '@mantine/core';
 import {
   IconInfoCircle,
   IconCalendar,
   IconNotes,
   IconFileText,
-  IconEdit,
   IconPill,
   IconStethoscope,
   IconTestPipe,
@@ -34,6 +31,14 @@ import TreatmentMedicationsViewTab from './TreatmentMedicationsViewTab';
 import TreatmentEncounterRelationships from './TreatmentEncounterRelationships';
 import TreatmentLabResultRelationships from './TreatmentLabResultRelationships';
 import TreatmentEquipmentRelationships from './TreatmentEquipmentRelationships';
+import { rememberEditTab } from '../../../utils/editTabHandoff';
+import { useTreatmentLinkCounts } from '../../../hooks/useTreatmentLinkCounts';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { RECORD_OWNER_KINDS } from '../../../constants/injurySymptomLinks';
+import { useTreatmentInjurySymptomTabs } from '../../../hooks/useTreatmentInjurySymptomTabs';
+import CollapsibleLinkTabs from '../../shared/CollapsibleLinkTabs';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
 
 const TreatmentViewModal = ({
   isOpen,
@@ -47,7 +52,7 @@ const TreatmentViewModal = ({
   onEncounterClick,
   onLabResultClick,
   onEquipmentClick,
-  onError,
+  navigate,
   disableEdit = false,
   disableEditTooltip,
 }) => {
@@ -55,6 +60,10 @@ const TreatmentViewModal = ({
   const { formatDate } = useDateFormat();
   const { getTagColor } = useTagColors();
   const [activeTab, setActiveTab] = useState('overview');
+  const counts = useTreatmentLinkCounts(treatment?.id, isOpen);
+  const injurySymptomTabs = useTreatmentInjurySymptomTabs(
+    isOpen ? treatment?.id : null
+  );
 
   // Reset tab when modal opens or treatment changes
   useEffect(() => {
@@ -66,6 +75,7 @@ const TreatmentViewModal = ({
   if (!isOpen || !treatment) return null;
 
   const handleEdit = () => {
+    rememberEditTab('treatments', activeTab);
     onEdit(treatment);
     onClose();
   };
@@ -112,6 +122,81 @@ const TreatmentViewModal = ({
     if (!type) return null;
     return TREATMENT_CATEGORY_LABELS[type] || type; // Return mapped label or raw value for custom entries
   };
+
+  // Visits, Lab Results and Equipment are available in both Simple and Treatment Plan
+  // modes; Medications only in Treatment Plan mode. Only types that have links get a tab.
+  const linkTabItems = [
+    ...(treatment.mode === 'advanced'
+      ? [
+          {
+            key: 'medications',
+            label: t('shared:categories.medications', 'Medications'),
+            icon: IconPill,
+            count: counts.medications.count,
+            loading: counts.medications.loading,
+          },
+        ]
+      : []),
+    {
+      key: 'visits',
+      label: t('shared:tabs.visits', 'Visits'),
+      icon: IconStethoscope,
+      count: counts.encounters.count,
+      loading: counts.encounters.loading,
+    },
+    {
+      key: 'labs',
+      label: t('treatments.viewModal.tabs.labs', 'Labs'),
+      icon: IconTestPipe,
+      count: counts.labResults.count,
+      loading: counts.labResults.loading,
+    },
+    {
+      key: 'equipment',
+      label: t('treatments.viewModal.tabs.equipment', 'Equipment'),
+      icon: IconDeviceDesktop,
+      count: counts.equipment.count,
+      loading: counts.equipment.loading,
+    },
+    ...injurySymptomTabs,
+  ];
+  const visitsPanel = (
+    <Tabs.Panel value="visits">
+      <Box mt="md">
+        <TreatmentEncounterRelationships
+          treatmentId={treatment.id}
+          encounters={[]}
+          isViewMode={true}
+          onEntityClick={onEncounterClick}
+        />
+      </Box>
+    </Tabs.Panel>
+  );
+
+  const labsPanel = (
+    <Tabs.Panel value="labs">
+      <Box mt="md">
+        <TreatmentLabResultRelationships
+          treatmentId={treatment.id}
+          labResults={[]}
+          isViewMode={true}
+          onEntityClick={onLabResultClick}
+        />
+      </Box>
+    </Tabs.Panel>
+  );
+  const equipmentPanel = (
+    <Tabs.Panel value="equipment">
+      <Box mt="md">
+        <TreatmentEquipmentRelationships
+          treatmentId={treatment.id}
+          equipment={[]}
+          isViewMode={true}
+          onEntityClick={onEquipmentClick}
+        />
+      </Box>
+    </Tabs.Panel>
+  );
 
   return (
     <Modal
@@ -167,31 +252,7 @@ const TreatmentViewModal = ({
                 {t('treatments.viewModal.tabs.schedule', 'Schedule & Dosage')}
               </Tabs.Tab>
             )}
-            {treatment.mode === 'advanced' && (
-              <>
-                <Tabs.Tab
-                  value="medications"
-                  leftSection={<IconPill size={16} />}
-                >
-                  {t('shared:categories.medications', 'Medications')}
-                </Tabs.Tab>
-                <Tabs.Tab
-                  value="visits"
-                  leftSection={<IconStethoscope size={16} />}
-                >
-                  {t('shared:tabs.visits', 'Visits')}
-                </Tabs.Tab>
-                <Tabs.Tab value="labs" leftSection={<IconTestPipe size={16} />}>
-                  {t('treatments.viewModal.tabs.labs', 'Labs')}
-                </Tabs.Tab>
-                <Tabs.Tab
-                  value="equipment"
-                  leftSection={<IconDeviceDesktop size={16} />}
-                >
-                  {t('treatments.viewModal.tabs.equipment', 'Equipment')}
-                </Tabs.Tab>
-              </>
-            )}
+            <CollapsibleLinkTabs items={linkTabItems} mode="view" />
             <Tabs.Tab
               value="documents"
               leftSection={<IconFileText size={16} />}
@@ -267,13 +328,13 @@ const TreatmentViewModal = ({
                       <Text fw={500} size="sm" c="dimmed">
                         {t('shared:labels.description', 'Description')}
                       </Text>
-                      <Text
-                        size="sm"
-                        c={treatment.description ? 'inherit' : 'dimmed'}
-                      >
-                        {treatment.description ||
-                          t('shared:labels.notSpecified', 'Not specified')}
-                      </Text>
+                      <NotesView
+                        value={treatment.description}
+                        emptyText={t(
+                          'shared:labels.notSpecified',
+                          'Not specified'
+                        )}
+                      />
                     </Stack>
                   </SimpleGrid>
                 </div>
@@ -524,7 +585,16 @@ const TreatmentViewModal = ({
             </Tabs.Panel>
           )}
 
-          {/* Advanced mode: Relationship Tabs */}
+          {/* Simple mode: Visits, Lab Results and Equipment */}
+          {treatment.mode !== 'advanced' && (
+            <>
+              {visitsPanel}
+              {labsPanel}
+              {equipmentPanel}
+            </>
+          )}
+
+          {/* Treatment Plan mode: all the relationship tabs */}
           {treatment.mode === 'advanced' && (
             <>
               <Tabs.Panel value="medications">
@@ -536,38 +606,9 @@ const TreatmentViewModal = ({
                 </Box>
               </Tabs.Panel>
 
-              <Tabs.Panel value="visits">
-                <Box mt="md">
-                  <TreatmentEncounterRelationships
-                    treatmentId={treatment.id}
-                    encounters={[]}
-                    isViewMode={true}
-                    onEntityClick={onEncounterClick}
-                  />
-                </Box>
-              </Tabs.Panel>
-
-              <Tabs.Panel value="labs">
-                <Box mt="md">
-                  <TreatmentLabResultRelationships
-                    treatmentId={treatment.id}
-                    labResults={[]}
-                    isViewMode={true}
-                    onEntityClick={onLabResultClick}
-                  />
-                </Box>
-              </Tabs.Panel>
-
-              <Tabs.Panel value="equipment">
-                <Box mt="md">
-                  <TreatmentEquipmentRelationships
-                    treatmentId={treatment.id}
-                    equipment={[]}
-                    isViewMode={true}
-                    onEntityClick={onEquipmentClick}
-                  />
-                </Box>
-              </Tabs.Panel>
+              {visitsPanel}
+              {labsPanel}
+              {equipmentPanel}
             </>
           )}
 
@@ -582,14 +623,28 @@ const TreatmentViewModal = ({
                       'Treatment Notes'
                     )}
                   </Title>
-                  <Text size="sm" c={treatment.notes ? 'inherit' : 'dimmed'}>
-                    {treatment.notes ||
-                      t('shared:labels.noNotesAvailable', 'No notes available')}
-                  </Text>
+                  <NotesView
+                    value={treatment.notes}
+                    emptyText={t(
+                      'shared:labels.noNotesAvailable',
+                      'No notes available'
+                    )}
+                  />
                 </div>
               </Stack>
             </Box>
           </Tabs.Panel>
+
+          {/* Injuries and Symptoms Tabs */}
+          <RecordLinkPanels
+            kinds={RECORD_OWNER_KINDS.treatments}
+            recordPath="treatments"
+            record="treatment"
+            recordId={treatment.id}
+            activeTab={activeTab}
+            isViewMode
+            navigate={navigate}
+          />
 
           {/* Documents Tab */}
           <Tabs.Panel value="documents">
@@ -597,33 +652,17 @@ const TreatmentViewModal = ({
               <DocumentManagerWithProgress
                 entityType="treatment"
                 entityId={treatment.id}
-                onError={onError}
               />
             </Box>
           </Tabs.Panel>
         </Tabs>
 
-        {/* Action Buttons */}
-        <Group justify="flex-end" gap="sm">
-          <Button variant="default" onClick={onClose}>
-            {t('shared:labels.close', 'Close')}
-          </Button>
-          <Tooltip
-            label={disableEditTooltip}
-            disabled={!disableEdit || !disableEditTooltip}
-          >
-            <span>
-              <Button
-                variant="filled"
-                onClick={handleEdit}
-                leftSection={<IconEdit size={16} />}
-                disabled={disableEdit}
-              >
-                {t('shared:labels.edit', 'Edit')}
-              </Button>
-            </span>
-          </Tooltip>
-        </Group>
+        <ViewModalFooter
+          onClose={onClose}
+          onEdit={handleEdit}
+          disableEdit={disableEdit}
+          disableEditTooltip={disableEditTooltip}
+        />
       </Stack>
     </Modal>
   );

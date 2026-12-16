@@ -40,12 +40,20 @@ import { useTranslation } from 'react-i18next';
 import {
   labTestComponentApi,
   TrendResponse,
+  TrendDataPoint,
+  LabTestComponent,
 } from '../../../services/api/labTestComponentApi';
 import { getQualitativeDisplayName } from '../../../constants/labCategories';
 import logger from '../../../services/logger';
+import { timezoneService } from '../../../services/timezoneService';
+import {
+  formatDateInputChange,
+  parseDateInput,
+} from '../../../utils/dateUtils';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import TestComponentTrendChart from './TestComponentTrendChart';
 import TestComponentTrendTable from './TestComponentTrendTable';
+import TestComponentEditModal from './TestComponentEditModal';
 
 interface TestComponentTrendsPanelProps {
   opened: boolean;
@@ -54,6 +62,35 @@ interface TestComponentTrendsPanelProps {
   // `null` falls through to the backend's legacy merged-across-units path.
   unit?: string | null;
   patientId: number;
+  // Called after a successful edit or delete so the owning component list
+  // (which this panel doesn't itself hold) can refresh — otherwise the
+  // parent view keeps showing the old value/row until manually refreshed.
+  onMutate?: () => void;
+  // When true, the caller has no edit access to this patient's records
+  // (view-only share, or an explicit view-only display mode) — hide the
+  // Edit/Delete actions entirely rather than relying on the backend alone.
+  readOnly?: boolean;
+  // Legacy points (point.is_legacy - #1014, #1025) have no LabTestComponent
+  // row of their own to act on - the data is on the parent LabResult
+  // (test_name, dates, value, labs_result, notes, ...). Editing routes to the
+  // caller's existing full edit flow (LabResultFormWrapper, opened the same
+  // way Labs mode opens it for a legacy component via
+  // handleEditComponentFromTable); deleting routes to the caller's existing
+  // delete flow (handleDeleteComponentFromTable), which owns the confirm,
+  // the actual delete, and refreshing everything that needs to know about it
+  // (patientComponents, labResults, file counts) - this panel only refreshes
+  // its own trend data and patientComponents via onMutate, so it can't safely
+  // do a legacy delete on its own. Edit/Delete are hidden for legacy points
+  // when the matching callback isn't provided, rather than falling back to a
+  // second, smaller editor/deleter that only knows about one field.
+  onEditLegacyResult?: (_point: TrendDataPoint) => void;
+  // Resolves to whether the delete actually happened (false for a cancelled
+  // confirm or a failed request), so this panel knows whether to reload its
+  // own trend data - otherwise a successfully deleted legacy point would
+  // keep showing in the chart/table until the drawer is closed and reopened.
+  onDeleteLegacyResult?: (
+    _point: TrendDataPoint
+  ) => boolean | Promise<boolean>;
 }
 
 const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
@@ -62,6 +99,10 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
   testName,
   unit = null,
   patientId,
+  onMutate,
+  readOnly = false,
+  onEditLegacyResult,
+  onDeleteLegacyResult,
 }) => {
   const { t } = useTranslation(['medical', 'shared']);
   const [trendData, setTrendData] = useState<TrendResponse | null>(null);
@@ -69,13 +110,17 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>('chart');
   const [timeRange, setTimeRange] = useState<string>('all');
+  const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
+  const [editingComponent, setEditingComponent] =
+    useState<LabTestComponent | null>(null);
+  const [editModalOpen, setEditModalOpen] = useState(false);
   const { formatDate: formatPreferredDate } = useDateFormat();
 
   const getDateRangeFromSelection = (
     range: string
   ): { dateFrom?: string; dateTo?: string } => {
-    const today = new Date();
-    const formatDate = (date: Date) => date.toISOString().split('T')[0];
+    const today = parseDateInput(timezoneService.getTodayKey()) as Date;
+    const formatDate = (date: Date) => formatDateInputChange(date);
 
     if (range === 'all') {
       return {};
@@ -175,6 +220,129 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
     }
   }, [opened, testName, loadTrendData]);
 
+  const handleEditPoint = useCallback(async (point: TrendDataPoint) => {
+    // Legacy points (any result_type - #1014, #1025) have no underlying
+    // LabTestComponent row - the data lives on the parent LabResult, so
+    // editing means opening the full lab result edit form rather than the
+    // component editor. The caller supplies that, the same way Labs mode
+    // already does for a legacy component. Close this drawer first: the full
+    // edit form is a separate flow this panel has no visibility into, so it
+    // can't reload trendData when that save completes - better to close than
+    // to risk showing stale data behind/under the edit modal.
+    if (point.is_legacy) {
+      onClose();
+      onEditLegacyResult?.(point);
+      return;
+    }
+    setActionLoadingId(point.id);
+    try {
+      const fullComponent = await labTestComponentApi.getComponent(point.id);
+      setEditingComponent(fullComponent);
+      setEditModalOpen(true);
+    } catch (error: any) {
+      notifications.show({
+        title: t('shared:labels.error', 'Error'),
+        message: t('labresults:testComponents.errorLoading', 'Error loading tests'),
+        color: 'red',
+      });
+      logger.error('test_component_trend_edit_load_error', {
+        message: 'Error loading test component for edit',
+        componentId: point.id,
+        error: error?.message,
+        component: 'TestComponentTrendsPanel',
+      });
+    } finally {
+      setActionLoadingId(null);
+    }
+  }, [t, onEditLegacyResult, onClose]);
+
+  const handleEditSubmit = useCallback(
+    async (updatedData: Partial<LabTestComponent>) => {
+      if (!editingComponent?.id) return;
+      try {
+        await labTestComponentApi.update(
+          editingComponent.id,
+          updatedData,
+          patientId
+        );
+        notifications.show({
+          title: t('shared:labels.success', 'Success'),
+          message: t('common:messages.updateSuccess', 'Updated successfully'),
+          color: 'green',
+        });
+        setEditModalOpen(false);
+        setEditingComponent(null);
+        loadTrendData();
+        onMutate?.();
+      } catch (error: any) {
+        notifications.show({
+          title: t('shared:labels.error', 'Error'),
+          message: t('shared:labels.updateFailed', 'Update Failed'),
+          color: 'red',
+        });
+        logger.error('test_component_trend_edit_save_error', {
+          message: 'Error updating test component from trend panel',
+          componentId: editingComponent.id,
+          error: error?.message,
+          component: 'TestComponentTrendsPanel',
+        });
+      }
+    },
+    [editingComponent, patientId, loadTrendData, onMutate, t]
+  );
+
+  const handleDeletePoint = useCallback(async (point: TrendDataPoint) => {
+    // Legacy points (#1014, #1025) have no underlying LabTestComponent row -
+    // the whole LabResult IS the data point. Deleting it needs to refresh
+    // more than this panel can see (patientComponents, labResults, file
+    // counts - see the prop doc above), so it's fully delegated to the
+    // caller's own delete flow, confirm included, rather than confirming
+    // here and only partially cleaning up.
+    if (point.is_legacy) {
+      const deleted = await onDeleteLegacyResult?.(point);
+      if (deleted) {
+        loadTrendData();
+        onMutate?.();
+      }
+      return;
+    }
+    if (
+      !window.confirm(
+        t(
+          'labresults:testComponents.confirmDelete',
+          'Are you sure you want to delete this test result? This action cannot be undone.'
+        )
+      )
+    ) {
+      return;
+    }
+    setActionLoadingId(point.id);
+    try {
+      await labTestComponentApi.delete(point.id, patientId);
+      notifications.show({
+        title: t('shared:labels.success', 'Success'),
+        message: t('labresults:testComponents.notifications.componentDeleted', 'Component deleted'),
+        color: 'green',
+      });
+      loadTrendData();
+      onMutate?.();
+    } catch (error: any) {
+      notifications.show({
+        title: t('shared:labels.error', 'Error'),
+        message: t('shared:labels.deleteFailed', 'Delete Failed'),
+        color: 'red',
+      });
+      logger.error('test_component_trend_delete_error', {
+        message: 'Error deleting test component from trend panel',
+        componentId: point.id,
+        error: error?.message,
+        component: 'TestComponentTrendsPanel',
+      });
+    } finally {
+      setActionLoadingId(null);
+    }
+  }, [patientId, loadTrendData, onMutate, t, onDeleteLegacyResult]);
+
   const getTrendIcon = () => {
     if (!trendData) return <IconMinus size={18} />;
 
@@ -250,18 +418,20 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
       // Create CSV content
       const isQualitative = trendData.result_type === 'qualitative';
       const isTextual = trendData.result_type === 'textual';
-      const headers = isQualitative
+      const isStatusOnly = trendData.result_type === 'status_only';
+      const headers = isQualitative || isStatusOnly
         ? ['Date', 'Result', 'Status', 'Lab Result']
         : isTextual
           ? ['Date', 'Result Text', 'Status', 'Lab Result']
           : ['Date', 'Value', 'Unit', 'Status', 'Reference Range', 'Lab Result'];
       const rows = trendData.data_points.map(point => {
-        const date = point.recorded_date || point.created_at.split('T')[0];
+        const date =
+          point.recorded_date || timezoneService.getDateKey(point.created_at);
 
-        if (isQualitative) {
+        if (isQualitative || isStatusOnly) {
           return [
             date,
-            point.qualitative_value || '',
+            (isStatusOnly ? point.status : point.qualitative_value) || '',
             point.status || '',
             point.lab_result.test_name,
           ];
@@ -304,7 +474,7 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
         // Statistics
         ['Summary Statistics'],
         ['Count', trendData.statistics.count.toString()],
-        ...(isQualitative && trendData.statistics.qualitative_summary
+        ...((isQualitative || isStatusOnly) && trendData.statistics.qualitative_summary
           ? Object.entries(trendData.statistics.qualitative_summary).map(
               ([val, cnt]) => [val, String(cnt)]
             )
@@ -339,7 +509,7 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
       const unitSlug = unit
         ? `_${unit.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '')}`
         : '';
-      const datePart = new Date().toISOString().split('T')[0];
+      const datePart = timezoneService.getTodayKey();
       link.setAttribute(
         'download',
         `trend_${trendData.test_name.replace(/\s+/g, '_')}${unitSlug}_${datePart}.csv`
@@ -383,6 +553,7 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
   };
 
   return (
+    <>
     <Drawer
       opened={opened}
       onClose={onClose}
@@ -517,7 +688,8 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
                     {t('labresults:trends.textualNoStats', 'Numeric statistics are not available for textual results.')}
                   </Text>
                 </Group>
-              ) : trendData.result_type === 'qualitative' &&
+              ) : (trendData.result_type === 'qualitative' ||
+                  trendData.result_type === 'status_only') &&
               trendData.statistics.qualitative_summary ? (
                 <Group gap="xl">
                   {Object.entries(trendData.statistics.qualitative_summary).map(
@@ -671,7 +843,14 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
             </Tabs.Panel>
 
             <Tabs.Panel value="table" pt="md">
-              <TestComponentTrendTable trendData={trendData} />
+              <TestComponentTrendTable
+                trendData={trendData}
+                onEdit={readOnly ? undefined : handleEditPoint}
+                onDelete={readOnly ? undefined : handleDeletePoint}
+                actionLoadingId={actionLoadingId}
+                canEditLegacy={Boolean(onEditLegacyResult)}
+                canDeleteLegacy={Boolean(onDeleteLegacyResult)}
+              />
             </Tabs.Panel>
           </Tabs>
         )}
@@ -700,6 +879,17 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
         )}
       </Stack>
     </Drawer>
+
+    <TestComponentEditModal
+      component={editingComponent}
+      opened={editModalOpen}
+      onClose={() => {
+        setEditModalOpen(false);
+        setEditingComponent(null);
+      }}
+      onSubmit={handleEditSubmit}
+    />
+    </>
   );
 };
 

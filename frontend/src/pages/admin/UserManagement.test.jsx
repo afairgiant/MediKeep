@@ -1,382 +1,354 @@
-import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 
-vi.hoisted(() => {
-  global.ResizeObserver = class ResizeObserver {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  };
-});
-
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import {
+  render,
+  screen,
+  waitFor,
+  fireEvent,
+  act,
+} from '@testing-library/react';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { MantineProvider } from '@mantine/core';
+
+const mockBreakpoint = vi.fn();
 
 vi.mock('../../components/admin/AdminLayout', () => ({
   default: ({ children }) => <div data-testid="admin-layout">{children}</div>,
-}));
-
-vi.mock('../../contexts/ThemeContext', () => ({
-  useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }),
-  MantineIntegratedThemeProvider: ({ children }) => children,
 }));
 
 vi.mock('../../services/logger', () => ({
   default: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock('../../hooks/useDateFormat', () => ({
-  useDateFormat: () => ({
-    formatDateTime: d => d || '-',
-    formatDate: d => d || '-',
-  }),
+vi.mock('../../utils/notifyTranslated', () => ({
+  notifySuccess: vi.fn(),
+  notifyError: vi.fn(),
 }));
 
 vi.mock('../../contexts/AuthContext', () => ({
-  useAuth: () => ({
-    user: { id: 1, role: 'admin', username: 'currentadmin' },
-    logout: vi.fn(),
+  useAuth: () => ({ user: { id: 1, role: 'admin' } }),
+}));
+
+vi.mock('../../hooks/useResponsive', () => ({
+  useResponsive: () => ({
+    breakpoint: mockBreakpoint(),
+    deviceType: mockBreakpoint() === 'xs' ? 'mobile' : 'desktop',
+    isMobile: mockBreakpoint() === 'xs',
   }),
 }));
 
+vi.mock('../../hooks/useDateFormat', () => ({
+  useDateFormat: () => ({ formatDateTime: value => value }),
+}));
+
+vi.mock('../../hooks/useFeatureFlags', () => ({
+  useFeatureFlags: () => ({ flags: { mcp: false }, loading: false }),
+}));
+
 const mockGetUsers = vi.fn();
-const mockChangeUserRole = vi.fn();
-const mockAdminResetPassword = vi.fn();
-const mockToggleUserActive = vi.fn();
+const mockGetModelRecord = vi.fn();
+const mockGetSecuritySummary = vi.fn();
+const mockClearSignInLockout = vi.fn();
 const mockDeleteUser = vi.fn();
-const mockGetUserLoginHistory = vi.fn();
-const mockGetDashboardStats = vi.fn();
-const mockUpdateModelRecord = vi.fn();
 
 vi.mock('../../services/api/adminApi', () => ({
   adminApiService: {
     getUsers: (...args) => mockGetUsers(...args),
-    changeUserRole: (...args) => mockChangeUserRole(...args),
-    adminResetPassword: (...args) => mockAdminResetPassword(...args),
-    toggleUserActive: (...args) => mockToggleUserActive(...args),
+    getModelRecord: (...args) => mockGetModelRecord(...args),
+    getSecuritySummary: (...args) => mockGetSecuritySummary(...args),
+    clearSignInLockout: (...args) => mockClearSignInLockout(...args),
     deleteUser: (...args) => mockDeleteUser(...args),
-    getUserLoginHistory: (...args) => mockGetUserLoginHistory(...args),
-    getDashboardStats: (...args) => mockGetDashboardStats(...args),
-    updateModelRecord: (...args) => mockUpdateModelRecord(...args),
-  },
-  default: {
-    getUsers: (...args) => mockGetUsers(...args),
-    getDashboardStats: (...args) => mockGetDashboardStats(...args),
   },
 }));
 
 import UserManagement from './UserManagement';
 
-const mockUsers = {
-  items: [
-    {
-      id: 1,
-      username: 'currentadmin',
-      email: 'admin@test.com',
-      full_name: 'Admin User',
-      role: 'admin',
-      auth_method: 'local',
-      sso_provider: null,
-      is_active: true,
-      last_login_at: '2026-02-26T10:00:00',
-      created_at: '2026-01-01T00:00:00',
-    },
-    {
-      id: 2,
-      username: 'john_doe',
-      email: 'john@test.com',
-      full_name: 'John Doe',
-      role: 'user',
-      auth_method: 'sso',
-      sso_provider: 'google',
-      is_active: true,
-      last_login_at: '2026-02-25T08:00:00',
-      created_at: '2026-01-15T00:00:00',
-    },
-    {
-      id: 3,
-      username: 'inactive_user',
-      email: 'inactive@test.com',
-      full_name: 'Inactive Person',
-      role: 'guest',
-      auth_method: 'local',
-      sso_provider: null,
-      is_active: false,
-      last_login_at: null,
-      created_at: '2026-02-01T00:00:00',
-    },
-  ],
-  total: 3,
-  page: 1,
-  per_page: 20,
-};
+const account = (id, username, fullName, extra = {}) => ({
+  id,
+  username,
+  email: `${username}@test.com`,
+  full_name: fullName,
+  role: 'user',
+  auth_method: 'local',
+  sso_provider: null,
+  is_active: true,
+  last_login_at: '2026-02-26T10:00:00',
+  created_at: '2026-01-01T00:00:00',
+  ...extra,
+});
 
-const mockEmptyUsers = {
-  items: [],
-  total: 0,
-  page: 1,
-  per_page: 20,
-};
+const accounts = [
+  account(1, 'currentadmin', 'Admin User', { role: 'admin' }),
+  account(2, 'john_doe', 'John Doe'),
+  account(3, 'inactive_user', 'Inactive Person', { is_active: false }),
+];
 
-const mockStats = {
-  data: { admin_count: 2 },
+// Shows where the router is, and stands in for the browser's Back button
+const BrowserProbe = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output data-testid="path">{location.pathname}</output>
+      <output data-testid="address">{location.search}</output>
+      <output data-testid="from">{location.state?.from}</output>
+      <button type="button" data-testid="back" onClick={() => navigate(-1)} />
+    </>
+  );
 };
+const path = () => screen.getByTestId('path').textContent;
+const address = () => screen.getByTestId('address').textContent;
+const back = () => fireEvent.click(screen.getByTestId('back'));
+const pressEscape = () =>
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
 
-function renderUserManagement() {
+/** The last entry is the current one; the earlier ones are behind it. */
+const renderPage = (...history) => {
+  const entries = history.length ? history : ['/admin/users'];
   return render(
-    <MemoryRouter>
-      <MantineProvider>
+    <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
+      <MantineProvider env="test">
         <UserManagement />
+        <BrowserProbe />
       </MantineProvider>
     </MemoryRouter>
   );
-}
+};
+
+const manage = username =>
+  screen.findByRole('button', { name: `Manage ${username}` });
 
 describe('UserManagement', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockGetUsers.mockResolvedValue(mockUsers);
-    mockGetDashboardStats.mockResolvedValue(mockStats);
-    mockChangeUserRole.mockResolvedValue({ status: 'success' });
-    mockAdminResetPassword.mockResolvedValue({ status: 'success' });
-    mockToggleUserActive.mockResolvedValue({ status: 'success' });
-    mockDeleteUser.mockResolvedValue({ status: 'success' });
-    mockUpdateModelRecord.mockResolvedValue({ status: 'success' });
-    mockGetUserLoginHistory.mockResolvedValue({
+    mockBreakpoint.mockReturnValue('lg');
+    mockGetUsers.mockResolvedValue({ items: accounts, total: 3 });
+    mockGetModelRecord.mockImplementation((_model, id) => {
+      const found = accounts.find(item => item.id === id);
+      return found
+        ? Promise.resolve(found)
+        : Promise.reject(new Error('not found'));
+    });
+    mockGetSecuritySummary.mockResolvedValue({
       data: {
-        items: [
-          {
-            id: 1,
-            timestamp: '2026-02-26T10:00:00',
-            ip_address: '127.0.0.1',
-            description: 'User logged in: currentadmin',
-          },
-        ],
-        total: 1,
+        2: {
+          totp_enabled: true,
+          backup_codes_remaining: 7,
+          sign_in_locked: true,
+        },
       },
     });
+    mockClearSignInLockout.mockResolvedValue(null);
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
+  it('shows only who each user is, their role and their status', async () => {
+    renderPage();
+    await manage('john_doe');
+
+    expect(
+      screen.getAllByRole('columnheader').map(header => header.textContent)
+    ).toEqual(['User', 'Role', 'Status', 'Actions']);
+    expect(
+      screen.getByRole('button', { name: 'John Doe' })
+    ).toBeInTheDocument();
   });
 
-  it('renders loading state initially', () => {
-    mockGetUsers.mockReturnValue(new Promise(() => {}));
-    renderUserManagement();
-    expect(screen.getByTestId('admin-layout')).toBeInTheDocument();
+  it('flags only the user who is locked out', async () => {
+    renderPage();
+
+    const badge = await screen.findByText('users.twoFactor.locked');
+    expect(screen.getAllByText('users.twoFactor.locked')).toHaveLength(1);
+    expect(badge.closest('tr')).toHaveTextContent('john_doe');
   });
 
-  it('renders user table with data', async () => {
-    renderUserManagement();
+  it('keeps the Manage button on small screens', async () => {
+    mockBreakpoint.mockReturnValue('xs');
+    renderPage();
 
-    await waitFor(() => {
-      expect(screen.getByText('john_doe')).toBeInTheDocument();
-    });
-
-    expect(screen.getByText('currentadmin')).toBeInTheDocument();
-    expect(screen.getByText('inactive_user')).toBeInTheDocument();
-    expect(screen.getByText('Admin User')).toBeInTheDocument();
-    expect(screen.getByText('John Doe')).toBeInTheDocument();
+    expect(await manage('john_doe')).toBeInTheDocument();
   });
 
-  it('shows empty state when no users', async () => {
-    mockGetUsers.mockResolvedValue(mockEmptyUsers);
-    renderUserManagement();
+  it.each([
+    ['the Manage button', () => manage('john_doe')],
+    ['the name', () => screen.findByRole('button', { name: 'John Doe' })],
+  ])('opens the user from %s', async (_label, find) => {
+    renderPage();
 
-    await waitFor(() => {
-      expect(screen.getByText('No users in the system.')).toBeInTheDocument();
-    });
+    fireEvent.click(await find());
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent('John Doe');
+    expect(address()).toBe('?user=2&tab=general');
   });
 
-  it('renders role badges', async () => {
-    renderUserManagement();
+  it('opens the user and tab named in the address', async () => {
+    renderPage('/admin/users?user=2&tab=security');
 
-    await waitFor(() => {
-      expect(screen.getByText('john_doe')).toBeInTheDocument();
-    });
-
-    // Role badges - getAllByText since "user" and "admin" appear in multiple contexts
-    expect(screen.getAllByText('admin').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('user').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('guest').length).toBeGreaterThanOrEqual(1);
+    expect(
+      await screen.findByRole('tab', { name: 'users.tabs.security' })
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(mockGetModelRecord).toHaveBeenCalledWith('user', 2);
   });
 
-  it('renders status badges correctly', async () => {
-    renderUserManagement();
+  it('falls back to the first tab for a tab it does not have', async () => {
+    renderPage('/admin/users?user=2&tab=nonsense');
 
-    await waitFor(() => {
-      expect(screen.getByText('john_doe')).toBeInTheDocument();
-    });
-
-    // "Active" and "Inactive" appear as status badges + filter dropdown options
-    const activeBadges = screen.getAllByText('Active');
-    expect(activeBadges.length).toBeGreaterThanOrEqual(2);
-    const inactiveBadges = screen.getAllByText('Inactive');
-    expect(inactiveBadges.length).toBeGreaterThanOrEqual(1);
+    expect(
+      await screen.findByRole('tab', { name: 'users.tabs.general' })
+    ).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('shows search input', async () => {
-    renderUserManagement();
+  it.each(['abc', '-1', '0', '2.5'])(
+    'ignores "%s" as a user in the address',
+    async value => {
+      renderPage(`/admin/users?user=${value}`);
+      await manage('john_doe');
 
-    await waitFor(() => {
-      expect(
-        screen.getByPlaceholderText('Search users...')
-      ).toBeInTheDocument();
-    });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(mockGetModelRecord).not.toHaveBeenCalled();
+    }
+  );
+
+  it('says so when the user in the address cannot be loaded', async () => {
+    renderPage('/admin/users?user=99');
+
+    expect(
+      await screen.findByText('users.detailsDialog.loadFailed')
+    ).toBeInTheDocument();
   });
 
-  it('filters by search text', async () => {
-    renderUserManagement();
+  it('closes the dialog on Back, even after changing tabs', async () => {
+    renderPage('/admin', '/admin/users');
+    fireEvent.click(await manage('john_doe'));
+    fireEvent.click(
+      await screen.findByRole('tab', { name: 'users.tabs.security' })
+    );
+    expect(address()).toBe('?user=2&tab=security');
 
-    await waitFor(() => {
-      expect(screen.getByText('john_doe')).toBeInTheDocument();
-    });
+    back();
 
-    const searchInput = screen.getByPlaceholderText('Search users...');
-    fireEvent.change(searchInput, { target: { value: 'john' } });
-
-    await waitFor(() => {
-      // At minimum the API should have been called (initial + after search)
-      expect(mockGetUsers).toHaveBeenCalled();
-    });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    );
+    expect(path()).toBe('/admin/users');
+    expect(address()).toBe('');
   });
 
-  it('renders page title', async () => {
-    renderUserManagement();
+  it('leaves nothing to reopen once the dialog is closed', async () => {
+    renderPage('/admin', '/admin/users');
+    fireEvent.click(await manage('john_doe'));
+    await screen.findByRole('dialog');
 
-    await waitFor(() => {
-      expect(screen.getByText('User Management')).toBeInTheDocument();
-    });
+    pressEscape();
+    await waitFor(() => expect(address()).toBe(''));
+    back();
+
+    expect(path()).toBe('/admin');
   });
 
-  it('shows user count', async () => {
-    renderUserManagement();
+  it('stays on the list when a linked dialog is closed', async () => {
+    renderPage('/admin', '/admin/users?user=2');
+    await screen.findByRole('dialog');
 
-    await waitFor(() => {
-      // The mock t() returns defaultValue with interpolation
-      expect(screen.getByText('3 users')).toBeInTheDocument();
-    });
+    pressEscape();
+
+    await waitFor(() => expect(address()).toBe(''));
+    expect(path()).toBe('/admin/users');
   });
 
-  it('opens change role modal via action menu', async () => {
-    renderUserManagement();
+  it('goes back only once when closed twice in a row', async () => {
+    renderPage('/admin', '/admin/analytics', '/admin/users');
+    fireEvent.click(await manage('john_doe'));
+    const dialog = await screen.findByRole('dialog');
 
-    await waitFor(() => {
-      expect(screen.getByText('john_doe')).toBeInTheDocument();
+    act(() => {
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      fireEvent.keyDown(dialog, { key: 'Escape' });
     });
 
-    // Open menu for john_doe (second user)
-    const menuButtons = screen.getAllByLabelText(/Actions for/);
-    fireEvent.click(menuButtons[1]);
-
-    await waitFor(() => {
-      expect(screen.getByText('Change Role')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByText('Change Role'));
-
-    await waitFor(() => {
-      expect(screen.getByText(/Changing role for/)).toBeInTheDocument();
-    });
+    expect(path()).toBe('/admin/users');
   });
 
-  it('opens login history modal and loads data', async () => {
-    renderUserManagement();
+  it('stays on the page when Back is pressed during a delete', async () => {
+    let finish;
+    mockDeleteUser.mockReturnValue(
+      new Promise(resolve => {
+        finish = resolve;
+      })
+    );
+    renderPage('/admin', '/admin/users');
+    fireEvent.click(await manage('john_doe'));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'users.deleteUser' })
+    );
+    fireEvent.change(
+      screen.getByLabelText('users.deleteModal.typeUsername', {
+        selector: 'input',
+      }),
+      { target: { value: 'john_doe' } }
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'users.deleteUser' }));
 
-    await waitFor(() => {
-      expect(screen.getByText('john_doe')).toBeInTheDocument();
-    });
+    back();
+    await act(async () => finish(null));
 
-    const menuButtons = screen.getAllByLabelText(/Actions for/);
-    fireEvent.click(menuButtons[1]);
-
-    await waitFor(() => {
-      expect(screen.getByText('Login History')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByText('Login History'));
-
-    await waitFor(() => {
-      expect(mockGetUserLoginHistory).toHaveBeenCalledWith(2);
-    });
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('User logged in: currentadmin')
-      ).toBeInTheDocument();
-    });
+    expect(path()).toBe('/admin/users');
+    expect(mockGetUsers).toHaveBeenCalledTimes(2);
   });
 
-  it('opens delete modal and requires username confirmation', async () => {
-    renderUserManagement();
+  it('keeps the page buttons when a filter empties the page', async () => {
+    mockGetUsers.mockResolvedValue({ items: [accounts[1]], total: 45 });
+    renderPage();
+    await manage('john_doe');
 
-    await waitFor(() => {
-      expect(screen.getByText('john_doe')).toBeInTheDocument();
-    });
+    fireEvent.click(screen.getByDisplayValue('All Statuses'));
+    fireEvent.click(await screen.findByText('Inactive'));
 
-    const menuButtons = screen.getAllByLabelText(/Actions for/);
-    fireEvent.click(menuButtons[1]);
-
-    // Wait for the menu dropdown to appear, then click Delete User
-    const deleteMenuItem = await waitFor(() => {
-      const items = screen.getAllByText('Delete User');
-      // The menu item (not the page title)
-      return items.find(el => el.closest('[role="menuitem"]'));
-    });
-    fireEvent.click(deleteMenuItem);
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(/This action cannot be undone/)
-      ).toBeInTheDocument();
-    });
-
-    // Verify the confirmation input is present
-    // The mock t() returns the string fallback without interpolation
-    expect(screen.getByLabelText(/Type ".*" to confirm/)).toBeInTheDocument();
+    expect(screen.getByText('No users found')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '2' })).toBeInTheDocument();
   });
 
-  it('deactivate action is disabled for current user', async () => {
-    renderUserManagement();
+  it('goes to the last page when the current one has emptied', async () => {
+    mockGetUsers.mockImplementation(({ page }) =>
+      Promise.resolve(
+        page === 1 ? { items: accounts, total: 21 } : { items: [], total: 20 }
+      )
+    );
+    renderPage();
 
-    await waitFor(() => {
-      expect(screen.getByText('currentadmin')).toBeInTheDocument();
-    });
+    fireEvent.click(await screen.findByRole('button', { name: '2' }));
 
-    // Open menu for currentadmin user (self, id=1)
-    const menuButtons = screen.getAllByLabelText(/Actions for/);
-    fireEvent.click(menuButtons[0]);
-
-    await waitFor(() => {
-      // The Deactivate menu item should be present but disabled for self
-      const deactivateItem = screen.getByText('Deactivate');
-      expect(deactivateItem.closest('button')).toHaveAttribute(
-        'data-disabled',
-        'true'
-      );
-    });
+    await waitFor(() =>
+      expect(mockGetUsers).toHaveBeenLastCalledWith({ page: 1, per_page: 20 })
+    );
+    expect(await manage('john_doe')).toBeInTheDocument();
   });
 
-  it('delete action is disabled for current user', async () => {
-    renderUserManagement();
+  it('refreshes the list after an action in the dialog', async () => {
+    renderPage('/admin/users?user=2&tab=security');
 
-    await waitFor(() => {
-      expect(screen.getByText('currentadmin')).toBeInTheDocument();
-    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'users.clearLockout' })
+    );
 
-    const menuButtons = screen.getAllByLabelText(/Actions for/);
-    fireEvent.click(menuButtons[0]);
+    await waitFor(() => expect(mockGetUsers).toHaveBeenCalledTimes(2));
+  });
 
-    await waitFor(() => {
-      // Find the Delete User menu item in the dropdown - should be disabled for self
-      const deleteItems = screen.getAllByText('Delete User');
-      const menuItem = deleteItems.find(el => el.closest('[role="menuitem"]'));
-      expect(menuItem).toBeTruthy();
-      expect(menuItem.closest('button')).toHaveAttribute(
-        'data-disabled',
-        'true'
-      );
-    });
+  it('navigates to the create user page, remembering where it came from', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add New' }));
+
+    expect(path()).toBe('/admin/create-user');
+    expect(screen.getByTestId('from')).toHaveTextContent('/admin/users');
+  });
+
+  it('shows the empty state, still offering to add a user', async () => {
+    mockGetUsers.mockResolvedValue({ items: [], total: 0 });
+    renderPage();
+
+    expect(
+      await screen.findByText('No users in the system.')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add New' })).toBeInTheDocument();
   });
 });

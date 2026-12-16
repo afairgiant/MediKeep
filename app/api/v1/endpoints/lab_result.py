@@ -14,6 +14,7 @@ from fastapi import (
     UploadFile,
     status,
 )
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.api import deps
@@ -36,8 +37,9 @@ from app.core.http.error_handling import (
 from app.core.logging.config import get_logger
 from app.core.logging.helpers import (
     log_endpoint_access,
+    log_endpoint_error,
 )
-from app.core.utils.client_ip import get_client_ip
+from app.core.utils.client_ip import request_audit_fields
 from app.crud.condition import condition as condition_crud
 from app.crud.encounter import encounter as encounter_crud
 from app.crud.encounter import encounter_lab_result
@@ -395,7 +397,7 @@ def get_lab_results_by_patient(
         False, description="Match all tags (AND) vs any tag (OR)"
     ),
     db: Session = Depends(get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
 ):
     """Get all lab results for a specific patient."""
     with handle_database_errors(request=request):
@@ -423,7 +425,7 @@ def get_lab_results_by_patient_and_code(
     request: Request,
     code: str,
     db: Session = Depends(get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
 ):
     """Get lab results for a specific patient and test code."""
     with handle_database_errors(request=request):
@@ -684,20 +686,41 @@ async def upload_lab_result_file(
             with open(file_path, "wb") as buffer:
                 buffer.write(file_content)
         except PermissionError as e:
+            log_endpoint_error(
+                logger,
+                request,
+                "Permission denied writing file. This may be a Docker bind mount permission issue. Please ensure the container has write permissions to the upload directory.",
+                e,
+                user_id=current_user.id,
+            )
             raise DatabaseException(
-                message=f"Permission denied writing file. This may be a Docker bind mount permission issue. Please ensure the container has write permissions to the upload directory: {str(e)}",
+                message="Permission denied writing file. This may be a Docker bind mount permission issue. Please ensure the container has write permissions to the upload directory.",
                 request=request,
                 original_error=e,
             )
         except OSError as e:
+            log_endpoint_error(
+                logger,
+                request,
+                "Failed to save file",
+                e,
+                user_id=current_user.id,
+            )
             raise DatabaseException(
-                message=f"Failed to save file: {str(e)}",
+                message="Failed to save file",
                 request=request,
                 original_error=e,
             )
         except Exception as e:
+            log_endpoint_error(
+                logger,
+                request,
+                "Error saving file",
+                e,
+                user_id=current_user.id,
+            )
             raise DatabaseException(
-                message=f"Error saving file: {str(e)}",
+                message="Error saving file",
                 request=request,
                 original_error=e,
             )
@@ -720,13 +743,20 @@ async def upload_lab_result_file(
             return db_file
         except Exception as e:
             # Clean up the uploaded file if database operation fails
+            log_endpoint_error(
+                logger,
+                request,
+                "Error creating file record",
+                e,
+                user_id=current_user.id,
+            )
             try:
                 if os.path.exists(file_path):
                     os.remove(file_path)
             except Exception:
                 pass
             raise DatabaseException(
-                message=f"Error creating file record: {str(e)}",
+                message="Error creating file record",
                 request=request,
                 original_error=e,
             )
@@ -775,11 +805,19 @@ def delete_lab_result_file(
             )
 
         try:
-            lab_result_file.delete(db, id=file_id)
+            # Moves the stored file to trash too, unless another file row uses it
+            lab_result_file.remove(db, id=file_id)
             return {"message": "File deleted successfully"}
         except Exception as e:
+            log_endpoint_error(
+                logger,
+                request,
+                "Error deleting file",
+                e,
+                user_id=current_user.id,
+            )
             raise DatabaseException(
-                message=f"Error deleting file: {str(e)}",
+                message="Error deleting file",
                 request=request,
                 original_error=e,
             )
@@ -791,7 +829,7 @@ def get_patient_lab_result_count(
     *,
     request: Request,
     db: Session = Depends(get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
 ):
     """Get count of lab results for a patient."""
     with handle_database_errors(request=request):
@@ -899,21 +937,18 @@ def get_lab_result_conditions(
                 message="Access denied to this lab result", request=request
             )
 
-        # Get condition relationships
-        relationships = lab_result_condition.get_by_lab_result(
+        # Get condition relationships, with the conditions, in one query
+        relationships = lab_result_condition.get_by_lab_result_with_details(
             db, lab_result_id=lab_result_id
         )
 
-        # Enhance with condition details
-        from app.crud.condition import condition as condition_crud
-
         enhanced_relationships = []
-        for rel in relationships:
-            condition_obj = condition_crud.get(db, id=rel.condition_id)
+        for rel, condition_obj in relationships:
             rel_dict = {
                 "id": rel.id,
                 "lab_result_id": rel.lab_result_id,
                 "condition_id": rel.condition_id,
+                "purpose": rel.purpose,
                 "relevance_note": rel.relevance_note,
                 "created_at": rel.created_at,
                 "updated_at": rel.updated_at,
@@ -1545,6 +1580,7 @@ def get_lab_result_procedures(
                 "id": rel.id,
                 "lab_result_id": rel.lab_result_id,
                 "procedure_id": rel.procedure_id,
+                "purpose": rel.purpose,
                 "relevance_note": rel.relevance_note,
                 "created_at": rel.created_at,
                 "updated_at": rel.updated_at,
@@ -1904,7 +1940,7 @@ async def parse_lab_pdf_with_ocr(
         handle_not_found(db_lab_result, "Lab result", request)
 
         # Verify patient access through the lab result
-        deps.verify_patient_access(db_lab_result.patient_id, db, current_user)
+        deps.verify_patient_view_access(db_lab_result.patient_id, db, current_user)
 
         # 2. Validate file type (multiple checks to prevent spoofing)
         if not file.filename.lower().endswith(".pdf"):
@@ -1973,7 +2009,10 @@ async def parse_lab_pdf_with_ocr(
         # Hash filename to avoid logging PHI (filenames may contain patient names)
         import hashlib
 
-        from app.services.pdf_text_extraction_service import pdf_extraction_service
+        from app.services.pdf_text_extraction_service import (
+            EXTRACTION_FAILED_CODE,
+            pdf_extraction_service,
+        )
 
         filename_hash = hashlib.sha256(file.filename.encode()).hexdigest()[:16]
 
@@ -1989,13 +2028,17 @@ async def parse_lab_pdf_with_ocr(
             file_size=len(file_bytes),
         )
 
-        result = pdf_extraction_service.extract_text(
-            pdf_bytes=file_bytes, filename=file.filename
+        # OCR can take seconds per page; keep it off the event loop
+        result = await run_in_threadpool(
+            pdf_extraction_service.extract_text,
+            pdf_bytes=file_bytes,
+            filename_hash=filename_hash,
         )
 
         # 5. Log activity for audit trail
         from app.crud.activity_log import activity_log
 
+        ip_address, user_agent = request_audit_fields(request)
         activity_log.log_activity(
             db=db,
             action="pdf_ocr_extraction",
@@ -2012,25 +2055,22 @@ async def parse_lab_pdf_with_ocr(
                 "confidence": result["confidence"],
                 "success": result["error"] is None,
             },
-            ip_address=get_client_ip(request) if request.client else None,
-            user_agent=request.headers.get("user-agent"),
+            ip_address=ip_address,
+            user_agent=user_agent,
         )
+
+        if result["error"] is not None:
+            raise BusinessLogicException(
+                message=result["error"],
+                error_code=EXTRACTION_FAILED_CODE,
+                request=request,
+            )
 
         # 6. Return result for client-side parsing using standardized schema
-        metadata = PDFExtractionMetadata(
-            method=result["method"],
-            confidence=result["confidence"],
-            page_count=result["page_count"],
-            char_count=result["char_count"],
-            filename=file.filename,
-            lab_name=result.get("lab_name"),
-            test_count=result.get("test_count"),
-            test_date=result.get("test_date"),  # Include extracted test date
-        )
-
         return PDFExtractionResponse(
-            status="success" if result["error"] is None else "error",
+            status="success",
             extracted_text=result["text"],
-            metadata=metadata,
-            error=result["error"],
+            metadata=PDFExtractionMetadata.model_validate(
+                {**result, "filename": file.filename}
+            ),
         )

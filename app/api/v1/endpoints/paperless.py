@@ -5,9 +5,7 @@ Provides API endpoints for paperless-ngx integration including connection testin
 settings management, and document operations.
 """
 
-import os
 import traceback
-from datetime import datetime
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -16,8 +14,17 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.v1.endpoints.entity_file import get_entity_by_type_and_id
 from app.core.database.database import get_db
+from app.core.http.integration_errors import (
+    PAPERLESS_TASK_PERMISSION_MESSAGE,
+    IntegrationErrorCode,
+    IntegrationFailure,
+    integration_http_exception,
+    upstream_status_failure,
+)
 from app.core.logging.config import get_logger
+from app.core.utils.datetime_utils import get_utc_now
 from app.core.logging.constants import LogFields
 from app.core.logging.helpers import (
     log_debug,
@@ -25,23 +32,46 @@ from app.core.logging.helpers import (
     log_external_service,
     log_security_event,
 )
+from app.core.utils.integration_http import UNSAFE_REDIRECT_MESSAGE
+from app.core.utils.integration_verification import (
+    verification_after_save,
+    verification_after_test,
+)
+from app.core.utils.stored_files import resolve_stored_file
 from app.crud.user_preferences import user_preferences
-from app.models.models import User
+from app.models.models import Patient, User
 from app.schemas.user_preferences import PaperlessConnectionData
 from app.services.credential_encryption import SecurityError, credential_encryption
-
-# New simplified architecture
-from app.services.paperless_auth import create_paperless_auth
+from app.services.generic_entity_file_service import (
+    FILE_ENTITY_SOURCES,
+    entity_files_of_records,
+    resolvable_uploads,
+)
+from app.services.paperless_auth_methods import (
+    DEFAULT_AUTH_METHOD,
+    credential_kwargs,
+    has_usable_credentials,
+    is_valid_auth_method,
+    resolve_auth_method,
+    will_have_credentials,
+)
 from app.services.paperless_service import (
     PaperlessAuthenticationError,
     PaperlessConnectionError,
+    PaperlessCredentialsError,
+    PaperlessRedirectError,
     _build_title_fallback_query,
     create_paperless_service,
+    log_task_permission_denied,
 )
 from app.services.paperless_task_status import extract_task, parse_task
+from app.services.patient_access import PatientAccessService
 
 logger = get_logger(__name__)
 router = APIRouter()
+
+# Stable value the frontend matches on
+TASK_PERMISSION_MISSING_WARNING = "task_permission_missing"
 
 
 class MockRequest:
@@ -49,18 +79,6 @@ class MockRequest:
 
     def __init__(self, ip: str = "unknown"):
         self.client = type("obj", (object,), {"host": ip})()
-
-
-def get_preferred_auth_method(user_prefs) -> str:
-    """Determine the preferred authentication method based on available credentials."""
-    if user_prefs.paperless_api_token_encrypted:
-        return "token"
-    if (
-        user_prefs.paperless_username_encrypted
-        and user_prefs.paperless_password_encrypted
-    ):
-        return "basic_auth"
-    return "none"
 
 
 _TASK_ERROR_KEYWORDS = (
@@ -96,13 +114,17 @@ def _categorize_task_error(error_message: str, is_duplicate: bool) -> str:
 
 
 def _update_entity_file_from_task_result(
-    db: Session, task_uuid: str, task_result: dict
+    db: Session, user: User, task_uuid: str, task_result: dict
 ) -> None:
     """
     Update EntityFile record based on Paperless task completion result.
 
+    Leaves the record alone unless the user may resolve its upload (see
+    ``resolvable_uploads``) and has edit access to its patient.
+
     Args:
         db: Database session
+        user: User polling the task
         task_uuid: Task UUID to find the EntityFile record
         task_result: Task result with status, result, error_type, etc.
     """
@@ -112,11 +134,16 @@ def _update_entity_file_from_task_result(
         # Find the EntityFile record by task UUID
         entity_file = (
             db.query(EntityFile)
-            .filter(EntityFile.paperless_task_uuid == task_uuid)
+            .filter(
+                EntityFile.paperless_task_uuid == task_uuid,
+                resolvable_uploads(db, user.id),
+            )
             .first()
         )
 
-        if not entity_file:
+        if not entity_file or not _can_edit_entity(
+            db, user, entity_file.entity_type, entity_file.entity_id
+        ):
             mock_req = MockRequest()
             logger.warning(
                 f"No EntityFile found for task UUID {task_uuid}",
@@ -154,33 +181,30 @@ def _update_entity_file_from_task_result(
                 )
 
                 # Delete the database record and any local file copy
-                file_path = entity_file.file_path
+                file_path = resolve_stored_file(entity_file)
+                entity_file_id = entity_file.id
                 db.delete(entity_file)
                 db.commit()
 
-                # Also delete the physical file if it exists locally
                 if file_path:
                     try:
-                        if os.path.exists(file_path):
-                            os.remove(file_path)
-                            logger.info(
-                                f"Deleted local file: {file_path}",
-                                extra={
-                                    LogFields.CATEGORY: "app",
-                                    LogFields.EVENT: "local_file_deleted",
-                                    LogFields.FILE: file_path,
-                                    "entity_file_id": entity_file.id,
-                                },
-                            )
+                        file_path.unlink()
+                        logger.info(
+                            f"Deleted local file for EntityFile {entity_file_id}",
+                            extra={
+                                LogFields.CATEGORY: "app",
+                                LogFields.EVENT: "local_file_deleted",
+                                "entity_file_id": entity_file_id,
+                            },
+                        )
                     except Exception as e:
                         logger.warning(
-                            f"Could not delete local file {file_path}",
+                            f"Could not delete local file for EntityFile {entity_file_id}",
                             extra={
                                 LogFields.CATEGORY: "app",
                                 LogFields.EVENT: "file_deletion_failed",
-                                LogFields.FILE: file_path,
                                 LogFields.ERROR: str(e),
-                                "entity_file_id": entity_file.id,
+                                "entity_file_id": entity_file_id,
                             },
                         )
 
@@ -332,25 +356,22 @@ async def test_paperless_connection(
                     detail="No saved credentials found. Please provide authentication details.",
                 )
 
-            # Check what saved credentials are available
-            has_token = bool(user_prefs.paperless_api_token_encrypted)
-            has_basic = bool(
-                user_prefs.paperless_username_encrypted
-                and user_prefs.paperless_password_encrypted
-            )
+            # Test the method being edited if the client named one. Otherwise follow
+            # the stored choice, or the legacy order if the user never chose.
+            auth_method = connection_data.paperless_auth_method
 
-            if not has_token and not has_basic:
+            if not has_usable_credentials(user_prefs, auth_method):
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="No saved authentication credentials found. Please provide token or username/password.",
                 )
 
-            # Use saved encrypted credentials (smart factory will prioritize token)
-            encrypted_token = user_prefs.paperless_api_token_encrypted
-            encrypted_username = user_prefs.paperless_username_encrypted
-            encrypted_password = user_prefs.paperless_password_encrypted
+            saved_credentials = credential_kwargs(user_prefs, auth_method)
+            encrypted_token = saved_credentials.get("encrypted_token")
+            encrypted_username = saved_credentials.get("encrypted_username")
+            encrypted_password = saved_credentials.get("encrypted_password")
             logger.info(
-                f"Using saved credentials: token={'yes' if has_token else 'no'}, basic={'yes' if has_basic else 'no'}"
+                f"Using saved credentials: method={auth_method or resolve_auth_method(user_prefs)}"
             )
         else:
             # Use provided credentials, encrypt them
@@ -397,16 +418,25 @@ async def test_paperless_connection(
             result = await paperless_service.test_connection()
             logger.debug(f"test_connection() completed with result: {result}")
 
+            # Uploads still work without it, so this warns instead of failing the test
+            if await paperless_service.can_view_tasks() is False:
+                result["warnings"] = [TASK_PERMISSION_MISSING_WARNING]
+
             # Add authentication method to result
             result["auth_method"] = paperless_service.get_auth_type()
             result["used_saved_credentials"] = use_saved_credentials
             logger.debug(f"Final result with auth method: {result}")
 
-            # Mark connection as verified in the database
+            # Record the verification; the saved connection is only marked
+            # verified when it is the URL that was just tested
             prefs = user_preferences.get_by_user_id(db, user_id=current_user.id)
             if prefs:
                 user_preferences.update(
-                    db, db_obj=prefs, obj_in={"paperless_connection_verified": True}
+                    db,
+                    db_obj=prefs,
+                    obj_in=verification_after_test(
+                        "paperless", connection_data.paperless_url, prefs.paperless_url
+                    ),
                 )
 
             log_external_service(
@@ -434,8 +464,27 @@ async def test_paperless_connection(
             paperless_url=connection_data.paperless_url,
         )
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Authentication failed. Please check your credentials.",
+        )
+
+    except PaperlessCredentialsError as e:
+        log_external_service(
+            logger,
+            service="paperless",
+            operation="connection_test",
+            success=False,
+            error=str(e),
+            user_id=current_user.id,
+            paperless_url=connection_data.paperless_url,
+        )
+        raise integration_http_exception(
+            IntegrationFailure(e.integration_code, e.integration_message)
+        )
+
+    except PaperlessRedirectError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=UNSAFE_REDIRECT_MESSAGE
         )
 
     except PaperlessConnectionError as e:
@@ -483,6 +532,9 @@ async def test_paperless_connection(
             paperless_url=connection_data.paperless_url,
         )
 
+    except HTTPException:
+        raise
+
     except Exception as e:
         # Log the exception with more detail for debugging
         logger.error(
@@ -528,10 +580,6 @@ async def get_storage_usage_stats(
         request = MockRequest()
     try:
         # Query file statistics scoped to the current user's patients
-        from sqlalchemy import and_
-
-        from app.models.models import EntityFile, Patient
-
         # Get patient IDs belonging to the current user
         user_patient_ids = [
             p.id
@@ -552,40 +600,11 @@ async def get_storage_usage_stats(
 
         all_patient_ids = list(set(user_patient_ids + shared_patient_ids))
 
-        # Build a subquery for entity files belonging to the user's patients
-        # EntityFile links to entities via entity_type + entity_id
-        # All entities have patient_id, so we join through each entity type
-        from app.models.models import Encounter, Insurance, LabResult, Procedure
-
-        entity_models = {
-            "lab-result": LabResult,
-            "procedure": Procedure,
-            "insurance": Insurance,
-            "encounter": Encounter,
-        }
-
-        # Collect all file IDs belonging to the user across entity types
-        user_file_ids = set()
-        for entity_type_str, model in entity_models.items():
-            file_ids = (
-                db.query(EntityFile.id)
-                .join(
-                    model,
-                    and_(
-                        EntityFile.entity_type == entity_type_str,
-                        EntityFile.entity_id == model.id,
-                    ),
-                )
-                .filter(model.patient_id.in_(all_patient_ids))
-                .all()
-            )
-            user_file_ids.update(fid for (fid,) in file_ids)
-
-        # Now compute stats only for the user's files
-        user_files = (
-            (db.query(EntityFile).filter(EntityFile.id.in_(user_file_ids)).all())
-            if user_file_ids
-            else []
+        # Files on every record type of those patients
+        user_files = entity_files_of_records(
+            db,
+            FILE_ENTITY_SOURCES,
+            lambda model: model.patient_id.in_(all_patient_ids),
         )
 
         def compute_stats(files_list, backend):
@@ -660,7 +679,7 @@ async def get_paperless_settings(
                 "paperless_has_token": False,
                 "paperless_has_credentials": False,
                 "paperless_connection_verified": False,
-                "paperless_auth_method": "none",
+                "paperless_auth_method": DEFAULT_AUTH_METHOD,
                 "default_storage_backend": "local",
                 "paperless_auto_sync": False,
                 "paperless_sync_tags": True,
@@ -682,7 +701,7 @@ async def get_paperless_settings(
             ),
             "paperless_connection_verified": user_prefs.paperless_connection_verified
             or False,
-            "paperless_auth_method": get_preferred_auth_method(user_prefs),
+            "paperless_auth_method": resolve_auth_method(user_prefs),
             "default_storage_backend": user_prefs.default_storage_backend or "local",
             "paperless_auto_sync": user_prefs.paperless_auto_sync or False,
             "paperless_sync_tags": (
@@ -769,6 +788,22 @@ async def update_paperless_settings(
                 credential_encryption.encrypt_token(settings["paperless_password"])
             )
 
+        if "paperless_auth_method" in settings:
+            auth_method = settings["paperless_auth_method"]
+            if not is_valid_auth_method(auth_method):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Unknown Paperless authentication method",
+                )
+            # Selecting a method with no credentials would break every Paperless
+            # operation, so require them saved or sent in this same request
+            if not will_have_credentials(user_prefs, auth_method, update_data):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Enter the credentials for this authentication method before selecting it.",
+                )
+            update_data["paperless_auth_method"] = auth_method
+
         if "default_storage_backend" in settings:
             update_data["default_storage_backend"] = settings["default_storage_backend"]
 
@@ -778,11 +813,16 @@ async def update_paperless_settings(
         if "paperless_sync_tags" in settings:
             update_data["paperless_sync_tags"] = settings["paperless_sync_tags"]
 
-        # Reset connection verified only if URL changed (new server = must re-verify)
-        if "paperless_url" in update_data and update_data["paperless_url"] != (
-            user_prefs.paperless_url or ""
-        ):
-            update_data["paperless_connection_verified"] = False
+        # A new URL must be re-verified unless a test already succeeded against it
+        if "paperless_url" in update_data:
+            update_data.update(
+                verification_after_save(
+                    "paperless",
+                    update_data["paperless_url"],
+                    user_prefs.paperless_url,
+                    user_prefs.paperless_verified_url,
+                )
+            )
 
         # Update preferences
         updated_prefs = user_preferences.update(
@@ -808,12 +848,15 @@ async def update_paperless_settings(
             ),
             "paperless_connection_verified": updated_prefs.paperless_connection_verified
             or False,
-            "paperless_auth_method": get_preferred_auth_method(updated_prefs),
+            "paperless_auth_method": resolve_auth_method(updated_prefs),
             "default_storage_backend": updated_prefs.default_storage_backend or "local",
             "paperless_auto_sync": updated_prefs.paperless_auto_sync or False,
             "paperless_sync_tags": updated_prefs.paperless_sync_tags or True,
             "unit_system": updated_prefs.unit_system,
         }
+
+    except HTTPException:
+        raise
 
     except SecurityError as e:
         raise create_sanitized_error_response(
@@ -883,20 +926,17 @@ async def check_paperless_health(
                 "message": "Paperless integration is not enabled",
                 "details": {
                     "paperless_enabled": False,
-                    "timestamp": datetime.utcnow().isoformat(),
+                    "timestamp": get_utc_now().isoformat(),
                 },
             }
 
         # Check if credentials exist (either token or username/password)
-        has_auth = user_prefs.paperless_api_token_encrypted or (
-            user_prefs.paperless_username_encrypted
-            and user_prefs.paperless_password_encrypted
-        )
+        has_auth = has_usable_credentials(user_prefs)
         if not user_prefs.paperless_url or not has_auth:
             return {
                 "status": "unconfigured",
                 "message": "Paperless configuration incomplete",
-                "details": {"timestamp": datetime.utcnow().isoformat()},
+                "details": {"timestamp": get_utc_now().isoformat()},
             }
 
         # Test actual connection
@@ -910,9 +950,7 @@ async def check_paperless_health(
 
         async with create_paperless_service(
             user_prefs.paperless_url,
-            encrypted_token=user_prefs.paperless_api_token_encrypted,
-            encrypted_username=user_prefs.paperless_username_encrypted,
-            encrypted_password=user_prefs.paperless_password_encrypted,
+            **credential_kwargs(user_prefs),
             user_id=current_user.id,
         ) as paperless_service:
             result = await paperless_service.test_connection()
@@ -927,7 +965,7 @@ async def check_paperless_health(
                 "message": "Paperless connection is working",
                 "details": {
                     "server_url": user_prefs.paperless_url,
-                    "timestamp": datetime.utcnow().isoformat(),
+                    "timestamp": get_utc_now().isoformat(),
                     "connection_test": result,
                 },
             }
@@ -942,7 +980,7 @@ async def check_paperless_health(
             "message": "Authentication failed",
             "details": {
                 "error_type": "authentication",
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": get_utc_now().isoformat(),
             },
         }
 
@@ -956,7 +994,7 @@ async def check_paperless_health(
             "message": "Connection failed",
             "details": {
                 "error_type": "connection",
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": get_utc_now().isoformat(),
             },
         }
 
@@ -976,7 +1014,7 @@ async def check_paperless_health(
             "message": "Health check failed due to internal error",
             "details": {
                 "error_type": "internal",
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": get_utc_now().isoformat(),
             },
         }
 
@@ -996,7 +1034,7 @@ async def check_paperless_health(
             "message": "Health check failed due to internal error",
             "details": {
                 "error_type": "internal",
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": get_utc_now().isoformat(),
             },
         }
 
@@ -1030,11 +1068,15 @@ async def cleanup_out_of_sync_files(
         )
 
         # Find and delete EntityFile records with missing or failed status
-        failed_missing_files = (
-            db.query(EntityFile)
+        failed_missing_files = [
+            file_record
+            for file_record in db.query(EntityFile)
             .filter(EntityFile.sync_status.in_(["failed", "missing"]))
             .all()
-        )
+            if _can_edit_entity(
+                db, current_user, file_record.entity_type, file_record.entity_id
+            )
+        ]
 
         logger.info(
             f"Found {len(failed_missing_files)} files with failed/missing status"
@@ -1066,7 +1108,7 @@ async def cleanup_out_of_sync_files(
         return {
             "files_cleaned": deleted_count,
             "files_deleted": deleted_count,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": get_utc_now().isoformat(),
         }
 
     except SQLAlchemyError as e:
@@ -1135,10 +1177,7 @@ async def get_paperless_task_status(
             )
 
         # Check if credentials exist (either token or username/password)
-        has_auth = user_prefs.paperless_api_token_encrypted or (
-            user_prefs.paperless_username_encrypted
-            and user_prefs.paperless_password_encrypted
-        )
+        has_auth = has_usable_credentials(user_prefs)
         if not user_prefs.paperless_url or not has_auth:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -1155,9 +1194,7 @@ async def get_paperless_task_status(
         # Create paperless service using SAME method as upload - supports both token and username/password
         async with create_paperless_service(
             user_prefs.paperless_url,
-            encrypted_token=user_prefs.paperless_api_token_encrypted,
-            encrypted_username=user_prefs.paperless_username_encrypted,
-            encrypted_password=user_prefs.paperless_password_encrypted,
+            **credential_kwargs(user_prefs),
             user_id=current_user.id,
         ) as paperless_service:
 
@@ -1176,7 +1213,7 @@ async def get_paperless_task_status(
                     if response.status == 200:
                         tasks = await response.json()
 
-                        task = extract_task(tasks)
+                        task = extract_task(tasks, task_uuid)
                         if task is None:
                             raise HTTPException(
                                 status_code=status.HTTP_404_NOT_FOUND,
@@ -1188,6 +1225,7 @@ async def get_paperless_task_status(
                         if parsed.is_success:
                             _update_entity_file_from_task_result(
                                 db,
+                                current_user,
                                 task_uuid,
                                 {
                                     "status": "SUCCESS",
@@ -1209,7 +1247,7 @@ async def get_paperless_task_status(
                                 "status": "SUCCESS",
                                 "result": {"document_id": parsed.document_id},
                                 "task_id": task_uuid,
-                                "timestamp": datetime.utcnow().isoformat(),
+                                "timestamp": get_utc_now().isoformat(),
                             }
 
                         if parsed.is_failure:
@@ -1220,6 +1258,7 @@ async def get_paperless_task_status(
 
                             _update_entity_file_from_task_result(
                                 db,
+                                current_user,
                                 task_uuid,
                                 {
                                     "status": "FAILURE",
@@ -1243,7 +1282,7 @@ async def get_paperless_task_status(
                                 "status": "FAILURE",
                                 "result": error_message,
                                 "task_id": task_uuid,
-                                "timestamp": datetime.utcnow().isoformat(),
+                                "timestamp": get_utc_now().isoformat(),
                                 "error_type": error_type,
                             }
 
@@ -1260,15 +1299,16 @@ async def get_paperless_task_status(
                             "status": "PENDING",
                             "result": None,
                             "task_id": task_uuid,
-                            "timestamp": datetime.utcnow().isoformat(),
+                            "timestamp": get_utc_now().isoformat(),
                         }
                     if response.status == 403:
-                        logger.warning(
-                            f"Permission denied checking task {task_uuid} - auth may have failed"
-                        )
-                        raise HTTPException(
-                            status_code=status.HTTP_403_FORBIDDEN,
-                            detail=f"Permission denied accessing task status",
+                        log_task_permission_denied(current_user.id)
+                        # Not a 403: the MediKeep session is fine, the Paperless account lacks a permission
+                        raise integration_http_exception(
+                            IntegrationFailure(
+                                IntegrationErrorCode.TASK_PERMISSION_DENIED,
+                                PAPERLESS_TASK_PERMISSION_MESSAGE,
+                            )
                         )
                     response_text = await response.text()
                     logger.warning(
@@ -1282,6 +1322,9 @@ async def get_paperless_task_status(
             except HTTPException:
                 # Re-raise HTTP exceptions as-is
                 raise
+            except (PaperlessConnectionError, PaperlessAuthenticationError):
+                # Let the provider-specific handlers below log and answer these.
+                raise
             except Exception as e:
                 logger.error(
                     f"Error checking task status directly",
@@ -1293,16 +1336,34 @@ async def get_paperless_task_status(
                 )
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail=f"Failed to check task status: {str(e)}",
+                    detail="Failed to check task status",
                 )
 
     except PaperlessAuthenticationError as e:
+        log_external_service(
+            logger,
+            service="paperless",
+            operation="task_status",
+            success=False,
+            error=str(e),
+            error_type=type(e).__name__,
+            user_id=current_user.id,
+        )
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Paperless authentication failed. Please check your credentials.",
         )
 
     except PaperlessConnectionError as e:
+        log_external_service(
+            logger,
+            service="paperless",
+            operation="task_status",
+            success=False,
+            error=str(e),
+            error_type=type(e).__name__,
+            user_id=current_user.id,
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Unable to connect to Paperless server. Please check your configuration.",
@@ -1376,10 +1437,7 @@ async def search_paperless_documents(
             )
 
         # Check if credentials exist
-        has_auth = user_prefs.paperless_api_token_encrypted or (
-            user_prefs.paperless_username_encrypted
-            and user_prefs.paperless_password_encrypted
-        )
+        has_auth = has_usable_credentials(user_prefs)
         if not user_prefs.paperless_url or not has_auth:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -1397,9 +1455,7 @@ async def search_paperless_documents(
 
         async with create_paperless_service(
             user_prefs.paperless_url,
-            encrypted_token=user_prefs.paperless_api_token_encrypted,
-            encrypted_username=user_prefs.paperless_username_encrypted,
-            encrypted_password=user_prefs.paperless_password_encrypted,
+            **credential_kwargs(user_prefs),
             user_id=current_user.id,
         ) as paperless_service:
 
@@ -1410,7 +1466,7 @@ async def search_paperless_documents(
                     if response.status == 401:
                         logger.error("Paperless authentication failed during search")
                         raise HTTPException(
-                            status_code=status.HTTP_401_UNAUTHORIZED,
+                            status_code=status.HTTP_400_BAD_REQUEST,
                             detail="Paperless authentication failed",
                         )
                     if response.status != 200:
@@ -1418,9 +1474,8 @@ async def search_paperless_documents(
                         logger.error(
                             f"Paperless search failed with status {response.status}: {error_text}"
                         )
-                        raise HTTPException(
-                            status_code=status.HTTP_400_BAD_REQUEST,
-                            detail=f"Paperless search failed: {error_text}",
+                        raise integration_http_exception(
+                            upstream_status_failure("Paperless", response.status)
                         )
                     return await response.json()
 
@@ -1512,12 +1567,30 @@ async def search_paperless_documents(
             return {"results": documents, "count": total_count}
 
     except PaperlessAuthenticationError as e:
+        log_external_service(
+            logger,
+            service="paperless",
+            operation="document_search",
+            success=False,
+            error=str(e),
+            error_type=type(e).__name__,
+            user_id=current_user.id,
+        )
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Paperless authentication failed. Please check your credentials.",
         )
 
     except PaperlessConnectionError as e:
+        log_external_service(
+            logger,
+            service="paperless",
+            operation="document_search",
+            success=False,
+            error=str(e),
+            error_type=type(e).__name__,
+            user_id=current_user.id,
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Unable to connect to Paperless server. Please check your configuration.",
@@ -1538,137 +1611,7 @@ async def search_paperless_documents(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"An error occurred while searching documents: {str(e)}",
-        )
-
-
-# =============================================================================
-# NEW SIMPLIFIED ARCHITECTURE ENDPOINTS
-# =============================================================================
-
-
-@router.post("/test-connection-v2", response_model=Dict[str, Any])
-async def test_paperless_connection_v2(
-    connection_data: PaperlessConnectionData,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> Dict[str, Any]:
-    """
-    Test connection to paperless-ngx instance using new simplified architecture.
-
-    This is the new, cleaner implementation that will replace the original
-    test-connection endpoint once fully tested.
-    """
-    try:
-        # Determine if we should use saved credentials
-        use_saved_credentials = not any(
-            [
-                connection_data.paperless_api_token,
-                connection_data.paperless_username,
-                connection_data.paperless_password,
-            ]
-        )
-
-        if use_saved_credentials:
-            # Get saved credentials from database
-            user_prefs = user_preferences.get_by_user_id(db, user_id=current_user.id)
-            if not user_prefs:
-                raise HTTPException(
-                    status.HTTP_400_BAD_REQUEST, "No saved credentials found"
-                )
-
-            # Use saved encrypted credentials
-            encrypted_token = user_prefs.paperless_api_token_encrypted
-            encrypted_username = user_prefs.paperless_username_encrypted
-            encrypted_password = user_prefs.paperless_password_encrypted
-
-            logger.info(f"Testing with saved credentials for user {current_user.id}")
-        else:
-            # Encrypt provided credentials
-            encrypted_token = None
-            encrypted_username = None
-            encrypted_password = None
-
-            if connection_data.paperless_api_token:
-                encrypted_token = credential_encryption.encrypt_token(
-                    connection_data.paperless_api_token
-                )
-
-            if (
-                connection_data.paperless_username
-                and connection_data.paperless_password
-            ):
-                encrypted_username = credential_encryption.encrypt_token(
-                    connection_data.paperless_username
-                )
-                encrypted_password = credential_encryption.encrypt_token(
-                    connection_data.paperless_password
-                )
-
-            logger.info(f"Testing with provided credentials for user {current_user.id}")
-
-        # Create authentication handler
-        auth = create_paperless_auth(
-            url=connection_data.paperless_url,
-            encrypted_token=encrypted_token,
-            encrypted_username=encrypted_username,
-            encrypted_password=encrypted_password,
-            user_id=current_user.id,
-        )
-
-        # Test connection
-        success, message = await auth.test_connection()
-
-        if success:
-            result = {
-                "status": "success",
-                "message": message,
-                "auth_method": auth.get_auth_type(),
-                "used_saved_credentials": use_saved_credentials,
-                "url": connection_data.paperless_url,
-            }
-
-            logger.info(
-                f"Connection test successful for user {current_user.id}",
-                extra={
-                    "user_id": current_user.id,
-                    "auth_method": result["auth_method"],
-                    "used_saved_credentials": use_saved_credentials,
-                    "url": connection_data.paperless_url,
-                },
-            )
-
-            return result
-        # Connection failed
-        logger.warning(f"Connection test failed for user {current_user.id}: {message}")
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, f"Connection failed: {message}"
-        )
-
-    except HTTPException:
-        raise
-    except ValueError as e:
-        # Authentication setup error (no credentials provided)
-        logger.warning(f"Invalid credentials for user {current_user.id}: {e}")
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e))
-    except SecurityError as e:
-        logger.error(
-            f"Security error during connection test for user {current_user.id}: {e}"
-        )
-        raise HTTPException(
-            status.HTTP_500_INTERNAL_SERVER_ERROR, "Security error occurred"
-        )
-    except Exception as e:
-        logger.error(
-            f"Unexpected error during connection test for user {current_user.id}: {e}",
-            extra={
-                "user_id": current_user.id,
-                "error": str(e),
-                "url": connection_data.paperless_url,
-            },
-        )
-        raise HTTPException(
-            status.HTTP_500_INTERNAL_SERVER_ERROR, "Connection test failed"
+            detail="An error occurred while searching documents",
         )
 
 
@@ -1682,6 +1625,22 @@ class BackgroundTaskRequest(BaseModel):
     file_name: str = Field(..., description="Name of the uploaded file")
     task_uuid: str = Field(..., description="Paperless task UUID")
     sync_status: str = Field(default="processing", description="Sync status to set")
+
+
+def _can_edit_entity(db: Session, user: User, entity_type: str, entity_id: int) -> bool:
+    """Whether the user has edit access to the patient that owns this entity.
+
+    False for an unsupported entity type.
+    """
+    try:
+        entity = get_entity_by_type_and_id(db, entity_type, entity_id)
+    except HTTPException:
+        return False
+    patient_id = getattr(entity, "patient_id", None)
+    patient = db.get(Patient, patient_id) if patient_id is not None else None
+    return patient is not None and PatientAccessService(db).can_access_patient(
+        user, patient, "edit"
+    )
 
 
 @router.post("/entity-files/set-background-task")
@@ -1720,12 +1679,16 @@ async def set_background_task(
                 EntityFile.entity_type == request_data.entity_type,
                 EntityFile.entity_id == request_data.entity_id,
                 EntityFile.file_name == request_data.file_name,
+                resolvable_uploads(db, current_user.id),
             )
             .order_by(EntityFile.created_at.desc())
             .first()
         )
 
-        if not entity_file_record:
+        # Same 404 for no access, so another patient's file names are not revealed
+        if not entity_file_record or not _can_edit_entity(
+            db, current_user, request_data.entity_type, request_data.entity_id
+        ):
             logger.error(
                 f"Entity file not found for background task",
                 extra={
@@ -1839,11 +1802,15 @@ async def update_background_task(
                 EntityFile.entity_id == request_data.entity_id,
                 EntityFile.file_name == request_data.file_name,
                 EntityFile.paperless_task_uuid == request_data.task_uuid,
+                resolvable_uploads(db, current_user.id),
             )
             .first()
         )
 
-        if not entity_file_record:
+        # Same 404 for no access, so another patient's file names are not revealed
+        if not entity_file_record or not _can_edit_entity(
+            db, current_user, request_data.entity_type, request_data.entity_id
+        ):
             logger.error(
                 f"Entity file not found for background task update",
                 extra={

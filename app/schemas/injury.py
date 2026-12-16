@@ -6,7 +6,7 @@ tracking injuries like sprains, fractures, burns, etc.
 """
 
 from datetime import date, datetime
-from typing import List, Optional
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -15,9 +15,14 @@ from app.models.enums import (
     get_all_laterality_values,
     get_all_severity_levels,
 )
-from app.schemas.base_tags import TaggedEntityMixin
+from app.schemas.base_tags import (
+    TaggedEntityMixin,
+    TaggedEntityResponseMixin,
+    TaggedEntityUpdateMixin,
+)
 from app.schemas.injury_type import InjuryTypeResponse
 from app.schemas.validators import validate_date_not_future, validate_text_field
+from app.schemas.read_model import read_model
 
 # Pre-fetch valid values for reuse
 VALID_INJURY_STATUSES = get_all_injury_statuses()
@@ -89,7 +94,7 @@ class InjuryBase(TaggedEntityMixin):
         None, max_length=500, description="How the injury happened"
     )
     severity: Optional[str] = Field(
-        None, description="Injury severity (mild/moderate/severe/life-threatening)"
+        None, description="Injury severity (none/mild/moderate/severe/life-threatening)"
     )
     status: str = Field(
         default="active", description="Current status (active/healing/resolved/chronic)"
@@ -154,7 +159,7 @@ class InjuryCreate(InjuryBase):
     patient_id: int = Field(..., gt=0, description="ID of the patient")
 
 
-class InjuryUpdate(BaseModel):
+class InjuryUpdate(TaggedEntityUpdateMixin):
     """Schema for updating an existing Injury"""
 
     injury_name: Optional[str] = Field(None, min_length=2, max_length=300)
@@ -169,7 +174,6 @@ class InjuryUpdate(BaseModel):
     recovery_notes: Optional[str] = None
     practitioner_id: Optional[int] = Field(None, gt=0)
     notes: Optional[str] = None
-    tags: Optional[List[str]] = None
 
     @field_validator("date_of_injury")
     @classmethod
@@ -214,7 +218,7 @@ class InjuryUpdate(BaseModel):
         return validate_text_field(v, max_length=2000, field_name="Notes")
 
 
-class InjuryResponse(InjuryBase):
+class InjuryResponse(TaggedEntityResponseMixin, read_model(InjuryBase)):
     """Schema for Injury response"""
 
     id: int
@@ -334,7 +338,7 @@ class InjuryMedicationUpdate(BaseModel):
         return _validate_relevance_note(v)
 
 
-class InjuryMedicationResponse(InjuryMedicationBase):
+class InjuryMedicationResponse(read_model(InjuryMedicationBase)):
     """Schema for injury medication relationship response"""
 
     id: int
@@ -378,7 +382,18 @@ class InjuryConditionCreate(BaseModel):
         return _validate_relevance_note(v)
 
 
-class InjuryConditionResponse(InjuryConditionBase):
+class InjuryConditionUpdate(BaseModel):
+    """Schema for updating an injury condition relationship"""
+
+    relevance_note: Optional[str] = None
+
+    @field_validator("relevance_note")
+    @classmethod
+    def validate_relevance_note(cls, v):
+        return _validate_relevance_note(v)
+
+
+class InjuryConditionResponse(read_model(InjuryConditionBase)):
     """Schema for injury condition relationship response"""
 
     id: int
@@ -422,7 +437,18 @@ class InjuryTreatmentCreate(BaseModel):
         return _validate_relevance_note(v)
 
 
-class InjuryTreatmentResponse(InjuryTreatmentBase):
+class InjuryTreatmentUpdate(BaseModel):
+    """Schema for updating an injury treatment relationship"""
+
+    relevance_note: Optional[str] = None
+
+    @field_validator("relevance_note")
+    @classmethod
+    def validate_relevance_note(cls, v):
+        return _validate_relevance_note(v)
+
+
+class InjuryTreatmentResponse(read_model(InjuryTreatmentBase)):
     """Schema for injury treatment relationship response"""
 
     id: int
@@ -466,7 +492,18 @@ class InjuryProcedureCreate(BaseModel):
         return _validate_relevance_note(v)
 
 
-class InjuryProcedureResponse(InjuryProcedureBase):
+class InjuryProcedureUpdate(BaseModel):
+    """Schema for updating an injury procedure relationship"""
+
+    relevance_note: Optional[str] = None
+
+    @field_validator("relevance_note")
+    @classmethod
+    def validate_relevance_note(cls, v):
+        return _validate_relevance_note(v)
+
+
+class InjuryProcedureResponse(read_model(InjuryProcedureBase)):
     """Schema for injury procedure relationship response"""
 
     id: int

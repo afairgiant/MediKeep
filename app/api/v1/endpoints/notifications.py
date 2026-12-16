@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.config import settings
 from app.core.database.database import get_db
 from app.core.events import get_event_registry
 from app.core.logging.config import get_logger
@@ -21,6 +22,8 @@ from app.core.logging.helpers import (
     log_endpoint_access,
     log_endpoint_error,
 )
+from app.core.utils.rate_limit import SlidingWindowRateLimiter
+from app.events.security_events import MCP_EVENT_TYPES
 from app.models.models import User
 from app.schemas.notifications import (
     ChannelCreate,
@@ -43,6 +46,9 @@ from app.services.notification_service import NotificationService
 logger = get_logger(__name__, "app")
 router = APIRouter()
 
+# Each test reports whether the address answered, so unlimited tests would map a network
+_test_limiter = SlidingWindowRateLimiter(max_requests=10, window_seconds=600)
+
 
 def _build_channels_lookup(service: NotificationService, user_id: int) -> dict:
     """Build a channel ID to channel object lookup dictionary."""
@@ -52,6 +58,11 @@ def _build_channels_lookup(service: NotificationService, user_id: int) -> dict:
 # ============================================================================
 # Event Types
 # ============================================================================
+
+
+def _is_visible(event_type: str) -> bool:
+    """MCP events are listed only while the MCP preview feature is on."""
+    return settings.FEATURE_MCP_ENABLED or event_type not in MCP_EVENT_TYPES
 
 
 @router.get("/event-types", response_model=EventTypesResponse)
@@ -78,6 +89,7 @@ def get_event_types(
             is_implemented=metadata.is_implemented,
         )
         for metadata in all_events
+        if _is_visible(metadata.event_type)
     ]
 
     return EventTypesResponse(event_types=event_types)
@@ -339,6 +351,13 @@ async def test_channel(
     db: Session = Depends(get_db),
 ):
     """Send a test notification to a channel."""
+    if not _test_limiter.is_allowed(current_user.id):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many test notifications. Try again later.",
+            headers=_test_limiter.rate_limit_headers(current_user.id),
+        )
+
     try:
         log_endpoint_access(
             logger,
@@ -473,7 +492,7 @@ def get_preference_matrix(
             ] = pref.is_enabled
 
         # Build matrix with defaults (False for unconfigured)
-        events = [e.value for e in EventType]
+        events = [e.value for e in EventType if _is_visible(e.value)]
         channel_ids = [c.id for c in channels]
         matrix = {
             event: {

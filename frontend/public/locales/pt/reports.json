@@ -3,16 +3,26 @@
     "buttons": {
       "addRecords": "Adicionar Registos Médicos",
       "clearSelections": "Limpar Todas as Seleções",
-      "generateReport": "Gerar Relatório ({{count}} registos)",
-      "generateReport_one": "Gerar Relatório ({{count}} registo)",
-      "generateReport_other": "Gerar Relatório ({{count}} registos)",
-      "generateReportChartsOnly": "Gerar Relatório ({{chartCount}} gráficos)",
-      "generateReportWithCharts": "Gerar Relatório ({{recordCount}} registos, {{chartCount}} gráficos)",
-      "selectAll": "Selecionar Todos os Registos"
+      "generateReportSummary": "Gerar Relatório ({{summary}})",
+      "selectAll": "Selecionar Todos os Registos",
+      "selectAllRecordTypes": "Selecionar todos os tipos de registo"
     },
     "configuration": {
-      "description": "Selecione registos médicos para incluir no seu relatório personalizado",
+      "description": "Escolha o que incluir e selecione os itens abaixo e, em seguida, gere o seu relatório. Também pode carregar um modelo guardado ou ajustar as definições do relatório aqui.",
       "title": "Configuração do Relatório"
+    },
+    "counts": {
+      "charts_one": "{{count}} gráfico",
+      "charts_other": "{{count}} gráficos"
+    },
+    "flow": {
+      "chartsDescription": "Adicione os sinais vitais ou as análises laboratoriais que pretende representar ao longo do tempo.",
+      "chooseDescription": "Alterne entre registos médicos e gráficos de tendência. Um único relatório pode incluir ambos.",
+      "chooseTitle": "1. Escolha o que incluir",
+      "generateDescription": "Reveja a sua seleção e, em seguida, gere o relatório.",
+      "generateTitle": "3. Gerar relatório",
+      "recordsDescription": "Escolha um separador de tipo de registo e ative os registos pretendidos, ou selecione tudo de uma vez.",
+      "selectTitle": "2. Selecione os itens"
     },
     "icon": "📊",
     "loading": "A carregar construtor de relatórios...",
@@ -21,6 +31,8 @@
       "title": "Nenhuns Dados Médicos Disponíveis"
     },
     "notifications": {
+      "noRecordsFound": "Nenhum registo encontrado",
+      "noRecordsFoundMessage": "Não foram encontrados registos para o relatório.",
       "templateLoaded": "Modelo Carregado",
       "templateLoadedMessage": "O modelo \"{{name}}\" foi carregado."
     },
@@ -28,6 +40,10 @@
       "recordsSelected": "Registos Selecionados"
     },
     "settingsModal": {
+      "includeHeaderFooter": {
+        "description": "Imprimir o nome do relatório no topo e o número da página e a data no rodapé de cada página",
+        "label": "Incluir cabeçalho e rodapé"
+      },
       "includePatientInfo": {
         "description": "Adicionar informações demográficas e de contacto",
         "label": "Incluir Informações do Paciente"
@@ -52,6 +68,9 @@
       "emptyState": "Nenhuns dados de tendência disponíveis. Adicione sinais vitais ou resultados laboratoriais para ativar gráficos de tendência.",
       "labTestCharts": {
         "description": "Procure e selecione exames laboratoriais para criar gráficos",
+        "resultCount": "{{count}} resultados",
+        "resultCount_one": "{{count}} resultado",
+        "resultCount_other": "{{count}} resultados",
         "searchPlaceholder": "Procurar exames laboratoriais...",
         "title": "Gráficos de Exames Laboratoriais"
       },
@@ -68,9 +87,39 @@
         "description": "Selecione sinais vitais para criar gráficos",
         "title": "Gráficos de Sinais Vitais"
       }
+    },
+    "filters": {
+      "title": "Filtros",
+      "description": "Só podem ser selecionados abaixo os registos que correspondam a estes filtros. Os filtros são guardados com os modelos.",
+      "startDate": "Data de início",
+      "endDate": "Data de fim",
+      "invalidRange": "A data de fim não pode ser anterior à data de início",
+      "tags": "Etiquetas",
+      "tagsPlaceholder": "Adicione etiquetas para filtrar...",
+      "note": "Um registo corresponde se tiver alguma das etiquetas. Registos sem data são excluídos quando uma data é definida. Os gráficos de tendência usam as suas próprias datas.",
+      "chips": {
+        "dateBetween": "{{start}} a {{end}}",
+        "dateFrom": "A partir de {{date}}",
+        "dateUntil": "Até {{date}}",
+        "none": "Sem filtros aplicados",
+        "remove": "Remover o filtro {{name}}"
+      }
+    },
+    "matchingCount": {
+      "loading": "A contar registos correspondentes...",
+      "none": "Nenhum registo corresponde à seleção e aos filtros atuais. Ajuste-os para gerar um relatório.",
+      "result": "{{count}} registos serão incluídos no relatório",
+      "result_one": "{{count}} registo será incluído no relatório",
+      "result_other": "{{count}} registos serão incluídos no relatório"
+    },
+    "recordsPanel": {
+      "title": "Selecionar registos para o relatório",
+      "filtering": "A filtrar dados..."
     }
   },
   "categories": {
+    "clearSelection": "Limpar seleção",
+    "hideRecords": "Ocultar registos",
     "noCategories": "Nenhumas Categorias Disponíveis",
     "noCategoriesDescription": "Nenhumas categorias de dados médicos estão disponíveis para geração de relatórios.",
     "noRecords": "Nenhuns registos disponíveis",
@@ -80,25 +129,13 @@
     "selected": "{{count}} selecionados",
     "selected_one": "{{count}} selecionado",
     "selected_other": "{{count}} selecionados",
+    "showRecords": "Mostrar registos",
     "showingFirst": "A mostrar os primeiros {{count}} registos. Mais registos estão disponíveis mas não são exibidos por questões de desempenho.",
     "showingFirst_one": "A mostrar o primeiro {{count}} registo. Mais registos estão disponíveis mas não são exibidos por questões de desempenho.",
     "showingFirst_other": "A mostrar os primeiros {{count}} registos. Mais registos estão disponíveis mas não são exibidos por questões de desempenho.",
     "totalCount": "{{count}} total",
     "totalCount_one": "{{count}} total",
     "totalCount_other": "{{count}} total"
-  },
-  "dataExport": {
-    "availableData": "Dados Disponíveis",
-    "bulkExport": "Exportação em Massa",
-    "csvDescription": "O formato CSV é ideal para folhas de cálculo",
-    "dateFilterNote": "Os filtros de data aplicam-se a todos os tipos selecionados",
-    "exportInfo": "Informações de Exportação",
-    "exportTitle": "Exportar Registos Médicos",
-    "includeFilesNote": "Isto pode aumentar significativamente o tamanho do download",
-    "jsonDescription": "O formato JSON fornece estrutura completa de dados",
-    "pdfDescription": "O formato PDF cria relatórios imprimíveis",
-    "singleExport": "Exportação Individual",
-    "zipDescription": "As exportações em massa são empacotadas num ficheiro ZIP"
   },
   "export": {
     "availableData": {
@@ -133,6 +170,13 @@
         "placeholder": "Selecionar formato"
       },
       "includeFiles": "Incluir anexos de ficheiros (cria ficheiro ZIP)",
+      "includeImagingFiles": {
+        "description": "{{count}} estudos de imagem, {{size}} no total",
+        "description_one": "{{count}} estudo de imagem, {{size}} no total",
+        "description_other": "{{count}} estudos de imagem, {{size}} no total",
+        "label": "Incluir arquivos de imagem (DICOM, cria arquivo ZIP)",
+        "overLimit": "Todos os estudos de imagem somam {{size}}, acima do limite de exportação de {{limit}}. Um intervalo de datas com menos estudos pode caber; se um único estudo ultrapassar o limite sozinho, deixe os arquivos de imagem de fora."
+      },
       "includePatientInfo": {
         "description": "Desmarque para excluir dados pessoais do paciente por privacidade",
         "label": "Incluir informações do paciente (nome, dados demográficos, etc.)"
@@ -145,6 +189,7 @@
       "bulkInvalidSettings": "Por favor, verifique as suas configurações de exportação em massa. Certifique-se de que selecionou pelo menos um tipo de dados e um formato válido.",
       "bulkNoDataFound": "Nenhuns dados encontrados para os critérios de exportação selecionados. Tente selecionar tipos de dados diferentes ou ajustar o intervalo de datas.",
       "exportFailed": "Falha na exportação: {{message}}",
+      "imagingTooLarge": "Os arquivos de imagem excedem o tamanho máximo de exportação. Um intervalo de datas com menos estudos pode caber; se um único estudo ultrapassar o limite sozinho, deixe os arquivos de imagem de fora.",
       "invalidSettings": "Por favor, verifique as suas configurações de exportação. Certifique-se de que selecionou um tipo de dados e formato válidos.",
       "loadFailed": "Falha ao carregar dados de exportação: {{message}}",
       "noActivePatient": "Nenhum perfil de paciente está atualmente selecionado. Por favor, selecione um paciente do painel para usar a funcionalidade de exportação.",
@@ -154,7 +199,7 @@
       "validationFailed": "{{errors}}"
     },
     "exportMode": {
-      "bulkDescription": "Exportar múltiplos tipos de dados juntos num ficheiro ZIP",
+      "bulkDescription": "Exportar múltiplos tipos de dados juntos num ficheiro ZIP, incluindo os respetivos anexos",
       "bulkExport": "Exportação em Massa",
       "singleDescription": "Exportar um único tipo de dados no formato escolhido",
       "singleExport": "Exportação Individual",
@@ -171,7 +216,7 @@
         "title": "Formato CSV:"
       },
       "fileAttachments": {
-        "description": "Quando disponível para exportações PDF, os ficheiros de resultados laboratoriais podem ser incluídos num arquivo ZIP.",
+        "description": "Os anexos dos registos exportados são adicionados a um arquivo ZIP: sempre nas exportações em massa e, nas individuais, quando a opção de anexos está selecionada.",
         "title": "Anexos de Ficheiros:"
       },
       "json": {

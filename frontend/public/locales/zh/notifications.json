@@ -185,6 +185,10 @@
   "description": "配置如何接收重要事件的通知",
   "error": "加载通知设置失败",
   "events": {
+    "backup_code_used": {
+      "description": "当有人使用备用码登录您的账户时",
+      "name": "已使用备用码"
+    },
     "backup_completed": {
       "description": "备份成功完成时",
       "name": "备份完成"
@@ -221,6 +225,18 @@
       "description": "从新设备访问您的账户时",
       "name": "新设备登录"
     },
+    "mcp_access_reset": {
+      "description": "当服务器撤销所有 MCP 令牌时：服务器关闭了 MCP，或恢复了备份",
+      "name": "所有 MCP 令牌已撤销"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "当管理员关闭您的 MCP 访问或撤销您的 MCP 令牌时",
+      "name": "AI 访问已撤销 (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "当为您的账户创建 MCP 令牌时",
+      "name": "已创建 MCP 令牌"
+    },
     "medication_reminder_due": {
       "description": "当到了服用预定药物的时间时",
       "name": "用药提醒"
@@ -229,6 +245,10 @@
       "description": "密码更改时",
       "name": "密码已更改"
     },
+    "sessions_revoked": {
+      "description": "当您的其他设备退出登录时",
+      "name": "其他设备已退出"
+    },
     "share_revoked": {
       "description": "共享记录的访问权限被撤销时",
       "name": "共享已撤销"
@@ -236,6 +256,18 @@
     "test_notification": {
       "description": "手动测试通知",
       "name": "测试通知"
+    },
+    "two_factor_disabled": {
+      "description": "当您的账户关闭两步验证时",
+      "name": "两步验证已关闭"
+    },
+    "two_factor_failures": {
+      "description": "当您的密码正确但两步验证码错误次数过多时",
+      "name": "多次输入错误验证码"
+    },
+    "visit_reminder_due": {
+      "description": "在即将到来的就诊之前",
+      "name": "就诊提醒"
     }
   },
   "history": {
@@ -379,6 +411,23 @@
       "templateSaveFailed": "保存模板失败",
       "validationError": "验证错误"
     },
+    "security": {
+      "backupCodesLow_one": "您只剩 {{count}} 个备用码。请在设置中生成新的备用码。",
+      "backupCodesLow_other": "您只剩 {{count}} 个备用码。请在设置中生成新的备用码。",
+      "backupCodesRegenerated": "已生成新的备用码，旧备用码已失效。",
+      "lockoutCleared": "{{username}} 现在可以重新尝试登录。",
+      "lockoutClearFailed": "无法解除登录锁定，请重试。",
+      "otherSessionsFailed": "无法退出其他设备，请重试。",
+      "otherSessionsSignedOut": "您的其他设备已退出登录。",
+      "printBlocked": "浏览器阻止了打印窗口。请允许此网站的弹出窗口，或改用下载。",
+      "trustedDeviceForgetFailed": "无法忘记该设备。请重试。",
+      "trustedDeviceForgotten": "该浏览器下次登录时将要求输入验证码。",
+      "trustedDevicesForgotten": "所有浏览器下次登录时都将要求输入验证码。",
+      "twoFactorDisabled": "双重身份验证已关闭。",
+      "twoFactorEnabled": "双重身份验证已开启。您的其他设备已退出登录。",
+      "twoFactorResetByAdmin": "已为 {{username}} 关闭两步验证。",
+      "twoFactorResetFailed": "无法重置两步验证，请重试。"
+    },
     "settings": {
       "cleanupComplete": "清理完成：{{cleaned}}个文件已清理，{{deleted}}个文件已删除",
       "cleanupFailed": "清理文件失败。请稍后重试。",
@@ -420,6 +469,39 @@
       "formErrors": "请修正表单错误",
       "savedSuccess": "生命体征{{action}}成功！",
       "saveFailed": "{{action}}生命体征失败"
+    },
+    "mcp": {
+      "turnedOn": "已开启 AI 代理访问。",
+      "turnedOff": "已关闭 AI 代理访问。",
+      "accessSaved": "代理访问权限已保存。",
+      "tokenRevoked": "令牌已撤销。",
+      "saveFailed": "无法保存 MCP 设置，请重试。",
+      "revokeFailed": "无法撤销令牌，请重试。"
+    },
+    "adminUsers": {
+      "loadFailed": "无法加载用户，请重试。",
+      "roleChanged": "已更改 {{username}} 的角色。",
+      "roleChangeFailed": "无法更改角色，请重试。",
+      "passwordReset": "已重置 {{username}} 的密码。",
+      "passwordResetFailed": "无法重置密码，请重试。",
+      "forceChangeFailed": "密码已重置，但无法要求在下次登录时更改密码。",
+      "activated": "已启用 {{username}}。",
+      "deactivated": "已停用 {{username}}。",
+      "statusFailed": "无法更新账户状态，请重试。",
+      "deleted": "已删除 {{username}}。",
+      "deleteFailed": "无法删除用户，请重试。"
+    },
+    "adminMcp": {
+      "failed": "操作未完成，请重试。",
+      "userAllowed": "{{username}} 现在可以开启 AI 访问。",
+      "userDisallowed": "{{username}} 无法再使用 AI 访问。",
+      "tokenRevoked": "令牌已撤销。",
+      "userTokensRevoked": "已撤销 {{username}} 的所有令牌。",
+      "bulk": {
+        "allow": "已允许。用户数：{{users}}。",
+        "disallow": "已禁止。用户数：{{users}}。撤销令牌数：{{tokens}}。",
+        "revoke": "撤销令牌数：{{tokens}}。"
+      }
     }
   },
   "validation": {

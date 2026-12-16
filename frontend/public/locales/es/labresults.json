@@ -35,18 +35,27 @@
     "extractedChars": "{{charCount}} caracteres de {{pageCount}} página",
     "extractedChars_one": "{{charCount}} caracteres de {{pageCount}} página",
     "extractedChars_other": "{{charCount}} caracteres de {{pageCount}} páginas",
+    "extractedCharsWithDate": "{{charCount}} caracteres de {{pageCount}} página. Fecha de la prueba: {{date}}",
+    "extractedCharsWithDate_one": "{{charCount}} caracteres de {{pageCount}} página. Fecha de la prueba: {{date}}",
+    "extractedCharsWithDate_other": "{{charCount}} caracteres de {{pageCount}} páginas. Fecha de la prueba: {{date}}",
+    "extractingText": "Extrayendo texto del PDF...",
+    "extractionFailedMessage": "No se pudo extraer el texto del PDF.",
     "fastExtraction": "Extracción rápida",
     "firstColumnName": "Asumir que la primera columna es el nombre de la prueba",
     "firstColumnNameDesc": "Tratar la primera columna como nombre de prueba en datos tabulares",
     "foundComponents": "Se encontró {{count}} componente válido listo para revisar",
     "foundComponents_one": "Se encontró {{count}} componente válido listo para revisar",
     "foundComponents_other": "Se encontraron {{count}} componentes válidos listos para revisar",
+    "foundTestResults": "Se encontró {{count}} resultado",
+    "foundTestResults_one": "Se encontró {{count}} resultado",
+    "foundTestResults_other": "Se encontraron {{count}} resultados",
     "labResultsText": "Texto de resultados de laboratorio",
     "linked": "Vinculado: {{name}}",
     "manualParsing": "Análisis manual",
     "noMatch": "Sin coincidencia estándar",
     "noParsedComponents": "Sin componentes analizados",
     "noParsedDescription": "Vaya a la pestaña de entrada de texto y pegue algunos resultados de laboratorio para comenzar",
+    "noRangeDetected": "No detectado",
     "ocrExtraction": "Extracción OCR",
     "parseMode": "Modo de análisis",
     "parseResults": "Resultados del análisis",
@@ -56,6 +65,8 @@
     "pastePlaceholder": "Pegue sus resultados de laboratorio aquí...",
     "pdfAccepted": "Aceptado: solo PDF. Tamaño máximo: 15MB",
     "pdfAutoExtract": "Los resultados de laboratorio se extraerán y analizarán automáticamente",
+    "pdfParsed": "PDF analizado",
+    "pdfProcessed": "PDF procesado",
     "pdfUpload": "Carga de PDF",
     "previewComponents": "Vista previa de {{count}} componente",
     "previewComponents_one": "Vista previa de {{count}} componente",
@@ -63,6 +74,7 @@
     "previewCount": "Vista previa ({{count}})",
     "previewCount_one": "Vista previa ({{count}})",
     "previewCount_other": "Vista previa ({{count}})",
+    "processingPdf": "Procesando PDF...",
     "qualitativeResults": "Resultados cualitativos (positivo/negativo)",
     "skipEmptyLines": "Omitir líneas vacías",
     "skipEmptyLinesDesc": "Ignorar líneas en blanco durante el análisis",
@@ -72,6 +84,7 @@
     "textInput": "Entrada de texto",
     "tryExamples": "Intente copiar y pegar estos formatos de ejemplo:",
     "tryTextInput": "Intente usar la pestaña de entrada de texto para pegar sus resultados manualmente.",
+    "uploadingPdf": "Subiendo PDF...",
     "useExample": "Usar ejemplo",
     "validComponents": "{{count}} componentes válidos",
     "validComponents_one": "{{count}} componentes válidos",
@@ -98,7 +111,8 @@
   "completedDate": {
     "description": "Fecha en que se finalizaron los resultados",
     "label": "Fecha de finalización",
-    "placeholder": "Cuándo estuvieron disponibles los resultados"
+    "placeholder": "Cuándo estuvieron disponibles los resultados",
+    "sameAsOrdered": "Igual que la fecha de solicitud"
   },
   "continueEditing": "Continuar editando",
   "createAndContinue": "Crear y cargar PDF",
@@ -128,12 +142,7 @@
     "autoCalculated": "Calculado automáticamente",
     "cannotRemoveLastRow": "No se puede eliminar la última fila",
     "componentCreationWarning": "El resultado de laboratorio se guardó, pero no se pudieron agregar los componentes de prueba. Puede agregarlos desde la página de visualización.",
-    "linkConditionsDescription": "Asocie este resultado de laboratorio con condiciones médicas relevantes para un mejor seguimiento y organización.",
-    "linkConditionsTitle": "Vincular condiciones médicas",
     "linkedVisits": "Visitas vinculadas",
-    "linkMedicationsTitle": "Link to Medications",
-    "linkProceduresTitle": "Link to Procedures",
-    "linkTreatmentsTitle": "Link to Treatments",
     "linkVisitsDescription": "Asocie este resultado de laboratorio con las visitas en las que se solicitó o revisó.",
     "linkVisitsTitle": "Vincular a visitas",
     "matchedCommonName": "coincidencia: {{name}}",
@@ -149,7 +158,6 @@
     "statusIndicator": "Indicador de estado:",
     "testCodePlaceholder": "p. ej., 718-7",
     "testComponents": "Componentes de prueba (opcional)",
-    "testDetails": "Detalles de la prueba",
     "unit": "Unidad"
   },
   "keepEmptyLabResult": "Conservar resultado de laboratorio",
@@ -164,14 +172,9 @@
   "loadingHint": "Si esto tarda demasiado, por favor actualice la página",
   "messages": {
     "confirmDiscardAdvancedForm": "Cambiar de modo descartará lo que has introducido hasta ahora. ¿Continuar?",
-    "noRelationshipsAvailable": "No hay condiciones médicas ni visitas registradas. Agréguelas primero para vincularlas aquí.",
-    "noRelationshipsOnRecord": "No medical conditions, visits, medications, procedures, or treatments on record for this patient.",
-    "relationshipsCreateInfo": "Las relaciones se pueden agregar después de guardar el resultado de laboratorio.",
-    "relationshipsSaveFirst": "Guarde el resultado de laboratorio primero para crear vínculos de relación.",
     "testComponentsEditInfo": "Los componentes de prueba se pueden gestionar desde la página de visualización después de guardar."
   },
   "modal": {
-    "editLabResult": "Editar resultado de laboratorio",
     "labels": {
       "referenceRange": "Rango de referencia",
       "testType": "Tipo de prueba"
@@ -215,12 +218,6 @@
     "placeholder": "Seleccionar médico"
   },
   "patientIdRequired": "Se requiere el ID del paciente. Por favor, seleccione un paciente primero.",
-  "pendingRelationships": {
-    "addCondition": "Agregar afección",
-    "addVisit": "Agregar visita",
-    "removeCondition": "Eliminar afección",
-    "removeVisit": "Eliminar visita"
-  },
   "quickFormInstructions": "Ingrese un nombre para este resultado de laboratorio, luego podrá cargar y analizar su PDF.",
   "quickImportModalTitle": "Importación rápida de PDF - Paso {{step}} de 2",
   "quickImportSuccess": "Resultado de laboratorio y componentes de prueba importados exitosamente",
@@ -247,15 +244,7 @@
     "viewTrends": "Ver tendencias"
   },
   "stackedView": {
-    "dateRange": "{{from}} – {{to}}",
-    "fromPanel": "Del panel",
-    "latestResult": "Más reciente",
-    "noResults": "No hay resultados en este grupo",
-    "panel": "Panel",
-    "results": "{{count}} resultado",
-    "results_one": "{{count}} resultado",
-    "results_other": "{{count}} resultados",
-    "trendChart": "Valor a lo largo del tiempo"
+    "panel": "Panel"
   },
   "startAdding": "Comience agregando su primer resultado de laboratorio.",
   "stats": {
@@ -329,7 +318,6 @@
     "bulkEntry": "Entrada masiva",
     "noComponentsDescription": "Agregue resultados de prueba usando las plantillas o las herramientas de entrada masiva a continuación para rastrear valores de laboratorio individuales y tendencias.",
     "noComponentsYet": "Aún no hay resultados de prueba",
-    "relationships": "Relaciones",
     "resultsStatus": "Resultados y estado",
     "templates": "Plantillas"
   },
@@ -372,6 +360,7 @@
   "testComponents": {
     "addTestComponents": "Agregar pruebas",
     "addTests": "Agregar pruebas",
+    "confirmDelete": "¿Está seguro de que desea eliminar este resultado de prueba? Esta acción no se puede deshacer.",
     "categories": {
       "cardiology": "Cardiología - Marcadores cardíacos y del corazón",
       "chemistry": "Química - Electrolitos y minerales",
@@ -431,10 +420,12 @@
     "noComponentsDescription": "Este resultado de laboratorio aún no tiene pruebas.",
     "notifications": {
       "componentDeleted": "Componente eliminado",
-      "hasBeenDeleted": "{{name}} ha sido eliminado"
+      "hasBeenDeleted": "{{name}} ha sido eliminado",
+      "legacyResultNotFound": "No se pudo encontrar el resultado de laboratorio para editar"
     },
     "refreshComponents": "Actualizar componentes",
     "resultType": {
+      "label": "Tipo de resultado",
       "qualitative": "Cualitativo (Pos/Neg)",
       "quantitative": "Cuantitativo (Numérico)",
       "textual": "Textual (Informe)"
@@ -535,5 +526,6 @@
   "unsavedDataInstructions": "Haga clic en \"Agregar componentes\" en la pestaña de vista previa para guardar los datos analizados antes de cerrar.",
   "unsavedDataMessage_one": "Tiene {{count}} componente(s) de prueba analizado(s) que aún no se han agregado. Si cierra ahora, perderá estos datos analizados.",
   "unsavedDataMessage_other": "Tiene {{count}} componente(s) de prueba analizado(s) que aún no se han agregado. Si cierra ahora, perderá estos datos analizados.",
-  "unsavedDataWarning": "Datos analizados sin guardar"
+  "unsavedDataWarning": "Datos analizados sin guardar",
+  "bulkImport": "Importación masiva"
 }

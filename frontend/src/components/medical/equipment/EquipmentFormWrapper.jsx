@@ -7,7 +7,6 @@ import {
   Button,
   Grid,
   TextInput,
-  Textarea,
   Select,
   Tabs,
   Box,
@@ -17,23 +16,30 @@ import {
   IconInfoCircle,
   IconTool,
   IconCalendar,
+  IconFileText,
   IconNotes,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import FormLoadingOverlay from '../../shared/FormLoadingOverlay';
 import SubmitButton from '../../shared/SubmitButton';
+import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
 import { useFormHandlers } from '../../../hooks/useFormHandlers';
 import {
   parseDateInput,
   formatDateInputChange,
 } from '../../../utils/dateUtils';
-import { TagInput } from '../../common/TagInput';
+import TagsField from '../../shared/TagsField';
 import {
   EQUIPMENT_TYPE_OPTIONS,
   EQUIPMENT_STATUS_OPTIONS,
 } from '../../../constants/equipmentConstants';
 import logger from '../../../services/logger';
+import { useSubDialog } from '../../../contexts/SubDialogContext';
+import { getRememberedEditTab } from '../../../utils/editTabHandoff';
+import NotesField from '../../shared/NotesField';
+import FormErrorPopup from '../../shared/FormErrorPopup';
+import RecordForm from '../../shared/RecordForm';
 
 const EquipmentFormWrapper = ({
   isOpen,
@@ -47,24 +53,58 @@ const EquipmentFormWrapper = ({
   practitionersLoading = false,
   isLoading = false,
   statusMessage,
+  formError = undefined,
+  onDocumentManagerRef,
+  onFileUploadComplete,
 }) => {
   const { t } = useTranslation(['common', 'medical', 'shared']);
+  const subDialog = useSubDialog();
   const { dateInputFormat, dateParser } = useDateFormat();
 
   const [activeTab, setActiveTab] = useState('basic');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Reset tab when modal opens/closes
+  // Open on the tab the View dialog had open, if it handed over to this form
   useEffect(() => {
     if (isOpen) {
-      setActiveTab('basic');
+      setActiveTab(
+        subDialog ? 'basic' : getRememberedEditTab('equipment', 'basic')
+      );
     }
     if (!isOpen) {
       setIsSubmitting(false);
     }
-  }, [isOpen]);
+  }, [isOpen, subDialog]);
 
   const { handleTextInputChange } = useFormHandlers(onInputChange);
+
+  const handleDocumentError = error => {
+    logger.error('document_manager_error', {
+      message: `Document manager error in equipment ${editingEquipment ? 'edit' : 'create'}`,
+      equipmentId: editingEquipment?.id,
+      error,
+      component: 'EquipmentFormWrapper',
+    });
+  };
+
+  const handleDocumentUploadComplete = (
+    success,
+    completedCount,
+    failedCount
+  ) => {
+    logger.info('equipment_upload_completed', {
+      message: 'File upload completed in equipment form',
+      equipmentId: editingEquipment?.id,
+      success,
+      completedCount,
+      failedCount,
+      component: 'EquipmentFormWrapper',
+    });
+
+    if (onFileUploadComplete) {
+      onFileUploadComplete(success, completedCount, failedCount);
+    }
+  };
 
   const handleSubmit = async e => {
     e.preventDefault();
@@ -92,9 +132,11 @@ const EquipmentFormWrapper = ({
       title={title}
       size="xl"
       centered
-      zIndex={2000}
+      zIndex={subDialog?.zIndex ?? 2000}
       closeOnClickOutside={!isLoading && !isSubmitting}
       closeOnEscape={!isLoading && !isSubmitting}
+      // The loading overlay covers the body, so it covers the whole form when scrolled
+      styles={{ body: { position: 'relative' } }}
     >
       <FormLoadingOverlay
         visible={isSubmitting || isLoading}
@@ -106,7 +148,10 @@ const EquipmentFormWrapper = ({
         type={statusMessage?.type || 'loading'}
       />
 
-      <form onSubmit={handleSubmit}>
+      {/* Mark mandatory fields `required`: RecordForm checks them on every tab */}
+      <RecordForm onSubmit={handleSubmit}>
+        {/* Why a save failed, in a popup over the form (dismissed with OK) */}
+        <FormErrorPopup error={formError} />
         <Stack gap="lg">
           <Tabs value={activeTab} onChange={setActiveTab}>
             <Tabs.List>
@@ -121,6 +166,14 @@ const EquipmentFormWrapper = ({
               </Tabs.Tab>
               <Tabs.Tab value="dates" leftSection={<IconCalendar size={16} />}>
                 {t('medical:equipment.tabs.serviceDates', 'Service & Dates')}
+              </Tabs.Tab>
+              <Tabs.Tab
+                value="documents"
+                leftSection={<IconFileText size={16} />}
+              >
+                {editingEquipment
+                  ? t('shared:tabs.documents', 'Documents')
+                  : t('shared:tabs.addFiles', 'Add Files')}
               </Tabs.Tab>
               <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
                 {t('shared:tabs.notes', 'Notes')}
@@ -199,6 +252,17 @@ const EquipmentFormWrapper = ({
                       clearable
                       comboboxProps={{ withinPortal: true, zIndex: 3000 }}
                       disabled={practitionersLoading}
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={12}>
+                    <TagsField
+                      value={formData.tags || []}
+                      onChange={tags => {
+                        onInputChange({
+                          target: { name: 'tags', value: tags },
+                        });
+                      }}
+                      placeholder={t('shared:fields.addTags', 'Add tags...')}
                     />
                   </Grid.Col>
                 </Grid>
@@ -334,7 +398,8 @@ const EquipmentFormWrapper = ({
                     />
                   </Grid.Col>
                   <Grid.Col span={12}>
-                    <Textarea
+                    <NotesField
+                      name="usage_instructions"
                       label={t(
                         'equipment.form.usageInstructions',
                         'Usage Instructions'
@@ -345,21 +410,34 @@ const EquipmentFormWrapper = ({
                         'equipment.form.usagePlaceholder',
                         'How to use this equipment'
                       )}
-                      rows={3}
-                      autosize
-                      minRows={2}
                     />
                   </Grid.Col>
                 </Grid>
               </Box>
             </Tabs.Panel>
 
-            {/* Tab 4 - Notes */}
+            {/* Tab 4 - Documents */}
+            <Tabs.Panel value="documents">
+              <Box mt="md">
+                <DocumentManagerWithProgress
+                  entityType="medical-equipment"
+                  entityId={editingEquipment?.id || null}
+                  mode={editingEquipment ? 'edit' : 'create'}
+                  onUploadPendingFiles={onDocumentManagerRef}
+                  showProgressModal={true}
+                  onUploadComplete={handleDocumentUploadComplete}
+                  onError={handleDocumentError}
+                />
+              </Box>
+            </Tabs.Panel>
+
+            {/* Tab 5 - Notes */}
             <Tabs.Panel value="notes">
               <Box mt="md">
                 <Grid>
                   <Grid.Col span={12}>
-                    <Textarea
+                    <NotesField
+                      name="notes"
                       label={t('shared:tabs.notes', 'Notes')}
                       value={formData.notes || ''}
                       onChange={handleTextInputChange('notes')}
@@ -367,21 +445,6 @@ const EquipmentFormWrapper = ({
                         'equipment.form.notesPlaceholder',
                         'Additional notes about this equipment'
                       )}
-                      rows={3}
-                      autosize
-                      minRows={2}
-                    />
-                  </Grid.Col>
-                  <Grid.Col span={12}>
-                    <TagInput
-                      value={formData.tags || []}
-                      onChange={tags => {
-                        onInputChange({
-                          target: { name: 'tags', value: tags },
-                        });
-                      }}
-                      label={t('shared:labels.tags', 'Tags')}
-                      placeholder={t('shared:fields.addTags', 'Add tags...')}
                     />
                   </Grid.Col>
                 </Grid>
@@ -410,12 +473,13 @@ const EquipmentFormWrapper = ({
             </SubmitButton>
           </Group>
         </Stack>
-      </form>
+      </RecordForm>
     </Modal>
   );
 };
 
 EquipmentFormWrapper.propTypes = {
+  formError: PropTypes.string,
   isOpen: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
   title: PropTypes.string.isRequired,
@@ -468,6 +532,8 @@ EquipmentFormWrapper.propTypes = {
     message: PropTypes.string,
     type: PropTypes.string,
   }),
+  onDocumentManagerRef: PropTypes.func,
+  onFileUploadComplete: PropTypes.func,
 };
 
 export default EquipmentFormWrapper;

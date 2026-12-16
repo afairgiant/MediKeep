@@ -153,6 +153,29 @@ function FileUploader() {
 }
 ```
 
+### 5. Auth and Account-Security Error Codes
+
+Auth failures carry an `error_code` from `app/core/http/auth_codes.py`. The client renders `auth:errors.<error_code>` and falls back to the server's message for a code it has no key for:
+
+```tsx
+import { authErrorCopy, authErrorText } from '../../utils/authErrorCopy';
+
+const { t: tAuth } = useTranslation('auth');
+
+// From a simpleAuthService result ({ error, errorCode })
+authErrorCopy(tAuth, result.errorCode, result.error);
+
+// From an error thrown by apiService, which carries errorCode
+authErrorText(tAuth, caughtError, t('security.twoFactor.failed'));
+
+// A refusal that leaves one try: auth:lastAttempt.wait or .signInAgain, else null
+lastAttemptWarning(tAuth, result.data /* or caughtError.data */);
+```
+
+A new `AuthErrorCode` needs an `auth:errors` key in all 13 locales. Two-factor sign-in copy is under `auth:login.twoFactor.*`; the Settings copy is under `settings:security.twoFactor.*`, `settings:security.trustedDevices.*` and `settings:security.sessions.*`, and its toasts under `notifications:toasts.security.*`. Browser names built from a user agent ("Firefox on Windows") use `common:device.*` through the `useDeviceName` hook.
+
+The admin side lives in the `admin` namespace: audit-log action names under `auditLog.actions.<action>` (one per `ActionType`), failed sign-in reasons under `auditLog.failureReasons.<reason>`, and the User Management two-factor column, menu items and reset dialog under `users.twoFactor.*`, `users.resetTwoFactor`, `users.clearLockout` and `users.resetTwoFactorModal.*`. A new `ActionType` or `LoginFailureReason` needs its key in all 13 locales; the components fall back to the raw value. Security notification events need `notifications:events.<event_type>.name` and `.description`.
+
 ---
 
 ## Translation Key Structure
@@ -164,15 +187,16 @@ function FileUploader() {
 - **common** - Buttons, labels, messages, time, pagination
 - **documents** - Document manager, uploads, Paperless integration
 - **errors** - Error, success, and warning messages
+- **imaging** - Imaging Studies page, view and edit forms, the viewer (`imaging:viewer.*`), and the dialog that turns an attachment into a study (`imaging:convert.*`), and the window that finds imaging files among a patient's attachments and imports several at once (`imaging:scan.*`). `imaging:modalities.*` names DICOM modality codes (`CT`, `MR`, ...); a code without an entry is shown as-is, so add new codes here rather than in code
 - **invitations** - Patient sharing invitations
 - **labresults** - Lab result forms, tables, trends
 - **medical** - All medical form fields (14 forms)
 - **navigation** - Menu items, page titles, sections
 - **notifications** - Toasts, notification channels and events
-- **reportPdf** - Generated PDF report text
+- **reportPdf** - Generated PDF report text (sections: `categories`, `fields`, `insuranceDetails`, `relationships`, `values`, `report`). Stored enum values (status, severity, type, ...) are translated at render time with `ReportTranslator.value()` from the `values` section; unknown or free-text values are printed unchanged.
 - **reports** - Custom report builder, export page
 - **settings** - User, notification, and Paperless settings
-- **shared** - Field and label definitions reused across namespaces
+- **shared** - Field and label definitions reused across namespaces. `shared:notesEditor.*` holds the Markdown notes editor's toolbar, preview and help text, plus the placeholder words it inserts (`boldPlaceholder`, `italicPlaceholder`, `linkPlaceholder`); Markdown syntax itself is never translated
 - **vitals** - Vitals forms, stats, trends
 
 Check **shared** before adding a label or field name; most common ones already
@@ -471,6 +495,13 @@ function AllergyCard({ allergy }) {
 
 `fallbackLng` is `en`, so a key missing from `public/locales/en` has nothing to
 fall back to and i18next renders the raw key into the UI.
+
+Adding a language to the UI: add it to `SUPPORTED_LANGUAGES` in
+`app/schemas/user_preferences.py` (also drives PDF reports) and to
+`frontend/src/constants/languages.ts`; `tests/test_supported_languages_sync.py`
+fails if they differ. A locale directory may exist before it is listed.
+Languages needing a non-Latin PDF font also need an entry in `app/services/report_fonts.py`
+and a font package in `docker/Dockerfile`.
 
 ```bash
 npm run i18n:check     # parity of the other 12 locales against English
@@ -1044,6 +1075,26 @@ npm test translationKeys.test.js
 # Run component translation tests
 npm test -- --grep "translations"
 ```
+
+### 5. Translation Consistency Check (blocking in CI)
+
+```bash
+npm run i18n:check                                    # all locales and namespaces
+node scripts/check-translations.js --locale de --ns common
+node scripts/check-translations.js --suggest-allowlist
+```
+
+The check compares every locale in `public/locales` with English and fails on:
+
+- **Missing keys.** Plural keys (`_one`, `_other`) are only required where the locale uses that form, so Thai and Chinese need `_other` only.
+- **Extra keys** that English does not have. Plural forms valid for the locale (for example Polish and Russian `_few` and `_many`) are allowed.
+- **Empty values.**
+- **Placeholder problems:** a `{{placeholder}}` English does not have, or unbalanced braces such as `{{type}`. Dropping a placeholder is rejected by default. The only exceptions are `{{verb}}` (an English grammar slot), which may be dropped on any key, and `{{count}}`, which may be dropped only on the singular plural forms `_one`, `_zero` and `_two` (for example "one file" instead of "{{count}} file").
+- **Values identical to English.** URLs, emails, acronyms and single technical tokens are exempt automatically. Anything else must either be translated or be listed in `frontend/scripts/i18n-identical-allowlist.json`, keyed by locale (`"*"` applies to every locale). Only add a value after confirming the English word is correct in that language, for example "Status" in German.
+
+`npm run i18n:fix` copies missing keys from English as placeholders. Those copies fail the identical-to-English check until they are translated, so replace them before committing.
+
+The rules live in `frontend/scripts/lib/i18nCheck.js` with tests in `frontend/scripts/__tests__/`. Only `_one` and `_other` are required for plural forms; `_few` and `_many` for Polish and Russian are not yet enforced.
 
 ---
 

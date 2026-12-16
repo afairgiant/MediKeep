@@ -16,13 +16,9 @@ import { useResponsive } from '../../hooks/useResponsive';
 import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
 import { usePagination } from '../../hooks/usePagination';
 import logger from '../../services/logger';
-import {
-  ERROR_MESSAGES,
-} from '../../constants/errorMessages';
 import MedicalPageFilters from '../../components/shared/MedicalPageFilters';
 import { ResponsiveTable } from '../../components/adapters';
 import MedicalPageActions from '../../components/shared/MedicalPageActions';
-import FormLoadingOverlay from '../../components/shared/FormLoadingOverlay';
 import EmptyState from '../../components/shared/EmptyState';
 import MedicalPageAlerts from '../../components/shared/MedicalPageAlerts';
 import MedicalPageLoading from '../../components/shared/MedicalPageLoading';
@@ -32,26 +28,28 @@ import ProcedureCard from '../../components/medical/procedures/ProcedureCard';
 import ProcedureViewModal from '../../components/medical/procedures/ProcedureViewModal';
 import ProcedureFormWrapper from '../../components/medical/procedures/ProcedureFormWrapper';
 import { useFormSubmissionWithUploads } from '../../hooks/useFormSubmissionWithUploads';
+import { linkPendingVisitsOrWarn } from '../../utils/recordVisitLinks';
+import {
+  linkPendingRecordLinksOrWarn,
+  pendingByKind,
+} from '../../utils/pendingRecordLinks';
+import { RECORD_OWNER_KINDS } from '../../constants/injurySymptomLinks';
+import { linkPendingLabResultsOrWarn } from '../../utils/recordLabResultLinks';
+import { linkPendingImagingStudiesOrWarn } from '../../utils/recordImagingStudyLinks';
 import { usePatientPermissions } from '../../hooks/usePatientPermissions';
+import {
+  INITIAL_PROCEDURE_FORM_DATA,
+  buildProcedurePayload,
+  validateProcedureForm,
+} from '../../utils/procedureFormUtils';
 import { Button, Stack, Container, Paper } from '@mantine/core';
 
 const INITIAL_FORM_DATA = {
-  procedure_name: '',
-  procedure_type: '',
-  procedure_code: '',
-  description: '',
-  procedure_date: '',
-  status: 'scheduled',
-  outcome: '',
-  notes: '',
-  facility: '',
-  procedure_setting: '',
-  procedure_complications: '',
-  procedure_duration: '',
-  practitioner_id: '',
-  anesthesia_type: '',
-  anesthesia_notes: '',
-  tags: [],
+  ...INITIAL_PROCEDURE_FORM_DATA,
+  pending_visit_links: [],
+  pending_injury_links: [],
+  pending_lab_result_links: [],
+  pending_imaging_study_links: [],
 };
 
 const Procedures = () => {
@@ -90,6 +88,7 @@ const Procedures = () => {
     items: procedures,
     currentPatient,
     loading,
+    listLoading,
     error,
     successMessage,
     createItem,
@@ -97,9 +96,11 @@ const Procedures = () => {
     deleteItem,
     refreshData,
     clearError,
-    setError,
+    formError,
+    setFormError,
   } = useMedicalData({
     entityName: 'procedure',
+    entityLabel: t('medical:entityNames.procedure'),
     apiMethodsConfig: {
       getAll: signal => apiService.getProcedures(signal),
       getByPatient: (patientId, signal) =>
@@ -144,11 +145,6 @@ const Procedures = () => {
   } = useViewModalNavigation({
     items: procedures,
     loading,
-    onClose: procedure => {
-      if (procedure) {
-        refreshFileCount(procedure.id);
-      }
-    },
   });
 
   // Form state
@@ -175,6 +171,7 @@ const Procedures = () => {
     statusMessage,
   } = useFormSubmissionWithUploads({
     entityType: 'procedure',
+    onFormError: setFormError,
     onSuccess: () => {
       // Reset form and close modal on complete success
       setShowModal(false);
@@ -200,6 +197,7 @@ const Procedures = () => {
 
   const handleAddProcedure = () => {
     resetSubmission();
+    setFormError(null);
     setEditingProcedure(null);
     setFormData({ ...INITIAL_FORM_DATA });
     setShowModal(true);
@@ -207,6 +205,7 @@ const Procedures = () => {
 
   const handleEditProcedure = procedure => {
     resetSubmission();
+    setFormError(null);
     setEditingProcedure(procedure);
     setFormData({
       procedure_name: procedure.procedure_name || '',
@@ -247,18 +246,9 @@ const Procedures = () => {
     e.preventDefault();
 
     // Basic validation
-    if (!formData.procedure_name.trim()) {
-      setError(ERROR_MESSAGES.REQUIRED_FIELD_MISSING);
-      return;
-    }
-
-    if (!formData.procedure_date) {
-      setError(ERROR_MESSAGES.INVALID_DATE);
-      return;
-    }
-
-    if (!currentPatient?.id) {
-      setError(ERROR_MESSAGES.PATIENT_NOT_SELECTED);
+    const validationError = validateProcedureForm(formData, currentPatient?.id);
+    if (validationError) {
+      setFormError(validationError);
       return;
     }
 
@@ -270,33 +260,12 @@ const Procedures = () => {
       return;
     }
 
-    const procedureData = {
-      procedure_name: formData.procedure_name,
-      procedure_type: formData.procedure_type || null,
-      procedure_code: formData.procedure_code || null,
-      description: formData.description,
-      date: formData.procedure_date || null,
-      status: formData.status,
-      outcome: formData.outcome || null,
-      notes: formData.notes || null,
-      facility: formData.facility || null,
-      procedure_setting: formData.procedure_setting || null,
-      procedure_complications: formData.procedure_complications || null,
-      procedure_duration: formData.procedure_duration
-        ? parseInt(formData.procedure_duration)
-        : null,
-      practitioner_id: formData.practitioner_id
-        ? parseInt(formData.practitioner_id)
-        : null,
-      anesthesia_type: formData.anesthesia_type || null,
-      anesthesia_notes: formData.anesthesia_notes || null,
-      tags: formData.tags || [],
-      patient_id: currentPatient.id,
-    };
+    const procedureData = buildProcedurePayload(formData, currentPatient.id);
 
     try {
       let success;
       let resultId;
+      let createdProcedure = null;
 
       // Submit form data
       if (editingProcedure) {
@@ -309,8 +278,35 @@ const Procedures = () => {
         resultId = result?.id;
         // Set flag to refresh after new procedure creation (but only after form submission, not uploads)
         if (success) {
+          createdProcedure = result;
           needsRefreshAfterSubmissionRef.current = true;
         }
+      }
+
+      // Link what was chosen in the Add form now that the record exists
+      if (success && resultId && !editingProcedure) {
+        await Promise.allSettled([
+          linkPendingRecordLinksOrWarn(
+            'procedures',
+            resultId,
+            pendingByKind(formData, RECORD_OWNER_KINDS.procedures)
+          ),
+          linkPendingVisitsOrWarn(
+            'procedures',
+            resultId,
+            formData.pending_visit_links
+          ),
+          linkPendingLabResultsOrWarn(
+            'procedures',
+            resultId,
+            formData.pending_lab_result_links
+          ),
+          linkPendingImagingStudiesOrWarn(
+            'procedures',
+            resultId,
+            formData.pending_imaging_study_links
+          ),
+        ]);
       }
 
       // Complete form submission
@@ -352,16 +348,13 @@ const Procedures = () => {
 
             // File upload failed
             completeFileUpload(false, 0, pendingCount);
+            // Saved now, so Save again updates it instead of adding a copy
+            if (createdProcedure) setEditingProcedure(createdProcedure);
           }
         } else {
           // No files to upload, complete immediately
           completeFileUpload(true, 0, 0);
         }
-      } else {
-        handleSubmissionFailure(
-          new Error(ERROR_MESSAGES.FORM_SUBMISSION_FAILED),
-          'form'
-        );
       }
     } catch (error) {
       logger.error('procedures_submission_error', {
@@ -385,7 +378,7 @@ const Procedures = () => {
     clampPage(filteredProcedures.length);
   }, [filteredProcedures.length, clampPage]);
 
-  if (loading) {
+  if (listLoading) {
     return (
       <MedicalPageLoading
         message={t('procedures.loadingProcedures', 'Loading procedures...')}
@@ -567,8 +560,20 @@ const Procedures = () => {
       </Container>
 
       <ProcedureFormWrapper
+        formError={formError}
         isOpen={showModal}
-        onClose={() => !isBlocking && setShowModal(false)}
+        onClose={() => {
+          if (isBlocking) return;
+          // Files added in the Edit form are attached straight away, so refresh
+          // the card's count even when the form closes without saving
+          if (editingProcedure) refreshFileCount(editingProcedure.id);
+          setShowModal(false);
+          // A new record whose upload failed is saved but not listed yet
+          if (needsRefreshAfterSubmissionRef.current) {
+            needsRefreshAfterSubmissionRef.current = false;
+            refreshData();
+          }
+        }}
         title={
           editingProcedure
             ? t('procedures.editProcedure', 'Edit Procedure')
@@ -579,6 +584,8 @@ const Procedures = () => {
         onSubmit={handleSubmit}
         editingItem={editingProcedure}
         practitioners={practitioners}
+        patientId={currentPatient?.id}
+        navigate={navigate}
         isLoading={isBlocking}
         statusMessage={statusMessage}
         onDocumentManagerRef={setDocumentManagerMethods}
@@ -587,17 +594,7 @@ const Procedures = () => {
             refreshFileCount(editingProcedure.id);
           }
         }}
-      >
-        {/* Form Loading Overlay */}
-        <FormLoadingOverlay
-          visible={isBlocking}
-          message={
-            statusMessage?.title || t('procedures.processing', 'Processing...')
-          }
-          submessage={statusMessage?.message}
-          type={statusMessage?.type || 'loading'}
-        />
-      </ProcedureFormWrapper>
+      />
 
       <ProcedureViewModal
         isOpen={showViewModal}
@@ -608,11 +605,6 @@ const Procedures = () => {
         navigate={navigate}
         disableEdit={isViewOnly}
         disableEditTooltip={viewOnlyTooltip}
-        onFileUploadComplete={success => {
-          if (success && viewingProcedure) {
-            refreshFileCount(viewingProcedure.id);
-          }
-        }}
       />
     </>
   );

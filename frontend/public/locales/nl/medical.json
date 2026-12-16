@@ -1,4 +1,22 @@
 {
+  "entityNames": {
+    "allergy": "allergie",
+    "bloodDonation": "bloeddonatie",
+    "condition": "aandoening",
+    "equipment": "apparatuur",
+    "familyMember": "familielid",
+    "immunization": "vaccinatie",
+    "injury": "letsel",
+    "insurance": "verzekering",
+    "labResult": "labuitslag",
+    "medication": "medicatie",
+    "pharmacy": "apotheek",
+    "practitioner": "zorgverlener",
+    "procedure": "ingreep",
+    "treatment": "behandeling",
+    "visit": "bezoek",
+    "vitals": "vitale-functiesmeting"
+  },
   "allergies": {
     "allergen": {
       "description": "Naam van het allergeen",
@@ -75,11 +93,72 @@
       }
     }
   },
+  "bloodDonations": {
+    "loading": "Bloeddonaties worden geladen...",
+    "add": "+ Donatie toevoegen",
+    "addTitle": "Bloeddonatie toevoegen",
+    "editTitle": "Bloeddonatie bewerken",
+    "noneFound": "Geen bloeddonaties gevonden",
+    "startAdding": "Begin met het registreren van uw eerste bloeddonatie.",
+    "addFirst": "Registreer uw eerste donatie",
+    "types": {
+      "whole_blood": "Volbloed",
+      "plasma": "Plasma",
+      "platelets": "Bloedplaatjes",
+      "double_red_cells": "Dubbele rodebloedcellen"
+    },
+    "fields": {
+      "donationDate": "Donatiedatum",
+      "donationType": "Donatietype",
+      "location": "Locatie",
+      "bloodPressure": "Bloeddruk",
+      "systolic": "Systolisch (mmHg)",
+      "diastolic": "Diastolisch (mmHg)",
+      "temperature": "Temperatuur",
+      "hemoglobin": "Hemoglobine"
+    },
+    "tabs": {
+      "donation": "Donatie",
+      "screening": "Keuring vóór donatie"
+    },
+    "form": {
+      "locationPlaceholder": "bijv. bloedinzamelactie Rode Kruis, Stadsziekenhuis",
+      "notesPlaceholder": "Extra notities over deze donatie",
+      "save": "Donatie opslaan",
+      "update": "Donatie bijwerken",
+      "saving": "Donatie wordt opgeslagen...",
+      "vitalsNote": "Bloeddruk en temperatuur worden ook vastgelegd bij Vitale functies."
+    },
+    "viewModal": {
+      "title": "Details van de bloeddonatie",
+      "viewInVitals": "Bekijk bij Vitale functies"
+    },
+    "eligibility": {
+      "title": "Volgende donatie",
+      "eligibleNow": "Doneren is nu mogelijk",
+      "nextDate": "Weer in aanmerking vanaf {{date}}",
+      "daysRemaining_one": "Nog {{count}} dag",
+      "daysRemaining_other": "Nog {{count}} dagen",
+      "basedOn": "Gebaseerd op de donatie ({{type}}) op {{date}} en een interval van {{days}} dagen",
+      "estimateNote": "Dit is slechts een schatting. De regels van de donatieorganisatie hebben voorrang.",
+      "noDonations": "Nog geen donaties geregistreerd",
+      "loadError": "De volgende donatiedatum kon niet worden berekend"
+    },
+    "validation": {
+      "dateRequired": "Donatiedatum is verplicht",
+      "typeRequired": "Donatietype is verplicht",
+      "bpOrder": "De systolische waarde moet hoger zijn dan de diastolische",
+      "outOfRange": "{{field}} moet tussen {{min}} en {{max}} liggen"
+    },
+    "filters": {
+      "allTypes": "Alle typen",
+      "allLocations": "Alle locaties"
+    }
+  },
   "componentCatalog": {
     "fetchError": "Laden van testcatalogus mislukt",
     "noData": "Voeg laboratoriumuitslagen toe om ze hier te zien.",
     "noResults": "Geen laboratoriumuitslagen gevonden",
-    "readingCount_one": "{{count}} meting",
     "refRange": "Ref.",
     "searchPlaceholder": "Tests zoeken...",
     "sort": {
@@ -161,7 +240,15 @@
     }
   },
   "emergencyContacts": {
+    "entityName": "noodcontact",
+    "filters": {
+      "allRelationships": "Alle relaties"
+    },
     "form": {
+      "actions": {
+        "create": "Noodcontact aanmaken",
+        "update": "Noodcontact bijwerken"
+      },
       "address": {
         "description": "Adres van het contact (optioneel)",
         "label": "Adres",
@@ -190,14 +277,40 @@
         "placeholder": "Aanvullende informatie (bv. 'Alleen doordeweeks bereikbaar', 'Spreekt Spaans')"
       },
       "primaryPhone": {
-        "description": "Primair telefoonnummer",
         "label": "Primair telefoonnummer",
         "placeholder": "bv. +31 6 12345678"
       },
       "relationship": {
         "description": "Relatie tot de patiënt",
         "label": "Relatie",
-        "placeholder": "Selecteer relatie"
+        "placeholder": "Selecteer relatie",
+        "options": {
+          "aunt": "Tante",
+          "brother": "Broer",
+          "caregiver": "Verzorger",
+          "child": "Kind",
+          "cousin": "Neef/nicht",
+          "daughter": "Dochter",
+          "father": "Vader",
+          "friend": "Vriend(in)",
+          "grandchild": "Kleinkind",
+          "granddaughter": "Kleindochter",
+          "grandfather": "Grootvader",
+          "grandmother": "Grootmoeder",
+          "grandparent": "Grootouder",
+          "grandson": "Kleinzoon",
+          "guardian": "Voogd",
+          "mother": "Moeder",
+          "neighbor": "Buur",
+          "other": "Overig",
+          "parent": "Ouder",
+          "partner": "Partner",
+          "sibling": "Broer/zus",
+          "sister": "Zus",
+          "son": "Zoon",
+          "spouse": "Echtgenoot/echtgenote",
+          "uncle": "Oom"
+        }
       },
       "secondaryPhone": {
         "description": "Optioneel secundair telefoonnummer",
@@ -254,6 +367,7 @@
           "critical": "🚨 Kritiek - Levensbedreigend",
           "mild": "💛 Mild - Geringe impact",
           "moderate": "⚡ Matig - Merkbare impact",
+          "none": "🚫 Geen - Geen ongemak",
           "severe": "⚠️ Ernstig - Aanzienlijke impact"
         },
         "status": {
@@ -355,7 +469,9 @@
     },
     "form": {
       "linkStatusLinked": "✓ Gekoppeld aan bibliotheek: {{name}}",
-      "linkStatusUnlinked": "⚠ Niet gekoppeld aan bibliotheek. Kies een vaccin uit de lijst om te koppelen."
+      "linkStatusKept": "✓ Gekoppeld aan bibliotheek",
+      "linkStatusUnlinked": "⚠ Niet gekoppeld aan bibliotheek. Kies een vaccin uit de lijst om te koppelen.",
+      "linkStatusAmbiguous": "⚠ Komt overeen met meerdere bibliotheekitems. Kies het exacte vaccin uit de lijst om te koppelen."
     },
     "history": {
       "dateRangePlaceholder": "Filter op periode",
@@ -372,13 +488,13 @@
       "miscGroupHint": "Deze records zijn nog niet gekoppeld aan de vaccinbibliotheek. Klik op een record om te bewerken en een bibliotheekitem te kiezen.",
       "noDiseaseData": "Er zijn geen vaccinaties gekoppeld aan de bibliotheek. Schakel over naar de weergave 'Op datum' om alle records te zien, of bewerk een record en selecteer opnieuw een vaccin uit de autocomplete om het te koppelen.",
       "recordCount": "{{count}} vaccinaties",
-      "recordCount_one": "{{count}} vaccinations",
-      "recordCount_other": "{{count}} vaccinations",
+      "recordCount_one": "{{count}} vaccinaties",
+      "recordCount_other": "{{count}} vaccinaties",
       "recordCountSingular": "1 vaccinatie",
       "unlinkedTag": "Niet gekoppeld",
       "unmatchedBanner": "{{count}} records zijn niet gekoppeld. Bewerk een record en selecteer het opnieuw uit de autocomplete om het te koppelen.",
-      "unmatchedBanner_one": "{{count}} records aren't linked. Edit a record and re-select from the autocomplete to link it.",
-      "unmatchedBanner_other": "{{count}} records aren't linked. Edit a record and re-select from the autocomplete to link it.",
+      "unmatchedBanner_one": "{{count}} records zijn niet gekoppeld. Bewerk een record en selecteer het opnieuw via automatisch aanvullen om het te koppelen.",
+      "unmatchedBanner_other": "{{count}} records zijn niet gekoppeld. Bewerk een record en selecteer het opnieuw via automatisch aanvullen om het te koppelen.",
       "unmatchedTitle": "Sommige records zijn niet gekoppeld aan de vaccinbibliotheek",
       "viewMode": {
         "byDate": "Op datum",
@@ -533,6 +649,7 @@
         "lifeThreatening": "Levensbedreigend - Spoedeisende hulp nodig",
         "mild": "Licht - Kleine ongemakken",
         "moderate": "Matig - Merkbare impact",
+        "none": "Geen - Geen ongemak",
         "severe": "Ernstig - Aanzienlijke impact"
       },
       "placeholder": "Selecteer ernst"
@@ -839,16 +956,21 @@
         "placeholder": "bv. https://mijn.verzekering.nl"
       }
     },
+    "print": {
+      "errorTitle": "Afdrukfout",
+      "readyMessage": "Volledige verzekeringsgegevens naar de printer verzonden",
+      "readyTitle": "Klaar om af te drukken"
+    },
     "viewModal": {
       "coverageDetails": "Dekkingsdetails"
     }
   },
   "labResults": {
     "addPanel": {
-      "componentPartialSaveMessage": "The panel was created but some test components failed to save. Edit the panel to review.",
-      "componentPartialSaveTitle": "Some components not saved",
-      "componentSaveFailedMessage": "The panel was created but test components could not be saved. Edit the panel to add them.",
-      "componentSaveFailedTitle": "Test components not saved",
+      "componentPartialSaveMessage": "Het panel is aangemaakt, maar sommige testcomponenten konden niet worden opgeslagen. Bewerk het panel om ze te controleren.",
+      "componentPartialSaveTitle": "Sommige componenten niet opgeslagen",
+      "componentSaveFailedMessage": "Het panel is aangemaakt, maar de testcomponenten konden niet worden opgeslagen. Bewerk het panel om ze toe te voegen.",
+      "componentSaveFailedTitle": "Testcomponenten niet opgeslagen",
       "createButton": "Resultaten opslaan",
       "createError": "Aanmaken van testpaneel mislukt",
       "creating": "Paneel aanmaken...",
@@ -884,8 +1006,6 @@
       "conditionLinkPartialFailure": "{{count}} aandoeningkoppeling(en) mislukt",
       "conditionLinkPartialFailure_one": "{{count}} aandoeningkoppeling mislukt",
       "conditionLinkPartialFailure_other": "{{count}} aandoeningkoppelingen mislukt",
-      "linkConditionsDescription": "Koppel deze medicatie optioneel aan bestaande aandoeningen",
-      "noConditionsFound": "Geen aandoeningen gevonden",
       "saving": "Medicatie opslaan...",
       "updateMedication": "Medicatie bijwerken"
     },
@@ -965,8 +1085,8 @@
         "invalid": "Tijd moet in HH:MM-notatie zijn (24 uur)",
         "label": "Herinneringstijden",
         "max": "Maximaal {{count}} tijden",
-        "max_one": "Maximum of {{count}} times",
-        "max_other": "Maximum of {{count}} times",
+        "max_one": "Maximaal {{count}} tijdstippen",
+        "max_other": "Maximaal {{count}} tijdstippen",
         "removeAriaLabel": "Tijd verwijderen"
       },
       "viewNone": "Geen herinneringen geconfigureerd"
@@ -1540,6 +1660,14 @@
     "diagnosisAssessment": {
       "label": "Diagnose/beoordeling"
     },
+    "filters": {
+      "timing": {
+        "all": "Alle bezoeken",
+        "past": "Afgelopen",
+        "placeholder": "Aankomend of afgelopen",
+        "upcoming": "Aankomend"
+      }
+    },
     "followUpInstructions": {
       "label": "Vervolginstructies"
     },
@@ -1588,19 +1716,18 @@
           "label": "Reden voor bezoek",
           "placeholder": "bv. Jaarlijkse controle, Vervolgafspraak, Symptoombespreking"
         },
-        "relatedCondition": {
-          "description": "Koppel dit bezoek aan een specifieke aandoening indien van toepassing",
-          "label": "Gerelateerde aandoening (optioneel)",
-          "placeholder": "Selecteer een aandoening die gerelateerd is aan dit bezoek"
-        },
         "treatmentPlan": {
           "description": "Behandelaanbevelingen en voorgeschreven interventies",
           "placeholder": "Aanbevolen behandeling of vervolgstappen..."
         },
         "visitDate": {
-          "description": "Wanneer het bezoek plaatsvond",
+          "description": "Wanneer het bezoek plaatsvond of gepland is",
           "label": "Datum bezoek",
           "placeholder": "Selecteer datum bezoek"
+        },
+        "visitTime": {
+          "description": "Laat leeg voor een bezoek van een hele dag",
+          "label": "Begintijd"
         },
         "visitType": {
           "description": "Type medisch bezoek",
@@ -1630,12 +1757,59 @@
         "specialistReferral": "Verwijzing naar specialist"
       }
     },
-    "relatedCondition": {
-      "label": "Gerelateerde aandoening (optioneel)"
+    "reminders": {
+      "allDayNote": "Geen begintijd, dus dit is een bezoek van een hele dag: herinneringen worden om {{time}} verstuurd. Voeg een begintijd toe op het tabblad Bezoekinfo om herinneringen in uren of minuten te gebruiken.",
+      "custom": {
+        "add": "Toevoegen",
+        "label": "Eigen tijd voor het bezoek",
+        "unit": "Eenheid"
+      },
+      "enabled": {
+        "description": "Stuurt een melding via je meldingskanalen.",
+        "label": "Herinner me aan dit bezoek"
+      },
+      "includeDetails": {
+        "description": "Standaard toont een herinnering alleen de reden en tijd van het bezoek.",
+        "label": "Zorgverlener en locatie vermelden"
+      },
+      "noChannelsTitle": "Geen meldingskanaal ingeschakeld",
+      "noChannelsWarning": "Er is geen meldingskanaal ingeschakeld voor bezoekherinneringen. Open de meldingsinstellingen om er een in te schakelen.",
+      "noneSelected": "Kies minstens één herinnering.",
+      "off": "Uit",
+      "offsets": {
+        "dayOf": "Op de dag van het bezoek",
+        "daysBefore_one": "{{count}} dag van tevoren",
+        "daysBefore_other": "{{count}} dagen van tevoren",
+        "hoursBefore_one": "{{count}} uur van tevoren",
+        "hoursBefore_other": "{{count}} uur van tevoren",
+        "minutesBefore_one": "{{count}} minuut van tevoren",
+        "minutesBefore_other": "{{count}} minuten van tevoren"
+      },
+      "openSettings": "Meldingsinstellingen openen",
+      "pastVisit": "De datum van dit bezoek is voorbij, dus de herinneringen worden niet verstuurd.",
+      "problems": {
+        "duplicate": "Die herinnering is al ingesteld.",
+        "needsTime": "Herinneringen in uren of minuten hebben een begintijd nodig.",
+        "tooFar": "Herinneringen kunnen maximaal 30 dagen voor het bezoek liggen.",
+        "tooMany": "Je kunt maximaal {{max}} herinneringen instellen."
+      },
+      "saveBeforeTest": "Sla het bezoek eerst op om een testherinnering te sturen.",
+      "tabLabel": "Herinneringen",
+      "testButton": "Nu een testherinnering sturen",
+      "testError": "Testherinnering versturen mislukt",
+      "testSuccess": "Testherinnering verstuurd",
+      "timedNote": "Herinneringen in dagen worden om {{time}} verstuurd; herinneringen in uren of minuten worden teruggerekend vanaf de begintijd.",
+      "units": {
+        "days": "Dagen",
+        "hours": "Uren",
+        "minutes": "Minuten"
+      },
+      "when": "Wanneer"
     },
     "table": {
       "visitType": "Type bezoek"
     },
+    "upcoming": "Aankomend",
     "viewModal": {
       "chiefComplaint": "Hoofdklacht",
       "followUpInstructions": "Vervolginstructies",

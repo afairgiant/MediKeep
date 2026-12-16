@@ -23,6 +23,10 @@
     "noFiles": "ไม่มีไฟล์"
   },
   "fileList": {
+    "deleteFile": "ลบไฟล์",
+    "downloadFile": "ดาวน์โหลดไฟล์",
+    "unlinkDocument": "ยกเลิกการเชื่อมโยงเอกสาร",
+    "deleteUnfinishedPaperlessWarning": "การอัปโหลดนี้ยังประมวลผลใน Paperless ไม่เสร็จ หาก Paperless ดำเนินการเสร็จในภายหลัง เอกสารอาจยังคงอยู่ใน Paperless แม้จะลบออกจากที่นี่แล้ว",
     "fileDetails": "รายละเอียดไฟล์",
     "loading": "กำลังโหลดไฟล์...",
     "markedCount": "{{count}} ไฟล์ถูกทำเครื่องหมายเพื่อลบ",
@@ -35,7 +39,15 @@
     "statusDuplicate": "ซ้ำซ้อน",
     "statusFailed": "ล้มเหลว",
     "statusMissing": "หายไป",
-    "statusProcessing": "กำลังประมวลผล"
+    "statusProcessing": "กำลังประมวลผล",
+    "viewUnavailable": {
+      "missing": "ไม่พบเอกสารนี้ในบริการจัดเก็บ อาจถูกลบออกไปแล้ว คุณสามารถลบออกได้ในแบบฟอร์มแก้ไขของบันทึกนี้",
+      "processing": "เอกสารนี้ยังอยู่ระหว่างการประมวลผลโดย Paperless จึงยังเปิดไม่ได้ โปรดลองอีกครั้งในอีกสักครู่",
+      "storedElsewhere": "เอกสารนี้จัดเก็บอยู่ใน {{service}} ของสมาชิกคนอื่น ซึ่งการเชื่อมต่อ {{service}} ของคุณเข้าถึงไม่ได้ สมาชิกคนนั้นสามารถเปิดได้จากบัญชีของตน",
+      "title": "เอกสารไม่พร้อมใช้งาน",
+      "unavailable": "เอกสารนี้บันทึกไม่สำเร็จจึงเปิดไม่ได้ คุณสามารถลบออกในแบบฟอร์มแก้ไขของบันทึกนี้แล้วอัปโหลดใหม่ได้"
+    },
+    "convertToImaging": "สร้างการตรวจด้วยภาพ"
   },
   "fileUpload": {
     "accepted": "รองรับ: {{types}} • ขนาดสูงสุด: {{size}}MB",
@@ -76,6 +88,7 @@
     "documentsToLink": "เอกสารที่จะเชื่อมโยง:",
     "duplicateDocument": "เอกสารซ้ำซ้อน",
     "duplicateExists": "เอกสารนี้มีอยู่แล้วใน Paperless และไม่สามารถอัปโหลดอีกครั้งได้",
+    "errorPopupTitle": "ข้อผิดพลาดของเอกสาร",
     "filesToUpload": "ไฟล์ที่จะอัปโหลด:",
     "linkDescriptionPlaceholder": "คำอธิบาย (ไม่บังคับ)",
     "linkPaperless": "เชื่อมโยงเอกสาร Paperless ที่มีอยู่",
@@ -97,7 +110,9 @@
     "duplicateHint": "หากต้องการอัปโหลดเวอร์ชันใหม่ กรุณาแก้ไขเอกสารก่อน",
     "processingDocument": "เอกสารกำลังถูกประมวลผลโดย Paperless...",
     "syncFailed": "การซิงค์ล้มเหลว",
-    "syncing": "กำลังซิงค์..."
+    "syncing": "กำลังซิงค์...",
+    "taskPermissionDenied": "ส่งไฟล์ของคุณไปยัง Paperless แล้ว แต่บัญชี Paperless นี้ไม่สามารถอ่านงานอัปโหลดได้ MediKeep จะค้นหาเอกสารจากชื่อไฟล์แทน หากต้องการแก้ไข ให้สิทธิ์ดูสำหรับ PaperlessTask แก่บัญชีใน Paperless (การตั้งค่า > ผู้ใช้และกลุ่ม)",
+    "taskPermissionDeniedTitle": "Paperless ไม่สามารถยืนยันการอัปโหลดได้"
   },
   "renderMode": {
     "compactView": "มุมมองแบบกะทัดรัด",

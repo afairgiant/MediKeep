@@ -17,6 +17,7 @@ from app.schemas.lab_result import (
     LabResultCreate,
     LabResultUpdate,
     LabResultResponse,
+    check_ref_range_order,
 )
 
 
@@ -215,7 +216,13 @@ class TestLabResultNumericFieldsCreate:
 
     def test_value_out_of_range_rejected(self):
         with pytest.raises(ValidationError, match="reasonable"):
-            make_create(value=2_000_000)
+            make_create(value=2e15)
+
+    def test_value_large_but_within_range_accepted(self):
+        assert make_create(value=2_000_000).value == 2_000_000
+
+    def test_value_at_upper_bound_accepted(self):
+        assert make_create(value=1e15).value == 1e15
 
     def test_unit_stripped(self):
         result = make_create(unit="  mg/dL  ")
@@ -289,8 +296,8 @@ class TestLabResultNumericFieldsUpdate:
             make_update(value=math.inf)
 
     def test_update_ref_range_inverted_rejected(self):
-        with pytest.raises(ValidationError, match="maximum must be greater"):
-            make_update(ref_range_min=10.0, ref_range_max=5.0)
+        with pytest.raises(ValueError, match="maximum must be greater"):
+            check_ref_range_order(10.0, 5.0)
 
     def test_update_ref_range_text_at_limit_accepted(self):
         text = "x" * 500

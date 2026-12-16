@@ -24,8 +24,15 @@ import {
   IconPhone,
   IconFileText,
 } from '@tabler/icons-react';
-import { getFormFields } from '../../../utils/medicalFormFields';
+import {
+  getFilteredInsuranceFields,
+  getInsuranceFieldsBySection,
+  INSURANCE_COVERAGE_PERIOD_FIELD_NAMES,
+} from '../../../utils/insuranceFieldSections';
 import { isValidPhoneNumber, isPhoneField } from '../../../utils/phoneUtils';
+import { isFieldType } from '../../../utils/fieldTypeConfig';
+import { getCurrencyInputDecoration } from '../../../utils/currency';
+import PractitionerSelectWithCreate from '../practitioners/PractitionerSelectWithCreate';
 import {
   formatDateInputChange,
   parseDateInput,
@@ -34,10 +41,14 @@ import { useFormHandlers } from '../../../hooks/useFormHandlers';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import FormLoadingOverlay from '../../shared/FormLoadingOverlay';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
-import { TagInput } from '../../common/TagInput';
+import TagsField from '../../shared/TagsField';
 import logger from '../../../services/logger';
+import NotesField from '../../shared/NotesField';
 import { useTranslation } from 'react-i18next';
 import { translateField } from '../../../utils/translateField';
+import { getRememberedEditTab } from '../../../utils/editTabHandoff';
+import FormErrorPopup from '../../shared/FormErrorPopup';
+import RecordForm from '../../shared/RecordForm';
 
 const InsuranceFormWrapper = ({
   isOpen,
@@ -52,13 +63,11 @@ const InsuranceFormWrapper = ({
   statusMessage,
   onDocumentManagerRef,
   onFileUploadComplete,
-  onError,
+  practitioners = [],
+  formError = null,
 }) => {
-  const { t } = useTranslation(['medical', 'common', 'shared']);
+  const { t, i18n } = useTranslation(['medical', 'common', 'shared']);
   const { dateInputFormat, dateParser } = useDateFormat();
-
-  // Get insurance form fields
-  const fields = getFormFields('insurance');
 
   // Tab state management
   const [activeTab, setActiveTab] = useState('basic');
@@ -66,6 +75,8 @@ const InsuranceFormWrapper = ({
 
   // Field-level validation errors
   const [fieldErrors, setFieldErrors] = useState({});
+  // This form's own check failed: its messages, shown in the popup
+  const [checkError, setCheckError] = useState(null);
 
   // Form handlers
   const { handleTextInputChange } = useFormHandlers(onInputChange);
@@ -83,10 +94,6 @@ const InsuranceFormWrapper = ({
       error: error,
       component: 'InsuranceFormWrapper',
     });
-
-    if (onError) {
-      onError(error);
-    }
   };
 
   const handleDocumentUploadComplete = (
@@ -111,12 +118,13 @@ const InsuranceFormWrapper = ({
   // Reset tab and clear errors when modal opens/closes
   useEffect(() => {
     if (isOpen) {
-      setActiveTab('basic');
+      setActiveTab(getRememberedEditTab('insurance', 'basic'));
       setFieldErrors({});
     } else {
       setFieldErrors({});
       setIsSubmitting(false);
     }
+    setCheckError(null);
   }, [isOpen]);
 
   // Enhanced submit handler with field-level validation and logging
@@ -137,6 +145,15 @@ const InsuranceFormWrapper = ({
       const newFieldErrors = {};
       let hasErrors = false;
 
+      // Field names as the form shows them, for the messages below
+      const filteredFields = getFilteredInsuranceFields(formData.insurance_type);
+      const fieldLabel = name => {
+        const labelKey = filteredFields.find(f => f.name === name)?.labelKey;
+        return labelKey
+          ? t(labelKey)
+          : t('shared:formValidation.unnamedField', 'A field');
+      };
+
       // Basic required fields validation
       const basicRequiredFields = [
         'insurance_type',
@@ -148,13 +165,16 @@ const InsuranceFormWrapper = ({
       ];
       basicRequiredFields.forEach(field => {
         if (!formData[field] || formData[field].toString().trim() === '') {
-          newFieldErrors[field] = `${field.replace(/_/g, ' ')} is required`;
+          newFieldErrors[field] = t(
+            'shared:formValidation.required',
+            '{{field}} is required.',
+            { field: fieldLabel(field) }
+          );
           hasErrors = true;
         }
       });
 
       // Phone validation using centralized detection
-      const filteredFields = getFilteredFields();
       Object.keys(formData).forEach(fieldName => {
         const fieldConfig = filteredFields.find(f => f.name === fieldName);
         const isPhoneFieldCheck = isPhoneField(fieldName, fieldConfig?.type);
@@ -178,13 +198,19 @@ const InsuranceFormWrapper = ({
       const selectedType = formData.insurance_type;
       if (selectedType === 'prescription') {
         if (!formData.bin_number || formData.bin_number.trim() === '') {
-          newFieldErrors.bin_number =
-            'BIN Number is required for prescription insurance';
+          newFieldErrors.bin_number = t(
+            'errors:form.requiredForPrescription',
+            '{{field}} is required for prescription insurance',
+            { field: fieldLabel('bin_number') }
+          );
           hasErrors = true;
         }
         if (!formData.pcn_number || formData.pcn_number.trim() === '') {
-          newFieldErrors.pcn_number =
-            'PCN Number is required for prescription insurance';
+          newFieldErrors.pcn_number = t(
+            'errors:form.requiredForPrescription',
+            '{{field}} is required for prescription insurance',
+            { field: fieldLabel('pcn_number') }
+          );
           hasErrors = true;
         }
       }
@@ -194,8 +220,10 @@ const InsuranceFormWrapper = ({
         const effectiveDate = new Date(formData.effective_date);
         const expirationDate = new Date(formData.expiration_date);
         if (expirationDate <= effectiveDate) {
-          newFieldErrors.expiration_date =
-            'Expiration date must be after effective date';
+          newFieldErrors.expiration_date = t(
+            'errors:form.expirationBeforeEffective',
+            'Expiration date must be after effective date'
+          );
           hasErrors = true;
         }
       }
@@ -203,6 +231,7 @@ const InsuranceFormWrapper = ({
       // If there are validation errors, set them and prevent submission
       if (hasErrors) {
         setFieldErrors(newFieldErrors);
+        setCheckError(Object.values(newFieldErrors).join('\n'));
         setIsSubmitting(false);
         logger.warn('Insurance form validation failed', {
           fieldErrors: newFieldErrors,
@@ -213,6 +242,7 @@ const InsuranceFormWrapper = ({
 
       // Clear any existing field errors
       setFieldErrors({});
+      setCheckError(null);
 
       await onSubmit(e);
 
@@ -228,115 +258,6 @@ const InsuranceFormWrapper = ({
       setIsSubmitting(false);
       throw error; // Re-throw to let parent handle UI feedback
     }
-  };
-
-  // Filter fields based on insurance type for dynamic rendering
-  const getFilteredFields = () => {
-    const selectedInsuranceType = formData.insurance_type;
-
-    // If no insurance type is selected, show basic fields up to insurance type
-    if (!selectedInsuranceType) {
-      return fields.filter(field => {
-        // Show fields without showFor property and insurance_type field
-        return !field.showFor || field.name === 'insurance_type';
-      });
-    }
-
-    // Filter fields based on showFor property
-    return fields
-      .filter(field => {
-        // Always show fields without showFor property (universal fields)
-        if (!field.showFor) {
-          return true;
-        }
-
-        // Show fields that are specified for the current insurance type
-        if (field.showFor.includes(selectedInsuranceType)) {
-          return true;
-        }
-
-        // Hide fields not meant for this insurance type
-        return false;
-      })
-      .map(field => {
-        // Handle conditional required fields
-        if (
-          field.requiredFor &&
-          field.requiredFor.includes(selectedInsuranceType)
-        ) {
-          return {
-            ...field,
-            required: true,
-          };
-        }
-        return field;
-      });
-  };
-
-  // Group fields by section for tabs
-  const getFieldsBySection = () => {
-    const filteredFields = getFilteredFields();
-
-    const basicFields = filteredFields.filter(
-      f =>
-        !f.type ||
-        f.type === 'divider' ||
-        [
-          'insurance_type',
-          'company_name',
-          'plan_name',
-          'employer_group',
-        ].includes(f.name)
-    );
-
-    const memberFields = filteredFields.filter(f =>
-      [
-        'member_name',
-        'member_id',
-        'policy_holder_name',
-        'relationship_to_holder',
-        'group_number',
-      ].includes(f.name)
-    );
-
-    const coverageFields = filteredFields.filter(
-      f =>
-        ['effective_date', 'expiration_date', 'status', 'is_primary'].includes(
-          f.name
-        ) ||
-        (f.showFor &&
-          ![
-            'customer_service_phone',
-            'preauth_phone',
-            'provider_services_phone',
-            'website_url',
-            'claims_address',
-            'pharmacy_network_info',
-          ].includes(f.name))
-    );
-
-    const contactFields = filteredFields.filter(f =>
-      [
-        'customer_service_phone',
-        'preauth_phone',
-        'provider_services_phone',
-        'website_url',
-        'claims_address',
-        'pharmacy_network_info',
-      ].includes(f.name)
-    );
-
-    const notesField = filteredFields.filter(
-      f => f.name === 'notes' || f.name === 'tags'
-    );
-
-    return {
-      basicFields,
-      memberFields,
-      coverageFields,
-      contactFields,
-      notesField,
-    };
   };
 
   // Render a single field
@@ -413,7 +334,10 @@ const InsuranceFormWrapper = ({
           />
         );
 
-      case 'number':
+      case 'number': {
+        const { prefix, suffix } = isFieldType(field.name, 'currency')
+          ? getCurrencyInputDecoration(i18n.language)
+          : {};
         return (
           <NumberInput
             {...commonProps}
@@ -423,8 +347,11 @@ const InsuranceFormWrapper = ({
             min={field.min}
             max={field.max}
             step={field.step}
+            prefix={prefix}
+            suffix={suffix}
           />
         );
+      }
 
       case 'textarea':
         return (
@@ -433,6 +360,15 @@ const InsuranceFormWrapper = ({
             onChange={handleTextInputChange(field.name)}
             minRows={field.minRows || 3}
             maxRows={field.maxRows || 6}
+          />
+        );
+
+      case 'markdown':
+        return (
+          <NotesField
+            {...commonProps}
+            name={field.name}
+            onChange={handleTextInputChange(field.name)}
           />
         );
 
@@ -451,28 +387,39 @@ const InsuranceFormWrapper = ({
           />
         );
 
+      case 'practitionerSelect':
+        return (
+          <PractitionerSelectWithCreate
+            key={field.name}
+            value={
+              formData[field.name] ? String(formData[field.name]) : null
+            }
+            onChange={value => {
+              onInputChange({
+                target: { name: field.name, value: value || '' },
+              });
+            }}
+            practitioners={practitioners}
+            label={translatedField.label}
+            placeholder={translatedField.placeholder}
+            description={translatedField.description}
+          />
+        );
+
       case 'custom':
         if (field.component === 'TagInput') {
           return (
-            <Box key={field.name}>
-              <Text size="sm" fw={500} mb="xs">
-                {translatedField.label}
-                {field.required && <span style={{ color: 'red' }}> *</span>}
-              </Text>
-              {translatedField.description && (
-                <Text size="xs" c="dimmed" mb="xs">
-                  {translatedField.description}
-                </Text>
-              )}
-              <TagInput
-                value={formData[field.name] || []}
-                onChange={tags => {
-                  onInputChange({ target: { name: field.name, value: tags } });
-                }}
-                placeholder={translatedField.placeholder}
-                maxTags={field.maxTags}
-              />
-            </Box>
+            <TagsField
+              key={field.name}
+              value={formData[field.name] || []}
+              onChange={tags => {
+                onInputChange({ target: { name: field.name, value: tags } });
+              }}
+              label={translatedField.label}
+              description={translatedField.description}
+              placeholder={translatedField.placeholder}
+              maxTags={field.maxTags}
+            />
           );
         }
         return null;
@@ -488,7 +435,7 @@ const InsuranceFormWrapper = ({
     coverageFields,
     contactFields,
     notesField,
-  } = getFieldsBySection();
+  } = getInsuranceFieldsBySection(formData.insurance_type);
 
   return (
     <Modal
@@ -517,7 +464,10 @@ const InsuranceFormWrapper = ({
         type={statusMessage?.type || 'loading'}
       />
 
-      <form onSubmit={handleSubmit}>
+      {/* Mark mandatory fields `required`: RecordForm checks them on every tab */}
+      <RecordForm onSubmit={handleSubmit}>
+        {/* Why a save failed, in a popup over the form (dismissed with OK) */}
+        <FormErrorPopup error={checkError || formError} />
         <Stack gap="lg">
           {/* Tabbed Content */}
           <Tabs value={activeTab} onChange={setActiveTab}>
@@ -598,12 +548,9 @@ const InsuranceFormWrapper = ({
                     <Grid>
                       {coverageFields
                         .filter(f =>
-                          [
-                            'effective_date',
-                            'expiration_date',
-                            'status',
-                            'is_primary',
-                          ].includes(f.name)
+                          INSURANCE_COVERAGE_PERIOD_FIELD_NAMES.includes(
+                            f.name
+                          )
                         )
                         .map(field => (
                           <Grid.Col
@@ -618,12 +565,7 @@ const InsuranceFormWrapper = ({
 
                   {coverageFields.filter(
                     f =>
-                      ![
-                        'effective_date',
-                        'expiration_date',
-                        'status',
-                        'is_primary',
-                      ].includes(f.name)
+                      !INSURANCE_COVERAGE_PERIOD_FIELD_NAMES.includes(f.name)
                   ).length > 0 && (
                     <div>
                       <Divider mt="md" mb="md" />
@@ -637,12 +579,9 @@ const InsuranceFormWrapper = ({
                         {coverageFields
                           .filter(
                             f =>
-                              ![
-                                'effective_date',
-                                'expiration_date',
-                                'status',
-                                'is_primary',
-                              ].includes(f.name)
+                              !INSURANCE_COVERAGE_PERIOD_FIELD_NAMES.includes(
+                                f.name
+                              )
                           )
                           .map(field => (
                             <Grid.Col
@@ -723,7 +662,7 @@ const InsuranceFormWrapper = ({
             </Button>
           </Group>
         </Stack>
-      </form>
+      </RecordForm>
     </Modal>
   );
 };

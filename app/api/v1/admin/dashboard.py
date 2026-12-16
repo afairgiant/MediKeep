@@ -5,7 +5,7 @@ Provides endpoints for the admin dashboard overview with statistics,
 recent activity, and system health information.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -15,12 +15,10 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql import func
 
 from app.api import deps
-from app.core.config import settings
 from app.core.logging.config import get_logger
+from app.core.logging.constants import LogFields
 from app.core.logging.helpers import log_endpoint_error
 from app.core.utils.datetime_utils import (
-    get_application_startup_time,
-    get_application_uptime_seconds,
     get_application_uptime_string,
 )
 from app.models.activity_log import ActivityLog, get_utc_now
@@ -40,6 +38,21 @@ from app.models.models import (
 )
 
 logger = get_logger(__name__, "app")
+
+
+def _log_check_failure(error: Exception, check: str) -> str:
+    """Log a failed admin health check and return text that is safe to send to the client."""
+    logger.error(
+        f"Admin health check failed: {check}: {error}",
+        extra={
+            LogFields.CATEGORY: "app",
+            LogFields.EVENT: "admin_health_check_failed",
+            LogFields.ERROR: str(error),
+            "check": check,
+        },
+    )
+    return "Check failed. See the server logs for details."
+
 
 router = APIRouter()
 
@@ -73,6 +86,13 @@ class RecentActivity(BaseModel):
     description: str
     timestamp: datetime
     user_info: Optional[str] = None
+    # Set on sign_in_lockout_cleared entries, so the page can word them
+    lockout_end_cause: Optional[str] = None
+    lockout_username: Optional[str] = None
+    # Set on entries an agent made through a token (never on a person's entries)
+    actor_type: Optional[str] = None
+    agent_token_name: Optional[str] = None
+    agent_client: Optional[str] = None
 
 
 class SystemHealth(BaseModel):
@@ -160,7 +180,7 @@ def get_dashboard_stats(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error fetching dashboard stats: {str(e)}",
+            detail="Error fetching dashboard stats",
         )
 
 
@@ -185,7 +205,12 @@ def get_recent_activity(
 
     try:
         # Build query for ActivityLog
-        query = db.query(ActivityLog).order_by(desc(ActivityLog.timestamp))
+        # What agents only read stays in the Audit Log, out of this short list
+        query = (
+            db.query(ActivityLog)
+            .filter(ActivityLog.excluding_agent_reads())
+            .order_by(desc(ActivityLog.timestamp))
+        )
 
         # Apply filters if provided
         if action_filter:
@@ -231,6 +256,11 @@ def get_recent_activity(
                     model_name=model_name or "Unknown",
                     action=getattr(log, "action", "unknown"),
                     description=getattr(log, "description", "No description"),
+                    lockout_end_cause=log.lockout_end_cause,
+                    lockout_username=log.lockout_username,
+                    actor_type=log.actor_type,
+                    agent_token_name=log.agent_token_name,
+                    agent_client=log.agent_client,
                     timestamp=getattr(log, "timestamp", get_utc_now()),
                     user_info=(
                         getattr(log.user, "username", None)
@@ -252,7 +282,7 @@ def get_recent_activity(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error fetching recent activity: {str(e)}",
+            detail="Error fetching recent activity",
         )
 
 
@@ -327,8 +357,10 @@ def get_system_health(
             # Look for backup files in common locations
             backup_patterns = [
                 "backups/*.sql",
+                "backups/*.dump",
                 "backups/*.db",
                 "backup/*.sql",
+                "backup/*.dump",
                 "backup/*.db",
                 "*.backup",
                 "*backup*.sql",
@@ -348,7 +380,7 @@ def get_system_health(
                             latest_backup_time = backup_time
 
             if latest_backup_time:
-                last_backup = datetime.fromtimestamp(latest_backup_time)
+                last_backup = datetime.fromtimestamp(latest_backup_time, timezone.utc)
 
         except Exception as e:
             logger.error(f"Error checking backup files: {str(e)}")
@@ -370,7 +402,7 @@ def get_system_health(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error fetching system health: {str(e)}",
+            detail="Error fetching system health",
         )
 
 
@@ -472,21 +504,28 @@ def get_system_metrics(
                 "response_time_ms": api_response_time,
             }
         except Exception as e:
-            services_health["api"] = {"status": "error", "error": str(e)}
+            services_health["api"] = {
+                "status": "error",
+                "error": _log_check_failure(e, "api"),
+            }
 
         # 2. Authentication Service Health (test JWT operations)
         try:
-            from jose import jwt
-
-            from app.core.utils.security import create_access_token
+            from app.core.utils.security import (
+                create_access_token,
+                decode_access_token,
+            )
 
             # Test token creation and verification
             test_token = create_access_token(data={"sub": "health_check"})
             # Test token decoding
-            jwt.decode(test_token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+            decode_access_token(test_token)
             services_health["authentication"] = {"status": "operational"}
         except Exception as e:
-            services_health["authentication"] = {"status": "error", "error": str(e)}
+            services_health["authentication"] = {
+                "status": "error",
+                "error": _log_check_failure(e, "authentication"),
+            }
 
         # 3. Frontend Logging Service Health (check log file writing)
         try:
@@ -498,14 +537,20 @@ def get_system_metrics(
             os.remove(test_log_file)
             services_health["frontend_logging"] = {"status": "operational"}
         except Exception as e:
-            services_health["frontend_logging"] = {"status": "error", "error": str(e)}
+            services_health["frontend_logging"] = {
+                "status": "error",
+                "error": _log_check_failure(e, "frontend_logging"),
+            }
 
         # 4. Admin Interface Health (check admin route accessibility)
         try:
             # Since we're already in an admin route, this is operational
             services_health["admin_interface"] = {"status": "operational"}
         except Exception as e:
-            services_health["admin_interface"] = {"status": "error", "error": str(e)}
+            services_health["admin_interface"] = {
+                "status": "error",
+                "error": _log_check_failure(e, "admin_interface"),
+            }
 
         # Real system performance metrics
         try:
@@ -652,25 +697,8 @@ def get_system_metrics(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error fetching system metrics: {str(e)}",
+            detail="Error fetching system metrics",
         )
-
-
-@router.get("/health-check")
-def quick_health_check():
-    """Quick health check endpoint for monitoring services"""
-    startup_time = get_application_startup_time()
-    uptime_seconds = get_application_uptime_seconds()
-    uptime_info = f"{uptime_seconds}s" if uptime_seconds is not None else "operational"
-
-    return {
-        "status": "healthy",
-        "timestamp": get_utc_now().isoformat(),
-        "service": "medical_records_api",
-        "version": "2.0",
-        "uptime": uptime_info,
-        "startup_time": startup_time.isoformat() if startup_time else None,
-    }
 
 
 @router.get("/test-access")
@@ -760,7 +788,7 @@ def get_storage_health(
                     "write_permission": False,
                     "size_mb": 0,
                     "file_count": 0,
-                    "error": str(e),
+                    "error": _log_check_failure(e, f"directory {dir_name}"),
                 }
                 overall_healthy = False
 
@@ -789,7 +817,7 @@ def get_storage_health(
         }
 
     except Exception as e:
-        return {"status": "error", "error": str(e)}
+        return {"status": "error", "error": _log_check_failure(e, "storage health")}
 
 
 @router.get("/analytics-data")
@@ -978,11 +1006,5 @@ def get_analytics_data(
                 "labels": [f"{i:02d}:00" for i in range(24)],
                 "data": [0] * 24,
             },
-            "error": str(e),
+            "error": _log_check_failure(e, "analytics data"),
         }
-
-
-@router.get("/stats-test")
-def get_dashboard_stats_test():
-    """Simple test endpoint to debug routing issues"""
-    return {"message": "Test endpoint working", "status": "ok"}

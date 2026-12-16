@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import PropTypes from 'prop-types';
 import {
   Modal,
   Tabs,
@@ -8,9 +9,7 @@ import {
   Button,
   Grid,
   TextInput,
-  Textarea,
   Select,
-  Text,
   NumberInput,
 } from '@mantine/core';
 import { DateInput } from '../../adapters/DateInput';
@@ -21,6 +20,7 @@ import {
   IconNotes,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { useLinkPanelDescription } from '../../../hooks/useLinkPanelDescription';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import FormLoadingOverlay from '../../shared/FormLoadingOverlay';
 import SubmitButton from '../../shared/SubmitButton';
@@ -30,11 +30,28 @@ import {
   formatDateInputChange,
 } from '../../../utils/dateUtils';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
-import { TagInput } from '../../common/TagInput';
+import TagsField from '../../shared/TagsField';
 import logger from '../../../services/logger';
 import PractitionerSelectWithCreate from '../practitioners/PractitionerSelectWithCreate';
+import RecordVisitsTab from '../../shared/RecordVisitsTab';
+import { getRememberedEditTab } from '../../../utils/editTabHandoff';
+import { useSubDialog } from '../../../contexts/SubDialogContext';
+import RecordLinkCard from '../../shared/RecordLinkCard';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { RECORD_OWNER_KINDS } from '../../../constants/injurySymptomLinks';
+import {
+  PENDING_LINK_FIELDS,
+  pendingByKind,
+} from '../../../utils/pendingRecordLinks';
+import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
+import NotesField from '../../shared/NotesField';
+import FormErrorPopup from '../../shared/FormErrorPopup';
+import RecordForm from '../../shared/RecordForm';
 
 const ProcedureFormWrapper = ({
+  formError,
+  patientId,
+  navigate,
   isOpen,
   onClose,
   title,
@@ -47,9 +64,11 @@ const ProcedureFormWrapper = ({
   statusMessage,
   onDocumentManagerRef,
   onFileUploadComplete,
-  onError,
 }) => {
   const { t } = useTranslation(['common', 'shared']);
+  const linkPanelDescription = useLinkPanelDescription();
+  // Set when this dialog was opened from inside another one (inline create)
+  const subDialog = useSubDialog();
   const { dateInputFormat, dateParser } = useDateFormat();
 
   // Tab state management
@@ -62,12 +81,14 @@ const ProcedureFormWrapper = ({
   // Reset tab when modal opens/closes
   useEffect(() => {
     if (isOpen) {
-      setActiveTab('basic');
+      setActiveTab(
+        subDialog ? 'basic' : getRememberedEditTab('procedures', 'basic')
+      );
     }
     if (!isOpen) {
       setIsSubmitting(false);
     }
-  }, [isOpen]);
+  }, [isOpen, subDialog]);
 
   const handleDocumentManagerRef = methods => {
     if (onDocumentManagerRef) {
@@ -82,10 +103,6 @@ const ProcedureFormWrapper = ({
       error: error,
       component: 'ProcedureFormWrapper',
     });
-
-    if (onError) {
-      onError(error);
-    }
   };
 
   const handleDocumentUploadComplete = (
@@ -135,9 +152,11 @@ const ProcedureFormWrapper = ({
       title={title}
       size="xl"
       centered
-      zIndex={2000}
+      zIndex={subDialog?.zIndex ?? 2000}
       closeOnClickOutside={!isLoading}
       closeOnEscape={!isLoading}
+      // The loading overlay covers the body, so it covers the whole form when scrolled
+      styles={{ body: { position: 'relative' } }}
     >
       <FormLoadingOverlay
         visible={isSubmitting || isLoading}
@@ -149,7 +168,10 @@ const ProcedureFormWrapper = ({
         type={statusMessage?.type || 'loading'}
       />
 
-      <form onSubmit={handleSubmit}>
+      {/* Mark mandatory fields `required`: RecordForm checks them on every tab */}
+      <RecordForm onSubmit={handleSubmit}>
+        {/* Why a save failed, in a popup over the form (dismissed with OK) */}
+        <FormErrorPopup error={formError} />
         <Stack gap="lg">
           {/* Tabbed Content */}
           <Tabs value={activeTab} onChange={setActiveTab}>
@@ -166,9 +188,20 @@ const ProcedureFormWrapper = ({
               >
                 {t('shared:tabs.clinicalDetails', 'Clinical Details')}
               </Tabs.Tab>
-              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
-                {t('shared:tabs.notes', 'Notes')}
-              </Tabs.Tab>
+              {!subDialog && (
+                <RecordLinkTabButtons
+                  recordPath="procedures"
+                  recordId={editingItem?.id}
+                  pendingLinks={{
+                    visits: formData.pending_visit_links,
+                    labResults: formData.pending_lab_result_links,
+                    imagingStudies: formData.pending_imaging_study_links,
+                    ...pendingByKind(formData, RECORD_OWNER_KINDS.procedures),
+                  }}
+                  activeTab={activeTab}
+                  onSelectTab={setActiveTab}
+                />
+              )}
               <Tabs.Tab
                 value="documents"
                 leftSection={<IconFileText size={16} />}
@@ -176,6 +209,9 @@ const ProcedureFormWrapper = ({
                 {editingItem
                   ? t('shared:tabs.documents', 'Documents')
                   : t('shared:tabs.addFiles', 'Add Files')}
+              </Tabs.Tab>
+              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
+                {t('shared:tabs.notes', 'Notes')}
               </Tabs.Tab>
             </Tabs.List>
 
@@ -245,6 +281,7 @@ const ProcedureFormWrapper = ({
                           },
                         });
                       }}
+                      required
                       placeholder={dateInputFormat}
                       valueFormat={dateInputFormat}
                       dateParser={dateParser}
@@ -373,7 +410,10 @@ const ProcedureFormWrapper = ({
                       }
                       onChange={value =>
                         onInputChange({
-                          target: { name: 'practitioner_id', value: value || '' },
+                          target: {
+                            name: 'practitioner_id',
+                            value: value || '',
+                          },
                         })
                       }
                       practitioners={practitioners}
@@ -448,7 +488,8 @@ const ProcedureFormWrapper = ({
                     />
                   </Grid.Col>
                   <Grid.Col span={12}>
-                    <Textarea
+                    <NotesField
+                      name="description"
                       label={t('shared:labels.description', 'Description')}
                       value={formData.description || ''}
                       onChange={handleTextInputChange('description')}
@@ -460,32 +501,22 @@ const ProcedureFormWrapper = ({
                         'procedures.form.descriptionDesc',
                         'Brief description of the procedure'
                       )}
-                      rows={3}
-                      minRows={2}
-                      autosize
                     />
                   </Grid.Col>
                   <Grid.Col span={12}>
-                    <Box>
-                      <Text size="sm" fw={500} mb="xs">
-                        {t('shared:labels.tags', 'Tags')}
-                      </Text>
-                      <Text size="xs" c="dimmed" mb="xs">
-                        {t(
-                          'procedures.form.tagsDesc',
-                          'Add tags to categorize and organize procedures'
-                        )}
-                      </Text>
-                      <TagInput
-                        value={formData.tags || []}
-                        onChange={tags => {
-                          onInputChange({
-                            target: { name: 'tags', value: tags },
-                          });
-                        }}
-                        placeholder={t('shared:fields.addTags', 'Add tags...')}
-                      />
-                    </Box>
+                    <TagsField
+                      value={formData.tags || []}
+                      onChange={tags => {
+                        onInputChange({
+                          target: { name: 'tags', value: tags },
+                        });
+                      }}
+                      description={t(
+                        'procedures.form.tagsDesc',
+                        'Add tags to categorize and organize procedures'
+                      )}
+                      placeholder={t('shared:fields.addTags', 'Add tags...')}
+                    />
                   </Grid.Col>
                 </Grid>
               </Box>
@@ -514,7 +545,8 @@ const ProcedureFormWrapper = ({
                     />
                   </Grid.Col>
                   <Grid.Col span={12}>
-                    <Textarea
+                    <NotesField
+                      name="anesthesia_notes"
                       label={t(
                         'shared:fields.anesthesiaNotes',
                         'Anesthesia Notes'
@@ -529,13 +561,11 @@ const ProcedureFormWrapper = ({
                         'procedures.form.anesthesiaNotesDesc',
                         'Additional anesthesia information'
                       )}
-                      rows={3}
-                      minRows={2}
-                      autosize
                     />
                   </Grid.Col>
                   <Grid.Col span={12}>
-                    <Textarea
+                    <NotesField
+                      name="procedure_complications"
                       label={t('shared:fields.complications', 'Complications')}
                       value={formData.procedure_complications || ''}
                       onChange={handleTextInputChange(
@@ -549,19 +579,122 @@ const ProcedureFormWrapper = ({
                         'procedures.form.complicationsDesc',
                         'Any issues or complications that occurred'
                       )}
-                      rows={3}
-                      minRows={2}
-                      autosize
                     />
                   </Grid.Col>
                 </Grid>
               </Box>
             </Tabs.Panel>
 
+            {/* Visits Tab (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <Tabs.Panel value="visits">
+                <Box mt="md">
+                  {activeTab === 'visits' && (
+                    <RecordVisitsTab
+                      recordType="procedures"
+                      recordId={editingItem?.id}
+                      description={linkPanelDescription('visits', 'procedure')}
+                      patientId={patientId}
+                      pendingLinks={formData.pending_visit_links}
+                      onPendingChange={next =>
+                        onInputChange({
+                          target: { name: 'pending_visit_links', value: next },
+                        })
+                      }
+                      navigate={navigate}
+                    />
+                  )}
+                </Box>
+              </Tabs.Panel>
+            )}
+
+            {/* Lab Results Tab (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <Tabs.Panel value="labResults">
+                <Box mt="md">
+                  {activeTab === 'labResults' && (
+                    <RecordLinkCard
+                      kind="labResults"
+                      recordPath="procedures"
+                      recordId={editingItem?.id}
+                      description={linkPanelDescription(
+                        'labResults',
+                        'procedure'
+                      )}
+                      patientId={patientId}
+                      pendingLinks={formData.pending_lab_result_links}
+                      onPendingChange={next =>
+                        onInputChange({
+                          target: {
+                            name: 'pending_lab_result_links',
+                            value: next,
+                          },
+                        })
+                      }
+                      navigate={navigate}
+                    />
+                  )}
+                </Box>
+              </Tabs.Panel>
+            )}
+
+            {/* Imaging Studies Tab (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <Tabs.Panel value="imagingStudies">
+                <Box mt="md">
+                  {activeTab === 'imagingStudies' && (
+                    <RecordLinkCard
+                      kind="imagingStudies"
+                      recordPath="procedures"
+                      recordId={editingItem?.id}
+                      description={linkPanelDescription(
+                        'imagingStudies',
+                        'procedure'
+                      )}
+                      patientId={patientId}
+                      pendingLinks={formData.pending_imaging_study_links}
+                      onPendingChange={next =>
+                        onInputChange({
+                          target: {
+                            name: 'pending_imaging_study_links',
+                            value: next,
+                          },
+                        })
+                      }
+                      navigate={navigate}
+                    />
+                  )}
+                </Box>
+              </Tabs.Panel>
+            )}
+
+            {/* Injuries and Symptoms Tabs (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <RecordLinkPanels
+                kinds={RECORD_OWNER_KINDS.procedures}
+                recordPath="procedures"
+                record="procedure"
+                recordId={editingItem?.id}
+                activeTab={activeTab}
+                patientId={patientId}
+                pendingLinks={pendingByKind(
+                  formData,
+                  RECORD_OWNER_KINDS.procedures
+                )}
+                onPendingChange={(kind, next) =>
+                  onInputChange({
+                    target: { name: PENDING_LINK_FIELDS[kind], value: next },
+                  })
+                }
+                navigate={navigate}
+              />
+            )}
+
             {/* Notes Tab */}
             <Tabs.Panel value="notes">
               <Box mt="md">
-                <Textarea
+                <NotesField
+                  name="notes"
                   label={t('shared:labels.clinicalNotes', 'Clinical Notes')}
                   value={formData.notes || ''}
                   onChange={handleTextInputChange('notes')}
@@ -573,9 +706,6 @@ const ProcedureFormWrapper = ({
                     'procedures.form.clinicalNotesDesc',
                     'Additional information about this procedure'
                   )}
-                  rows={5}
-                  minRows={3}
-                  autosize
                 />
               </Box>
             </Tabs.Panel>
@@ -615,9 +745,15 @@ const ProcedureFormWrapper = ({
             </SubmitButton>
           </Group>
         </Stack>
-      </form>
+      </RecordForm>
     </Modal>
   );
+};
+
+ProcedureFormWrapper.propTypes = {
+  formError: PropTypes.string,
+  patientId: PropTypes.number,
+  navigate: PropTypes.func,
 };
 
 export default ProcedureFormWrapper;

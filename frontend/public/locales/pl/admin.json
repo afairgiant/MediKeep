@@ -39,14 +39,54 @@
   },
   "auditLog": {
     "actionFilter": "Działanie",
+    "actions": {
+      "activated": "Aktywowano",
+      "backup_codes_regenerated": "Kody zapasowe wygenerowane ponownie",
+      "backup_created": "Utworzono kopię zapasową",
+      "cancelled": "Anulowano",
+      "completed": "Ukończono",
+      "created": "Utworzono",
+      "deactivated": "Dezaktywowano",
+      "deleted": "Usunięto",
+      "downloaded": "Pobrano",
+      "login": "Zalogowano",
+      "login_failed": "Nieudane logowanie",
+      "logout": "Wylogowano",
+      "maintenance_completed": "Zakończono konserwację",
+      "maintenance_started": "Rozpoczęto konserwację",
+      "sessions_revoked": "Inne urządzenia wylogowane",
+      "sign_in_lockout_cleared": "Blokada logowania zdjęta",
+      "two_factor_disabled": "Weryfikacja dwuetapowa wyłączona",
+      "two_factor_enabled": "Weryfikacja dwuetapowa włączona",
+      "two_factor_reset": "Weryfikacja dwuetapowa zresetowana",
+      "updated": "Zaktualizowano",
+      "uploaded": "Przesłano",
+      "viewed": "Wyświetlono"
+    },
+    "actorFilter": "Kto wykonał",
+    "actorMcp": "Tylko agenci AI (MCP)",
     "dateRange": "Zakres dat",
     "entityTypeFilter": "Typ encji",
     "errorLoading": "Błąd podczas ładowania dziennika audytu",
+    "failureReasons": {
+      "code_reused": "Kod już użyty",
+      "deactivated": "Konto dezaktywowane",
+      "locked": "Zbyt wiele błędów, zablokowano",
+      "unknown_user": "Nieznana nazwa użytkownika",
+      "wrong_code": "Błędny kod",
+      "wrong_password": "Błędne hasło"
+    },
     "filterByAction": "Filtruj według działania",
+    "filterByActor": "Filtruj według wykonawcy",
     "filterByDateRange": "Filtruj według zakresu dat",
     "filterByEntityType": "Filtruj według typu encji",
     "filterByUser": "Filtruj według użytkownika",
     "loading": "Ładowanie dziennika audytu...",
+    "lockoutEnded": {
+      "admin": "Blokada logowania zdjęta przez administratora: {{username}}",
+      "expired": "Blokada logowania wygasła automatycznie: {{username}}",
+      "restart": "Blokada logowania zakończona przez restart serwera: {{username}}"
+    },
     "noLogs": "Nie znaleziono dzienników aktywności",
     "pageInfo": "strona {{page}} z {{totalPages}}",
     "searchAriaLabel": "Szukaj w dzienniku aktywności",
@@ -56,10 +96,12 @@
     "system": "System",
     "tableHeaders": {
       "action": "Działanie",
+      "device": "Urządzenie",
       "entityType": "Typ encji",
       "recordId": "ID rekordu",
       "timestamp": "Znacznik czasowy"
     },
+    "unknownUser": "Nieznany użytkownik",
     "viewRecord": "Wyświetl rekord {{type}}",
     "viewRecordAriaLabel": "Wyświetl {{type}} #{{id}}"
   },
@@ -91,7 +133,6 @@
       "completeCleanup": "Pełne czyszczenie systemu",
       "deleteBackup": "Usuń kopię zapasową",
       "deleteConfirm": "Czy na pewno chcesz usunąć kopię zapasową \"{{filename}}\"?",
-      "discardChanges": "Odrzuć zmiany",
       "executeCleanup": "Wykonaj czyszczenie",
       "proceedWithRestore": "Kontynuuj z przywróceniem",
       "restoreFromBackup": "Przywróć z kopii zapasowej",
@@ -99,10 +140,7 @@
       "restorePreview": "Podgląd przywrócenia",
       "restoreSafetyNote": "Kopia zapasowa bezpieczeństwa zostanie automatycznie utworzona przed rozpoczęciem procesu przywracania.",
       "restoreWarning": "Spowoduje to przywrócenie z kopii zapasowej i ZASTĄPIENIE bieżących danych!",
-      "stayOnSettings": "Pozostań w ustawieniach",
-      "typeCleanupToConfirm": "Wpisz <strong>CLEANUP</strong> aby potwierdzić",
-      "unsavedChanges": "Niezapisane zmiany",
-      "unsavedWarning": "Masz niezapisane zmiany w ustawieniach przechowywania. Opuszczenie tej karty spowoduje odrzucenie zmian."
+      "typeCleanupToConfirm": "Wpisz <strong>CLEANUP</strong> aby potwierdzić"
     },
     "operations": {
       "advancedOptions": "Opcje zaawansowane",
@@ -117,11 +155,11 @@
       "fullBackup": "Pełna kopia zapasowa systemu",
       "fullBackupDesc": "Kompletna kopia zapasowa (baza danych + pliki)",
       "invalidFileType": "Nieprawidłowy typ pliku",
-      "invalidFileTypeDesc": "Proszę wybrać plik kopii zapasowej .sql lub .zip.",
+      "invalidFileTypeDesc": "Proszę wybrać plik kopii zapasowej .dump, .sql lub .zip.",
       "moreOptions": "Więcej opcji",
       "title": "Operacje kopii zapasowych",
       "uploadBackup": "Prześlij kopię zapasową",
-      "uploadBackupDesc": "Prześlij zewnętrzny plik kopii zapasowej (.sql lub .zip)"
+      "uploadBackupDesc": "Prześlij zewnętrzny plik kopii zapasowej (.dump, .sql lub .zip)"
     },
     "preview": {
       "affectedData": "Dane, których dotyczy przywrócenie",
@@ -139,57 +177,53 @@
       "restoreMethod": "Metoda przywracania",
       "unknownType": "Nieznany typ kopii zapasowej"
     },
-    "retention": {
-      "backupsUnit": "kopie zapasowe",
-      "currentStatus_one": "<strong>Bieżący status:</strong> {{count}} kopia zapasowa przechowywana (maks: {{max}})",
-      "currentStatus_other": "<strong>Bieżący status:</strong> {{count}} kopii zapasowych przechowywanych (maks: {{max}})",
-      "daysUnit": "dni",
-      "maximumCount": "Maksymalna liczba kopii zapasowych",
-      "maximumCountDesc": "Ostrzegaj, gdy liczba kopii zapasowych przekroczy ten limit (opcjonalnie)",
-      "minimumCount": "Minimalna liczba kopii zapasowych",
-      "minimumCountDesc": "Zawsze przechowuj co najmniej tę liczbę kopii zapasowych (niezależnie od wieku)",
-      "priority": "<strong>Priorytet:</strong> Minimalna liczba zawsze ma pierwszeństwo nad limitami czasowymi",
-      "retentionDays": "Przechowywanie kopii zapasowych (dni)",
-      "retentionDaysDesc": "Usuń kopie zapasowe starsze niż ten okres (poza minimalną liczbą)",
-      "retentionLogic": "Logika przechowywania",
-      "saveRetention": "Zapisz ustawienia przechowywania",
-      "timeBasedCleanup": "<strong>Czyszczenie czasowe:</strong> Usuń kopie zapasowe starsze niż {{days}} dni (poza minimalną liczbą)",
-      "title": "Ustawienia przechowywania kopii zapasowych"
-    },
     "schedule": {
+      "changeInSettings": "Zmień harmonogram i przechowywanie",
       "completedSuccessfully": "Zakończono pomyślnie",
-      "dayOfWeek": "Dzień tygodnia",
-      "dayOfWeekDesc": "W który dzień powinna się wykonać cotygodniowa kopia zapasowa?",
-      "days": {
-        "fri": "Piątek",
-        "mon": "Poniedziałek",
-        "sat": "Sobota",
-        "sun": "Niedziela",
-        "thu": "Czwartek",
-        "tue": "Wtorek",
-        "wed": "Środa"
-      },
+      "dayOfMonth": "Dzień miesiąca",
+      "dayOfMonthDesc": "Do 28., aby kopia była wykonywana co miesiąc.",
+      "daysOfWeek": "Dni tygodnia",
+      "daysOfWeekDesc": "W które dni ma być wykonywana kopia zapasowa?",
       "failed": "Nie powiodło się: {{error}}",
       "frequency": "Częstotliwość kopii zapasowych",
       "frequencyDesc": "Zaplanuj automatyczne pełne kopie zapasowe (baza danych + pliki)",
+      "intervalHours": "Uruchamiaj co",
+      "intervalHoursDesc": "Godziny między kopiami zapasowymi, maksymalnie tydzień.",
       "lastBackup": "Ostatnia kopia zapasowa:",
       "nextScheduledRun": "Następne zaplanowane uruchomienie",
+      "noDays": "Wybierz co najmniej jeden dzień.",
       "presets": {
         "daily": "Codziennie",
-        "every12Hours": "Co 12 godzin",
-        "every6Hours": "Co 6 godzin"
+        "interval": "Co N godzin",
+        "monthly": "Co miesiąc"
       },
-      "saveSchedule": "Zapisz harmonogram",
+      "preview": {
+        "cleanupOff": "Automatyczne czyszczenie jest wyłączone, więc kopie się gromadzą, dopóki nie wyczyścisz ich ręcznie.",
+        "estimate_few": "Czyszczenie zachowuje około {{count}} zaplanowanych kopii, około {{size}}.",
+        "estimate_many": "Czyszczenie zachowuje około {{count}} zaplanowanych kopii, około {{size}}.",
+        "estimate_one": "Czyszczenie zachowuje około {{count}} zaplanowanej kopii, około {{size}}.",
+        "estimate_other": "Czyszczenie zachowuje około {{count}} zaplanowanej kopii, około {{size}}.",
+        "failed": "Nie udało się wczytać podglądu.",
+        "loading": "Aktualizowanie podglądu",
+        "nextRuns": "Następne uruchomienia: {{runs}}"
+      },
+      "summary": {
+        "daily": "Codziennie o {{time}}",
+        "hourly": "Co godzinę",
+        "interval_few": "Co {{count}} godziny",
+        "interval_many": "Co {{count}} godzin",
+        "interval_one": "Co {{count}} godzinę",
+        "interval_other": "Co {{count}} godziny",
+        "monthly": "Co miesiąc, dnia {{day}}, o {{time}}",
+        "weekly": "{{days}} o {{time}}"
+      },
       "timeOfDay": "Godzina dnia",
       "timeOfDayDesc": "Kiedy powinna działać kopia zapasowa? (format 24-godzinny)",
+      "timeZone": "Strefa czasowa: {{zone}}",
       "title": "Harmonogram automatycznych kopii zapasowych",
       "unknownError": "Nieznany błąd"
     },
-    "subtitle": "Twórz i zarządzaj kopiami zapasowymi systemu",
-    "tabs": {
-      "backups": "Kopie zapasowe"
-    },
-    "unsavedBadge": "Niezapisane"
+    "subtitle": "Twórz i zarządzaj kopiami zapasowymi systemu"
   },
   "createUser": {
     "autoFeatures": {
@@ -294,6 +328,7 @@
     "clearFilter": "Wyczyść filtr",
     "descriptions": {
       "allergy": "Alergie i reakcje uczuleniowe pacjentów",
+      "blood_donation": "Donacje krwi, osocza i płytek krwi z wynikami badań wstępnych",
       "condition": "Schorzenia medyczne i diagnozy",
       "emergency_contact": "Informacje kontaktowe w sytuacjach awaryjnych dla pacjentów",
       "encounter": "Wizyty i spotkania z pacjentami",
@@ -309,12 +344,12 @@
       "lab_result": "Wyniki badań laboratoryjnych i wartości",
       "lab_result_file": "Dokumenty wyników laboratoriów i załączniki",
       "medical_equipment": "Urządzenia medyczne i sprzęt przepisany pacjentom",
-      "medical_specialty": "Medical specialties (e.g. Cardiology) assigned to practitioners",
+      "medical_specialty": "Specjalizacje medyczne (np. kardiologia) przypisane do lekarzy",
       "medication": "Przepisane leki i dawkowanie",
       "patient": "Dane demograficzne i informacje kontaktowe pacjenta",
       "patient_share": "Relacje udostępniania danych pacjentów między użytkownikami",
       "pharmacy": "Lokalizacje aptek i informacje kontaktowe",
-      "practice": "Medical practices — contact details and multiple locations",
+      "practice": "Praktyki lekarskie — dane kontaktowe i wiele lokalizacji",
       "practitioner": "Pracownicy opieki zdrowotnej i specjaliści",
       "procedure": "Procedury medyczne i operacje",
       "symptom": "Definicje objawów i ich śledzenie",
@@ -324,8 +359,20 @@
       "vitals": "Ciśnienie krwi, tętno, temperatura"
     },
     "displayNames": {
-      "medical_specialty": "Medical Specialties",
-      "practice": "Practices"
+      "encounter": "Wizyty",
+      "entity_file": "Załączniki",
+      "family_condition": "Choroby w rodzinie",
+      "family_history_share": "Udostępnienia historii rodzinnej",
+      "family_member": "Członkowie rodziny",
+      "injury_type": "Rodzaje urazów",
+      "invitation": "Zaproszenia",
+      "lab_result_file": "Pliki laboratoryjne",
+      "medical_specialty": "Specjalizacje medyczne",
+      "patient": "Pacjenci",
+      "patient_share": "Udostępnienia pacjentów",
+      "practice": "Praktyki",
+      "symptom_occurrence": "Wystąpienia objawów",
+      "user": "Użytkownicy"
     },
     "fallbackWarning": "Nie można załadować modeli z serwera. Wyświetlanie wbudowanej listy modeli.",
     "filterAriaLabel": "Filtruj modele danych",
@@ -341,7 +388,7 @@
   "fieldRenderer": {
     "autoGenerated": "Automatycznie generowane",
     "autoPopulated": "Automatycznie wypełniane z bieżącego użytkownika",
-    "computedField": "Computed from related record (read-only)",
+    "computedField": "Obliczone na podstawie powiązanego rekordu (tylko do odczytu)",
     "enterField": "Wpisz {{field}}...",
     "enterPassword": "Wpisz hasło dla nowego użytkownika...",
     "notApplicable": "Nie dotyczy",
@@ -396,11 +443,6 @@
       "title": "Wydajność aplikacji"
     },
     "scheduled": "Zaplanowane: {{schedule}}",
-    "schedulePresets": {
-      "daily": "Codziennie",
-      "every_12_hours": "Co 12 godzin",
-      "every_6_hours": "Co 6 godzin"
-    },
     "services": {
       "adminInterface": "Interfejs administracyjny",
       "apiStatus": "Status API",
@@ -426,9 +468,107 @@
     "subtitle": "Stan systemu w czasie rzeczywistym i metryki wydajności",
     "title": "Monitor stanu systemu"
   },
+  "mcp": {
+    "instance": {
+      "description": "Gdy wyłączone, każde żądanie MCP jest odrzucane. Tokeny i ustawienia użytkowników są zachowywane i działają ponownie po ponownym włączeniu.",
+      "label": "Zezwalaj na dostęp AI (MCP) w tej instancji",
+      "turnedOff": "MCP wyłączone dla tej instancji",
+      "turnedOn": "MCP włączone dla tej instancji"
+    },
+    "loadFailed": "Nie udało się wczytać ustawień dostępu AI (MCP)",
+    "preview": "Wersja zapoznawcza",
+    "subtitle": "Dostęp do dokumentacji medycznej dla agentów AI przez Model Context Protocol",
+    "title": "Dostęp AI (MCP)",
+    "tokenLifetime": {
+      "label": "Maksymalna ważność tokenów (dni)",
+      "description": "Od 1 do {{limit}} dni. Dotyczy to także istniejących tokenów, więc obniżenie limitu może od razu unieważnić niektóre z nich. Wygasłego tokenu nie można przywrócić.",
+      "save": "Zapisz ważność",
+      "saved": "Zapisano maksymalną ważność tokenów."
+    },
+    "users": {
+      "title": "Użytkownicy",
+      "search": "Szukaj po imieniu, nazwie użytkownika lub e-mailu",
+      "statusFilter": {
+        "label": "Filtruj według stanu",
+        "all": "Dowolny stan",
+        "allowed": "Dozwolony",
+        "not_allowed": "Niedozwolony",
+        "with_tokens": "Z aktywnymi tokenami"
+      },
+      "badge": {
+        "notAllowed": "Niedozwolony",
+        "off": "Dozwolony, wyłączony",
+        "on_one": "Włączony, {{count}} token",
+        "on_few": "Włączony, {{count}} tokeny",
+        "on_many": "Włączony, {{count}} tokenów",
+        "on_other": "Włączony, {{count}} tokena",
+        "offWithTokens_one": "Dozwolony, wyłączony, {{count}} token",
+        "offWithTokens_few": "Dozwolony, wyłączony, {{count}} tokeny",
+        "offWithTokens_many": "Dozwolony, wyłączony, {{count}} tokenów",
+        "offWithTokens_other": "Dozwolony, wyłączony, {{count}} tokena"
+      },
+      "selectPage": "Zaznacz wszystkich na tej stronie",
+      "selectUser": "Zaznacz użytkownika {{username}}",
+      "allUsersMenu": "Wszyscy użytkownicy",
+      "actions": {
+        "allow": "Zezwól",
+        "disallow": "Zabroń",
+        "revoke": "Unieważnij tokeny"
+      },
+      "allActions": {
+        "allow": "Zezwól wszystkim",
+        "disallow": "Zabroń wszystkim",
+        "revoke": "Unieważnij wszystkie tokeny"
+      },
+      "confirm": {
+        "allowAll": "Każdy obecnie istniejący użytkownik będzie mógł włączyć dostęp AI, także ci, których nie pokazuje wyszukiwanie ani filtr. Dodani później zaczynają bez pozwolenia.",
+        "disallowAll": "Dotyczy to wszystkich użytkowników, także niewidocznych w wyszukiwaniu lub filtrze. Ich tokeny zostaną unieważnione, a dostęp AI wyłączony. Dostaną powiadomienie, jeśli mają włączone to zdarzenie.",
+        "revokeAll": "Unieważnione zostaną wszystkie tokeny wszystkich użytkowników, także niewidocznych w wyszukiwaniu lub filtrze. Ich agenci natychmiast tracą dostęp. Użytkownicy dostaną powiadomienie, jeśli mają włączone to zdarzenie.",
+        "disallow_one": "Zabronić dostępu {{count}} użytkownikowi? Jego tokeny zostaną unieważnione, a dostęp AI wyłączony. Dostanie powiadomienie, jeśli ma włączone to zdarzenie.",
+        "disallow_few": "Zabronić dostępu {{count}} użytkownikom? Ich tokeny zostaną unieważnione, a dostęp AI wyłączony. Dostaną powiadomienie, jeśli mają włączone to zdarzenie.",
+        "disallow_many": "Zabronić dostępu {{count}} użytkownikom? Ich tokeny zostaną unieważnione, a dostęp AI wyłączony. Dostaną powiadomienie, jeśli mają włączone to zdarzenie.",
+        "disallow_other": "Zabronić dostępu {{count}} użytkownika? Tokeny zostaną unieważnione, a dostęp AI wyłączony. Powiadomienie przyjdzie, jeśli to zdarzenie jest włączone.",
+        "revoke_one": "Unieważnić wszystkie tokeny {{count}} użytkownika? Jego agenci natychmiast tracą dostęp. Dostanie powiadomienie, jeśli ma włączone to zdarzenie.",
+        "revoke_few": "Unieważnić wszystkie tokeny {{count}} użytkowników? Ich agenci natychmiast tracą dostęp. Dostaną powiadomienie, jeśli mają włączone to zdarzenie.",
+        "revoke_many": "Unieważnić wszystkie tokeny {{count}} użytkowników? Ich agenci natychmiast tracą dostęp. Dostaną powiadomienie, jeśli mają włączone to zdarzenie.",
+        "revoke_other": "Unieważnić wszystkie tokeny {{count}} użytkownika? Agenci natychmiast tracą dostęp. Powiadomienie przyjdzie, jeśli to zdarzenie jest włączone."
+      },
+      "empty": "Brak pasujących użytkowników.",
+      "loadFailed": "Nie udało się wczytać użytkowników.",
+      "selected_one": "Zaznaczono {{count}} użytkownika",
+      "selected_few": "Zaznaczono {{count}} użytkowników",
+      "selected_many": "Zaznaczono {{count}} użytkowników",
+      "selected_other": "Zaznaczono {{count}} użytkownika"
+    },
+    "userSection": {
+      "allowedLabel": "Może korzystać z MCP",
+      "changedBy": "Ostatnia zmiana: {{admin}}, {{date}}",
+      "changedOn": "Ostatnia zmiana {{date}}",
+      "disallowTitle": "Zabronić dostępu AI?",
+      "disallowBody": "Tokeny użytkownika {{username}} zostaną unieważnione, a dostęp AI wyłączony. Ustawienia dostępu zostaną zachowane. Powiadomienie przyjdzie, jeśli to zdarzenie jest włączone.",
+      "userSwitch": "Włączone przez użytkownika",
+      "on": "Tak",
+      "off": "Nie",
+      "tokens": "Aktywne tokeny",
+      "noTokens": "Brak",
+      "revoke": "Unieważnij",
+      "revokeNamed": "Unieważnij {{name}}",
+      "created": "Utworzono",
+      "expires": "Wygasa",
+      "lastUsed": "Ostatnio użyty",
+      "neverUsed": "Nigdy",
+      "client": "Klient",
+      "clientUnknown": "Nie podano",
+      "revokeTitle": "Unieważnić token?",
+      "revokeBody": "Agent korzystający z „{{name}}” natychmiast traci dostęp. {{username}} dostanie powiadomienie, jeśli to zdarzenie jest włączone.",
+      "revokeAllBody": "Wszyscy agenci używający tokenów użytkownika {{username}} natychmiast tracą dostęp. Powiadomienie przyjdzie, jeśli to zdarzenie jest włączone.",
+      "loadFailed": "Nie udało się wczytać dostępu AI tego użytkownika.",
+      "auditLink": "Zobacz aktywność agentów w dzienniku audytu"
+    }
+  },
   "medicalSpecialty": {
-    "description": "Description",
-    "name": "Name"
+    "description": "Opis",
+    "name": "Nazwa"
   },
   "models": {
     "backToDataModels": "Powrót do modeli danych",
@@ -505,48 +645,117 @@
   },
   "practices": {
     "locations": {
-      "add": "Add location",
-      "empty": "No locations yet.",
-      "labelField": "Label",
-      "labelPlaceholder": "Main office",
-      "locationNumber": "Location {{num}}",
-      "moveDown": "Move down",
-      "moveUp": "Move up",
-      "title": "Locations"
+      "add": "Dodaj lokalizację",
+      "empty": "Brak lokalizacji.",
+      "labelField": "Etykieta",
+      "labelPlaceholder": "Główny gabinet",
+      "locationNumber": "Lokalizacja {{num}}",
+      "moveDown": "Przenieś w dół",
+      "moveUp": "Przenieś w górę",
+      "title": "Lokalizacje"
     },
-    "subtitle": "Manage medical practices — contact details, locations, and more.",
-    "title": "Practices"
+    "subtitle": "Zarządzaj praktykami lekarskimi — dane kontaktowe, lokalizacje i inne.",
+    "title": "Praktyki"
   },
   "practitioner": {
-    "quickAddSpecialty": "Add new specialty",
-    "specialtyPlaceholder": "Select a specialty",
-    "specialtySaved": "Specialty ready to use"
+    "quickAddSpecialty": "+ Dodaj nową specjalizację…",
+    "specialtyPlaceholder": "Wybierz specjalizację",
+    "specialtySaved": "Specjalizacja gotowa do użycia"
   },
   "settings": {
+    "backups": {
+      "autoCleanup": "Automatycznie usuwaj stare kopie zapasowe",
+      "autoCleanupDesc": "Po każdej zaplanowanej kopii zapasowej usuwa kopie starsze niż poniższy limit, w tym utworzone ręcznie.",
+      "maxCount": "Oczekiwane maksimum",
+      "maxCountDesc": "Tylko informacyjnie. Kopie powyżej tej liczby nie są usuwane ani blokowane.",
+      "minCount": "Zawsze zachowuj co najmniej",
+      "minCountDesc": "Najnowsze udane kopie zapasowe są zachowywane niezależnie od wieku. Nieudane próby się nie liczą.",
+      "operationsLink": "Twórz, pobieraj i przywracaj kopie zapasowe na stronie Zarządzanie kopiami zapasowymi",
+      "retentionDays": "Usuwaj kopie zapasowe starsze niż",
+      "retentionDaysDesc": "Czyszczenie nigdy nie schodzi poniżej minimalnej liczby.",
+      "scheduleUnavailable": "Nie udało się wczytać harmonogramu kopii zapasowych."
+    },
     "dataRetention": {
-      "title": "Przechowywanie danych",
-      "trashRetention": "Przechowywanie kosza",
-      "trashRetentionDesc": "Liczba dni przechowywania usuniętych plików w koszu przed stałym usunięciem"
+      "trashRetention": "Przechowuj usunięte pliki w koszu przez",
+      "trashRetentionDesc": "Po tym czasie pliki w koszu są usuwane na stałe.",
+      "keepForever": "Przechowuj zawsze",
+      "activityLogRetention": "Przechowuj historię aktywności przez",
+      "activityLogRetentionDesc": "Gdy ustawiono limit, starsze wpisy, w tym logowania i ich adresy IP, są usuwane raz dziennie. Znikają również z dziennika audytu i ostatniej aktywności.",
+      "notificationHistoryRetention": "Przechowuj historię powiadomień przez",
+      "notificationHistoryRetentionDesc": "Gdy ustawiono limit, starsze wysłane powiadomienia są usuwane raz dziennie, również z historii powiadomień każdego użytkownika w jego ustawieniach."
+    },
+    "deployment": {
+      "autoRedirectDesc": "Pozostaje poza aplikacją z tego samego powodu co tryb tylko SSO.",
+      "logLevel": "Poziom logowania",
+      "logLevelDesc": "Jak szczegółowo serwer zapisuje logi.",
+      "privateUrls": "Prywatne adresy integracji",
+      "privateUrlsDesc": "Czy Paperless i Papra mogą używać adresów LAN, pętli zwrotnej lub Dockera.",
+      "ssoOnlyDesc": "Pozostaje poza aplikacją, aby awarię dostawcy tożsamości zawsze można było cofnąć, edytując plik compose."
+    },
+    "errors": {
+      "minAboveMax": "Nie może przekraczać maksymalnej liczby kopii zapasowych.",
+      "outOfRange": "Wpisz liczbę całkowitą od {{min}} do {{max}}.",
+      "scheduleNotSaved": "Pozostałe zmiany zapisano, ale harmonogramu kopii zapasowych nie: {{error}}"
+    },
+    "groups": {
+      "accounts": "Konta",
+      "backupCleanup": "Czyszczenie kopii zapasowych",
+      "deployment": "Zmień je w docker-compose.yml lub .env, a następnie uruchom ponownie",
+      "retention": "Przechowywanie",
+      "updates": "Aktualizacje"
     },
     "loading": "Ładowanie ustawień...",
-    "resetAll": "Zresetuj wszystko",
-    "saveAllChanges": "Zapisz wszystkie zmiany",
+    "saveBar": {
+      "discard": "Odrzuć",
+      "region": "Niezapisane zmiany",
+      "save": "Zapisz zmiany",
+      "saved": "Ustawienia zapisane",
+      "unsaved_one": "{{count}} niezapisana zmiana",
+      "unsaved_other": "Niezapisane zmiany: {{count}}"
+    },
+    "sections": {
+      "backups": "Kopie zapasowe",
+      "data": "Dane i przechowywanie",
+      "deployment": "Ustawione we wdrożeniu",
+      "general": "Ogólne",
+      "users": "Użytkownicy i logowanie"
+    },
+    "source": {
+      "composeOverridden": "Compose ustawia {{value}}; zamiast tego używana jest zapisana wartość.",
+      "default": "Domyślne",
+      "env": "Z pliku compose",
+      "reset": "Przywróć domyślne",
+      "saved": "Zapisane tutaj"
+    },
     "sso": {
       "autoRedirect": "Automatyczne przekierowanie do dostawcy",
       "envOnly": "Te ustawienia są określane przez zmienne środowiskowe i nie można ich tutaj zmienić.",
+      "howToEnable": "Jak je włączyć",
+      "off": "Logowanie jednokrotne jest wyłączone",
       "ssoDisabledInfo": "SSO jest obecnie wyłączone. Aby włączyć SSO, skonfiguruj następujące zmienne środowiskowe i uruchom ponownie aplikację:",
       "ssoOnly": "Tryb tylko SSO",
       "ssoRegistration": "Rejestracja SSO",
-      "testConnection": "Testuj połączenie",
-      "testConnectionDesc": "Przetestuj połączenie dostawcy SSO i konfigurację",
+      "testFailed": "Test połączenia nie powiódł się",
       "testSsoConnection": "Przetestuj połączenie SSO",
       "title": "Logowanie jednokrotne (SSO)"
     },
-    "subtitle": "Konfiguruj ustawienia systemowe i zasady przechowywania",
-    "title": "Ustawienia administracyjne",
+    "subtitle": "Ustawienia systemowe tej instancji MediKeep",
+    "title": "Ustawienia",
+    "units": {
+      "backups": "kopii",
+      "days": "dni",
+      "hours": "godz."
+    },
+    "updates": {
+      "releaseCheck": "Sprawdzaj aktualizacje",
+      "releaseCheckDesc": "Pokazuje zalogowanym użytkownikom w stopce strony i obok numeru wersji w ustawieniach, że dostępna jest nowsza wersja MediKeep.",
+      "whatsNewPopup": "Pokazuj informacje o wersji po aktualizacji",
+      "whatsNewPopupDesc": "Pokazuje informacje o nowej wersji raz każdemu użytkownikowi, przy pierwszym logowaniu po aktualizacji."
+    },
     "userManagement": {
-      "allowRegistration": "Zezwól na rejestrację nowych użytkowników",
-      "allowRegistrationDesc": "Włącz lub wyłącz możliwość tworzenia nowych kont przez użytkowników na stronie logowania"
+      "allowRegistration": "Zezwalaj na tworzenie kont ze strony logowania",
+      "allowRegistrationDesc": "Gdy wyłączone, tylko administrator może tworzyć konta.",
+      "sealedPreview": "Tryb tylko SSO jest włączony, więc gdy ta opcja jest wyłączona, nikt nie może samodzielnie utworzyć konta. Administrator będzie musiał tworzyć każde konto."
     },
     "warnings": {
       "sso_only_no_registration_route": "Tryb wyłącznie SSO jest włączony, a rejestracja użytkowników jest teraz wyłączona. Nie można samodzielnie utworzyć nowego konta - musi je utworzyć administrator. Jeśli nie było to zamierzone, ponownie włącz rejestrację lub wyłącz tryb wyłącznie SSO."
@@ -564,6 +773,7 @@
     "items": {
       "analytics": "Analityka",
       "maintenance": "Konserwacja",
+      "mcp": "Dostęp AI (MCP)",
       "trash": "Kosz"
     },
     "sections": {
@@ -605,7 +815,8 @@
     "fileDeleted": "Plik usunięty",
     "fileDeletedMessage": "{{filename}} trwale usunięty",
     "fileRestored": "Plik przywrócony",
-    "fileRestoredMessage": "{{filename}} przywrócony do oryginalnej lokalizacji",
+    "fileRestoredReattached": "Plik {{filename}} został przywrócony i ponownie dołączony do swojego rekordu",
+    "fileRestoredFileOnly": "Plik {{filename}} został przywrócony, ale nie jest dołączony do żadnego rekordu",
     "fileType": "Typ pliku",
     "filterByDeletedDate": "Filtruj według zakresu dat usunięcia",
     "filterByFileType": "Filtruj według typu pliku",
@@ -627,11 +838,13 @@
     "purgeExpiredFiles": "Wyczyść wygasłe pliki",
     "purgeFailed": "Czyszczenie nie powiodło się",
     "purgeWarning": "Spowoduje to trwałe usunięcie wszystkich wygasłych plików z kosza. Tej czynności nie można cofnąć.",
-    "restoreConfirm": "Czy na pewno chcesz przywrócić <strong>{{filename}}</strong>",
+    "restoreConfirmReattach": "Przywrócić plik {{filename}} i ponownie dołączyć go do rekordu, z którego został usunięty?",
+    "restoreConfirmFileOnly": "Przywrócić plik {{filename}}? Nie zostanie dołączony do żadnego rekordu.",
     "restoreFailed": "Przywrócenie nie powiodło się",
     "restoreFile": "Przywróć plik",
-    "restoreTo": "do",
+    "restoreDestination": "Przywracanie do: {{path}}",
     "restoreToOriginal": "Przywróć do oryginalnej lokalizacji",
+    "recordDeleted": "Rekord tego pliku został usunięty, więc nie można go przywrócić",
     "searchAriaLabel": "Szukaj plików kosza",
     "searchPlaceholder": "Szukaj po nazwie pliku lub ścieżce...",
     "showingFiltered": "Wyświetlanie {{shown}} z {{total}} {{files}}",
@@ -649,7 +862,6 @@
     "trashPurged": "Kosz wyczyszczony"
   },
   "users": {
-    "actionsFor": "Działania dla {{username}}",
     "activate": "Aktywuj",
     "authFilter": {
       "all": "Wszystkie metody uwierzytelniania",
@@ -659,24 +871,35 @@
     },
     "changeRole": "Zmień rolę",
     "clear": "Wyczyść",
+    "clearLockout": "Zdejmij blokadę logowania",
+    "dangerZone": "Strefa zagrożenia",
     "deactivate": "Dezaktywuj",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Nie można usunąć ostatniego administratora.",
       "cannotDeleteSelf": "Nie możesz usunąć własnego konta.",
       "title": "Usuń użytkownika",
       "typeUsername": "Wpisz \"{{username}}\" aby potwierdzić",
       "warning": "Tej czynności nie można cofnąć. Wszystkie dane powiązane z tym użytkownikiem zostaną trwale usunięte."
     },
     "deleteUser": "Usuń użytkownika",
-    "justNow": "Właśnie teraz",
+    "detailsDialog": {
+      "loadFailed": "Nie udało się wczytać tego użytkownika. Być może konto zostało usunięte.",
+      "title": "Użytkownik"
+    },
+    "lockout": {
+      "label": "Blokada logowania",
+      "none": "Brak blokady"
+    },
     "loginHistory": "Historia logowań",
     "loginHistoryModal": {
       "dateTime": "Data i godzina",
+      "device": "Urządzenie",
       "ipAddress": "Adres IP",
+      "loadFailed": "Nie udało się wczytać historii logowań.",
       "noHistory": "Nie znaleziono historii logowań",
-      "notAvailable": "N/D",
-      "title": "Historia logowań: {{username}}"
+      "notAvailable": "N/D"
     },
+    "manage": "Zarządzaj",
+    "manageUser": "Zarządzaj użytkownikiem {{username}}",
     "never": "Nigdy",
     "noUsersFound": "Nie znaleziono użytkowników",
     "noUsersInSystem": "Brak użytkowników w systemie.",
@@ -692,22 +915,29 @@
       "passwordsDoNotMatch": "Hasła nie pasują",
       "resetFailed": "Nie udało się zresetować hasła. Proszę spróbować ponownie.",
       "resetSuccess": "Hasło zostało pomyślnie zresetowane dla {{username}}!",
-      "resettingFor": "Resetowanie hasła dla <strong>{{username}}</strong>",
       "ssoWarning": "Ten użytkownik uwierzytelnia się przez SSO ({{provider}}). Ustawienie hasła lokalnego umożliwi uwierzytelnianie hybrydowe.",
       "title": "Zresetuj hasło dla {{username}}",
       "userInfo": "Użytkownik: {{username}} (ID: {{userId}})"
+    },
+    "resetTwoFactor": "Zresetuj weryfikację dwuetapową",
+    "resetTwoFactorModal": {
+      "body": "Wyłączyć weryfikację dwuetapową dla {{username}}? Aplikacja uwierzytelniająca i kody zapasowe przestaną działać, a wszystkie sesje zostaną wylogowane.",
+      "hint": "Hasło się nie zmienia. Można się nim zalogować i ponownie włączyć weryfikację dwuetapową w Ustawieniach.",
+      "title": "Resetowanie weryfikacji dwuetapowej",
+      "revokeMcp": "Unieważnij także tokeny dostępu AI (MCP)"
     },
     "roleFilter": {
       "all": "Wszystkie role"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Nie można usunąć ostatniej roli administratora.",
-      "changingRole": "Zmiana roli dla <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "Nie możesz odebrać sobie roli administratora.",
       "grantAdmin": "Spowoduje to przyznanie pełnych uprawnień administracyjnych.",
       "revokeAdmin": "Spowoduje to cofnięcie uprawnień administracyjnych.",
       "title": "Zmień rolę użytkownika"
     },
     "searchPlaceholder": "Szukaj użytkowników...",
+    "securityLoadFailed": "Nie udało się wczytać stanu weryfikacji dwuetapowej i blokady.",
+    "signInMethod": "Sposób logowania",
     "statusFilter": {
       "all": "Wszystkie statusy"
     },
@@ -715,16 +945,27 @@
       "auth": "Uwierzytelnianie",
       "lastLogin": "Ostatnie logowanie"
     },
+    "tabs": {
+      "general": "Ogólne",
+      "security": "Bezpieczeństwo"
+    },
     "toggleActiveModal": {
       "activateConfirm": "Aktywować \"{{username}}\"? Będą mogli logować się ponownie.",
       "activateTitle": "Aktywuj użytkownika",
-      "cannotDeactivateLastAdmin": "Nie można dezaktywować ostatniego administratora.",
       "cannotDeactivateSelf": "Nie możesz dezaktywować własnego konta.",
       "deactivateConfirm": "Dezaktywować \"{{username}}\"? Nie będą mogli logować się do czasu ponownej aktywacji.",
       "deactivateTitle": "Dezaktywuj użytkownika"
     },
+    "twoFactor": {
+      "codesLeft": "Pozostałe kody zapasowe: {{count}}",
+      "label": "Uwierzytelnianie dwuskładnikowe",
+      "locked": "Zablokowany",
+      "off": "Wył.",
+      "on": "Wł."
+    },
     "userCount": "{{count}} użytkowników",
     "userCount_one": "{{count}} użytkownik",
-    "userCount_other": "{{count}} użytkowników"
+    "userCount_other": "{{count}} użytkowników",
+    "mcpTokensRevoked": "Tokeny dostępu AI (MCP) zostaną unieważnione."
   }
 }

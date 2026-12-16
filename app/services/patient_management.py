@@ -5,14 +5,24 @@ Patient Management Service - Enhanced patient CRUD operations with V1 ownership
 from datetime import date, datetime
 from typing import List, Optional
 
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.logging.config import get_logger, log_security_event
 from app.core.logging.constants import LogFields
 from app.core.utils.activity_tracker import activity_tracking_disabled_var
+from app.crud.activity_log import activity_log
+from app.mcp.revocation import (
+    RevokeReason,
+    revoke_tokens_left_without,
+    take_patient_off_tokens,
+)
 from app.models.models import Patient, PatientShare, User
 from app.models.practice import Practitioner
+from app.services.attachment_cleanup import (
+    cleanup_attachments,
+    find_patient_attachments,
+)
 from app.services.patient_access import PatientAccessService
 
 security_logger = get_logger(__name__, "security")
@@ -245,23 +255,15 @@ class PatientManagementService:
                 raise ValueError("This update would create a duplicate patient record")
             raise ValueError("Failed to update patient due to database constraint")
 
-    def delete_patient(self, user: User, patient_id: int) -> bool:
-        """
-        Delete a patient record (only owner can delete)
+    def delete_patient(self, user: User, patient_id: int) -> None:
+        """Delete a patient the user owns, with its medical records and attachments.
 
-        This method handles all foreign key constraints by:
-        1. Clearing active_patient_id references in users table
-        2. Removing patient sharing relationships
-        3. Deleting activity logs that reference this patient
-        4. Deleting all associated medical records (cascaded via database)
-        5. Finally deleting the patient record
+        The patient's activity history is kept with patient_id cleared, and users
+        whose active patient this was have it cleared by the database.
 
-        Args:
-            user: The user deleting the patient
-            patient_id: ID of the patient to delete
-
-        Returns:
-            True if deleted successfully
+        Raises:
+            ValueError: the patient does not exist or the user is not its owner.
+            SQLAlchemyError: the delete failed; the session is rolled back.
         """
         logger.info(f"User {user.id} deleting patient {patient_id}")
 
@@ -270,83 +272,34 @@ class PatientManagementService:
         if not patient:
             raise ValueError("Patient not found")
 
-        # Only owner can delete
         if patient.owner_user_id != user.id:
             raise ValueError("Only the patient owner can delete this record")
 
         try:
-            # Temporarily disable activity tracking to prevent new logs during deletion
+            # Deleting records would otherwise log new activity for this patient
             activity_tracking_disabled_var.set(True)
-            # Step 1: Clear active_patient_id for any users who have this patient as active
-            users_with_active_patient = (
-                self.db.query(User).filter(User.active_patient_id == patient_id).all()
-            )
-
-            for active_user in users_with_active_patient:
-                logger.info(f"Clearing active_patient_id for user {active_user.id}")
-                active_user.active_patient_id = None
-
-            # Step 2: Remove patient sharing relationships
-            sharing_records = (
-                self.db.query(PatientShare)
-                .filter(PatientShare.patient_id == patient_id)
-                .all()
-            )
-
-            for share in sharing_records:
-                logger.info(
-                    f"Removing patient share: patient {patient_id} shared by {share.shared_by_user_id} with {share.shared_with_user_id}"
-                )
-                self.db.delete(share)
-
-            # Step 3: Delete activity logs that reference this patient
-            from app.models import ActivityLog
-
-            activity_logs = (
-                self.db.query(ActivityLog)
-                .filter(ActivityLog.patient_id == patient_id)
-                .all()
-            )
-
-            for log in activity_logs:
-                logger.info(f"Removing activity log {log.id} for patient {patient_id}")
-                self.db.delete(log)
-
-            # Step 4: Delete the patient (medical records will be cascaded by database constraints)
-            logger.info(
-                f"Deleting patient {patient_id} and all associated medical records"
+            activity_log.detach_patient_activity(self.db, patient_ids=[patient_id])
+            # Found now, while the records still link the files to this patient
+            patient_files = find_patient_attachments(self.db, [patient_id])
+            # The deletion takes the patient off every MCP token; one left with none is revoked
+            revoke_tokens_left_without(
+                self.db, patient_id, RevokeReason.PATIENT_DELETED
             )
             self.db.delete(patient)
-
-            # Commit all changes
             self.db.commit()
-
-            # Ensure transaction is fully flushed and visible to other connections
-            self.db.flush()
-
-            logger.info(
-                f"Successfully deleted patient {patient.id} and cleared all references"
+            logger.info(f"Deleted patient {patient_id}")
+            # Attachments are files on disk, which nothing cascades to
+            cleanup_attachments(
+                self.db, patient_files, reason=f"patient {patient_id} deletion"
             )
-            return True
-
-        except IntegrityError as e:
-            self.db.rollback()
-            error_msg = str(e.orig) if hasattr(e, "orig") else str(e)
-            logger.error(
-                f"Database integrity error during patient deletion: {error_msg}"
-            )
-
-            if "foreign key" in error_msg.lower():
-                raise ValueError(
-                    "Cannot delete patient: there are still medical records associated with this patient"
-                )
-            raise ValueError("Failed to delete patient due to database constraint")
         except Exception as e:
             self.db.rollback()
-            logger.error(f"Unexpected error during patient deletion: {str(e)}")
-            raise ValueError(f"Failed to delete patient: {str(e)}")
+            logger.error(
+                f"Patient deletion failed: {type(e).__name__}",
+                extra={LogFields.PATIENT_ID: patient_id, LogFields.USER_ID: user.id},
+            )
+            raise
         finally:
-            # Re-enable activity tracking
             activity_tracking_disabled_var.set(False)
 
     def get_user_patients(self, user: User) -> List[Patient]:
@@ -448,6 +401,25 @@ class PatientManagementService:
             user.active_patient_id = None
             self.db.commit()
             return None
+
+    def resolve_active_patient(self, user: User, *options) -> Optional[Patient]:
+        """The active patient if the user can still view it, else None.
+
+        A stale active_patient_id is left in place, so every call refuses until the
+        user selects another patient. With none set, an owned patient is selected
+        as in ensure_active_patient. options are applied to the patient query.
+        """
+        if not user.active_patient_id:
+            return self.ensure_active_patient(user)
+        patient = (
+            self.db.query(Patient)
+            .options(*options)
+            .filter(Patient.id == user.active_patient_id)
+            .first()
+        )
+        if patient and self.access_service.can_access_patient(user, patient, "view"):
+            return patient
+        return None
 
     def ensure_active_patient(self, user: User) -> Optional[Patient]:
         """
@@ -599,6 +571,11 @@ class PatientManagementService:
                         other_patient.id if other_patient else None
                     )
 
+            # Off the original owner's MCP tokens: a token reaches only its owner's patients
+            take_patient_off_tokens(
+                self.db, patient_id, RevokeReason.PATIENT_TRANSFERRED
+            )
+
             # Create PatientShare giving original owner edit access
             # Handle the unique constraint: check for existing share first
             existing_share = (
@@ -688,3 +665,25 @@ class PatientManagementService:
             "active_patient_id": active_patient_id,
             "sharing_stats": self.access_service.get_user_patient_count(user),
         }
+
+
+def get_active_patient_for_user(
+    db: Session, user_id: int, *options
+) -> Optional[Patient]:
+    """resolve_active_patient for a user id; None if the user is missing or selection fails."""
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        return None
+    try:
+        return PatientManagementService(db).resolve_active_patient(user, *options)
+    except SQLAlchemyError as e:
+        db.rollback()
+        logger.warning(
+            "Failed to auto-resolve active patient",
+            extra={
+                LogFields.EVENT: "active_patient_resolve_failed",
+                LogFields.USER_ID: user_id,
+                LogFields.ERROR: str(e),
+            },
+        )
+        return None

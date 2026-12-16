@@ -5,7 +5,7 @@ import logging
 import os
 import secrets
 from pathlib import Path
-from urllib.parse import quote_plus
+from urllib.parse import quote
 
 from dotenv import load_dotenv
 
@@ -53,44 +53,64 @@ DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_PORT = os.getenv("DB_PORT", "5432")
 DB_NAME = os.getenv("DB_NAME", "")
 
-# URL-encode credentials to handle special characters (@, :, /, #, etc.)
-# This prevents URL parsing issues when passwords contain these characters
-DB_USER = quote_plus(_DB_USER_RAW) if _DB_USER_RAW else ""
-DB_PASS = quote_plus(_DB_PASS_RAW) if _DB_PASS_RAW else ""
 
+def encode_url_credential(value: str) -> str:
+    """Percent-encode a credential for the userinfo part of a SQLAlchemy URL."""
+    # quote_plus would turn a space into '+', which SQLAlchemy does not decode back
+    return quote(value, safe="")
+
+
+DB_USER = encode_url_credential(_DB_USER_RAW)
+DB_PASS = encode_url_credential(_DB_PASS_RAW)
+
+
+MIN_SECRET_KEY_LENGTH = 32
 
 _KNOWN_INSECURE_SECRETS = [
     "your_default_secret_key",
     "your-secret-key-here",
     "change-me",
     "secret",
-    "",
 ]
 
 
-def _get_secret_key() -> str:
+def _get_secret_key() -> tuple[str, bool]:
     """Get SECRET_KEY, generating a random one if not configured.
 
+    Returns (key, whether it was generated for this process).
+
     Called once at module import time. If the configured key is missing,
-    empty, or matches a known insecure default, a random key is generated
-    for this process. JWT tokens and data/configs encrypted with keys
-    derived from SECRET_KEY will not survive restarts until a real,
-    stable SECRET_KEY is configured.
+    empty, matches a known insecure default, or is shorter than
+    MIN_SECRET_KEY_LENGTH, a random key is generated for this process.
+    JWT tokens and data/configs encrypted with keys derived from
+    SECRET_KEY will not survive restarts until a real, stable SECRET_KEY
+    is configured.
     """
     key = get_secret("SECRET_KEY", "")
-    if key in _KNOWN_INSECURE_SECRETS or len(key) < 32:
-        logger = logging.getLogger("app.core.config")
-        logger.warning(
-            "SECRET_KEY is not configured or uses an insecure default. "
-            "A random key has been generated for this process only. "
-            "Set a stable SECRET_KEY in your environment so JWT tokens "
-            "and encrypted data/configs remain valid across restarts."
+    if not key:
+        reason = "SECRET_KEY is not set."
+    elif key in _KNOWN_INSECURE_SECRETS:
+        reason = "SECRET_KEY uses a known insecure default value."
+    elif len(key) < MIN_SECRET_KEY_LENGTH:
+        reason = (
+            f"SECRET_KEY is shorter than the {MIN_SECRET_KEY_LENGTH}-character minimum."
         )
-        return secrets.token_urlsafe(64)
-    return key
+    else:
+        return key, False
+
+    logger = logging.getLogger("app.core.config")
+    logger.warning(
+        "%s A random key has been generated for this process only. "
+        "Set a stable SECRET_KEY of at least %d characters in your environment "
+        "so JWT tokens and encrypted data/configs remain valid across restarts. "
+        'To generate one: python -c "import secrets; print(secrets.token_urlsafe(64))"',
+        reason,
+        MIN_SECRET_KEY_LENGTH,
+    )
+    return secrets.token_urlsafe(64), True
 
 
-_resolved_secret_key = _get_secret_key()
+_resolved_secret_key, _secret_key_is_ephemeral = _get_secret_key()
 
 
 def _derive_salt(purpose: str) -> str:
@@ -106,6 +126,11 @@ def _derive_salt(purpose: str) -> str:
         return hashlib.sha256(f"{_resolved_secret_key}:{purpose}".encode()).hexdigest()
     return salt_from_env
 
+
+MAX_TWO_FACTOR_REMEMBER_DAYS = 365
+# The longest MCP token lifetime an admin can allow (25 years), and the starting limit
+MAX_MCP_TOKEN_DAYS = 9125
+DEFAULT_MCP_TOKEN_MAX_DAYS = 365
 
 # Raw values of auth flags that _strict_bool() could not parse, keyed by variable
 # name. Populated at class definition time and reported by
@@ -239,7 +264,7 @@ def _parse_trusted_proxies(raw: str) -> tuple[list, list[str]]:
 
 class Settings:  # App Info
     APP_NAME: str = "MediKeep"
-    VERSION: str = "0.70.0"
+    VERSION: str = "0.76.1"
 
     DEBUG: bool = os.getenv("DEBUG", "False").lower() == "true"
 
@@ -278,6 +303,8 @@ class Settings:  # App Info
     # Security Configuration
     ALGORITHM: str = "HS256"
     SECRET_KEY: str = _resolved_secret_key
+    # True when SECRET_KEY was generated for this process and changes on restart
+    SECRET_KEY_IS_EPHEMERAL: bool = _secret_key_is_ephemeral
 
     # CORS Configuration
     CORS_ALLOWED_ORIGINS: list = [
@@ -307,6 +334,12 @@ class Settings:  # App Info
         os.getenv("UPLOAD_DIR", "./uploads")
     )
     MAX_FILE_SIZE: int = int(os.getenv("MAX_FILE_SIZE", str(10 * 1024 * 1024)))  # 10MB
+    IMAGING_MAX_UPLOAD_SIZE: int = int(
+        os.getenv("IMAGING_MAX_UPLOAD_SIZE", str(2 * 1024 * 1024 * 1024))
+    )  # bytes
+    IMAGING_EXPORT_MAX_SIZE: int = int(
+        os.getenv("IMAGING_EXPORT_MAX_SIZE", str(2 * 1024 * 1024 * 1024))
+    )  # bytes
 
     # Backup Configuration
     # Note: Backups not supported in Windows EXE mode (SQLite-only, no PostgreSQL backups)
@@ -324,6 +357,10 @@ class Settings:  # App Info
     BACKUP_MAX_COUNT: int = int(
         os.getenv("BACKUP_MAX_COUNT", "50")
     )  # Warning threshold for too many backups
+    # Admin-overridable at runtime; off so upgrades never start deleting backups
+    BACKUP_AUTO_CLEANUP_ENABLED: bool = (
+        os.getenv("BACKUP_AUTO_CLEANUP_ENABLED", "False").lower() == "true"
+    )
 
     # Trash directory settings
     _windows_uploads = _get_windows_path_helper("uploads")
@@ -336,10 +373,23 @@ class Settings:  # App Info
         os.getenv("TRASH_RETENTION_DAYS", "30")
     )  # Keep deleted files for 30 days
 
+    # Admin-overridable at runtime; 0 keeps rows forever
+    ACTIVITY_LOG_RETENTION_DAYS: int = int(
+        os.getenv("ACTIVITY_LOG_RETENTION_DAYS", "0")
+    )
+
     # User Registration Control
     ALLOW_USER_REGISTRATION: bool = (
         os.getenv("ALLOW_USER_REGISTRATION", "True").lower() == "true"
     )  # Default: enabled to avoid lockout scenarios
+
+    # Admin-overridable at runtime; see persisted_settings
+    RELEASE_CHECK_ENABLED: bool = (
+        os.getenv("RELEASE_CHECK_ENABLED", "True").lower() == "true"
+    )
+    WHATS_NEW_POPUP_ENABLED: bool = (
+        os.getenv("WHATS_NEW_POPUP_ENABLED", "True").lower() == "true"
+    )
 
     # Integration URL SSRF Control
     # Controls whether user-configured integration URLs (Paperless/Papra) may
@@ -387,6 +437,15 @@ class Settings:  # App Info
         os.getenv("SSO_RATE_LIMIT_WINDOW_MINUTES", "10")
     )
 
+    # Per IP is higher: behind Docker's userland proxy every client can share one address
+    LOGIN_MAX_FAILED_ATTEMPTS: int = int(os.getenv("LOGIN_MAX_FAILED_ATTEMPTS", "10"))
+    LOGIN_MAX_FAILED_ATTEMPTS_PER_IP: int = int(
+        os.getenv("LOGIN_MAX_FAILED_ATTEMPTS_PER_IP", "30")
+    )
+    LOGIN_FAILED_WINDOW_MINUTES: int = int(
+        os.getenv("LOGIN_FAILED_WINDOW_MINUTES", "15")
+    )
+
     # SSO-only mode and IdP auto-redirect.
     #
     # Both default off, so a deployment upgrading to this release behaves exactly
@@ -408,7 +467,36 @@ class Settings:  # App Info
     SSO_ONLY_MODE: bool = _strict_bool("SSO_ONLY_MODE")
     SSO_AUTO_REDIRECT: bool = _strict_bool("SSO_AUTO_REDIRECT")
 
-    # Snapshot of what the two calls above could not parse. An attribute rather
+    # Operator kill switch: false lets enrolled users sign in with a password alone
+    TWO_FACTOR_ENABLED: bool = _strict_bool("TWO_FACTOR_ENABLED", default=True)
+    TOTP_ISSUER: str = os.getenv("TOTP_ISSUER", "MediKeep").strip() or "MediKeep"
+    # How long a browser may skip the second sign-in step; 0 turns the option off
+    TWO_FACTOR_REMEMBER_DAYS: int = int(os.getenv("TWO_FACTOR_REMEMBER_DAYS", "30"))
+    TRUSTED_DEVICE_COOKIE_NAME: str = "medapp_trusted_device"
+
+    # MCP (Model Context Protocol) server - see docs/developer-guide/mcp-design.md.
+    # FEATURE_MCP_ENABLED is the limited-rollout preview flag: off, the feature does
+    # not exist (every MCP route answers 404) and startup turns the instance switch
+    # off. Parsed strictly like the auth flags: a misread value must not open it.
+    FEATURE_MCP_ENABLED: bool = _strict_bool("FEATURE_MCP_ENABLED")
+    # Allows MCP over plain HTTP from non-loopback clients. Off by default: bearer
+    # tokens and medical records must not cross a network unencrypted.
+    MCP_ALLOW_INSECURE_HTTP: bool = _strict_bool("MCP_ALLOW_INSECURE_HTTP")
+    # Host header values accepted on /mcp (DNS-rebinding protection), compared
+    # without the port. Behind a reverse proxy, add the public hostname.
+    MCP_ALLOWED_HOSTS: list = [
+        h.strip().lower()
+        for h in os.getenv("MCP_ALLOWED_HOSTS", "localhost,127.0.0.1,::1").split(",")
+        if h.strip()
+    ]
+    # Instance switch, set by an admin on Admin > Tools > MCP. Persisted in
+    # system_settings and loaded at startup; deliberately never read from the env.
+    MCP_INSTANCE_ENABLED: bool = False
+    # Longest MCP token lifetime, set by an admin on Admin > Tools > MCP. Persisted
+    # in system_settings and loaded at startup; deliberately never read from the env.
+    MCP_TOKEN_MAX_DAYS: int = DEFAULT_MCP_TOKEN_MAX_DAYS
+
+    # Snapshot of what the strictly parsed flags above could not parse. An attribute rather
     # than a module global so it is patchable like every other setting, and read
     # after them so the class body has finished populating it.
     AUTH_FLAG_PARSE_ERRORS: dict = dict(_AUTH_FLAG_PARSE_ERRORS)
@@ -472,6 +560,10 @@ class Settings:  # App Info
     )  # 100MB
     PAPRA_SALT: str = _derive_salt("papra")
 
+    MFA_SALT: str = _derive_salt("mfa")
+    # Keys the opaque record ids MCP shows agents (app/mcp/ids.py)
+    MCP_IDS_SALT: str = _derive_salt("mcp_ids")
+
     # Logging Configuration
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
     LOG_DIR: str = _get_windows_path_helper("logs") or os.getenv("LOG_DIR", "./logs")
@@ -516,6 +608,9 @@ class Settings:  # App Info
         os.getenv("OCR_FALLBACK_MIN_TESTS", "5")
     )  # Minimum tests extracted to consider parsing successful
     OCR_FALLBACK_MAX_RETRIES: int = 1  # Prevent infinite loops (fixed at 1)
+    OCR_LANGUAGES: str = os.getenv(
+        "OCR_LANGUAGES", "eng"
+    )  # Tesseract codes joined with "+", e.g. "eng+deu+ell"
 
     # Notification Framework Configuration
     NOTIFICATIONS_ENABLED: bool = (
@@ -524,9 +619,10 @@ class Settings:  # App Info
     NOTIFICATION_RATE_LIMIT_PER_HOUR: int = int(
         os.getenv("NOTIFICATION_RATE_LIMIT_PER_HOUR", "100")
     )  # Max notifications per user per hour (TODO: enforce in send_notification)
+    # Admin-overridable at runtime; 0 keeps rows forever
     NOTIFICATION_HISTORY_RETENTION_DAYS: int = int(
-        os.getenv("NOTIFICATION_HISTORY_RETENTION_DAYS", "90")
-    )  # How long to keep notification history (TODO: implement cleanup job)
+        os.getenv("NOTIFICATION_HISTORY_RETENTION_DAYS", "0")
+    )
     # NOTIFICATION_ENCRYPTION_SALT: Derived from SECRET_KEY by default, or set explicitly via env var.
     # Note: Rotating SECRET_KEY will invalidate existing channel configs (see property docstring).
 
@@ -666,6 +762,32 @@ class Settings:  # App Info
         # any flag reaching here implies it is true. A half-configured provider must
         # fail the boot rather than the first login attempt.
         self.validate_sso_config()
+        self.validate_login_throttle_config()
+        self.validate_two_factor_config()
+
+    def validate_login_throttle_config(self) -> None:
+        """Raise ValueError for a sign-in throttle setting that is out of range."""
+        # A negative limit or a zero window would silently switch the throttle off
+        for name in ("LOGIN_MAX_FAILED_ATTEMPTS", "LOGIN_MAX_FAILED_ATTEMPTS_PER_IP"):
+            if getattr(self, name) < 0:
+                raise ValueError(
+                    f"{name} must be 0 or more (0 turns that limit off), "
+                    f"got {getattr(self, name)}."
+                )
+        if self.LOGIN_FAILED_WINDOW_MINUTES < 1:
+            raise ValueError(
+                "LOGIN_FAILED_WINDOW_MINUTES must be at least 1, "
+                f"got {self.LOGIN_FAILED_WINDOW_MINUTES}."
+            )
+
+    def validate_two_factor_config(self) -> None:
+        """Raise ValueError for a two-factor setting that is out of range."""
+        if not 0 <= self.TWO_FACTOR_REMEMBER_DAYS <= MAX_TWO_FACTOR_REMEMBER_DAYS:
+            raise ValueError(
+                f"TWO_FACTOR_REMEMBER_DAYS must be between 0 and "
+                f"{MAX_TWO_FACTOR_REMEMBER_DAYS} (0 turns the option off), "
+                f"got {self.TWO_FACTOR_REMEMBER_DAYS}."
+            )
 
     def _ensure_directory_exists(self, directory: Path, directory_type: str) -> None:
         """Ensure directory exists with proper permission error handling for Docker bind mounts."""

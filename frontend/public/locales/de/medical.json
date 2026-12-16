@@ -1,4 +1,22 @@
 {
+  "entityNames": {
+    "allergy": "Allergie",
+    "bloodDonation": "Blutspende",
+    "condition": "Erkrankung",
+    "equipment": "Ausrüstung",
+    "familyMember": "Familienmitglied",
+    "immunization": "Impfung",
+    "injury": "Verletzung",
+    "insurance": "Versicherung",
+    "labResult": "Laborergebnis",
+    "medication": "Medikament",
+    "pharmacy": "Apotheke",
+    "practitioner": "Behandler",
+    "procedure": "Verfahren",
+    "treatment": "Behandlung",
+    "visit": "Besuch",
+    "vitals": "Vitalwerte-Eintrag"
+  },
   "allergies": {
     "allergen": {
       "description": "Name des Allergens",
@@ -75,18 +93,79 @@
       }
     }
   },
+  "bloodDonations": {
+    "loading": "Blutspenden werden geladen...",
+    "add": "+ Spende hinzufügen",
+    "addTitle": "Blutspende hinzufügen",
+    "editTitle": "Blutspende bearbeiten",
+    "noneFound": "Keine Blutspenden gefunden",
+    "startAdding": "Erfassen Sie Ihre erste Blutspende.",
+    "addFirst": "Erste Spende erfassen",
+    "types": {
+      "whole_blood": "Vollblut",
+      "plasma": "Plasma",
+      "platelets": "Thrombozyten",
+      "double_red_cells": "Doppel-Erythrozyten"
+    },
+    "fields": {
+      "donationDate": "Spendedatum",
+      "donationType": "Spendenart",
+      "location": "Ort",
+      "bloodPressure": "Blutdruck",
+      "systolic": "Systolisch (mmHg)",
+      "diastolic": "Diastolisch (mmHg)",
+      "temperature": "Temperatur",
+      "hemoglobin": "Hämoglobin"
+    },
+    "tabs": {
+      "donation": "Spende",
+      "screening": "Voruntersuchung"
+    },
+    "form": {
+      "locationPlaceholder": "z. B. DRK-Blutspendetermin, Uniklinik",
+      "notesPlaceholder": "Weitere Notizen zu dieser Spende",
+      "save": "Spende speichern",
+      "update": "Spende aktualisieren",
+      "saving": "Spende wird gespeichert...",
+      "vitalsNote": "Blutdruck und Temperatur werden auch unter Vitalzeichen erfasst."
+    },
+    "viewModal": {
+      "title": "Details zur Blutspende",
+      "viewInVitals": "In Vitalzeichen ansehen"
+    },
+    "eligibility": {
+      "title": "Nächste Spende",
+      "eligibleNow": "Spenden ist jetzt möglich",
+      "nextDate": "Wieder spenden ab {{date}}",
+      "daysRemaining_one": "Noch {{count}} Tag",
+      "daysRemaining_other": "Noch {{count}} Tage",
+      "basedOn": "Basierend auf der Spende ({{type}}) am {{date}} und einem Abstand von {{days}} Tagen",
+      "estimateNote": "Dies ist nur eine Schätzung. Es gelten die Regeln des Spendedienstes.",
+      "noDonations": "Noch keine Spenden erfasst",
+      "loadError": "Der nächste Spendetermin konnte nicht berechnet werden"
+    },
+    "validation": {
+      "dateRequired": "Spendedatum ist erforderlich",
+      "typeRequired": "Spendenart ist erforderlich",
+      "bpOrder": "Der systolische Wert muss größer als der diastolische sein",
+      "outOfRange": "{{field}} muss zwischen {{min}} und {{max}} liegen"
+    },
+    "filters": {
+      "allTypes": "Alle Typen",
+      "allLocations": "Alle Orte"
+    }
+  },
   "componentCatalog": {
     "fetchError": "Testkatalog konnte nicht geladen werden",
     "noData": "Fügen Sie Laborergebnisse hinzu, um sie hier zu sehen.",
     "noResults": "Keine Laborergebnisse gefunden",
-    "readingCount_one": "{{count}} Messung",
     "refRange": "Ref.",
     "searchPlaceholder": "Tests suchen...",
     "sort": {
       "alphabetical": "A-Z"
     },
     "status": {
-      "abnormal": "Abnormal",
+      "abnormal": "Auffällig",
       "borderline": "Grenzwertig",
       "critical": "Kritisch",
       "high": "Hoch",
@@ -161,7 +240,15 @@
     }
   },
   "emergencyContacts": {
+    "entityName": "Notfallkontakt",
+    "filters": {
+      "allRelationships": "Alle Beziehungen"
+    },
     "form": {
+      "actions": {
+        "create": "Notfallkontakt erstellen",
+        "update": "Notfallkontakt aktualisieren"
+      },
       "address": {
         "description": "Adresse des Kontakts (optional)",
         "label": "Adresse",
@@ -190,14 +277,40 @@
         "placeholder": "Zusätzliche Informationen (z.B. 'Nur werktags erreichbar', 'Spricht Spanisch')"
       },
       "primaryPhone": {
-        "description": "Haupttelefonnummer",
         "label": "Haupttelefon",
         "placeholder": "z.B. (555) 123-4567"
       },
       "relationship": {
         "description": "Beziehung zum Patienten",
         "label": "Beziehung",
-        "placeholder": "Beziehung auswählen"
+        "placeholder": "Beziehung auswählen",
+        "options": {
+          "aunt": "Tante",
+          "brother": "Bruder",
+          "caregiver": "Betreuer",
+          "child": "Kind",
+          "cousin": "Cousin/Cousine",
+          "daughter": "Tochter",
+          "father": "Vater",
+          "friend": "Freund",
+          "grandchild": "Enkelkind",
+          "granddaughter": "Enkelin",
+          "grandfather": "Großvater",
+          "grandmother": "Großmutter",
+          "grandparent": "Großelternteil",
+          "grandson": "Enkel",
+          "guardian": "Vormund",
+          "mother": "Mutter",
+          "neighbor": "Nachbar",
+          "other": "Sonstige",
+          "parent": "Elternteil",
+          "partner": "Partner",
+          "sibling": "Geschwister",
+          "sister": "Schwester",
+          "son": "Sohn",
+          "spouse": "Ehepartner",
+          "uncle": "Onkel"
+        }
       },
       "secondaryPhone": {
         "description": "Optionale zweite Telefonnummer",
@@ -254,6 +367,7 @@
           "critical": "🚨 Kritisch - Lebensbedrohlich",
           "mild": "💛 Leicht - Geringe Auswirkung",
           "moderate": "⚡ Mäßig - Merkliche Auswirkung",
+          "none": "🚫 Keine - Keine Beschwerden",
           "severe": "⚠️ Schwer - Erhebliche Auswirkung"
         },
         "status": {
@@ -355,14 +469,16 @@
     },
     "form": {
       "linkStatusLinked": "✓ Mit der Bibliothek verknüpft: {{name}}",
-      "linkStatusUnlinked": "⚠ Nicht mit der Bibliothek verknüpft. Wählen Sie einen Impfstoff aus der Liste, um ihn zu verknüpfen."
+      "linkStatusKept": "✓ Mit der Bibliothek verknüpft",
+      "linkStatusUnlinked": "⚠ Nicht mit der Bibliothek verknüpft. Wählen Sie einen Impfstoff aus der Liste, um ihn zu verknüpfen.",
+      "linkStatusAmbiguous": "⚠ Passt zu mehreren Bibliothekseinträgen. Wählen Sie den genauen Impfstoff aus der Liste, um ihn zu verknüpfen."
     },
     "history": {
       "dateRangePlaceholder": "Nach Zeitraum filtern",
       "doseLabel": "Dosis {{n}}",
       "dosesCount": "{{count}} Dosen",
-      "dosesCount_one": "{{count}} doses",
-      "dosesCount_other": "{{count}} doses",
+      "dosesCount_one": "{{count}} Dosen",
+      "dosesCount_other": "{{count}} Dosen",
       "dosesCountSingular": "1 Dosis",
       "emptyAll": "Noch keine Impfungen erfasst.",
       "emptyRange": "Keine Impfungen in diesem Zeitraum.",
@@ -372,13 +488,13 @@
       "miscGroupHint": "Diese Einträge sind noch nicht mit der Impfstoffbibliothek verknüpft. Klicken Sie auf einen Eintrag, um ihn zu bearbeiten und einen Bibliothekseintrag auszuwählen.",
       "noDiseaseData": "Es sind keine Impfungen mit der Bibliothek verknüpft. Wechseln Sie zur Ansicht „Nach Datum“, um alle Einträge zu sehen, oder bearbeiten Sie einen Eintrag und wählen Sie erneut einen Impfstoff aus der automatischen Vervollständigung, um ihn zu verknüpfen.",
       "recordCount": "{{count}} Impfungen",
-      "recordCount_one": "{{count}} vaccinations",
-      "recordCount_other": "{{count}} vaccinations",
+      "recordCount_one": "{{count}} Impfungen",
+      "recordCount_other": "{{count}} Impfungen",
       "recordCountSingular": "1 Impfung",
       "unlinkedTag": "Nicht verknüpft",
       "unmatchedBanner": "{{count}} Einträge sind nicht verknüpft. Bearbeiten Sie einen Eintrag und wählen Sie ihn erneut aus der automatischen Vervollständigung, um ihn zu verknüpfen.",
-      "unmatchedBanner_one": "{{count}} records aren't linked. Edit a record and re-select from the autocomplete to link it.",
-      "unmatchedBanner_other": "{{count}} records aren't linked. Edit a record and re-select from the autocomplete to link it.",
+      "unmatchedBanner_one": "{{count}} Einträge sind nicht verknüpft. Bearbeiten Sie einen Eintrag und wählen Sie ihn erneut aus der Autovervollständigung aus, um ihn zu verknüpfen.",
+      "unmatchedBanner_other": "{{count}} Einträge sind nicht verknüpft. Bearbeiten Sie einen Eintrag und wählen Sie ihn erneut aus der Autovervollständigung aus, um ihn zu verknüpfen.",
       "unmatchedTitle": "Einige Einträge sind nicht mit der Impfstoffbibliothek verknüpft",
       "viewMode": {
         "byDate": "Nach Datum",
@@ -423,7 +539,7 @@
       "placeholder": "Verabreichungsweg auswählen"
     },
     "routeOptions": {
-      "intradermal": "Intradermal (ID)",
+      "intradermal": "Intradermal (i. d.)",
       "intramuscular": "Intramuskulär (IM)",
       "subcutaneous": "Subkutan (SC)"
     },
@@ -533,6 +649,7 @@
         "lifeThreatening": "Lebensbedrohlich - Notfallversorgung erforderlich",
         "mild": "Leicht - Geringfügige Beschwerden",
         "moderate": "Mäßig - Merkbare Auswirkung",
+        "none": "Keine - Keine Beschwerden",
         "severe": "Schwer - Erhebliche Auswirkung"
       },
       "placeholder": "Schweregrad auswählen"
@@ -839,16 +956,21 @@
         "placeholder": "z.B. https://mitglieder.versicherung.de"
       }
     },
+    "print": {
+      "errorTitle": "Druckfehler",
+      "readyMessage": "Vollständige Versicherungsdetails wurden an den Drucker gesendet",
+      "readyTitle": "Druck bereit"
+    },
     "viewModal": {
       "coverageDetails": "Leistungsdetails"
     }
   },
   "labResults": {
     "addPanel": {
-      "componentPartialSaveMessage": "The panel was created but some test components failed to save. Edit the panel to review.",
-      "componentPartialSaveTitle": "Some components not saved",
-      "componentSaveFailedMessage": "The panel was created but test components could not be saved. Edit the panel to add them.",
-      "componentSaveFailedTitle": "Test components not saved",
+      "componentPartialSaveMessage": "Das Panel wurde erstellt, aber einige Testkomponenten konnten nicht gespeichert werden. Bearbeiten Sie das Panel, um sie zu überprüfen.",
+      "componentPartialSaveTitle": "Einige Komponenten nicht gespeichert",
+      "componentSaveFailedMessage": "Das Panel wurde erstellt, aber die Testkomponenten konnten nicht gespeichert werden. Bearbeiten Sie das Panel, um sie hinzuzufügen.",
+      "componentSaveFailedTitle": "Testkomponenten nicht gespeichert",
       "createButton": "Ergebnisse speichern",
       "createError": "Testpanel konnte nicht erstellt werden",
       "creating": "Panel wird erstellt...",
@@ -884,8 +1006,6 @@
       "conditionLinkPartialFailure": "{{count}} Erkrankungsverknüpfungen fehlgeschlagen",
       "conditionLinkPartialFailure_one": "{{count}} Erkrankungsverknüpfung fehlgeschlagen",
       "conditionLinkPartialFailure_other": "{{count}} Erkrankungsverknüpfungen fehlgeschlagen",
-      "linkConditionsDescription": "Dieses Medikament optional mit bestehenden Erkrankungen verknüpfen",
-      "noConditionsFound": "Keine Erkrankungen gefunden",
       "saving": "Medikament wird gespeichert...",
       "updateMedication": "Medikament aktualisieren"
     },
@@ -965,8 +1085,8 @@
         "invalid": "Zeit muss im Format HH:MM (24 Stunden) sein",
         "label": "Erinnerungszeiten",
         "max": "Maximal {{count}} Zeiten",
-        "max_one": "Maximum of {{count}} times",
-        "max_other": "Maximum of {{count}} times",
+        "max_one": "Maximal {{count}} Zeiten",
+        "max_other": "Maximal {{count}} Zeiten",
         "removeAriaLabel": "Zeit entfernen"
       },
       "viewNone": "Keine Erinnerungen konfiguriert"
@@ -975,7 +1095,7 @@
       "description": "Wie das Medikament verabreicht wird",
       "label": "Applikationsweg",
       "options": {
-        "aural": "Aural",
+        "aural": "Aurikulär",
         "inhalation": "Inhalation",
         "injection": "Injektion",
         "intramuscular": "Intramuskulär",
@@ -1540,6 +1660,14 @@
     "diagnosisAssessment": {
       "label": "Diagnose/Beurteilung"
     },
+    "filters": {
+      "timing": {
+        "all": "Alle Besuche",
+        "past": "Vergangen",
+        "placeholder": "Bevorstehend oder vergangen",
+        "upcoming": "Bevorstehend"
+      }
+    },
     "followUpInstructions": {
       "label": "Nachsorgeanweisungen"
     },
@@ -1588,19 +1716,18 @@
           "label": "Grund für den Besuch",
           "placeholder": "z.B. Jahresuntersuchung, Nachuntersuchung, Symptombesprechung"
         },
-        "relatedCondition": {
-          "description": "Diesen Besuch mit einer bestimmten Erkrankung verknüpfen, falls zutreffend",
-          "label": "Zugehörige Erkrankung (optional)",
-          "placeholder": "Erkrankung auswählen, die mit diesem Besuch in Verbindung steht"
-        },
         "treatmentPlan": {
           "description": "Behandlungsempfehlungen und verschriebene Interventionen",
           "placeholder": "Empfohlene Behandlung oder nächste Schritte..."
         },
         "visitDate": {
-          "description": "Wann der Besuch stattfand",
+          "description": "Wann der Besuch stattfand oder geplant ist",
           "label": "Besuchsdatum",
           "placeholder": "Besuchsdatum auswählen"
+        },
+        "visitTime": {
+          "description": "Leer lassen für einen ganztägigen Besuch",
+          "label": "Uhrzeit"
         },
         "visitType": {
           "description": "Art des Arztbesuchs",
@@ -1630,12 +1757,59 @@
         "specialistReferral": "Facharztverweisung"
       }
     },
-    "relatedCondition": {
-      "label": "Zugehörige Erkrankung (optional)"
+    "reminders": {
+      "allDayNote": "Keine Uhrzeit, daher ist dies ein ganztägiger Besuch: Erinnerungen werden um {{time}} gesendet. Geben Sie im Tab Besuchsinfo eine Uhrzeit an, um Erinnerungen in Stunden oder Minuten zu nutzen.",
+      "custom": {
+        "add": "Hinzufügen",
+        "label": "Eigene Zeit vor dem Besuch",
+        "unit": "Einheit"
+      },
+      "enabled": {
+        "description": "Sendet eine Benachrichtigung über Ihre Benachrichtigungskanäle.",
+        "label": "An diesen Besuch erinnern"
+      },
+      "includeDetails": {
+        "description": "Standardmäßig zeigt eine Erinnerung nur Grund und Uhrzeit des Besuchs.",
+        "label": "Behandler und Ort angeben"
+      },
+      "noChannelsTitle": "Kein Benachrichtigungskanal aktiviert",
+      "noChannelsWarning": "Für Besuchserinnerungen ist kein Benachrichtigungskanal aktiviert. Öffnen Sie die Benachrichtigungseinstellungen, um einen zu aktivieren.",
+      "noneSelected": "Wählen Sie mindestens eine Erinnerung.",
+      "off": "Aus",
+      "offsets": {
+        "dayOf": "Am Tag des Besuchs",
+        "daysBefore_one": "{{count}} Tag vorher",
+        "daysBefore_other": "{{count}} Tage vorher",
+        "hoursBefore_one": "{{count}} Stunde vorher",
+        "hoursBefore_other": "{{count}} Stunden vorher",
+        "minutesBefore_one": "{{count}} Minute vorher",
+        "minutesBefore_other": "{{count}} Minuten vorher"
+      },
+      "openSettings": "Benachrichtigungseinstellungen öffnen",
+      "pastVisit": "Das Datum dieses Besuchs ist vorbei, daher werden keine Erinnerungen gesendet.",
+      "problems": {
+        "duplicate": "Diese Erinnerung ist bereits eingerichtet.",
+        "needsTime": "Erinnerungen in Stunden oder Minuten benötigen eine Uhrzeit.",
+        "tooFar": "Erinnerungen können höchstens 30 Tage vor dem Besuch liegen.",
+        "tooMany": "Sie können bis zu {{max}} Erinnerungen einrichten."
+      },
+      "saveBeforeTest": "Speichern Sie den Besuch zuerst, um eine Testerinnerung zu senden.",
+      "tabLabel": "Erinnerungen",
+      "testButton": "Jetzt Testerinnerung senden",
+      "testError": "Testerinnerung konnte nicht gesendet werden",
+      "testSuccess": "Testerinnerung gesendet",
+      "timedNote": "Tageserinnerungen werden um {{time}} gesendet; Erinnerungen in Stunden oder Minuten zählen ab der Uhrzeit des Besuchs zurück.",
+      "units": {
+        "days": "Tage",
+        "hours": "Stunden",
+        "minutes": "Minuten"
+      },
+      "when": "Wann"
     },
     "table": {
       "visitType": "Besuchsart"
     },
+    "upcoming": "Bevorstehend",
     "viewModal": {
       "chiefComplaint": "Hauptbeschwerde",
       "followUpInstructions": "Nachsorgeanweisungen",

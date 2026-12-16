@@ -12,6 +12,7 @@ const ADMIN_ROUTE_LABELS = {
   '/admin/system-health': 'System Health',
   '/admin/backup': 'Backup Management',
   '/admin/tools': 'Maintenance',
+  '/admin/mcp': 'AI access (MCP)',
   '/admin/settings': 'Settings',
   '/admin/create-user': 'Create User',
   '/admin/analytics': 'Analytics',
@@ -38,6 +39,12 @@ export function generateAdminBreadcrumbs(pathname) {
 
   // Dashboard root — just the single crumb
   if (pathname === '/admin' || pathname === '/admin/') {
+    return crumbs;
+  }
+
+  // Settings sections share one crumb
+  if (pathname.startsWith('/admin/settings/')) {
+    crumbs.push({ label: ADMIN_ROUTE_LABELS['/admin/settings'], path: null });
     return crumbs;
   }
 

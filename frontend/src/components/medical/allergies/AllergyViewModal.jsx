@@ -7,19 +7,16 @@ import {
   Group,
   Text,
   Badge,
-  Button,
   Box,
   SimpleGrid,
   Title,
   Paper,
-  Tooltip,
 } from '@mantine/core';
 import {
   IconInfoCircle,
   IconAlertTriangle,
   IconNotes,
   IconFileText,
-  IconEdit,
   IconExclamationCircle,
   IconAlertCircle,
   IconShield,
@@ -30,7 +27,10 @@ import { useDateFormat } from '../../../hooks/useDateFormat';
 import { useTagColors } from '../../../hooks/useTagColors';
 import { ClickableTagBadge } from '../../common/ClickableTagBadge';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
 import logger from '../../../services/logger';
+import { rememberEditTab } from '../../../utils/editTabHandoff';
 
 const AllergyViewModal = ({
   isOpen,
@@ -66,6 +66,17 @@ const AllergyViewModal = ({
     if (onError) {
       onError(error);
     }
+  };
+
+  // The document manager shows its errors inside this dialog. They are only
+  // logged here: passing them to onError would show them again on the page.
+  const handleDocumentError = error => {
+    logger.error('document_manager_error', {
+      message: 'Document manager error in allergy view',
+      allergyId: allergy?.id,
+      error,
+      component: 'AllergyViewModal',
+    });
   };
 
   if (!isOpen || !allergy) return null;
@@ -124,6 +135,7 @@ const AllergyViewModal = ({
 
   const handleEdit = () => {
     try {
+      rememberEditTab('allergies', activeTab);
       onEdit(allergy);
       onClose();
     } catch (error) {
@@ -198,14 +210,14 @@ const AllergyViewModal = ({
               >
                 {t('allergies.tabs.reactionDetails')}
               </Tabs.Tab>
-              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
-                {t('shared:tabs.notes')}
-              </Tabs.Tab>
               <Tabs.Tab
                 value="documents"
                 leftSection={<IconFileText size={16} />}
               >
                 {t('shared:tabs.documents')}
+              </Tabs.Tab>
+              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
+                {t('shared:tabs.notes')}
               </Tabs.Tab>
             </Tabs.List>
 
@@ -388,13 +400,13 @@ const AllergyViewModal = ({
                     <Title order={4} mb="sm">
                       {t('shared:labels.clinicalNotes', 'Clinical Notes')}
                     </Title>
-                    <Text size="sm" c={allergy.notes ? 'inherit' : 'dimmed'}>
-                      {allergy.notes ||
-                        t(
-                          'shared:labels.noNotesAvailable',
-                          'No notes available'
-                        )}
-                    </Text>
+                    <NotesView
+                      value={allergy.notes}
+                      emptyText={t(
+                        'shared:labels.noNotesAvailable',
+                        'No notes available'
+                      )}
+                    />
                   </div>
                 </Stack>
               </Box>
@@ -406,33 +418,19 @@ const AllergyViewModal = ({
                 <DocumentManagerWithProgress
                   entityType="allergy"
                   entityId={allergy.id}
-                  onError={onError}
+                  onError={handleDocumentError}
                 />
               </Box>
             </Tabs.Panel>
           </Tabs>
 
           {/* Action Buttons */}
-          <Group justify="flex-end" gap="sm">
-            <Button variant="default" onClick={onClose}>
-              {t('shared:labels.close')}
-            </Button>
-            <Tooltip
-              label={disableEditTooltip}
-              disabled={!disableEdit || !disableEditTooltip}
-            >
-              <span>
-                <Button
-                  variant="filled"
-                  onClick={handleEdit}
-                  leftSection={<IconEdit size={16} />}
-                  disabled={disableEdit}
-                >
-                  {t('shared:labels.edit')}
-                </Button>
-              </span>
-            </Tooltip>
-          </Group>
+          <ViewModalFooter
+            onClose={onClose}
+            onEdit={handleEdit}
+            disableEdit={disableEdit}
+            disableEditTooltip={disableEditTooltip}
+          />
         </Stack>
       </Modal>
     );

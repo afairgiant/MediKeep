@@ -35,18 +35,27 @@
     "extractedChars": "{{charCount}} characters from {{pageCount}} page",
     "extractedChars_one": "{{charCount}} characters from {{pageCount}} page",
     "extractedChars_other": "{{charCount}} characters from {{pageCount}} pages",
+    "extractedCharsWithDate": "{{charCount}} characters from {{pageCount}} page. Test date: {{date}}",
+    "extractedCharsWithDate_one": "{{charCount}} characters from {{pageCount}} page. Test date: {{date}}",
+    "extractedCharsWithDate_other": "{{charCount}} characters from {{pageCount}} pages. Test date: {{date}}",
+    "extractingText": "Extracting text from PDF...",
+    "extractionFailedMessage": "Failed to extract text from PDF.",
     "fastExtraction": "Fast Extraction",
     "firstColumnName": "Assume first column is test name",
     "firstColumnNameDesc": "Treat first column as test name in tabular data",
     "foundComponents": "Found {{count}} valid component ready to review",
     "foundComponents_one": "Found {{count}} valid component ready to review",
     "foundComponents_other": "Found {{count}} valid components ready to review",
+    "foundTestResults": "Found {{count}} test result",
+    "foundTestResults_one": "Found {{count}} test result",
+    "foundTestResults_other": "Found {{count}} test results",
     "labResultsText": "Lab Results Text",
     "linked": "Linked: {{name}}",
     "manualParsing": "Manual parsing",
     "noMatch": "No standard match",
     "noParsedComponents": "No parsed components",
     "noParsedDescription": "Go to the Text Input tab and paste some lab results to get started",
+    "noRangeDetected": "Not detected",
     "ocrExtraction": "OCR Extraction",
     "parseMode": "Parse Mode",
     "parseResults": "Parse Results",
@@ -56,6 +65,8 @@
     "pastePlaceholder": "Paste your lab results here...",
     "pdfAccepted": "Accepted: PDF only. Max size: 15MB",
     "pdfAutoExtract": "Lab results will be extracted and parsed automatically",
+    "pdfParsed": "PDF Parsed",
+    "pdfProcessed": "PDF Processed",
     "pdfUpload": "PDF Upload",
     "previewComponents": "Preview {{count}} Component",
     "previewComponents_one": "Preview {{count}} Component",
@@ -63,6 +74,7 @@
     "previewCount": "Preview ({{count}})",
     "previewCount_one": "Preview ({{count}})",
     "previewCount_other": "Preview ({{count}})",
+    "processingPdf": "Processing PDF...",
     "qualitativeResults": "Qualitative results (positive/negative)",
     "skipEmptyLines": "Skip empty lines",
     "skipEmptyLinesDesc": "Ignore blank lines during parsing",
@@ -72,6 +84,7 @@
     "textInput": "Text Input",
     "tryExamples": "Try copying and pasting these example formats:",
     "tryTextInput": "Try using the Text Input tab to manually paste your results.",
+    "uploadingPdf": "Uploading PDF...",
     "useExample": "Use Example",
     "validComponents": "{{count}} valid components",
     "validComponents_one": "{{count}} valid components",
@@ -99,7 +112,8 @@
   "completedDate": {
     "description": "Date the results were finalized",
     "label": "Completed Date",
-    "placeholder": "When results were available"
+    "placeholder": "When results were available",
+    "sameAsOrdered": "Same as ordered date"
   },
   "continueEditing": "Continue Editing",
   "createAndContinue": "Create & Upload PDF",
@@ -129,12 +143,7 @@
     "autoCalculated": "Auto-calculated",
     "cannotRemoveLastRow": "Cannot remove last row",
     "componentCreationWarning": "Lab result saved but test components could not be added. You can add them from the view page.",
-    "linkConditionsDescription": "Associate this lab result with relevant medical conditions for better tracking and organization.",
-    "linkConditionsTitle": "Link Medical Conditions",
     "linkedVisits": "Linked Visits",
-    "linkMedicationsTitle": "Link to Medications",
-    "linkProceduresTitle": "Link to Procedures",
-    "linkTreatmentsTitle": "Link to Treatments",
     "linkVisitsDescription": "Associate this lab result with visits where it was ordered or reviewed.",
     "linkVisitsTitle": "Link to Visits",
     "matchedCommonName": "matched: {{name}}",
@@ -150,7 +159,6 @@
     "statusIndicator": "Status Indicator:",
     "testCodePlaceholder": "e.g., 718-7",
     "testComponents": "Add Tests",
-    "testDetails": "Test Details",
     "unit": "Unit"
   },
   "keepEmptyLabResult": "Keep Lab Result",
@@ -165,14 +173,9 @@
   "loadingHint": "If this takes too long, please refresh the page",
   "messages": {
     "confirmDiscardAdvancedForm": "Switching modes will discard what you've entered so far. Continue?",
-    "noRelationshipsAvailable": "No medical conditions or visits on record. Add them first to link them here.",
-    "noRelationshipsOnRecord": "No medical conditions, visits, medications, procedures, or treatments on record for this patient.",
-    "relationshipsCreateInfo": "Relationships can be added after saving the lab result.",
-    "relationshipsSaveFirst": "Save the lab result first to create relationship links.",
     "testComponentsEditInfo": "Test components can be managed from the view page after saving."
   },
   "modal": {
-    "editLabResult": "Edit Lab Result",
     "labels": {
       "referenceRange": "Reference Range",
       "testType": "Test Type"
@@ -198,7 +201,7 @@
     "refTextDescription": "Overrides min/max in display",
     "refTextLabel": "Range text",
     "refTextPlaceholder": "e.g. 4.0-5.6 or <200",
-    "sectionDescription": "Enter a measured value and reference range to enable trend charting for stacked results.",
+    "sectionDescription": "Enter a measured value and reference range to enable trend charting.",
     "sectionLabel": "Numeric Result (optional)",
     "unitLabel": "Unit",
     "unitPlaceholder": "e.g. mg/dL, mmol/L",
@@ -216,18 +219,6 @@
     "placeholder": "Select practitioner"
   },
   "patientIdRequired": "Patient ID is required. Please select a patient first.",
-  "pendingRelationships": {
-    "addCondition": "Add condition",
-    "addMedication": "Add medication",
-    "addProcedure": "Add procedure",
-    "addTreatment": "Add treatment",
-    "addVisit": "Add visit",
-    "removeCondition": "Remove condition",
-    "removeMedication": "Remove medication",
-    "removeProcedure": "Remove procedure",
-    "removeTreatment": "Remove treatment",
-    "removeVisit": "Remove visit"
-  },
   "quickFormInstructions": "Enter a name for this lab result, then you'll be able to upload and parse your PDF.",
   "quickImportModalTitle": "Quick PDF Import - Step {{step}} of 2",
   "quickImportSuccess": "Lab result and test components imported successfully",
@@ -248,21 +239,13 @@
     "expandAll": "Expand All",
     "noResults": "No test results match the current filters",
     "results": "{{count}} result",
-    "results_one": "{{count}} results",
+    "results_one": "{{count}} result",
     "results_other": "{{count}} results",
     "source": "Source",
     "viewTrends": "View trends"
   },
   "stackedView": {
-    "dateRange": "{{from}} – {{to}}",
-    "fromPanel": "From panel",
-    "latestResult": "Latest",
-    "noResults": "No results in this group",
-    "panel": "Panel",
-    "results": "{{count}} result",
-    "results_one": "{{count}} result",
-    "results_other": "{{count}} results",
-    "trendChart": "Value over time"
+    "panel": "Panel"
   },
   "startAdding": "Start by adding your first lab result.",
   "stats": {
@@ -336,7 +319,6 @@
     "bulkEntry": "Bulk Entry",
     "noComponentsDescription": "Add test results using the templates or bulk entry tools below to track individual lab values and trends.",
     "noComponentsYet": "No test results yet",
-    "relationships": "Relationships",
     "resultsStatus": "Results & Status",
     "templates": "Templates"
   },
@@ -379,6 +361,7 @@
   "testComponents": {
     "addTestComponents": "Add Tests",
     "addTests": "Add Tests",
+    "confirmDelete": "Are you sure you want to delete this test result? This action cannot be undone.",
     "categories": {
       "cardiology": "Cardiology - Heart & Cardiac Markers",
       "chemistry": "Chemistry - Electrolytes & Minerals",
@@ -438,10 +421,12 @@
     "noComponentsDescription": "This lab result doesn't have any tests yet.",
     "notifications": {
       "componentDeleted": "Component deleted",
-      "hasBeenDeleted": "{{name}} has been deleted"
+      "hasBeenDeleted": "{{name}} has been deleted",
+      "legacyResultNotFound": "Could not find the lab result to edit"
     },
     "refreshComponents": "Refresh components",
     "resultType": {
+      "label": "Result type",
       "qualitative": "Qualitative (Pos/Neg)",
       "quantitative": "Quantitative (Numeric)",
       "textual": "Textual (Report)"

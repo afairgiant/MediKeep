@@ -5,6 +5,8 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 
 # Add the project root to Python path so we can import our app modules
 sys.path.insert(
@@ -34,6 +36,43 @@ config.set_main_option("sqlalchemy.url", escaped_url)
 # add your model's MetaData object here
 # for 'autogenerate' support
 target_metadata = Base.metadata
+
+# Tables a migration keeps for itself. They have no model, so autogenerate would
+# otherwise propose dropping them.
+MIGRATION_ONLY_TABLES = {"removed_record_references"}
+
+
+def include_object(_object, name, type_, _reflected, _compare_to):
+    return not (type_ == "table" and name in MIGRATION_ONLY_TABLES)
+
+
+# The migration that converts stored times from the server's zone to UTC
+UTC_BACKFILL_REVISION = "b8d4f1a6c3e9"
+
+
+def _is_applied(connection, revision: str) -> bool:
+    heads = MigrationContext.configure(connection).get_current_heads()
+    if not heads:
+        return False
+    script = ScriptDirectory.from_config(config)
+    return any(r.revision == revision for r in script.iterate_revisions(heads, "base"))
+
+
+def _prepare_time_zone(connection) -> None:
+    """Record the server's zone for the UTC backfill, then work in UTC.
+
+    Until the backfill has run, migrations keep the server's zone: rows they write
+    then match the existing ones, and the backfill converts them all alike. The
+    backfill itself switches to UTC for the migrations that follow it.
+    """
+    config.attributes["server_timezone"] = connection.exec_driver_sql(
+        "SHOW timezone"
+    ).scalar()
+    if _is_applied(connection, UTC_BACKFILL_REVISION):
+        connection.exec_driver_sql("SET TIME ZONE 'UTC'")
+    # A session-level SET persists once committed
+    connection.commit()
+
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -81,9 +120,13 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
+        if connection.dialect.name == "postgresql":
+            _prepare_time_zone(connection)
+
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
+            include_object=include_object,
             compare_type=True,
             compare_server_default=True,
         )

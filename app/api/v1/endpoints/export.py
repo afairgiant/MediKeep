@@ -5,25 +5,49 @@ This module provides endpoints for exporting patient medical data in various for
 Supports JSON, CSV, and PDF exports with different data scopes.
 """
 
-import io
+import asyncio
 import json
+import shutil
 import zipfile
 from datetime import date, datetime
 from enum import Enum
-from typing import List, Optional
+from contextlib import contextmanager
+from functools import partial
+from pathlib import Path
+from typing import Callable, Iterator, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user_id, get_db
+from app.core.http.integration_errors import REMOTE_SERVICE_NAMES
 from app.core.logging.config import get_logger
+from app.core.utils.datetime_utils import get_utc_now
 from app.core.logging.constants import LogFields
 from app.core.logging.helpers import log_endpoint_access, log_endpoint_error
 from app.crud.user_preferences import user_preferences as user_preferences_crud
-from app.models.models import User
-from app.services.export_service import ExportService
+from app.services.export_attachments import (
+    INDEX_NAME,
+    LEFT_OUT_MANIFEST_NAME,
+    LeftOutFile,
+    build_attachments_index,
+    build_left_out_manifest,
+)
+from app.services.export_imaging_files import ImagingExportTooLarge
+from app.services.export_service import ExportService, format_file_size
+from app.services.generic_entity_file_service import (
+    RemoteStorageAccess,
+    effective_papra_organization,
+)
+from app.services.paperless_auth_methods import (
+    credential_kwargs,
+    has_usable_credentials,
+)
 from app.services.paperless_client import create_paperless_client
+from app.services.imaging_storage import create_import_staging_dir
 from app.services.papra_client import create_papra_client
 
 logger = get_logger(__name__, "app")
@@ -47,6 +71,237 @@ def json_serializer(obj):
     return str(obj)
 
 
+# Remote storage backend -> name shown to the user
+class _FileLeftOut(Exception):
+    """A file cannot be added to the ZIP; ``reason`` is a LeftOutFile reason."""
+
+    def __init__(self, reason: str, service: Optional[str] = None):
+        super().__init__(reason)
+        self.reason = reason
+        self.service = service
+
+
+def _remote_client_factory(
+    backend: str, file_info: dict, user_prefs, user_id: int
+) -> Optional[Callable]:
+    """Callable building the client for a Paperless/Papra file.
+
+    Uses the saved integration settings of the exporting user. Returns None when the
+    integration is disabled or not fully set up.
+    """
+    if not user_prefs:
+        return None
+
+    if backend == "paperless":
+        if not (
+            user_prefs.paperless_enabled
+            and user_prefs.paperless_url
+            and has_usable_credentials(user_prefs)
+        ):
+            return None
+        return partial(
+            create_paperless_client,
+            url=user_prefs.paperless_url,
+            **credential_kwargs(user_prefs),
+            user_id=user_id,
+        )
+
+    organization_id = effective_papra_organization(
+        file_info.get("papra_organization_id"), user_prefs.papra_organization_id
+    )
+    if not (
+        user_prefs.papra_enabled
+        and user_prefs.papra_url
+        and user_prefs.papra_api_token_encrypted
+        and organization_id
+    ):
+        return None
+    return partial(
+        create_papra_client,
+        url=user_prefs.papra_url,
+        encrypted_token=user_prefs.papra_api_token_encrypted,
+        organization_id=organization_id,
+        user_id=user_id,
+    )
+
+
+async def _download_remote_file(file_info: dict, user_prefs, user_id: int) -> bytes:
+    """Content of a file stored in Paperless-ngx or Papra, or raise _FileLeftOut."""
+    backend = file_info["storage_backend"]
+    service = REMOTE_SERVICE_NAMES.get(backend)
+    if service is None:
+        raise _FileLeftOut("failed")
+
+    document_id = file_info.get(f"{backend}_document_id")
+    if not document_id:
+        raise _FileLeftOut("not_found")
+
+    make_client = _remote_client_factory(backend, file_info, user_prefs, user_id)
+    if make_client is None:
+        raise _FileLeftOut("not_configured", service)
+
+    try:
+        async with make_client() as client:
+            return await client.download_document(document_id)
+    except Exception as download_error:
+        logger.warning(
+            f"Failed to download {service} document: {document_id}",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: f"export_{backend}_download_failed",
+                LogFields.USER_ID: user_id,
+                LogFields.ERROR: str(download_error),
+                f"{backend}_document_id": document_id,
+            },
+        )
+        raise _FileLeftOut("download_failed", service) from download_error
+
+
+def _left_out_file(
+    attachment: dict, reason: str, service: Optional[str] = None
+) -> LeftOutFile:
+    return LeftOutFile(
+        file_name=attachment["file_name"],
+        scope=attachment["scope"],
+        record_label=attachment["record_label"],
+        record_date=attachment["record_date"],
+        reason=reason,
+        service=service,
+    )
+
+
+async def _write_attachments_to_zip(
+    zip_file: zipfile.ZipFile,
+    attachments: List[dict],
+    user_prefs,
+    user_id: int,
+    language: str,
+    date_format: str,
+    access: RemoteStorageAccess,
+) -> Tuple[int, int]:
+    """Add attachments to a ZIP, with an index of what was added and a list of what
+    could not be. Returns how many files were added and how many were left out.
+
+    Files ``access`` says are stored elsewhere are left out. A local entry's optional
+    ``compress_type`` overrides the ZIP's compression.
+    """
+    included: List[dict] = []
+    left_out: List[LeftOutFile] = []
+
+    for attachment in attachments:
+        try:
+            backend = attachment["storage_backend"]
+            if backend == "local":
+                if not attachment["file_path"]:
+                    raise _FileLeftOut("not_found")
+                await asyncio.to_thread(
+                    zip_file.write,
+                    attachment["file_path"],
+                    attachment["zip_path"],
+                    attachment.get("compress_type"),
+                )
+            else:
+                if access.stored_elsewhere(
+                    backend,
+                    attachment["uploaded_by_user_id"],
+                    attachment["papra_organization_id"],
+                ):
+                    raise _FileLeftOut(
+                        "stored_elsewhere", REMOTE_SERVICE_NAMES.get(backend)
+                    )
+                zip_file.writestr(
+                    attachment["zip_path"],
+                    await _download_remote_file(attachment, user_prefs, user_id),
+                )
+            included.append(attachment)
+        except _FileLeftOut as left_out_error:
+            left_out.append(
+                _left_out_file(
+                    attachment, left_out_error.reason, left_out_error.service
+                )
+            )
+        except Exception as file_error:
+            logger.error(
+                f"Failed to add attachment to export ZIP: {attachment['file_name']}",
+                extra={
+                    LogFields.CATEGORY: "app",
+                    LogFields.EVENT: "export_file_add_failed",
+                    LogFields.USER_ID: user_id,
+                    LogFields.ERROR: str(file_error),
+                    "file_name": attachment["file_name"],
+                },
+            )
+            left_out.append(_left_out_file(attachment, "failed"))
+
+    if included:
+        zip_file.writestr(
+            INDEX_NAME, build_attachments_index(included, language, date_format)
+        )
+    if left_out:
+        zip_file.writestr(
+            LEFT_OUT_MANIFEST_NAME,
+            build_left_out_manifest(left_out, language, date_format),
+        )
+    return len(included), len(left_out)
+
+
+def _discard_export_zip(zip_path: Path) -> None:
+    shutil.rmtree(zip_path.parent, ignore_errors=True)
+
+
+@contextmanager
+def _staged_export_zip() -> Iterator[Tuple[Path, zipfile.ZipFile]]:
+    """(path, open ZipFile) for a new export ZIP in its own staging directory.
+
+    The directory is removed if the block raises; otherwise send the path with
+    _ExportZipResponse, which removes it. Startup empties any that are left.
+    """
+    zip_path = create_import_staging_dir() / "export.zip"
+    try:
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zip_file:
+            yield zip_path, zip_file
+    except BaseException:
+        _discard_export_zip(zip_path)
+        raise
+
+
+class _ExportZipResponse(FileResponse):
+    """A ZIP download whose staging directory is removed however the response ends."""
+
+    def __init__(self, zip_path: Path, filename: str):
+        super().__init__(zip_path, media_type="application/zip", filename=filename)
+
+    async def __call__(self, scope, receive, send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            await asyncio.to_thread(_discard_export_zip, Path(self.path))
+
+
+async def _imaging_files_or_413(
+    export_service: ExportService,
+    user_id: int,
+    scopes: List[str],
+    start_date: Optional[date],
+    end_date: Optional[date],
+) -> List[dict]:
+    try:
+        # Stats every stored file, so keep it off the event loop
+        return await run_in_threadpool(
+            export_service.get_imaging_files, user_id, scopes, start_date, end_date
+        )
+    except ImagingExportTooLarge as too_large:
+        raise HTTPException(
+            status_code=413,
+            detail=(
+                f"The imaging files come to {format_file_size(too_large.total_bytes)}, "
+                f"over the {format_file_size(too_large.max_bytes)} export limit. "
+                "A date range that covers fewer studies may fit; if a single "
+                "study is over the limit on its own, leave the imaging files out."
+            ),
+        )
+
+
 class ExportFormat(str, Enum):
     JSON = "json"
     CSV = "csv"
@@ -56,14 +311,17 @@ class ExportFormat(str, Enum):
 class ExportScope(str, Enum):
     ALL = "all"
     ALLERGIES = "allergies"
+    BLOOD_DONATIONS = "blood_donations"
     CONDITIONS = "conditions"
     EMERGENCY_CONTACTS = "emergency_contacts"
     ENCOUNTERS = "encounters"
     FAMILY_HISTORY = "family_history"
+    IMAGING_STUDIES = "imaging_studies"
     IMMUNIZATIONS = "immunizations"
     INJURIES = "injuries"
     INSURANCE = "insurance"
     LAB_RESULTS = "lab_results"
+    MEDICAL_EQUIPMENT = "medical_equipment"
     MEDICATIONS = "medications"
     PHARMACIES = "pharmacies"
     PRACTITIONERS = "practitioners"
@@ -79,6 +337,7 @@ class BulkExportRequest(BaseModel):
     start_date: Optional[date] = None
     end_date: Optional[date] = None
     include_patient_info: bool = True
+    include_imaging_files: bool = False
     unit_system: str = "imperial"
 
     @field_validator("unit_system")
@@ -102,7 +361,10 @@ async def export_patient_data(
         None, description="End date for filtering records"
     ),
     include_files: bool = Query(
-        False, description="Include associated files (PDF only)"
+        False, description="Include files attached to the exported records (ZIP)"
+    ),
+    include_imaging_files: bool = Query(
+        False, description="Include the DICOM files of exported imaging studies (ZIP)"
     ),
     include_patient_info: bool = Query(
         True, description="Include patient information in export (all formats)"
@@ -122,7 +384,10 @@ async def export_patient_data(
     - **scope**: What data to include (all, medications, lab_results, etc.)
     - **start_date**: Filter records from this date onwards
     - **end_date**: Filter records up to this date
-    - **include_files**: Whether to include file attachments (PDF exports only)
+    - **include_files**: Whether to include the files attached to the exported records
+      (any format; the download is then a ZIP with the export and the files)
+    - **include_imaging_files**: Whether to include the DICOM files of the exported
+      imaging studies (ZIP); 413 when they are over IMAGING_EXPORT_MAX_SIZE
     - **include_patient_info**: Whether to include patient information in export
     - **unit_system**: Unit system for measurements (imperial or metric)"""
 
@@ -141,8 +406,24 @@ async def export_patient_data(
         user_prefs = user_preferences_crud.get_by_user_id(db, user_id=current_user_id)
         language = (user_prefs and user_prefs.language) or "en"
         date_format_pref = (user_prefs and user_prefs.date_format) or "mdy"
+        hemoglobin_unit = user_prefs and user_prefs.hemoglobin_unit
 
         export_service = ExportService(db)
+
+        attachments = (
+            export_service.get_attachments(
+                current_user_id, [scope.value], start_date, end_date
+            )
+            if include_files
+            else None
+        )
+        imaging_files = (
+            await _imaging_files_or_413(
+                export_service, current_user_id, [scope.value], start_date, end_date
+            )
+            if include_imaging_files
+            else []
+        )
 
         # Generate the export
         export_data = await export_service.export_patient_data(
@@ -151,11 +432,12 @@ async def export_patient_data(
             scope=scope.value,
             start_date=start_date,
             end_date=end_date,
-            include_files=include_files,
+            attachments=attachments,
             include_patient_info=include_patient_info,
             unit_system=unit_system,
             language=language,
             date_format=date_format_pref,
+            hemoglobin_unit=hemoglobin_unit,
         )
 
         # Determine content type and filename
@@ -181,7 +463,7 @@ async def export_patient_data(
                 )
                 raise HTTPException(
                     status_code=500,
-                    detail=f"JSON serialization failed: {str(json_error)}",
+                    detail="JSON serialization failed",
                 )
 
         elif format == ExportFormat.CSV:
@@ -192,203 +474,6 @@ async def export_patient_data(
             content = "\ufeff" + csv_str
 
         elif format == ExportFormat.PDF:
-            if include_files:
-                # Create ZIP file with PDF and attached files
-                import os
-
-                pdf_content = await export_service.convert_to_pdf(
-                    export_data, include_files
-                )
-                files_info = export_service.get_lab_result_files(
-                    current_user_id, start_date, end_date
-                )
-
-                if files_info:
-                    # Create ZIP file in memory
-                    zip_buffer = io.BytesIO()
-                    files_added = 0
-
-                    # Query user once if there are remote-backend files to export
-                    has_remote_files = any(
-                        f.get("storage_backend") in ("paperless", "papra")
-                        for f in files_info
-                    )
-                    remote_user = None
-                    if has_remote_files:
-                        remote_user = (
-                            db.query(User).filter(User.id == current_user_id).first()
-                        )
-
-                    with zipfile.ZipFile(
-                        zip_buffer, "w", zipfile.ZIP_DEFLATED
-                    ) as zip_file:
-                        # Add the PDF to the ZIP
-                        pdf_filename = f"medical_records_{scope.value}_{timestamp}.pdf"
-                        zip_file.writestr(pdf_filename, pdf_content)
-
-                        # Add each lab result file to the ZIP
-                        for file_info in files_info:
-                            try:
-                                storage_backend = file_info.get(
-                                    "storage_backend", "local"
-                                )
-
-                                # Create a safe filename for the ZIP
-                                safe_filename = f"{file_info['test_name']}_{file_info['file_name']}".replace(
-                                    " ", "_"
-                                )
-                                # Remove any potentially problematic characters
-                                safe_filename = "".join(
-                                    c
-                                    for c in safe_filename
-                                    if c.isalnum() or c in "._-"
-                                )
-
-                                if storage_backend == "local":
-                                    # Handle local files
-                                    file_path = file_info["file_path"]
-                                    if file_path and os.path.exists(file_path):
-                                        zip_file.write(
-                                            file_path, f"lab_files/{safe_filename}"
-                                        )
-                                        files_added += 1
-                                    else:
-                                        logger.warning(
-                                            "Lab result file not found during export",
-                                            extra={
-                                                LogFields.CATEGORY: "app",
-                                                LogFields.EVENT: "export_file_not_found",
-                                                LogFields.USER_ID: current_user_id,
-                                                "file_path": file_path,
-                                            },
-                                        )
-                                elif storage_backend == "paperless":
-                                    # Handle paperless documents
-                                    paperless_doc_id = file_info.get(
-                                        "paperless_document_id"
-                                    )
-                                    if paperless_doc_id and remote_user:
-                                        if (
-                                            remote_user.paperless_enabled
-                                            and remote_user.paperless_url
-                                        ):
-                                            try:
-                                                # Use async context manager for proper cleanup
-                                                async with create_paperless_client(
-                                                    url=remote_user.paperless_url,
-                                                    encrypted_token=remote_user.paperless_api_token_encrypted,
-                                                    user_id=current_user_id,
-                                                ) as client:
-                                                    doc_content = (
-                                                        await client.download_document(
-                                                            paperless_doc_id
-                                                        )
-                                                    )
-                                                    zip_file.writestr(
-                                                        f"lab_files/{safe_filename}",
-                                                        doc_content,
-                                                    )
-                                                    files_added += 1
-                                            except Exception as paperless_error:
-                                                logger.warning(
-                                                    f"Failed to download paperless document: {paperless_doc_id}",
-                                                    extra={
-                                                        LogFields.CATEGORY: "app",
-                                                        LogFields.EVENT: "export_paperless_download_failed",
-                                                        LogFields.USER_ID: current_user_id,
-                                                        LogFields.ERROR: str(
-                                                            paperless_error
-                                                        ),
-                                                        "paperless_document_id": paperless_doc_id,
-                                                    },
-                                                )
-                                elif storage_backend == "papra":
-                                    # Handle Papra documents
-                                    papra_doc_id = file_info.get("papra_document_id")
-                                    papra_org_id = file_info.get(
-                                        "papra_organization_id"
-                                    )
-                                    if papra_doc_id and remote_user:
-                                        if (
-                                            getattr(remote_user, "papra_enabled", False)
-                                            and getattr(remote_user, "papra_url", None)
-                                            and getattr(
-                                                remote_user,
-                                                "papra_organization_id",
-                                                None,
-                                            )
-                                        ):
-                                            try:
-                                                async with create_papra_client(
-                                                    url=remote_user.papra_url,
-                                                    encrypted_token=remote_user.papra_api_token_encrypted,
-                                                    organization_id=papra_org_id
-                                                    or remote_user.papra_organization_id,
-                                                    user_id=current_user_id,
-                                                ) as client:
-                                                    doc_content = (
-                                                        await client.download_document(
-                                                            papra_doc_id
-                                                        )
-                                                    )
-                                                    zip_file.writestr(
-                                                        f"lab_files/{safe_filename}",
-                                                        doc_content,
-                                                    )
-                                                    files_added += 1
-                                            except Exception as papra_error:
-                                                logger.warning(
-                                                    f"Failed to download Papra document: {papra_doc_id}",
-                                                    extra={
-                                                        LogFields.CATEGORY: "app",
-                                                        LogFields.EVENT: "export_papra_download_failed",
-                                                        LogFields.USER_ID: current_user_id,
-                                                        LogFields.ERROR: str(
-                                                            papra_error
-                                                        ),
-                                                        "papra_document_id": papra_doc_id,
-                                                    },
-                                                )
-                            except Exception as file_error:
-                                logger.error(
-                                    f"Failed to add lab file to export ZIP: {file_info['file_name']}",
-                                    extra={
-                                        LogFields.CATEGORY: "app",
-                                        LogFields.EVENT: "export_file_add_failed",
-                                        LogFields.USER_ID: current_user_id,
-                                        LogFields.ERROR: str(file_error),
-                                        "file_name": file_info["file_name"],
-                                    },
-                                )
-                                continue
-
-                    zip_buffer.seek(0)
-                    zip_filename = (
-                        f"medical_records_{scope.value}_with_files_{timestamp}.zip"
-                    )
-
-                    zip_content = zip_buffer.getvalue()
-                    log_endpoint_access(
-                        logger,
-                        request,
-                        current_user_id,
-                        "export_zip_generated",
-                        message=f"Generated ZIP export with {files_added} files",
-                        export_filename=zip_filename,
-                        size_bytes=len(zip_content),
-                        files_included=files_added,
-                    )
-
-                    return Response(
-                        content=zip_content,
-                        media_type="application/zip",
-                        headers={
-                            "Content-Disposition": f'attachment; filename="{zip_filename}"',
-                            "Content-Length": str(len(zip_content)),
-                        },
-                    )
-
-            # Generate standard PDF export
             media_type = "application/pdf"
             filename = f"medical_records_{scope.value}_{timestamp}.pdf"
             content = await export_service.convert_to_pdf(export_data, include_files)
@@ -404,6 +489,37 @@ async def export_patient_data(
 
         if not content_bytes:
             raise HTTPException(status_code=500, detail="Generated content is empty")
+
+        zip_files = (attachments or []) + imaging_files
+        if zip_files:
+            access = RemoteStorageAccess.for_user(db, current_user_id)
+            # Last DB read: free the connection for the long ZIP write and download
+            db.close()
+            with _staged_export_zip() as (zip_path, zip_file):
+                zip_file.writestr(filename, content_bytes)
+                files_added, files_left_out = await _write_attachments_to_zip(
+                    zip_file,
+                    zip_files,
+                    user_prefs,
+                    current_user_id,
+                    language,
+                    date_format_pref,
+                    access,
+                )
+
+            zip_filename = f"medical_records_{scope.value}_with_files_{timestamp}.zip"
+            log_endpoint_access(
+                logger,
+                request,
+                current_user_id,
+                "export_zip_generated",
+                message=f"Generated ZIP export with {files_added} files",
+                export_filename=zip_filename,
+                size_bytes=zip_path.stat().st_size,
+                files_included=files_added,
+                files_left_out=files_left_out,
+            )
+            return _ExportZipResponse(zip_path, filename=zip_filename)
 
         return Response(
             content=content_bytes,
@@ -427,6 +543,8 @@ async def export_patient_data(
             scope=scope.value,
         )
         raise HTTPException(status_code=400, detail=error_message)
+    except HTTPException:
+        raise
     except Exception as e:
         log_endpoint_error(
             logger,
@@ -437,7 +555,7 @@ async def export_patient_data(
             format_type=format.value,
             scope=scope.value,
         )
-        raise HTTPException(status_code=500, detail=f"Export failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Export failed")
 
 
 @router.get("/summary")
@@ -465,7 +583,7 @@ async def get_export_summary(
         return {
             "status": "success",
             "data": summary,
-            "generated_at": datetime.now().isoformat(),
+            "generated_at": get_utc_now().isoformat(),
         }
 
     except ValueError as e:
@@ -487,9 +605,7 @@ async def get_export_summary(
             e,
             user_id=current_user_id,
         )
-        raise HTTPException(
-            status_code=500, detail=f"Failed to generate export summary: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail="Failed to generate export summary")
 
 
 @router.get("/formats")
@@ -527,6 +643,11 @@ async def get_supported_formats():
                 "description": "Known allergies and reactions",
             },
             {
+                "value": "blood_donations",
+                "label": "Blood Donations",
+                "description": "Blood, plasma and platelet donation records",
+            },
+            {
                 "value": "emergency_contacts",
                 "label": "Emergency Contacts",
                 "description": "Emergency contact information",
@@ -545,6 +666,11 @@ async def get_supported_formats():
                 "value": "practitioners",
                 "label": "Healthcare Practitioners",
                 "description": "Healthcare providers and specialists",
+            },
+            {
+                "value": "imaging_studies",
+                "label": "Imaging Studies",
+                "description": "Imaging study details and reports",
             },
             {
                 "value": "immunizations",
@@ -570,6 +696,11 @@ async def get_supported_formats():
                 "value": "conditions",
                 "label": "Medical Conditions",
                 "description": "Diagnosed conditions",
+            },
+            {
+                "value": "medical_equipment",
+                "label": "Medical Equipment",
+                "description": "Prescribed and used medical equipment",
             },
             {
                 "value": "medications",
@@ -614,7 +745,8 @@ async def create_bulk_export(
 ):
     """
     Create a bulk export containing multiple data scopes in a ZIP file.
-    Each scope is exported as a separate file within the ZIP.
+    Each scope is exported as a separate file within the ZIP, together with the
+    files attached to the exported records.
     """
     try:
         log_endpoint_access(
@@ -630,14 +762,29 @@ async def create_bulk_export(
         user_prefs = user_preferences_crud.get_by_user_id(db, user_id=current_user_id)
         language = (user_prefs and user_prefs.language) or "en"
         date_format_pref = (user_prefs and user_prefs.date_format) or "mdy"
+        hemoglobin_unit = user_prefs and user_prefs.hemoglobin_unit
 
         export_service = ExportService(db)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
-        zip_buffer = io.BytesIO()
-        failed_scopes = []
+        attachments = export_service.get_attachments(
+            current_user_id, request.scopes, request.start_date, request.end_date
+        )
+        imaging_files = (
+            await _imaging_files_or_413(
+                export_service,
+                current_user_id,
+                request.scopes,
+                request.start_date,
+                request.end_date,
+            )
+            if request.include_imaging_files
+            else []
+        )
 
-        with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+        failed_scopes = []
+        exported_scopes = set()
+        with _staged_export_zip() as (zip_path, zip_file):
             exported_count = 0
 
             for scope in request.scopes:
@@ -649,11 +796,12 @@ async def create_bulk_export(
                         scope=scope,
                         start_date=request.start_date,
                         end_date=request.end_date,
-                        include_files=False,  # Files not supported in bulk export
+                        attachments=attachments,
                         include_patient_info=request.include_patient_info,
                         unit_system=request.unit_system,
                         language=language,
                         date_format=date_format_pref,
+                        hemoglobin_unit=hemoglobin_unit,
                     )
 
                     # Convert to appropriate format
@@ -672,7 +820,7 @@ async def create_bulk_export(
                         filename = f"medical_records_{scope}_{timestamp}.csv"
                     elif request.format == ExportFormat.PDF:
                         content = await export_service.convert_to_pdf(
-                            export_data, include_files=False
+                            export_data, include_files=True
                         )
                         filename = f"medical_records_{scope}_{timestamp}.pdf"
                     else:
@@ -701,6 +849,7 @@ async def create_bulk_export(
                         ),
                     )
                     exported_count += 1
+                    exported_scopes.add(scope)
 
                 except Exception as e:
                     error_msg = str(e)
@@ -714,33 +863,42 @@ async def create_bulk_export(
                             "scope": scope,
                         },
                     )
-                    failed_scopes.append((scope, error_msg))
+                    # error_msg is logged above; the client gets a fixed reason.
+                    failed_scopes.append((scope, "an unexpected error occurred"))
                     continue
 
-        if exported_count == 0:
-            # Include the actual failure reasons in the error message
-            if failed_scopes:
-                first_error = failed_scopes[0][1]
+            if exported_count == 0:
+                # Include the actual failure reasons in the error message
+                if failed_scopes:
+                    first_error = failed_scopes[0][1]
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Export failed: {first_error}",
+                    )
                 raise HTTPException(
                     status_code=400,
-                    detail=f"Export failed: {first_error}",
+                    detail="No data could be exported for the selected scopes",
                 )
-            raise HTTPException(
-                status_code=400,
-                detail="No data could be exported for the selected scopes",
+
+            access = RemoteStorageAccess.for_user(db, current_user_id)
+            # Last DB read: free the connection for the long ZIP write and download
+            db.close()
+            # Files go with the scopes that made it into the ZIP
+            files_added, files_left_out = await _write_attachments_to_zip(
+                zip_file,
+                [
+                    a
+                    for a in attachments + imaging_files
+                    if "all" in exported_scopes or a["scope"] in exported_scopes
+                ],
+                user_prefs,
+                current_user_id,
+                language,
+                date_format_pref,
+                access,
             )
 
-        zip_buffer.seek(0)
-        date_str = datetime.now().strftime("%Y-%m-%d")
-        zip_filename = f"medical_records_bulk_{date_str}.zip"
-        zip_content = zip_buffer.getvalue()
-
-        if not zip_content:
-            raise HTTPException(
-                status_code=500,
-                detail="ZIP file generation produced empty content",
-            )
-
+        zip_filename = f"medical_records_bulk_{timestamp}.zip"
         log_endpoint_access(
             logger,
             http_request,
@@ -748,18 +906,12 @@ async def create_bulk_export(
             "bulk_export_completed",
             message="Bulk export completed successfully",
             exported_count=exported_count,
+            files_included=files_added,
+            files_left_out=files_left_out,
             export_filename=zip_filename,
-            size_bytes=len(zip_content),
+            size_bytes=zip_path.stat().st_size,
         )
-
-        return Response(
-            content=zip_content,
-            media_type="application/zip",
-            headers={
-                "Content-Disposition": f'attachment; filename="{zip_filename}"',
-                "Content-Length": str(len(zip_content)),
-            },
-        )
+        return _ExportZipResponse(zip_path, filename=zip_filename)
 
     except HTTPException:
         # Re-raise HTTP exceptions as-is (don't wrap them)
@@ -773,4 +925,4 @@ async def create_bulk_export(
             user_id=current_user_id,
             scope_count=len(request.scopes),
         )
-        raise HTTPException(status_code=500, detail=f"Bulk export failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Bulk export failed")

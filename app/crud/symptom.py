@@ -1,7 +1,7 @@
-from datetime import date
+from datetime import date, datetime, time
 from typing import List, Optional
 
-from sqlalchemy import and_, desc, func
+from sqlalchemy import Integer, and_, cast, desc, func
 from sqlalchemy.orm import Session, joinedload
 
 from app.crud.base import CRUDBase
@@ -198,15 +198,11 @@ class CRUDSymptomParent(CRUDBase[Symptom, SymptomCreate, SymptomUpdate]):
         symptom_stats = (
             db.query(
                 func.count(self.model.id).label("total"),
-                func.sum(
-                    func.cast(self.model.status == "active", func.Integer())
-                ).label("active"),
-                func.sum(
-                    func.cast(self.model.status == "resolved", func.Integer())
-                ).label("resolved"),
-                func.sum(func.cast(self.model.is_chronic, func.Integer())).label(
-                    "chronic"
+                func.sum(cast(self.model.status == "active", Integer)).label("active"),
+                func.sum(cast(self.model.status == "resolved", Integer)).label(
+                    "resolved"
                 ),
+                func.sum(cast(self.model.is_chronic, Integer)).label("chronic"),
             )
             .filter(self.model.patient_id == patient_id)
             .first()
@@ -441,18 +437,8 @@ class CRUDSymptomOccurrence(
         """
         query = (
             db.query(
-                self.model.id,
-                self.model.occurrence_date,
-                self.model.severity,
-                self.model.pain_scale,
-                self.model.duration,
-                self.model.location,
-                self.model.time_of_day,
-                self.model.impact_level,
-                self.model.notes,
-                self.model.resolved_date,
+                self.model,
                 Symptom.symptom_name,
-                Symptom.id.label("symptom_id"),
                 Symptom.status.label("symptom_status"),
             )
             .join(Symptom)
@@ -467,28 +453,20 @@ class CRUDSymptomOccurrence(
         results = query.order_by(desc(self.model.occurrence_date)).all()
 
         timeline_data = []
-        for row in results:
-            timeline_data.append(
-                {
-                    "occurrence_id": row.id,
-                    "date": (
-                        row.occurrence_date.isoformat() if row.occurrence_date else None
-                    ),
-                    "symptom_name": row.symptom_name,
-                    "symptom_id": row.symptom_id,
-                    "severity": row.severity,
-                    "pain_scale": row.pain_scale,
-                    "duration": row.duration,
-                    "location": row.location,
-                    "time_of_day": row.time_of_day,
-                    "impact_level": row.impact_level,
-                    "notes": row.notes,
-                    "resolved_date": (
-                        row.resolved_date.isoformat() if row.resolved_date else None
-                    ),
-                    "symptom_status": row.symptom_status,
-                }
-            )
+        for occurrence, symptom_name, symptom_status in results:
+            # All columns, so a new occurrence field reaches the timeline unprompted
+            row = {
+                column.name: getattr(occurrence, column.name)
+                for column in self.model.__table__.columns
+            }
+            row["occurrence_id"] = row.pop("id")
+            row["date"] = row.pop("occurrence_date")
+            for key, value in row.items():
+                if isinstance(value, (date, time, datetime)):
+                    row[key] = value.isoformat()
+            row["symptom_name"] = symptom_name
+            row["symptom_status"] = symptom_status
+            timeline_data.append(row)
 
         return timeline_data
 

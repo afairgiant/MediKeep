@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.exc import DatabaseError, IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -10,13 +11,16 @@ from app.api import deps
 from app.api.activity_logging import log_create, log_delete, log_update
 from app.core.constants import LAB_TEST_COMPONENT_LIMITS
 from app.core.http.error_handling import (
+    BusinessLogicException,
     DatabaseException,
     NotFoundException,
+    ValidationException,
     handle_database_errors,
 )
 from app.core.logging.config import get_logger
 from app.core.utils.client_ip import get_client_ip
 from app.core.utils.datetime_utils import get_timezone_info
+from app.services.generic_entity_file_service import GenericEntityFileService
 
 logger = get_logger(__name__, "app")
 
@@ -95,6 +99,43 @@ def verify_patient_ownership(
         current_user=current_user,
         permission=permission,
     )
+
+
+def verify_same_patient_references(
+    db: Session, model: Any, data: dict, patient_id: int
+) -> None:
+    """
+    Refuse a record or link that names a record of another patient.
+
+    Which fields name a record is read from the model's foreign keys, so a reference
+    added later is held to the same rule. A record that does not exist and one of
+    another patient get the same answer, so the answer does not say which ids exist.
+
+    Args:
+        db: Database session
+        model: SQLAlchemy model being written
+        data: Values being written, by column name
+        patient_id: Patient the written record belongs to
+
+    Raises:
+        NotFoundException: If a named record is not one of this patient's
+    """
+    for column in model.__table__.columns:
+        record_id = data.get(column.name)
+        if record_id is None:
+            continue
+        for foreign_key in column.foreign_keys:
+            target = foreign_key.column.table
+            if "patient_id" not in target.columns:
+                continue
+            owner_id = db.execute(
+                select(target.c.patient_id).where(foreign_key.column == record_id)
+            ).scalar_one_or_none()
+            if owner_id is None or owner_id != patient_id:
+                label = column.name.removesuffix("_id").replace("_", " ")
+                raise NotFoundException(
+                    message=f"{label.capitalize()} not found", request=None
+                )
 
 
 def handle_entity_operation_logging(
@@ -198,6 +239,11 @@ def handle_create_with_logging(
                     permission=permission,
                 )
 
+        if getattr(obj_in, "patient_id", None) is not None:
+            verify_same_patient_references(
+                db, crud_obj.model, obj_in.model_dump(), obj_in.patient_id
+            )
+
         entity_obj = crud_obj.create(db=db, obj_in=obj_in)
         entity_id = getattr(entity_obj, "id", None)
         patient_id = getattr(entity_obj, "patient_id", None)
@@ -223,6 +269,31 @@ def handle_create_with_logging(
         )
 
         return entity_obj
+
+
+def ensure_reminder_can_send(
+    db: Session, record: Any, event_type: str, record_label: str
+) -> int:
+    """Owner user id to send ``record``'s test reminder to.
+
+    Raises BusinessLogicException (400) when the record's reminders are off and
+    ValidationException (422) when the patient owner has no channel on for ``event_type``.
+    """
+    from app.services.notification_service import NotificationService
+
+    if not record.reminder_enabled:
+        raise BusinessLogicException(
+            message=f"Reminders are not enabled for this {record_label}."
+        )
+    owner_user_id = record.patient.owner_user_id
+    if not NotificationService(db).has_enabled_route(owner_user_id, event_type):
+        raise ValidationException(
+            message=(
+                f"No notification channel is enabled for {record_label} reminders. "
+                "Open Notification Settings to enable a channel."
+            ),
+        )
+    return owner_user_id
 
 
 def handle_update_with_logging(
@@ -259,6 +330,8 @@ def handle_update_with_logging(
 
     Raises:
         HTTPException: If entity not found, user lacks permission, or update fails
+        MergedRuleError: If the sent fields over the stored ones break one of
+            the update schema's ``MERGED_RULES`` (answered as 422)
     """
     user_ip = get_client_ip(request) if request else "unknown"
 
@@ -279,6 +352,11 @@ def handle_update_with_logging(
             )
 
         patient_id = getattr(entity_obj, "patient_id", None)
+
+        if patient_id is not None:
+            verify_same_patient_references(
+                db, crud_obj.model, obj_in.model_dump(exclude_unset=True), patient_id
+            )
 
         updated_entity = crud_obj.update(db=db, db_obj=entity_obj, obj_in=obj_in)
 
@@ -316,6 +394,7 @@ def handle_delete_with_logging(
     current_user_patient_id: int = None,
     current_user: Any = None,
     permission: str = "edit",
+    file_entity_types: tuple[str, ...] = (),
 ) -> dict[str, str]:
     """
     Handle entity deletion with standardized logging and ownership verification.
@@ -331,6 +410,9 @@ def handle_delete_with_logging(
         current_user_patient_id: Current user's patient ID (for ownership verification)
         current_user: Current user object (for multi-patient access verification)
         permission: Required permission level (default: 'edit')
+        file_entity_types: EntityFile entity types whose attachments are cleaned up
+            once the entity is deleted. Local files move to trash; Paperless and Papra
+            documents stay in those services. Empty for types without attachments.
 
     Returns:
         Success response dict
@@ -368,6 +450,18 @@ def handle_delete_with_logging(
         )
 
         crud_obj.delete(db=db, id=entity_id)
+
+        # After the delete, so a failed delete leaves the attachments in place.
+        # EntityFile.entity_id has no foreign key, so nothing cascades.
+        if file_entity_types:
+            file_service = GenericEntityFileService()
+            for file_entity_type in file_entity_types:
+                file_service.cleanup_entity_files_on_deletion(
+                    db=db,
+                    entity_type=file_entity_type,
+                    entity_id=entity_id,
+                    preserve_paperless=True,
+                )
 
         # Log successful deletion
         handle_entity_operation_logging(

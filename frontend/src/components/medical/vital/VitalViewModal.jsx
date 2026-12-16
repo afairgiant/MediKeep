@@ -5,17 +5,14 @@ import {
   Group,
   Text,
   Badge,
-  Button,
   Grid,
   Paper,
   ActionIcon,
   Title,
   Card,
   Box,
-  Tooltip,
 } from '@mantine/core';
 import {
-  IconEdit,
   IconCalendar,
   IconHeart,
   IconActivity,
@@ -39,6 +36,10 @@ import {
 } from '../../../utils/unitConversion';
 import { navigateToEntity } from '../../../utils/linkNavigation';
 import StatusBadge from '../StatusBadge';
+import BloodDonationSource from '../vitals/BloodDonationSource';
+import { formatBloodPressure } from '../../../utils/formatBloodPressure';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
 
 // BMI conversion factor for imperial units (pounds and inches)
 const BMI_IMPERIAL_CONVERSION_FACTOR = 703;
@@ -61,16 +62,16 @@ const VitalViewModal = ({
 
   const handleEdit = () => {
     onEdit(vital);
-    onClose();
+    // A reading from a blood donation opens that donation, so this page is left
+    // behind; closing the modal here would navigate back to it
+    if (!vital.blood_donation_id) onClose();
   };
 
   const practitioner = practitioners.find(p => p.id === vital.practitioner_id);
 
   // Helper functions from VitalsList
-  const getBPDisplay = (systolic, diastolic) => {
-    if (!systolic || !diastolic) return t('labels.notAvailable', 'N/A');
-    return `${systolic}/${diastolic}`;
-  };
+  const getBPDisplay = (systolic, diastolic) =>
+    formatBloodPressure(systolic, diastolic, t('labels.notAvailable', 'N/A'));
 
   const getBMIDisplay = (weight, height) => {
     if (!weight || !height) return t('labels.notAvailable', 'N/A');
@@ -269,9 +270,20 @@ const VitalViewModal = ({
                   </Badge>
                 )}
                 {vital.status && <StatusBadge status={vital.status} />}
+                {vital.blood_donation_id && (
+                  <BloodDonationSource donationId={vital.blood_donation_id} />
+                )}
               </Group>
+              {vital.blood_donation_id && (
+                <Text size="sm" c="dimmed" mt="xs">
+                  {t(
+                    'vitals:fromBloodDonation.notice',
+                    'This reading comes from a blood donation. To change it, edit the donation.'
+                  )}
+                </Text>
+              )}
             </div>
-            {vital.systolic_bp && vital.diastolic_bp && (
+            {(vital.systolic_bp != null || vital.diastolic_bp != null) && (
               <Badge variant="filled" color="red" size="lg">
                 {getBPDisplay(vital.systolic_bp, vital.diastolic_bp)}{' '}
                 {t('vitals:units.mmHg')}
@@ -337,9 +349,7 @@ const VitalViewModal = ({
               </ActionIcon>
               <Title order={4}>{t('shared:tabs.notes', 'Notes')}</Title>
             </Group>
-            <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-              {vital.notes}
-            </Text>
+            <NotesView value={vital.notes} />
           </Paper>
         )}
 
@@ -387,27 +397,12 @@ const VitalViewModal = ({
           </Paper>
         )}
 
-        {/* Action Buttons */}
-        <Group justify="flex-end" gap="sm">
-          <Button variant="default" onClick={onClose}>
-            {t('shared:labels.close', 'Close')}
-          </Button>
-          <Tooltip
-            label={disableEditTooltip}
-            disabled={!disableEdit || !disableEditTooltip}
-          >
-            <span>
-              <Button
-                variant="filled"
-                onClick={handleEdit}
-                leftSection={<IconEdit size={16} />}
-                disabled={disableEdit}
-              >
-                {t('shared:labels.edit', 'Edit')}
-              </Button>
-            </span>
-          </Tooltip>
-        </Group>
+        <ViewModalFooter
+          onClose={onClose}
+          onEdit={handleEdit}
+          disableEdit={disableEdit}
+          disableEditTooltip={disableEditTooltip}
+        />
       </Stack>
     </Modal>
   );

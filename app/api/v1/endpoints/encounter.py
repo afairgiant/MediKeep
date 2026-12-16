@@ -1,24 +1,29 @@
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.api.v1.endpoints.encounter_links import register_encounter_link_routes
 from app.api.v1.endpoints.utils import (
+    ensure_reminder_can_send,
     handle_create_with_logging,
     handle_delete_with_logging,
     handle_not_found,
     handle_update_with_logging,
     verify_patient_ownership,
 )
+from app.core.events.bus import publish_from_thread
 from app.core.http.error_handling import (
     BusinessLogicException,
     handle_database_errors,
 )
 from app.core.logging.config import get_logger
+from app.core.logging.constants import LogFields
 from app.core.logging.helpers import log_data_access
 from app.crud.encounter import encounter, encounter_lab_result
 from app.crud.lab_result import lab_result
+from app.events.visit_events import VisitReminderDueEvent
 from app.models.activity_log import EntityType
 from app.models.models import User
 from app.schemas.encounter import (
@@ -32,6 +37,7 @@ from app.schemas.encounter import (
     EncounterUpdate,
     EncounterWithRelations,
 )
+from app.services.visit_reminder_scheduler import EVENT_TYPE as VISIT_REMINDER_EVENT
 
 router = APIRouter()
 
@@ -136,7 +142,7 @@ def read_encounter(
         encounter_obj = encounter.get_with_relations(
             db=db,
             record_id=encounter_id,
-            relations=["patient", "practitioner", "condition"],
+            relations=["patient", "practitioner"],
         )
         handle_not_found(encounter_obj, "Encounter", request)
         verify_patient_ownership(
@@ -171,7 +177,11 @@ def update_encounter(
     current_user: User = Depends(deps.get_current_user),
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
-    """Update an encounter."""
+    """Update an encounter.
+
+    Raises 422 when the saved and sent start time and reminder offsets together
+    give an all-day visit an hour-based reminder.
+    """
     return handle_update_with_logging(
         db=db,
         crud_obj=encounter,
@@ -184,6 +194,64 @@ def update_encounter(
         current_user=current_user,
         current_user_patient_id=current_user_patient_id,
     )
+
+
+@router.post("/{encounter_id}/reminders/test", status_code=status.HTTP_204_NO_CONTENT)
+def send_test_visit_reminder(
+    *,
+    request: Request,
+    db: Session = Depends(deps.get_db),
+    encounter_id: int,
+    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
+    current_user_id: int = Depends(deps.get_current_user_id),
+    current_user: User = Depends(deps.get_current_user),
+) -> None:
+    """Send a one-shot test reminder for this visit to the patient owner's channels.
+
+    Needs edit access. Raises 400 when the visit's reminders are off, 422 when no
+    channel is enabled for visit reminders.
+    """
+    with handle_database_errors(request=request):
+        encounter_obj = encounter.get(db, id=encounter_id)
+        handle_not_found(encounter_obj, "Encounter", request)
+        verify_patient_ownership(
+            encounter_obj,
+            current_user_patient_id,
+            "encounter",
+            db=db,
+            current_user=current_user,
+            permission="edit",
+        )
+
+        owner_user_id = ensure_reminder_can_send(
+            db, encounter_obj, VISIT_REMINDER_EVENT, "visit"
+        )
+
+        practitioner = encounter_obj.practitioner
+        publish_from_thread(
+            VisitReminderDueEvent.for_visit(
+                owner_user_id=owner_user_id,
+                patient_id=encounter_obj.patient_id,
+                encounter_id=encounter_obj.id,
+                reason=encounter_obj.reason,
+                visit_date=encounter_obj.date,
+                visit_time=encounter_obj.visit_time,
+                include_details=encounter_obj.reminder_include_details,
+                practitioner_name=practitioner.name if practitioner else None,
+                location=encounter_obj.location,
+                is_test=True,
+            )
+        )
+
+        logger.info(
+            "Visit reminder test triggered",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "visit_reminder_test_triggered",
+                LogFields.RECORD_ID: encounter_obj.id,
+                LogFields.USER_ID: current_user_id,
+            },
+        )
 
 
 @router.delete("/{encounter_id}")
@@ -207,6 +275,7 @@ def delete_encounter(
         request=request,
         current_user=current_user,
         current_user_patient_id=current_user_patient_id,
+        file_entity_types=("visit", "encounter"),
     )
 
 
@@ -215,7 +284,7 @@ def get_recent_encounters(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     days: int = Query(default=30, ge=1, le=365),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
@@ -244,7 +313,7 @@ def get_patient_encounters(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     skip: int = 0,
     limit: int = Query(default=10000, le=10000),
     current_user_id: int = Depends(deps.get_current_user_id),
@@ -497,3 +566,6 @@ def delete_encounter_lab_result(
 
         encounter_lab_result.delete(db, id=relationship_id)
         return {"message": "Encounter lab result relationship deleted successfully"}
+
+
+register_encounter_link_routes(router)

@@ -19,6 +19,8 @@ import { useTranslation } from 'react-i18next';
 import apiService from '../../../services/api';
 import logger from '../../../services/logger';
 import PracticeEditModal from './PracticeEditModal';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
 
 const PractitionerViewModal = ({
   isOpen,
@@ -426,13 +428,10 @@ const PractitionerViewModal = ({
                     <Text size="sm" fw={500} w={100}>
                       {t('shared:tabs.notes', 'Notes')}:
                     </Text>
-                    <Text
-                      size="sm"
-                      c={practiceDetails.notes ? 'inherit' : 'dimmed'}
-                      style={{ whiteSpace: 'pre-wrap' }}
-                    >
-                      {practiceDetails.notes || notSpecified}
-                    </Text>
+                    <NotesView
+                      value={practiceDetails.notes}
+                      emptyText={notSpecified}
+                    />
                   </Group>
 
                   {/* Locations */}
@@ -477,19 +476,11 @@ const PractitionerViewModal = ({
           </Card>
         )}
 
-        {/* Action Buttons */}
-        <Group justify="flex-end" gap="sm">
-          <Button variant="default" onClick={onClose}>
-            {t('shared:labels.close', 'Close')}
-          </Button>
-          <Button
-            variant="filled"
-            onClick={handleEdit}
-            leftSection={<IconEdit size={16} />}
-          >
-            {t('practitioners.viewModal.editButton', 'Edit Practitioner')}
-          </Button>
-        </Group>
+        <ViewModalFooter
+          onClose={onClose}
+          onEdit={handleEdit}
+          editLabel={t('practitioners.viewModal.editButton', 'Edit Practitioner')}
+        />
       </Stack>
 
       {/* Practice Edit Modal */}

@@ -34,7 +34,6 @@
     "measurementLocation": "Meetlocatie",
     "missingPatientInfo": "Ontbrekende patiëntinformatie",
     "notesPlaceholder": "Aanvullende opmerkingen over de meting van vitale functies...",
-    "openCalendar": "Kalender openen",
     "painScaleUnit": "(0-10)",
     "pasteDateTimeDescription": "Typ of plak datum/tijd, of klik op de kalender om te selecteren",
     "patientHeight": "Lengte patiënt: {{height}} inch (uit profiel)",
@@ -73,7 +72,15 @@
       "usernameLength": "Gebruikersnaam moet minimaal 3 tekens lang zijn",
       "weightMax": "Gewicht mag niet hoger zijn dan {{max}} {{unit}}",
       "weightMin": "Gewicht moet minimaal {{min}} {{unit}} zijn"
-    }
+    },
+    "exampleValue": "bijv. {{value}}"
+  },
+  "fromBloodDonation": {
+    "label": "Bloeddonatie",
+    "open": "Open de bloeddonatie waar deze meting vandaan komt",
+    "edit": "Bewerk de bloeddonatie om deze meting te wijzigen",
+    "delete": "Wordt verwijderd als de bloeddonatie wordt verwijderd of de waarden worden gewist",
+    "notice": "Deze meting komt van een bloeddonatie. Bewerk de donatie om de meting te wijzigen."
   },
   "glucoseContext": {
     "after_meal": "Na de maaltijd",
@@ -191,7 +198,7 @@
     "celsius": "°C",
     "cm": "cm",
     "fahrenheit": "°F",
-    "inches": "inches",
+    "inches": "inch",
     "kg": "kg",
     "lbs": "lbs",
     "mgdl": "mg/dL",

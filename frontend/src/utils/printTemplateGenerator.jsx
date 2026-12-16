@@ -6,6 +6,7 @@ import logger from '../services/logger';
 import { timezoneService } from '../services/timezoneService';
 
 import { formatDateWithPreference } from './dateFormatUtils';
+import { notesToPlainText } from './notesMarkdown';
 import {
   formatFieldLabel,
   formatFieldValue,
@@ -119,24 +120,45 @@ export const getMedicalPrintStyles = () => MEDICAL_PRINT_STYLES;
 export const generatePrintHeader = config => {
   const { title, type, status, isPrimary = false, statusBadges = {} } = config;
 
-  const statusClass = statusBadges[status] || 'status-active';
+  const statusClass = Object.prototype.hasOwnProperty.call(
+    statusBadges,
+    status
+  )
+    ? statusBadges[status]
+    : 'status-active';
   const primaryBadge = isPrimary
     ? '<span class="primary-badge">PRIMARY</span>'
     : '';
 
   return `
     <div class="header">
-      <div class="record-title">${title}</div>
+      <div class="record-title">${escapeHtml(title)}</div>
       <div class="record-type">
-        ${type}
+        ${escapeHtml(type)}
         ${primaryBadge}
       </div>
       <div style="margin-top: 5px;">
-        <span class="status-badge ${statusClass}">${status}</span>
+        <span class="status-badge ${escapeHtml(statusClass)}">${escapeHtml(status)}</span>
       </div>
     </div>
   `;
 };
+
+/**
+ * Escapes HTML-significant characters so a value can be safely interpolated
+ * into the print document's markup. `&` must be replaced first, otherwise
+ * the entities inserted by the later replacements would themselves get
+ * re-escaped.
+ * @param {*} value - Any value; coerced to a string before escaping.
+ * @returns {string} HTML-safe string
+ */
+export const escapeHtml = value =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
 /**
  * Generates a field grid section for medical record prints
@@ -151,6 +173,7 @@ export const generateFieldGridSection = (sectionTitle, data, options = {}) => {
     excludeFields = [],
     includeEmpty = false,
     customFormatting = {},
+    locale,
   } = options;
 
   const fields = Object.entries(data)
@@ -163,12 +186,12 @@ export const generateFieldGridSection = (sectionTitle, data, options = {}) => {
       const label = formatFieldLabel(key, labelMappings);
       const formattedValue = customFormatting[key]
         ? customFormatting[key](value)
-        : formatFieldValue(key, value);
+        : formatFieldValue(key, value, undefined, locale);
 
       return `
         <div class="field">
-          <span class="label">${label}:</span>
-          <span class="value">${formattedValue}</span>
+          <span class="label">${escapeHtml(label)}:</span>
+          <span class="value">${escapeHtml(formattedValue)}</span>
         </div>
       `;
     });
@@ -177,7 +200,7 @@ export const generateFieldGridSection = (sectionTitle, data, options = {}) => {
 
   return `
     <div class="section">
-      <div class="section-title">${sectionTitle}</div>
+      <div class="section-title">${escapeHtml(sectionTitle)}</div>
       <div class="field-grid">
         ${fields.join('')}
       </div>
@@ -245,7 +268,7 @@ export const generateMedicalRecordPrint = (data, config) => {
   return `
     <html>
       <head>
-        <title>${title}</title>
+        <title>${escapeHtml(title)}</title>
         <style>${styles}</style>
       </head>
       <body>
@@ -271,11 +294,13 @@ const defaultFormatDate = value => {
  * Insurance-specific print template generator
  * @param {Object} insurance - Insurance data
  * @param {Function} formatDate - Date formatting function from useDateFormat hook (optional)
+ * @param {string} [locale] - BCP 47 locale for currency formatting, e.g. i18n.language
  * @returns {string} Complete HTML for insurance printing
  */
 export const generateInsurancePrint = (
   insurance,
-  formatDate = defaultFormatDate
+  formatDate = defaultFormatDate,
+  locale
 ) => {
   const coverageDetails = insurance.coverage_details || {};
   const contactInfo = insurance.contact_info || {};
@@ -297,9 +322,7 @@ export const generateInsurancePrint = (
         data: {
           'Member Name': insurance.member_name,
           'Member ID': insurance.member_id,
-          ...(insurance.group_number && {
-            'Group Number': insurance.group_number,
-          }),
+          'Group Number': insurance.group_number || 'N/A',
           ...(insurance.plan_name && { 'Plan Name': insurance.plan_name }),
           ...(insurance.employer_group && {
             'Employer/Group': insurance.employer_group,
@@ -327,6 +350,7 @@ export const generateInsurancePrint = (
               data: coverageDetails,
               options: {
                 labelMappings: insurancePrintLabelMappings,
+                locale,
               },
             },
           ]
@@ -350,10 +374,20 @@ export const generateInsurancePrint = (
           <div class="section">
             <div class="section-title">Notes</div>
             <div style="padding: 5px; background-color: #f8f9fa; border-radius: 3px;">
-              ${insurance.notes.replace(/\n/g, '<br>')}
+              ${escapeHtml(
+                notesToPlainText(insurance.notes, { keepLineBreaks: true })
+              ).replace(/\n/g, '<br>')}
             </div>
           </div>
         `,
+            },
+          ]
+        : []),
+      ...(insurance.tags && insurance.tags.length > 0
+        ? [
+            {
+              title: 'Tags',
+              data: { Tags: insurance.tags.join(', ') },
             },
           ]
         : []),
@@ -364,12 +398,27 @@ export const generateInsurancePrint = (
 };
 
 /**
+ * Error thrown when the browser blocks the print popup (window.open returns null).
+ */
+export class PopupBlockedError extends Error {
+  constructor() {
+    super('Print window was blocked by the browser');
+    this.name = 'PopupBlockedError';
+  }
+}
+
+/**
  * Opens a print window with the generated HTML
  * @param {string} html - The HTML content to print
  * @param {string} windowTitle - Title for the print window
  */
 export const openPrintWindow = (html, _windowTitle = 'Medical Record') => {
   const printWindow = window.open('', '_blank');
+  if (!printWindow) {
+    throw new PopupBlockedError();
+  }
+  // Null the child window's `opener` reference so it can't navigate this window.
+  printWindow.opener = null;
   printWindow.document.write(html);
   printWindow.document.close();
   printWindow.print();
@@ -382,15 +431,17 @@ export const openPrintWindow = (html, _windowTitle = 'Medical Record') => {
  * @param {Function} onSuccess - Success callback
  * @param {Function} onError - Error callback
  * @param {Function} formatDate - Date formatting function from useDateFormat hook (optional)
+ * @param {string} [locale] - BCP 47 locale for currency formatting, e.g. i18n.language
  */
 export const printInsuranceRecord = (
   insurance,
   onSuccess,
   onError,
-  formatDate = defaultFormatDate
+  formatDate = defaultFormatDate,
+  locale
 ) => {
   try {
-    const html = generateInsurancePrint(insurance, formatDate);
+    const html = generateInsurancePrint(insurance, formatDate, locale);
     openPrintWindow(html, `Insurance Details - ${insurance.company_name}`);
 
     if (onSuccess) {

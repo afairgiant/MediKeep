@@ -34,7 +34,6 @@
     "measurementLocation": "Messort",
     "missingPatientInfo": "Fehlende Patienteninformationen",
     "notesPlaceholder": "Zusätzliche Notizen zur Vitalzeichenmessung...",
-    "openCalendar": "Kalender öffnen",
     "painScaleUnit": "(0-10)",
     "pasteDateTimeDescription": "Datum/Uhrzeit eingeben oder einfügen, oder Kalender zum Auswählen anklicken",
     "patientHeight": "Patientengröße: {{height}} Zoll (aus Profil)",
@@ -73,7 +72,15 @@
       "usernameLength": "Benutzername muss mindestens 3 Zeichen lang sein",
       "weightMax": "Gewicht darf {{max}} {{unit}} nicht überschreiten",
       "weightMin": "Gewicht muss mindestens {{min}} {{unit}} betragen"
-    }
+    },
+    "exampleValue": "z.B. {{value}}"
+  },
+  "fromBloodDonation": {
+    "label": "Blutspende",
+    "open": "Die Blutspende öffnen, aus der dieser Eintrag stammt",
+    "edit": "Die Blutspende bearbeiten, um diesen Eintrag zu ändern",
+    "delete": "Wird entfernt, wenn die Blutspende gelöscht oder ihre Werte gelöscht werden",
+    "notice": "Dieser Eintrag stammt aus einer Blutspende. Um ihn zu ändern, bearbeiten Sie die Blutspende."
   },
   "glucoseContext": {
     "after_meal": "Nach dem Essen",

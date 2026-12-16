@@ -111,6 +111,8 @@ export const ResponsiveTable = memo(
     medicalContext = 'general',
     showSecondaryInfo = true,
     compactCards: _compactCards = false,
+    // Cards otherwise keep only the first few columns on small screens
+    allFieldsOnCards = false,
 
     // Data formatting
     formatters = {},
@@ -319,8 +321,13 @@ export const ResponsiveTable = memo(
 
       let processed = [...data];
 
-      // Apply sorting if enabled and data exists
-      if (sortable && (internalSortBy || sortBy) && processed.length > 0) {
+      // A controlled parent already ordered `data`, possibly with a custom comparator
+      if (
+        sortable &&
+        !isControlled &&
+        (internalSortBy || sortBy) &&
+        processed.length > 0
+      ) {
         const sortField = internalSortBy || sortBy;
         const direction = internalSortDirection || sortDirection;
 
@@ -343,6 +350,7 @@ export const ResponsiveTable = memo(
     }, [
       data,
       sortable,
+      isControlled,
       internalSortBy,
       sortBy,
       internalSortDirection,
@@ -681,7 +689,10 @@ export const ResponsiveTable = memo(
         breakpoint,
         strategyContext
       );
-      const { displayFields, compactMode } = cardConfig;
+      const { compactMode } = cardConfig;
+      const displayFields = allFieldsOnCards
+        ? columns
+        : cardConfig.displayFields;
 
       return (
         <Stack gap={tableConfig.spacing}>
@@ -746,6 +757,8 @@ export const ResponsiveTable = memo(
                             fieldKey}
                         </Text>
                         <Text
+                          // A paragraph cannot hold controls such as a checkbox
+                          component={allFieldsOnCards ? 'div' : undefined}
                           size={compactMode ? 'sm' : 'md'}
                           fw={isImportant ? 600 : 400}
                           ta="right"
@@ -789,7 +802,8 @@ export const ResponsiveTable = memo(
       onRowClick,
       selectable,
       showSecondaryInfo,
-      columns.length,
+      allFieldsOnCards,
+      columns,
       hasActions,
       renderActionButtons,
       medicalContext,
@@ -1070,6 +1084,7 @@ export const ResponsiveTable = memo(
     // Wrap with ScrollArea if needed for table view only
     const wrappedContent = tableConfig.container.scrollable ? (
       <ScrollArea
+        className="responsive-table-scroll"
         h={tableConfig.container.maxHeight}
         scrollbarSize={8}
         {...tableConfig.container.scrollAreaProps}
@@ -1079,6 +1094,7 @@ export const ResponsiveTable = memo(
     ) : (
       <Box
         ref={tableRef}
+        className="responsive-table-scroll"
         mah={tableConfig.container.maxHeight}
         style={{ overflow: 'auto' }}
       >

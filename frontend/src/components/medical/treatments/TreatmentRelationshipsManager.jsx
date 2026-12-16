@@ -1,9 +1,12 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import PropTypes from 'prop-types';
-import { Stack, Box } from '@mantine/core';
+import { Stack, Box, Text } from '@mantine/core';
 import { apiService } from '../../../services/api';
 import logger from '../../../services/logger';
+import { useLinkPanelDescription } from '../../../hooks/useLinkPanelDescription';
+import { treatmentLinkCountKey } from '../../../hooks/useTreatmentLinkCounts';
+import { setLinkCount } from '../../../utils/linkCountStore';
 import TreatmentMedicationRelationships from './TreatmentMedicationRelationships';
 import TreatmentEncounterRelationships from './TreatmentEncounterRelationships';
 import TreatmentLabResultRelationships from './TreatmentLabResultRelationships';
@@ -18,19 +21,21 @@ const TreatmentRelationshipsManager = ({
   treatmentId,
   patientId,
   isViewMode = false,
-  onCountsChange,
   onMedicationClick,
   onEncounterClick,
   onLabResultClick,
   onEquipmentClick,
 }) => {
   useTranslation('common');
+  const linkPanelDescription = useLinkPanelDescription();
 
-  // Relationship counts for badges
-  const [medicationCount, setMedicationCount] = useState(0);
-  const [encounterCount, setEncounterCount] = useState(0);
-  const [labResultCount, setLabResultCount] = useState(0);
-  const [equipmentCount, setEquipmentCount] = useState(0);
+  // The line under each section's title; the read-only dialog has no link buttons
+  const sectionDescription = items =>
+    isViewMode ? null : (
+      <Text size="sm" c="dimmed" mb="sm">
+        {linkPanelDescription(items, 'treatment')}
+      </Text>
+    );
 
   // Data for selectors
   const [medications, setMedications] = useState([]);
@@ -101,50 +106,6 @@ const TreatmentRelationshipsManager = ({
     [treatmentId, safeFetch]
   );
 
-  // Fetch relationship counts with abort signal
-  const fetchCounts = useCallback(
-    async signal => {
-      if (!treatmentId) return;
-
-      try {
-        const [meds, encs, labs, equip] = await Promise.all([
-          safeFetch(
-            apiService.getTreatmentMedications(treatmentId, signal),
-            'treatment medications'
-          ),
-          safeFetch(
-            apiService.getTreatmentEncounters(treatmentId, signal),
-            'treatment encounters'
-          ),
-          safeFetch(
-            apiService.getTreatmentLabResults(treatmentId, signal),
-            'treatment lab results'
-          ),
-          safeFetch(
-            apiService.getTreatmentEquipment(treatmentId, signal),
-            'treatment equipment'
-          ),
-        ]);
-
-        if (!signal?.aborted && isMountedRef.current) {
-          setMedicationCount(toArray(meds).length);
-          setEncounterCount(toArray(encs).length);
-          setLabResultCount(toArray(labs).length);
-          setEquipmentCount(toArray(equip).length);
-        }
-      } catch (err) {
-        if (err.name !== 'AbortError' && isMountedRef.current) {
-          logger.error('treatment_relationships_fetch_counts_error', {
-            treatmentId,
-            error: err.message,
-            component: 'TreatmentRelationshipsManager',
-          });
-        }
-      }
-    },
-    [treatmentId, safeFetch]
-  );
-
   // Effect with proper cleanup using AbortController
   useEffect(() => {
     isMountedRef.current = true;
@@ -152,55 +113,52 @@ const TreatmentRelationshipsManager = ({
 
     if (treatmentId) {
       fetchAvailableEntities(controller.signal);
-      fetchCounts(controller.signal);
     }
 
     return () => {
       isMountedRef.current = false;
       controller.abort();
     };
-  }, [treatmentId, fetchAvailableEntities, fetchCounts]);
+  }, [treatmentId, fetchAvailableEntities]);
 
-  // Memoized count-change callbacks to prevent infinite re-renders in child components
-  const handleMedicationCountChange = useCallback(
-    rels => setMedicationCount(rels?.length || 0),
-    []
+  // Each panel loads its own links and reports them whenever they change; the tab counts
+  // live in the shared store, where the form's tabs read them. Memoized so the panels do
+  // not re-render endlessly.
+  const reportCount = useCallback(
+    kind => rels =>
+      setLinkCount(treatmentLinkCountKey(treatmentId, kind), rels?.length || 0),
+    [treatmentId]
   );
-  const handleEncounterCountChange = useCallback(
-    rels => setEncounterCount(rels?.length || 0),
-    []
+  const handleMedicationCountChange = useMemo(
+    () => reportCount('medications'),
+    [reportCount]
   );
-  const handleLabResultCountChange = useCallback(
-    rels => setLabResultCount(rels?.length || 0),
-    []
+  const handleEncounterCountChange = useMemo(
+    () => reportCount('encounters'),
+    [reportCount]
   );
-  const handleEquipmentCountChange = useCallback(
-    rels => setEquipmentCount(rels?.length || 0),
-    []
+  const handleLabResultCountChange = useMemo(
+    () => reportCount('labResults'),
+    [reportCount]
   );
+  const handleEquipmentCountChange = useMemo(
+    () => reportCount('equipment'),
+    [reportCount]
+  );
+
+  // Records created from a tab's Add button join the lists the rows look their names up in
+  const addCreated = setList => record =>
+    setList(prev =>
+      prev.some(item => item.id === record.id) ? prev : [...prev, record]
+    );
+  const handleMedicationCreated = addCreated(setMedications);
+  const handleEncounterCreated = addCreated(setEncounters);
+  const handleLabResultCreated = addCreated(setLabResults);
 
   // When new equipment is created inline, refresh the equipment list
   const handleEquipmentCreated = useCallback(newEquip => {
     setEquipment(prev => [...prev, newEquip]);
   }, []);
-
-  // Report per-type counts to parent when they change
-  useEffect(() => {
-    if (onCountsChange) {
-      onCountsChange({
-        medications: medicationCount,
-        encounters: encounterCount,
-        labResults: labResultCount,
-        equipment: equipmentCount,
-      });
-    }
-  }, [
-    medicationCount,
-    encounterCount,
-    labResultCount,
-    equipmentCount,
-    onCountsChange,
-  ]);
 
   if (!treatmentId) {
     return null;
@@ -211,12 +169,15 @@ const TreatmentRelationshipsManager = ({
       <Box
         style={{ display: activeSection === 'medications' ? 'block' : 'none' }}
       >
+        {sectionDescription('medications')}
         <TreatmentMedicationRelationships
           treatmentId={treatmentId}
           medications={medications}
           practitioners={practitioners}
           pharmacies={pharmacies}
           isViewMode={isViewMode}
+          patientId={patientId}
+          onEntityCreated={handleMedicationCreated}
           onRelationshipsChange={handleMedicationCountChange}
           onEntityClick={onMedicationClick}
         />
@@ -225,20 +186,26 @@ const TreatmentRelationshipsManager = ({
       <Box
         style={{ display: activeSection === 'encounters' ? 'block' : 'none' }}
       >
+        {sectionDescription('visits')}
         <TreatmentEncounterRelationships
           treatmentId={treatmentId}
           encounters={encounters}
           isViewMode={isViewMode}
+          patientId={patientId}
+          onEntityCreated={handleEncounterCreated}
           onRelationshipsChange={handleEncounterCountChange}
           onEntityClick={onEncounterClick}
         />
       </Box>
 
       <Box style={{ display: activeSection === 'labs' ? 'block' : 'none' }}>
+        {sectionDescription('labResults')}
         <TreatmentLabResultRelationships
           treatmentId={treatmentId}
           labResults={labResults}
           isViewMode={isViewMode}
+          patientId={patientId}
+          onEntityCreated={handleLabResultCreated}
           onRelationshipsChange={handleLabResultCountChange}
           onEntityClick={onLabResultClick}
         />
@@ -247,6 +214,7 @@ const TreatmentRelationshipsManager = ({
       <Box
         style={{ display: activeSection === 'equipment' ? 'block' : 'none' }}
       >
+        {sectionDescription('equipment')}
         <TreatmentEquipmentRelationships
           treatmentId={treatmentId}
           patientId={patientId}
@@ -271,7 +239,6 @@ TreatmentRelationshipsManager.propTypes = {
   treatmentId: PropTypes.number,
   patientId: PropTypes.number,
   isViewMode: PropTypes.bool,
-  onCountsChange: PropTypes.func,
   onMedicationClick: PropTypes.func,
   onEncounterClick: PropTypes.func,
   onLabResultClick: PropTypes.func,

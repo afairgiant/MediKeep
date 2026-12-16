@@ -1,7 +1,7 @@
 {
   "actions": {
-    "delete": "Delete",
-    "view": "View"
+    "delete": "Radera",
+    "view": "Visa"
   },
   "allergies": {
     "messages": {
@@ -12,20 +12,17 @@
     "addNew": "Lägg till ny",
     "back": "Tillbaka",
     "cancelSelection": "Avbryt val",
-    "clear": "Clear",
+    "clear": "Rensa",
     "create": "Skapa",
     "delete": "Radera",
     "done": "Klar",
     "link": "Länka",
-    "linkCondition": "Länka tillstånd",
-    "linkConditions": "Länka tillstånd",
     "linkEquipment": "Länka utrustning",
     "linkLabResult": "Länka labbresultat",
     "linkMedication": "Länka läkemedel",
     "linkMedications": "Länka läkemedel",
-    "linkProcedure": "Link Procedure",
-    "linkTreatment": "Link Treatment",
     "linkVisit": "Länka besök",
+    "openCalendar": "Öppna kalender",
     "print": "Skriv ut",
     "refresh": "Uppdatera",
     "restore": "Återställ",
@@ -61,8 +58,6 @@
         "snomedCode": "SNOMED CT-kod",
         "tags": "Lägg till taggar för att kategorisera och organisera tillstånd"
       },
-      "labResultsDescription": "Link lab results that relate to or monitor this condition.",
-      "medicationsDescription": "Länka läkemedel som används för att behandla eller hantera detta tillstånd.",
       "placeholders": {
         "codeDescription": "Beskrivning av den medicinska koden",
         "conditionName": "Ange tillståndsnamn",
@@ -72,7 +67,6 @@
         "severity": "Välj allvarlighetsgrad",
         "snomedCode": "t.ex. 44054006"
       },
-      "saveFirstToLinkLabResults": "Save the condition first, then return to edit mode to link lab results.",
       "saving": "Sparar tillstånd...",
       "severity": {
         "lifeThreatening": "Livshotande",
@@ -107,6 +101,11 @@
       "icd10": "ICD-10"
     }
   },
+  "device": {
+    "name": "{{browser}} på {{os}}",
+    "unknown": "Okänd webbläsare",
+    "mcpClient": "MCP-klient"
+  },
   "emergencyContacts": {
     "actions": {
       "addNew": "Lägg till nödkontakt"
@@ -134,7 +133,6 @@
     },
     "viewModal": {
       "contactInfo": "📞 Kontaktinformation",
-      "editContact": "Redigera kontakt",
       "icon": "🚨",
       "notes": "📝 Anteckningar",
       "primaryPhone": "Primär telefon",
@@ -427,6 +425,26 @@
       "vaccineInfo": "Vaccininformation"
     }
   },
+  "inlineCreate": {
+    "add": {
+      "condition": "Lägg till tillstånd",
+      "injury": "Lägg till skada",
+      "medication": "Lägg till medicin",
+      "treatment": "Lägg till behandling",
+      "labResult": "Lägg till laboratorieresultat",
+      "equipment": "Lägg till utrustning",
+      "procedure": "Lägg till ingrepp",
+      "symptom": "Lägg till symtom",
+      "visit": "Lägg till besök"
+    },
+    "createError": "Det gick inte att skapa. Försök igen.",
+    "created": "Skapad.",
+    "createdLinked": "Skapad och länkad.",
+    "createdPending": "Skapad. Den länkas när du sparar.",
+    "linkFailed": "Skapad, men den kunde inte länkas. Du kan länka den från listan.",
+    "loadError": "Formuläret kunde inte öppnas. Inget har ändrats i dialogen bakom. Försök igen.",
+    "uploadFailed": "Skapad, men vissa filer kunde inte laddas upp. Du kan lägga till dem genom att redigera."
+  },
   "insurance": {
     "actions": {
       "addNew": "+ Lägg till ny försäkring"
@@ -499,60 +517,41 @@
   "key": "Standard {{var}}",
   "labels": {
     "addCustom": "+ Lägg till \"{{value}}\"",
-    "cancelEdit": "Cancel edit",
     "conditionsAvailableToLink": "{{count}} tillstånd tillgängliga att länka",
-    "deleteRelationship": "Delete relationship",
-    "editRelationship": "Edit relationship",
-    "expectedFrequency": "Expected frequency",
-    "labResultsAvailableToLink_one": "{{count}} lab results available to link",
-    "labResultsAvailableToLink_other": "{{count}} lab results available to link",
-    "linkedLabResults": "Länkade labbresultat",
-    "linkedMedications": "Länkade läkemedel",
+    "expectedFrequency": "Förväntad frekvens",
+    "labResultsAvailableToLink_one": "{{count}} laboratorieresultat kan länkas",
+    "labResultsAvailableToLink_other": "{{count}} laboratorieresultat kan länkas",
     "loading": "Laddar...",
-    "loadingLabResults": "Laddar labbresultat...",
+    "opensInNewTab": "(öppnas i en ny flik)",
+    "verifyingAuthentication": "Verifierar autentisering...",
     "loadingOption": "Laddar {{option}}...",
-    "loadingRelatedConditions": "Laddar relaterade tillstånd...",
     "medicationsAvailableToLink": "{{count}} läkemedel tillgängliga att länka",
     "new": "Ny",
     "no": "Nej",
-    "noConditionsLinked": "Inga tillstånd länkade till detta labbresultat",
     "noConditionsLinkedToMedication": "Inga tillstånd länkade till detta läkemedel",
-    "noDate": "No date",
+    "noDate": "Inget datum",
     "noEncountersLinked": "Inga besök länkade till denna behandling",
     "noEquipmentLinked": "Ingen utrustning länkad till denna behandling",
     "noLabResultsLinked": "Inga labbresultat länkade till detta besök",
-    "noLabResultsLinkedToCondition": "Inga labbresultat länkade till detta tillstånd",
     "noMedicationsLinked": "Inga läkemedel länkade till detta tillstånd",
-    "noMedicationsLinkedToLabResult": "No medications linked to this lab result",
     "none": "Ingen",
-    "noProceduresLinked": "No procedures linked to this lab result",
     "noRating": "Inget betyg",
     "notAvailable": "Ej tillgänglig",
     "notCompleted": "Ej slutfört",
-    "noTreatmentsLinked": "No treatments linked to this lab result",
-    "noVisitsLinked": "Inga besök länkade till detta labbresultat",
     "ordered": "Beställt",
     "phoneNumber": "Telefonnummer",
     "pleaseTryAgain": "Vänligen försök igen.",
     "ratingStars": "{{count}}/5 stjärnor",
     "ratingStars_one": "{{count}}/5 stjärna",
     "ratingStars_other": "{{count}}/5 stjärnor",
-    "saveRelationship": "Save relationship",
-    "selectPurpose": "Välj syfte",
     "viewDetails": "Visa detaljer",
     "viewPharmacyDetails": "Visa apoteksinformation",
-    "visitDate": "Besöksdatum",
     "visitWebsite": "Besök webbplats ↗",
     "yes": "Ja"
   },
   "labResults": {
     "emptyLabResultMessage": "Du skapade ett labbresultat men lade inte till några testkomponenter. Vill du ta bort detta labbresultat?",
     "emptyLabResultWarning": "Labbresultat skapat men tomt",
-    "form": {
-      "linkedVisits": "Kopplade besök",
-      "linkVisitsDescription": "Koppla detta labbresultat till besök där det beställdes eller granskades.",
-      "linkVisitsTitle": "Koppla till besök"
-    },
     "labResultCreated": "Labbresultatet \"{{testName}}\" har skapats. Nu kan du ladda upp och tolka din PDF.",
     "quickFormInstructions": "Ange ett namn för detta labbresultat, sedan kan du ladda upp och tolka din PDF.",
     "quickImportModalTitle": "Snabbimport PDF - Steg {{step}} av 2",
@@ -574,7 +573,6 @@
     },
     "loading": "Laddar läkemedel...",
     "modal": {
-      "editMedication": "Redigera läkemedel",
       "labels": {
         "alternativeName": "Alternativt namn",
         "form": "Form",
@@ -608,79 +606,35 @@
   "messages": {
     "checkBackSoon": "Kom tillbaka snart för uppdateringar!",
     "clearAll": "Rensa alla",
-    "confirmRemoveConditionRelationship": "Är du säker på att du vill ta bort denna tillståndsrelation?",
+    "confirmDeleteEntity": "Är du säker på att du vill ta bort detta objekt ({{entity}})?",
+    "entityCreated": "{{entity}} har skapats!",
+    "entityUpdated": "{{entity}} har uppdaterats!",
+    "entityDeleted": "{{entity}} har tagits bort!",
     "confirmRemoveEquipmentRelationship": "Är du säker på att du vill ta bort denna utrustningslänk?",
     "confirmRemoveLabResultLink": "Ta bort denna labbresultatlänk?",
-    "confirmRemoveLabResultRelationship": "Remove this lab result link?",
-    "confirmRemoveMedicationLink": "Remove this medication link?",
+    "confirmRemoveLabResultRelationship": "Ta bort länken till detta laboratorieresultat?",
     "confirmRemoveMedicationRelationship": "Är du säker på att du vill ta bort denna läkemedelsrelation?",
-    "confirmRemoveProcedureLink": "Remove this procedure link?",
-    "confirmRemoveTreatmentLink": "Remove this treatment link?",
-    "confirmRemoveVisitLink": "Ta bort denna besökslänk?",
     "displayError": "Kan inte visa detta objekt. Försök att uppdatera sidan.",
     "doNotClose": "Vänligen stäng inte detta fönster eller navigera bort",
     "failedToLinkLabResult": "Misslyckades med att länka labbresultat",
-    "failedToLinkMedication": "Failed to link medication",
-    "failedToLinkProcedure": "Failed to link procedure",
-    "failedToLinkTreatment": "Failed to link treatment",
-    "failedToLinkVisit": "Misslyckades med att länka besök",
     "failedToUnlinkLabResult": "Misslyckades med att ta bort länk till labbresultat",
-    "failedToUnlinkMedication": "Failed to unlink medication",
-    "failedToUnlinkProcedure": "Failed to unlink procedure",
-    "failedToUnlinkTreatment": "Failed to unlink treatment",
-    "failedToUnlinkVisit": "Misslyckades med att ta bort länk till besök",
-    "failedToUpdateRelationship": "Misslyckades med att uppdatera relationen",
     "processing": "Bearbetar...",
     "selectLabResult": "Välj ett labbresultat",
-    "selectMedication": "Please select a medication",
-    "selectProcedure": "Please select a procedure",
-    "selectTreatment": "Please select a treatment",
-    "selectVisit": "Välj ett besök",
     "underDevelopment": "Denna sektion är för närvarande under utveckling.",
     "updateSuccess": "Uppdaterades framgångsrikt"
   },
   "modals": {
-    "chooseConditionsToLink": "Välj tillstånd att länka",
-    "chooseConditionToLink": "Välj ett tillstånd att länka",
-    "chooseLabResultsToLink": "Choose lab results to link",
     "chooseLabResultToLink": "Välj ett labbresultat att länka",
-    "chooseMedicationToLink": "Välj läkemedel att länka",
-    "chooseOneMedicationToLink": "Choose a medication to link",
-    "chooseProcedureToLink": "Choose a procedure to link",
-    "chooseTreatmentToLink": "Choose a treatment to link",
-    "chooseVisitToLink": "Välj ett besök att länka",
-    "describeConditionRelevance": "Beskriv hur detta tillstånd relaterar till labbresultatet (valfritt)",
     "describeConditionRelevanceMedication": "Beskriv hur detta tillstånd relaterar till läkemedlet",
-    "describeLabResultRelevance": "Beskriv hur detta labbresultat är relaterat till detta besök",
-    "describeMedicationLabResultRelevance": "Describe how this medication relates to this lab result",
     "describeMedicationRelevance": "Beskriv hur detta läkemedel relaterar till tillståndet",
-    "describeProcedureRelevance": "Describe how this procedure relates to this lab result",
-    "describeTreatmentRelevance": "Describe how this treatment relates to this lab result",
-    "describeVisitRelevance": "Beskriv hur detta besök är relaterat till detta labbresultat",
-    "expectedFrequencyPlaceholder": "e.g. Monthly, Every 3 months",
     "linkConditionsToMedication": "Länka tillstånd till läkemedel",
-    "linkConditionToLabResult": "Länka tillstånd till labbresultat",
-    "linkLabResultsToCondition": "Link Lab Results to Condition",
     "linkLabResultToVisit": "Länka labbresultat till besök",
     "linkMedicationsToCondition": "Länka läkemedel till tillstånd",
-    "linkMedicationToLabResult": "Link Medication to Lab Result",
-    "linkProcedureToLabResult": "Link Procedure to Lab Result",
-    "linkTreatmentToLabResult": "Link Treatment to Lab Result",
-    "linkVisitToLabResult": "Länka besök till labbresultat",
     "noRelevanceNoteProvided": "Ingen relevansanteckning angiven",
-    "purpose": "Syfte",
     "relevanceNote": "Relevansanteckning",
     "relevanceNoteOptional": "Relevansanteckning (valfritt)",
-    "selectCondition": "Välj tillstånd",
     "selectConditions": "Välj tillstånd",
-    "selectLabResult": "Välj labbresultat",
-    "selectLabResults": "Select Lab Results",
-    "selectMedication": "Select Medication",
-    "selectMedications": "Välj läkemedel",
-    "selectProcedure": "Select Procedure",
-    "selectPurpose": "Välj syfte",
-    "selectTreatment": "Select Treatment",
-    "selectVisit": "Välj besök"
+    "selectLabResult": "Välj labbresultat"
   },
   "noResults": "Inga vårdgivare hittades",
   "pagination": {
@@ -857,7 +811,6 @@
     "loading": "Laddar apotek...",
     "viewModal": {
       "contact": "KONTAKTINFORMATION",
-      "editButton": "Redigera apotek",
       "location": "PLATS",
       "storeNumber": "Butik #",
       "title": "Apoteksdetaljer"
@@ -991,6 +944,38 @@
       "title": "Ingreppsinformation"
     }
   },
+  "linkPanels": {
+    "addRelated": "Lägg till {{items}} som hör till {{record}}.",
+    "items": {
+      "medications": "mediciner",
+      "labResults": "laboratorieresultat",
+      "visits": "besök",
+      "procedures": "ingrepp",
+      "treatments": "behandlingar",
+      "injuries": "skador",
+      "symptoms": "symtom",
+      "conditions": "tillstånd",
+      "equipment": "medicinsk utrustning",
+      "imagingStudies": "bildundersökningar"
+    },
+    "records": {
+      "visit": "detta besök",
+      "labResult": "detta laboratorieresultat",
+      "medication": "denna medicin",
+      "procedure": "detta ingrepp",
+      "condition": "detta tillstånd",
+      "treatment": "denna behandling",
+      "injury": "denna skada",
+      "symptom": "detta symtom",
+      "imagingStudy": "denna bildundersökning"
+    }
+  },
+  "recordRelationships": {
+    "linkFailed": "Posten skapades, men vissa besökslänkar kunde inte sparas. Du kan lägga till dem genom att redigera posten.",
+    "labResultLinkFailed": "Posten skapades, men vissa länkar till laboratorieresultat kunde inte sparas. Du kan lägga till dem genom att redigera posten.",
+    "imagingStudyLinkFailed": "Posten skapades, men vissa länkar till bildundersökningar kunde inte sparas. Du kan lägga till dem genom att redigera posten.",
+    "recordLinkFailed": "Posten skapades, men vissa länkar kunde inte sparas. Du kan lägga till dem genom att redigera posten."
+  },
   "search": {
     "activeFilterCount": "{{count}} aktiva filter",
     "activeFilterCount_one": "{{count}} aktivt filter",
@@ -1005,9 +990,12 @@
     "columnType": "Posttyp",
     "dateLabels": {
       "diagnosed": "Diagnostiserad",
+      "donated": "Donerat",
       "given": "Givet",
       "identified": "Identifierad",
+      "injured": "Skadad",
       "performed": "Utförd",
+      "prescribed": "Ordinerad",
       "recorded": "Registrerad",
       "started": "Påbörjad",
       "tested": "Testad",
@@ -1019,11 +1007,15 @@
     "expandFilters": "Visa filter",
     "fallbacks": {
       "allergy": "Allergi",
+      "donation": "Blodgivning",
       "encounter": "Besök",
+      "equipment": "Utrustning",
       "immunization": "Vaccination",
+      "injury": "Skada",
       "medication": "Medicin",
       "procedure": "Ingrepp",
-      "record": "Post"
+      "record": "Post",
+      "symptom": "Symptom"
     },
     "filterByTag": "Filtrera efter tagg: {{tag}}",
     "filtered": "(filtrerat)",
@@ -1065,7 +1057,6 @@
     "sortDateNewest": "Datum (nyaste först)",
     "sortDateOldest": "Datum (äldsta först)",
     "sortRelevance": "Relevans",
-    "sortTitle": "Titel",
     "subtitle": "Sök i alla medicinska journaler",
     "subtitles": {
       "result": "Resultat: {{value}}"
@@ -1085,6 +1076,7 @@
     "allergies": "Sök allergier, reaktioner, taggar...",
     "conditions": "Sök tillstånd, anteckningar, taggar...",
     "emergencyContacts": "Sök kontakter, relationer, telefon, e-post...",
+    "equipment": "Sök utrustning...",
     "familyHistory": "Sök familjemedlemmar, tillstånd, anteckningar...",
     "generic": "Sök...",
     "immunizations": "Sök vaccinationer, vacciner, taggar...",
@@ -1107,6 +1099,7 @@
     "mildImpact": "Mild - Lätt påverkan",
     "moderate": "Måttlig - Märkbara symtom",
     "moderateImpact": "Måttlig - Märkbar påverkan",
+    "none": "Ingen - Inget obehag",
     "severe": "Svår - Betydande reaktion",
     "severeImpact": "Svår - Betydande påverkan"
   },
@@ -1185,7 +1178,6 @@
     "viewModal": {
       "acute": "Akut",
       "confirmDeleteEpisode": "Är du säker på att du vill ta bort denna episod?",
-      "deleteSymptom": "Ta bort symtom",
       "editSymptom": "Redigera symtom",
       "episodeHistory": "Episodhistorik",
       "generalNotes": "Allmänna anteckningar",
@@ -1228,6 +1220,7 @@
       "createFailed": "Kunde inte skapa tagg",
       "deleteFailed": "Kunde inte ta bort tagg",
       "editFailed": "Kunde inte uppdatera tagg",
+      "invalidCharacters": "Taggar får endast innehålla bokstäver, siffror och . - :",
       "loadFailed": "Kunde inte ladda taggar",
       "replaceFailed": "Kunde inte ersätta tagg"
     },
@@ -1239,7 +1232,7 @@
     "noTags": "Inga taggar hittades",
     "noTagsDescription": "Börja använda taggar i dina medicinska journaler för att se dem här.",
     "noTagsSearch": "Inga taggar matchar din sökning.",
-    "pressEnterToAdd": "Tryck Enter för att lägga till en tagg",
+    "pressEnterToAdd": "Skriv taggen och tryck på Enter för att skapa en ny tagg",
     "replaceModal": {
       "description": "Detta kommer att ersätta \"{{oldTag}}\" med \"{{newTag}}\" i alla {{count}} poster.",
       "description_one": "Detta kommer att ersätta \"{{oldTag}}\" med \"{{newTag}}\" i {{count}} post.",
@@ -1287,7 +1280,6 @@
     "createNew": "Skapa ny",
     "form": {
       "createTreatment": "Skapa behandling",
-      "createWithLinks": "Skapar behandlingsplan och länkar objekt...",
       "creatingWithLinks": "Skapar behandling och länkar objekt...",
       "descriptionDesc": "Kort beskrivning av behandlingen",
       "descriptionPlaceholder": "Beskriv behandlingen",
@@ -1321,6 +1313,85 @@
       "updateTreatment": "Uppdatera behandling"
     },
     "linkExisting": "Länka befintlig",
+    "links": {
+      "addEquipmentFailed": "Det gick inte att länka utrustningen",
+      "chooseEquipment": "Välj utrustning att länka",
+      "chooseLabResults": "Välj laboratorieresultat att länka",
+      "chooseMedications": "Välj mediciner att länka",
+      "chooseVisits": "Välj besök att länka",
+      "createAndLinkEquipment": "Skapa och länka utrustning",
+      "deleteEquipmentFailed": "Det gick inte att ta bort utrustningslänken",
+      "durationExample": "t.ex. 2 veckor, tills symtomen går över",
+      "durationOptional": "Varaktighet (valfritt)",
+      "durationPlaceholder": "Varaktighet (t.ex. 2 veckor)",
+      "equipmentFallback": "Utrustnings-ID: {{id}}",
+      "equipmentModalTitle": "Länka utrustning till behandling",
+      "equipmentNotePlaceholder": "Beskriv hur utrustningen hör ihop med behandlingen",
+      "expectedFrequencyDescription": "Hur ofta testet ska göras",
+      "expectedFrequencyExample": "t.ex. månadsvis, veckovis, vid behov",
+      "expectedFrequencyOptional": "Förväntad frekvens (valfritt)",
+      "expectedFrequencyPlaceholder": "Förväntad frekvens (t.ex. månadsvis)",
+      "labResultFallback": "Laboratorieresultat-ID: {{id}}",
+      "labResultNotePlaceholder": "Beskriv hur laboratorieresultatet hör ihop med behandlingen",
+      "labResultsEmpty": "Länka laboratorieresultat för att följa utgångs-, uppföljnings- och utfallsprover.",
+      "labResultsModalTitle": "Länka laboratorieresultat till behandling",
+      "linkSelectedCount": "Länka valda ({{count}})",
+      "linkSettings": "Länkinställningar",
+      "loadEquipmentFailed": "Det gick inte att läsa in utrustningslänkar",
+      "medicationFallback": "Medicin-ID: {{id}}",
+      "medicationNotePlaceholder": "Beskriv hur medicinen hör ihop med behandlingen",
+      "medicationsEmpty": "Länka mediciner för att följa vad som förskrivs i behandlingsplanen.",
+      "medicationsModalTitle": "Länka mediciner till behandling",
+      "model": "Modell",
+      "overridePharmacy": "Ändra apotek",
+      "overridePrescriber": "Ändra förskrivare",
+      "pharmacy": "Apotek för behandlingen",
+      "pharmacyFallback": "Apotek nr {{id}}",
+      "prescriber": "Förskrivare för behandlingen",
+      "purposeDescription": "Varför provet ingår i behandlingsplanen",
+      "purposeOptional": "Syfte (valfritt)",
+      "result": "Resultat",
+      "selectEquipment": "Välj utrustning",
+      "selectLabResults": "Välj laboratorieresultat",
+      "selectMedications": "Välj mediciner",
+      "selectPurpose": "Välj syfte",
+      "selectVisitType": "Välj besökstyp",
+      "selectVisits": "Välj besök",
+      "specificDosageDescription": "Ersätter medicinens standarddos för den här behandlingen",
+      "specificDosageExample": "t.ex. 400 mg 3 gånger dagligen till måltid",
+      "specificDosageOptional": "Specifik dos (valfritt)",
+      "specificDosagePlaceholder": "Specifik dos (t.ex. 400 mg 3 gånger dagligen)",
+      "specificFrequencyPlaceholder": "Frekvens (t.ex. var 8:e timme)",
+      "specificSettingsDescription": "Behandlingsspecifika utrustningsinställningar",
+      "specificSettingsExample": "t.ex. Tryck: 10 cmH2O, Flöde: 2 l/min",
+      "specificSettingsOptional": "Specifika inställningar (valfritt)",
+      "specificSettingsPlaceholder": "Specifika inställningar (t.ex. Tryck: 10 cmH2O)",
+      "timingExample": "t.ex. Ta 30 min före sjukgymnastiken",
+      "timingOptional": "Tidsanvisningar (valfritt)",
+      "timingPlaceholder": "Tidsanvisningar",
+      "updateEquipmentFailed": "Det gick inte att uppdatera utrustningslänken",
+      "usageFrequencyDescription": "Hur ofta utrustningen används i behandlingen",
+      "usageFrequencyExample": "t.ex. varje natt, vid behov, 3 gånger dagligen",
+      "usageFrequencyOptional": "Användningsfrekvens (valfritt)",
+      "usageFrequencyPlaceholder": "Användningsfrekvens (t.ex. varje natt, vid behov)",
+      "visitFallback": "Besök",
+      "visitLabel": "Besöksetikett",
+      "visitLabelDescription": "Kategorisera besöket i behandlingsplanen",
+      "visitLabelOptional": "Besöksetikett (valfritt)",
+      "visitLabels": {
+        "final": "Slutbesök",
+        "followUp": "Återbesök",
+        "initial": "Första besök",
+        "review": "Utvärdering"
+      },
+      "visitNotePlaceholder": "Beskriv hur besöket hör ihop med behandlingen",
+      "visitSequenceDescription": "Besökets ordning i behandlingsplanen",
+      "visitSequenceExample": "t.ex. 1, 2, 3...",
+      "visitSequenceOptional": "Besöksordning (valfritt)",
+      "visitSequencePlaceholder": "Besöksordning (1, 2, 3...)",
+      "visitsEmpty": "Länka besök för att följa bokningar som hör till behandlingsplanen.",
+      "visitsModalTitle": "Länka besök till behandling"
+    },
     "loadingTreatments": "Laddar behandlingar...",
     "medications": {
       "default": "(från läkemedel)",
@@ -1332,8 +1403,10 @@
     },
     "mode": {
       "advancedDescription": "Läkemedelscentrerad plan med individuella läkemedelsöverordningar",
+      "confirmSimpleDropsMedications": "Läget Enkel länkar inga mediciner. Byta till Enkel och ta bort de mediciner du valt?",
       "label": "Behandlingsläge",
       "simple": "Enkel",
+      "simpleBlockedByMedications": "En sparad behandlingsplan kan inte byta till läget Enkel så länge den har länkade mediciner. Ta först bort länkarna på fliken Mediciner.",
       "simpleDescription": "Grundläggande spårning med schema och dosering"
     },
     "noEquipmentLinkedDescription": "Sök och länka medicinsk utrustning som används i denna behandling.",
@@ -1358,15 +1431,14 @@
     }
   },
   "validation": {
-    "fieldRequired": "{{field}} is required",
-    "noPatientSelected": "No patient selected. Please select a patient first."
+    "fieldRequired": "{{field}} är obligatoriskt",
+    "noPatientSelected": "Ingen patient vald. Välj en patient först."
   },
   "viewToggle": {
     "cards": "Kort",
     "components": "Testresultat",
     "label": "Visningsläge",
     "labwork": "Laboratoriearbete",
-    "stacked": "Staplade",
     "table": "Tabell"
   },
   "visits": {
@@ -1379,10 +1451,7 @@
     "editVisit": "Redigera besök",
     "form": {
       "addVisit": "Lägg till besök",
-      "chooseLabResultsToLink": "Choose lab results to link",
-      "labResultsDescription": "Link lab results relevant to this visit. You can set purpose and notes after creating the visit.",
       "savingVisit": "Sparar besök...",
-      "selectLabResults": "Select Lab Results",
       "tabs": {
         "clinical": "Kliniskt",
         "visitInfo": "Besöksinformation"
@@ -1391,8 +1460,8 @@
     },
     "loadingVisits": "Laddar besök...",
     "notifications": {
-      "labResultLinkFailed": "Visit was created, but some lab results could not be linked. You can link them manually by editing the visit.",
-      "labResultLinkWarning": "Lab Result Linking Issue"
+      "relationshipLinkFailed": "Besöket skapades, men vissa relationer kunde inte sparas. Du kan lägga till dem genom att redigera besöket.",
+      "relationshipLinkWarning": "Problem med att länka relationer"
     },
     "noVisitsFound": "Inga medicinska besök hittades",
     "table": {
@@ -1403,7 +1472,6 @@
     "viewModal": {
       "chiefComplaint": "Huvudbesvär",
       "clinicalInformation": "Klinisk information",
-      "editVisit": "Redigera besök",
       "followUpInstructions": "Uppföljningsinstruktioner",
       "generalVisit": "Allmänt besök",
       "location": "Plats",
@@ -1415,6 +1483,17 @@
       "title": "Besök - {{date}}",
       "treatmentPlan": "Behandlingsplan",
       "visitInformation": "Besöksinformation"
+    },
+    "relationships": {
+      "availableToLink": "{{count}} tillgängliga att länka",
+      "confirmRemove": "Ta bort den här länken?",
+      "editLink": "Redigera länkanteckning",
+      "linkSelected": "Länka valda",
+      "modalTitle": "Länka {{section}}",
+      "none": "Inget länkat ännu.",
+      "purpose": "Syfte",
+      "removeLink": "Ta bort länk",
+      "selectPlaceholder": "Välj poster att länka"
     }
   },
   "vitals": {

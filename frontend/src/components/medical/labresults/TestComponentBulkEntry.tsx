@@ -59,8 +59,22 @@ import {
   getQualitativeColor,
 } from '../../../constants/labCategories';
 import logger from '../../../services/logger';
-import { MAX_REF_RANGE_TEXT_LENGTH } from '../../../utils/labTestComponentUtils';
+import {
+  calculateStatus,
+  MAX_REF_RANGE_TEXT_LENGTH,
+  MAX_TEXTUAL_VALUE_LENGTH,
+  parseRefRangeText,
+} from '../../../utils/labTestComponentUtils';
 import { useDateFormat } from '../../../hooks/useDateFormat';
+import { parseDateInput, formatDateInputChange } from '../../../utils/dateUtils';
+import SameAsOrderedLink from './SameAsOrderedLink';
+
+// Matches EXTRACTION_FAILED_CODE in app/services/pdf_text_extraction_service.py
+const PDF_EXTRACTION_FAILED_CODE = 'pdf_extraction_failed';
+
+// Lab parsers report "<lab>_parser" natively and "<lab>_parser_ocr" after OCR
+const isOcrMethod = (method: string) =>
+  method === 'ocr' || method.endsWith('_ocr');
 
 /**
  * Validates and normalizes a date value from DateInput.
@@ -91,8 +105,8 @@ function getValidatedDate(value: Date | null | unknown): Date | null {
  * - "BUN,18,mg/dL,7-20,Normal" → CSV_PATTERN
  */
 
-// Common unit pattern handles: standard units (mg/dL, g/dL, %), ratios (x10E3/uL), and special characters (μ)
-const UNIT_PATTERN = String.raw`[a-zA-Z0-9/%μ]+(?:/[a-zA-Z0-9]+)?|x10E\d+/[a-zA-Z]+`;
+// Common unit pattern handles: standard units (mg/dL, g/dL, %), ratios (x10E3/uL), decimals (mL/min/1.73m2), and special characters (μ)
+const UNIT_PATTERN = String.raw`[a-zA-Z0-9/%μ]+(?:\.\d+[a-zA-Z0-9²]*)?(?:/[a-zA-Z0-9]+)?|x10E\d+/[a-zA-Z]+`;
 
 // Pattern components for better readability
 const TEST_NAME = String.raw`(.+?)`;
@@ -147,17 +161,38 @@ export const QUALITATIVE_PATTERN =
 // qualitative values. Common in urinalysis and estimated results, e.g.
 // "Ketones, UA: Trace", "Squamous Epi (lpf), UA: Few", "WBC, UA: None seen",
 // "GFR Calculation: >60", "Epithelial Cells: 0-10", "Glucose, UA: 3+".
-// The value must be exactly a recognized token at end-of-line, so numeric
-// results (which carry a unit and/or reference range) never match here.
+// A "<5" or ">60" value can carry a unit, and any value a "(range)" and a
+// "[flag]": "C-Reactive Protein: >60 mg/L (<5) [High]". Otherwise the value must
+// be exactly a recognized token at end-of-line, so numeric results (which carry
+// a unit and/or reference range) never match here.
 export const TEXTUAL_PATTERN = new RegExp(
   String.raw`^(.+?):\s*(` +
+    // Titers: the numeric patterns would read "1:160" as the number 1.
+    String.raw`[<>]?\s*1:\d+|` +
     String.raw`none seen|none|trace|few|rare|occasional|moderate|many|small|large|present|absent|` +
     String.raw`[1-4]\+|` +
-    String.raw`[<>]=?\s*\d+(?:\.\d+)?|` +
+    String.raw`[<>]=?\s*\d+(?:\.\d+)?(?:\s+(?:${UNIT_PATTERN}))?|` +
     String.raw`\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?` +
-    String.raw`)\s*$`,
+    String.raw`)(?:\s*\(((?:[^()]|\([^()]*\))*)\))?` +
+    String.raw`(?:\s*\[(high|low|critical|abnormal|borderline)\])?\s*$`,
   'i'
 );
+
+/**
+ * Fields of a textual result from a TEXTUAL_PATTERN match. The range is kept in
+ * the text, because reference ranges are only shown for quantitative results.
+ */
+export function textualFieldsFromMatch(match: RegExpMatchArray): {
+  textual_value: string;
+  status?: string;
+} {
+  const value = match[2].trim();
+  const range = match[3]?.trim();
+  return {
+    textual_value: range ? `${value} (${range})` : value,
+    ...(match[4] ? { status: match[4].toLowerCase() } : {}),
+  };
+}
 
 /** Normalize qualitative value strings to standard values. */
 function normalizeQualitativeValue(raw: string): string {
@@ -185,6 +220,8 @@ interface ParsedTestComponent {
   ref_range_max?: number | null;
   ref_range_text?: string;
   status?: string;
+  // Set when the report gave the status or the user picked it
+  status_fixed?: boolean;
   category?: string;
   loinc_code?: string;
   result_type?: 'quantitative' | 'qualitative' | 'textual';
@@ -195,11 +232,84 @@ interface ParsedTestComponent {
   issues: string[];
 }
 
+/** Whether a parsed row has a name and a result; other rows are not saved. */
+function canSaveRow(component: ParsedTestComponent): boolean {
+  if (!component.test_name.trim()) return false;
+  if (component.result_type === 'qualitative') {
+    return !!component.qualitative_value;
+  }
+  if (component.result_type === 'textual') {
+    return !!component.textual_value?.trim();
+  }
+  return toNumber(component.value) !== null;
+}
+
+/**
+ * A number input's value, which can be '' when cleared or text such as "0."
+ * while typing; null when there is no number.
+ */
+function toNumber(input: unknown): number | null {
+  if (input === null || input === undefined || input === '') return null;
+  const number = Number(input);
+  return Number.isFinite(number) ? number : null;
+}
+
+// "70-100" or "<5", with nothing before or after it
+const COMPLETE_RANGE =
+  /^(?:-?\d+(?:\.\d+)?\s*-|<=?|>=?|≤|≥)\s*-?\d+(?:\.\d+)?$/;
+
+/**
+ * The range in `text` without the row's unit, or null unless the whole text is a
+ * range whose minimum is below its maximum.
+ */
+function readableRange(text: string, unit: string): string | null {
+  let range = text.trim();
+  if (unit && range.toLowerCase().endsWith(unit.toLowerCase())) {
+    range = range.slice(0, -unit.length).trim();
+  }
+  // parseRefRangeText only reads the start, so "<1e3" would come back as "<1"
+  if (!COMPLETE_RANGE.test(range)) return null;
+  const { min, max } = parseRefRangeText(range);
+  // The server rejects the whole batch if a minimum is not below its maximum
+  return min !== null && max !== null && max <= min ? null : range;
+}
+
+/** Apply a preview edit; a derived status follows the value and range. */
+function applyRowEdit(
+  row: ParsedTestComponent,
+  field: keyof ParsedTestComponent,
+  value: unknown
+): ParsedTestComponent {
+  const edited = { ...row, [field]: value };
+  if (field === 'status') {
+    edited.status_fixed = true;
+  } else if (
+    !row.status_fixed &&
+    (field === 'value' ||
+      field === 'ref_range_min' ||
+      field === 'ref_range_max' ||
+      field === 'ref_range_text')
+  ) {
+    // Text keeps "<" and ">" strict; bounds typed as numbers are inclusive
+    const value = toNumber(edited.value);
+    const range = readableRange(edited.ref_range_text || '', edited.unit);
+    edited.status = range
+      ? calculateStatus(value, null, null, range)
+      : calculateStatus(
+          value,
+          toNumber(edited.ref_range_min),
+          toNumber(edited.ref_range_max)
+        );
+  }
+  return edited;
+}
+
 interface TestComponentBulkEntryProps {
   labResultId: number;
   onComponentsAdded?: (_components: LabTestComponent[]) => void;
   onComponentsParsed?: (_componentCount: number) => void; // Callback when components are parsed but not yet added
   onLabResultUpdated?: () => void; // Callback to refresh lab result after updating completed_date
+  orderedDate?: string | null; // Lab result ordered date (YYYY-MM-DD), enables the same-as-ordered option
   onError?: (_error: Error) => void;
   disabled?: boolean;
 }
@@ -220,6 +330,9 @@ const TableRow = React.memo<{
   const [localRefRangeText, setLocalRefRangeText] = React.useState(
     component.ref_range_text || ''
   );
+  const [localTextualValue, setLocalTextualValue] = React.useState(
+    component.textual_value || ''
+  );
 
   // Update local state when component changes from parent
   React.useEffect(() => {
@@ -233,6 +346,10 @@ const TableRow = React.memo<{
   React.useEffect(() => {
     setLocalRefRangeText(component.ref_range_text || '');
   }, [component.ref_range_text]);
+
+  React.useEffect(() => {
+    setLocalTextualValue(component.textual_value || '');
+  }, [component.textual_value]);
 
   // Commit handlers - only update parent state on blur
   const handleTestNameChange = React.useCallback(
@@ -269,11 +386,43 @@ const TableRow = React.memo<{
   );
 
   const handleRefRangeTextBlur = React.useCallback(() => {
-    const newValue = localRefRangeText || null;
-    if (newValue !== component.ref_range_text) {
-      onEdit(index, 'ref_range_text', newValue);
+    if (localRefRangeText === (component.ref_range_text || '')) return;
+    // The edited text replaces the range, so the bounds have to follow it
+    const { min, max } = parseRefRangeText(
+      readableRange(localRefRangeText, component.unit)
+    );
+    onEdit(index, 'ref_range_text', localRefRangeText || null);
+    onEdit(index, 'ref_range_min', min);
+    onEdit(index, 'ref_range_max', max);
+  }, [
+    localRefRangeText,
+    component.ref_range_text,
+    component.unit,
+    index,
+    onEdit,
+  ]);
+
+  const handleTextualValueChange = React.useCallback(
+    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+      setLocalTextualValue(e.target.value);
+    },
+    []
+  );
+
+  const handleTextualValueBlur = React.useCallback(() => {
+    if (localTextualValue !== component.textual_value) {
+      onEdit(index, 'textual_value', localTextualValue);
     }
-  }, [localRefRangeText, component.ref_range_text, index, onEdit]);
+  }, [localTextualValue, component.textual_value, index, onEdit]);
+
+  // Units and ranges only apply to numeric results
+  const isNumericRow =
+    component.result_type !== 'qualitative' &&
+    component.result_type !== 'textual';
+  // Saved results show the range text over the numbers, so edit the text if any
+  const showRangeNumbers =
+    !component.ref_range_text &&
+    (component.ref_range_min != null || component.ref_range_max != null);
 
   return (
     <Table.Tr>
@@ -312,9 +461,22 @@ const TableRow = React.memo<{
           >
             {getQualitativeDisplayName(component.qualitative_value || '')}
           </Badge>
+        ) : component.result_type === 'textual' ? (
+          <Textarea
+            aria-label={t('labresults:textualResult.label')}
+            value={localTextualValue}
+            onChange={handleTextualValueChange}
+            onBlur={handleTextualValueBlur}
+            maxLength={MAX_TEXTUAL_VALUE_LENGTH}
+            autosize
+            minRows={1}
+            maxRows={4}
+            size="xs"
+            styles={{ input: { width: 120 } }}
+          />
         ) : (
           <NumberInput
-            value={component.value || ''}
+            value={component.value ?? ''}
             onChange={value => onEdit(index, 'value', value)}
             size="xs"
             styles={{ input: { width: 80 } }}
@@ -322,7 +484,7 @@ const TableRow = React.memo<{
         )}
       </Table.Td>
       <Table.Td style={{ width: '80px' }}>
-        {component.result_type === 'qualitative' ? (
+        {!isNumericRow ? (
           <Text size="xs" c="dimmed">
             -
           </Text>
@@ -337,47 +499,39 @@ const TableRow = React.memo<{
         )}
       </Table.Td>
       <Table.Td style={{ width: '140px' }}>
-        <Stack gap={2}>
-          {component.ref_range_min !== null &&
-          component.ref_range_max !== null ? (
-            <Group gap={2}>
-              <NumberInput
-                value={component.ref_range_min}
-                onChange={value => onEdit(index, 'ref_range_min', value)}
-                size="xs"
-                styles={{ input: { width: 50 } }}
-                hideControls
-              />
-              <Text size="xs">-</Text>
-              <NumberInput
-                value={component.ref_range_max}
-                onChange={value => onEdit(index, 'ref_range_max', value)}
-                size="xs"
-                styles={{ input: { width: 50 } }}
-                hideControls
-              />
-            </Group>
-          ) : component.ref_range_text ? (
-            <TextInput
-              value={localRefRangeText}
-              onChange={handleRefRangeTextChange}
-              onBlur={handleRefRangeTextBlur}
-              maxLength={MAX_REF_RANGE_TEXT_LENGTH}
+        {!isNumericRow ? (
+          <Text size="xs" c="dimmed">
+            -
+          </Text>
+        ) : showRangeNumbers ? (
+          <Group gap={2}>
+            <NumberInput
+              value={component.ref_range_min ?? ''}
+              onChange={value => onEdit(index, 'ref_range_min', value)}
               size="xs"
-              styles={{ input: { width: 100 } }}
+              styles={{ input: { width: 50 } }}
+              hideControls
             />
-          ) : (
-            <TextInput
-              placeholder="Not detected"
-              value={localRefRangeText}
-              onChange={handleRefRangeTextChange}
-              onBlur={handleRefRangeTextBlur}
-              maxLength={MAX_REF_RANGE_TEXT_LENGTH}
+            <Text size="xs">-</Text>
+            <NumberInput
+              value={component.ref_range_max ?? ''}
+              onChange={value => onEdit(index, 'ref_range_max', value)}
               size="xs"
-              styles={{ input: { width: 100 } }}
+              styles={{ input: { width: 50 } }}
+              hideControls
             />
-          )}
-        </Stack>
+          </Group>
+        ) : (
+          <TextInput
+            placeholder={t('labresults:bulkEntry.noRangeDetected')}
+            value={localRefRangeText}
+            onChange={handleRefRangeTextChange}
+            onBlur={handleRefRangeTextBlur}
+            maxLength={MAX_REF_RANGE_TEXT_LENGTH}
+            size="xs"
+            styles={{ input: { width: 100 } }}
+          />
+        )}
       </Table.Td>
       <Table.Td style={{ width: '120px' }}>
         <Select
@@ -443,6 +597,7 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
   onComponentsAdded,
   onComponentsParsed,
   onLabResultUpdated,
+  orderedDate,
   onError,
 }) => {
   const { t } = useTranslation(['medical', 'common', 'shared']);
@@ -474,7 +629,17 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
   const [extractionMetadata, setExtractionMetadata] = useState<any>(null);
   const [extractionError, setExtractionError] = useState('');
   const [completedDate, setCompletedDate] = useState<Date | null>(null);
+  const parsedOrderedDate: Date | null = useMemo(
+    () => (orderedDate ? parseDateInput(orderedDate) : null),
+    [orderedDate]
+  );
   const [activeTab, setActiveTab] = useState<string>('input');
+
+  const handleCompletedSameAsOrdered = useCallback(() => {
+    if (parsedOrderedDate) {
+      setCompletedDate(parsedOrderedDate);
+    }
+  }, [parsedOrderedDate]);
 
   const handleError = useCallback(
     (error: Error, context: string) => {
@@ -603,7 +768,6 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
           const textualMatch = trimmedLine.match(TEXTUAL_PATTERN);
           if (textualMatch) {
             const testName = textualMatch[1].trim().replace(/[,;:]+$/, '');
-            const textualValue = textualMatch[2].trim();
             if (testName) {
               parsed = {
                 test_name: testName,
@@ -613,7 +777,7 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
                 confidence: 0.7,
                 issues: [],
                 result_type: 'textual',
-                textual_value: textualValue,
+                ...textualFieldsFromMatch(textualMatch),
               };
             }
           }
@@ -708,6 +872,7 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
               );
               if (statusMatch) {
                 parsed.status = statusMatch[1].toLowerCase();
+                parsed.status_fixed = true;
                 confidence += 0.1;
               } else {
                 // Fallback to plain text status (less common)
@@ -716,6 +881,8 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
                 );
                 if (statusMatch) {
                   parsed.status = statusMatch[1].toLowerCase();
+                  // Kept even if the word is from a name or a label (#1442)
+                  parsed.status_fixed = true;
                   confidence += 0.05;
                 }
               }
@@ -931,7 +1098,7 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
         if (prev[index]?.[field] === value) return prev;
 
         const updated = [...prev];
-        updated[index] = { ...updated[index], [field]: value };
+        updated[index] = applyRowEdit(updated[index], field, value);
         return updated;
       });
     },
@@ -982,7 +1149,7 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
     setIsSubmitting(true);
     try {
       // Format date for API - validatedDate is guaranteed valid at this point
-      const formattedDate = validatedDate.toISOString().split('T')[0]; // YYYY-MM-DD format
+      const formattedDate = formatDateInputChange(validatedDate); // local YYYY-MM-DD
 
       logger.info('Updating lab result with completed_date', {
         component: 'TestComponentBulkEntry',
@@ -1008,14 +1175,7 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
       }
 
       const componentsToCreate: LabTestComponentCreate[] = parsedComponents
-        .filter(
-          comp =>
-            (comp.result_type === 'qualitative'
-              ? !!comp.qualitative_value
-              : comp.result_type === 'textual'
-                ? !!comp.textual_value
-                : comp.value !== null) && comp.test_name.trim()
-        )
+        .filter(canSaveRow)
         .map((comp, index) => {
           const rt = comp.result_type || 'quantitative';
           const isQual = rt === 'qualitative';
@@ -1028,8 +1188,10 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
             test_code: null,
             value: (isQual || isText) ? null : (comp.value as number),
             unit: (isQual || isText) ? null : (comp.unit || '').trim() || 'ratio',
-            ref_range_min: isQual || isText ? null : comp.ref_range_min,
-            ref_range_max: isQual || isText ? null : comp.ref_range_max,
+            ref_range_min:
+              isQual || isText ? null : toNumber(comp.ref_range_min),
+            ref_range_max:
+              isQual || isText ? null : toNumber(comp.ref_range_max),
             ref_range_text: isQual || isText ? null : (comp.ref_range_text || null),
             status: (comp.status as ComponentStatus | null) || null,
             category: (comp.category as ComponentCategory | null) || null,
@@ -1096,14 +1258,14 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
       setExtractionError('');
       setIsProcessing(true);
       setProcessingProgress(0);
-      setProcessingMessage('Uploading PDF...');
+      setProcessingMessage(t('labresults:bulkEntry.uploadingPdf'));
 
       try {
         // Upload to OCR endpoint
         const formData = new FormData();
         formData.append('file', file);
 
-        setProcessingMessage('Extracting text from PDF...');
+        setProcessingMessage(t('labresults:bulkEntry.extractingText'));
         setProcessingProgress(30);
 
         const response = await apiService.post(
@@ -1115,7 +1277,7 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
         );
 
         setProcessingProgress(80);
-        setProcessingMessage('Text extracted successfully!');
+        setProcessingMessage(t('labresults:bulkEntry.textExtracted'));
 
         // Store extracted text (apiService.post returns the response directly, not wrapped in .data)
         setExtractedText(response?.extracted_text || '');
@@ -1137,15 +1299,30 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
         }
 
         notifications.show({
-          title: 'PDF Processed',
-          message: `Extracted ${response.metadata.char_count} characters using ${response.metadata.method} method${response.metadata.test_date ? `. Test Date: ${response.metadata.test_date}` : ''}`,
+          title: t('labresults:bulkEntry.pdfProcessed'),
+          message: t(
+            response.metadata.test_date
+              ? 'labresults:bulkEntry.extractedCharsWithDate'
+              : 'labresults:bulkEntry.extractedChars',
+            {
+              charCount: response.metadata.char_count,
+              pageCount: response.metadata.page_count,
+              count: response.metadata.page_count,
+              date: response.metadata.test_date,
+            }
+          ),
           color: 'green',
         });
       } catch (error: any) {
-        setExtractionError(
-          error.response?.data?.detail ||
-            'Failed to extract text from PDF. Please try manual entry.'
-        );
+        // Upload validation 400s carry a specific reason; extraction failures do not
+        const isValidationError =
+          error.status === 400 &&
+          error.errorCode !== PDF_EXTRACTION_FAILED_CODE &&
+          !!error.message;
+        const failureMessage = isValidationError
+          ? error.message
+          : t('labresults:bulkEntry.extractionFailedMessage');
+        setExtractionError(failureMessage);
 
         logger.error('pdf_ocr_extraction_error', {
           component: 'TestComponentBulkEntry',
@@ -1153,15 +1330,15 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
         });
 
         notifications.show({
-          title: 'Extraction Failed',
-          message: error.response?.data?.detail || 'Failed to process PDF',
+          title: t('labresults:bulkEntry.errorProcessingPdf'),
+          message: failureMessage,
           color: 'red',
         });
       } finally {
         setIsProcessing(false);
       }
     },
-    [labResultId]
+    [labResultId, t]
   );
 
   const handleParseExtractedText = useCallback(() => {
@@ -1177,8 +1354,10 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
     setParsedComponents(enriched);
 
     notifications.show({
-      title: 'PDF Parsed',
-      message: `Found ${enriched.length} test results`,
+      title: t('labresults:bulkEntry.pdfParsed'),
+      message: t('labresults:bulkEntry.foundTestResults', {
+        count: enriched.length,
+      }),
       color: 'green',
     });
 
@@ -1188,18 +1367,12 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
       componentCount: enriched.length,
       failedLines: failedCount,
     });
-  }, [extractedText, parseText, enrichWithStandardizedTests]);
+  }, [extractedText, parseText, enrichWithStandardizedTests, t]);
 
-  const validComponents = useMemo(() => {
-    return parsedComponents.filter(
-      comp =>
-        (comp.result_type === 'qualitative'
-          ? !!comp.qualitative_value
-          : comp.result_type === 'textual'
-            ? !!comp.textual_value
-            : comp.value !== null) && comp.test_name.trim()
-    );
-  }, [parsedComponents]);
+  const validComponents = useMemo(
+    () => parsedComponents.filter(canSaveRow),
+    [parsedComponents]
+  );
 
   const averageConfidence = useMemo(() => {
     if (parsedComponents.length === 0) return 0;
@@ -1394,7 +1567,7 @@ SARS-CoV-2: Not Detected`,
               <Alert color="blue" icon={<IconLoader size={16} />}>
                 <Stack gap="xs">
                   <Text size="sm" fw={500}>
-                    Processing PDF...
+                    {t('labresults:bulkEntry.processingPdf')}
                   </Text>
                   <Progress
                     value={processingProgress}
@@ -1430,14 +1603,14 @@ SARS-CoV-2: Not Detected`,
                         mt={4}
                         variant="light"
                         color={
-                          extractionMetadata.method === 'native'
-                            ? 'blue'
-                            : 'orange'
+                          isOcrMethod(extractionMetadata.method)
+                            ? 'orange'
+                            : 'blue'
                         }
                       >
-                        {extractionMetadata.method === 'native'
-                          ? 'Fast Extraction'
-                          : 'OCR Extraction'}
+                        {isOcrMethod(extractionMetadata.method)
+                          ? t('labresults:bulkEntry.ocrExtraction')
+                          : t('labresults:bulkEntry.fastExtraction')}
                       </Badge>
                     </div>
                     <Button
@@ -1542,6 +1715,10 @@ SARS-CoV-2: Not Detected`,
                   maxDate={new Date()}
                   styles={{ input: { maxWidth: 250 } }}
                   popoverProps={{ withinPortal: true, zIndex: 3100 }}
+                />
+                <SameAsOrderedLink
+                  onClick={handleCompletedSameAsOrdered}
+                  disabled={!parsedOrderedDate}
                 />
               </Stack>
             </Alert>

@@ -4,20 +4,11 @@ import pytest
 
 from app.services.custom_report_pdf_generator import CustomReportPDFGenerator
 from app.services.report_translations import get_translator
-
+from tests.utils.report_story import story_texts
 
 def _extract_paragraph_text(story) -> str:
     """Helper to extract all text content from ReportLab story elements."""
-    texts = []
-    for element in story:
-        if hasattr(element, 'text'):
-            texts.append(str(element.text))
-        if hasattr(element, '_cellvalues'):
-            for row in element._cellvalues:
-                for cell in row:
-                    texts.append(str(cell))
-    return " ".join(texts)
-
+    return " ".join(story_texts(story))
 
 class TestProceduresFormatting:
     """Test the _format_procedures method."""
@@ -66,8 +57,8 @@ class TestProceduresFormatting:
         story = generator._format_procedures([full_procedure_record])
         all_text = _extract_paragraph_text(story)
 
-        assert "completed" in all_text
-        assert "successful" in all_text
+        assert "Completed" in all_text
+        assert "Successful" in all_text
 
     def test_facility_rendered(self, generator, full_procedure_record):
         """Facility name should appear in the output."""

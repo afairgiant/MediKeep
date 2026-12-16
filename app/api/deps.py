@@ -1,12 +1,11 @@
 from typing import NamedTuple, Optional
 
+import jwt
 from fastapi import Depends, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.database.database import get_db
 from app.core.http.error_handling import (
     BusinessLogicException,
@@ -24,6 +23,7 @@ from app.core.logging.config import get_logger, log_security_event
 from app.core.logging.constants import LogFields, sanitize_log_input
 from app.core.utils.client_ip import get_client_ip
 from app.core.utils.cookie_auth import get_token_from_cookie
+from app.core.utils.security import ACCESS_TOKEN_TYPE, decode_access_token
 from app.crud.user import user
 from app.models.models import User
 
@@ -112,11 +112,7 @@ def _validate_and_decode_token(
 
     # Decode JWT token
     try:
-        payload = jwt.decode(
-            token_str,
-            settings.SECRET_KEY,
-            algorithms=[settings.ALGORITHM],
-        )
+        payload = decode_access_token(token_str)
         username = payload.get("sub")
         if username is None:
             security_logger.info(f"AUTH ({auth_method}): Token missing subject claim")
@@ -133,13 +129,30 @@ def _validate_and_decode_token(
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
+        # Tokens issued before typ existed carry none and are sessions
+        token_type = payload.get("typ")
+        if token_type is not None and token_type != ACCESS_TOKEN_TYPE:
+            log_security_event(
+                security_logger,
+                event="token_wrong_type",
+                ip_address=client_ip,
+                user_agent=user_agent,
+                message=f"Non-session token presented (auth method: {auth_method})",
+                username=username,
+            )
+            raise UnauthorizedException(
+                message="Authentication failed",
+                request=request,
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
         security_logger.info(
             f"AUTH ({auth_method}): Token decoded successfully for user: {username}"
         )
 
         return TokenValidationResult(payload=payload, username=username)
 
-    except JWTError as e:
+    except jwt.PyJWTError as e:
         security_logger.info(f"AUTH ({auth_method}): Token decode failed: {str(e)}")
         log_security_event(
             security_logger,
@@ -153,6 +166,39 @@ def _validate_and_decode_token(
             request=request,
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+
+def _enforce_current_session(
+    db_user: User,
+    payload: dict,
+    request: Request,
+    client_ip: str,
+    user_agent: str,
+    auth_method: str,
+) -> None:
+    """Reject a token whose account is deactivated or whose sessions were ended since."""
+    if not db_user.is_active:
+        event, reason = "token_user_inactive", "Token presented for deactivated user"
+    # Tokens issued before session versions existed carry none and count as 0
+    elif payload.get("sv", 0) != db_user.session_version:
+        event, reason = "token_session_ended", "Token from an ended session presented"
+    else:
+        return
+
+    log_security_event(
+        security_logger,
+        event=event,
+        user_id=db_user.id,
+        ip_address=client_ip,
+        user_agent=user_agent,
+        message=f"{reason} (auth method: {auth_method})",
+        username=db_user.username,
+    )
+    raise UnauthorizedException(
+        message="Authentication failed",
+        request=request,
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 
 def get_current_user(
@@ -246,6 +292,12 @@ def get_current_user(
             request=request,
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    _enforce_current_session(
+        db_user, result.payload, request, client_ip, user_agent, auth_method
+    )
+    # For endpoints that need to know when the user last signed in (auth_time)
+    request.state.session_claims = result.payload
 
     # Log successful token validation
     user_id = getattr(db_user, "id", None)
@@ -396,6 +448,10 @@ def get_current_user_flexible_auth(
             request=request,
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    _enforce_current_session(
+        db_user, result.payload, request, client_ip, user_agent, auth_method
+    )
 
     # Log successful token validation with auth method
     user_id = getattr(db_user, "id", None)
@@ -638,12 +694,16 @@ def verify_patient_record_access(
 
 def verify_patient_access(
     patient_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    required_permission: str = "view",
+    db: Session,
+    current_user: User,
+    *,
+    required_permission: str,
 ) -> int:
     """
-    Dependency that verifies the current user can access the specified patient's records.
+    Verify the current user has required_permission on the patient; returns patient_id.
+
+    Call directly; route dependencies are verify_patient_view_access and
+    verify_patient_edit_access.
 
     This function supports Phase 1 patient access including:
     - Own patients (always accessible)
@@ -680,6 +740,28 @@ def verify_patient_access(
         )
 
     return patient_id
+
+
+def verify_patient_view_access(
+    patient_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> int:
+    """Route dependency: the path's patient_id, once the caller may view that patient."""
+    return verify_patient_access(
+        patient_id, db, current_user, required_permission="view"
+    )
+
+
+def verify_patient_edit_access(
+    patient_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> int:
+    """Route dependency: the path's patient_id, once the caller may edit that patient."""
+    return verify_patient_access(
+        patient_id, db, current_user, required_permission="edit"
+    )
 
 
 def get_accessible_patient_id(
@@ -742,6 +824,8 @@ __all__ = [
     "get_current_user_patient_id",
     "verify_patient_record_access",
     "verify_patient_access",
+    "verify_patient_view_access",
+    "verify_patient_edit_access",
     "get_accessible_patient_id",
     # Token validation (internal)
     "TokenValidationResult",

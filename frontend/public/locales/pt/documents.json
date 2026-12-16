@@ -23,6 +23,10 @@
     "noFiles": "Nenhum ficheiro"
   },
   "fileList": {
+    "deleteFile": "Excluir arquivo",
+    "downloadFile": "Baixar arquivo",
+    "unlinkDocument": "Desvincular documento",
+    "deleteUnfinishedPaperlessWarning": "Este envio ainda não terminou de ser processado no Paperless. Se o Paperless concluí-lo mais tarde, o documento poderá permanecer no Paperless depois de ser excluído aqui.",
     "fileDetails": "DETALHES DO FICHEIRO",
     "loading": "A carregar ficheiros...",
     "markedCount": "{{count}} ficheiro marcado para eliminação",
@@ -35,7 +39,15 @@
     "statusDuplicate": "Duplicado",
     "statusFailed": "Falhado",
     "statusMissing": "Em falta",
-    "statusProcessing": "A processar"
+    "statusProcessing": "A processar",
+    "viewUnavailable": {
+      "missing": "Este documento não foi encontrado no serviço de armazenamento. Ele pode ter sido excluído lá. Você pode removê-lo no formulário de edição do registro.",
+      "processing": "Este documento ainda está sendo processado pelo Paperless e ainda não pode ser aberto. Tente novamente em instantes.",
+      "storedElsewhere": "Este documento está armazenado no {{service}} de outro membro, que a sua conexão com o {{service}} não consegue acessar. Esse membro pode abri-lo pela própria conta.",
+      "title": "Documento indisponível",
+      "unavailable": "Este documento não foi salvo corretamente e não pode ser aberto. Você pode removê-lo no formulário de edição do registro e enviá-lo novamente."
+    },
+    "convertToImaging": "Criar um exame de imagem"
   },
   "fileUpload": {
     "accepted": "Aceites: {{types}} • Tamanho máximo: {{size}}MB",
@@ -76,6 +88,7 @@
     "documentsToLink": "Documentos para associar:",
     "duplicateDocument": "Documento duplicado",
     "duplicateExists": "Este documento já existe no Paperless e não pode ser carregado novamente.",
+    "errorPopupTitle": "Erro de documento",
     "filesToUpload": "Ficheiros para carregar:",
     "linkDescriptionPlaceholder": "Descrição (opcional)",
     "linkPaperless": "Associar documento Paperless existente",
@@ -97,7 +110,9 @@
     "duplicateHint": "Se precisar de carregar uma nova versão, modifique primeiro o documento.",
     "processingDocument": "O documento está a ser processado pelo Paperless...",
     "syncFailed": "Sincronização falhada",
-    "syncing": "A sincronizar..."
+    "syncing": "A sincronizar...",
+    "taskPermissionDenied": "O seu ficheiro foi enviado para o Paperless, mas esta conta do Paperless não consegue ler as tarefas de envio. O MediKeep vai procurar o documento pelo nome do ficheiro. Para corrigir, conceda à conta a permissão Ver em PaperlessTask no Paperless (Definições > Utilizadores e grupos).",
+    "taskPermissionDeniedTitle": "O Paperless não consegue confirmar os envios"
   },
   "renderMode": {
     "compactView": "Vista compacta",

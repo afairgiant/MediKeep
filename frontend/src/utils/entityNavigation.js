@@ -29,6 +29,8 @@ const ENTITY_TO_ROUTE_MAP = {
   [ENTITY_TYPES.PATIENT]: '/patients',
   [ENTITY_TYPES.FAMILY_MEMBER]: '/family-history',
   [ENTITY_TYPES.MEDICAL_EQUIPMENT]: '/medical-equipment',
+  [ENTITY_TYPES.BLOOD_DONATION]: '/blood-donations',
+  [ENTITY_TYPES.IMAGING_STUDY]: '/imaging-studies',
 };
 
 /**
@@ -84,10 +86,10 @@ export const buildNavigationUrl = (
  * Generate a URL for navigating to a specific entity
  * @param {string} entityType - The entity type
  * @param {string|number} entityId - The entity ID
- * @param {Object} options - Navigation options
- * @param {boolean} options.autoOpen - Whether to auto-open the entity
- * @param {Object} options.filters - Filter parameters
- * @param {Object} options.queryParams - Additional query parameters
+ * @param {Object} [options] - Navigation options
+ * @param {boolean} [options.autoOpen] - Whether to auto-open the entity
+ * @param {Object} [options.filters] - Filter parameters
+ * @param {Object} [options.queryParams] - Additional query parameters
  * @returns {string} The navigation URL
  */
 export const buildEntityUrl = (entityType, entityId, options = {}) => {

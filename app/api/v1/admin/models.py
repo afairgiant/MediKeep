@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Type
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import inspect as sql_inspect
 from sqlalchemy.orm import Session, joinedload
@@ -19,6 +20,7 @@ from app.api.v1.admin.csv_utils import stream_csv
 from app.core.constants import get_admin_roles_filter, is_admin_role
 from app.core.http.error_handling import APIException, handle_database_errors
 from app.core.logging.config import get_logger
+from app.core.logging.constants import LogFields
 from app.core.logging.helpers import (
     log_endpoint_access,
     log_endpoint_error,
@@ -26,6 +28,7 @@ from app.core.logging.helpers import (
 )
 from app.core.utils.datetime_utils import convert_date_fields, convert_datetime_fields
 from app.core.utils.client_ip import get_client_ip
+from app.core.utils.stored_files import is_remote_placeholder, resolve_storage_path
 from app.crud import (
     allergy,
     condition,
@@ -48,16 +51,20 @@ from app.crud import (
     vitals,
 )
 from app.crud.base import CRUDBase
+from app.crud.blood_donation import blood_donation
 from app.crud.emergency_contact import emergency_contact
 from app.crud.practice import practice
 from app.crud.injury import injury
 from app.crud.injury_type import injury_type
 from app.crud.medical_equipment import medical_equipment
 from app.crud.symptom import symptom_occurrence, symptom_parent
-from app.models.activity_log import ActionType, ActivityLog, EntityType
+from app.mcp.revocation import RevokeReason, revoke_all_for_user
+from app.models.activity_log import ActionType, EntityType
+from app.models.enums import get_all_donation_types
 from app.models.labs import LabTestComponent
 from app.models.models import (
     Allergy,
+    BloodDonation,
     Condition,
     EmergencyContact,
     Encounter,
@@ -87,7 +94,9 @@ from app.models.models import (
     User,
     Vitals,
 )
+from app.services.user_deletion_service import UserDeletionService
 from app.schemas.allergy import AllergyCreate
+from app.schemas.blood_donation import BloodDonationCreate, BloodDonationUpdate
 from app.schemas.condition import ConditionCreate
 from app.schemas.emergency_contact import EmergencyContactCreate
 from app.schemas.encounter import EncounterCreate
@@ -113,6 +122,12 @@ from app.schemas.symptom import SymptomCreate, SymptomOccurrenceCreate
 from app.schemas.treatment import TreatmentCreate
 from app.schemas.user import UserCreate
 from app.schemas.vitals import VALID_GLUCOSE_CONTEXTS, VitalsCreate
+from app.services.attachment_cleanup import (
+    PendingAttachments,
+    cleanup_attachments,
+    find_record_attachments,
+)
+from app.services.auth_session import reissue_session
 
 router = APIRouter()
 
@@ -153,6 +168,7 @@ DATETIME_FIELD_MAP = {
     "symptom": ["created_at", "updated_at"],
     "symptom_occurrence": ["created_at", "updated_at"],
     "medical_equipment": ["created_at", "updated_at"],
+    "blood_donation": ["created_at", "updated_at"],
     "medical_specialty": ["created_at", "updated_at"],
 }
 
@@ -172,6 +188,7 @@ DATE_FIELD_MAP = {
     "symptom": ["first_occurrence_date", "last_occurrence_date", "resolved_date"],
     "symptom_occurrence": ["occurrence_date", "resolved_date"],
     "medical_equipment": ["prescribed_date", "last_service_date", "next_service_date"],
+    "blood_donation": ["donation_date"],
 }
 
 # Field display configuration - controls which fields are shown and their order
@@ -584,7 +601,6 @@ FIELD_DISPLAY_CONFIG = {
             "priority",
             "patient_id",
             "practitioner_id",
-            "condition_id",
             "notes",
             "created_at",
             "updated_at",
@@ -958,6 +974,31 @@ FIELD_DISPLAY_CONFIG = {
             "supplier",
         ],
     },
+    "blood_donation": {
+        "list_fields": [
+            "id",
+            "patient_id",
+            "donation_date",
+            "donation_type",
+            "location",
+        ],
+        "detail_fields": [
+            "id",
+            "patient_id",
+            "donation_date",
+            "donation_type",
+            "location",
+            "systolic_bp",
+            "diastolic_bp",
+            "temperature",
+            "hemoglobin",
+            "notes",
+            "tags",
+            "created_at",
+            "updated_at",
+        ],
+        "search_fields": ["location", "donation_type"],
+    },
     "medical_specialty": {
         "list_fields": [
             "id",
@@ -1169,6 +1210,12 @@ MODEL_REGISTRY = {
         "crud": medical_equipment,
         "create_schema": MedicalEquipmentCreate,
     },
+    "blood_donation": {
+        "model": BloodDonation,
+        "crud": blood_donation,
+        "create_schema": BloodDonationCreate,
+        "update_schema": BloodDonationUpdate,
+    },
     "medical_specialty": {
         "model": MedicalSpecialty,
         "crud": medical_specialty,
@@ -1299,6 +1346,8 @@ def get_model_metadata(model_class: Type[Any]) -> ModelMetadata:
             choices = ["auto_link", "create_separate", "always_ask"]
         elif column.name == "glucose_context":
             choices = sorted(VALID_GLUCOSE_CONTEXTS)
+        elif column.name == "donation_type":
+            choices = get_all_donation_types()
 
         fields.append(
             ModelField(
@@ -1579,9 +1628,16 @@ def list_model_records(
         )
 
     except Exception as e:
+        log_model_failure(
+            "model_records_list_failed",
+            f"Error fetching {model_name} records",
+            current_user,
+            model_name,
+            e,
+        )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error fetching {model_name} records: {str(e)}",
+            detail=f"Error fetching {model_name} records",
         )
 
 
@@ -1677,9 +1733,16 @@ def get_model_record(
     except HTTPException:
         raise
     except Exception as e:
+        log_model_failure(
+            "model_record_fetch_failed",
+            f"Error fetching {model_name} record",
+            current_user,
+            model_name,
+            e,
+        )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error fetching {model_name} record: {str(e)}",
+            detail=f"Error fetching {model_name} record",
         )
 
 
@@ -1709,7 +1772,8 @@ def delete_model_record(
                 detail=f"{model_name} record with id {record_id} not found",
             )
 
-        # Special protection for users - prevent deleting the last user
+        current_user_id = getattr(current_user, "id", None)
+
         if model_name == "user":
             total_users = db.query(User).count()
             if total_users <= 1:
@@ -1718,14 +1782,12 @@ def delete_model_record(
                     detail="Cannot delete the last remaining user in the system",
                 )
 
-            # Prevent self-deletion
             if hasattr(record, "id") and record.id == current_user.id:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Cannot delete your own user account",
                 )
 
-            # Also check if we're trying to delete the last admin user
             if (
                 hasattr(record, "role")
                 and record.role
@@ -1746,40 +1808,26 @@ def delete_model_record(
                         detail="Cannot delete the last remaining admin user in the system",
                     )
 
-                    # Handle cascading deletion of patient and medical data
-            # Note: SQLAlchemy cascade="all, delete-orphan" relationships automatically
-            # handle deletion of all medical data when patient is deleted
-            from app.crud.patient import patient as patient_crud
-
-            user_patient = patient_crud.get_by_user_id(db, user_id=record.id)
-            if user_patient:
-                # Get the patient ID as an integer
-                patient_id = (
-                    int(user_patient.id) if user_patient.id is not None else None
+            if current_user_id is not None:
+                safe_log_activity(
+                    db=db,
+                    action=ActionType.DELETED,
+                    entity_type=model_name,
+                    entity_obj=record,
+                    user_id=current_user_id,
+                    commit=False,
                 )
 
-                if patient_id is not None:
-                    # Preserve audit trail by nullifying patient_id in activity logs
-                    db.query(ActivityLog).filter(
-                        ActivityLog.patient_id == patient_id
-                    ).update({"patient_id": None}, synchronize_session=False)
-
-                    # Delete patient record (automatically cascades to all medical data)
-                    patient_crud.delete(db, id=patient_id)
-
-        # Log the deletion BEFORE actually deleting (to preserve record details)
-        current_user_id = getattr(current_user, "id", None)
-        if current_user_id is not None:
-            safe_log_activity(
-                db=db,
-                action=ActionType.DELETED,
-                entity_type=model_name,
-                entity_obj=record,
-                user_id=current_user_id,
+            record_files = PendingAttachments()
+            UserDeletionService().delete_user_account(
+                db, user_id=record_id, attachments=record_files
             )
-
-        # Delete the record
-        crud_instance.delete(db, id=record_id)
+            db.commit()
+            cleanup_attachments(
+                db, record_files, reason=f"{model_name} {record_id} deletion"
+            )
+        else:
+            delete_registry_record(db, model_name, record, current_user_id)
 
         return {
             "message": f"{model_name} record {record_id} deleted successfully",
@@ -1789,9 +1837,16 @@ def delete_model_record(
     except HTTPException:
         raise
     except Exception as e:
+        log_model_failure(
+            "model_record_delete_failed",
+            f"Error deleting {model_name} record",
+            current_user,
+            model_name,
+            e,
+        )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error deleting {model_name} record: {str(e)}",
+            detail=f"Error deleting {model_name} record",
         )
 
 
@@ -1815,6 +1870,41 @@ def _block_user_update(
     raise HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST,
         detail=detail,
+    )
+
+
+FILE_RECORD_MODELS = frozenset({"entity_file", "lab_result_file"})
+
+
+def _guard_file_path(
+    *,
+    model_name: str,
+    data: Dict[str, Any],
+    request: Request,
+    current_user: User,
+    current_path: Optional[str] = None,
+) -> None:
+    """Reject a file_path that would point a file record outside storage."""
+    if model_name not in FILE_RECORD_MODELS or "file_path" not in data:
+        return
+    file_path = data["file_path"]
+    if file_path == current_path:
+        return
+    if is_remote_placeholder(file_path) or (
+        isinstance(file_path, str) and resolve_storage_path(file_path)
+    ):
+        return
+    log_security_event(
+        logger,
+        "admin_file_path_rejected",
+        request,
+        "Admin tried to set a file path outside the storage directories",
+        user_id=current_user.id,
+        model=model_name,
+    )
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="File path must be inside the uploads or trash directory.",
     )
 
 
@@ -1925,6 +2015,24 @@ def _enforce_user_update_guards(
         )
 
 
+def _validate_update_fields(
+    model_info: Dict[str, Any], update_data: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Run the entry's update_schema over the fields it declares; other fields pass through.
+
+    Raises:
+        ValidationError: a declared field fails the schema.
+    """
+    update_schema = model_info.get("update_schema")
+    if update_schema is None:
+        return update_data
+    validated = update_schema(**update_data)
+    return {
+        **update_data,
+        **validated.model_dump(include=validated.model_fields_set),
+    }
+
+
 @router.put("/{model_name}/{record_id}")
 def update_model_record(
     model_name: str,
@@ -1972,8 +2080,17 @@ def update_model_record(
                 request=request,
             )
 
+        _guard_file_path(
+            model_name=model_name,
+            data=update_data,
+            request=request,
+            current_user=current_user,
+            current_path=getattr(record, "file_path", None),
+        )
+
         # Process date and datetime fields using centralized mapping
         update_data = process_field_mappings(update_data, model_name)
+        update_data = _validate_update_fields(model_info, update_data)
 
         # Update the record using CRUD update method
         updated_record = crud_instance.update(
@@ -1991,12 +2108,25 @@ def update_model_record(
 
         return record_to_dict(updated_record, model_info["model"])
 
-    except HTTPException:
+    except (HTTPException, APIException):
         raise
+    except ValidationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=e.errors(),
+        ) from e
     except Exception as e:
+        log_endpoint_error(
+            logger,
+            request,
+            f"Error updating {model_name} record",
+            e,
+            model=model_name,
+            user_id=current_user.id,
+        )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error updating {model_name} record: {str(e)}",
+            detail=f"Error updating {model_name} record",
         )
 
 
@@ -2004,6 +2134,7 @@ def update_model_record(
 def create_model_record(
     model_name: str,
     create_data: Dict[str, Any],
+    request: Request,
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_admin_user),
 ):
@@ -2018,6 +2149,12 @@ def create_model_record(
     crud_instance = model_info["crud"]
 
     try:
+        _guard_file_path(
+            model_name=model_name,
+            data=create_data,
+            request=request,
+            current_user=current_user,
+        )
         create_data = process_field_mappings(create_data, model_name)
 
         create_schema = model_info["create_schema"]
@@ -2047,14 +2184,66 @@ def create_model_record(
             detail=e.errors(),
         ) from e
     except Exception as e:
+        log_endpoint_error(
+            logger,
+            request,
+            f"Error creating {model_name} record",
+            e,
+            model=model_name,
+            user_id=current_user.id,
+        )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error creating {model_name} record: {str(e)}",
+            detail=f"Error creating {model_name} record",
         )
 
 
 # Initialize logger
 logger = get_logger(__name__, "app")
+
+
+def delete_registry_record(
+    db: Session, model_name: str, record: Any, user_id: Optional[int]
+) -> None:
+    """Audit and delete one registry record (not a user), then clean up its attachments.
+
+    Commits the audit entry and the delete together.
+    """
+    model_info = MODEL_REGISTRY[model_name]
+    if user_id is not None:
+        safe_log_activity(
+            db=db,
+            action=ActionType.DELETED,
+            entity_type=model_name,
+            entity_obj=record,
+            user_id=user_id,
+            commit=False,
+        )
+    record_files = find_record_attachments(db, model_info["model"], [record.id])
+    model_info["crud"].delete(db, id=record.id)
+    # Nothing cascades to the attachments; cleaned up only once the delete held
+    cleanup_attachments(db, record_files, reason=f"{model_name} {record.id} deletion")
+
+
+def log_model_failure(
+    event: str,
+    message: str,
+    user: User,
+    model_name: str,
+    error: Exception,
+    record_id: Optional[int] = None,
+) -> None:
+    """Log an unexpected admin model failure so the HTTP response can stay generic."""
+    extra = {
+        LogFields.CATEGORY: "app",
+        LogFields.EVENT: event,
+        LogFields.USER_ID: user.id,
+        LogFields.MODEL: model_name,
+        LogFields.ERROR: str(error),
+    }
+    if record_id is not None:
+        extra[LogFields.RECORD_ID] = record_id
+    logger.error(message, extra=extra)
 
 
 class AdminResetPasswordRequest(BaseModel):
@@ -2114,6 +2303,8 @@ def admin_reset_password(
         promoting_to_hybrid = target_user.auth_method == "sso"
         if promoting_to_hybrid:
             target_user.auth_method = "hybrid"
+        # Committed with the password; otherwise the user's agents would keep access
+        revoke_all_for_user(db, target_user.id, RevokeReason.ADMIN_PASSWORD_RESET)
 
         updated_user = user.update_password(
             db, user_id=user_id, new_password=password_data.new_password
@@ -2158,7 +2349,11 @@ def admin_reset_password(
             },
         )
 
-        return {"message": "Password reset successfully"}
+        response = JSONResponse(content={"message": "Password reset successfully"})
+        # The reset ended every session; an admin resetting their own keeps this one
+        if updated_user.id == current_user.id:
+            reissue_session(db, updated_user, request, response)
+        return response
 
     except Exception as e:
         logger.error(

@@ -12,6 +12,7 @@ import {
   Alert,
   Button,
   Box,
+  Loader,
   Progress,
   Modal,
   TextInput,
@@ -26,19 +27,27 @@ import {
   IconFileDescription,
   IconChartLine,
   IconNotes,
+  IconFilter,
+  IconChevronDown,
+  IconChevronUp,
 } from '@tabler/icons-react';
 import { useDisclosure } from '@mantine/hooks';
 import { PageHeader } from '../../components';
 import { CategoryTabs } from '../../components/reports';
 import TrendChartSelector from '../../components/reports/TrendChartSelector';
+import ActiveFilterChips from '../../components/reports/ActiveFilterChips';
+import ReportFilters from '../../components/reports/ReportFilters';
 import TemplateManager from '../../components/reports/TemplateManager';
 import { useCustomReports } from '../../hooks/useCustomReports';
 import { useReportTemplates } from '../../hooks/useReportTemplates';
+import { usePersistedToggle } from '../../hooks/usePersistedToggle';
 import logger from '../../services/logger';
+import { buildGenerateButtonLabel } from '../../utils/reportLabels';
 import { useTranslation } from 'react-i18next';
+import './ReportBuilder.css';
 
 const ReportBuilder = () => {
-  const { t } = useTranslation(['reports', 'common', 'shared']);
+  const { t, i18n } = useTranslation(['reports', 'common', 'shared']);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -52,12 +61,18 @@ const ReportBuilder = () => {
     error,
     isGenerating,
     selectedCount,
+    matchingCount,
+    isCountLoading,
+    isFiltering,
     hasSelections,
     trendChartCount,
     fetchDataSummary,
     toggleRecordSelection,
     toggleCategorySelection,
-    clearSelections,
+    clearCategorySelection,
+    selectAllCategories,
+    clearRecordSelections,
+    clearTrendCharts,
     updateReportSettings,
     applyTemplate,
     generateReport,
@@ -84,13 +99,20 @@ const ReportBuilder = () => {
     clearError: clearTemplatesError,
   } = useReportTemplates();
 
+  // Whether record lists are shown (one setting for all tabs, remembered)
+  const [showRecords, setShowRecords] = usePersistedToggle(
+    'report_builder_show_record_lists',
+    false
+  );
+
   // Track which template (if any) is currently loaded into the builder,
   // so the user can choose between "Update this one" and "Save as new".
   const [loadedTemplate, setLoadedTemplate] = useState(null);
 
   // UI state
-  const [activeTab, setActiveTab] = useState('medications');
+  const [activeTab, setActiveTab] = useState(null);
   const [activeSegment, setActiveSegment] = useState('records');
+  const [showFilters, setShowFilters] = useState(false);
   const [
     showSettingsModal,
     { open: openSettingsModal, close: closeSettingsModal },
@@ -133,8 +155,7 @@ const ReportBuilder = () => {
 
   // Get available categories from data summary
   const availableCategories = useMemo(
-    () =>
-      dataSummary?.categories ? Object.keys(dataSummary.categories) : [],
+    () => (dataSummary?.categories ? Object.keys(dataSummary.categories) : []),
     [dataSummary?.categories]
   );
 
@@ -167,6 +188,9 @@ const ReportBuilder = () => {
     symptoms: t('shared:categories.symptoms'),
     injuries: t('shared:categories.injuries'),
     insurance: t('shared:categories.insurance'),
+    medical_equipment: t('shared:categories.medical_equipment'),
+    blood_donations: t('shared:categories.blood_donations'),
+    imaging_studies: t('shared:categories.imaging_studies'),
   };
 
   // Snapshot the builder's current state into a payload the templates API
@@ -190,7 +214,9 @@ const ReportBuilder = () => {
         include_patient_info: reportSettings.include_patient_info,
         include_profile_picture: reportSettings.include_profile_picture,
         include_summary: reportSettings.include_summary,
+        include_header_footer: reportSettings.include_header_footer,
         date_range: reportSettings.date_range,
+        tags: reportSettings.tags,
       },
     }),
     [
@@ -202,7 +228,9 @@ const ReportBuilder = () => {
       reportSettings.include_patient_info,
       reportSettings.include_profile_picture,
       reportSettings.include_summary,
+      reportSettings.include_header_footer,
       reportSettings.date_range,
+      reportSettings.tags,
     ]
   );
 
@@ -278,25 +306,33 @@ const ReportBuilder = () => {
   // are explicitly starting from scratch, so "Update current" shouldn't
   // target a template whose selections are no longer represented.
   const handleClearSelections = useCallback(() => {
-    clearSelections();
+    if (activeSegment === 'trendCharts') {
+      clearTrendCharts();
+    } else {
+      clearRecordSelections();
+    }
     setLoadedTemplate(null);
-  }, [clearSelections]);
+  }, [activeSegment, clearRecordSelections, clearTrendCharts]);
 
-  // Build generate button label
-  const getGenerateButtonLabel = () => {
-    if (selectedCount > 0 && trendChartCount > 0) {
-      return t('builder.buttons.generateReportWithCharts', {
-        recordCount: selectedCount,
-        chartCount: trendChartCount,
-      });
-    }
-    if (trendChartCount > 0) {
-      return t('builder.buttons.generateReportChartsOnly', {
-        chartCount: trendChartCount,
-      });
-    }
-    return t('builder.buttons.generateReport', { count: selectedCount });
-  };
+  const handleDateRangeChange = useCallback(
+    range => updateReportSettings({ date_range: range }),
+    [updateReportSettings]
+  );
+  const handleTagsChange = useCallback(
+    tags => updateReportSettings({ tags }),
+    [updateReportSettings]
+  );
+
+  // Records are selected but the filters leave none, and there are no trend
+  // charts to fall back on: generating would produce nothing.
+  const noRecordsMatch =
+    selectedCount > 0 &&
+    trendChartCount === 0 &&
+    !isCountLoading &&
+    matchingCount === 0;
+
+  const getGenerateButtonLabel = () =>
+    buildGenerateButtonLabel(t, i18n.language, selectedCount, trendChartCount);
 
   // Only block the whole page on the initial data load. Once dataSummary is
   // present, subsequent background loads (template fetch/delete) shouldn't
@@ -362,17 +398,6 @@ const ReportBuilder = () => {
               >
                 {t('shared:labels.settings')}
               </Button>
-
-              {hasSelections && (
-                <Button
-                  leftSection={<IconDownload size={16} />}
-                  onClick={generateReport}
-                  loading={isGenerating}
-                  disabled={!hasSelections}
-                >
-                  {getGenerateButtonLabel()}
-                </Button>
-              )}
             </Group>
           </Group>
 
@@ -400,97 +425,180 @@ const ReportBuilder = () => {
               />
             </Box>
           )}
+        </Paper>
 
-          {/* Selection controls */}
-          <Group justify="space-between" mb="md">
-            {activeSegment === 'records' && (
-              <Button
-                size="xs"
-                variant="subtle"
-                color="blue"
-                onClick={() => {
-                  // Select all records from all categories
-                  availableCategories.forEach(category => {
-                    const categoryData = dataSummary?.categories?.[category];
-                    if (categoryData?.records) {
-                      toggleCategorySelection(category, categoryData.records);
-                    }
-                  });
-                }}
-                disabled={
-                  !dataSummary?.categories ||
-                  Object.keys(dataSummary.categories).length === 0
-                }
-              >
-                {t('builder.buttons.selectAll')}
-              </Button>
-            )}
-            {hasSelections && (
+        {/* Step 1: choose between records and trend charts */}
+        <Stack gap="xs">
+          <Title order={4}>{t('builder.flow.chooseTitle')}</Title>
+          <Text c="dimmed" size="sm">
+            {t('builder.flow.chooseDescription')}
+          </Text>
+          <SegmentedControl
+            value={activeSegment}
+            onChange={setActiveSegment}
+            data={[
+              {
+                value: 'records',
+                label: (
+                  <Group gap={6} wrap="nowrap">
+                    <IconNotes size={16} />
+                    <span>{t('shared:labels.medicalRecords')}</span>
+                    {selectedCount > 0 && (
+                      <Badge size="xs" variant="filled" color="blue">
+                        {selectedCount}
+                      </Badge>
+                    )}
+                  </Group>
+                ),
+              },
+              {
+                value: 'trendCharts',
+                label: (
+                  <Group gap={6} wrap="nowrap">
+                    <IconChartLine size={16} />
+                    <span>{t('shared:labels.trendCharts')}</span>
+                    {trendChartCount > 0 && (
+                      <Badge size="xs" variant="filled" color="teal">
+                        {trendChartCount}
+                      </Badge>
+                    )}
+                  </Group>
+                ),
+              },
+            ]}
+            fullWidth
+            size="md"
+            className="report-view-toggle"
+          />
+        </Stack>
+
+        {/* Step 2: select items, with the bulk controls right above them */}
+        <Stack gap="xs">
+          <Title order={4}>{t('builder.flow.selectTitle')}</Title>
+          <Text c="dimmed" size="sm">
+            {activeSegment === 'records'
+              ? t('builder.flow.recordsDescription')
+              : t('builder.flow.chartsDescription')}
+          </Text>
+          {activeSegment === 'trendCharts' && (
+            <Group justify="flex-end">
               <Button
                 size="xs"
                 variant="subtle"
                 color="red"
                 onClick={handleClearSelections}
+                disabled={trendChartCount === 0}
               >
                 {t('builder.buttons.clearSelections')}
               </Button>
-            )}
-          </Group>
-        </Paper>
+            </Group>
+          )}
+        </Stack>
 
-        {/* Segment control for switching between Records and Trend Charts */}
-        <SegmentedControl
-          value={activeSegment}
-          onChange={setActiveSegment}
-          data={[
-            {
-              value: 'records',
-              label: (
-                <Group gap={6} wrap="nowrap">
-                  <IconNotes size={16} />
-                  <span>{t('shared:labels.medicalRecords')}</span>
-                  {selectedCount > 0 && (
-                    <Badge size="xs" variant="filled" color="blue">
-                      {selectedCount}
-                    </Badge>
-                  )}
-                </Group>
-              ),
-            },
-            {
-              value: 'trendCharts',
-              label: (
-                <Group gap={6} wrap="nowrap">
-                  <IconChartLine size={16} />
-                  <span>{t('shared:labels.trendCharts')}</span>
-                  {trendChartCount > 0 && (
-                    <Badge size="xs" variant="filled" color="teal">
-                      {trendChartCount}
-                    </Badge>
-                  )}
-                </Group>
-              ),
-            },
-          ]}
-          fullWidth
-          size="md"
-        />
+        {/* Filters sit above the tabs: they decide which records are selectable */}
+        {activeSegment === 'records' && availableCategories.length > 0 && (
+          <>
+            <Group gap="sm">
+              <Button
+                size="sm"
+                variant={showFilters ? 'light' : 'outline'}
+                leftSection={<IconFilter size={16} />}
+                rightSection={
+                  showFilters ? (
+                    <IconChevronUp size={16} />
+                  ) : (
+                    <IconChevronDown size={16} />
+                  )
+                }
+                aria-expanded={showFilters}
+                onClick={() => setShowFilters(prev => !prev)}
+              >
+                {t('builder.filters.title')}
+              </Button>
+              {!showFilters && (
+                <ActiveFilterChips
+                  dateRange={reportSettings.date_range}
+                  tags={reportSettings.tags || []}
+                  onDateRangeChange={handleDateRangeChange}
+                  onTagsChange={handleTagsChange}
+                />
+              )}
+            </Group>
+            {showFilters && (
+              <ReportFilters
+                dateRange={reportSettings.date_range}
+                tags={reportSettings.tags || []}
+                onDateRangeChange={handleDateRangeChange}
+                onTagsChange={handleTagsChange}
+              />
+            )}
+          </>
+        )}
 
         {/* Medical Records segment */}
         {activeSegment === 'records' && (
           <>
             {availableCategories.length > 0 ? (
-              <Paper shadow="sm" radius="md" withBorder>
-                <CategoryTabs
-                  categories={availableCategories}
-                  dataSummary={dataSummary}
-                  selectedRecords={selectedRecords}
-                  activeTab={activeTab}
-                  onTabChange={setActiveTab}
-                  onToggleRecord={toggleRecordSelection}
-                  onToggleCategory={toggleCategorySelection}
-                  categoryDisplayNames={categoryDisplayNames}
-                />
+              <Paper
+                shadow="sm"
+                p="md"
+                radius="md"
+                withBorder
+                data-testid="report-record-picker"
+              >
+                <Stack gap="sm">
+                  <Group gap="xs">
+                    <Title order={5}>{t('builder.recordsPanel.title')}</Title>
+                    {isFiltering && (
+                      <Group gap={6} role="status">
+                        <Loader size="xs" />
+                        <Text size="sm" c="dimmed">
+                          {t('builder.recordsPanel.filtering')}
+                        </Text>
+                      </Group>
+                    )}
+                  </Group>
+                  <Group justify="space-between">
+                    <Button
+                      size="xs"
+                      variant="subtle"
+                      color="blue"
+                      onClick={() =>
+                        selectAllCategories(dataSummary?.categories)
+                      }
+                      disabled={availableCategories.length === 0}
+                    >
+                      {t('builder.buttons.selectAllRecordTypes')}
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="subtle"
+                      color="red"
+                      onClick={handleClearSelections}
+                      disabled={selectedCount === 0}
+                    >
+                      {t('builder.buttons.clearSelections')}
+                    </Button>
+                  </Group>
+                  <Box
+                    aria-busy={isFiltering}
+                    style={{ opacity: isFiltering ? 0.5 : 1 }}
+                  >
+                    <CategoryTabs
+                      categories={availableCategories}
+                      dataSummary={dataSummary}
+                      selectedRecords={selectedRecords}
+                      activeTab={activeTab}
+                      onTabChange={setActiveTab}
+                      onToggleRecord={toggleRecordSelection}
+                      onToggleCategory={toggleCategorySelection}
+                      onClearCategory={clearCategorySelection}
+                      categoryDisplayNames={categoryDisplayNames}
+                      showRecords={showRecords}
+                      onShowRecordsChange={setShowRecords}
+                    />
+                  </Box>
+                </Stack>
               </Paper>
             ) : (
               <Paper shadow="sm" p="xl" radius="md">
@@ -532,6 +640,40 @@ const ReportBuilder = () => {
             />
           </Paper>
         )}
+
+        {/* Step 3: generate */}
+        <Stack gap="xs">
+          <Title order={4}>{t('builder.flow.generateTitle')}</Title>
+          <Text c="dimmed" size="sm">
+            {t('builder.flow.generateDescription')}
+          </Text>
+          {selectedCount > 0 && matchingCount !== null && (
+            <Text
+              size="sm"
+              fw={500}
+              c={matchingCount === 0 ? 'orange' : undefined}
+              aria-live="polite"
+            >
+              {isCountLoading
+                ? t('builder.matchingCount.loading')
+                : matchingCount === 0
+                  ? t('builder.matchingCount.none')
+                  : t('builder.matchingCount.result', {
+                      count: matchingCount,
+                    })}
+            </Text>
+          )}
+          <Group>
+            <Button
+              leftSection={<IconDownload size={16} />}
+              onClick={generateReport}
+              loading={isGenerating}
+              disabled={!hasSelections || noRecordsMatch}
+            >
+              {getGenerateButtonLabel()}
+            </Button>
+          </Group>
+        </Stack>
       </Stack>
 
       {/* Report Settings Modal */}
@@ -586,6 +728,19 @@ const ReportBuilder = () => {
               onChange={event =>
                 updateReportSettings({
                   include_summary: event.currentTarget.checked,
+                })
+              }
+            />
+
+            <Switch
+              label={t('builder.settingsModal.includeHeaderFooter.label')}
+              description={t(
+                'builder.settingsModal.includeHeaderFooter.description'
+              )}
+              checked={reportSettings.include_header_footer}
+              onChange={event =>
+                updateReportSettings({
+                  include_header_footer: event.currentTarget.checked,
                 })
               }
             />

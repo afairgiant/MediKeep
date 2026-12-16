@@ -15,6 +15,7 @@ import labresults from '../../public/locales/en/labresults.json';
 import vitals from '../../public/locales/en/vitals.json';
 import invitations from '../../public/locales/en/invitations.json';
 import documents from '../../public/locales/en/documents.json';
+import imaging from '../../public/locales/en/imaging.json';
 
 declare module 'i18next' {
   interface CustomTypeOptions {
@@ -35,6 +36,7 @@ declare module 'i18next' {
       vitals: typeof vitals;
       invitations: typeof invitations;
       documents: typeof documents;
+      imaging: typeof imaging;
     };
   }
 }

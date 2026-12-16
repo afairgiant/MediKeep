@@ -262,13 +262,14 @@ class AdminApiService extends BaseApiService {
     );
   }
 
-  // Settings management endpoints
-  async getRetentionSettings() {
-    return this.get('/backups/settings/retention');
+  // Admin settings endpoints
+  async getAdminSettings() {
+    return this.get('/settings');
   }
 
-  async updateRetentionSettings(settings) {
-    return this.post('/backups/settings/retention', settings);
+  // `changes` holds changed keys only; a null value resets that setting.
+  async updateAdminSettings(changes) {
+    return this.patch('/settings', { changes });
   }
 
   // Auto-backup schedule endpoints
@@ -278,6 +279,10 @@ class AdminApiService extends BaseApiService {
 
   async updateAutoBackupSchedule(scheduleData) {
     return this.post('/backups/settings/schedule', scheduleData);
+  }
+
+  async previewAutoBackupSchedule(previewData) {
+    return this.post('/backups/settings/schedule/preview', previewData);
   }
 
   // Restore management endpoints
@@ -342,9 +347,23 @@ class AdminApiService extends BaseApiService {
   // User Management endpoints
   async getUserLoginHistory(userId, page = 1, perPage = 20) {
     return this.get(`/user-management/users/${userId}/login-history`, {
-      page,
-      per_page: perPage,
+      params: { page, per_page: perPage },
     });
+  }
+
+  async getSecuritySummary() {
+    return this.get('/user-management/security-summary');
+  }
+
+  // The server also revokes the user's MCP tokens unless told not to
+  async resetUserTwoFactor(userId, revokeMcpTokens = true) {
+    // delete() takes no params, so the query goes in the address
+    const query = revokeMcpTokens ? '' : '?revoke_mcp_tokens=false';
+    return this.delete(`/user-management/users/${userId}/two-factor${query}`);
+  }
+
+  async clearSignInLockout(userId) {
+    return this.delete(`/user-management/users/${userId}/sign-in-lockout`);
   }
 
   async toggleUserActive(userId, isActive) {
@@ -360,7 +379,7 @@ class AdminApiService extends BaseApiService {
   }
 
   async getUsers(params = {}) {
-    return this.get('/models/user/', params);
+    return this.get('/models/user/', { params });
   }
 
   // Test Library Maintenance endpoints

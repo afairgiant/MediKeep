@@ -7,18 +7,15 @@ import {
   Text,
   Title,
   Badge,
-  Button,
   Box,
   SimpleGrid,
   Paper,
-  Tooltip,
 } from '@mantine/core';
 import {
   IconInfoCircle,
   IconStethoscope,
   IconNotes,
   IconFileText,
-  IconEdit,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import StatusBadge from '../StatusBadge';
@@ -28,6 +25,14 @@ import { useTagColors } from '../../../hooks/useTagColors';
 import { ClickableTagBadge } from '../../common/ClickableTagBadge';
 import { navigateToEntity } from '../../../utils/linkNavigation';
 import logger from '../../../services/logger';
+import RecordVisitsTab from '../../shared/RecordVisitsTab';
+import RecordLinkCard from '../../shared/RecordLinkCard';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { RECORD_OWNER_KINDS } from '../../../constants/injurySymptomLinks';
+import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
+import { rememberEditTab } from '../../../utils/editTabHandoff';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
 
 const ProcedureViewModal = ({
   isOpen,
@@ -36,7 +41,6 @@ const ProcedureViewModal = ({
   onEdit,
   practitioners = [],
   navigate,
-  onFileUploadComplete,
   onError,
   disableEdit = false,
   disableEditTooltip,
@@ -66,31 +70,20 @@ const ProcedureViewModal = ({
     }
   };
 
+  // The document manager shows its errors inside this dialog. They are only
+  // logged here: passing them to onError would show them again on the page.
   const handleDocumentError = error => {
-    handleError(error, 'document_management');
-  };
-
-  const handleDocumentUploadComplete = (
-    success,
-    completedCount,
-    failedCount
-  ) => {
-    logger.info('procedures_view_upload_completed', {
-      message: 'File upload completed in procedures view',
+    logger.error('document_manager_error', {
+      message: 'Document manager error in procedure view',
       procedureId: procedure?.id,
-      success,
-      completedCount,
-      failedCount,
+      error,
       component: 'ProcedureViewModal',
     });
-
-    if (onFileUploadComplete) {
-      onFileUploadComplete(success, completedCount, failedCount);
-    }
   };
 
   const handleEditClick = () => {
     try {
+      rememberEditTab('procedures', activeTab);
       onClose();
       onEdit(procedure);
     } catch (error) {
@@ -160,14 +153,19 @@ const ProcedureViewModal = ({
               >
                 {t('shared:tabs.clinicalDetails', 'Clinical Details')}
               </Tabs.Tab>
-              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
-                {t('shared:tabs.notes', 'Notes')}
-              </Tabs.Tab>
+              <RecordLinkTabButtons
+                recordPath="procedures"
+                recordId={procedure.id}
+                isViewMode
+              />
               <Tabs.Tab
                 value="documents"
                 leftSection={<IconFileText size={16} />}
               >
                 {t('shared:tabs.documents', 'Documents')}
+              </Tabs.Tab>
+              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
+                {t('shared:tabs.notes', 'Notes')}
               </Tabs.Tab>
             </Tabs.List>
 
@@ -352,16 +350,13 @@ const ProcedureViewModal = ({
                     <Title order={4} mb="sm">
                       {t('shared:labels.description', 'Description')}
                     </Title>
-                    <Text
-                      size="sm"
-                      c={procedure.description ? 'inherit' : 'dimmed'}
-                    >
-                      {procedure.description ||
-                        t(
-                          'procedures.viewModal.noDescription',
-                          'No description available'
-                        )}
-                    </Text>
+                    <NotesView
+                      value={procedure.description}
+                      emptyText={t(
+                        'procedures.viewModal.noDescription',
+                        'No description available'
+                      )}
+                    />
                   </div>
 
                   {/* Tags Section */}
@@ -417,16 +412,13 @@ const ProcedureViewModal = ({
                             'Anesthesia Notes'
                           )}
                         </Text>
-                        <Text
-                          size="sm"
-                          c={procedure.anesthesia_notes ? 'inherit' : 'dimmed'}
-                        >
-                          {procedure.anesthesia_notes ||
-                            t(
-                              'procedures.viewModal.noAnesthesiaNotes',
-                              'No anesthesia notes available'
-                            )}
-                        </Text>
+                        <NotesView
+                          value={procedure.anesthesia_notes}
+                          emptyText={t(
+                            'procedures.viewModal.noAnesthesiaNotes',
+                            'No anesthesia notes available'
+                          )}
+                        />
                       </Stack>
                     </SimpleGrid>
                   </div>
@@ -436,22 +428,73 @@ const ProcedureViewModal = ({
                     <Title order={4} mb="sm">
                       {t('shared:fields.complications', 'Complications')}
                     </Title>
-                    <Text
-                      size="sm"
-                      c={
-                        procedure.procedure_complications ? '#d63384' : 'dimmed'
-                      }
-                    >
-                      {procedure.procedure_complications ||
-                        t(
-                          'procedures.viewModal.noComplications',
-                          'No complications reported'
-                        )}
-                    </Text>
+                    <NotesView
+                      value={procedure.procedure_complications}
+                      emptyText={t(
+                        'procedures.viewModal.noComplications',
+                        'No complications reported'
+                      )}
+                      c="#d63384"
+                    />
                   </div>
                 </Stack>
               </Box>
             </Tabs.Panel>
+
+            {/* Visits Tab */}
+            <Tabs.Panel value="visits">
+              <Box mt="md">
+                {activeTab === 'visits' && (
+                  <RecordVisitsTab
+                    recordType="procedures"
+                    recordId={procedure.id}
+                    isViewMode
+                    navigate={navigate}
+                  />
+                )}
+              </Box>
+            </Tabs.Panel>
+
+            {/* Lab Results Tab */}
+            <Tabs.Panel value="labResults">
+              <Box mt="md">
+                {activeTab === 'labResults' && (
+                  <RecordLinkCard
+                    kind="labResults"
+                    recordPath="procedures"
+                    recordId={procedure.id}
+                    isViewMode
+                    navigate={navigate}
+                  />
+                )}
+              </Box>
+            </Tabs.Panel>
+
+            {/* Imaging Studies Tab */}
+            <Tabs.Panel value="imagingStudies">
+              <Box mt="md">
+                {activeTab === 'imagingStudies' && (
+                  <RecordLinkCard
+                    kind="imagingStudies"
+                    recordPath="procedures"
+                    recordId={procedure.id}
+                    isViewMode
+                    navigate={navigate}
+                  />
+                )}
+              </Box>
+            </Tabs.Panel>
+
+            {/* Injuries and Symptoms Tabs */}
+            <RecordLinkPanels
+              kinds={RECORD_OWNER_KINDS.procedures}
+              recordPath="procedures"
+              record="procedure"
+              recordId={procedure.id}
+              activeTab={activeTab}
+              isViewMode
+              navigate={navigate}
+            />
 
             {/* Notes Tab */}
             <Tabs.Panel value="notes">
@@ -461,13 +504,13 @@ const ProcedureViewModal = ({
                     <Title order={4} mb="sm">
                       {t('shared:labels.clinicalNotes', 'Clinical Notes')}
                     </Title>
-                    <Text size="sm" c={procedure.notes ? 'inherit' : 'dimmed'}>
-                      {procedure.notes ||
-                        t(
-                          'procedures.viewModal.noClinicalNotes',
-                          'No clinical notes available'
-                        )}
-                    </Text>
+                    <NotesView
+                      value={procedure.notes}
+                      emptyText={t(
+                        'procedures.viewModal.noClinicalNotes',
+                        'No clinical notes available'
+                      )}
+                    />
                   </div>
                 </Stack>
               </Box>
@@ -480,35 +523,18 @@ const ProcedureViewModal = ({
                   entityType="procedure"
                   entityId={procedure.id}
                   mode="view"
-                  showProgressModal={true}
-                  onUploadComplete={handleDocumentUploadComplete}
                   onError={handleDocumentError}
                 />
               </Box>
             </Tabs.Panel>
           </Tabs>
 
-          {/* Action Buttons */}
-          <Group justify="flex-end" gap="sm">
-            <Button variant="default" onClick={onClose}>
-              {t('shared:labels.close', 'Close')}
-            </Button>
-            <Tooltip
-              label={disableEditTooltip}
-              disabled={!disableEdit || !disableEditTooltip}
-            >
-              <span>
-                <Button
-                  variant="filled"
-                  onClick={handleEditClick}
-                  leftSection={<IconEdit size={16} />}
-                  disabled={disableEdit}
-                >
-                  {t('shared:labels.edit', 'Edit')}
-                </Button>
-              </span>
-            </Tooltip>
-          </Group>
+          <ViewModalFooter
+            onClose={onClose}
+            onEdit={handleEditClick}
+            disableEdit={disableEdit}
+            disableEditTooltip={disableEditTooltip}
+          />
         </Stack>
       </Modal>
     );

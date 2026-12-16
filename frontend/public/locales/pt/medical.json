@@ -1,4 +1,22 @@
 {
+  "entityNames": {
+    "allergy": "alergia",
+    "bloodDonation": "doação de sangue",
+    "condition": "condição",
+    "equipment": "equipamento",
+    "familyMember": "familiar",
+    "immunization": "imunização",
+    "injury": "lesão",
+    "insurance": "seguro",
+    "labResult": "resultado laboratorial",
+    "medication": "medicamento",
+    "pharmacy": "farmácia",
+    "practitioner": "profissional",
+    "procedure": "procedimento",
+    "treatment": "tratamento",
+    "visit": "consulta",
+    "vitals": "registo de sinais vitais"
+  },
   "allergies": {
     "allergen": {
       "description": "Nome do alérgeno",
@@ -75,11 +93,72 @@
       }
     }
   },
+  "bloodDonations": {
+    "loading": "A carregar doações de sangue...",
+    "add": "+ Adicionar doação",
+    "addTitle": "Adicionar doação de sangue",
+    "editTitle": "Editar doação de sangue",
+    "noneFound": "Nenhuma doação de sangue encontrada",
+    "startAdding": "Comece por registar a sua primeira doação de sangue.",
+    "addFirst": "Registar a primeira doação",
+    "types": {
+      "whole_blood": "Sangue total",
+      "plasma": "Plasma",
+      "platelets": "Plaquetas",
+      "double_red_cells": "Glóbulos vermelhos duplos"
+    },
+    "fields": {
+      "donationDate": "Data da doação",
+      "donationType": "Tipo de doação",
+      "location": "Local",
+      "bloodPressure": "Pressão Arterial",
+      "systolic": "Sistólica (mmHg)",
+      "diastolic": "Diastólica (mmHg)",
+      "temperature": "Temperatura",
+      "hemoglobin": "Hemoglobina"
+    },
+    "tabs": {
+      "donation": "Doação",
+      "screening": "Triagem pré-doação"
+    },
+    "form": {
+      "locationPlaceholder": "ex.: campanha da Cruz Vermelha, Hospital Central",
+      "notesPlaceholder": "Notas adicionais sobre esta doação",
+      "save": "Guardar doação",
+      "update": "Atualizar doação",
+      "saving": "A guardar a doação...",
+      "vitalsNote": "A pressão arterial e a temperatura também são registadas em Sinais Vitais."
+    },
+    "viewModal": {
+      "title": "Detalhes da doação de sangue",
+      "viewInVitals": "Ver em Sinais Vitais"
+    },
+    "eligibility": {
+      "title": "Próxima doação",
+      "eligibleNow": "É possível doar agora",
+      "nextDate": "Elegível novamente em {{date}}",
+      "daysRemaining_one": "Falta {{count}} dia",
+      "daysRemaining_other": "Faltam {{count}} dias",
+      "basedOn": "Com base na doação de {{type}} em {{date}} e num intervalo de {{days}} dias",
+      "estimateNote": "Esta é apenas uma estimativa. As regras do serviço de doação prevalecem.",
+      "noDonations": "Ainda não há doações registadas",
+      "loadError": "Não foi possível calcular a próxima data de doação"
+    },
+    "validation": {
+      "dateRequired": "A data da doação é obrigatória",
+      "typeRequired": "O tipo de doação é obrigatório",
+      "bpOrder": "A pressão sistólica deve ser maior do que a diastólica",
+      "outOfRange": "{{field}} deve estar entre {{min}} e {{max}}"
+    },
+    "filters": {
+      "allTypes": "Todos os tipos",
+      "allLocations": "Todos os locais"
+    }
+  },
   "componentCatalog": {
     "fetchError": "Falha ao carregar o catálogo de exames",
     "noData": "Adicione resultados laboratoriais para vê-los aqui.",
     "noResults": "Nenhum resultado laboratorial encontrado",
-    "readingCount_one": "{{count}} leitura",
     "refRange": "Ref",
     "searchPlaceholder": "Pesquisar exames...",
     "sort": {
@@ -161,7 +240,15 @@
     }
   },
   "emergencyContacts": {
+    "entityName": "contacto de emergência",
+    "filters": {
+      "allRelationships": "Todas as relações"
+    },
     "form": {
+      "actions": {
+        "create": "Criar contacto de emergência",
+        "update": "Atualizar contacto de emergência"
+      },
       "address": {
         "description": "Endereço do contato (opcional)",
         "label": "Endereço",
@@ -190,14 +277,40 @@
         "placeholder": "Informações adicionais (p. ex., 'Disponível apenas em dias úteis', 'Fala espanhol')"
       },
       "primaryPhone": {
-        "description": "Número de telefone principal",
         "label": "Telefone Principal",
         "placeholder": "p. ex., +55 11 91234-5678"
       },
       "relationship": {
         "description": "Relação com o paciente",
         "label": "Parentesco",
-        "placeholder": "Selecione o parentesco"
+        "placeholder": "Selecione o parentesco",
+        "options": {
+          "aunt": "Tia",
+          "brother": "Irmão",
+          "caregiver": "Cuidador(a)",
+          "child": "Filho(a)",
+          "cousin": "Primo(a)",
+          "daughter": "Filha",
+          "father": "Pai",
+          "friend": "Amigo(a)",
+          "grandchild": "Neto(a)",
+          "granddaughter": "Neta",
+          "grandfather": "Avô",
+          "grandmother": "Avó",
+          "grandparent": "Avô/Avó",
+          "grandson": "Neto",
+          "guardian": "Tutor(a)",
+          "mother": "Mãe",
+          "neighbor": "Vizinho(a)",
+          "other": "Outro",
+          "parent": "Pai/Mãe",
+          "partner": "Parceiro(a)",
+          "sibling": "Irmão/Irmã",
+          "sister": "Irmã",
+          "son": "Filho",
+          "spouse": "Cônjuge",
+          "uncle": "Tio"
+        }
       },
       "secondaryPhone": {
         "description": "Número de telefone secundário opcional",
@@ -254,6 +367,7 @@
           "critical": "🚨 Crítico - Risco de vida",
           "mild": "💛 Leve - Impacto menor",
           "moderate": "⚡ Moderado - Impacto perceptível",
+          "none": "🚫 Nenhuma - Sem desconforto",
           "severe": "⚠️ Grave - Impacto significativo"
         },
         "status": {
@@ -355,7 +469,9 @@
     },
     "form": {
       "linkStatusLinked": "✓ Vinculado à biblioteca: {{name}}",
-      "linkStatusUnlinked": "⚠ Não vinculado à biblioteca. Selecione uma vacina no menu suspenso para vincular."
+      "linkStatusKept": "✓ Vinculado à biblioteca",
+      "linkStatusUnlinked": "⚠ Não vinculado à biblioteca. Selecione uma vacina no menu suspenso para vincular.",
+      "linkStatusAmbiguous": "⚠ Corresponde a várias entradas da biblioteca. Selecione a vacina exata no menu suspenso para vincular."
     },
     "history": {
       "dateRangePlaceholder": "Filtrar por intervalo de datas",
@@ -372,13 +488,13 @@
       "miscGroupHint": "Estes registros ainda não estão vinculados à biblioteca de vacinas. Clique em um deles para editar e selecionar uma entrada da biblioteca.",
       "noDiseaseData": "Nenhuma vacinação está vinculada à biblioteca. Mude para a visualização \"Por Data\" para ver todos os registros, ou edite um registro e selecione novamente uma vacina no campo de autocompletar para vinculá-lo.",
       "recordCount": "{{count}} vacinações",
-      "recordCount_one": "{{count}} vaccinations",
-      "recordCount_other": "{{count}} vaccinations",
+      "recordCount_one": "{{count}} vacinações",
+      "recordCount_other": "{{count}} vacinações",
       "recordCountSingular": "1 vacinação",
       "unlinkedTag": "Não vinculado",
       "unmatchedBanner": "{{count}} registros não estão vinculados. Edite um registro e selecione-o novamente no campo de autocompletar para vinculá-lo.",
-      "unmatchedBanner_one": "{{count}} records aren't linked. Edit a record and re-select from the autocomplete to link it.",
-      "unmatchedBanner_other": "{{count}} records aren't linked. Edit a record and re-select from the autocomplete to link it.",
+      "unmatchedBanner_one": "{{count}} registros não estão vinculados. Edite um registro e selecione-o novamente no preenchimento automático para vinculá-lo.",
+      "unmatchedBanner_other": "{{count}} registros não estão vinculados. Edite um registro e selecione-o novamente no preenchimento automático para vinculá-lo.",
       "unmatchedTitle": "Alguns registros não estão vinculados à biblioteca de vacinas",
       "viewMode": {
         "byDate": "Por Data",
@@ -533,6 +649,7 @@
         "lifeThreatening": "Risco de vida - Atendimento de emergência necessário",
         "mild": "Leve - Desconforto menor",
         "moderate": "Moderado - Impacto perceptível",
+        "none": "Nenhuma - Sem desconforto",
         "severe": "Grave - Impacto significativo"
       },
       "placeholder": "Selecione a gravidade"
@@ -839,16 +956,21 @@
         "placeholder": "p. ex., https://beneficiario.seguradora.com.br"
       }
     },
+    "print": {
+      "errorTitle": "Erro de impressão",
+      "readyMessage": "Detalhes completos do seguro enviados para a impressora",
+      "readyTitle": "Pronto para imprimir"
+    },
     "viewModal": {
       "coverageDetails": "Detalhes da Cobertura"
     }
   },
   "labResults": {
     "addPanel": {
-      "componentPartialSaveMessage": "The panel was created but some test components failed to save. Edit the panel to review.",
-      "componentPartialSaveTitle": "Some components not saved",
-      "componentSaveFailedMessage": "The panel was created but test components could not be saved. Edit the panel to add them.",
-      "componentSaveFailedTitle": "Test components not saved",
+      "componentPartialSaveMessage": "O painel foi criado, mas alguns componentes do exame não puderam ser salvos. Edite o painel para revisar.",
+      "componentPartialSaveTitle": "Alguns componentes não foram salvos",
+      "componentSaveFailedMessage": "O painel foi criado, mas os componentes do exame não puderam ser salvos. Edite o painel para adicioná-los.",
+      "componentSaveFailedTitle": "Componentes do exame não salvos",
       "createButton": "Guardar resultados",
       "createError": "Falha ao criar painel de exames",
       "creating": "Criando painel...",
@@ -884,8 +1006,6 @@
       "conditionLinkPartialFailure": "{{count}} vínculo de condição falhou",
       "conditionLinkPartialFailure_one": "{{count}} vínculo de condição falhou",
       "conditionLinkPartialFailure_other": "{{count}} vínculos de condição falharam",
-      "linkConditionsDescription": "Opcionalmente, vincule este medicamento a condições existentes",
-      "noConditionsFound": "Nenhuma condição encontrada",
       "saving": "Salvando medicamento...",
       "updateMedication": "Atualizar Medicamento"
     },
@@ -965,8 +1085,8 @@
         "invalid": "O horário deve estar no formato HH:MM (24h)",
         "label": "Horários dos lembretes",
         "max": "Máximo de {{count}} horários",
-        "max_one": "Maximum of {{count}} times",
-        "max_other": "Maximum of {{count}} times",
+        "max_one": "Máximo de {{count}} horários",
+        "max_other": "Máximo de {{count}} horários",
         "removeAriaLabel": "Remover horário"
       },
       "viewNone": "Nenhum lembrete configurado"
@@ -1540,6 +1660,14 @@
     "diagnosisAssessment": {
       "label": "Diagnóstico/Avaliação"
     },
+    "filters": {
+      "timing": {
+        "all": "Todas as consultas",
+        "past": "Passadas",
+        "placeholder": "Próximas ou passadas",
+        "upcoming": "Próximas"
+      }
+    },
     "followUpInstructions": {
       "label": "Instruções de Acompanhamento"
     },
@@ -1588,19 +1716,18 @@
           "label": "Motivo da Consulta",
           "placeholder": "p. ex., Check-up Anual, Retorno, Revisão de Sintomas"
         },
-        "relatedCondition": {
-          "description": "Vincule esta consulta a uma condição específica, se aplicável",
-          "label": "Condição Relacionada (Opcional)",
-          "placeholder": "Selecione uma condição relacionada a esta consulta"
-        },
         "treatmentPlan": {
           "description": "Recomendações de tratamento e intervenções prescritas",
           "placeholder": "Tratamento recomendado ou próximas etapas..."
         },
         "visitDate": {
-          "description": "Quando a consulta ocorreu",
+          "description": "Quando a consulta ocorreu ou está agendada",
           "label": "Data da Consulta",
           "placeholder": "Selecione a data da consulta"
+        },
+        "visitTime": {
+          "description": "Deixe em branco para uma consulta de dia inteiro",
+          "label": "Hora de início"
         },
         "visitType": {
           "description": "Tipo de consulta médica",
@@ -1630,12 +1757,59 @@
         "specialistReferral": "Encaminhamento para Especialista"
       }
     },
-    "relatedCondition": {
-      "label": "Condição Relacionada (Opcional)"
+    "reminders": {
+      "allDayNote": "Sem hora de início, por isso é uma consulta de dia inteiro: os lembretes são enviados às {{time}}. Adicione uma hora de início no separador Informações da consulta para usar lembretes em horas ou minutos.",
+      "custom": {
+        "add": "Adicionar",
+        "label": "Tempo personalizado antes da consulta",
+        "unit": "Unidade"
+      },
+      "enabled": {
+        "description": "Envia uma notificação pelos seus canais de notificação.",
+        "label": "Lembrar-me desta consulta"
+      },
+      "includeDetails": {
+        "description": "Por padrão, um lembrete mostra apenas o motivo e a hora da consulta.",
+        "label": "Incluir profissional e local"
+      },
+      "noChannelsTitle": "Nenhum canal de notificação ativado",
+      "noChannelsWarning": "Nenhum canal de notificação está ativado para lembretes de consultas. Abra as configurações de notificação para ativar um.",
+      "noneSelected": "Escolha pelo menos um lembrete.",
+      "off": "Desativados",
+      "offsets": {
+        "dayOf": "No dia da consulta",
+        "daysBefore_one": "{{count}} dia antes",
+        "daysBefore_other": "{{count}} dias antes",
+        "hoursBefore_one": "{{count}} hora antes",
+        "hoursBefore_other": "{{count}} horas antes",
+        "minutesBefore_one": "{{count}} minuto antes",
+        "minutesBefore_other": "{{count}} minutos antes"
+      },
+      "openSettings": "Abrir configurações de notificação",
+      "pastVisit": "A data desta consulta já passou, por isso os lembretes não serão enviados.",
+      "problems": {
+        "duplicate": "Esse lembrete já está definido.",
+        "needsTime": "Lembretes em horas ou minutos precisam de uma hora de início.",
+        "tooFar": "Os lembretes podem ser no máximo 30 dias antes da consulta.",
+        "tooMany": "Pode definir até {{max}} lembretes."
+      },
+      "saveBeforeTest": "Guarde primeiro a consulta para enviar um lembrete de teste.",
+      "tabLabel": "Lembretes",
+      "testButton": "Enviar lembrete de teste agora",
+      "testError": "Falha ao enviar o lembrete de teste",
+      "testSuccess": "Lembrete de teste enviado",
+      "timedNote": "Os lembretes em dias são enviados às {{time}}; os lembretes em horas ou minutos contam a partir da hora de início.",
+      "units": {
+        "days": "Dias",
+        "hours": "Horas",
+        "minutes": "Minutos"
+      },
+      "when": "Quando"
     },
     "table": {
       "visitType": "Tipo de Consulta"
     },
+    "upcoming": "Próxima",
     "viewModal": {
       "chiefComplaint": "Queixa Principal",
       "followUpInstructions": "Instruções de Acompanhamento",

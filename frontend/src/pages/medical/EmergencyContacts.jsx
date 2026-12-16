@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Container,
   Paper,
@@ -19,6 +19,7 @@ import {
 import { IconPlus, IconShieldCheck, IconStar } from '@tabler/icons-react';
 import MedicalPageActions from '../../components/shared/MedicalPageActions';
 import { useMedicalData, useDataManagement } from '../../hooks';
+import { patientNotAvailableMessage } from '../../utils/formCheckMessages';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { apiService } from '../../services/api';
 import { getMedicalPageConfig } from '../../utils/medicalPageConfigs';
@@ -34,14 +35,17 @@ import MedicalPageLoading from '../../components/shared/MedicalPageLoading';
 import MedicalPageAlerts from '../../components/shared/MedicalPageAlerts';
 import AnimatedCardGrid from '../../components/shared/AnimatedCardGrid';
 import PaginationControls from '../../components/shared/PaginationControls';
+import ViewModalFooter from '../../components/shared/ViewModalFooter';
 import MantineEmergencyContactForm from '../../components/medical/MantineEmergencyContactForm';
 import { useTranslation } from 'react-i18next';
 import { phoneTelHref } from '../../utils/phoneUtils';
 import { usePatientPermissions } from '../../hooks/usePatientPermissions';
+import { EMERGENCY_CONTACT_RELATIONSHIPS } from '../../constants/emergencyContactRelationships';
+import NotesView from '../../components/shared/NotesView';
 import '../../styles/shared/MedicalPageShared.css';
 
 const EmergencyContacts = () => {
-  const { t } = useTranslation(['common', 'shared']);
+  const { t } = useTranslation(['common', 'shared', 'medical']);
   const { isViewOnly, viewOnlyTooltip } = usePatientPermissions();
   const [viewMode, setViewMode] = usePersistedViewMode('emergency-contacts');
   const {
@@ -71,9 +75,11 @@ const EmergencyContacts = () => {
     deleteItem,
     refreshData,
     clearError,
-    setError,
+    formError,
+    setFormError,
   } = useMedicalData({
     entityName: 'emergency_contact',
+    entityLabel: t('medical:emergencyContacts.entityName'),
     apiMethodsConfig: {
       getAll: signal => apiService.getEmergencyContacts(signal),
       getByPatient: (patientId, signal) =>
@@ -121,6 +127,7 @@ const EmergencyContacts = () => {
       address: '',
       notes: '',
     });
+    setFormError(null);
     setShowModal(true);
   };
 
@@ -146,6 +153,7 @@ const EmergencyContacts = () => {
       address: contact.address || '',
       notes: contact.notes || '',
     });
+    setFormError(null);
     setShowModal(true);
   };
 
@@ -169,7 +177,7 @@ const EmergencyContacts = () => {
     e.preventDefault();
 
     if (!currentPatient?.id) {
-      setError('Patient information not available');
+      setFormError(patientNotAvailableMessage());
       return;
     }
 
@@ -230,6 +238,31 @@ const EmergencyContacts = () => {
   useEffect(() => {
     clampPage(filteredContacts.length);
   }, [filteredContacts.length, clampPage]);
+
+  const getRelationshipLabel = relationship =>
+    t(`medical:emergencyContacts.form.relationship.options.${relationship}`, {
+      defaultValue:
+        relationship.charAt(0).toUpperCase() + relationship.slice(1),
+    });
+
+  const filterDataManagement = useMemo(
+    () => ({
+      ...dataManagement,
+      categoryOptions: [
+        {
+          value: 'all',
+          label: t('medical:emergencyContacts.filters.allRelationships'),
+        },
+        ...EMERGENCY_CONTACT_RELATIONSHIPS.map(key => ({
+          value: key,
+          label: t(
+            `medical:emergencyContacts.form.relationship.options.${key}`
+          ),
+        })),
+      ],
+    }),
+    [dataManagement, t]
+  );
 
   // Helper function to get relationship icon
   const getRelationshipIcon = relationship => {
@@ -303,7 +336,10 @@ const EmergencyContacts = () => {
           />
 
           {/* Mantine Filter Controls */}
-          <MedicalPageFilters dataManagement={dataManagement} config={config} />
+          <MedicalPageFilters
+            dataManagement={filterDataManagement}
+            config={config}
+          />
 
           {/* Content */}
           {filteredContacts.length === 0 ? (
@@ -389,8 +425,7 @@ const EmergencyContacts = () => {
                         variant="light"
                         size="sm"
                       >
-                        {contact.relationship.charAt(0).toUpperCase() +
-                          contact.relationship.slice(1)}
+                        {getRelationshipLabel(contact.relationship)}
                       </Badge>
                     </Group>
 
@@ -460,7 +495,7 @@ const EmergencyContacts = () => {
                       <Text size="sm" c="dimmed" mb="xs">
                         {t('emergencyContacts.card.notes')}
                       </Text>
-                      <Text size="sm">{contact.notes}</Text>
+                      <NotesView value={contact.notes} />
                     </Box>
                   )}
 
@@ -560,7 +595,7 @@ const EmergencyContacts = () => {
                       variant="light"
                       size="sm"
                     >
-                      {value.charAt(0).toUpperCase() + value.slice(1)}
+                      {getRelationshipLabel(value)}
                     </Badge>
                   ),
                   phone_number: value =>
@@ -622,6 +657,7 @@ const EmergencyContacts = () => {
       </Container>
 
       <MantineEmergencyContactForm
+        formError={formError}
         isOpen={showModal}
         onClose={() => setShowModal(false)}
         title={
@@ -671,8 +707,7 @@ const EmergencyContacts = () => {
                       variant="light"
                       size="sm"
                     >
-                      {viewingContact.relationship.charAt(0).toUpperCase() +
-                        viewingContact.relationship.slice(1)}
+                      {getRelationshipLabel(viewingContact.relationship)}
                     </Badge>
                     {viewingContact.is_primary && (
                       <Badge color="yellow" variant="filled" size="sm">
@@ -783,32 +818,21 @@ const EmergencyContacts = () => {
               <Title order={4} mb="md">
                 {t('emergencyContacts.viewModal.notes')}
               </Title>
-              {viewingContact.notes ? (
-                <Text size="md">{viewingContact.notes}</Text>
-              ) : (
-                <Text size="md" c="dimmed">
-                  {t('shared:labels.noNotesAvailable')}
-                </Text>
-              )}
+              <NotesView
+                value={viewingContact.notes}
+                emptyText={t('shared:labels.noNotesAvailable')}
+                size="md"
+              />
             </Card>
 
-            {/* Action Buttons */}
-            <Group justify="flex-end" gap="md">
-              <Button variant="filled" size="xs" onClick={handleCloseViewModal}>
-                {t('shared:labels.close')}
-              </Button>
-              <Button
-                variant="filled"
-                size="xs"
-                disabled={isViewOnly}
-                onClick={() => {
-                  handleCloseViewModal();
-                  handleEditContact(viewingContact);
-                }}
-              >
-                {t('emergencyContacts.viewModal.editContact')}
-              </Button>
-            </Group>
+            <ViewModalFooter
+              onClose={handleCloseViewModal}
+              onEdit={() => {
+                handleCloseViewModal();
+                handleEditContact(viewingContact);
+              }}
+              disableEdit={isViewOnly}
+            />
           </Stack>
         )}
       </Modal>

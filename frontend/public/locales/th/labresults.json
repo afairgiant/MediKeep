@@ -34,18 +34,27 @@
     "extractedChars": "{{charCount}} ตัวอักษรจาก {{pageCount}} หน้า",
     "extractedChars_one": "{{charCount}} ตัวอักษรจาก {{pageCount}} หน้า",
     "extractedChars_other": "{{charCount}} ตัวอักษรจาก {{pageCount}} หน้า",
+    "extractedCharsWithDate": "{{charCount}} ตัวอักษรจาก {{pageCount}} หน้า วันที่ตรวจ: {{date}}",
+    "extractedCharsWithDate_one": "{{charCount}} ตัวอักษรจาก {{pageCount}} หน้า วันที่ตรวจ: {{date}}",
+    "extractedCharsWithDate_other": "{{charCount}} ตัวอักษรจาก {{pageCount}} หน้า วันที่ตรวจ: {{date}}",
+    "extractingText": "กำลังดึงข้อความจาก PDF...",
+    "extractionFailedMessage": "ไม่สามารถดึงข้อความจาก PDF ได้",
     "fastExtraction": "การแยกข้อมูลแบบเร็ว",
     "firstColumnName": "ถือว่าคอลัมน์แรกเป็นชื่อการตรวจ",
     "firstColumnNameDesc": "ใช้คอลัมน์แรกเป็นชื่อการตรวจในข้อมูลตาราง",
     "foundComponents": "พบรายการที่ถูกต้อง {{count}} รายการพร้อมสำหรับตรวจสอบ",
     "foundComponents_one": "พบรายการที่ถูกต้อง {{count}} รายการพร้อมสำหรับตรวจสอบ",
     "foundComponents_other": "พบรายการที่ถูกต้อง {{count}} รายการพร้อมสำหรับตรวจสอบ",
+    "foundTestResults": "พบผลการตรวจ {{count}} รายการ",
+    "foundTestResults_one": "พบผลการตรวจ {{count}} รายการ",
+    "foundTestResults_other": "พบผลการตรวจ {{count}} รายการ",
     "labResultsText": "ข้อความผลแลป",
     "linked": "เชื่อมโยง: {{name}}",
     "manualParsing": "การแปลงข้อมูลด้วยตนเอง",
     "noMatch": "ไม่พบรูปแบบมาตรฐาน",
     "noParsedComponents": "ไม่มีรายการที่แปลงแล้ว",
     "noParsedDescription": "ไปที่แท็บป้อนข้อความและวางผลแลปเพื่อเริ่มต้น",
+    "noRangeDetected": "ไม่พบ",
     "ocrExtraction": "การแยกข้อมูลด้วย OCR",
     "parseMode": "โหมดการแปลงข้อมูล",
     "parseResults": "ผลการแปลงข้อมูล",
@@ -55,6 +64,8 @@
     "pastePlaceholder": "วางผลแลปของคุณที่นี่...",
     "pdfAccepted": "รองรับ: PDF เท่านั้น ขนาดสูงสุด: 15MB",
     "pdfAutoExtract": "ผลแลปจะถูกแยกและแปลงข้อมูลโดยอัตโนมัติ",
+    "pdfParsed": "วิเคราะห์ PDF แล้ว",
+    "pdfProcessed": "ประมวลผล PDF แล้ว",
     "pdfUpload": "อัพโหลด PDF",
     "previewComponents": "ดูตัวอย่าง {{count}} รายการ",
     "previewComponents_one": "ดูตัวอย่าง {{count}} รายการ",
@@ -62,6 +73,7 @@
     "previewCount": "ตัวอย่าง ({{count}})",
     "previewCount_one": "ตัวอย่าง ({{count}})",
     "previewCount_other": "ตัวอย่าง ({{count}})",
+    "processingPdf": "กำลังประมวลผล PDF...",
     "qualitativeResults": "ผลเชิงคุณภาพ (บวก/ลบ)",
     "skipEmptyLines": "ข้ามบรรทัดว่าง",
     "skipEmptyLinesDesc": "ไม่สนใจบรรทัดเปล่าขณะแปลงข้อมูล",
@@ -71,6 +83,7 @@
     "textInput": "ป้อนข้อความ",
     "tryExamples": "ลองคัดลอกและวางรูปแบบตัวอย่างเหล่านี้:",
     "tryTextInput": "ลองใช้แท็บป้อนข้อความเพื่อวางผลของคุณด้วยตนเอง",
+    "uploadingPdf": "กำลังอัปโหลด PDF...",
     "useExample": "ใช้ตัวอย่าง",
     "validComponents": "{{count}} รายการที่ถูกต้อง",
     "validComponents_one": "{{count}} รายการที่ถูกต้อง",
@@ -97,7 +110,8 @@
   "completedDate": {
     "description": "วันที่ผลตรวจเสร็จสิ้น",
     "label": "วันที่เสร็จสิ้น",
-    "placeholder": "เมื่อไหร่ที่ผลตรวจพร้อม"
+    "placeholder": "เมื่อไหร่ที่ผลตรวจพร้อม",
+    "sameAsOrdered": "เหมือนวันที่สั่งตรวจ"
   },
   "continueEditing": "แก้ไขต่อ",
   "createAndContinue": "สร้างและอัพโหลด PDF",
@@ -128,15 +142,13 @@
     "autoCalculated": "คำนวณอัตโนมัติ",
     "cannotRemoveLastRow": "ไม่สามารถลบแถวสุดท้าย",
     "componentCreationWarning": "บันทึกผลแลปแล้วแต่ไม่สามารถเพิ่มรายการตรวจได้ คุณสามารถเพิ่มจากหน้าดูรายละเอียด",
-    "linkConditionsDescription": "เชื่อมโยงผลแลปนี้กับอาการป่วยที่เกี่ยวข้องเพื่อการติดตามและจัดระบบที่ดีขึ้น",
-    "linkConditionsTitle": "เชื่อมโยงอาการป่วย",
     "linkedVisits": "การมาพบแพทย์ที่เชื่อมโยง",
     "linkVisitsDescription": "เชื่อมโยงผลแลปนี้กับการมาพบแพทย์ที่สั่งตรวจหรือรับชมผล",
     "linkVisitsTitle": "เชื่อมโยงกับการมาพบแพทย์",
     "notesOptional": "หมายเหตุ (ไม่บังคับ)",
     "refMax": "ค่าสูงสุด",
     "refMin": "ค่าต่ำสุด",
-    "relationshipCreationWarning": "บันทึกผลแลปแล้วแต่ไม่สามารถสร้างความสำคัญบางอย่างได้ คุณสามารถเพิ่มจากหน้าแก้ไข",
+    "relationshipCreationWarning": "บันทึกผลแลปแล้วแต่ไม่สามารถสร้างความสัมพันธ์บางรายการได้ คุณสามารถเพิ่มจากหน้าแก้ไข",
     "removeRow": "ลบแถว",
     "result": "ผล",
     "resultIndicator": "ตัวบ่งชี้ผล:",
@@ -145,7 +157,6 @@
     "statusIndicator": "ตัวบ่งชี้สถานะ:",
     "testCodePlaceholder": "เช่น 718-7",
     "testComponents": "รายการตรวจ (ไม่บังคับ)",
-    "testDetails": "รายละเอียดการตรวจ",
     "unit": "หน่วย",
     "matchedCommonName": "ตรงกับ: {{name}}"
   },
@@ -161,19 +172,9 @@
   "loadingHint": "หากใช้เวลานานเกินไป กรุณาโหลดหน้าใหม่",
   "messages": {
     "confirmDiscardAdvancedForm": "การสลับโหมดจะทำให้ข้อมูลที่คุณกรอกไว้หายไป ต้องการดำเนินการต่อหรือไม่?",
-    "noRelationshipsAvailable": "ไม่มีสภาวะทางการแพทย์หรือการเข้าพบที่บันทึกไว้ เพิ่มรายการเหล่านั้นก่อนเพื่อเชื่อมโยงที่นี่",
-    "relationshipsCreateInfo": "สามารถเพิ่มความสัมพันธ์หลังจากบันทึกผลแลป",
-    "relationshipsSaveFirst": "บันทึกผลแลปก่อนเพื่อสร้างลิงก์ความสัมพันธ์",
     "testComponentsEditInfo": "สามารถจัดการรายการตรวจจากหน้าดูรายละเอียดหลังจากบันทึก"
   },
-  "pendingRelationships": {
-    "addCondition": "เพิ่มภาวะ",
-    "addVisit": "เพิ่มการเข้ารับบริการ",
-    "removeCondition": "ลบภาวะ",
-    "removeVisit": "ลบการเข้ารับบริการ"
-  },
   "modal": {
-    "editLabResult": "แก้ไขผลแลป",
     "labels": {
       "testType": "ประเภทการตรวจ",
       "referenceRange": "ช่วงค่าปกติ"
@@ -287,7 +288,6 @@
     "bulkEntry": "ป้อนข้อมูลจำนวนมาก",
     "noComponentsDescription": "เพิ่มผลการตรวจโดยใช้แม่แบบหรือเครื่องมือป้อนข้อมูลจำนวนมากด้านล่างเพื่อติดตามค่าแลปและแนวโน้มแต่ละรายการ",
     "noComponentsYet": "ยังไม่มีผลการตรวจ",
-    "relationships": "ความสัมพันธ์",
     "resultsStatus": "ผลและสถานะ",
     "templates": "แม่แบบ"
   },
@@ -330,6 +330,7 @@
   "testComponents": {
     "addTestComponents": "เพิ่มรายการตรวจ",
     "addTests": "เพิ่มการตรวจ",
+    "confirmDelete": "คุณแน่ใจหรือไม่ว่าต้องการลบผลการตรวจนี้? การกระทำนี้ไม่สามารถย้อนกลับได้",
     "categories": {
       "cardiology": "โรคหัวใจ - หัวใจและเครื่องหมายหัวใจ",
       "chemistry": "เคมีคลินิก - อิเล็กโทรไลต์และแร่ธาตุ",
@@ -389,7 +390,8 @@
     "noComponentsDescription": "ผลแลปนี้ยังไม่มีรายการตรวจแต่ละรายการ",
     "notifications": {
       "componentDeleted": "ลบรายการแล้ว",
-      "hasBeenDeleted": "{{name}} ถูกลบแล้ว"
+      "hasBeenDeleted": "{{name}} ถูกลบแล้ว",
+      "legacyResultNotFound": "ไม่พบผลแลปที่จะแก้ไข"
     },
     "refreshComponents": "รีเฟรชรายการ",
     "tabs": {
@@ -398,6 +400,7 @@
     },
     "title": "รายการตรวจ",
     "resultType": {
+      "label": "ประเภทผลลัพธ์",
       "qualitative": "เชิงคุณภาพ (บวก/ลบ)",
       "quantitative": "เชิงปริมาณ (ตัวเลข)",
       "textual": "ข้อความ (รายงาน)"
@@ -487,14 +490,6 @@
   "unsavedDataMessage_other": "คุณมี {{count}} รายการตรวจที่แปลงแล้วแต่ยังไม่ได้เพิ่ม หากปิดตอนนี้คุณจะสูญเสียข้อมูลที่แปลงแล้วนี้",
   "unsavedDataWarning": "ข้อมูลที่แปลงแล้วยังไม่ได้บันทึก",
   "stackedView": {
-    "results": "{{count}} ผลลัพธ์",
-    "results_one": "{{count}} ผลลัพธ์",
-    "results_other": "{{count}} ผลลัพธ์",
-    "dateRange": "{{from}} – {{to}}",
-    "latestResult": "ล่าสุด",
-    "trendChart": "ค่าตามเวลา",
-    "noResults": "ไม่มีผลลัพธ์ในกลุ่มนี้",
-    "fromPanel": "จากแผง",
     "panel": "แผง"
   },
   "numericResult": {
@@ -530,5 +525,6 @@
     "label": "ข้อความผลลัพธ์",
     "noText": "—",
     "placeholder": "ป้อนข้อความผลลัพธ์ (เช่น ไม่พบความผิดปกติเฉียบพลัน)"
-  }
+  },
+  "bulkImport": "นำเข้าจำนวนมาก"
 }

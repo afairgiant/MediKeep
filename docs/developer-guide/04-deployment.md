@@ -25,7 +25,7 @@ MediKeep uses a multi-stage Docker build that combines:
 
 - **Frontend**: React application (built with Node.js 20)
 - **Backend**: FastAPI (Python 3.12)
-- **Database**: PostgreSQL 15.8
+- **Database**: PostgreSQL 15-18 (15.8 in the sample compose)
 - **File Storage**: Local filesystem with volume mounts
 
 ```
@@ -80,7 +80,7 @@ MediKeep uses a multi-stage Docker build that combines:
 
 - Docker 24.0 or later
 - Docker Compose v2 (not legacy `docker-compose`)
-- PostgreSQL 15+ (included in Docker setup)
+- PostgreSQL 15-18 (included in Docker setup)
 - SSL certificates (for HTTPS)
 
 ### Network Requirements
@@ -106,6 +106,7 @@ cd medikeep
 services:
   # PostgreSQL Database Service
   postgres:
+    # PostgreSQL 15-18 supported; changing this major on an existing volume requires pg_upgrade
     image: postgres:15.8-alpine
     container_name: medikeep-db
     environment:
@@ -328,6 +329,47 @@ environment:
 
 See [BIND_MOUNT_PERMISSIONS.md](../BIND_MOUNT_PERMISSIONS.md) for detailed troubleshooting.
 
+### Read-Only Root Filesystem
+
+MediKeep can run with a read-only root filesystem, but `/tmp` must stay writable. Uploads larger than about 1 MB (including uploaded backup files) are buffered there before they are saved, and backups and OCR also use it. Without it, large uploads fail with a 500 error, the app logs `request_body_buffer_failed`, and it logs a `temp_dir_unwritable` warning at startup.
+
+Docker Compose:
+
+```yaml
+medikeep-app:
+  read_only: true
+  tmpfs:
+    - /tmp
+  volumes:
+    - app_uploads:/app/uploads
+    - app_logs:/app/logs
+    - app_backups:/app/backups
+```
+
+Kubernetes:
+
+```yaml
+# in the pod spec
+volumes:
+  - name: tmp
+    emptyDir: {}
+# in the container spec
+securityContext:
+  readOnlyRootFilesystem: true
+volumeMounts:
+  - name: tmp
+    mountPath: /tmp
+```
+
+Notes:
+
+- `/app/uploads`, `/app/logs` and `/app/backups` still need writable volumes.
+- If you set a size limit on the tmpfs or `emptyDir`, leave room for the database dump, which is staged there while a backup is built, and for twice the size of the largest backup file you upload for restore: the upload is held there twice while it is saved to `/app/backups`. A restore also stages a database dump there while it creates the safety backup for a full restore, even when the backup being restored is already in `/app/backups`. Extracting the backup itself does not use `/tmp`: restored files are staged on the uploads volume and the database dump under `/app/backups`.
+- Restores work on a read-only root. They replace the contents of `/app/uploads` in place, leaving the trash directory (`TRASH_DIR`) alone.
+- A Docker tmpfs and a `medium: Memory` `emptyDir` live in RAM and count against the container's memory limit. A plain `emptyDir` uses node disk.
+- `PUID`/`PGID` cannot be used with a read-only root: the entrypoint changes the container user by editing `/etc/passwd`. Use Docker volumes, or set ownership on the host instead.
+- To use a different writable path instead of `/tmp`, set `TMPDIR` to it.
+
 ### Building from Source
 
 To build your own image instead of using the pre-built one:
@@ -361,6 +403,10 @@ docker compose logs -f medikeep-app
 ```
 
 Database migrations run automatically on container startup.
+
+When upgrading from 0.76.1 or earlier, read
+[Upgrading from 0.76.1 or earlier](../wiki/Installation-Guide.md#upgrading-from-0761-or-earlier-times-are-now-stored-in-utc)
+first. It covers the database's time zone and `TZ`, which the upgrade uses even when the database is UTC.
 
 ## Environment Variables Reference
 
@@ -399,12 +445,14 @@ DB_PASSWORD=secure-password-here
 
 | Variable                      | Type    | Default                   | Required | Description                                |
 | ----------------------------- | ------- | ------------------------- | -------- | ------------------------------------------ |
-| `SECRET_KEY`                  | string  | *(auto-generated)*        | Recommended | JWT signing key (min 32 chars). Auto-generates ephemeral key if not set; JWTs and encrypted configs won't survive restarts without it. |
+| `SECRET_KEY`                  | string  | *(auto-generated)*        | Recommended | JWT signing key (min 32 chars). Auto-generates ephemeral key if not set; JWTs and encrypted configs won't survive restarts without it, and two-factor cannot be turned on. See [Two-Factor Authentication](#two-factor-authentication) |
 | `ALGORITHM`                   | string  | `HS256`                   | No       | JWT algorithm (hardcoded)                  |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | integer | `480`                     | No       | JWT token expiration (8 hours)             |
 | `ADMIN_DEFAULT_PASSWORD`      | string  | `admin123`                | No       | Default admin password for fresh installs  |
 | `ALLOW_USER_REGISTRATION`     | boolean | `true`                    | No       | Allow new user registration                |
-| `ALLOW_PRIVATE_INTEGRATION_URLS` | boolean | `true`                 | No       | Allow Paperless/Papra integration URLs that resolve to private/internal addresses (localhost, `10.x`, `172.16-31.x`, `192.168.x`). Defaults to `true` for self-hosted setups where these services run on a private LAN/Docker network. Set to `false` on internet-exposed / multi-user instances to restrict integrations to public addresses (SSRF hardening). Link-local / cloud-metadata addresses (`169.254.x`) are **always** blocked regardless of this setting. |
+| `RELEASE_CHECK_ENABLED`       | boolean | `true`                    | No       | **Check for updates**: shows signed-in users when a newer version is out, in the page footer and next to the version number in their settings. Release notes are not affected. Can be changed in **Admin > Settings > General** |
+| `WHATS_NEW_POPUP_ENABLED`     | boolean | `true`                    | No       | **Show release notes after an upgrade**: each user sees the new version's notes once, at their first sign-in after an upgrade. Can be changed in **Admin > Settings > General** |
+| `ALLOW_PRIVATE_INTEGRATION_URLS` | boolean | `true`                 | No       | Allow Paperless/Papra integration URLs that resolve to private/internal addresses (localhost, `10.x`, `172.16-31.x`, `192.168.x`). Defaults to `true` for self-hosted setups where these services run on a private LAN/Docker network. Set to `false` on internet-exposed / multi-user instances to restrict integrations to public addresses (SSRF hardening). Link-local / cloud-metadata addresses (`169.254.x`) are **always** blocked regardless of this setting. Integration connections are pinned to the validated addresses, and redirects to a different host, port or scheme are refused. |
 | `DEBUG`                       | boolean | `false`                   | No       | Enable debug mode                          |
 | `ENABLE_API_DOCS`             | boolean | `false`                   | No       | Expose OpenAPI/Swagger docs at `/api/v1/openapi.json` |
 | `CORS_ALLOWED_ORIGINS`        | string  | `http://localhost:3000`   | No       | Comma-separated list of allowed CORS origins |
@@ -436,10 +484,12 @@ SSL_KEYFILE=/app/certs/medikeep.key
 
 ### File Storage Configuration
 
-| Variable        | Type    | Default     | Description                   |
-| --------------- | ------- | ----------- | ----------------------------- |
-| `UPLOAD_DIR`    | path    | `./uploads` | Upload directory path         |
-| `MAX_FILE_SIZE` | integer | `10485760`  | Max file size in bytes (10MB) |
+| Variable                  | Type    | Default      | Description                                         |
+| ------------------------- | ------- | ------------ | --------------------------------------------------- |
+| `UPLOAD_DIR`              | path    | `./uploads`  | Upload directory path                               |
+| `MAX_FILE_SIZE`           | integer | `10485760`   | Max file size in bytes (10MB)                       |
+| `IMAGING_MAX_UPLOAD_SIZE` | integer | `2147483648` | Max DICOM import upload (a `.dcm` or a CD-export ZIP) in bytes (2GB) |
+| `IMAGING_EXPORT_MAX_SIZE` | integer | `2147483648` | Max total size in bytes (2GB) of the DICOM files in one patient data export; larger exports are refused with 413. Export ZIPs are built under `UPLOAD_DIR/.imaging-staging`, so the uploads volume needs free space for the largest export (times concurrent exports) |
 
 **Example:**
 
@@ -450,12 +500,21 @@ MAX_FILE_SIZE=15728640  # 15MB
 
 ### Backup Configuration
 
-| Variable                | Type    | Default     | Description                    |
-| ----------------------- | ------- | ----------- | ------------------------------ |
-| `BACKUP_DIR`            | path    | `./backups` | Backup directory path          |
-| `BACKUP_RETENTION_DAYS` | integer | `7`         | Days to keep backups           |
-| `BACKUP_MIN_COUNT`      | integer | `5`         | Minimum backups to always keep |
-| `BACKUP_MAX_COUNT`      | integer | `50`        | Warning threshold for backups  |
+| Variable                      | Type    | Default     | Description                    |
+| ----------------------------- | ------- | ----------- | ------------------------------ |
+| `BACKUP_DIR`                  | path    | `./backups` | Backup directory path          |
+| `BACKUP_RETENTION_DAYS`       | integer | `7`         | Days to keep backups           |
+| `BACKUP_MIN_COUNT`            | integer | `5`         | Minimum successful backups to always keep; failed attempts don't count |
+| `BACKUP_MAX_COUNT`            | integer | `50`        | Warning threshold for backups  |
+| `BACKUP_AUTO_CLEANUP_ENABLED` | boolean | `false`     | **Delete old backups automatically**: after each scheduled backup, apply the retention settings above to all backups, including manual ones. Off by default so upgrading never deletes backups. Can be changed in **Admin > Settings > Backups** |
+
+Scheduled backups run in the time zone set by `TZ`, or the host's time zone when `TZ` is
+unset. The schedule is set in **Admin > Settings > Backups**: every N hours (1-168), daily,
+weekly on one or more days, or monthly on a day from 1 to 28. Interval schedules count from when the last backup started,
+or from when the schedule was saved if that is later, so a restart does not postpone the
+next one. If a scheduled backup was missed while the app was down, one backup runs about
+5 minutes after startup, unless the regular run comes sooner. Saving a schedule never
+starts a backup straight away. Backup ages for retention are measured in UTC.
 
 **Example:**
 
@@ -479,6 +538,88 @@ BACKUP_MAX_COUNT=100
 TRASH_DIR=/app/uploads/trash
 TRASH_RETENTION_DAYS=60
 ```
+
+### Activity and Notification History Retention
+
+A cleanup job runs daily at 03:30 (facility time) and once a few minutes after startup. `0` keeps rows forever.
+Both can be changed in **Admin > Settings > Data and storage**.
+
+| Variable                              | Type    | Default | Description                                                                                                   |
+| ------------------------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| `ACTIVITY_LOG_RETENTION_DAYS`         | integer | `0`     | Days to keep activity log entries (record changes, sign-ins and their IP addresses). `0`, or 1-3650 |
+| `NOTIFICATION_HISTORY_RETENTION_DAYS` | integer | `0`     | Days to keep sent-notification history. `0`, or 2-3650                                                       |
+
+Older activity entries also disappear from the Audit Log and Recent Activity. The `security.log` file is not
+affected; it follows the log rotation settings.
+
+### Sign-in Throttling
+
+| Variable                           | Type    | Default | Description                                                        |
+| ---------------------------------- | ------- | ------- | ------------------------------------------------------------------ |
+| `LOGIN_MAX_FAILED_ATTEMPTS`        | integer | `10`    | Failed password checks allowed per username from one client IP per window; `0` turns this limit off |
+| `LOGIN_MAX_FAILED_ATTEMPTS_PER_IP` | integer | `30`    | Failed password checks allowed per client IP per window; `0` turns this limit off |
+| `LOGIN_FAILED_WINDOW_MINUTES`      | integer | `15`    | Window length; at least `1`                                        |
+
+Covers password sign-in and the GitHub account-linking step. Only failures count, so
+someone who signs in correctly is never slowed down. Once a username or address runs
+out, sign-in answers `429` until the oldest failure is more than one window old, even
+with the right password. Counters live in process memory and reset when the container
+restarts, so restarting is the quickest way to let a locked-out person back in.
+
+The username limit is counted separately for each client IP, so wrong passwords sent
+from one address do not lock the account for people signing in from elsewhere. Where
+every client appears to come from the same address (see below), the username limit is
+effectively shared, and someone who knows a username can keep that account locked out
+of password sign-in. If that happens, restart the container, or set
+`LOGIN_MAX_FAILED_ATTEMPTS=0` and rely on the per-IP limit.
+
+A negative limit, or a window under one minute, stops the container at startup.
+
+The per-IP limit is higher because behind Docker's userland proxy, or a reverse proxy
+that is not trusted (see [Trusted Proxy Configuration](#trusted-proxy-configuration)),
+every client can appear to come from the same address.
+
+### Two-Factor Authentication
+
+Users can turn on authenticator-app codes (TOTP) for their own account in Settings.
+Nobody is enrolled by default, and SSO sign-ins never ask for a code, since the
+identity provider is responsible for its own multi-factor checks.
+
+| Variable             | Type    | Default    | Description |
+| -------------------- | ------- | ---------- | ----------- |
+| `TWO_FACTOR_ENABLED` | boolean | `true`     | Emergency switch. `false` lets users who turned on two-factor sign in with their password alone, and stops anyone turning it on. Accepts true/false, 1/0, yes/no, on/off; any other value stops the container at startup |
+| `TWO_FACTOR_REMEMBER_DAYS` | integer | `30` | How long "Don't ask again on this browser" lasts after a code is entered. `0` removes the option and stops honouring browsers remembered before. 0 to 365; anything else stops the container at startup |
+| `TOTP_ISSUER`        | string  | `MediKeep` | Name shown next to the account in authenticator apps; useful when you run more than one instance |
+| `MFA_SALT`           | string  | *(derived from `SECRET_KEY`)* | Salt for encrypting authenticator secrets. Leave unset unless you have a reason to pin it |
+
+These are not in the example compose files. Add them to the app service's
+`environment:` when you need them.
+
+**Keep `SECRET_KEY` stable.** Authenticator secrets are encrypted with a key derived
+from `SECRET_KEY`. If it changes, or is restored onto a host with a different one,
+those secrets can no longer be read. Users then sign in with one of their backup
+codes, which are hashed rather than encrypted and keep working. While `SECRET_KEY` is
+unset, and the server generates a new one at each start, nobody can turn two-factor on.
+
+**Recovering an account:**
+
+1. The user signs in with a backup code, then turns two-factor off and on again in
+   Settings to get a new authenticator and new codes
+2. If they have no backup codes left, reset their two-factor from the host:
+
+   ```bash
+   docker exec -it medikeep-app python app/scripts/reset_user_mfa.py --username alice
+   ```
+
+   This deletes their authenticator secret and backup codes and signs out all their
+   sessions. Their password is unchanged.
+3. If several users are locked out at once, for example after a lost `SECRET_KEY`,
+   set `TWO_FACTOR_ENABLED=false` and restart. Everyone signs in with a password while
+   you sort it out. Startup logs a warning for as long as it is off and users are
+   enrolled
+
+The second sign-in step is held in memory for 5 minutes. A restart in between just
+means signing in with the password again.
 
 ### SSO Configuration
 
@@ -702,6 +843,25 @@ PAPERLESS_UPLOAD_TIMEOUT=600
 PAPERLESS_MAX_UPLOAD_SIZE=104857600  # 100MB
 ```
 
+### MCP (AI Agent Access) - Preview
+
+MCP lets AI agents reach medical records through the Model Context Protocol at `/mcp`. It is a preview feature, off unless `FEATURE_MCP_ENABLED` is set. See [mcp-design.md](mcp-design.md).
+
+| Variable                  | Type    | Default                   | Description |
+| ------------------------- | ------- | ------------------------- | ----------- |
+| `FEATURE_MCP_ENABLED`     | boolean | `false`                   | Preview flag. Off: every MCP route answers 404, the MCP admin page is hidden, and each startup revokes every MCP token and turns the MCP instance switch off. Users' MCP settings are kept: after turning the flag back on, an admin turns the instance switch on again and users create new tokens. On: an admin can turn MCP on at **Admin → Tools → AI access (MCP)**. An unreadable value stops the app from starting. |
+| `MCP_ALLOWED_HOSTS`       | list    | `localhost,127.0.0.1,::1` | Comma-separated host names accepted on `/mcp` (protection against DNS rebinding); the port is ignored. Add the name clients use to reach MediKeep, e.g. `medikeep.example.com` or `192.168.1.10`. |
+| `MCP_ALLOW_INSECURE_HTTP` | boolean | `false`                   | Allow MCP over plain HTTP from clients other than the machine MediKeep runs on. Leave off unless the network is trusted: tokens and records would cross it unencrypted. |
+
+MCP requires HTTPS except for clients on the same machine. Behind a reverse proxy, the proxy must send `X-Forwarded-Proto` and be listed in `TRUSTED_PROXY_IPS` (the default trusts private ranges). Under Docker, a client on the Docker host itself still arrives from the bridge network, not loopback, so it needs HTTPS or `MCP_ALLOW_INSECURE_HTTP=true`.
+
+**Example:**
+
+```env
+FEATURE_MCP_ENABLED=true
+MCP_ALLOWED_HOSTS=medikeep.example.com,localhost
+```
+
 ### Logging Configuration
 
 | Variable             | Type    | Default  | Description                                    |
@@ -758,6 +918,22 @@ SEQUENCE_CHECK_ON_STARTUP=true
 SEQUENCE_AUTO_FIX=true
 ```
 
+### Lab PDF OCR
+
+| Variable                 | Type    | Default | Description                                                                 |
+| ------------------------ | ------- | ------- | --------------------------------------------------------------------------- |
+| `OCR_LANGUAGES`          | string  | `eng`   | Tesseract languages for scanned PDFs, joined with `+`                       |
+| `OCR_FALLBACK_ENABLED`   | boolean | `true`  | Retry with OCR when a lab parser finds too few tests in a digital PDF       |
+| `OCR_FALLBACK_MIN_TESTS` | integer | `5`     | Test count below which the OCR fallback runs                                |
+
+The Docker image includes English (`eng`), German (`deu`) and Greek (`ell`). Keep `eng` in the list, since lab reports in any language use Latin-script abbreviations and units. Each extra language slows OCR down; digital PDFs that parse without OCR are unaffected. Languages that are not installed are skipped with a warning in the log.
+
+**Example:**
+
+```env
+OCR_LANGUAGES=eng+deu+ell
+```
+
 ### Docker-Specific Variables
 
 | Variable | Type    | Default            | Description                                 |
@@ -792,6 +968,7 @@ MediKeep supports the Docker `_FILE` convention used by the official PostgreSQL 
 | `SSO_CLIENT_ID_FILE` | `SSO_CLIENT_ID` |
 | `SSO_CLIENT_SECRET_FILE` | `SSO_CLIENT_SECRET` |
 | `PAPERLESS_SALT_FILE` | `PAPERLESS_SALT` |
+| `MFA_SALT_FILE` | `MFA_SALT` |
 | `NOTIFICATION_ENCRYPTION_SALT_FILE` | `NOTIFICATION_ENCRYPTION_SALT` |
 
 #### Example: Docker Compose with File-Based Secrets
@@ -810,6 +987,7 @@ chmod 600 secrets/*.txt
 ```yaml
 services:
   postgres:
+    # PostgreSQL 15-18 supported; changing this major on an existing volume requires pg_upgrade
     image: postgres:15.8-alpine
     environment:
       POSTGRES_DB: medical_records
@@ -968,6 +1146,12 @@ Using a reverse proxy is recommended for production to handle SSL termination an
 > `TRUSTED_PROXY_IPS` explicitly.
 
 ### Nginx Configuration
+
+The examples below cap request bodies at 100MB with `client_max_body_size`. Imaging
+imports send a whole CD export (often 300MB to 2GB) in one request, so raise it to at
+least `IMAGING_MAX_UPLOAD_SIZE`, at minimum for `/api/v1/imaging-studies/import`, or
+those imports fail with `413` from the proxy. Uploads are streamed to disk under
+`UPLOAD_DIR`, so the uploads volume needs room for the upload plus the imported images.
 
 #### Basic HTTP
 
@@ -1408,11 +1592,14 @@ Response:
 
 ```json
 {
-  "status": "healthy",
-  "version": "0.33.1",
-  "database": "connected"
+  "status": "ok",
+  "app": "MediKeep",
+  "version": "0.71.0"
 }
 ```
+
+This is a liveness check only: it confirms the process is serving requests and
+does not check the database.
 
 #### Docker Health Checks
 
@@ -1512,7 +1699,15 @@ docker exec medikeep-app restore preview 123
 docker exec medikeep-app restore restore 123 123_1430
 ```
 
-**Important**: The restore process automatically creates a safety backup before restoring.
+**Important**: The restore process automatically creates a safety backup before restoring, and stops if that backup cannot be opened. A files or full restore replaces the contents of the uploads directory, except the trash directory (`TRASH_DIR`), which backups do not include:
+
+- The restored files are written to a staging folder inside the uploads directory first, so the uploads volume needs free space for them during the restore. A full restore also needs free space in `/app/backups`, on top of the backups already there, for its safety backup ZIP and for the database dump (`database.dump`, or `database.sql` in older backups) it extracts while restoring the database. A corrupt or unreadable backup fails at this step, before the database or any existing file is changed.
+- Existing files are only removed once every restored file is written. If moving them into place fails, the error names the `.restore-previous-*` folder inside the uploads directory that still holds them.
+- Later restores leave any earlier `.restore-*` folders in place. Backups include `.restore-previous-*` folders but never `.restore-staging-*` folders. Delete them yourself once you have recovered what you need.
+- Restoring a backup skips any `.restore-*` folders inside it. If you restore onto a replacement host and need files from a `.restore-previous-*` folder, extract them from the backup ZIP yourself (under `uploads/.restore-previous-*/`). Files in a `.restore-staging-*` folder are in no backup: copy any you need straight from the old uploads volume. Check either copy before deleting the folder or retiring the old volume.
+- A files backup, or a full backup whose manifest lists a files component (every full backup MediKeep creates), is a snapshot: if it holds no files, restoring it empties the uploads directory (except the trash). A full backup with no manifest files component and no `uploads/` entries restores only the database and leaves files alone.
+- If the error log contains a `restore_incomplete` entry, the restore changed data before failing; restore the safety backup it names to roll back.
+- Only one restore runs at a time across the web app and the `restore` command. A second one is refused (HTTP 409 in the API) until the first finishes.
 
 ### Automated Backup Schedule
 

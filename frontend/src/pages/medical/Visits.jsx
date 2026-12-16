@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Container, Paper, Stack } from '@mantine/core';
+import { Container, Group, Paper, Stack, Text } from '@mantine/core';
 import { IconPlus, IconShieldCheck } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { useTranslation } from 'react-i18next';
@@ -19,11 +19,10 @@ import { useResponsive } from '../../hooks/useResponsive';
 import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
 import { usePagination } from '../../hooks/usePagination';
 import logger from '../../services/logger';
-import { ERROR_MESSAGES } from '../../constants/errorMessages';
+import { savePendingEncounterLinks } from '../../utils/encounterLinks';
 import MedicalPageFilters from '../../components/shared/MedicalPageFilters';
 import { ResponsiveTable } from '../../components/adapters';
 import MedicalPageActions from '../../components/shared/MedicalPageActions';
-import FormLoadingOverlay from '../../components/shared/FormLoadingOverlay';
 import EmptyState from '../../components/shared/EmptyState';
 import MedicalPageAlerts from '../../components/shared/MedicalPageAlerts';
 import MedicalPageLoading from '../../components/shared/MedicalPageLoading';
@@ -34,6 +33,17 @@ import VisitCard from '../../components/medical/visits/VisitCard';
 import VisitViewModal from '../../components/medical/visits/VisitViewModal';
 import VisitFormWrapper from '../../components/medical/visits/VisitFormWrapper';
 import { usePatientPermissions } from '../../hooks/usePatientPermissions';
+import {
+  INITIAL_VISIT_FORM_DATA,
+  buildVisitPayload,
+  validateVisitForm,
+} from '../../utils/visitFormUtils';
+import {
+  getVisitStartTime,
+  isUpcomingVisit,
+  withStartTime,
+} from '../../utils/upcomingVisits';
+import UpcomingVisitBadge from '../../components/medical/visits/UpcomingVisitBadge';
 
 const Visits = () => {
   const { t } = useTranslation(['common', 'shared']);
@@ -62,6 +72,7 @@ const Visits = () => {
     items: visits,
     currentPatient,
     loading,
+    listLoading,
     error,
     successMessage,
     createItem,
@@ -69,9 +80,11 @@ const Visits = () => {
     deleteItem,
     refreshData,
     clearError,
-    setError,
+    formError,
+    setFormError,
   } = useMedicalData({
     entityName: 'encounter',
+    entityLabel: t('medical:entityNames.visit'),
     apiMethodsConfig: {
       getAll: signal => apiService.getEncounters(signal),
       getByPatient: (patientId, signal) =>
@@ -100,26 +113,12 @@ const Visits = () => {
     statusMessage,
   } = useFormSubmissionWithUploads({
     entityType: 'visit',
+    onFormError: setFormError,
     onSuccess: () => {
       // Reset form and close modal on complete success
       setShowModal(false);
       setEditingVisit(null);
-      setFormData({
-        reason: '',
-        date: '',
-        notes: '',
-        practitioner_id: '',
-        condition_id: '',
-        visit_type: '',
-        chief_complaint: '',
-        diagnosis: '',
-        treatment_plan: '',
-        follow_up_instructions: '',
-        duration_minutes: '',
-        location: '',
-        priority: '',
-        tags: [],
-      });
+      setFormData({ ...INITIAL_VISIT_FORM_DATA, pending_links: {} });
 
       // Only refresh if we created a new visit during form submission
       // Don't refresh after uploads complete to prevent resource exhaustion
@@ -154,19 +153,7 @@ const Visits = () => {
   } = useViewModalNavigation({
     items: visits,
     loading,
-    onClose: visit => {
-      if (visit) {
-        refreshFileCount(visit.id);
-      }
-    },
   });
-
-  // Get patient conditions for linking
-  const [conditions, setConditions] = useState([]);
-
-  // Lab results for encounter-lab result linking
-  const [patientLabResults, setPatientLabResults] = useState([]);
-  const [encounterLabResults, setEncounterLabResults] = useState({});
 
   // Document management state
   const [documentManagerMethods, setDocumentManagerMethods] = useState(null);
@@ -174,63 +161,7 @@ const Visits = () => {
   // Track if we need to refresh after form submission (but not after uploads)
   const needsRefreshAfterSubmissionRef = useRef(false);
 
-  useEffect(() => {
-    if (currentPatient?.id) {
-      apiService
-        .getPatientConditions(currentPatient.id)
-        .then(response => {
-          setConditions(response || []);
-        })
-        .catch(err => {
-          logger.error('medical_conditions_fetch_error', {
-            message: 'Failed to fetch conditions for visits',
-            patientId: currentPatient.id,
-            error: err.message,
-            component: 'Visits',
-          });
-          setConditions([]);
-        });
-
-      apiService
-        .getPatientLabResults(currentPatient.id)
-        .then(response => {
-          setPatientLabResults(response || []);
-        })
-        .catch(err => {
-          logger.error('medical_lab_results_fetch_error', {
-            message: 'Failed to fetch lab results for visits',
-            patientId: currentPatient.id,
-            error: err.message,
-            component: 'Visits',
-          });
-          setPatientLabResults([]);
-        });
-    }
-  }, [currentPatient?.id]);
-
-  const fetchEncounterLabResults = async encounterId => {
-    try {
-      const response = await apiService.getEncounterLabResults(encounterId);
-      setEncounterLabResults(prev => ({
-        ...prev,
-        [encounterId]: response || [],
-      }));
-    } catch (err) {
-      logger.error('medical_encounter_lab_results_fetch_error', {
-        message: 'Failed to fetch encounter lab results',
-        encounterId,
-        error: err.message,
-        component: 'Visits',
-      });
-    }
-  };
-
-  const getConditionDetails = conditionId => {
-    if (!conditionId || conditions.length === 0) return null;
-    return conditions.find(cond => cond.id === conditionId);
-  };
-
-  // Get standardized formatters for visits with condition linking
+  // Get standardized formatters for visits
   const visitsBaseFormatters = getEntityFormatters(
     'visits',
     practitioners,
@@ -240,9 +171,20 @@ const Visits = () => {
   );
   const formatters = {
     ...visitsBaseFormatters,
-    condition_name: (value, visit) => {
-      const condition = getConditionDetails(visit.condition_id);
-      return condition?.diagnosis || '';
+    date: (value, visit) => {
+      const text = withStartTime(
+        visitsBaseFormatters.date(value, visit),
+        visit
+      );
+      if (!isUpcomingVisit(visit)) return text;
+      return (
+        <Group component="span" gap={6} wrap="nowrap">
+          <Text component="span" size="xs">
+            {text}
+          </Text>
+          <UpcomingVisitBadge visit={visit} size="xs" variant="light" />
+        </Group>
+      );
     },
   };
 
@@ -250,49 +192,25 @@ const Visits = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingVisit, setEditingVisit] = useState(null);
   const [formData, setFormData] = useState({
-    reason: '',
-    date: '',
-    notes: '',
-    practitioner_id: '',
-    condition_id: '',
-    visit_type: '',
-    chief_complaint: '',
-    diagnosis: '',
-    treatment_plan: '',
-    follow_up_instructions: '',
-    duration_minutes: '',
-    location: '',
-    priority: '',
-    tags: [],
-    pending_lab_result_ids: [],
+    ...INITIAL_VISIT_FORM_DATA,
+    pending_links: {},
   });
 
   const handleAddVisit = () => {
     resetSubmission(); // Reset submission state
+    setFormError(null);
     setEditingVisit(null);
     setDocumentManagerMethods(null); // Reset document manager methods
     setFormData({
-      reason: '',
-      date: '',
-      notes: '',
-      practitioner_id: '',
-      condition_id: '',
-      visit_type: '',
-      chief_complaint: '',
-      diagnosis: '',
-      treatment_plan: '',
-      follow_up_instructions: '',
-      duration_minutes: '',
-      location: '',
-      priority: '',
-      tags: [],
-      pending_lab_result_ids: [],
+      ...INITIAL_VISIT_FORM_DATA,
+      pending_links: {},
     });
     setShowModal(true);
   };
 
   const handleEditVisit = visit => {
     resetSubmission(); // Reset submission state
+    setFormError(null);
     setEditingVisit(visit);
     setDocumentManagerMethods(null); // Reset document manager methods
     setFormData({
@@ -300,7 +218,6 @@ const Visits = () => {
       date: visit.date ? visit.date.split('T')[0] : '',
       notes: visit.notes || '',
       practitioner_id: visit.practitioner_id || '',
-      condition_id: visit.condition_id ? visit.condition_id.toString() : '',
       visit_type: visit.visit_type || '',
       chief_complaint: visit.chief_complaint || '',
       diagnosis: visit.diagnosis || '',
@@ -310,6 +227,10 @@ const Visits = () => {
       location: visit.location || '',
       priority: visit.priority || '',
       tags: visit.tags || [],
+      visit_time: getVisitStartTime(visit),
+      reminder_enabled: Boolean(visit.reminder_enabled),
+      reminder_offsets: visit.reminder_offsets || [],
+      reminder_include_details: Boolean(visit.reminder_include_details),
     });
     setShowModal(true);
   };
@@ -329,18 +250,9 @@ const Visits = () => {
   const handleSubmit = async e => {
     e.preventDefault();
 
-    if (!formData.reason.trim()) {
-      setError(ERROR_MESSAGES.REQUIRED_FIELD_MISSING);
-      return;
-    }
-
-    if (!formData.date) {
-      setError(ERROR_MESSAGES.INVALID_DATE);
-      return;
-    }
-
-    if (!currentPatient?.id) {
-      setError(ERROR_MESSAGES.PATIENT_NOT_SELECTED);
+    const validationError = validateVisitForm(formData, currentPatient?.id);
+    if (validationError) {
+      setFormError(validationError);
       return;
     }
 
@@ -355,29 +267,12 @@ const Visits = () => {
       return;
     }
 
-    const visitData = {
-      reason: formData.reason,
-      date: formData.date,
-      notes: formData.notes || null,
-      practitioner_id: formData.practitioner_id || null,
-      condition_id: formData.condition_id
-        ? parseInt(formData.condition_id)
-        : null,
-      visit_type: formData.visit_type || null,
-      chief_complaint: formData.chief_complaint || null,
-      diagnosis: formData.diagnosis || null,
-      treatment_plan: formData.treatment_plan || null,
-      follow_up_instructions: formData.follow_up_instructions || null,
-      duration_minutes: formData.duration_minutes || null,
-      location: formData.location || null,
-      priority: formData.priority || null,
-      tags: formData.tags || [],
-      patient_id: currentPatient.id,
-    };
+    const visitData = buildVisitPayload(formData, currentPatient.id);
 
     try {
       let success;
       let resultId;
+      let createdVisit = null;
 
       // Submit form data
       if (editingVisit) {
@@ -390,43 +285,31 @@ const Visits = () => {
         resultId = result?.id;
         // Set flag to refresh after new visit creation (but only after form submission, not uploads)
         if (success) {
+          createdVisit = result;
           needsRefreshAfterSubmissionRef.current = true;
         }
       }
 
-      // Link pending lab results for new visits before completing submission,
+      // Link pending relationships for new visits before completing submission,
       // so the form stays in a blocking state until linking finishes.
       if (success && resultId && !editingVisit) {
-        const labResultIds = (formData.pending_lab_result_ids || [])
-          .map(id => parseInt(id, 10))
-          .filter(id => Number.isInteger(id) && id > 0);
+        const failedLinks = await savePendingEncounterLinks(
+          resultId,
+          formData.pending_links
+        );
 
-        if (labResultIds.length > 0) {
-          try {
-            await apiService.linkEncounterLabResultsBulk(resultId, {
-              lab_result_ids: labResultIds,
-              purpose: null,
-              relevance_note: null,
-            });
-          } catch (err) {
-            logger.error('visits_lab_result_link_failed', {
-              message: 'Failed to link lab results to new visit',
-              visitId: resultId,
-              error: err.message,
-              component: 'Visits',
-            });
-            notifications.show({
-              title: t(
-                'visits.notifications.labResultLinkWarning',
-                'Lab Result Linking Issue'
-              ),
-              message: t(
-                'visits.notifications.labResultLinkFailed',
-                'Visit was created, but some lab results could not be linked. You can link them manually by editing the visit.'
-              ),
-              color: 'yellow',
-            });
-          }
+        if (failedLinks > 0) {
+          notifications.show({
+            title: t(
+              'visits.notifications.relationshipLinkWarning',
+              'Relationship Linking Issue'
+            ),
+            message: t(
+              'visits.notifications.relationshipLinkFailed',
+              'Visit was created, but some relationships could not be saved. You can add them by editing the visit.'
+            ),
+            color: 'yellow',
+          });
         }
       }
 
@@ -469,6 +352,8 @@ const Visits = () => {
 
             // File upload failed
             completeFileUpload(false, 0, pendingCount);
+            // Saved now, so Save again updates it instead of adding a copy
+            if (createdVisit) setEditingVisit(createdVisit);
           }
         } else {
           // No files to upload, complete immediately
@@ -496,7 +381,7 @@ const Visits = () => {
     clampPage(filteredVisits.length);
   }, [filteredVisits.length, clampPage]);
 
-  if (loading) {
+  if (listLoading) {
     return (
       <MedicalPageLoading
         message={t('visits.loadingVisits', 'Loading visits...')}
@@ -558,7 +443,6 @@ const Visits = () => {
                   onDelete={() => handleDeleteVisit(visit.id)}
                   onView={handleViewVisit}
                   practitioners={practitioners}
-                  conditions={conditions}
                   fileCount={fileCounts[visit.id] || 0}
                   fileCountLoading={fileCountsLoading[visit.id] || false}
                   navigate={navigate}
@@ -573,6 +457,9 @@ const Visits = () => {
                 persistKey="visits"
                 data={paginatedVisits}
                 pagination={false}
+                sortBy={dataManagement.sortBy}
+                sortDirection={dataManagement.sortOrder}
+                onSort={dataManagement.handleSortChange}
                 disableEdit={isViewOnly}
                 disableDelete={isViewOnly}
                 disableActionsTooltip={viewOnlyTooltip}
@@ -608,15 +495,6 @@ const Visits = () => {
                     width: 200,
                   },
                   {
-                    header: t(
-                      'shared:labels.relatedCondition',
-                      'Related Condition'
-                    ),
-                    accessor: 'condition_name',
-                    priority: 'low',
-                    width: 200,
-                  },
-                  {
                     header: t('shared:labels.diagnosis', 'Diagnosis'),
                     accessor: 'diagnosis',
                     priority: 'medium',
@@ -635,14 +513,13 @@ const Visits = () => {
                 onEdit={handleEditVisit}
                 onDelete={handleDeleteVisit}
                 formatters={{
-                  date: visitsBaseFormatters.date,
+                  date: formatters.date,
                   reason: visitsBaseFormatters.text,
                   visit_type: visitsBaseFormatters.simple,
                   location: visitsBaseFormatters.simple,
                   practitioner_name: visitsBaseFormatters.practitioner_name,
-                  condition_name: formatters.condition_name,
-                  diagnosis: visitsBaseFormatters.text,
-                  notes: visitsBaseFormatters.text,
+                  diagnosis: visitsBaseFormatters.diagnosis,
+                  notes: visitsBaseFormatters.notes,
                 }}
                 dataType="medical"
                 responsive={responsive}
@@ -664,8 +541,20 @@ const Visits = () => {
       </Container>
 
       <VisitFormWrapper
+        formError={formError}
         isOpen={showModal}
-        onClose={() => !isBlocking && setShowModal(false)}
+        onClose={() => {
+          if (isBlocking) return;
+          // Files added in the Edit form are attached straight away, so refresh
+          // the card's count even when the form closes without saving
+          if (editingVisit) refreshFileCount(editingVisit.id);
+          setShowModal(false);
+          // A new record whose upload failed is saved but not listed yet
+          if (needsRefreshAfterSubmissionRef.current) {
+            needsRefreshAfterSubmissionRef.current = false;
+            refreshData();
+          }
+        }}
         title={
           editingVisit
             ? t('visits.editVisit', 'Edit Visit')
@@ -675,7 +564,6 @@ const Visits = () => {
         onInputChange={handleInputChange}
         onSubmit={handleSubmit}
         practitioners={practitioners}
-        conditions={conditions}
         editingItem={editingVisit}
         onDocumentManagerRef={setDocumentManagerMethods}
         onFileUploadComplete={success => {
@@ -683,18 +571,11 @@ const Visits = () => {
             refreshFileCount(editingVisit.id);
           }
         }}
-        labResults={patientLabResults}
-        encounterLabResults={encounterLabResults}
-        fetchEncounterLabResults={fetchEncounterLabResults}
+        patientId={currentPatient?.id}
         navigate={navigate}
-      >
-        <FormLoadingOverlay
-          visible={isBlocking}
-          message={statusMessage?.title || 'Processing...'}
-          submessage={statusMessage?.message}
-          type={statusMessage?.type || 'loading'}
-        />
-      </VisitFormWrapper>
+        isLoading={isBlocking}
+        statusMessage={statusMessage}
+      />
 
       <VisitViewModal
         isOpen={showViewModal}
@@ -702,19 +583,11 @@ const Visits = () => {
         visit={viewingVisit}
         onEdit={handleEditVisit}
         practitioners={practitioners}
-        conditions={conditions}
         navigate={navigate}
         isBlocking={isBlocking}
         disableEdit={isViewOnly}
         disableEditTooltip={viewOnlyTooltip}
-        onFileUploadComplete={success => {
-          if (success && viewingVisit) {
-            refreshFileCount(viewingVisit.id);
-          }
-        }}
-        labResults={patientLabResults}
-        encounterLabResults={encounterLabResults}
-        fetchEncounterLabResults={fetchEncounterLabResults}
+        patientId={currentPatient?.id}
       />
     </>
   );

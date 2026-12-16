@@ -12,7 +12,11 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api import deps
-from app.api.v1.admin.models import MODEL_REGISTRY
+from app.api.v1.admin.models import (
+    MODEL_REGISTRY,
+    delete_registry_record,
+    log_model_failure,
+)
 from app.models.models import User
 
 router = APIRouter()
@@ -67,11 +71,21 @@ def bulk_delete_records(
             # Check if record exists
             record = crud_instance.get(db, id=record_id)
             if record:
-                crud_instance.delete(db, id=record_id)
+                delete_registry_record(db, request.model_name, record, current_user.id)
                 success_count += 1
             else:
                 failed_records.append(record_id)
-        except Exception:
+        except Exception as e:
+            # A failure before the delete's own rollback would poison the next record
+            db.rollback()
+            log_model_failure(
+                "admin_bulk_delete_record_failed",
+                f"Error bulk deleting {request.model_name} record",
+                current_user,
+                request.model_name,
+                e,
+                record_id=record_id,
+            )
             failed_records.append(record_id)
 
     return BulkOperationResponse(

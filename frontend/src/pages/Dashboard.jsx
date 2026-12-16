@@ -43,11 +43,14 @@ import {
   IconShield,
   IconBandage,
   IconDeviceDesktop,
+  IconDroplet,
+  IconBodyScan,
 } from '@tabler/icons-react';
 import { PageHeader } from '../components';
 import { PatientSelector } from '../components/medical';
 import { GlobalSearch } from '../components/common';
 import { InvitationNotifications } from '../components/dashboard';
+import AgentLabel from '../components/shared/AgentLabel';
 import { apiService } from '../services/api';
 import frontendLogger from '../services/frontendLogger';
 import logger from '../services/logger';
@@ -306,6 +309,12 @@ const Dashboard = () => {
       color: 'indigo',
       link: '/procedures',
     },
+    {
+      title: t('shared:categories.imaging_studies', 'Imaging Studies'),
+      icon: IconBodyScan,
+      color: 'indigo',
+      link: '/imaging-studies',
+    },
   ];
 
   const monitoringModules = [
@@ -347,6 +356,12 @@ const Dashboard = () => {
       icon: IconVaccine,
       color: 'violet',
       link: '/immunizations',
+    },
+    {
+      title: t('shared:categories.blood_donations', 'Blood Donations'),
+      icon: IconDroplet,
+      color: 'red',
+      link: '/blood-donations',
     },
     {
       title: t('dashboard.modules.visitHistory', 'Visit History'),
@@ -601,6 +616,8 @@ const Dashboard = () => {
               <Text size="xs" c="dimmed">
                 {formatDateTime(activity.timestamp)}
               </Text>
+
+              <AgentLabel entry={activity} />
             </Stack>
           </Group>
         </Paper>
@@ -865,7 +882,7 @@ const Dashboard = () => {
                     'Treatments and Procedures'
                   )}
                 </Text>
-                <SimpleGrid cols={2} spacing={12}>
+                <SimpleGrid cols={{ base: 2, sm: 3 }} spacing={12}>
                   {treatmentModules.map((module, index) => (
                     <ModuleCard key={index} module={module} />
                   ))}

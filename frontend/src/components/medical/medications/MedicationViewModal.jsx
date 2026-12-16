@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import {
   Modal,
   Badge,
-  Button,
   Group,
   Stack,
   Text,
@@ -12,7 +11,6 @@ import {
   Box,
   SimpleGrid,
   Paper,
-  Tooltip,
 } from '@mantine/core';
 import {
   IconInfoCircle,
@@ -23,15 +21,25 @@ import {
 } from '@tabler/icons-react';
 import { navigateToEntity } from '../../../utils/linkNavigation';
 import { formatTimeToAmPm } from '../../../utils/dateUtils';
-import { getReminderBlockerDescriptors, REMINDER_BLOCKERS } from '../../../utils/medicationReminders';
+import {
+  getReminderBlockerDescriptors,
+  REMINDER_BLOCKERS,
+} from '../../../utils/medicationReminders';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import { useTagColors } from '../../../hooks/useTagColors';
 import StatusBadge from '../StatusBadge';
 import { ClickableTagBadge } from '../../common/ClickableTagBadge';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
 import MedicationTreatmentsList from './MedicationTreatmentsList';
-import MedicationRelationships from '../MedicationRelationships';
+import RecordLinkCard from '../../shared/RecordLinkCard';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { RECORD_OWNER_KINDS } from '../../../constants/injurySymptomLinks';
+import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
 import logger from '../../../services/logger';
+import RecordVisitsTab from '../../shared/RecordVisitsTab';
+import { rememberEditTab } from '../../../utils/editTabHandoff';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
 
 const MedicationViewModal = ({
   isOpen,
@@ -39,10 +47,7 @@ const MedicationViewModal = ({
   medication,
   onEdit,
   navigate,
-  onError,
-  onFileUploadComplete,
   practitioners = [],
-  conditions = [],
   disableEdit = false,
   disableEditTooltip,
 }) => {
@@ -161,14 +166,19 @@ const MedicationViewModal = ({
             <Tabs.Tab value="reminders" leftSection={<IconBell size={16} />}>
               {t('medical:medications.reminders.tabLabel', 'Reminders')}
             </Tabs.Tab>
-            <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
-              {t('shared:tabs.notes', 'Notes')}
-            </Tabs.Tab>
+            <RecordLinkTabButtons
+              recordPath="medications"
+              recordId={medication.id}
+              isViewMode
+            />
             <Tabs.Tab
               value="documents"
               leftSection={<IconFileText size={16} />}
             >
               {t('shared:tabs.documents', 'Documents')}
+            </Tabs.Tab>
+            <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
+              {t('shared:tabs.notes', 'Notes')}
             </Tabs.Tab>
           </Tabs.List>
 
@@ -338,20 +348,6 @@ const MedicationViewModal = ({
                     </Group>
                   </div>
                 )}
-
-                {/* Related Conditions */}
-                <div>
-                  <Title order={4} mb="sm">
-                    {t('shared:labels.relatedConditions', 'Related Conditions')}
-                  </Title>
-                  <MedicationRelationships
-                    direction="medication"
-                    medicationId={medication.id}
-                    conditions={conditions}
-                    navigate={navigate}
-                    isViewMode={true}
-                  />
-                </div>
 
                 {/* Used in Treatments */}
                 <div>
@@ -531,7 +527,15 @@ const MedicationViewModal = ({
                             <Badge key={day} variant="outline" color="blue">
                               {t(
                                 `medical:medications.reminders.days.${['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'][day]}`,
-                                ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day]
+                                [
+                                  'Mon',
+                                  'Tue',
+                                  'Wed',
+                                  'Thu',
+                                  'Fri',
+                                  'Sat',
+                                  'Sun',
+                                ][day]
                               )}
                             </Badge>
                           ))}
@@ -561,6 +565,61 @@ const MedicationViewModal = ({
             </Box>
           </Tabs.Panel>
 
+          {/* Visits Tab */}
+          <Tabs.Panel value="visits">
+            <Box mt="md">
+              {activeTab === 'visits' && (
+                <RecordVisitsTab
+                  recordType="medications"
+                  recordId={medication.id}
+                  isViewMode
+                  navigate={navigate}
+                />
+              )}
+            </Box>
+          </Tabs.Panel>
+
+          {/* Conditions Tab */}
+          <Tabs.Panel value="conditions">
+            <Box mt="md">
+              {activeTab === 'conditions' && (
+                <RecordLinkCard
+                  kind="conditions"
+                  recordPath="medications"
+                  recordId={medication.id}
+                  isViewMode
+                  navigate={navigate}
+                />
+              )}
+            </Box>
+          </Tabs.Panel>
+
+          {/* Lab Results Tab */}
+          <Tabs.Panel value="labResults">
+            <Box mt="md">
+              {activeTab === 'labResults' && (
+                <RecordLinkCard
+                  kind="labResults"
+                  recordPath="medications"
+                  recordId={medication.id}
+                  isViewMode
+                  navigate={navigate}
+                />
+              )}
+            </Box>
+          </Tabs.Panel>
+
+          {/* Injuries and Symptoms Tabs */}
+          <RecordLinkPanels
+            kinds={RECORD_OWNER_KINDS.medications}
+            recordPath="medications"
+            record="medication"
+            recordId={medication.id}
+            activeTab={activeTab}
+            isViewMode
+            navigate={navigate}
+          />
+
           {/* Notes Tab */}
           <Tabs.Panel value="notes">
             <Box mt="md">
@@ -570,17 +629,13 @@ const MedicationViewModal = ({
                     {t('shared:fields.additionalNotes', 'Additional Notes')}
                   </Title>
                   <Paper withBorder p="sm" bg="var(--color-bg-secondary)">
-                    <Text
-                      size="sm"
-                      style={{ whiteSpace: 'pre-wrap' }}
-                      c={medication.notes ? 'inherit' : 'dimmed'}
-                    >
-                      {medication.notes ||
-                        t(
-                          'shared:labels.noNotesAvailable',
-                          'No notes available'
-                        )}
-                    </Text>
+                    <NotesView
+                      value={medication.notes}
+                      emptyText={t(
+                        'shared:labels.noNotesAvailable',
+                        'No notes available'
+                      )}
+                    />
                   </Paper>
                 </div>
 
@@ -589,17 +644,13 @@ const MedicationViewModal = ({
                     {t('shared:labels.sideEffects', 'Side Effects')}
                   </Title>
                   <Paper withBorder p="sm" bg="var(--color-bg-secondary)">
-                    <Text
-                      size="sm"
-                      style={{ whiteSpace: 'pre-wrap' }}
-                      c={medication.side_effects ? 'inherit' : 'dimmed'}
-                    >
-                      {medication.side_effects ||
-                        t(
-                          'medications.modal.noSideEffects',
-                          'No side effects reported'
-                        )}
-                    </Text>
+                    <NotesView
+                      value={medication.side_effects}
+                      emptyText={t(
+                        'medications.modal.noSideEffects',
+                        'No side effects reported'
+                      )}
+                    />
                   </Paper>
                 </div>
               </Stack>
@@ -617,56 +668,30 @@ const MedicationViewModal = ({
                   entityType="medication"
                   entityId={medication.id}
                   mode="view"
-                  onUploadComplete={(success, completedCount, failedCount) => {
-                    if (onFileUploadComplete) {
-                      onFileUploadComplete(
-                        success,
-                        completedCount,
-                        failedCount
-                      );
-                    }
-                  }}
                   onError={error => {
                     logger.error(
                       'Document manager error in medication view:',
                       error
                     );
-                    if (onError) {
-                      onError(error);
-                    }
                   }}
-                  showProgressModal={true}
                 />
               </Stack>
             </Box>
           </Tabs.Panel>
         </Tabs>
 
-        {/* Action Buttons */}
-        <Group justify="flex-end" mt="md">
-          <Tooltip
-            label={disableEditTooltip}
-            disabled={!disableEdit || !disableEditTooltip}
-          >
-            <span>
-              <Button
-                variant="light"
-                onClick={() => {
-                  onClose();
-                  setTimeout(() => {
-                    onEdit(medication);
-                  }, 100);
-                }}
-                disabled={disableEdit}
-              >
-                {t('medications.modal.editMedication', 'Edit Medication')}
-              </Button>
-            </span>
-          </Tooltip>
-          <Button variant="filled" onClick={onClose}>
-            {t('shared:labels.close', 'Close')}
-          </Button>
-        </Group>
+        <ViewModalFooter
+          onClose={onClose}
+          onEdit={() => {
+            rememberEditTab('medications', activeTab);
+            onClose();
+            setTimeout(() => {
+              onEdit(medication);
+            }, 100);
+          }}
+          disableEdit={disableEdit}
+          disableEditTooltip={disableEditTooltip}
+        />
       </Stack>
     </Modal>
   );

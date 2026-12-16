@@ -79,7 +79,7 @@ def get_lab_test_components_by_lab_result(
         handle_not_found(db_lab_result, "Lab result", request)
 
         # Verify patient access through the lab result
-        deps.verify_patient_access(db_lab_result.patient_id, db, current_user)
+        deps.verify_patient_view_access(db_lab_result.patient_id, db, current_user)
 
         # Get components with optional filtering
         if category or status:
@@ -119,7 +119,9 @@ def get_lab_test_component(
     assert db_component is not None
 
     # Verify patient access through the lab result
-    deps.verify_patient_access(db_component.lab_result.patient_id, db, current_user)
+    deps.verify_patient_view_access(
+        db_component.lab_result.patient_id, db, current_user
+    )
 
     # Convert to response format with lab result data
     result_dict = {
@@ -179,7 +181,9 @@ def create_lab_test_component(
         handle_not_found(db_lab_result, "Lab result", request)
 
         # Verify patient access
-        deps.verify_patient_access(db_lab_result.patient_id, db, current_user)
+        deps.verify_patient_access(
+            db_lab_result.patient_id, db, current_user, required_permission="edit"
+        )
 
         # Set the lab_result_id from the URL parameter
         lab_test_component_in.lab_result_id = lab_result_id
@@ -219,7 +223,9 @@ def create_lab_test_components_bulk(
         handle_not_found(db_lab_result, "Lab result", request)
 
         # Verify patient access
-        deps.verify_patient_access(db_lab_result.patient_id, db, current_user)
+        deps.verify_patient_access(
+            db_lab_result.patient_id, db, current_user, required_permission="edit"
+        )
 
         # Set the lab_result_id from the URL parameter
         bulk_data.lab_result_id = lab_result_id
@@ -310,7 +316,9 @@ def update_lab_test_component(
 
         # Verify patient access through the lab result
         db_lab_result = lab_result.get(db, db_component.lab_result_id)
-        deps.verify_patient_access(db_lab_result.patient_id, db, current_user)
+        deps.verify_patient_access(
+            db_lab_result.patient_id, db, current_user, required_permission="edit"
+        )
 
         # Update the component
         db_component = handle_update_with_logging(
@@ -344,7 +352,9 @@ def delete_lab_test_component(
 
         # Verify patient access through the lab result
         db_lab_result = lab_result.get(db, db_component.lab_result_id)
-        deps.verify_patient_access(db_lab_result.patient_id, db, current_user)
+        deps.verify_patient_access(
+            db_lab_result.patient_id, db, current_user, required_permission="edit"
+        )
 
         # Delete the component
         handle_delete_with_logging(
@@ -385,7 +395,7 @@ def search_lab_test_components(
         if lab_result_id:
             db_lab_result = lab_result.get(db, lab_result_id)
             handle_not_found(db_lab_result, "Lab result", request)
-            deps.verify_patient_access(db_lab_result.patient_id, db, current_user)
+            deps.verify_patient_view_access(db_lab_result.patient_id, db, current_user)
 
         # Search components with patient filter to avoid N+1 queries
         components = lab_test_component.search_components(
@@ -422,7 +432,7 @@ def get_abnormal_lab_test_components(
         if lab_result_id:
             db_lab_result = lab_result.get(db, lab_result_id)
             handle_not_found(db_lab_result, "Lab result", request)
-            deps.verify_patient_access(db_lab_result.patient_id, db, current_user)
+            deps.verify_patient_view_access(db_lab_result.patient_id, db, current_user)
 
         # Get abnormal results with patient filter to avoid N+1 queries
         components = lab_test_component.get_abnormal_results(
@@ -454,7 +464,7 @@ def get_lab_test_component_statistics(
         handle_not_found(db_lab_result, "Lab result", request)
 
         # Verify patient access
-        deps.verify_patient_access(db_lab_result.patient_id, db, current_user)
+        deps.verify_patient_view_access(db_lab_result.patient_id, db, current_user)
 
         # Get statistics
         stats = lab_test_component.get_statistics_by_lab_result(
@@ -513,7 +523,7 @@ def get_all_components_for_patient(
 
     results = []
     with handle_database_errors(request=request):
-        deps.verify_patient_access(patient_id, db, current_user)
+        deps.verify_patient_view_access(patient_id, db, current_user)
 
         components = lab_test_component.get_all_for_patient(
             db, patient_id=patient_id, limit=limit
@@ -556,6 +566,7 @@ def get_all_components_for_patient(
                     completed_date=parent.completed_date if parent else None,
                     ordered_date=parent.ordered_date if parent else None,
                     facility=parent.facility if parent else None,
+                    is_legacy=getattr(comp, "is_legacy", False),
                 )
             )
 
@@ -587,7 +598,7 @@ def get_component_catalog(
 
     with handle_database_errors(request=request):
         # Verify patient access
-        deps.verify_patient_access(patient_id, db, current_user)
+        deps.verify_patient_view_access(patient_id, db, current_user)
 
         # Sanitize search input if provided
         validated_search = None
@@ -626,8 +637,12 @@ def get_component_defaults(
     *,
     request: Request,
     patient_id: int,
-    test_name: Optional[str] = Query(None, description="Test name to look up defaults for"),
-    test_code: Optional[str] = Query(None, description="Test code to look up defaults for"),
+    test_name: Optional[str] = Query(
+        None, description="Test name to look up defaults for"
+    ),
+    test_code: Optional[str] = Query(
+        None, description="Test code to look up defaults for"
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(deps.get_current_user),
 ):
@@ -645,7 +660,7 @@ def get_component_defaults(
         )
 
     with handle_database_errors(request=request):
-        deps.verify_patient_access(patient_id, db, current_user)
+        deps.verify_patient_view_access(patient_id, db, current_user)
 
         component = None
 
@@ -705,6 +720,25 @@ def get_component_defaults(
 
 
 # Helper function for trend statistics
+def resolve_series_result_type(components: List[Any]) -> str:
+    """The result type a trend series is treated as.
+
+    A series that mixes types is quantitative when any point is, the same rule
+    calculate_trend_statistics applies to its statistics, so the type the chart is
+    chosen by agrees with the numbers shown beside it. Without a quantitative point
+    the most recent point's type decides. A newest status-only legacy result
+    therefore no longer turns a numeric series into a status chart (#1425).
+    """
+    result_types = {
+        getattr(c, "result_type", None) or "quantitative" for c in components
+    }
+    if "quantitative" in result_types:
+        return "quantitative"
+    if len(result_types) == 1:
+        return result_types.pop()
+    return getattr(components[0], "result_type", None) or "quantitative"
+
+
 def calculate_trend_statistics(
     components: List[Any],
 ) -> LabTestComponentTrendStatistics:
@@ -733,7 +767,7 @@ def calculate_trend_statistics(
 
     result_type = result_types.pop()
 
-    if result_type in ("qualitative", "textual"):
+    if result_type in ("qualitative", "textual", "status_only"):
         return _calculate_qualitative_statistics(components, count)
 
     return _calculate_quantitative_statistics(components, count)
@@ -742,11 +776,19 @@ def calculate_trend_statistics(
 def _calculate_qualitative_statistics(
     components: List[Any], count: int
 ) -> LabTestComponentTrendStatistics:
-    """Calculate statistics for qualitative trend data."""
-    # Count occurrences of each qualitative value
+    """Calculate statistics for qualitative and status_only trend data.
+
+    "status_only" legacy components (#1025) have no qualitative_value - they only
+    ever carry a normal/abnormal/... interpretation on `status` - so the summary
+    falls back to status for those rather than bucketing them all as "unknown".
+    """
+    # Count occurrences of each qualitative value (or status, for status_only rows)
     qualitative_summary: dict = {}
     for c in components:
-        qv = getattr(c, "qualitative_value", None) or "unknown"
+        if getattr(c, "result_type", None) == "status_only":
+            qv = getattr(c, "status", None) or "unknown"
+        else:
+            qv = getattr(c, "qualitative_value", None) or "unknown"
         qualitative_summary[qv] = qualitative_summary.get(qv, 0) + 1
 
     normal_count = sum(1 for c in components if c.status == "normal")
@@ -875,7 +917,7 @@ def get_lab_test_component_trends(
 
     with handle_database_errors(request=request):
         # Verify patient access
-        deps.verify_patient_access(patient_id, db, current_user)
+        deps.verify_patient_view_access(patient_id, db, current_user)
 
         # Validate and sanitize test_name
         validated_test_name = validate_search_input(test_name)
@@ -962,6 +1004,7 @@ def get_lab_test_component_trends(
                 result_type=component.result_type or "quantitative",
                 qualitative_value=component.qualitative_value,
                 textual_value=component.textual_value,
+                is_legacy=getattr(component, "is_legacy", False),
                 lab_result=LabResultBasicForTrend(
                     id=component.lab_result.id,
                     test_name=component.lab_result.test_name,
@@ -970,10 +1013,14 @@ def get_lab_test_component_trends(
             )
             data_points.append(data_point)
 
-        # Get unit, category, and result_type from most recent component
-        unit = components[0].unit
+        # Category comes from the most recent component. The unit is the most
+        # recent one that has a value: a legacy result recorded without a unit can
+        # be the newest point of a unit's trend (#1425) and must not blank it.
+        unit = next(
+            (c.unit for c in components if (c.unit or "").strip()), components[0].unit
+        )
         category = components[0].category
-        result_type = components[0].result_type or "quantitative"
+        result_type = resolve_series_result_type(components)
 
         # Build response
         response = LabTestComponentTrendResponse(

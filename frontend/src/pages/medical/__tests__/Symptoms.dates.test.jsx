@@ -115,7 +115,8 @@ vi.mock('@mantine/core', () => ({
   }),
 }));
 
-vi.mock('@tabler/icons-react', () => ({
+vi.mock('@tabler/icons-react', async importOriginal => ({
+  ...(await importOriginal()),
   IconStethoscope: props => <span {...props} />,
   IconPlus: props => <span {...props} />,
   IconTrash: props => <span {...props} />,

@@ -5,26 +5,30 @@ import {
   Box,
   Stack,
   Group,
-  Button,
   Text,
   Badge,
   Grid,
   Paper,
   Divider,
-  Tooltip,
 } from '@mantine/core';
 import {
   IconInfoCircle,
   IconBandage,
   IconFileText,
   IconNotes,
-  IconEdit,
   IconCalendar,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import { navigateToEntity } from '../../../utils/linkNavigation';
+import RecordVisitsTab from '../../shared/RecordVisitsTab';
+import { rememberEditTab } from '../../../utils/editTabHandoff';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { OWNER_LINK_KINDS } from '../../../constants/injurySymptomLinks';
+import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
 
 const InjuryViewModal = ({
   isOpen,
@@ -94,6 +98,7 @@ const InjuryViewModal = ({
   // Format severity display
   const formatSeverity = severity => {
     const map = {
+      none: t('common:severity.none', 'None - No discomfort'),
       mild: t('common:severity.mild', 'Mild'),
       moderate: t('common:severity.moderate', 'Moderate'),
       severe: t('common:severity.severe', 'Severe'),
@@ -108,6 +113,7 @@ const InjuryViewModal = ({
   // Get severity color
   const getSeverityColor = severity => {
     const colors = {
+      none: 'gray',
       mild: 'blue',
       moderate: 'yellow',
       severe: 'orange',
@@ -117,16 +123,22 @@ const InjuryViewModal = ({
   };
 
   // Field display component
-  const FieldDisplay = ({ label, value, children }) => (
+  const FieldDisplay = ({ label, value, markdown, children }) => (
     <Box mb="sm">
       <Text size="xs" c="dimmed" mb={2}>
         {label}
       </Text>
-      {children || (
-        <Text size="sm" fw={500}>
-          {value || t('shared:labels.notSpecified', 'Not specified')}
-        </Text>
-      )}
+      {children ||
+        (markdown ? (
+          <NotesView
+            value={value}
+            emptyText={t('shared:labels.notSpecified', 'Not specified')}
+          />
+        ) : (
+          <Text size="sm" fw={500}>
+            {value || t('shared:labels.notSpecified', 'Not specified')}
+          </Text>
+        ))}
     </Box>
   );
 
@@ -174,8 +186,13 @@ const InjuryViewModal = ({
               {t('shared:tabs.overview', 'Overview')}
             </Tabs.Tab>
             <Tabs.Tab value="treatment" leftSection={<IconBandage size={16} />}>
-              {t('shared:labels.treatment', 'Treatment')}
+              {t('shared:tabs.careAndRecovery', 'Care and Recovery')}
             </Tabs.Tab>
+            <RecordLinkTabButtons
+              recordPath="injuries"
+              recordId={injury.id}
+              isViewMode
+            />
             <Tabs.Tab
               value="documents"
               leftSection={<IconFileText size={16} />}
@@ -289,6 +306,7 @@ const InjuryViewModal = ({
                 <FieldDisplay
                   label={t('injuries.mechanism.label', 'How It Happened')}
                   value={injury.mechanism}
+                  markdown
                 />
                 <Divider my="md" />
                 <FieldDisplay
@@ -297,11 +315,13 @@ const InjuryViewModal = ({
                     'Treatment Received'
                   )}
                   value={injury.treatment_received}
+                  markdown
                 />
                 <Divider my="md" />
                 <FieldDisplay
                   label={t('injuries.recoveryNotes.label', 'Recovery Notes')}
                   value={injury.recovery_notes}
+                  markdown
                 />
               </Paper>
             </Box>
@@ -313,8 +333,32 @@ const InjuryViewModal = ({
               <DocumentManagerWithProgress
                 entityType="injury"
                 entityId={injury.id}
-                readOnly={true}
               />
+            </Box>
+          </Tabs.Panel>
+
+          {/* Linked record tabs */}
+          <RecordLinkPanels
+            kinds={OWNER_LINK_KINDS.injuries}
+            recordPath="injuries"
+            record="injury"
+            recordId={injury.id}
+            activeTab={activeTab}
+            isViewMode
+            navigate={navigate}
+          />
+
+          {/* Visits Tab */}
+          <Tabs.Panel value="visits">
+            <Box mt="md">
+              {activeTab === 'visits' && (
+                <RecordVisitsTab
+                  recordType="injuries"
+                  recordId={injury.id}
+                  isViewMode
+                  navigate={navigate}
+                />
+              )}
             </Box>
           </Tabs.Panel>
 
@@ -325,33 +369,22 @@ const InjuryViewModal = ({
                 <FieldDisplay
                   label={t('shared:fields.additionalNotes', 'Additional Notes')}
                   value={injury.notes}
+                  markdown
                 />
               </Paper>
             </Box>
           </Tabs.Panel>
         </Tabs>
 
-        {/* Actions */}
-        <Divider />
-        <Group justify="flex-end">
-          <Button variant="subtle" onClick={onClose}>
-            {t('shared:labels.close', 'Close')}
-          </Button>
-          <Tooltip
-            label={disableEditTooltip}
-            disabled={!disableEdit || !disableEditTooltip}
-          >
-            <span>
-              <Button
-                leftSection={<IconEdit size={16} />}
-                onClick={() => onEdit(injury)}
-                disabled={disableEdit}
-              >
-                {t('shared:labels.edit', 'Edit')}
-              </Button>
-            </span>
-          </Tooltip>
-        </Group>
+        <ViewModalFooter
+          onClose={onClose}
+          onEdit={() => {
+            rememberEditTab('injuries', activeTab);
+            onEdit(injury);
+          }}
+          disableEdit={disableEdit}
+          disableEditTooltip={disableEditTooltip}
+        />
       </Stack>
     </Modal>
   );

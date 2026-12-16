@@ -2,7 +2,6 @@ from sqlalchemy import (
     JSON,
     Boolean,
     Column,
-    DateTime,
     Float,
     ForeignKey,
     Index,
@@ -13,6 +12,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class Practice(Base):
@@ -33,9 +33,9 @@ class Practice(Base):
     locations = Column(JSON, nullable=True)  # Array of location objects
 
     # Timestamps
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
@@ -57,9 +57,9 @@ class MedicalSpecialty(Base):
     is_active = Column(Boolean, nullable=False, default=True)
 
     # Timestamps
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
@@ -88,24 +88,45 @@ class Practitioner(Base):
     rating = Column(Float, nullable=True)  # Rating from 0.0 to 5.0
 
     # Timestamps
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
     practice_rel = orm_relationship("Practice", back_populates="practitioners")
     specialty_rel = orm_relationship("MedicalSpecialty", back_populates="practitioners")
-    patients = orm_relationship("Patient", back_populates="practitioner")
-    medications = orm_relationship("Medication", back_populates="practitioner")
-    encounters = orm_relationship("Encounter", back_populates="practitioner")
-    lab_results = orm_relationship("LabResult", back_populates="practitioner")
-    immunizations = orm_relationship("Immunization", back_populates="practitioner")
-    procedures = orm_relationship("Procedure", back_populates="practitioner")
-    treatments = orm_relationship("Treatment", back_populates="practitioner")
-    conditions = orm_relationship("Condition", back_populates="practitioner")
-    vitals = orm_relationship("Vitals", back_populates="practitioner")
-    injuries = orm_relationship("Injury", back_populates="practitioner")
+    # Leave links for the database to refuse, so a delete cannot silently clear them
+    patients = orm_relationship(
+        "Patient", back_populates="practitioner", passive_deletes="all"
+    )
+    medications = orm_relationship(
+        "Medication", back_populates="practitioner", passive_deletes="all"
+    )
+    encounters = orm_relationship(
+        "Encounter", back_populates="practitioner", passive_deletes="all"
+    )
+    lab_results = orm_relationship(
+        "LabResult", back_populates="practitioner", passive_deletes="all"
+    )
+    immunizations = orm_relationship(
+        "Immunization", back_populates="practitioner", passive_deletes="all"
+    )
+    procedures = orm_relationship(
+        "Procedure", back_populates="practitioner", passive_deletes="all"
+    )
+    treatments = orm_relationship(
+        "Treatment", back_populates="practitioner", passive_deletes="all"
+    )
+    conditions = orm_relationship(
+        "Condition", back_populates="practitioner", passive_deletes="all"
+    )
+    vitals = orm_relationship(
+        "Vitals", back_populates="practitioner", passive_deletes="all"
+    )
+    injuries = orm_relationship(
+        "Injury", back_populates="practitioner", passive_deletes="all"
+    )
     medical_equipment = orm_relationship(
         "MedicalEquipment", back_populates="practitioner"
     )
@@ -177,9 +198,9 @@ class Pharmacy(Base):
     )  # e.g., "Vaccinations, Medication Therapy Management"
 
     # Timestamps
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships

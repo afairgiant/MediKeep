@@ -5,7 +5,7 @@
  * popular tag chips, and a date range picker with quick presets.
  */
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import {
   Paper,
   Stack,
@@ -27,81 +27,41 @@ import { DatePickerInput } from '@mantine/dates';
 import {
   IconFilter,
   IconTag,
-  IconAlertTriangle,
-  IconStethoscope,
-  IconPill,
-  IconVaccine,
-  IconMedicalCross,
-  IconHeartbeat,
-  IconCalendarEvent,
-  IconFlask,
   IconChevronLeft,
   IconChevronRight,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { usePersistedToggle } from '../../hooks/usePersistedToggle.js';
 import { ClickableTagBadge } from '../common/ClickableTagBadge';
+import { formatDateInputChange } from '../../utils/dateUtils';
+import {
+  SEARCH_RECORD_TYPES,
+  type SearchRecordType,
+} from '../../constants/searchRecordTypes';
 
 // ---------------------------------------------------------------------------
-// Constants
+// Helpers
 // ---------------------------------------------------------------------------
 
-export const RECORD_TYPES = [
-  {
-    value: 'medications',
-    labelKey: 'shared:categories.medications',
-    icon: IconPill,
-    color: 'green',
-  },
-  {
-    value: 'conditions',
-    labelKey: 'shared:categories.conditions',
-    icon: IconStethoscope,
-    color: 'blue',
-  },
-  {
-    value: 'lab_results',
-    labelKey: 'shared:categories.lab_results',
-    icon: IconFlask,
-    color: 'indigo',
-  },
-  {
-    value: 'procedures',
-    labelKey: 'shared:categories.procedures',
-    icon: IconMedicalCross,
-    color: 'violet',
-  },
-  {
-    value: 'immunizations',
-    labelKey: 'shared:categories.immunizations',
-    icon: IconVaccine,
-    color: 'orange',
-  },
-  {
-    value: 'treatments',
-    labelKey: 'shared:categories.treatments',
-    icon: IconHeartbeat,
-    color: 'pink',
-  },
-  {
-    value: 'encounters',
-    labelKey: 'search.types.encounters',
-    icon: IconCalendarEvent,
-    color: 'teal',
-  },
-  {
-    value: 'allergies',
-    labelKey: 'shared:categories.allergies',
-    icon: IconAlertTriangle,
-    color: 'red',
-  },
-  {
-    value: 'vitals',
-    labelKey: 'shared:categories.vitals',
-    icon: IconHeartbeat,
-    color: 'cyan',
-  },
-] as const;
+/**
+ * Return record types ordered alphabetically by their translated label, using
+ * the user's locale so non-Latin and accented labels sort correctly.
+ */
+export function sortRecordTypesByLabel<T extends SearchRecordType>(
+  recordTypes: readonly T[],
+  getLabel: (_labelKey: T['labelKey']) => string,
+  language: string
+): T[] {
+  let collator: Intl.Collator;
+  try {
+    collator = new Intl.Collator(language, { sensitivity: 'base' });
+  } catch {
+    collator = new Intl.Collator(undefined, { sensitivity: 'base' });
+  }
+  return [...recordTypes].sort((a, b) =>
+    collator.compare(getLabel(a.labelKey), getLabel(b.labelKey))
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Types
@@ -178,7 +138,12 @@ export function SearchFilterSidebar({
   dateRange,
   onDateRangeChange,
 }: SearchFilterSidebarProps) {
-  const { t } = useTranslation(['common', 'shared']);
+  const { t, i18n } = useTranslation(['common', 'shared']);
+  const sortedRecordTypes = useMemo(
+    () =>
+      sortRecordTypesByLabel(SEARCH_RECORD_TYPES, key => t(key), i18n.language),
+    [t, i18n.language]
+  );
   const [collapsed, setCollapsed] = usePersistedToggle(
     'search_sidebar_collapsed',
     false
@@ -240,8 +205,7 @@ export function SearchFilterSidebar({
         return false;
       }
 
-      const normalizeToDate = (d: Date): string =>
-        d.toISOString().split('T')[0];
+      const normalizeToDate = (d: Date): string => formatDateInputChange(d);
 
       return (
         normalizeToDate(dateRange[0]) === normalizeToDate(presetRange[0]) &&
@@ -257,7 +221,7 @@ export function SearchFilterSidebar({
       : []),
     { value: 'date_desc', label: t('search.sortDateNewest') },
     { value: 'date_asc', label: t('search.sortDateOldest') },
-    { value: 'title', label: t('search.sortTitle') },
+    { value: 'title', label: t('shared:labels.name') },
   ];
 
   // ----- Collapsed strip -----
@@ -346,7 +310,7 @@ export function SearchFilterSidebar({
         <Text size="sm" fw={500} c="dimmed">
           {t('search.recordTypes')}
         </Text>
-        {RECORD_TYPES.map(recordType => {
+        {sortedRecordTypes.map(recordType => {
           const IconComponent = recordType.icon;
           return (
             <Checkbox

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PropTypes from 'prop-types';
 import {
   Modal,
   Stack,
@@ -6,28 +7,30 @@ import {
   Text,
   Paper,
   Group,
-  Button,
   Badge,
   Tabs,
   Box,
   SimpleGrid,
-  Tooltip,
 } from '@mantine/core';
 import {
   IconInfoCircle,
   IconStethoscope,
   IconNotes,
   IconFileText,
-  IconFlask,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
-import EncounterLabResultRelationships from './EncounterLabResultRelationships';
+import { VisitLinkTabButtons, VisitLinkTabPanels } from './VisitLinkTabs';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import { useTagColors } from '../../../hooks/useTagColors';
 import { ClickableTagBadge } from '../../common/ClickableTagBadge';
-import { navigateToEntity } from '../../../utils/linkNavigation';
 import logger from '../../../services/logger';
+import { rememberEditTab } from '../../../utils/editTabHandoff';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
+import UpcomingVisitBadge from './UpcomingVisitBadge';
+import { withStartTime } from '../../../utils/upcomingVisits';
+import { formatReminderOffset } from '../../../utils/visitReminders';
 
 const VisitViewModal = ({
   isOpen,
@@ -35,14 +38,10 @@ const VisitViewModal = ({
   visit,
   onEdit,
   practitioners,
-  conditions,
   navigate,
-  onFileUploadComplete,
   isBlocking,
   onError,
-  labResults,
-  encounterLabResults,
-  fetchEncounterLabResults,
+  patientId,
   disableEdit = false,
   disableEditTooltip,
 }) => {
@@ -73,27 +72,15 @@ const VisitViewModal = ({
     }
   };
 
+  // The document manager shows its errors inside this dialog. They are only
+  // logged here: passing them to onError would show them again on the page.
   const handleDocumentError = error => {
-    handleError(error, 'document_manager');
-  };
-
-  const handleDocumentUploadComplete = (
-    success,
-    completedCount,
-    failedCount
-  ) => {
-    logger.info('visits_view_upload_completed', {
-      message: 'File upload completed in visits view',
+    logger.error('document_manager_error', {
+      message: 'Document manager error in visit view',
       visitId: visit?.id,
-      success,
-      completedCount,
-      failedCount,
+      error,
       component: 'VisitViewModal',
     });
-
-    if (onFileUploadComplete) {
-      onFileUploadComplete(success, completedCount, failedCount);
-    }
   };
 
   const getPractitionerDisplay = practitionerId => {
@@ -112,11 +99,6 @@ const VisitViewModal = ({
     return t('shared:labels.practitionerId', 'Practitioner ID: {{id}}', {
       id: practitionerId,
     });
-  };
-
-  const getConditionDetails = conditionId => {
-    if (!conditionId || !conditions) return null;
-    return conditions.find(c => c.id === conditionId);
   };
 
   const getPriorityColor = priority => {
@@ -157,7 +139,6 @@ const VisitViewModal = ({
     const practitioner = practitioners.find(
       p => p.id === parseInt(visit.practitioner_id)
     );
-    const condition = getConditionDetails(visit.condition_id);
 
     return (
       <Modal
@@ -190,6 +171,7 @@ const VisitViewModal = ({
                     t('visits.viewModal.generalVisit', 'General Visit')}
                 </Title>
                 <Group gap="xs">
+                  <UpcomingVisitBadge visit={visit} />
                   {visit.visit_type && (
                     <Badge
                       color={getVisitTypeColor(visit.visit_type)}
@@ -228,22 +210,15 @@ const VisitViewModal = ({
               >
                 {t('visits.viewModal.tabs.clinical', 'Clinical')}
               </Tabs.Tab>
-              {fetchEncounterLabResults && (
-                <Tabs.Tab
-                  value="lab-results"
-                  leftSection={<IconFlask size={16} />}
-                >
-                  {t('shared:categories.lab_results', 'Lab Results')}
-                </Tabs.Tab>
-              )}
-              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
-                {t('shared:tabs.notes', 'Notes')}
-              </Tabs.Tab>
+              <VisitLinkTabButtons visitId={visit.id} isViewMode />
               <Tabs.Tab
                 value="documents"
                 leftSection={<IconFileText size={16} />}
               >
                 {t('shared:tabs.documents', 'Documents')}
+              </Tabs.Tab>
+              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
+                {t('shared:tabs.notes', 'Notes')}
               </Tabs.Tab>
             </Tabs.List>
 
@@ -263,7 +238,9 @@ const VisitViewModal = ({
                         <Text fw={500} size="sm" c="dimmed">
                           {t('shared:labels.date', 'Date')}
                         </Text>
-                        <Text>{formatDate(visit.date)}</Text>
+                        <Text>
+                          {withStartTime(formatDate(visit.date), visit)}
+                        </Text>
                       </Stack>
                       <Stack gap="xs">
                         <Text fw={500} size="sm" c="dimmed">
@@ -313,6 +290,19 @@ const VisitViewModal = ({
                                 { minutes: visit.duration_minutes }
                               )
                             : t('shared:labels.notSpecified', 'Not specified')}
+                        </Text>
+                      </Stack>
+                      <Stack gap="xs">
+                        <Text fw={500} size="sm" c="dimmed">
+                          {t('medical:visits.reminders.tabLabel', 'Reminders')}
+                        </Text>
+                        <Text c={visit.reminder_enabled ? 'inherit' : 'dimmed'}>
+                          {visit.reminder_enabled &&
+                          visit.reminder_offsets?.length
+                            ? visit.reminder_offsets
+                                .map(offset => formatReminderOffset(offset, t))
+                                .join(', ')
+                            : t('medical:visits.reminders.off', 'Off')}
                         </Text>
                       </Stack>
                     </SimpleGrid>
@@ -369,33 +359,6 @@ const VisitViewModal = ({
                     </SimpleGrid>
                   </div>
 
-                  {condition && (
-                    <div>
-                      <Title order={4} mb="sm">
-                        {t(
-                          'shared:labels.relatedCondition',
-                          'Related Condition'
-                        )}
-                      </Title>
-                      <Text
-                        c="blue"
-                        style={{
-                          cursor: 'pointer',
-                          textDecoration: 'underline',
-                        }}
-                        onClick={() =>
-                          navigateToEntity('condition', condition.id, navigate)
-                        }
-                        title={t(
-                          'shared:labels.viewConditionDetails',
-                          'View condition details'
-                        )}
-                      >
-                        {condition.diagnosis}
-                      </Text>
-                    </div>
-                  )}
-
                   <div>
                     <Title order={4} mb="sm">
                       {t(
@@ -420,10 +383,14 @@ const VisitViewModal = ({
                         <Text fw={500} size="sm" c="dimmed">
                           {t('shared:labels.diagnosis', 'Diagnosis')}
                         </Text>
-                        <Text c={visit.diagnosis ? 'inherit' : 'dimmed'}>
-                          {visit.diagnosis ||
-                            t('shared:labels.notSpecified', 'Not specified')}
-                        </Text>
+                        <NotesView
+                          value={visit.diagnosis}
+                          emptyText={t(
+                            'shared:labels.notSpecified',
+                            'Not specified'
+                          )}
+                          size="md"
+                        />
                       </Stack>
                     </SimpleGrid>
                   </div>
@@ -431,21 +398,15 @@ const VisitViewModal = ({
               </Box>
             </Tabs.Panel>
 
-            {/* Lab Results Tab */}
-            {fetchEncounterLabResults && (
-              <Tabs.Panel value="lab-results">
-                <Box mt="md">
-                  <EncounterLabResultRelationships
-                    encounterId={visit.id}
-                    encounterLabResults={encounterLabResults}
-                    labResults={labResults}
-                    fetchEncounterLabResults={fetchEncounterLabResults}
-                    navigate={navigate}
-                    isViewMode={disableEdit}
-                  />
-                </Box>
-              </Tabs.Panel>
-            )}
+            {/* One read-only tab per linked record type */}
+            <VisitLinkTabPanels
+              key={visit.id}
+              activeTab={activeTab}
+              visitId={visit.id}
+              patientId={patientId}
+              isViewMode
+              navigate={navigate}
+            />
 
             {/* Notes Tab */}
             <Tabs.Panel value="notes">
@@ -458,9 +419,7 @@ const VisitViewModal = ({
                         {t('visits.viewModal.treatmentPlan', 'Treatment Plan')}
                       </Title>
                       <Paper withBorder p="sm" bg="var(--color-bg-secondary)">
-                        <Text style={{ whiteSpace: 'pre-wrap' }}>
-                          {visit.treatment_plan}
-                        </Text>
+                        <NotesView value={visit.treatment_plan} size="md" />
                       </Paper>
                     </div>
                   )}
@@ -475,9 +434,10 @@ const VisitViewModal = ({
                         )}
                       </Title>
                       <Paper withBorder p="sm" bg="var(--color-bg-secondary)">
-                        <Text style={{ whiteSpace: 'pre-wrap' }}>
-                          {visit.follow_up_instructions}
-                        </Text>
+                        <NotesView
+                          value={visit.follow_up_instructions}
+                          size="md"
+                        />
                       </Paper>
                     </div>
                   )}
@@ -488,16 +448,14 @@ const VisitViewModal = ({
                       {t('shared:fields.additionalNotes', 'Additional Notes')}
                     </Title>
                     <Paper withBorder p="sm" bg="var(--color-bg-secondary)">
-                      <Text
-                        style={{ whiteSpace: 'pre-wrap' }}
-                        c={visit.notes ? 'inherit' : 'dimmed'}
-                      >
-                        {visit.notes ||
-                          t(
-                            'shared:labels.noNotesAvailable',
-                            'No notes available'
-                          )}
-                      </Text>
+                      <NotesView
+                        value={visit.notes}
+                        emptyText={t(
+                          'shared:labels.noNotesAvailable',
+                          'No notes available'
+                        )}
+                        size="md"
+                      />
                     </Paper>
                   </div>
                 </Stack>
@@ -515,41 +473,26 @@ const VisitViewModal = ({
                     entityType="visit"
                     entityId={visit.id}
                     mode="view"
-                    onUploadComplete={handleDocumentUploadComplete}
                     onError={handleDocumentError}
-                    showProgressModal={true}
                   />
                 </Stack>
               </Box>
             </Tabs.Panel>
           </Tabs>
 
-          {/* Action Buttons */}
-          <Group justify="flex-end" mt="md">
-            <Tooltip
-              label={disableEditTooltip}
-              disabled={!disableEdit || !disableEditTooltip}
-            >
-              <span>
-                <Button
-                  variant="light"
-                  onClick={() => {
-                    onClose();
-                    // Small delay to ensure view modal is closed before opening edit modal
-                    setTimeout(() => {
-                      onEdit(visit);
-                    }, 100);
-                  }}
-                  disabled={disableEdit}
-                >
-                  {t('visits.viewModal.editVisit', 'Edit Visit')}
-                </Button>
-              </span>
-            </Tooltip>
-            <Button variant="filled" onClick={onClose}>
-              {t('shared:labels.close', 'Close')}
-            </Button>
-          </Group>
+          <ViewModalFooter
+            onClose={onClose}
+            onEdit={() => {
+              rememberEditTab('visits', activeTab);
+              onClose();
+              // Small delay to ensure view modal is closed before opening edit modal
+              setTimeout(() => {
+                onEdit(visit);
+              }, 100);
+            }}
+            disableEdit={disableEdit}
+            disableEditTooltip={disableEditTooltip}
+          />
         </Stack>
       </Modal>
     );
@@ -557,6 +500,20 @@ const VisitViewModal = ({
     handleError(error, 'render');
     return null;
   }
+};
+
+VisitViewModal.propTypes = {
+  isOpen: PropTypes.bool,
+  onClose: PropTypes.func,
+  visit: PropTypes.object,
+  onEdit: PropTypes.func,
+  practitioners: PropTypes.array,
+  navigate: PropTypes.func,
+  isBlocking: PropTypes.bool,
+  onError: PropTypes.func,
+  patientId: PropTypes.number,
+  disableEdit: PropTypes.bool,
+  disableEditTooltip: PropTypes.string,
 };
 
 export default VisitViewModal;

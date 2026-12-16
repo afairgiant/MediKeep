@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import PropTypes from 'prop-types';
 import {
   Modal,
   Tabs,
@@ -10,13 +11,11 @@ import {
   TextInput,
   Textarea,
   Select,
-  MultiSelect,
   Text,
   Title,
   Switch,
   Alert,
   ActionIcon,
-  Anchor,
   Chip,
 } from '@mantine/core';
 import { TimeInput } from '@mantine/dates';
@@ -26,7 +25,6 @@ import {
   IconPill,
   IconFileText,
   IconNotes,
-  IconStethoscope,
   IconBell,
   IconAlertCircle,
   IconTrash,
@@ -34,19 +32,37 @@ import {
   IconSend,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { useLinkPanelDescription } from '../../hooks/useLinkPanelDescription';
+import NotificationSettingsLink from '../shared/NotificationSettingsLink';
 import { medicationFormFields } from '../../utils/medicalFormFields';
-import { getReminderBlockerDescriptors, REMINDER_BLOCKERS } from '../../utils/medicationReminders';
+import {
+  getReminderBlockerDescriptors,
+  REMINDER_BLOCKERS,
+} from '../../utils/medicationReminders';
 import { useFormHandlers } from '../../hooks/useFormHandlers';
 import { formatDateInputChange, parseDateInput } from '../../utils/dateUtils';
 import { useDateFormat } from '../../hooks/useDateFormat';
 import FormLoadingOverlay from '../shared/FormLoadingOverlay';
 import DocumentManagerWithProgress from '../shared/DocumentManagerWithProgress';
-import { TagInput } from '../common/TagInput';
-import MedicationRelationships from './MedicationRelationships';
+import TagsField from '../shared/TagsField';
 import logger from '../../services/logger';
+import NotesField from '../shared/NotesField';
 import { apiService } from '../../services/api';
-import notificationApi from '../../services/api/notificationApi';
+import { useReminderChannelStatus } from '../../hooks/useReminderChannelStatus';
 import { notifySuccess, notifyError } from '../../utils/notifyTranslated';
+import RecordVisitsTab from '../shared/RecordVisitsTab';
+import { getRememberedEditTab } from '../../utils/editTabHandoff';
+import RecordLinkCard from '../shared/RecordLinkCard';
+import RecordLinkPanels from '../shared/RecordLinkPanels';
+import { RECORD_OWNER_KINDS } from '../../constants/injurySymptomLinks';
+import {
+  PENDING_LINK_FIELDS,
+  pendingByKind,
+} from '../../utils/pendingRecordLinks';
+import RecordLinkTabButtons from '../shared/RecordLinkTabButtons';
+import { useSubDialog } from '../../contexts/SubDialogContext';
+import FormErrorPopup from '../shared/FormErrorPopup';
+import RecordForm from '../shared/RecordForm';
 
 const REMINDER_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 // Mirrors MAX_REMINDER_TIMES in app/schemas/medication.py
@@ -55,6 +71,8 @@ const MAX_REMINDER_TIMES = 12;
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
 const MantineMedicationForm = ({
+  formError,
+  patientId,
   isOpen,
   onClose,
   title,
@@ -65,16 +83,17 @@ const MantineMedicationForm = ({
   pharmacies = [],
   editingMedication = null,
   isLoading = false,
-  conditions = [],
   navigate = null,
   children,
   statusMessage,
   onDocumentManagerRef,
   onFileUploadComplete,
-  onError,
 }) => {
   // Translation
   const { t } = useTranslation(['medical', 'common', 'shared']);
+  const linkPanelDescription = useLinkPanelDescription();
+  // Set when this dialog was opened from inside another one (inline create)
+  const subDialog = useSubDialog();
   const { dateInputFormat, dateParser } = useDateFormat();
 
   // Tab state management
@@ -82,40 +101,18 @@ const MantineMedicationForm = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Reminder-related state
-  const [hasReminderChannel, setHasReminderChannel] = useState(true);
   const [isSendingTestReminder, setIsSendingTestReminder] = useState(false);
 
   // Form handlers
   const { handleTextInputChange, handleCheckboxChange } =
     useFormHandlers(onInputChange);
 
-  // Check whether any notification channel is enabled for medication reminders.
-  // Used to surface a warning when the user enables reminders without a route
-  // for the notification to leave through. Fetched only when the Reminders tab
-  // is active (the warning lives there), and re-checked when switching between
-  // medications in the same modal so the warning reflects the channel state
-  // at the moment of editing, not the state at the first open.
-  useEffect(() => {
-    if (!isOpen || activeTab !== 'reminders') return;
-    let cancelled = false;
-    notificationApi
-      .getPreferenceMatrix()
-      .then(matrix => {
-        if (cancelled) return;
-        const channelStates =
-          matrix?.preferences?.medication_reminder_due || {};
-        const anyEnabled = Object.values(channelStates).some(Boolean);
-        setHasReminderChannel(anyEnabled);
-      })
-      .catch(() => {
-        // If the check fails we err on the side of NOT showing a warning —
-        // a transient API failure shouldn't block the form's primary purpose.
-        if (!cancelled) setHasReminderChannel(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, activeTab, editingMedication?.id]);
+  // Re-checked per medication so the warning reflects channels at the moment of editing
+  const [hasReminderChannel, setHasReminderChannel] = useReminderChannelStatus(
+    'medication_reminder_due',
+    isOpen && activeTab === 'reminders',
+    editingMedication?.id
+  );
 
   const handleSendTestReminder = async () => {
     if (!editingMedication?.id) return;
@@ -137,10 +134,7 @@ const MantineMedicationForm = ({
         setHasReminderChannel(false);
       } else {
         notifyError(
-          t(
-            'medications.reminders.testError',
-            'Failed to send test reminder'
-          )
+          t('medications.reminders.testError', 'Failed to send test reminder')
         );
       }
       logger.error('medication_reminder_test_failed', {
@@ -174,10 +168,6 @@ const MantineMedicationForm = ({
       error: error,
       component: 'MantineMedicationForm',
     });
-
-    if (onError) {
-      onError(error);
-    }
   };
 
   const handleDocumentUploadComplete = (
@@ -202,12 +192,14 @@ const MantineMedicationForm = ({
   // Reset tab when modal opens/closes
   useEffect(() => {
     if (isOpen) {
-      setActiveTab('basic');
+      setActiveTab(
+        subDialog ? 'basic' : getRememberedEditTab('medications', 'basic')
+      );
     }
     if (!isOpen) {
       setIsSubmitting(false);
     }
-  }, [isOpen]);
+  }, [isOpen, subDialog]);
 
   // Convert practitioners to options
   const practitionerOptions = practitioners.map(practitioner => ({
@@ -219,11 +211,6 @@ const MantineMedicationForm = ({
   const pharmacyOptions = pharmacies.map(pharmacy => ({
     value: String(pharmacy.id),
     label: pharmacy.name || pharmacy.brand || 'Pharmacy',
-  }));
-
-  const conditionOptions = conditions.map(c => ({
-    value: String(c.id),
-    label: `${c.diagnosis || `Condition #${c.id}`}${c.severity ? ` (${c.severity})` : ''}${c.status ? ` - ${c.status}` : ''}`,
   }));
 
   // Handle form submission
@@ -339,15 +326,23 @@ const MantineMedicationForm = ({
           />
         );
 
+      case 'markdown':
+        return (
+          <NotesField
+            {...commonProps}
+            name={field.name}
+            value={formData[field.name] || ''}
+            onChange={handleTextInputChange(field.name)}
+          />
+        );
+
       case 'switch':
         return (
           <Switch
             key={field.name}
             label={field.labelKey ? t(field.labelKey) : field.label}
             description={
-              field.descriptionKey
-                ? t(field.descriptionKey)
-                : field.description
+              field.descriptionKey ? t(field.descriptionKey) : field.description
             }
             checked={Boolean(formData[field.name])}
             onChange={event =>
@@ -383,8 +378,7 @@ const MantineMedicationForm = ({
                 </Text>
               )}
               {times.map((entry, index) => {
-                const isInvalid =
-                  entry !== '' && !REMINDER_TIME_RE.test(entry);
+                const isInvalid = entry !== '' && !REMINDER_TIME_RE.test(entry);
                 const isDuplicate =
                   entry !== '' &&
                   times.findIndex(other => other === entry) !== index;
@@ -422,7 +416,9 @@ const MantineMedicationForm = ({
                     <ActionIcon
                       variant="subtle"
                       color="red"
-                      onClick={() => setTimes(times.filter((_, i) => i !== index))}
+                      onClick={() =>
+                        setTimes(times.filter((_, i) => i !== index))
+                      }
                       aria-label={t(
                         'medications.reminders.times.removeAriaLabel',
                         'Remove time'
@@ -497,25 +493,17 @@ const MantineMedicationForm = ({
       case 'custom':
         if (field.component === 'TagInput') {
           return (
-            <Box key={field.name}>
-              <Text size="sm" fw={500} mb="xs">
-                {field.label}
-                {field.required && <span style={{ color: 'red' }}> *</span>}
-              </Text>
-              {field.description && (
-                <Text size="xs" c="dimmed" mb="xs">
-                  {field.description}
-                </Text>
-              )}
-              <TagInput
-                value={formData[field.name] || []}
-                onChange={tags => {
-                  onInputChange({ target: { name: field.name, value: tags } });
-                }}
-                placeholder={field.placeholder}
-                maxTags={field.maxTags}
-              />
-            </Box>
+            <TagsField
+              key={field.name}
+              value={formData[field.name] || []}
+              onChange={tags => {
+                onInputChange({ target: { name: field.name, value: tags } });
+              }}
+              label={commonProps.label}
+              description={commonProps.description}
+              placeholder={commonProps.placeholder}
+              maxTags={field.maxTags}
+            />
           );
         }
         return null;
@@ -538,7 +526,9 @@ const MantineMedicationForm = ({
   const remindersEnabled = Boolean(formData.reminder_enabled);
   const showNoChannelWarning = remindersEnabled && !hasReminderChannel;
   const reminderBlockerDescriptors = remindersEnabled
-    ? getReminderBlockerDescriptors(formData).filter(d => d.blocker !== REMINDER_BLOCKERS.DAY_NOT_ACTIVE)
+    ? getReminderBlockerDescriptors(formData).filter(
+        d => d.blocker !== REMINDER_BLOCKERS.DAY_NOT_ACTIVE
+      )
     : [];
 
   return (
@@ -548,7 +538,7 @@ const MantineMedicationForm = ({
       title={title}
       size="xl"
       centered
-      zIndex={2000}
+      zIndex={subDialog?.zIndex ?? 2000}
       closeOnClickOutside={!isLoading}
       closeOnEscape={!isLoading}
       styles={{
@@ -565,7 +555,10 @@ const MantineMedicationForm = ({
         type={statusMessage?.type || 'loading'}
       />
 
-      <form onSubmit={handleSubmit}>
+      {/* Mark mandatory fields `required`: RecordForm checks them on every tab */}
+      <RecordForm onSubmit={handleSubmit}>
+        {/* Why a save failed, in a popup over the form (dismissed with OK) */}
+        <FormErrorPopup error={formError} />
         <Stack gap="lg">
           {/* Tabbed Content */}
           <Tabs value={activeTab} onChange={setActiveTab}>
@@ -578,12 +571,6 @@ const MantineMedicationForm = ({
               </Tabs.Tab>
               <Tabs.Tab value="details" leftSection={<IconPill size={16} />}>
                 {t('shared:tabs.details')}
-              </Tabs.Tab>
-              <Tabs.Tab
-                value="conditions"
-                leftSection={<IconStethoscope size={16} />}
-              >
-                {t('shared:categories.conditions')}
               </Tabs.Tab>
               <Tabs.Tab
                 value="reminders"
@@ -604,9 +591,20 @@ const MantineMedicationForm = ({
               >
                 {t('medications.reminders.tabLabel', 'Reminders')}
               </Tabs.Tab>
-              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
-                {t('shared:tabs.notes')}
-              </Tabs.Tab>
+              {!subDialog && (
+                <RecordLinkTabButtons
+                  recordPath="medications"
+                  recordId={editingMedication?.id}
+                  pendingLinks={{
+                    visits: formData.pending_visit_links,
+                    labResults: formData.pending_lab_result_links,
+                    conditions: formData.pending_condition_links,
+                    ...pendingByKind(formData, RECORD_OWNER_KINDS.medications),
+                  }}
+                  activeTab={activeTab}
+                  onSelectTab={setActiveTab}
+                />
+              )}
               <Tabs.Tab
                 value="documents"
                 leftSection={<IconFileText size={16} />}
@@ -614,6 +612,9 @@ const MantineMedicationForm = ({
                 {editingMedication
                   ? t('shared:tabs.documents')
                   : t('shared:tabs.addFiles', 'Add Files')}
+              </Tabs.Tab>
+              <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
+                {t('shared:tabs.notes')}
               </Tabs.Tab>
             </Tabs.List>
 
@@ -649,41 +650,35 @@ const MantineMedicationForm = ({
               </Box>
             </Tabs.Panel>
 
-            {/* Conditions Tab */}
-            <Tabs.Panel value="conditions">
-              <Box mt="md">
-                {editingMedication ? (
-                  <MedicationRelationships
-                    direction="medication"
-                    medicationId={editingMedication.id}
-                    conditions={conditions}
-                    navigate={navigate}
-                    isViewMode={false}
-                  />
-                ) : (
-                  <MultiSelect
-                    label={t('common:buttons.linkConditions')}
-                    description={t(
-                      'medications.form.linkConditionsDescription'
-                    )}
-                    placeholder={t('common:modals.chooseConditionsToLink')}
-                    data={conditionOptions}
-                    value={formData.condition_ids || []}
-                    onChange={values => {
-                      onInputChange({
-                        target: { name: 'condition_ids', value: values },
-                      });
-                    }}
-                    searchable
-                    clearable
-                    comboboxProps={{ withinPortal: true, zIndex: 3000 }}
-                    nothingFoundMessage={t(
-                      'medications.form.noConditionsFound'
-                    )}
-                  />
-                )}
-              </Box>
-            </Tabs.Panel>
+            {/* Conditions Tab (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <Tabs.Panel value="conditions">
+                <Box mt="md">
+                  {activeTab === 'conditions' && (
+                    <RecordLinkCard
+                      kind="conditions"
+                      recordPath="medications"
+                      recordId={editingMedication?.id}
+                      description={linkPanelDescription(
+                        'conditions',
+                        'medication'
+                      )}
+                      patientId={patientId}
+                      pendingLinks={formData.pending_condition_links}
+                      onPendingChange={next =>
+                        onInputChange({
+                          target: {
+                            name: 'pending_condition_links',
+                            value: next,
+                          },
+                        })
+                      }
+                      navigate={navigate}
+                    />
+                  )}
+                </Box>
+              </Tabs.Panel>
+            )}
 
             {/* Reminders Tab */}
             <Tabs.Panel value="reminders">
@@ -704,12 +699,12 @@ const MantineMedicationForm = ({
                           'No notification channel is configured for medication reminders. Open Notification Settings to enable a channel.'
                         )}
                       </Text>
-                      <Anchor href="/settings/notifications" size="sm">
+                      <NotificationSettingsLink>
                         {t(
                           'medications.reminders.openSettings',
                           'Open Notification Settings'
                         )}
-                      </Anchor>
+                      </NotificationSettingsLink>
                     </Alert>
                   )}
                   {reminderBlockerDescriptors.length > 0 && (
@@ -724,7 +719,10 @@ const MantineMedicationForm = ({
                       <Stack gap={4}>
                         {reminderBlockerDescriptors.map(d => (
                           <Text size="sm" key={d.blocker}>
-                            {t(d.key, { ...d.params, defaultValue: d.defaultValue })}
+                            {t(d.key, {
+                              ...d.params,
+                              defaultValue: d.defaultValue,
+                            })}
                           </Text>
                         ))}
                       </Stack>
@@ -769,6 +767,81 @@ const MantineMedicationForm = ({
                 </Stack>
               </Box>
             </Tabs.Panel>
+
+            {/* Visits Tab */}
+            {!subDialog && (
+              <Tabs.Panel value="visits">
+                <Box mt="md">
+                  {activeTab === 'visits' && (
+                    <RecordVisitsTab
+                      recordType="medications"
+                      recordId={editingMedication?.id}
+                      description={linkPanelDescription('visits', 'medication')}
+                      patientId={patientId}
+                      pendingLinks={formData.pending_visit_links}
+                      onPendingChange={next =>
+                        onInputChange({
+                          target: { name: 'pending_visit_links', value: next },
+                        })
+                      }
+                      navigate={navigate}
+                    />
+                  )}
+                </Box>
+              </Tabs.Panel>
+            )}
+
+            {/* Lab Results Tab (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <Tabs.Panel value="labResults">
+                <Box mt="md">
+                  {activeTab === 'labResults' && (
+                    <RecordLinkCard
+                      kind="labResults"
+                      recordPath="medications"
+                      recordId={editingMedication?.id}
+                      description={linkPanelDescription(
+                        'labResults',
+                        'medication'
+                      )}
+                      patientId={patientId}
+                      pendingLinks={formData.pending_lab_result_links}
+                      onPendingChange={next =>
+                        onInputChange({
+                          target: {
+                            name: 'pending_lab_result_links',
+                            value: next,
+                          },
+                        })
+                      }
+                      navigate={navigate}
+                    />
+                  )}
+                </Box>
+              </Tabs.Panel>
+            )}
+
+            {/* Injuries and Symptoms Tabs (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <RecordLinkPanels
+                kinds={RECORD_OWNER_KINDS.medications}
+                recordPath="medications"
+                record="medication"
+                recordId={editingMedication?.id}
+                activeTab={activeTab}
+                patientId={patientId}
+                pendingLinks={pendingByKind(
+                  formData,
+                  RECORD_OWNER_KINDS.medications
+                )}
+                onPendingChange={(kind, next) =>
+                  onInputChange({
+                    target: { name: PENDING_LINK_FIELDS[kind], value: next },
+                  })
+                }
+                navigate={navigate}
+              />
+            )}
 
             {/* Notes Tab */}
             <Tabs.Panel value="notes">
@@ -828,9 +901,14 @@ const MantineMedicationForm = ({
             </Button>
           </Group>
         </Stack>
-      </form>
+      </RecordForm>
     </Modal>
   );
+};
+
+MantineMedicationForm.propTypes = {
+  formError: PropTypes.string,
+  patientId: PropTypes.number,
 };
 
 export default MantineMedicationForm;

@@ -1,4 +1,22 @@
 {
+  "entityNames": {
+    "allergy": "allergy",
+    "bloodDonation": "blood donation",
+    "condition": "condition",
+    "equipment": "equipment",
+    "familyMember": "family member",
+    "immunization": "immunization",
+    "injury": "injury",
+    "insurance": "insurance",
+    "labResult": "lab result",
+    "medication": "medication",
+    "pharmacy": "pharmacy",
+    "practitioner": "practitioner",
+    "procedure": "procedure",
+    "treatment": "treatment",
+    "visit": "visit",
+    "vitals": "vitals record"
+  },
   "allergies": {
     "allergen": {
       "description": "Name of the allergen",
@@ -75,11 +93,72 @@
       }
     }
   },
+  "bloodDonations": {
+    "loading": "Loading blood donations...",
+    "add": "+ Add Donation",
+    "addTitle": "Add Blood Donation",
+    "editTitle": "Edit Blood Donation",
+    "noneFound": "No Blood Donations Found",
+    "startAdding": "Start by logging your first blood donation.",
+    "addFirst": "Log Your First Donation",
+    "types": {
+      "whole_blood": "Whole Blood",
+      "plasma": "Plasma",
+      "platelets": "Platelets",
+      "double_red_cells": "Double Red Cells"
+    },
+    "fields": {
+      "donationDate": "Donation Date",
+      "donationType": "Donation Type",
+      "location": "Location",
+      "bloodPressure": "Blood Pressure",
+      "systolic": "Systolic (mmHg)",
+      "diastolic": "Diastolic (mmHg)",
+      "temperature": "Temperature",
+      "hemoglobin": "Hemoglobin"
+    },
+    "tabs": {
+      "donation": "Donation",
+      "screening": "Pre-donation Screening"
+    },
+    "form": {
+      "locationPlaceholder": "e.g., Red Cross blood drive, City Hospital",
+      "notesPlaceholder": "Additional notes about this donation",
+      "save": "Save Donation",
+      "update": "Update Donation",
+      "saving": "Saving donation...",
+      "vitalsNote": "Blood pressure and temperature are also recorded in Vital Signs."
+    },
+    "viewModal": {
+      "title": "Blood Donation Details",
+      "viewInVitals": "View in Vital Signs"
+    },
+    "eligibility": {
+      "title": "Next Donation",
+      "eligibleNow": "Eligible to donate now",
+      "nextDate": "Eligible again on {{date}}",
+      "daysRemaining_one": "{{count}} day remaining",
+      "daysRemaining_other": "{{count}} days remaining",
+      "basedOn": "Based on the {{type}} donation on {{date}} and a {{days}}-day interval",
+      "estimateNote": "This is only an estimate. The rules of the donation service take precedence.",
+      "noDonations": "No donations logged yet",
+      "loadError": "Could not calculate the next donation date"
+    },
+    "validation": {
+      "dateRequired": "Donation date is required",
+      "typeRequired": "Donation type is required",
+      "bpOrder": "Systolic must be greater than diastolic",
+      "outOfRange": "{{field}} must be between {{min}} and {{max}}"
+    },
+    "filters": {
+      "allTypes": "All Types",
+      "allLocations": "All Locations"
+    }
+  },
   "componentCatalog": {
     "fetchError": "Failed to load test catalog",
     "noData": "Add Lab Results to see them here.",
     "noResults": "No Test Results Found",
-    "readingCount_one": "{{count}} reading",
     "refRange": "Ref",
     "searchPlaceholder": "Search tests...",
     "sort": {
@@ -161,7 +240,15 @@
     }
   },
   "emergencyContacts": {
+    "entityName": "emergency contact",
+    "filters": {
+      "allRelationships": "All Relationships"
+    },
     "form": {
+      "actions": {
+        "create": "Create Emergency Contact",
+        "update": "Update Emergency Contact"
+      },
       "address": {
         "description": "Contact's address (optional)",
         "label": "Address",
@@ -190,14 +277,40 @@
         "placeholder": "Additional information (e.g., 'Available weekdays only', 'Speaks Spanish')"
       },
       "primaryPhone": {
-        "description": "Primary phone number",
         "label": "Primary Phone",
         "placeholder": "e.g., +1 555 123-4567"
       },
       "relationship": {
         "description": "Relationship to patient",
         "label": "Relationship",
-        "placeholder": "Select relationship"
+        "placeholder": "Select relationship",
+        "options": {
+          "aunt": "Aunt",
+          "brother": "Brother",
+          "caregiver": "Caregiver",
+          "child": "Child",
+          "cousin": "Cousin",
+          "daughter": "Daughter",
+          "father": "Father",
+          "friend": "Friend",
+          "grandchild": "Grandchild",
+          "granddaughter": "Granddaughter",
+          "grandfather": "Grandfather",
+          "grandmother": "Grandmother",
+          "grandparent": "Grandparent",
+          "grandson": "Grandson",
+          "guardian": "Guardian",
+          "mother": "Mother",
+          "neighbor": "Neighbor",
+          "other": "Other",
+          "parent": "Parent",
+          "partner": "Partner",
+          "sibling": "Sibling",
+          "sister": "Sister",
+          "son": "Son",
+          "spouse": "Spouse",
+          "uncle": "Uncle"
+        }
       },
       "secondaryPhone": {
         "description": "Optional secondary phone number",
@@ -254,6 +367,7 @@
           "critical": "🚨 Critical - Life-threatening",
           "mild": "💛 Mild - Minor impact",
           "moderate": "⚡ Moderate - Noticeable impact",
+          "none": "🚫 None - No discomfort",
           "severe": "⚠️ Severe - Significant impact"
         },
         "status": {
@@ -355,7 +469,9 @@
     },
     "form": {
       "linkStatusLinked": "✓ Linked to library: {{name}}",
-      "linkStatusUnlinked": "⚠ Not linked to library. Pick a vaccine from the dropdown to link."
+      "linkStatusKept": "✓ Linked to library",
+      "linkStatusUnlinked": "⚠ Not linked to library. Pick a vaccine from the dropdown to link.",
+      "linkStatusAmbiguous": "⚠ Matches several library entries. Pick the exact vaccine from the dropdown to link."
     },
     "history": {
       "dateRangePlaceholder": "Filter by date range",
@@ -533,6 +649,7 @@
         "lifeThreatening": "Life-threatening - Emergency care needed",
         "mild": "Mild - Minor discomfort",
         "moderate": "Moderate - Noticeable impact",
+        "none": "None - No discomfort",
         "severe": "Severe - Significant impact"
       },
       "placeholder": "Select severity"
@@ -839,6 +956,11 @@
         "placeholder": "e.g., https://member.insurance.com"
       }
     },
+    "print": {
+      "errorTitle": "Print Error",
+      "readyMessage": "Complete insurance details sent to printer",
+      "readyTitle": "Print Ready"
+    },
     "viewModal": {
       "coverageDetails": "Coverage Details"
     }
@@ -884,8 +1006,6 @@
       "conditionLinkPartialFailure": "{{count}} condition link(s) failed",
       "conditionLinkPartialFailure_one": "{{count}} condition link failed",
       "conditionLinkPartialFailure_other": "{{count}} condition links failed",
-      "linkConditionsDescription": "Optionally link this medication to existing conditions",
-      "noConditionsFound": "No conditions found",
       "saving": "Saving medication...",
       "updateMedication": "Update Medication"
     },
@@ -1540,6 +1660,14 @@
     "diagnosisAssessment": {
       "label": "Diagnosis/Assessment"
     },
+    "filters": {
+      "timing": {
+        "all": "All Visits",
+        "past": "Past",
+        "placeholder": "Upcoming or past",
+        "upcoming": "Upcoming"
+      }
+    },
     "followUpInstructions": {
       "label": "Follow-up Instructions"
     },
@@ -1588,19 +1716,18 @@
           "label": "Reason for Visit",
           "placeholder": "e.g., Annual Checkup, Follow-up, Symptoms Review"
         },
-        "relatedCondition": {
-          "description": "Link this visit to a specific condition if applicable",
-          "label": "Related Condition (Optional)",
-          "placeholder": "Select a condition this visit is related to"
-        },
         "treatmentPlan": {
           "description": "Treatment recommendations and prescribed interventions",
           "placeholder": "Recommended treatment or next steps..."
         },
         "visitDate": {
-          "description": "When the visit occurred",
+          "description": "When the visit took place or is scheduled",
           "label": "Visit Date",
           "placeholder": "Select visit date"
+        },
+        "visitTime": {
+          "description": "Leave empty for an all-day visit",
+          "label": "Start Time"
         },
         "visitType": {
           "description": "Type of medical visit",
@@ -1630,12 +1757,59 @@
         "specialistReferral": "Specialist Referral"
       }
     },
-    "relatedCondition": {
-      "label": "Related Condition (Optional)"
+    "reminders": {
+      "allDayNote": "No start time, so this is an all-day visit: reminders go out at {{time}}. Add a start time on the Visit Info tab to use reminders in hours or minutes.",
+      "custom": {
+        "add": "Add",
+        "label": "Custom time before the visit",
+        "unit": "Unit"
+      },
+      "enabled": {
+        "description": "Sends a notification through your notification channels.",
+        "label": "Remind me about this visit"
+      },
+      "includeDetails": {
+        "description": "By default a reminder shows only the visit reason and time.",
+        "label": "Include provider and location"
+      },
+      "noChannelsTitle": "No notification channel enabled",
+      "noChannelsWarning": "No notification channel is turned on for visit reminders. Open Notification Settings to enable one.",
+      "noneSelected": "Pick at least one reminder.",
+      "off": "Off",
+      "offsets": {
+        "dayOf": "Day of visit",
+        "daysBefore_one": "{{count}} day before",
+        "daysBefore_other": "{{count}} days before",
+        "hoursBefore_one": "{{count}} hour before",
+        "hoursBefore_other": "{{count}} hours before",
+        "minutesBefore_one": "{{count}} minute before",
+        "minutesBefore_other": "{{count}} minutes before"
+      },
+      "openSettings": "Open Notification Settings",
+      "pastVisit": "This visit's date has passed, so its reminders won't be sent.",
+      "problems": {
+        "duplicate": "That reminder is already set.",
+        "needsTime": "Reminders in hours or minutes need a start time.",
+        "tooFar": "Reminders can be at most 30 days before the visit.",
+        "tooMany": "You can set up to {{max}} reminders."
+      },
+      "saveBeforeTest": "Save the visit first to send a test reminder.",
+      "tabLabel": "Reminders",
+      "testButton": "Send test reminder now",
+      "testError": "Failed to send test reminder",
+      "testSuccess": "Test reminder sent",
+      "timedNote": "Day reminders go out at {{time}}; reminders in hours or minutes count back from the start time.",
+      "units": {
+        "days": "Days",
+        "hours": "Hours",
+        "minutes": "Minutes"
+      },
+      "when": "When"
     },
     "table": {
       "visitType": "Visit Type"
     },
+    "upcoming": "Upcoming",
     "viewModal": {
       "chiefComplaint": "Chief Complaint",
       "followUpInstructions": "Follow-up Instructions",

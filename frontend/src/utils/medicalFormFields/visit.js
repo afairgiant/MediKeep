@@ -2,7 +2,7 @@
  * Visit form field configuration
  */
 
-import { tagsFieldConfig, getTodayEndOfDay } from './shared';
+import { tagsFieldConfig } from './shared';
 
 export const visitFormFields = [
   {
@@ -22,7 +22,13 @@ export const visitFormFields = [
     required: true,
     descriptionKey: 'medical:visits.form.fields.visitDate.description',
     gridColumn: 6,
-    maxDate: getTodayEndOfDay,
+  },
+  {
+    name: 'visit_time',
+    type: 'time',
+    labelKey: 'medical:visits.form.fields.visitTime.label',
+    descriptionKey: 'medical:visits.form.fields.visitTime.description',
+    gridColumn: 6,
   },
   {
     name: 'practitioner_id',
@@ -32,7 +38,7 @@ export const visitFormFields = [
       'medical:visits.form.fields.attendingPractitioner.placeholder',
     descriptionKey:
       'medical:visits.form.fields.attendingPractitioner.description',
-    gridColumn: 6,
+    gridColumn: 12,
     searchable: true,
     clearable: true,
     dynamicOptions: 'practitioners',
@@ -95,17 +101,6 @@ export const visitFormFields = [
         labelKey: 'medical:visits.form.priorityOptions.urgent',
       },
     ],
-  },
-  {
-    name: 'condition_id',
-    type: 'select',
-    labelKey: 'medical:visits.form.fields.relatedCondition.label',
-    placeholderKey: 'medical:visits.form.fields.relatedCondition.placeholder',
-    descriptionKey: 'medical:visits.form.fields.relatedCondition.description',
-    gridColumn: 12,
-    searchable: true,
-    clearable: true,
-    dynamicOptions: 'conditions',
   },
   {
     name: 'chief_complaint',
@@ -173,47 +168,39 @@ export const visitFormFields = [
   },
   {
     name: 'diagnosis',
-    type: 'textarea',
+    type: 'markdown',
     labelKey: 'medical:visits.form.fields.diagnosisAssessment.label',
     placeholderKey:
       'medical:visits.form.fields.diagnosisAssessment.placeholder',
     descriptionKey:
       'medical:visits.form.fields.diagnosisAssessment.description',
     gridColumn: 12,
-    minRows: 2,
-    maxRows: 4,
   },
   {
     name: 'treatment_plan',
-    type: 'textarea',
+    type: 'markdown',
     labelKey: 'shared:labels.treatmentPlan',
     placeholderKey: 'medical:visits.form.fields.treatmentPlan.placeholder',
     descriptionKey: 'medical:visits.form.fields.treatmentPlan.description',
     gridColumn: 12,
-    minRows: 3,
-    maxRows: 6,
   },
   {
     name: 'follow_up_instructions',
-    type: 'textarea',
+    type: 'markdown',
     labelKey: 'medical:visits.viewModal.followUpInstructions',
     placeholderKey:
       'medical:visits.form.fields.followUpInstructions.placeholder',
     descriptionKey:
       'medical:visits.form.fields.followUpInstructions.description',
     gridColumn: 12,
-    minRows: 2,
-    maxRows: 4,
   },
   {
     name: 'notes',
-    type: 'textarea',
+    type: 'markdown',
     labelKey: 'shared:tabs.notes',
     placeholderKey: 'medical:visits.form.fields.additionalNotes.placeholder',
     descriptionKey: 'medical:visits.form.fields.additionalNotes.description',
     gridColumn: 12,
-    minRows: 3,
-    maxRows: 6,
   },
   tagsFieldConfig,
 ];

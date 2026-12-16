@@ -8,12 +8,11 @@ import {
   Button,
   Grid,
   TextInput,
+  Autocomplete,
   NumberInput,
-  Textarea,
   Select,
   Text,
   Paper,
-  Title,
   Badge,
   ActionIcon,
   Collapse,
@@ -26,672 +25,40 @@ import {
   IconChevronUp,
   IconFileText,
   IconFileUpload,
-  IconLink,
   IconNotes,
-  IconPlus,
-  IconTrash,
+  IconX,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { useLinkPanelDescription } from '../../../hooks/useLinkPanelDescription';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import SubmitButton from '../../shared/SubmitButton';
 import { useFormHandlers } from '../../../hooks/useFormHandlers';
+import { useTestNameAutocomplete } from '../../../hooks/useTestNameAutocomplete';
+import { getDefaultResultTypeForCategory } from '../../../constants/labCategories';
 import {
   parseDateInput,
   formatDateInputChange,
 } from '../../../utils/dateUtils';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
 import PractitionerSelectWithCreate from '../practitioners/PractitionerSelectWithCreate';
-import ConditionRelationships from '../ConditionRelationships';
-import LabResultEncounterRelationships from './LabResultEncounterRelationships';
-import LabResultMedicationRelationships from './LabResultMedicationRelationships';
-import LabResultProcedureRelationships from './LabResultProcedureRelationships';
-import LabResultTreatmentRelationships from './LabResultTreatmentRelationships';
+import TagsField from '../../shared/TagsField';
+import RecordVisitsCard from '../../shared/RecordVisitsCard';
+import LabResultLinkTabButtons from './LabResultLinkTabs';
+import LabResultRecordLinksCard from './LabResultRecordLinksCard';
 import TestComponentsTab from './TestComponentsTab';
 import InlineTestComponentEntry from './InlineTestComponentEntry';
+import NameAutocompleteOption from './NameAutocompleteOption';
 import AdvancedModeSwitch from './AdvancedModeSwitch';
-import { PURPOSE_OPTIONS } from '../../../constants/encounterLabResultConstants';
+import SameAsOrderedLink from './SameAsOrderedLink';
 import {
-  PURPOSE_OPTIONS as TREATMENT_PURPOSE_OPTIONS,
-  getPurposeLabel as getTreatmentPurposeLabel,
-} from '../../../constants/treatmentLabResultConstants';
+  linksToPending,
+  pendingToLinks,
+} from '../../../constants/labResultRecordLinks';
 import logger from '../../../services/logger';
-
-/**
- * Inline picker for selecting conditions/encounters to link during lab result creation.
- * Selections are stored locally and submitted after the lab result is saved.
- */
-const PendingRelationshipsPicker = ({
-  conditions,
-  encounters,
-  medications,
-  procedures,
-  treatments,
-  pendingConditions,
-  pendingEncounters,
-  pendingMedications,
-  pendingProcedures,
-  pendingTreatments,
-  onAddCondition,
-  onRemoveCondition,
-  onAddEncounter,
-  onRemoveEncounter,
-  onAddMedication,
-  onRemoveMedication,
-  onAddProcedure,
-  onRemoveProcedure,
-  onAddTreatment,
-  onRemoveTreatment,
-}) => {
-  const { t } = useTranslation(['medical', 'common', 'shared']);
-  const [selectedCondition, setSelectedCondition] = useState('');
-  const [conditionNote, setConditionNote] = useState('');
-  const [selectedEncounter, setSelectedEncounter] = useState('');
-  const [encounterPurpose, setEncounterPurpose] = useState('');
-  const [encounterNote, setEncounterNote] = useState('');
-  const [selectedMedication, setSelectedMedication] = useState('');
-  const [medicationNote, setMedicationNote] = useState('');
-  const [selectedProcedure, setSelectedProcedure] = useState('');
-  const [procedureNote, setProcedureNote] = useState('');
-  const [selectedTreatment, setSelectedTreatment] = useState('');
-  const [treatmentPurpose, setTreatmentPurpose] = useState('');
-  const [treatmentFrequency, setTreatmentFrequency] = useState('');
-  const [treatmentNote, setTreatmentNote] = useState('');
-
-  const availableConditions = useMemo(() => {
-    const pendingConditionIds = pendingConditions.map(pc =>
-      pc.condition_id.toString()
-    );
-    return conditions
-      .filter(c => !pendingConditionIds.includes(c.id.toString()))
-      .map(c => ({
-        value: c.id.toString(),
-        label: `${c.diagnosis}${c.status ? ` (${c.status})` : ''}`,
-      }));
-  }, [conditions, pendingConditions]);
-
-  const availableEncounters = useMemo(() => {
-    const pendingEncounterIds = pendingEncounters.map(pe =>
-      pe.encounter_id.toString()
-    );
-    return encounters
-      .filter(e => !pendingEncounterIds.includes(e.id.toString()))
-      .map(e => ({
-        value: e.id.toString(),
-        label: `${e.reason}${e.date ? ` (${e.date})` : ''}${e.visit_type ? ` - ${e.visit_type}` : ''}`,
-      }));
-  }, [encounters, pendingEncounters]);
-
-  const availableMedications = useMemo(() => {
-    const pendingMedicationIds = pendingMedications.map(pm =>
-      pm.medication_id.toString()
-    );
-    return medications
-      .filter(m => !pendingMedicationIds.includes(m.id.toString()))
-      .map(m => ({
-        value: m.id.toString(),
-        label: `${m.medication_name}${m.dosage ? ` (${m.dosage})` : ''}`,
-      }));
-  }, [medications, pendingMedications]);
-
-  const availableProcedures = useMemo(() => {
-    const pendingProcedureIds = pendingProcedures.map(pp =>
-      pp.procedure_id.toString()
-    );
-    return procedures
-      .filter(p => !pendingProcedureIds.includes(p.id.toString()))
-      .map(p => ({
-        value: p.id.toString(),
-        label: `${p.procedure_name}${p.date ? ` (${p.date})` : ''}`,
-      }));
-  }, [procedures, pendingProcedures]);
-
-  const availableTreatments = useMemo(() => {
-    const pendingTreatmentIds = pendingTreatments.map(pt =>
-      pt.treatment_id.toString()
-    );
-    return treatments
-      .filter(tr => !pendingTreatmentIds.includes(tr.id.toString()))
-      .map(tr => ({
-        value: tr.id.toString(),
-        label: tr.treatment_name,
-      }));
-  }, [treatments, pendingTreatments]);
-
-  const handleAddCondition = () => {
-    if (!selectedCondition) return;
-    onAddCondition(selectedCondition, conditionNote);
-    setSelectedCondition('');
-    setConditionNote('');
-  };
-
-  const handleAddEncounter = () => {
-    if (!selectedEncounter) return;
-    onAddEncounter(selectedEncounter, encounterPurpose, encounterNote);
-    setSelectedEncounter('');
-    setEncounterPurpose('');
-    setEncounterNote('');
-  };
-
-  const handleAddMedication = () => {
-    if (!selectedMedication) return;
-    onAddMedication(selectedMedication, medicationNote);
-    setSelectedMedication('');
-    setMedicationNote('');
-  };
-
-  const handleAddProcedure = () => {
-    if (!selectedProcedure) return;
-    onAddProcedure(selectedProcedure, procedureNote);
-    setSelectedProcedure('');
-    setProcedureNote('');
-  };
-
-  const handleAddTreatment = () => {
-    if (!selectedTreatment) return;
-    onAddTreatment(
-      selectedTreatment,
-      treatmentPurpose,
-      treatmentFrequency,
-      treatmentNote
-    );
-    setSelectedTreatment('');
-    setTreatmentPurpose('');
-    setTreatmentFrequency('');
-    setTreatmentNote('');
-  };
-
-  const getConditionLabel = conditionId => {
-    const c = conditions.find(cond => cond.id === conditionId);
-    return c ? c.diagnosis : `Condition #${conditionId}`;
-  };
-
-  const getEncounterLabel = encounterId => {
-    const e = encounters.find(enc => enc.id === encounterId);
-    return e
-      ? `${e.reason}${e.date ? ` (${e.date})` : ''}`
-      : `Visit #${encounterId}`;
-  };
-
-  const getMedicationLabel = medicationId => {
-    const m = medications.find(med => med.id === medicationId);
-    return m ? m.medication_name : `Medication #${medicationId}`;
-  };
-
-  const getProcedureLabel = procedureId => {
-    const p = procedures.find(proc => proc.id === procedureId);
-    return p ? p.procedure_name : `Procedure #${procedureId}`;
-  };
-
-  const getTreatmentLabel = treatmentId => {
-    const tr = treatments.find(t2 => t2.id === treatmentId);
-    return tr ? tr.treatment_name : `Treatment #${treatmentId}`;
-  };
-
-  return (
-    <Stack gap="md">
-      <Text size="sm" c="dimmed">
-        {t('labresults:messages.relationshipsSaveFirst')}
-      </Text>
-
-      {/* Conditions section */}
-      {conditions.length > 0 && (
-        <Paper withBorder p="md">
-          <Stack gap="sm">
-            <Title order={6}>{t('labresults:form.linkConditionsTitle')}</Title>
-
-            {/* Already-added pending conditions */}
-            {pendingConditions.map((pc, index) => (
-              <Paper key={index} withBorder p="xs">
-                <Group justify="space-between">
-                  <Stack gap={2}>
-                    <Badge variant="light" color="blue" size="sm">
-                      {getConditionLabel(pc.condition_id)}
-                    </Badge>
-                    {pc.relevance_note && (
-                      <Text size="xs" c="dimmed" fs="italic">
-                        {pc.relevance_note}
-                      </Text>
-                    )}
-                  </Stack>
-                  <ActionIcon
-                    variant="light"
-                    color="red"
-                    size="sm"
-                    onClick={() => onRemoveCondition(index)}
-                    aria-label={t(
-                      'labresults:pendingRelationships.removeCondition'
-                    )}
-                  >
-                    <IconTrash size={14} />
-                  </ActionIcon>
-                </Group>
-              </Paper>
-            ))}
-
-            {/* Add new condition */}
-            {availableConditions.length > 0 && (
-              <Group gap="sm" align="flex-end">
-                <Select
-                  style={{ flex: 1 }}
-                  placeholder={t('common:modals.chooseConditionToLink')}
-                  data={availableConditions}
-                  value={selectedCondition}
-                  onChange={val => setSelectedCondition(val || '')}
-                  searchable
-                  clearable
-                  size="sm"
-                  comboboxProps={{ withinPortal: true, zIndex: 3000 }}
-                />
-                <TextInput
-                  style={{ flex: 1 }}
-                  placeholder={t('common:modals.relevanceNoteOptional')}
-                  value={conditionNote}
-                  onChange={e => setConditionNote(e.target.value)}
-                  size="sm"
-                />
-                <ActionIcon
-                  variant="filled"
-                  color="blue"
-                  size="lg"
-                  onClick={handleAddCondition}
-                  disabled={!selectedCondition}
-                  aria-label={t('labresults:pendingRelationships.addCondition')}
-                >
-                  <IconPlus size={16} />
-                </ActionIcon>
-              </Group>
-            )}
-          </Stack>
-        </Paper>
-      )}
-
-      {/* Encounters section */}
-      {encounters.length > 0 && (
-        <Paper withBorder p="md">
-          <Stack gap="sm">
-            <Title order={6}>
-              {t('common:labResults.form.linkVisitsTitle', 'Link to Visits')}
-            </Title>
-
-            {/* Already-added pending encounters */}
-            {pendingEncounters.map((pe, index) => (
-              <Paper key={index} withBorder p="xs">
-                <Group justify="space-between">
-                  <Stack gap={2}>
-                    <Badge variant="light" color="indigo" size="sm">
-                      {getEncounterLabel(pe.encounter_id)}
-                    </Badge>
-                    {pe.purpose && (
-                      <Badge variant="outline" size="xs">
-                        {PURPOSE_OPTIONS.find(o => o.value === pe.purpose)
-                          ?.label || pe.purpose}
-                      </Badge>
-                    )}
-                    {pe.relevance_note && (
-                      <Text size="xs" c="dimmed" fs="italic">
-                        {pe.relevance_note}
-                      </Text>
-                    )}
-                  </Stack>
-                  <ActionIcon
-                    variant="light"
-                    color="red"
-                    size="sm"
-                    onClick={() => onRemoveEncounter(index)}
-                    aria-label={t(
-                      'labresults:pendingRelationships.removeVisit'
-                    )}
-                  >
-                    <IconTrash size={14} />
-                  </ActionIcon>
-                </Group>
-              </Paper>
-            ))}
-
-            {/* Add new encounter */}
-            {availableEncounters.length > 0 && (
-              <Stack gap="xs">
-                <Group gap="sm" align="flex-end">
-                  <Select
-                    style={{ flex: 2 }}
-                    placeholder={t(
-                      'common:modals.chooseVisitToLink',
-                      'Choose a visit to link'
-                    )}
-                    data={availableEncounters}
-                    value={selectedEncounter}
-                    onChange={val => setSelectedEncounter(val || '')}
-                    searchable
-                    clearable
-                    size="sm"
-                    comboboxProps={{ withinPortal: true, zIndex: 3000 }}
-                  />
-                  <Select
-                    style={{ flex: 1 }}
-                    placeholder={t(
-                      'common:modals.selectPurpose',
-                      'Select purpose'
-                    )}
-                    data={PURPOSE_OPTIONS}
-                    value={encounterPurpose}
-                    onChange={val => setEncounterPurpose(val || '')}
-                    clearable
-                    size="sm"
-                    comboboxProps={{ withinPortal: true, zIndex: 3000 }}
-                  />
-                  <ActionIcon
-                    variant="filled"
-                    color="blue"
-                    size="lg"
-                    onClick={handleAddEncounter}
-                    disabled={!selectedEncounter}
-                    aria-label={t('labresults:pendingRelationships.addVisit')}
-                  >
-                    <IconPlus size={16} />
-                  </ActionIcon>
-                </Group>
-                {selectedEncounter && (
-                  <TextInput
-                    placeholder={t(
-                      'common:modals.relevanceNoteOptional',
-                      'Relevance note (optional)'
-                    )}
-                    value={encounterNote}
-                    onChange={e => setEncounterNote(e.target.value)}
-                    size="sm"
-                  />
-                )}
-              </Stack>
-            )}
-          </Stack>
-        </Paper>
-      )}
-
-      {/* Medications section */}
-      {medications.length > 0 && (
-        <Paper withBorder p="md">
-          <Stack gap="sm">
-            <Title order={6}>
-              {t('labresults:form.linkMedicationsTitle', 'Link to Medications')}
-            </Title>
-
-            {/* Already-added pending medications */}
-            {pendingMedications.map((pm, index) => (
-              <Paper key={index} withBorder p="xs">
-                <Group justify="space-between">
-                  <Stack gap={2}>
-                    <Badge variant="light" color="teal" size="sm">
-                      {getMedicationLabel(pm.medication_id)}
-                    </Badge>
-                    {pm.relevance_note && (
-                      <Text size="xs" c="dimmed" fs="italic">
-                        {pm.relevance_note}
-                      </Text>
-                    )}
-                  </Stack>
-                  <ActionIcon
-                    variant="light"
-                    color="red"
-                    size="sm"
-                    onClick={() => onRemoveMedication(index)}
-                    aria-label={t(
-                      'labresults:pendingRelationships.removeMedication'
-                    )}
-                  >
-                    <IconTrash size={14} />
-                  </ActionIcon>
-                </Group>
-              </Paper>
-            ))}
-
-            {/* Add new medication */}
-            {availableMedications.length > 0 && (
-              <Group gap="sm" align="flex-end">
-                <Select
-                  style={{ flex: 1 }}
-                  placeholder={t('common:modals.chooseOneMedicationToLink')}
-                  data={availableMedications}
-                  value={selectedMedication}
-                  onChange={val => setSelectedMedication(val || '')}
-                  searchable
-                  clearable
-                  size="sm"
-                  comboboxProps={{ withinPortal: true, zIndex: 3000 }}
-                />
-                <TextInput
-                  style={{ flex: 1 }}
-                  placeholder={t('common:modals.relevanceNoteOptional')}
-                  value={medicationNote}
-                  onChange={e => setMedicationNote(e.target.value)}
-                  size="sm"
-                />
-                <ActionIcon
-                  variant="filled"
-                  color="blue"
-                  size="lg"
-                  onClick={handleAddMedication}
-                  disabled={!selectedMedication}
-                  aria-label={t(
-                    'labresults:pendingRelationships.addMedication'
-                  )}
-                >
-                  <IconPlus size={16} />
-                </ActionIcon>
-              </Group>
-            )}
-          </Stack>
-        </Paper>
-      )}
-
-      {/* Procedures section */}
-      {procedures.length > 0 && (
-        <Paper withBorder p="md">
-          <Stack gap="sm">
-            <Title order={6}>
-              {t('labresults:form.linkProceduresTitle', 'Link to Procedures')}
-            </Title>
-
-            {/* Already-added pending procedures */}
-            {pendingProcedures.map((pp, index) => (
-              <Paper key={index} withBorder p="xs">
-                <Group justify="space-between">
-                  <Stack gap={2}>
-                    <Badge variant="light" color="grape" size="sm">
-                      {getProcedureLabel(pp.procedure_id)}
-                    </Badge>
-                    {pp.relevance_note && (
-                      <Text size="xs" c="dimmed" fs="italic">
-                        {pp.relevance_note}
-                      </Text>
-                    )}
-                  </Stack>
-                  <ActionIcon
-                    variant="light"
-                    color="red"
-                    size="sm"
-                    onClick={() => onRemoveProcedure(index)}
-                    aria-label={t(
-                      'labresults:pendingRelationships.removeProcedure'
-                    )}
-                  >
-                    <IconTrash size={14} />
-                  </ActionIcon>
-                </Group>
-              </Paper>
-            ))}
-
-            {/* Add new procedure */}
-            {availableProcedures.length > 0 && (
-              <Group gap="sm" align="flex-end">
-                <Select
-                  style={{ flex: 1 }}
-                  placeholder={t('common:modals.chooseProcedureToLink')}
-                  data={availableProcedures}
-                  value={selectedProcedure}
-                  onChange={val => setSelectedProcedure(val || '')}
-                  searchable
-                  clearable
-                  size="sm"
-                  comboboxProps={{ withinPortal: true, zIndex: 3000 }}
-                />
-                <TextInput
-                  style={{ flex: 1 }}
-                  placeholder={t('common:modals.relevanceNoteOptional')}
-                  value={procedureNote}
-                  onChange={e => setProcedureNote(e.target.value)}
-                  size="sm"
-                />
-                <ActionIcon
-                  variant="filled"
-                  color="blue"
-                  size="lg"
-                  onClick={handleAddProcedure}
-                  disabled={!selectedProcedure}
-                  aria-label={t('labresults:pendingRelationships.addProcedure')}
-                >
-                  <IconPlus size={16} />
-                </ActionIcon>
-              </Group>
-            )}
-          </Stack>
-        </Paper>
-      )}
-
-      {/* Treatments section */}
-      {treatments.length > 0 && (
-        <Paper withBorder p="md">
-          <Stack gap="sm">
-            <Title order={6}>
-              {t('labresults:form.linkTreatmentsTitle', 'Link to Treatments')}
-            </Title>
-
-            {/* Already-added pending treatments */}
-            {pendingTreatments.map((pt, index) => (
-              <Paper key={index} withBorder p="xs">
-                <Group justify="space-between">
-                  <Stack gap={2}>
-                    <Badge variant="light" color="orange" size="sm">
-                      {getTreatmentLabel(pt.treatment_id)}
-                    </Badge>
-                    {pt.purpose && (
-                      <Badge variant="outline" size="xs">
-                        {getTreatmentPurposeLabel(pt.purpose)}
-                      </Badge>
-                    )}
-                    {pt.expected_frequency && (
-                      <Text size="xs" c="dimmed">
-                        {pt.expected_frequency}
-                      </Text>
-                    )}
-                    {pt.relevance_note && (
-                      <Text size="xs" c="dimmed" fs="italic">
-                        {pt.relevance_note}
-                      </Text>
-                    )}
-                  </Stack>
-                  <ActionIcon
-                    variant="light"
-                    color="red"
-                    size="sm"
-                    onClick={() => onRemoveTreatment(index)}
-                    aria-label={t(
-                      'labresults:pendingRelationships.removeTreatment'
-                    )}
-                  >
-                    <IconTrash size={14} />
-                  </ActionIcon>
-                </Group>
-              </Paper>
-            ))}
-
-            {/* Add new treatment */}
-            {availableTreatments.length > 0 && (
-              <Stack gap="xs">
-                <Group gap="sm" align="flex-end">
-                  <Select
-                    style={{ flex: 2 }}
-                    placeholder={t(
-                      'common:modals.chooseTreatmentToLink',
-                      'Choose a treatment to link'
-                    )}
-                    data={availableTreatments}
-                    value={selectedTreatment}
-                    onChange={val => setSelectedTreatment(val || '')}
-                    searchable
-                    clearable
-                    size="sm"
-                    comboboxProps={{ withinPortal: true, zIndex: 3000 }}
-                  />
-                  <Select
-                    style={{ flex: 1 }}
-                    placeholder={t(
-                      'common:modals.selectPurpose',
-                      'Select purpose'
-                    )}
-                    data={TREATMENT_PURPOSE_OPTIONS}
-                    value={treatmentPurpose}
-                    onChange={val => setTreatmentPurpose(val || '')}
-                    clearable
-                    size="sm"
-                    comboboxProps={{ withinPortal: true, zIndex: 3000 }}
-                  />
-                  <ActionIcon
-                    variant="filled"
-                    color="blue"
-                    size="lg"
-                    onClick={handleAddTreatment}
-                    disabled={!selectedTreatment}
-                    aria-label={t(
-                      'labresults:pendingRelationships.addTreatment'
-                    )}
-                  >
-                    <IconPlus size={16} />
-                  </ActionIcon>
-                </Group>
-                {selectedTreatment && (
-                  <Group gap="sm">
-                    <TextInput
-                      style={{ flex: 1 }}
-                      placeholder={t(
-                        'common:labels.expectedFrequency',
-                        'Expected frequency'
-                      )}
-                      value={treatmentFrequency}
-                      onChange={e => setTreatmentFrequency(e.target.value)}
-                      size="sm"
-                    />
-                    <TextInput
-                      style={{ flex: 1 }}
-                      placeholder={t(
-                        'common:modals.relevanceNoteOptional',
-                        'Relevance note (optional)'
-                      )}
-                      value={treatmentNote}
-                      onChange={e => setTreatmentNote(e.target.value)}
-                      size="sm"
-                    />
-                  </Group>
-                )}
-              </Stack>
-            )}
-          </Stack>
-        </Paper>
-      )}
-
-      {conditions.length === 0 &&
-        encounters.length === 0 &&
-        medications.length === 0 &&
-        procedures.length === 0 &&
-        treatments.length === 0 && (
-          <Paper withBorder p="md" ta="center">
-            <Text c="dimmed">
-              {t('labresults:messages.relationshipsCreateInfo')}
-            </Text>
-          </Paper>
-        )}
-    </Stack>
-  );
-};
+import { getRememberedEditTab } from '../../../utils/editTabHandoff';
+import NotesField from '../../shared/NotesField';
+import FormErrorPopup from '../../shared/FormErrorPopup';
+import RecordForm from '../../shared/RecordForm';
 
 const LabResultFormWrapper = ({
   isOpen,
@@ -709,24 +76,16 @@ const LabResultFormWrapper = ({
   onSwitchToQuickImport,
   onFileUploadComplete,
   onError,
-  // Condition relationship props
-  conditions = [],
+  formError = null,
+  // Saved links of the lab results, for the numbers on the link tabs
   labResultConditions = {},
   fetchLabResultConditions,
-  // Encounter relationship props
-  encounters = [],
-  labResultEncounters = {},
-  fetchLabResultEncounters,
-  // Medication relationship props
-  medications = [],
+  // Visits card
+  patientId,
   labResultMedications = {},
   fetchLabResultMedications,
-  // Procedure relationship props
-  procedures = [],
   labResultProcedures = {},
   fetchLabResultProcedures,
-  // Treatment relationship props
-  treatments = [],
   labResultTreatments = {},
   fetchLabResultTreatments,
   navigate,
@@ -737,6 +96,7 @@ const LabResultFormWrapper = ({
   children,
 }) => {
   const { t } = useTranslation(['medical', 'common', 'shared']);
+  const linkPanelDescription = useLinkPanelDescription();
   const { dateInputFormat, dateParser } = useDateFormat();
   const [activeTab, setActiveTab] = useState('basic');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -751,12 +111,34 @@ const LabResultFormWrapper = ({
   const [pendingMedications, setPendingMedications] = useState([]);
   const [pendingProcedures, setPendingProcedures] = useState([]);
   const [pendingTreatments, setPendingTreatments] = useState([]);
+  const [savedLinkCounts, setSavedLinkCounts] = useState({});
 
   // Notes and create-mode relationship linking are only shown once the record exists
   // (edit mode) or when the user has opted into the advanced create form.
   const showAdvancedTabs = !!editingItem || advancedCreate;
   // The mode toggle itself only makes sense during a true create (not edit/post-create).
   const showAdvancedToggle = !editingItem && !!onAdvancedModeChange;
+
+  // A component-less result (!isGroupedResult) is either a legacy single-value
+  // result - one that has its one-and-only result recorded directly on value/
+  // labs_result, never as a component (#1025 follow-up) - or a new-style
+  // result whose components haven't been added yet, or were all deleted.
+  // isGroupedResult alone can't tell these apart (both currently have zero
+  // components); the flat fields can, since only a legacy result has them.
+  // Read from editingItem (the saved record), not formData (live, mutable
+  // form state): formData changes on every keystroke, so deriving this from
+  // it would flip the Tests section's visibility mid-edit - e.g. clearing
+  // the Lab Result field before entering a value would make it pop in
+  // unprompted. isGroupedResult is already stable for the same reason.
+  const hasFlatResultValue =
+    editingItem?.value !== '' &&
+    editingItem?.value !== null &&
+    editingItem?.value !== undefined;
+  const hasFlatLabsResult = !!(
+    editingItem?.labs_result && editingItem.labs_result.trim()
+  );
+  const isLegacySingleResult =
+    !isGroupedResult && (hasFlatResultValue || hasFlatLabsResult);
 
   const statusOptions = [
     { value: 'ordered', label: t('labresults:status.ordered') },
@@ -833,10 +215,18 @@ const LabResultFormWrapper = ({
     );
   };
 
+  const handleCompletedSameAsOrdered = () => {
+    onInputChange({
+      target: { name: 'completed_date', value: formData.ordered_date || '' },
+    });
+  };
+
   const handleDocumentManagerRef = methods => {
     if (onDocumentManagerRef) onDocumentManagerRef(methods);
   };
 
+  // The document manager shows its errors inside this dialog. They are only
+  // logged here: passing them to onError would show them again on the page.
   const handleDocumentError = error => {
     logger.error('document_manager_error', {
       message: `Document manager error in lab results ${editingItem ? 'edit' : 'create'}`,
@@ -844,7 +234,6 @@ const LabResultFormWrapper = ({
       error,
       component: 'LabResultFormWrapper',
     });
-    if (onError) onError(error);
   };
 
   const handleDocumentUploadComplete = (
@@ -865,7 +254,7 @@ const LabResultFormWrapper = ({
   };
 
   useEffect(() => {
-    if (isOpen) setActiveTab('basic');
+    if (isOpen) setActiveTab(getRememberedEditTab('labResults', 'basic'));
     if (!isOpen) {
       setIsSubmitting(false);
       setPendingConditions([]);
@@ -873,6 +262,17 @@ const LabResultFormWrapper = ({
       setPendingMedications([]);
       setPendingProcedures([]);
       setPendingTreatments([]);
+      setSavedLinkCounts({});
+      // Links changed in the link cards are not known to the page's lists
+      if (linkedLabResultIdRef.current) {
+        const id = linkedLabResultIdRef.current;
+        linkedLabResultIdRef.current = null;
+        const fetchers = fetchSavedLinksRef.current;
+        fetchers.conditions?.(id);
+        fetchers.medications?.(id);
+        fetchers.procedures?.(id);
+        fetchers.treatments?.(id);
+      }
     }
   }, [isOpen]);
 
@@ -924,6 +324,34 @@ const LabResultFormWrapper = ({
     inlineComponentsMethodsRef.current = methods;
   }, []);
 
+  // Test-name suggestions (create mode only): picking a panel/test fills the
+  // category and pre-populates the staged component rows, matching the quick
+  // TestPanelCreateDialog. Edit/post-create records use the plain input since
+  // their components are managed through the API.
+  const showNameAutocomplete = !editingItem && !postCreate;
+  const getInlineMethods = useCallback(
+    () => inlineComponentsMethodsRef.current,
+    []
+  );
+  const handleNameFieldsChange = useCallback(
+    fields => {
+      Object.entries(fields).forEach(([name, value]) => {
+        onInputChange({ target: { name, value } });
+      });
+    },
+    [onInputChange]
+  );
+  const {
+    nameOptions,
+    handleChange: handleNameChange,
+    handleOptionSubmit: handleNameOptionSubmit,
+    handleClear: handleNameClear,
+  } = useTestNameAutocomplete({
+    testName: formData.test_name || '',
+    getInlineMethods,
+    onFieldsChange: handleNameFieldsChange,
+  });
+
   useEffect(() => {
     if (onPendingComponentsRef) {
       onPendingComponentsRef({
@@ -935,88 +363,117 @@ const LabResultFormWrapper = ({
     }
   }, [onPendingComponentsRef]);
 
-  // Pending condition helpers
-  const addPendingCondition = useCallback((conditionId, relevanceNote) => {
-    setPendingConditions(prev => [
-      ...prev,
-      {
-        condition_id: parseInt(conditionId),
-        relevance_note: relevanceNote || null,
-      },
-    ]);
-  }, []);
-
-  const removePendingCondition = useCallback(index => {
-    setPendingConditions(prev => prev.filter((_, i) => i !== index));
-  }, []);
-
   // Pending encounter helpers
-  const addPendingEncounter = useCallback(
-    (encounterId, purpose, relevanceNote) => {
-      setPendingEncounters(prev => [
-        ...prev,
-        {
-          encounter_id: parseInt(encounterId),
-          purpose: purpose || null,
-          relevance_note: relevanceNote || null,
-        },
-      ]);
-    },
-    []
+  // The Visits card works with {entityId, relevanceNote, purpose}; the pending list
+  // (and the save step in the page) keeps the API field names.
+  const pendingVisitLinks = useMemo(
+    () =>
+      pendingEncounters.map(pe => ({
+        entityId: pe.encounter_id,
+        relevanceNote: pe.relevance_note,
+        purpose: pe.purpose,
+      })),
+    [pendingEncounters]
   );
 
-  const removePendingEncounter = useCallback(index => {
-    setPendingEncounters(prev => prev.filter((_, i) => i !== index));
-  }, []);
-
-  // Pending medication helpers
-  const addPendingMedication = useCallback((medicationId, relevanceNote) => {
-    setPendingMedications(prev => [
-      ...prev,
-      {
-        medication_id: parseInt(medicationId),
-        relevance_note: relevanceNote || null,
-      },
-    ]);
-  }, []);
-
-  const removePendingMedication = useCallback(index => {
-    setPendingMedications(prev => prev.filter((_, i) => i !== index));
-  }, []);
-
-  // Pending procedure helpers
-  const addPendingProcedure = useCallback((procedureId, relevanceNote) => {
-    setPendingProcedures(prev => [
-      ...prev,
-      {
-        procedure_id: parseInt(procedureId),
-        relevance_note: relevanceNote || null,
-      },
-    ]);
-  }, []);
-
-  const removePendingProcedure = useCallback(index => {
-    setPendingProcedures(prev => prev.filter((_, i) => i !== index));
-  }, []);
-
-  // Pending treatment helpers
-  const addPendingTreatment = useCallback(
-    (treatmentId, purpose, expectedFrequency, relevanceNote) => {
-      setPendingTreatments(prev => [
-        ...prev,
-        {
-          treatment_id: parseInt(treatmentId),
-          purpose: purpose || null,
-          expected_frequency: expectedFrequency || null,
-          relevance_note: relevanceNote || null,
-        },
-      ]);
-    },
-    []
+  // Numbers shown on the linked-record tabs: the saved links of an existing lab result,
+  // or the links chosen so far in the Add form
+  const savedLabResultId = editingItem?.id;
+  const linkCounts = savedLabResultId
+    ? {
+        conditions:
+          savedLinkCounts.conditions ??
+          labResultConditions[savedLabResultId]?.length,
+        medications:
+          savedLinkCounts.medications ??
+          labResultMedications[savedLabResultId]?.length,
+        procedures:
+          savedLinkCounts.procedures ??
+          labResultProcedures[savedLabResultId]?.length,
+        treatments:
+          savedLinkCounts.treatments ??
+          labResultTreatments[savedLabResultId]?.length,
+      }
+    : {
+        conditions: pendingConditions.length,
+        medications: pendingMedications.length,
+        procedures: pendingProcedures.length,
+        treatments: pendingTreatments.length,
+      };
+  // Every type is shown while editing, so only the numbers matter here
+  const linkCountStates = Object.fromEntries(
+    Object.entries(linkCounts).map(([kind, count]) => [
+      kind,
+      { count, loading: false },
+    ])
   );
 
-  const removePendingTreatment = useCallback(index => {
-    setPendingTreatments(prev => prev.filter((_, i) => i !== index));
+  // The saved links are loaded when the dialog opens so the tabs can show their numbers
+  useEffect(() => {
+    if (!isOpen || !savedLabResultId) return;
+    fetchLabResultConditions?.(savedLabResultId);
+    fetchLabResultMedications?.(savedLabResultId);
+    fetchLabResultProcedures?.(savedLabResultId);
+    fetchLabResultTreatments?.(savedLabResultId);
+    // The fetch functions are recreated on every render of the page; only opening, or a
+    // different lab result, should load the links again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, savedLabResultId]);
+
+  const handlePendingVisitsChange = useCallback(next => {
+    setPendingEncounters(
+      next.map(link => ({
+        encounter_id: link.entityId,
+        purpose: link.purpose || null,
+        relevance_note: link.relevanceNote || null,
+      }))
+    );
+  }, []);
+
+  // The link cards work with {entityId, relevanceNote, purpose, expectedFrequency};
+  // the pending lists (and the save step in the page) keep the API field names.
+  const pendingLinkGroups = useMemo(
+    () => ({
+      conditions: pendingToLinks('conditions', pendingConditions),
+      medications: pendingToLinks('medications', pendingMedications),
+      procedures: pendingToLinks('procedures', pendingProcedures),
+      treatments: pendingToLinks('treatments', pendingTreatments),
+    }),
+    [
+      pendingConditions,
+      pendingMedications,
+      pendingProcedures,
+      pendingTreatments,
+    ]
+  );
+
+  const handlePendingLinksChange = useCallback((key, next) => {
+    const setters = {
+      conditions: setPendingConditions,
+      medications: setPendingMedications,
+      procedures: setPendingProcedures,
+      treatments: setPendingTreatments,
+    };
+    setters[key](linksToPending(key, next));
+  }, []);
+
+  // Saved link counts, kept current by the link cards as links are added or removed.
+  // The page's own lists are refreshed when the dialog closes.
+  const linkedLabResultIdRef = useRef(null);
+  const fetchSavedLinksRef = useRef({});
+  fetchSavedLinksRef.current = {
+    conditions: fetchLabResultConditions,
+    medications: fetchLabResultMedications,
+    procedures: fetchLabResultProcedures,
+    treatments: fetchLabResultTreatments,
+  };
+  const savedIdRef = useRef(null);
+  savedIdRef.current = editingItem?.id ?? null;
+  const handleSavedLinkCount = useCallback((key, count) => {
+    linkedLabResultIdRef.current = savedIdRef.current;
+    setSavedLinkCounts(prev =>
+      prev[key] === count ? prev : { ...prev, [key]: count }
+    );
   }, []);
 
   const handleSubmit = async e => {
@@ -1038,6 +495,20 @@ const LabResultFormWrapper = ({
 
   if (!isOpen) return null;
 
+  // One card per kind of record, the same card in the Add and Edit forms
+  const renderLinksCard = linkKey => (
+    <LabResultRecordLinksCard
+      linkKey={linkKey}
+      labResultId={editingItem?.id}
+      description={linkPanelDescription(linkKey, 'labResult')}
+      patientId={patientId}
+      pendingLinks={pendingLinkGroups[linkKey]}
+      onPendingChange={next => handlePendingLinksChange(linkKey, next)}
+      onCountChange={handleSavedLinkCount}
+      navigate={navigate}
+    />
+  );
+
   return (
     <Modal
       opened={isOpen}
@@ -1048,8 +519,13 @@ const LabResultFormWrapper = ({
       zIndex={2000}
       closeOnClickOutside={!isLoading && !isSubmitting}
       closeOnEscape={!isLoading && !isSubmitting}
+      // The loading overlay covers the body, so it covers the whole form when scrolled
+      styles={{ body: { position: 'relative' } }}
     >
-      <form onSubmit={handleSubmit}>
+      {/* Mark mandatory fields `required`: RecordForm checks them on every tab */}
+      <RecordForm onSubmit={handleSubmit}>
+        {/* Why a save failed, in a popup over the form (dismissed with OK) */}
+        <FormErrorPopup error={formError} />
         <Stack gap="lg">
           <Tabs value={activeTab} onChange={setActiveTab}>
             <Tabs.List>
@@ -1065,6 +541,15 @@ const LabResultFormWrapper = ({
               >
                 {t('labresults:tabs.resultsStatus')}
               </Tabs.Tab>
+              {showAdvancedTabs && (
+                <LabResultLinkTabButtons
+                  labResultId={savedLabResultId}
+                  counts={linkCountStates}
+                  pendingVisitLinks={pendingVisitLinks}
+                  activeTab={activeTab}
+                  onSelectTab={setActiveTab}
+                />
+              )}
               <Tabs.Tab
                 value="documents"
                 leftSection={<IconFileText size={16} />}
@@ -1073,14 +558,6 @@ const LabResultFormWrapper = ({
                   ? t('shared:tabs.documents')
                   : t('shared:tabs.addFiles')}
               </Tabs.Tab>
-              {showAdvancedTabs && (
-                <Tabs.Tab
-                  value="relationships"
-                  leftSection={<IconLink size={16} />}
-                >
-                  {t('labresults:tabs.relationships')}
-                </Tabs.Tab>
-              )}
               {showAdvancedTabs && (
                 <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
                   {t('shared:tabs.notes')}
@@ -1093,14 +570,50 @@ const LabResultFormWrapper = ({
               <Box mt="md">
                 <Grid>
                   <Grid.Col span={{ base: 12, sm: isGroupedResult ? 12 : 8 }}>
-                    <TextInput
-                      label={t('shared:fields.testName')}
-                      value={formData.test_name || ''}
-                      onChange={handleTextInputChange('test_name')}
-                      placeholder={t('labresults:testName.placeholder')}
-                      description={t('labresults:testName.description')}
-                      required
-                    />
+                    {showNameAutocomplete ? (
+                      <Autocomplete
+                        label={t('shared:fields.testName')}
+                        value={formData.test_name || ''}
+                        onChange={handleNameChange}
+                        onOptionSubmit={handleNameOptionSubmit}
+                        data={nameOptions}
+                        limit={50}
+                        filter={({ options, limit }) => options.slice(0, limit)}
+                        renderOption={({ option }) => (
+                          <NameAutocompleteOption
+                            option={option.value}
+                            query={formData.test_name || ''}
+                          />
+                        )}
+                        maxDropdownHeight={300}
+                        placeholder={t('labresults:testName.placeholder')}
+                        description={t('labresults:testName.description')}
+                        comboboxProps={{ withinPortal: true, zIndex: 3000 }}
+                        rightSection={
+                          formData.test_name ? (
+                            <ActionIcon
+                              size="sm"
+                              variant="subtle"
+                              color="gray"
+                              onClick={handleNameClear}
+                              aria-label={t('common:buttons.clear', 'Clear')}
+                            >
+                              <IconX size={14} />
+                            </ActionIcon>
+                          ) : null
+                        }
+                        required
+                      />
+                    ) : (
+                      <TextInput
+                        label={t('shared:fields.testName')}
+                        value={formData.test_name || ''}
+                        onChange={handleTextInputChange('test_name')}
+                        placeholder={t('labresults:testName.placeholder')}
+                        description={t('labresults:testName.description')}
+                        required
+                      />
+                    )}
                   </Grid.Col>
                   {!isGroupedResult && (
                     <Grid.Col span={{ base: 12, sm: 4 }}>
@@ -1223,6 +736,20 @@ const LabResultFormWrapper = ({
                       firstDayOfWeek={0}
                       popoverProps={{ withinPortal: true, zIndex: 3000 }}
                     />
+                    <SameAsOrderedLink
+                      onClick={handleCompletedSameAsOrdered}
+                      disabled={!formData.ordered_date}
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={12}>
+                    <TagsField
+                      value={formData.tags || []}
+                      onChange={tags => {
+                        onInputChange({
+                          target: { name: 'tags', value: tags },
+                        });
+                      }}
+                    />
                   </Grid.Col>
                 </Grid>
               </Box>
@@ -1325,7 +852,7 @@ const LabResultFormWrapper = ({
                               <Text size="xs" c="dimmed" mb="sm" mt="sm">
                                 {t(
                                   'labresults:numericResult.sectionDescription',
-                                  'Enter a measured value and reference range to enable trend charting for stacked results.'
+                                  'Enter a measured value and reference range to enable trend charting.'
                                 )}
                               </Text>
                               <Grid>
@@ -1454,24 +981,35 @@ const LabResultFormWrapper = ({
                           </Paper>
                         </Grid.Col>
                       )}
-                      {/* API-backed components editor. Shown regardless of isGroupedResult
-                          so a singleton result can have its first component added —
-                          isGroupedResult only becomes true once components exist, so
-                          gating on it here would make it unreachable for singletons. */}
-                      <Grid.Col span={12}>
-                        <TestComponentsTab
-                          key={`test-components-${editingItem.id}`}
-                          labResultId={editingItem.id}
-                          isViewMode={false}
-                          onError={onError}
-                        />
-                      </Grid.Col>
+                      {/* API-backed components editor. Hidden only for a legacy
+                          single-value result (isLegacySingleResult - #1025 follow-up):
+                          its one-and-only result already lives on value/labs_result
+                          above, so an "Add Test" block below it read as broken/
+                          extraneous rather than useful. Shown for every new-style
+                          result, including one with zero components right now -
+                          either because none have been added yet, or all were
+                          deleted - since for those, unlike a legacy result, Add Test
+                          is the only way to give the result any content at all. */}
+                      {!isLegacySingleResult && (
+                        <Grid.Col span={12}>
+                          <TestComponentsTab
+                            key={`test-components-${editingItem.id}`}
+                            labResultId={editingItem.id}
+                            isViewMode={false}
+                            orderedDate={formData.ordered_date}
+                            onError={onError}
+                          />
+                        </Grid.Col>
+                      )}
                     </>
                   ) : (
                     /* New (create mode): stage components locally before the record exists */
                     <Grid.Col span={12}>
                       <InlineTestComponentEntry
                         onRef={handleInlineComponentsRef}
+                        defaultResultType={getDefaultResultTypeForCategory(
+                          formData.test_category
+                        )}
                       />
                       {onSwitchToQuickImport && (
                         <Button
@@ -1504,181 +1042,62 @@ const LabResultFormWrapper = ({
               </Box>
             </Tabs.Panel>
 
-            {/* Relationships Tab — edit mode, or create mode when advanced */}
+            {/* Linked-record tabs - edit mode, or create mode when advanced */}
             {showAdvancedTabs && (
-              <Tabs.Panel value="relationships">
-                <Box mt="md">
-                  {editingItem ? (
-                    /* Edit mode: use full relationship components with API calls */
-                    <Stack gap="md">
-                      {conditions.length > 0 && (
-                        <Paper withBorder p="md" bg="var(--color-bg-secondary)">
-                          <Stack gap="md">
-                            <Title order={5}>
-                              {t('labresults:form.linkConditionsTitle')}
-                            </Title>
-                            <Text size="sm" c="dimmed">
-                              {t('labresults:form.linkConditionsDescription')}
-                            </Text>
-                            <ConditionRelationships
-                              labResultId={editingItem.id}
-                              labResultConditions={labResultConditions}
-                              conditions={conditions}
-                              fetchLabResultConditions={
-                                fetchLabResultConditions
-                              }
-                              navigate={navigate}
-                            />
-                          </Stack>
-                        </Paper>
-                      )}
-                      {encounters.length > 0 && (
-                        <Paper withBorder p="md" bg="var(--color-bg-secondary)">
-                          <Stack gap="md">
-                            <Title order={5}>
-                              {t(
-                                'common:labResults.form.linkVisitsTitle',
-                                'Link to Visits'
-                              )}
-                            </Title>
-                            <Text size="sm" c="dimmed">
-                              {t(
-                                'common:labResults.form.linkVisitsDescription',
-                                'Associate this lab result with visits where it was ordered or reviewed.'
-                              )}
-                            </Text>
-                            <LabResultEncounterRelationships
-                              labResultId={editingItem.id}
-                              labResultEncounters={labResultEncounters}
-                              encounters={encounters}
-                              fetchLabResultEncounters={
-                                fetchLabResultEncounters
-                              }
-                              navigate={navigate}
-                            />
-                          </Stack>
-                        </Paper>
-                      )}
-                      {medications.length > 0 && (
-                        <Paper withBorder p="md" bg="var(--color-bg-secondary)">
-                          <Stack gap="md">
-                            <Title order={5}>
-                              {t(
-                                'labresults:form.linkMedicationsTitle',
-                                'Link to Medications'
-                              )}
-                            </Title>
-                            <LabResultMedicationRelationships
-                              labResultId={editingItem.id}
-                              labResultMedications={labResultMedications}
-                              medications={medications}
-                              fetchLabResultMedications={
-                                fetchLabResultMedications
-                              }
-                              navigate={navigate}
-                            />
-                          </Stack>
-                        </Paper>
-                      )}
-                      {procedures.length > 0 && (
-                        <Paper withBorder p="md" bg="var(--color-bg-secondary)">
-                          <Stack gap="md">
-                            <Title order={5}>
-                              {t(
-                                'labresults:form.linkProceduresTitle',
-                                'Link to Procedures'
-                              )}
-                            </Title>
-                            <LabResultProcedureRelationships
-                              labResultId={editingItem.id}
-                              labResultProcedures={labResultProcedures}
-                              procedures={procedures}
-                              fetchLabResultProcedures={
-                                fetchLabResultProcedures
-                              }
-                              navigate={navigate}
-                            />
-                          </Stack>
-                        </Paper>
-                      )}
-                      {treatments.length > 0 && (
-                        <Paper withBorder p="md" bg="var(--color-bg-secondary)">
-                          <Stack gap="md">
-                            <Title order={5}>
-                              {t(
-                                'labresults:form.linkTreatmentsTitle',
-                                'Link to Treatments'
-                              )}
-                            </Title>
-                            <LabResultTreatmentRelationships
-                              labResultId={editingItem.id}
-                              labResultTreatments={labResultTreatments}
-                              treatments={treatments}
-                              fetchLabResultTreatments={
-                                fetchLabResultTreatments
-                              }
-                              navigate={navigate}
-                            />
-                          </Stack>
-                        </Paper>
-                      )}
-                      {conditions.length === 0 &&
-                        encounters.length === 0 &&
-                        medications.length === 0 &&
-                        procedures.length === 0 &&
-                        treatments.length === 0 && (
-                          <Paper withBorder p="md" ta="center">
-                            <Text c="dimmed">
-                              {t(
-                                'labresults:messages.noRelationshipsAvailable',
-                                'No medical conditions or visits on record. Add them first to link them here.'
-                              )}
-                            </Text>
-                          </Paper>
-                        )}
-                    </Stack>
-                  ) : (
-                    /* Create mode (advanced): pending relationship picker, saved after the lab result is created */
-                    <PendingRelationshipsPicker
-                      conditions={conditions}
-                      encounters={encounters}
-                      medications={medications}
-                      procedures={procedures}
-                      treatments={treatments}
-                      pendingConditions={pendingConditions}
-                      pendingEncounters={pendingEncounters}
-                      pendingMedications={pendingMedications}
-                      pendingProcedures={pendingProcedures}
-                      pendingTreatments={pendingTreatments}
-                      onAddCondition={addPendingCondition}
-                      onRemoveCondition={removePendingCondition}
-                      onAddEncounter={addPendingEncounter}
-                      onRemoveEncounter={removePendingEncounter}
-                      onAddMedication={addPendingMedication}
-                      onRemoveMedication={removePendingMedication}
-                      onAddProcedure={addPendingProcedure}
-                      onRemoveProcedure={removePendingProcedure}
-                      onAddTreatment={addPendingTreatment}
-                      onRemoveTreatment={removePendingTreatment}
-                    />
-                  )}
-                </Box>
-              </Tabs.Panel>
+              <>
+                <Tabs.Panel value="rel-conditions">
+                  <Box mt="md">
+                    {activeTab === 'rel-conditions' &&
+                      renderLinksCard('conditions')}
+                  </Box>
+                </Tabs.Panel>
+                <Tabs.Panel value="rel-visits">
+                  <Box mt="md">
+                    {activeTab === 'rel-visits' && (
+                      <RecordVisitsCard
+                        recordType="labResults"
+                        recordId={editingItem?.id}
+                        description={linkPanelDescription('visits', 'labResult')}
+                        patientId={patientId}
+                        pendingLinks={pendingVisitLinks}
+                        onPendingChange={handlePendingVisitsChange}
+                        navigate={navigate}
+                      />
+                    )}
+                  </Box>
+                </Tabs.Panel>
+                <Tabs.Panel value="rel-medications">
+                  <Box mt="md">
+                    {activeTab === 'rel-medications' &&
+                      renderLinksCard('medications')}
+                  </Box>
+                </Tabs.Panel>
+                <Tabs.Panel value="rel-procedures">
+                  <Box mt="md">
+                    {activeTab === 'rel-procedures' &&
+                      renderLinksCard('procedures')}
+                  </Box>
+                </Tabs.Panel>
+                <Tabs.Panel value="rel-treatments">
+                  <Box mt="md">
+                    {activeTab === 'rel-treatments' &&
+                      renderLinksCard('treatments')}
+                  </Box>
+                </Tabs.Panel>
+              </>
             )}
 
             {/* Notes Tab */}
             {showAdvancedTabs && (
               <Tabs.Panel value="notes">
                 <Box mt="md">
-                  <Textarea
+                  <NotesField
+                    name="notes"
                     label={t('shared:fields.additionalNotes')}
                     value={formData.notes || ''}
                     onChange={handleTextInputChange('notes')}
                     placeholder={t('labresults:additionalNotes.placeholder')}
                     description={t('labresults:additionalNotes.description')}
-                    rows={5}
-                    minRows={3}
-                    autosize
                     maxLength={5000}
                   />
                 </Box>
@@ -1719,7 +1138,7 @@ const LabResultFormWrapper = ({
             </Group>
           </Group>
         </Stack>
-      </form>
+      </RecordForm>
 
       {children}
     </Modal>

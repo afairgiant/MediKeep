@@ -26,8 +26,10 @@ import { TEST_LIBRARY } from '../../../constants/testLibrary';
 import { QUALITATIVE_SELECT_OPTIONS } from '../../../constants/labCategories';
 import {
   MAX_REF_RANGE_TEXT_LENGTH,
+  MAX_TEXTUAL_VALUE_LENGTH,
   calculateStatus,
 } from '../../../utils/labTestComponentUtils';
+import NotesField from '../../shared/NotesField';
 
 interface TestComponentEditModalProps {
   component: LabTestComponent | null;
@@ -550,7 +552,7 @@ const TestComponentEditModal: React.FC<TestComponentEditModalProps> = ({
               minRows={3}
               autosize
               maxRows={10}
-              maxLength={5000}
+              maxLength={MAX_TEXTUAL_VALUE_LENGTH}
             />
           )}
 
@@ -750,13 +752,13 @@ const TestComponentEditModal: React.FC<TestComponentEditModalProps> = ({
           )}
 
           {/* Notes */}
-          <Textarea
+          <NotesField
+            name="notes"
             label={t('shared:tabs.notes', 'Notes')}
             placeholder={t(
               'labresults:testComponents.editModal.placeholders.notes',
               'Additional notes about this test result'
             )}
-            rows={3}
             value={formData.notes || ''}
             onChange={e =>
               setFormData(prev => ({ ...prev, notes: e.target.value }))

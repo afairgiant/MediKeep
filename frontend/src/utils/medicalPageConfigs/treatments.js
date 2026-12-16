@@ -2,6 +2,8 @@
  * Treatments page configuration
  */
 
+import { parseDateInput } from '../dateUtils';
+
 export const treatmentsPageConfig = {
   filtering: {
     searchFields: [
@@ -38,8 +40,10 @@ export const treatmentsPageConfig = {
         if (dateRange === 'all') return true;
 
         const now = new Date();
-        const startDate = item.start_date ? new Date(item.start_date) : null;
-        const endDate = item.end_date ? new Date(item.end_date) : null;
+        const startDate = item.start_date
+          ? parseDateInput(item.start_date)
+          : null;
+        const endDate = item.end_date ? parseDateInput(item.end_date) : null;
 
         switch (dateRange) {
           case 'today': {

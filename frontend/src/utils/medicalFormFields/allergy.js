@@ -23,6 +23,7 @@ export const allergyFormFields = [
     required: true,
     gridColumn: 6,
     options: [
+      { value: 'none', labelKey: 'common:severity.none' },
       { value: 'mild', labelKey: 'common:severity.mild' },
       { value: 'moderate', labelKey: 'common:severity.moderate' },
       { value: 'severe', labelKey: 'common:severity.severe' },
@@ -74,13 +75,11 @@ export const allergyFormFields = [
   },
   {
     name: 'notes',
-    type: 'textarea',
+    type: 'markdown',
     labelKey: 'shared:tabs.notes',
     placeholderKey: 'common:fields.notes.placeholder',
     descriptionKey: 'common:fields.notes.description',
     gridColumn: 12,
-    minRows: 3,
-    maxRows: 6,
   },
   tagsFieldConfig,
 ];

@@ -5,6 +5,8 @@ Tests for the notification service.
 import pytest
 from unittest.mock import patch
 
+import apprise
+
 from app.services.notification_service import (
     NotificationService,
     _build_discord_url,
@@ -77,6 +79,38 @@ class TestNotificationTemplates:
         assert "2026-01-27 10:30:00" in message
         assert "successfully changed" in message
 
+    def test_two_factor_disabled_by_the_user(self):
+        title, message = get_template(
+            "two_factor_disabled", {"occurred_at": "2026-10-27T10:30:00+00:00"}
+        )
+
+        assert title == "Two-Factor Authentication Turned Off"
+        assert "If this was not you" in message
+        assert "2026-10-27 10:30:00 UTC" in message
+
+    def test_two_factor_disabled_by_an_admin(self):
+        _, message = get_template("two_factor_disabled", {"by_admin": True})
+
+        assert "An administrator" in message
+        assert "If this was not you" not in message
+
+    def test_backup_code_used_template(self):
+        title, message = get_template("backup_code_used", {"codes_remaining": 3})
+
+        assert title == "Backup Code Used"
+        assert "Backup codes left: 3" in message
+
+    def test_sessions_revoked_template(self):
+        title, _ = get_template("sessions_revoked", {})
+
+        assert title == "Other Devices Signed Out"
+
+    def test_two_factor_failures_template(self):
+        title, message = get_template("two_factor_failures", {})
+
+        assert title == "Repeated Incorrect Two-Factor Codes"
+        assert "change your password now" in message
+
     def test_unknown_event_fallback(self):
         """Test that unknown events get a fallback template."""
         title, message = get_template("unknown_event", {})
@@ -105,7 +139,7 @@ class TestChannelURLBuilders:
         assert url == "discord://123/abc"
 
     def test_build_email_url_tls(self):
-        """Test email URL building with TLS."""
+        """Email-address usernames must not break host parsing (#1058)."""
         config = {
             "smtp_host": "smtp.gmail.com",
             "smtp_port": 587,
@@ -116,11 +150,16 @@ class TestChannelURLBuilders:
             "use_tls": True,
         }
         url = _build_email_url(config)
+        plugin = apprise.Apprise.instantiate(url)
 
         assert url.startswith("mailtos://")
-        assert "smtp.gmail.com:587" in url
-        assert "from=sender@gmail.com" in url
-        assert "to=recipient@example.com" in url
+        assert plugin is not None
+        assert plugin.user == "user@gmail.com"
+        assert plugin.password == "app_password"
+        assert plugin.host == "smtp.gmail.com"
+        assert plugin.port == 587
+        assert plugin.from_addr[1] == "sender@gmail.com"
+        assert [target[1] for target in plugin.targets] == ["recipient@example.com"]
 
     def test_build_email_url_no_tls(self):
         """Test email URL building without TLS."""
@@ -134,9 +173,39 @@ class TestChannelURLBuilders:
             "use_tls": False,
         }
         url = _build_email_url(config)
+        plugin = apprise.Apprise.instantiate(url)
 
         assert url.startswith("mailto://")
-        assert "localhost:25" in url
+        assert plugin is not None
+        assert plugin.user == "user"
+        assert plugin.password == "pass"
+        assert plugin.host == "localhost"
+        assert plugin.port == 25
+        assert [target[1] for target in plugin.targets] == ["to@example.com"]
+
+    @pytest.mark.parametrize(
+        "password",
+        ["abcd efgh ijkl mnop", "p@ss:w/rd#?&%+"],
+    )
+    def test_build_email_url_encodes_reserved_characters(self, password):
+        """Passwords with spaces and URL-reserved characters round-trip exactly."""
+        config = {
+            "smtp_host": "smtp.gmail.com",
+            "smtp_port": 587,
+            "smtp_user": "user@gmail.com",
+            "smtp_password": password,
+            "from_email": "sender@gmail.com",
+            "to_email": "recipient@example.com",
+            "use_tls": True,
+        }
+        plugin = apprise.Apprise.instantiate(_build_email_url(config))
+
+        assert plugin is not None
+        assert plugin.user == "user@gmail.com"
+        assert plugin.password == password
+        assert plugin.host == "smtp.gmail.com"
+        assert plugin.port == 587
+        assert [target[1] for target in plugin.targets] == ["recipient@example.com"]
 
     def test_build_gotify_url_https(self):
         """Test Gotify URL building with HTTPS."""

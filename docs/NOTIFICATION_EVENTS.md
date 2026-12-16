@@ -113,6 +113,11 @@ async def schedule_appointment(user_id: int, patient_name: str, time: str):
     await get_event_bus().publish(event)
 ```
 
+From a plain `def` endpoint, which FastAPI runs in a worker thread, call
+`publish_from_thread(event)` from `app.core.events` instead. It hands the event to the
+app's event loop and returns without waiting for the handlers, so a slow notification
+channel does not slow the response.
+
 ---
 
 ## Architecture
@@ -184,7 +189,17 @@ title, message = registry.get_template("event_type", data)
 | `invitation_accepted` | collaboration | Someone accepted your invitation |
 | `share_revoked` | collaboration | Access to shared records revoked |
 | `password_changed` | security | Password was changed |
+| `two_factor_disabled` | security | Two-factor was turned off, by the user or by an admin (`by_admin`) |
+| `backup_code_used` | security | A backup code was used to sign in (`codes_remaining`) |
+| `sessions_revoked` | security | The user signed out their other devices |
+| `two_factor_failures` | security | The correct password was followed by enough wrong codes to lock the code step |
+| `mcp_token_created` | security | An MCP token was created for the user (`token_name`, `expires_at`) |
+| `mcp_access_revoked_by_admin` | security | An admin disallowed AI access (MCP) for the user (`disallowed`) or revoked their tokens (`tokens_revoked`) |
+| `mcp_access_reset` | security | All MCP Tokens Revoked: the server revoked every MCP token (`reason`: `feature_disabled` at startup, or `restore`). No other MCP setting is reset; after a restore they are as they were in the backup |
 | `medication_reminder_due` | medical | A scheduled medication reminder time has arrived (fired by the per-minute `MedicationReminderSchedulerService`; idempotent via `NotificationHistory` dedup) |
+| `visit_reminder_due` | medical | A reminder for an upcoming visit is due (fired by the per-minute `VisitReminderSchedulerService`; dedup on `encounter_id` + `scheduled_fire_local`) |
+
+The three `mcp_*` events are left out of the notification settings lists (`/notifications/event-types` and the preference matrix) while `FEATURE_MCP_ENABLED` is off.
 
 ---
 

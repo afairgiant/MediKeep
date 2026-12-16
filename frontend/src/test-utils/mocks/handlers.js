@@ -4,6 +4,11 @@ import { getApiUrl } from '../../config/env';
 const API_BASE = getApiUrl();
 
 export const handlers = [
+  // Deployment feature flags: every optional feature off unless a test says otherwise
+  rest.get(`${API_BASE}/features`, (req, res, ctx) =>
+    res(ctx.json({ mcp: false }))
+  ),
+
   // Authentication endpoints
   rest.post(`${API_BASE}/auth/login/`, (req, res, ctx) => {
     // Handle different body types in MSW v1

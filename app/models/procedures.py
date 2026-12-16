@@ -2,7 +2,6 @@ from sqlalchemy import (
     JSON,
     Column,
     Date,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -11,6 +10,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class Procedure(Base):
@@ -59,15 +59,20 @@ class Procedure(Base):
     )  # Additional notes about the anesthesia
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Tagging system
     tags = Column(JSON, nullable=True, default=list)
 
     # Table Relationships
+    # Many-to-Many relationship with encounters (visits) through junction table
+    encounter_relationships = orm_relationship(
+        "EncounterProcedure", back_populates="procedure", cascade="all, delete-orphan"
+    )
+
     patient = orm_relationship("Patient", back_populates="procedures")
     practitioner = orm_relationship("Practitioner", back_populates="procedures")
     condition = orm_relationship("Condition", back_populates="procedures")
@@ -80,6 +85,11 @@ class Procedure(Base):
     # Many-to-Many relationship with lab results through junction table
     lab_result_relationships = orm_relationship(
         "LabResultProcedure", back_populates="procedure", cascade="all, delete-orphan"
+    )
+    imaging_study_relationships = orm_relationship(
+        "ImagingStudyProcedure",
+        back_populates="procedure",
+        cascade="all, delete-orphan",
     )
 
     # Indexes for performance
@@ -120,9 +130,9 @@ class Treatment(Base):
     mode = Column(String, nullable=False, default="simple")  # "simple" or "advanced"
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Tagging system
@@ -200,9 +210,9 @@ class MedicalEquipment(Base):
     tags = Column(JSON, nullable=True, default=list)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships

@@ -3,7 +3,6 @@ from sqlalchemy import (
     Boolean,
     Column,
     Date,
-    DateTime,
     Float,
     ForeignKey,
     Index,
@@ -15,6 +14,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class Patient(Base):
@@ -56,9 +56,9 @@ class Patient(Base):
     address = Column(String, nullable=True)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
@@ -93,6 +93,15 @@ class Patient(Base):
     )
     vitals = orm_relationship(
         "Vitals", back_populates="patient", cascade="all, delete-orphan"
+    )
+    blood_donations = orm_relationship(
+        "BloodDonation", back_populates="patient", cascade="all, delete-orphan"
+    )
+    imaging_studies = orm_relationship(
+        "ImagingStudy",
+        back_populates="patient",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
     symptoms = orm_relationship(
         "Symptom", back_populates="patient", cascade="all, delete-orphan"
@@ -156,9 +165,9 @@ class PatientPhoto(Base):
     width = Column(Integer, nullable=True)
     height = Column(Integer, nullable=True)
     uploaded_by = Column(Integer, ForeignKey("users.id"), nullable=True)
-    uploaded_at = Column(DateTime, default=get_utc_now, nullable=False)
+    uploaded_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Relationships
@@ -201,9 +210,9 @@ class EmergencyContact(Base):
     )  # Additional notes (e.g., "Available weekdays only")
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
@@ -219,6 +228,9 @@ class Insurance(Base):
     __tablename__ = "insurances"
     id = Column(Integer, primary_key=True)
     patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False)
+    practitioner_id = Column(
+        Integer, ForeignKey("practitioners.id", ondelete="SET NULL"), nullable=True
+    )  # Primary care physician
 
     # Insurance type and basic info
     insurance_type = Column(
@@ -260,11 +272,16 @@ class Insurance(Base):
     # General notes
     notes = Column(Text, nullable=True)
 
+    # Tagging system
+    tags = Column(JSON, nullable=True, default=list)
+
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
     patient = orm_relationship("Patient", back_populates="insurances")
+
+    __table_args__ = (Index("idx_insurances_practitioner_id", "practitioner_id"),)

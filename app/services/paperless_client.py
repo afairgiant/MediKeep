@@ -9,6 +9,12 @@ from typing import Optional, Tuple
 
 import aiohttp
 
+from app.core.http.integration_errors import (
+    PAPERLESS_AUTH_FAILED_MESSAGE,
+    PAPERLESS_DELETE_PERMISSION_MESSAGE,
+    IntegrationErrorCode,
+    IntegrationFailureInfo,
+)
 from app.core.logging.config import get_logger
 from app.services.paperless_auth import PaperlessAuth
 from app.services.paperless_task_resolver import PaperlessTaskResolver
@@ -16,7 +22,7 @@ from app.services.paperless_task_resolver import PaperlessTaskResolver
 logger = get_logger(__name__)
 
 
-class PaperlessClientError(Exception):
+class PaperlessClientError(IntegrationFailureInfo, Exception):
     """Base exception for Paperless client errors."""
 
 
@@ -26,6 +32,13 @@ class PaperlessConnectionError(PaperlessClientError):
 
 class PaperlessUploadError(PaperlessClientError):
     """Upload-related errors."""
+
+
+class PaperlessClientAuthError(PaperlessClientError):
+    """Paperless rejected the configured credentials (HTTP 401/403)."""
+
+    integration_message = PAPERLESS_AUTH_FAILED_MESSAGE
+    integration_code = IntegrationErrorCode.AUTH_FAILED
 
 
 class PaperlessClient:
@@ -55,19 +68,9 @@ class PaperlessClient:
     async def _ensure_session(self):
         """Ensure HTTP session is created."""
         if not self._session:
-            headers = self.auth.get_headers()
-            auth = self.auth.get_auth()
-
-            connector = aiohttp.TCPConnector(
-                limit=10, limit_per_host=5, ttl_dns_cache=300
-            )
-
             # Use default timeout for regular operations
-            self._session = aiohttp.ClientSession(
-                headers=headers,
-                auth=auth,
-                connector=connector,
-                timeout=aiohttp.ClientTimeout(total=30),
+            self._session = self.auth.make_session(
+                timeout=aiohttp.ClientTimeout(total=30)
             )
 
             logger.debug(f"Created Paperless session: {self.auth.get_auth_type()} auth")
@@ -230,9 +233,21 @@ class PaperlessClient:
                 if response.status == 404:
                     logger.warning(f"Document {document_id} not found for deletion")
                     return True  # Already gone
+                if response.status == 401:
+                    raise PaperlessClientAuthError(
+                        "Paperless rejected the credentials (HTTP 401)"
+                    )
+                if response.status == 403:
+                    raise PaperlessClientError(
+                        "Paperless refused the delete (HTTP 403)",
+                        integration_message=PAPERLESS_DELETE_PERMISSION_MESSAGE,
+                        integration_code=IntegrationErrorCode.DELETE_PERMISSION_DENIED,
+                        upstream_status=403,
+                    )
                 if response.status not in [200, 204]:
                     raise PaperlessClientError(
-                        f"Delete failed with status {response.status}"
+                        f"Delete failed with status {response.status}",
+                        upstream_status=response.status,
                     )
 
                 logger.info(f"Document {document_id} deleted successfully")
@@ -240,7 +255,9 @@ class PaperlessClient:
 
         except aiohttp.ClientError as e:
             logger.error(f"Delete connection error: {e}")
-            raise PaperlessConnectionError(f"Connection error during delete: {e}")
+            raise PaperlessConnectionError(
+                f"Connection error during delete: {e}"
+            ) from e
 
     async def get_document_info(self, document_id: str) -> Optional[dict]:
         """
@@ -260,9 +277,14 @@ class PaperlessClient:
             async with self._session.get(url) as response:
                 if response.status == 404:
                     return None
+                if response.status in (401, 403):
+                    raise PaperlessClientAuthError(
+                        f"Paperless rejected the credentials (HTTP {response.status})"
+                    )
                 if response.status != 200:
                     raise PaperlessClientError(
-                        f"Get info failed with status {response.status}"
+                        f"Get info failed with status {response.status}",
+                        upstream_status=response.status,
                     )
 
                 return await response.json()

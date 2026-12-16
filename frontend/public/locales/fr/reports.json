@@ -3,16 +3,26 @@
     "buttons": {
       "addRecords": "Ajouter des données médicales",
       "clearSelections": "Tout désélectionner",
-      "generateReport": "Générer un rapport ({{count}} entrées)",
-      "generateReport_one": "Générer un rapport ({{count}} entrée)",
-      "generateReport_other": "Générer un rapport ({{count}} entrées)",
-      "generateReportChartsOnly": "Générer un rapport ({{chartCount}} tableaux)",
-      "generateReportWithCharts": "Générer un rapport ({{recordCount}} entrées, {{chartCount}} tableaux)",
-      "selectAll": "Sélectionner toutes les entrées"
+      "generateReportSummary": "Générer un rapport ({{summary}})",
+      "selectAll": "Sélectionner toutes les entrées",
+      "selectAllRecordTypes": "Sélectionner tous les types d'entrées"
     },
     "configuration": {
-      "description": "Sélectionnez les données médicales à inclure dans votre rapport personnalisé",
+      "description": "Choisissez quoi inclure et sélectionnez les éléments ci-dessous, puis générez votre rapport. Vous pouvez également charger un modèle sauvegardé ou ajuster les paramètres de rapport ici.",
       "title": "Configuration du rapport"
+    },
+    "counts": {
+      "charts_one": "{{count}} tableau",
+      "charts_other": "{{count}} tableaux"
+    },
+    "flow": {
+      "chartsDescription": "Ajoutez les signes vitaux ou résultats d'analyse que vous souhaitez suivre au fil du temps.",
+      "chooseDescription": "Choisissez entre les données médicales et les tableaux de tendances. Un même rapport peut contenir les deux.",
+      "chooseTitle": "1. Choisissez quoi inclure",
+      "generateDescription": "Vérifiez vos sélections, puis générez le rapport.",
+      "generateTitle": "3. Générez le rapport",
+      "recordsDescription": "Choisissez un onglet de type de données, puis activez les entrées spécifiques désirées, ou sélectionnez tout en une fois.",
+      "selectTitle": "2. Sélectionnez les éléments"
     },
     "icon": "📊",
     "loading": "Chargement du générateur de rapports...",
@@ -21,6 +31,8 @@
       "title": "Aucune donnée médicale disponible"
     },
     "notifications": {
+      "noRecordsFound": "Aucun dossier trouvé",
+      "noRecordsFoundMessage": "Aucun dossier n'a été trouvé pour le rapport.",
       "templateLoaded": "Modèle chargé",
       "templateLoadedMessage": "Le modèle \"{{name}}\" a été chargé."
     },
@@ -28,6 +40,10 @@
       "recordsSelected": "Entrées sélectionnées"
     },
     "settingsModal": {
+      "includeHeaderFooter": {
+        "description": "Imprimez le nom du rapport au sommet ainsi que le numéro de page et la date en bas de chaque page",
+        "label": "Inclure l'en-tête et le pied de page"
+      },
       "includePatientInfo": {
         "description": "Ajoutez les informations démographiques et de contact",
         "label": "Inclure les informations du patient"
@@ -37,7 +53,7 @@
         "label": "Inclure la photo de profil"
       },
       "includeSummary": {
-        "description": "Ajouter une section d'aperçu et de statistiques",
+        "description": "Ajoutez une section d'aperçu et de statistiques",
         "label": "Inclure les résumés statistiques"
       },
       "reportTitle": {
@@ -52,6 +68,9 @@
       "emptyState": "Aucune donnée de tendances disponible. Ajoutez des signes vitaux ou des résultats d'analyse pour activer les tableaux de tendances.",
       "labTestCharts": {
         "description": "Recherchez et sélectionnez les résultats d'analyse à présenter",
+        "resultCount": "{{count}} résultat(s)",
+        "resultCount_one": "{{count}} résultat",
+        "resultCount_other": "{{count}} résultats",
         "searchPlaceholder": "Rechercher dans les résultats d'analyse...",
         "title": "Tableaux de résultats d'analyse"
       },
@@ -68,9 +87,39 @@
         "description": "Sélectionnez les signes vitaux à présenter",
         "title": "Tableaux des signes vitaux"
       }
+    },
+    "filters": {
+      "title": "Filtres",
+      "description": "Seuls les dossiers correspondant à ces filtres peuvent être sélectionnés ci-dessous. Les filtres sont enregistrés avec les modèles.",
+      "startDate": "Date de début",
+      "endDate": "Date de fin",
+      "invalidRange": "La date de fin ne peut pas précéder la date de début",
+      "tags": "Étiquettes",
+      "tagsPlaceholder": "Ajouter des étiquettes à filtrer...",
+      "note": "Un dossier correspond s'il possède au moins une des étiquettes. Les dossiers sans date sont exclus lorsqu'une date est définie. Les graphiques de tendance utilisent leurs propres dates.",
+      "chips": {
+        "dateBetween": "{{start}} au {{end}}",
+        "dateFrom": "Depuis le {{date}}",
+        "dateUntil": "Jusqu'au {{date}}",
+        "none": "Aucun filtre appliqué",
+        "remove": "Supprimer le filtre {{name}}"
+      }
+    },
+    "matchingCount": {
+      "loading": "Comptage des dossiers correspondants...",
+      "none": "Aucun dossier ne correspond à la sélection et aux filtres actuels. Ajustez-les pour générer un rapport.",
+      "result": "{{count}} dossiers seront inclus dans le rapport",
+      "result_one": "{{count}} dossier sera inclus dans le rapport",
+      "result_other": "{{count}} dossiers seront inclus dans le rapport"
+    },
+    "recordsPanel": {
+      "title": "Sélectionner les dossiers pour le rapport",
+      "filtering": "Filtrage des données..."
     }
   },
   "categories": {
+    "clearSelection": "Effacer la sélection",
+    "hideRecords": "Masquer les dossiers",
     "noCategories": "Aucune catégorie disponible",
     "noCategoriesDescription": "Aucune catégorie de données médicales n'est disponible pour la génération de rapports.",
     "noRecords": "Aucune entrée disponible",
@@ -80,25 +129,13 @@
     "selected": "{{count}} sélectionnés",
     "selected_one": "{{count}} sélectionné",
     "selected_other": "{{count}} sélectionnés",
+    "showRecords": "Afficher les dossiers",
     "showingFirst": "Affichage des {{count}} premières entrées. D'autres entrées sont disponibles, mais non affichées pour des raisons de performances.",
     "showingFirst_one": "Affichage de la première entrée. D'autres entrées sont disponibles, mais non affichées pour des raisons de performances.",
     "showingFirst_other": "Affichage des {{count}} premières entrées. D'autres entrées sont disponibles, mais non affichées pour des raisons de performances.",
     "totalCount": "{{count}} au total",
     "totalCount_one": "{{count}} au total",
     "totalCount_other": "{{count}} au total"
-  },
-  "dataExport": {
-    "availableData": "Données disponibles",
-    "bulkExport": "Exportation de masse",
-    "csvDescription": "Le format CSV est idéal pour les tableurs",
-    "dateFilterNote": "Les filtres de date sont appliqués à tous les types sélectionnés",
-    "exportInfo": "Informations d'exportation",
-    "exportTitle": "Exporter des données médicales",
-    "includeFilesNote": "Ceci peut significativement augmenter la taille du téléchargement",
-    "jsonDescription": "Le format JSON offre une structure de données complète",
-    "pdfDescription": "Le format PDF crée des rapports imprimables",
-    "singleExport": "Exportation à l'unité",
-    "zipDescription": "Les exportations de masse sont rangées dans un fichier ZIP"
   },
   "export": {
     "availableData": {
@@ -133,18 +170,26 @@
         "placeholder": "Sélectionnez le format"
       },
       "includeFiles": "Inclure les pièces jointes (crée un fichier ZIP)",
+      "includeImagingFiles": {
+        "description": "{{count}} examens d'imagerie, {{size}} au total",
+        "description_one": "{{count}} examen d'imagerie, {{size}} au total",
+        "description_other": "{{count}} examens d'imagerie, {{size}} au total",
+        "label": "Inclure les fichiers d'imagerie (DICOM, crée un fichier ZIP)",
+        "overLimit": "L'ensemble des examens d'imagerie représente {{size}}, au-delà de la limite d'export de {{limit}}. Une plage de dates couvrant moins d'examens peut suffire ; si un seul examen dépasse à lui seul la limite, excluez les fichiers d'imagerie."
+      },
       "includePatientInfo": {
         "description": "Décochez pour exclure les détails personnels du patient pour respecter sa vie privée",
         "label": "Inclure les informations du patient (nom, démographie, etc.)"
       },
       "title": "Configuration de l'exportation"
     },
-    "description": "Téléchargez vos données médicales dans divers formats pour faire un backup ou les partager avec des professionnels de santé",
+    "description": "Téléchargez vos données médicales dans divers formats pour faire une sauvegarde ou les partager avec des professionnels de santé",
     "errors": {
       "bulkExportFailed": "Echec de l'exportation de masse : {{message}}",
       "bulkInvalidSettings": "Veuillez vérifier vos paramètres d'exportation de masse. Assurez-vous d'avoir sélectionné au moins un type et format de données valides.",
       "bulkNoDataFound": "Aucune donnée trouvée pour les critères d'exportation sélectionnés. Essayez de sélectionner un type de données et des dates différents.",
       "exportFailed": "Echec de l'exportation : {{message}}",
+      "imagingTooLarge": "Les fichiers d'imagerie dépassent la taille maximale d'export. Une plage de dates couvrant moins d'examens peut suffire ; si un seul examen dépasse à lui seul la limite, excluez les fichiers d'imagerie.",
       "invalidSettings": "Veuillez vérifier vos paramètres d'exportation. Assurez-vous d'avoir sélectionné au moins un type et format de données valides.",
       "loadFailed": "Echec du chargement des données exportées : {{message}}",
       "noActivePatient": "Aucun profil de patient n'est actuellement sélectionné. Veuillez sélectionner un patient dans le tableau de bord pour utiliser la fonctionnalité d'exportation.",
@@ -154,7 +199,7 @@
       "validationFailed": "{{errors}}"
     },
     "exportMode": {
-      "bulkDescription": "Exportez plusieurs types de données ensemble dans un fichier ZIP",
+      "bulkDescription": "Exportez plusieurs types de données ensemble dans un fichier ZIP, fichiers joints compris",
       "bulkExport": "Exportation de masse",
       "singleDescription": "Exportez un unique type de données dans le format choisi",
       "singleExport": "Exportation à l'unité",
@@ -163,7 +208,7 @@
     "icon": "📤",
     "information": {
       "bulk": {
-        "description": "Crée un fichier ZIP contenant plusieurs types de données dans le format de votre choix pour générer un backup exhaustif des données.",
+        "description": "Crée un fichier ZIP contenant plusieurs types de données dans le format de votre choix pour générer une sauvegarde exhaustive des données.",
         "title": "Exportation de masse :"
       },
       "csv": {
@@ -171,7 +216,7 @@
         "title": "Format CSV :"
       },
       "fileAttachments": {
-        "description": "Quand ils sont disponibles pour une exportation au format PDF, les fichiers de résultats d'analyse peuvent être inclus dans une archive ZIP.",
+        "description": "Les pièces jointes des enregistrements exportés sont ajoutées à une archive ZIP : toujours pour les exportations de masse, et pour les exportations à l'unité lorsque l'option des pièces jointes est sélectionnée.",
         "title": "Pièces jointes :"
       },
       "json": {
@@ -221,8 +266,8 @@
     "saveAsNew": "Sauvegarder comme nouveau modèle",
     "saveAsTemplate": "Sauvegarder comme modèle",
     "saveDescription": "Ce modèle sauvegardera vos paramètres de rapport, entrées sélectionnées et tableaux de tendances sélectionnés actuels.",
-    "savedTemplates": "Modèles sauvegardés",
     "saveModalTitle": "Sauvegarder le modèle de rapport",
+    "savedTemplates": "Modèles sauvegardés",
     "updateCurrent": "Mettre à jour \"{{name}}\"",
     "updateTemplate": "Mettre à jour le modèle"
   }

@@ -51,8 +51,10 @@ vi.mock('@mantine/core', () => ({
   Paper: ({ children }: any) => <div>{children}</div>,
   Badge: ({ children }: any) => <span>{children}</span>,
   Collapse: ({ children, in: open }: any) => open ? <div>{children}</div> : null,
-  ActionIcon: ({ children, onClick, disabled }: any) => (
-    <button onClick={onClick} disabled={disabled}>{children}</button>
+  ActionIcon: ({ children, onClick, disabled, 'aria-label': ariaLabel }: any) => (
+    <button onClick={onClick} disabled={disabled} aria-label={ariaLabel}>
+      {children}
+    </button>
   ),
   NumberInput: ({ label, value, onChange }: any) => (
     <div>
@@ -65,7 +67,7 @@ vi.mock('@mantine/core', () => ({
       />
     </div>
   ),
-  Autocomplete: ({ label, placeholder, value, onChange, onOptionSubmit }: any) => (
+  Autocomplete: ({ label, placeholder, value, onChange, onOptionSubmit, data }: any) => (
     <div>
       {label && <label>{label}</label>}
       <input
@@ -74,6 +76,11 @@ vi.mock('@mantine/core', () => ({
         onChange={e => onChange(e.target.value)}
         aria-label={label}
       />
+      <ul data-testid={`autocomplete-options-${placeholder}`}>
+        {(data || []).map((option: string) => (
+          <li key={option}>{option}</li>
+        ))}
+      </ul>
       {onOptionSubmit && (
         <button
           type="button"
@@ -166,9 +173,14 @@ vi.mock('../../practitioners/PractitionerSelectWithCreate', () => ({
   ),
 }));
 
-vi.mock('../../../common/TagInput', () => ({
-  TagInput: ({ label }: any) => <input aria-label={label} type="text" />,
+vi.mock('../../../shared/TagsField', () => ({
+  default: ({ value, onChange }: any) => (
+    <button type="button" onClick={() => onChange([...value, 'fasting'])}>
+      add-tag
+    </button>
+  ),
 }));
+
 
 vi.mock('../../../shared/FormLoadingOverlay', () => ({
   default: ({ visible }: any) =>
@@ -186,11 +198,16 @@ const mockCreateBulkForLabResult = vi.fn();
 vi.mock('../../../../services/api/labTestComponentApi', () => ({
   labTestComponentApi: {
     createBulkForLabResult: (...args: any[]) => mockCreateBulkForLabResult(...args),
+    getTrendsByPatientAndTest: () => Promise.resolve({ data_points: [] }),
   },
 }));
 
+vi.mock('../../../../hooks/useGlobalData', () => ({
+  useCurrentPatient: () => ({ patient: { id: 1 } }),
+}));
+
 vi.mock('../../../../services/logger', () => ({
-  default: { info: vi.fn(), error: vi.fn() },
+  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock('@tabler/icons-react', () => ({
@@ -201,13 +218,32 @@ vi.mock('@tabler/icons-react', () => ({
   IconChevronDown: () => <span />,
   IconChevronUp: () => <span />,
   IconX: () => <span />,
+  IconCopy: () => <span />,
 }));
 
+const TESTOSTERONE_TEST = {
+  test_name: 'Testosterone',
+  abbreviation: 'TEST',
+  test_code: '2986-8',
+  default_unit: 'ng/dL',
+  category: 'endocrinology',
+  is_common: true,
+  result_type: 'quantitative' as const,
+};
+
 vi.mock('../../../../constants/testLibrary', () => ({
-  getAutocompleteOptions: () => [],
-  extractTestName: (v: string) => v,
-  getTestByName: () => null,
+  getAutocompleteOptions: (query: string = '') => {
+    const q = query.toLowerCase().trim();
+    if (!q || !TESTOSTERONE_TEST.test_name.toLowerCase().includes(q)) return [];
+    return [`${TESTOSTERONE_TEST.test_name} (${TESTOSTERONE_TEST.abbreviation})`];
+  },
+  extractTestName: (v: string) => v.replace(/\s*\([^)]*\)$/, '').trim(),
+  getTestByName: (name: string) =>
+    name.toLowerCase() === TESTOSTERONE_TEST.test_name.toLowerCase()
+      ? TESTOSTERONE_TEST
+      : null,
   getMatchedCommonName: () => null,
+  TEST_CATEGORY_TO_FORM_CATEGORY: { endocrinology: 'blood work' },
 }));
 
 vi.mock('../../../../constants/labCategories', () => ({
@@ -251,6 +287,16 @@ describe('TestPanelCreateDialog', () => {
     expect(screen.getByText(/Add Tests/i)).toBeTruthy();
   });
 
+  it('shows the same-as-ordered link under Completed Date, disabled until an ordered date is set', () => {
+    render(<TestPanelCreateDialog {...defaultProps} />);
+    expect(
+      screen.getByText('labresults:completedDate.sameAsOrdered')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText('labresults:completedDate.sameAsOrdered')
+    ).toBeDisabled();
+  });
+
   it('calls onAdvancedModeChange when the Advanced mode switch is toggled', async () => {
     const onAdvancedModeChange = vi.fn();
     render(
@@ -264,31 +310,129 @@ describe('TestPanelCreateDialog', () => {
     expect(onAdvancedModeChange).toHaveBeenCalledWith(true);
   });
 
-  it('shows validation error with field name when Lab Results Panel or Type is empty', async () => {
+  const saveButton = () => screen.getByRole('button', { name: /Save Results/ });
+
+  it('keeps Save Results inactive while the Lab Results Panel or Type is empty', async () => {
     render(<TestPanelCreateDialog {...defaultProps} />);
-    await userEvent.click(screen.getByText('Save Results'));
-    await waitFor(() => {
-      const alert = screen.getByRole('alert');
-      expect(alert.textContent).toContain('Lab Results Panel or Type is required');
-    });
+    expect(saveButton()).toBeDisabled();
+
+    // A test result alone is not enough without the panel name
+    await userEvent.type(screen.getByPlaceholderText('Type to search tests...'), 'Glucose');
+    expect(saveButton()).toBeDisabled();
+
+    await userEvent.click(saveButton());
     expect(mockCreateLabResult).not.toHaveBeenCalled();
   });
 
-  it('shows validation error when no test results are provided', async () => {
+  it('keeps Save Results inactive, and says why, until a test result is entered', async () => {
     render(<TestPanelCreateDialog {...defaultProps} />);
 
+    expect(
+      screen.queryByText('At least one test result is required')
+    ).toBeNull();
     await userEvent.type(
       screen.getByPlaceholderText('e.g. CBC Panel, Annual Bloodwork'),
       'CBC Panel'
     );
-    await userEvent.click(screen.getByText('Save Results'));
+    expect(saveButton()).toBeDisabled();
+    expect(
+      screen.getByText('At least one test result is required')
+    ).toBeInTheDocument();
 
-    await waitFor(() => {
-      const alert = screen.getByRole('alert');
-      expect(alert.textContent).toContain('At least one test result is required');
-    });
+    await userEvent.click(saveButton());
     expect(mockCreateLabResult).not.toHaveBeenCalled();
     expect(defaultProps.onCreateSuccess).not.toHaveBeenCalled();
+  });
+
+  it('activates Save Results once the panel name and a test name are entered (a value is not needed)', async () => {
+    render(<TestPanelCreateDialog {...defaultProps} />);
+    await userEvent.type(
+      screen.getByPlaceholderText('e.g. CBC Panel, Annual Bloodwork'),
+      'CBC Panel'
+    );
+    await userEvent.type(screen.getByPlaceholderText('Type to search tests...'), 'Glucose');
+
+    expect(saveButton()).toBeEnabled();
+    expect(
+      screen.queryByText('At least one test result is required')
+    ).toBeNull();
+  });
+
+  it('inactivates Save Results again when the test name is cleared or the panel name is removed', async () => {
+    render(<TestPanelCreateDialog {...defaultProps} />);
+    const panel = screen.getByPlaceholderText('e.g. CBC Panel, Annual Bloodwork');
+    const test = screen.getByPlaceholderText('Type to search tests...');
+    await userEvent.type(panel, 'CBC Panel');
+    await userEvent.type(test, 'Glucose');
+    expect(saveButton()).toBeEnabled();
+
+    await userEvent.clear(test);
+    expect(saveButton()).toBeDisabled();
+
+    await userEvent.type(test, 'Glucose');
+    expect(saveButton()).toBeEnabled();
+    await userEvent.clear(panel);
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it('keeps Save Results inactive without a patient', async () => {
+    render(<TestPanelCreateDialog {...defaultProps} currentPatient={null} />);
+    await userEvent.type(
+      screen.getByPlaceholderText('e.g. CBC Panel, Annual Bloodwork'),
+      'CBC Panel'
+    );
+    await userEvent.type(screen.getByPlaceholderText('Type to search tests...'), 'Glucose');
+    expect(saveButton()).toBeDisabled();
+  });
+
+  const fillSubmittablePanel = async () => {
+    await userEvent.type(
+      screen.getByPlaceholderText('e.g. CBC Panel, Annual Bloodwork'),
+      'CBC Panel'
+    );
+    await userEvent.type(screen.getByPlaceholderText('Type to search tests...'), 'Glucose');
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Value' }), '95');
+    await userEvent.type(screen.getByPlaceholderText('Unit'), 'mg/dL');
+  };
+
+  it('stays busy until an async onCreateSuccess settles, so it cannot be submitted twice', async () => {
+    mockCreateLabResult.mockResolvedValue({ id: 99, test_name: 'CBC Panel' });
+    mockCreateBulkForLabResult.mockResolvedValue({ created_count: 1, components: [], errors: [] });
+    let finish: () => void = () => {};
+    const onCreateSuccess = vi.fn(
+      () => new Promise<void>(resolve => { finish = resolve; })
+    );
+
+    render(<TestPanelCreateDialog {...defaultProps} onCreateSuccess={onCreateSuccess} />);
+    await fillSubmittablePanel();
+    await userEvent.click(screen.getByText('Save Results'));
+    await waitFor(() => expect(onCreateSuccess).toHaveBeenCalledTimes(1));
+
+    await userEvent.click(screen.getByText('Save Results'));
+    expect(mockCreateLabResult).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('loading-overlay')).toBeInTheDocument();
+
+    finish();
+    await waitFor(() =>
+      expect(screen.queryByTestId('loading-overlay')).toBeNull()
+    );
+  });
+
+  it('does not report "create failed" when onCreateSuccess throws after the panel exists', async () => {
+    mockCreateLabResult.mockResolvedValue({ id: 99, test_name: 'CBC Panel' });
+    mockCreateBulkForLabResult.mockResolvedValue({ created_count: 1, components: [], errors: [] });
+    const onCreateSuccess = vi.fn().mockRejectedValue(new Error('follow-up failed'));
+
+    render(<TestPanelCreateDialog {...defaultProps} onCreateSuccess={onCreateSuccess} />);
+    await fillSubmittablePanel();
+    await userEvent.click(screen.getByText('Save Results'));
+
+    await waitFor(() => expect(onCreateSuccess).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.queryByTestId('loading-overlay')).toBeNull()
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(mockCreateLabResult).toHaveBeenCalledTimes(1);
   });
 
   it('creates panel with components when a submittable row is filled', async () => {
@@ -329,6 +473,28 @@ describe('TestPanelCreateDialog', () => {
         42
       );
       expect(defaultProps.onCreateSuccess).toHaveBeenCalledWith(newLabResult);
+    });
+  });
+
+  it('sends the tags entered in the dialog when creating the panel', async () => {
+    mockCreateLabResult.mockResolvedValueOnce({ id: 99, test_name: 'CBC Panel' });
+    mockCreateBulkForLabResult.mockResolvedValueOnce({ created_count: 1, components: [], errors: [] });
+
+    render(<TestPanelCreateDialog {...defaultProps} />);
+
+    await userEvent.type(
+      screen.getByPlaceholderText('e.g. CBC Panel, Annual Bloodwork'),
+      'CBC Panel'
+    );
+    await userEvent.click(screen.getByText('add-tag'));
+    await userEvent.type(screen.getByPlaceholderText('Type to search tests...'), 'Glucose');
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Value' }), '95');
+    await userEvent.click(screen.getByText('Save Results'));
+
+    await waitFor(() => {
+      expect(mockCreateLabResult).toHaveBeenCalledWith(
+        expect.objectContaining({ tags: ['fasting'] })
+      );
     });
   });
 
@@ -416,11 +582,13 @@ describe('TestPanelCreateDialog', () => {
       screen.getByPlaceholderText('e.g. CBC Panel, Annual Bloodwork'),
       'Lipid Panel'
     );
+    await userEvent.type(screen.getByPlaceholderText('Type to search tests...'), 'LDL');
     await userEvent.click(screen.getByText('Save Results'));
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toBeTruthy();
+      expect(screen.getByRole('alert').textContent).toContain('Network error');
     });
+    expect(mockCreateLabResult).toHaveBeenCalledTimes(1);
     expect(defaultProps.onCreateSuccess).not.toHaveBeenCalled();
   });
 
@@ -485,6 +653,55 @@ describe('TestPanelCreateDialog', () => {
     await waitFor(() => {
       // Auto-populated CBC rows should be gone (no values were entered)
       expect(screen.queryByDisplayValue('White Blood Cell Count')).toBeNull();
+    });
+  });
+
+  it('falls back to individual test suggestions when no panel matches the typed text', async () => {
+    render(<TestPanelCreateDialog {...defaultProps} />);
+
+    const panelInput = screen.getByPlaceholderText('e.g. CBC Panel, Annual Bloodwork');
+    await userEvent.type(panelInput, 'Testosterone');
+
+    await waitFor(() => {
+      const options = screen.getByTestId(
+        'autocomplete-options-e.g. CBC Panel, Annual Bloodwork'
+      );
+      // No panel matches "Testosterone", so the individual test suggestion is shown...
+      expect(options.textContent).toContain('Testosterone (TEST)');
+      // ...and the dropdown is never a mix of panels and tests.
+      expect(options.textContent).not.toContain('Panel');
+    });
+  });
+
+  it('does not suggest individual tests while a panel still matches the typed text', async () => {
+    render(<TestPanelCreateDialog {...defaultProps} />);
+
+    const panelInput = screen.getByPlaceholderText('e.g. CBC Panel, Annual Bloodwork');
+    await userEvent.type(panelInput, 'Complete Blood Count');
+
+    await waitFor(() => {
+      const options = screen.getByTestId(
+        'autocomplete-options-e.g. CBC Panel, Annual Bloodwork'
+      );
+      expect(options.textContent).toContain('Complete Blood Count');
+      expect(options.textContent).not.toContain('Testosterone');
+    });
+  });
+
+  it('auto-populates a test row when an individual test (not a panel) is selected', async () => {
+    render(<TestPanelCreateDialog {...defaultProps} />);
+
+    const panelInput = screen.getByPlaceholderText('e.g. CBC Panel, Annual Bloodwork');
+    await userEvent.type(panelInput, 'Testosterone');
+    await userEvent.click(
+      screen.getByTestId('autocomplete-submit-e.g. CBC Panel, Annual Bloodwork')
+    );
+
+    await waitFor(() => {
+      // The panel/type field takes the selected test's name, and a matching
+      // component row is auto-populated below — both show "Testosterone".
+      expect(panelInput).toHaveValue('Testosterone');
+      expect(screen.getAllByDisplayValue('Testosterone')).toHaveLength(2);
     });
   });
 });

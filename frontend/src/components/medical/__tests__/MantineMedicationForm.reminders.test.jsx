@@ -71,7 +71,7 @@ vi.mock('../../../utils/dateUtils', async importOriginal => ({
 }));
 
 vi.mock('../../common/TagInput', () => ({
-  TagInput: () => <div data-testid="tag-input" />,
+  TagInput: ({ id }) => <input id={id} />,
 }));
 
 vi.mock('../../shared/FormLoadingOverlay', () => ({
@@ -79,10 +79,6 @@ vi.mock('../../shared/FormLoadingOverlay', () => ({
 }));
 
 vi.mock('../../shared/DocumentManagerWithProgress', () => ({
-  default: () => null,
-}));
-
-vi.mock('../MedicationRelationships', () => ({
   default: () => null,
 }));
 
@@ -239,6 +235,9 @@ describe('MantineMedicationForm — Reminders tab', () => {
         screen.getByText(/No notification channel is configured/i)
       ).toBeInTheDocument();
     });
+    expect(
+      screen.getByRole('link', { name: /Open Notification Settings/ })
+    ).toBeInTheDocument();
   });
 
   it('hides the no-channel warning when at least one channel is enabled', async () => {
@@ -475,5 +474,14 @@ describe('MantineMedicationForm — Reminders tab', () => {
     expect(
       screen.queryByRole('tab', { name: /won't fire/i })
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('MantineMedicationForm — Tags field', () => {
+  test('shows a labelled Tags field on the Basic Info tab', () => {
+    setupForm();
+    // Inactive tab panels stay mounted but hidden, so visibility proves the
+    // labelled field is on the default Basic Info tab
+    expect(screen.getByLabelText('shared:labels.tags')).toBeVisible();
   });
 });

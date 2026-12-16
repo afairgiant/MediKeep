@@ -34,7 +34,6 @@
     "measurementLocation": "测量位置",
     "missingPatientInfo": "缺少患者信息",
     "notesPlaceholder": "关于生命体征测量的其他备注...",
-    "openCalendar": "打开日历",
     "painScaleUnit": "(0-10)",
     "pasteDateTimeDescription": "输入或粘贴日期/时间，或点击日历选择",
     "patientHeight": "患者身高：{{height}}英寸（来自档案）",
@@ -73,7 +72,15 @@
       "usernameLength": "用户名必须至少3个字符",
       "weightMax": "体重不能超过{{max}} {{unit}}",
       "weightMin": "体重必须至少为{{min}} {{unit}}"
-    }
+    },
+    "exampleValue": "例如：{{value}}"
+  },
+  "fromBloodDonation": {
+    "label": "献血",
+    "open": "打开此记录所属的献血记录",
+    "edit": "编辑献血记录以更改此记录",
+    "delete": "献血记录被删除或其数值被清除时，此记录会一并删除",
+    "notice": "此记录来自献血记录。如需更改，请编辑该献血记录。"
   },
   "glucoseContext": {
     "after_meal": "餐后",

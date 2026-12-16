@@ -3,16 +3,26 @@
     "buttons": {
       "addRecords": "Lägg till journalhandlingar",
       "clearSelections": "Rensa alla val",
-      "generateReport": "Generera rapport ({{count}} handlingar)",
-      "generateReport_one": "Generera rapport ({{count}} handling)",
-      "generateReport_other": "Generera rapport ({{count}} handlingar)",
-      "generateReportChartsOnly": "Generera rapport ({{chartCount}} diagram)",
-      "generateReportWithCharts": "Generera rapport ({{recordCount}} handlingar, {{chartCount}} diagram)",
-      "selectAll": "Välj alla handlingar"
+      "generateReportSummary": "Generera rapport ({{summary}})",
+      "selectAll": "Välj alla handlingar",
+      "selectAllRecordTypes": "Markera alla posttyper"
     },
     "configuration": {
-      "description": "Välj journalhandlingar att inkludera i din anpassade rapport",
+      "description": "Välj nedan vad som ska ingå och markera objekt, och skapa sedan din rapport. Du kan också läsa in en sparad mall eller justera rapportinställningarna här.",
       "title": "Rapportkonfiguration"
+    },
+    "counts": {
+      "charts_one": "{{count}} diagram",
+      "charts_other": "{{count}} diagram"
+    },
+    "flow": {
+      "chartsDescription": "Lägg till de vitalparametrar eller labbprover som du vill visa över tid.",
+      "chooseDescription": "Växla mellan medicinska uppgifter och trenddiagram. En rapport kan innehålla båda.",
+      "chooseTitle": "1. Välj vad som ska ingå",
+      "generateDescription": "Granska ditt val och skapa sedan rapporten.",
+      "generateTitle": "3. Skapa rapport",
+      "recordsDescription": "Välj en flik för posttyp och slå på de poster du vill ha, eller markera allt på en gång.",
+      "selectTitle": "2. Välj objekt"
     },
     "icon": "📊",
     "loading": "Laddar rapportbyggare...",
@@ -21,6 +31,8 @@
       "title": "Ingen medicinsk data tillgänglig"
     },
     "notifications": {
+      "noRecordsFound": "Inga poster hittades",
+      "noRecordsFoundMessage": "Inga poster hittades för rapporten.",
       "templateLoaded": "Mall laddad",
       "templateLoadedMessage": "Mallen \"{{name}}\" har laddats."
     },
@@ -28,6 +40,10 @@
       "recordsSelected": "Valda handlingar"
     },
     "settingsModal": {
+      "includeHeaderFooter": {
+        "description": "Skriv ut rapportnamnet högst upp samt sidnummer och datum längst ned på varje sida",
+        "label": "Inkludera sidhuvud och sidfot"
+      },
       "includePatientInfo": {
         "description": "Lägg till demografisk information och kontaktuppgifter",
         "label": "Inkludera patientinformation"
@@ -52,6 +68,9 @@
       "emptyState": "Ingen trenddata tillgänglig. Lägg till vitala parametrar eller laboratorieresultat för att aktivera trenddiagram.",
       "labTestCharts": {
         "description": "Sök och välj laboratorietester för diagram",
+        "resultCount": "{{count}} resultat",
+        "resultCount_one": "{{count}} resultat",
+        "resultCount_other": "{{count}} resultat",
         "searchPlaceholder": "Sök laboratorietester...",
         "title": "Laboratorietestdiagram"
       },
@@ -68,9 +87,39 @@
         "description": "Välj vitala parametrar för diagram",
         "title": "Diagram för vitala parametrar"
       }
+    },
+    "filters": {
+      "title": "Filter",
+      "description": "Endast poster som matchar dessa filter kan väljas nedan. Filter sparas med mallar.",
+      "startDate": "Startdatum",
+      "endDate": "Slutdatum",
+      "invalidRange": "Slutdatumet får inte vara före startdatumet",
+      "tags": "Taggar",
+      "tagsPlaceholder": "Lägg till taggar att filtrera på...",
+      "note": "En post matchar om den har någon av taggarna. Poster utan datum utesluts när ett datum anges. Trenddiagram använder egna datum.",
+      "chips": {
+        "dateBetween": "{{start}} till {{end}}",
+        "dateFrom": "Från {{date}}",
+        "dateUntil": "Till {{date}}",
+        "none": "Inga filter tillämpas",
+        "remove": "Ta bort filtret {{name}}"
+      }
+    },
+    "matchingCount": {
+      "loading": "Räknar matchande poster...",
+      "none": "Inga poster matchar det aktuella urvalet och filtren. Justera dem för att skapa en rapport.",
+      "result": "{{count}} poster kommer att ingå i rapporten",
+      "result_one": "{{count}} post kommer att ingå i rapporten",
+      "result_other": "{{count}} poster kommer att ingå i rapporten"
+    },
+    "recordsPanel": {
+      "title": "Välj poster för rapporten",
+      "filtering": "Filtrerar data..."
     }
   },
   "categories": {
+    "clearSelection": "Rensa markering",
+    "hideRecords": "Dölj poster",
     "noCategories": "Inga kategorier tillgängliga",
     "noCategoriesDescription": "Inga medicinska datakategorier är tillgängliga för rapportgenerering.",
     "noRecords": "Inga handlingar tillgängliga",
@@ -80,25 +129,13 @@
     "selected": "{{count}} valda",
     "selected_one": "{{count}} vald",
     "selected_other": "{{count}} valda",
+    "showRecords": "Visa poster",
     "showingFirst": "Visar de första {{count}} handlingarna. Fler handlingar är tillgängliga men visas inte av prestandaskäl.",
     "showingFirst_one": "Visar den första {{count}} handlingen. Fler handlingar är tillgängliga men visas inte av prestandaskäl.",
     "showingFirst_other": "Visar de första {{count}} handlingarna. Fler handlingar är tillgängliga men visas inte av prestandaskäl.",
     "totalCount": "{{count}} totalt",
     "totalCount_one": "{{count}} totalt",
     "totalCount_other": "{{count}} totalt"
-  },
-  "dataExport": {
-    "availableData": "Tillgänglig data",
-    "bulkExport": "Massexport",
-    "csvDescription": "CSV-format är idealiskt för kalkylblad",
-    "dateFilterNote": "Datumfilter gäller för alla valda typer",
-    "exportInfo": "Exportinformation",
-    "exportTitle": "Exportera journalhandlingar",
-    "includeFilesNote": "Detta kan avsevärt öka nedladdningsstorleken",
-    "jsonDescription": "JSON-format ger fullständig datastruktur",
-    "pdfDescription": "PDF-format skapar utskrivbara rapporter",
-    "singleExport": "Enskild export",
-    "zipDescription": "Massexporter paketeras i en ZIP-fil"
   },
   "export": {
     "availableData": {
@@ -133,6 +170,13 @@
         "placeholder": "Välj format"
       },
       "includeFiles": "Inkludera filbilagor (skapar ZIP-fil)",
+      "includeImagingFiles": {
+        "description": "{{count}} bildundersökningar, totalt {{size}}",
+        "description_one": "{{count}} bildundersökning, totalt {{size}}",
+        "description_other": "{{count}} bildundersökningar, totalt {{size}}",
+        "label": "Inkludera bildfiler (DICOM, skapar ZIP-fil)",
+        "overLimit": "Alla bildundersökningar är {{size}}, över exportgränsen på {{limit}}. Ett datumintervall med färre undersökningar kan rymmas; om en enskild undersökning ensam är över gränsen, utelämna bildfilerna."
+      },
       "includePatientInfo": {
         "description": "Avmarkera för att exkludera personliga patientuppgifter av integritetsskäl",
         "label": "Inkludera patientinformation (namn, demografi, etc.)"
@@ -145,6 +189,7 @@
       "bulkInvalidSettings": "Kontrollera dina massexportinställningar. Se till att du har valt minst en datatyp och ett giltigt format.",
       "bulkNoDataFound": "Ingen data hittades för de valda exportkriterierna. Försök välja andra datatyper eller justera datumintervallet.",
       "exportFailed": "Export misslyckades: {{message}}",
+      "imagingTooLarge": "Bildfilerna överskrider den maximala exportstorleken. Ett datumintervall med färre undersökningar kan rymmas; om en enskild undersökning ensam är över gränsen, utelämna bildfilerna.",
       "invalidSettings": "Kontrollera dina exportinställningar. Se till att du har valt en giltig datatyp och format.",
       "loadFailed": "Misslyckades att ladda exportdata: {{message}}",
       "noActivePatient": "Ingen patientprofil är för närvarande vald. Välj en patient från instrumentpanelen för att använda exportfunktionen.",
@@ -154,7 +199,7 @@
       "validationFailed": "{{errors}}"
     },
     "exportMode": {
-      "bulkDescription": "Exportera flera datatyper tillsammans i en ZIP-fil",
+      "bulkDescription": "Exportera flera datatyper tillsammans i en ZIP-fil, inklusive deras bifogade filer",
       "bulkExport": "Massexport",
       "singleDescription": "Exportera en enskild datatyp i ditt valda format",
       "singleExport": "Enskild export",
@@ -171,7 +216,7 @@
         "title": "CSV-format:"
       },
       "fileAttachments": {
-        "description": "När det är tillgängligt för PDF-exporter kan laboratorieresultatfiler inkluderas i ett ZIP-arkiv.",
+        "description": "Filbilagor till de exporterade posterna läggs till i ett ZIP-arkiv: alltid vid massexport och vid enskild export när alternativet för filbilagor är valt.",
         "title": "Filbilagor:"
       },
       "json": {

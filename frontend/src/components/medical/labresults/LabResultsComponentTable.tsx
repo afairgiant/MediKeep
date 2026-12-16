@@ -20,7 +20,6 @@ import {
   IconChevronUp,
   IconSearch,
   IconX,
-  IconEye,
   IconEdit,
   IconTrash,
   IconFilter,
@@ -32,6 +31,7 @@ import StatusBadge from '../StatusBadge';
 import { type LabTestComponentForStack } from '../../../services/api/labTestComponentApi';
 import { CATEGORY_SELECT_OPTIONS, getCategoryDisplayName, getCategoryColor } from '../../../constants/labCategories';
 import { useDateFormat } from '../../../hooks/useDateFormat';
+import { makeLegacyResultHandler } from '../../../utils/labTestComponentUtils';
 import TestComponentTrendsPanel from './TestComponentTrendsPanel';
 
 interface DateFormatHook {
@@ -55,9 +55,20 @@ interface Props {
   labResults: LabResultRef[];
   practitioners: PractitionerRef[];
   patientId: number;
-  onView?: (_component: LabTestComponentForStack) => void;
   onEdit?: (_component: LabTestComponentForStack) => void;
-  onDelete?: (_componentId: number) => void;
+  // Takes the whole component (not just an id) so the caller can branch on
+  // is_legacy the same way onEdit already does: a legacy row has no
+  // LabTestComponent to delete, only the LabResult it represents (#1025).
+  // Resolves to whether the delete happened (false for cancelled/failed) -
+  // threaded through to TestComponentTrendsPanel's onDeleteLegacyResult via
+  // makeLegacyResultHandler so it knows whether to refresh after a legacy
+  // delete from within the trends drawer.
+  onDelete?: (
+    _component: LabTestComponentForStack
+  ) => boolean | Promise<boolean>;
+  // Called after an edit/delete made from within the trends drill-down, so
+  // the caller can refresh the `components` list this table renders.
+  onRefresh?: () => void;
   disableActions?: boolean;
 }
 
@@ -126,9 +137,9 @@ const LabResultsComponentTable: React.FC<Props> = ({
   labResults,
   practitioners,
   patientId,
-  onView,
   onEdit,
   onDelete,
+  onRefresh,
   disableActions = false,
 }) => {
   const { t } = useTranslation(['labresults', 'shared', 'common']);
@@ -194,7 +205,7 @@ const LabResultsComponentTable: React.FC<Props> = ({
         const panelName = (labResultById.get(c.lab_result_id)?.test_name || '').toLowerCase();
         if (!name.includes(searchLower) && !panelName.includes(searchLower)) return false;
       }
-      if (filters.category != null && c.category !== filters.category) return false;
+      if (filters.category != null && (c.category || 'other') !== filters.category) return false;
       if (filters.practitionerId != null) {
         const pid = labResultById.get(c.lab_result_id)?.practitioner_id ?? null;
         if (pid !== filters.practitionerId) return false;
@@ -242,6 +253,9 @@ const LabResultsComponentTable: React.FC<Props> = ({
       const cat = group.latest.category || 'other';
       if (!map.has(cat)) map.set(cat, []);
       map.get(cat)!.push(group);
+    }
+    for (const tests of map.values()) {
+      tests.sort((a, b) => a.displayName.localeCompare(b.displayName));
     }
     const keys = [...map.keys()].sort((a, b) => {
       const aHasAbnormal = map.get(a)!.some(
@@ -500,18 +514,18 @@ const LabResultsComponentTable: React.FC<Props> = ({
                   <React.Fragment key={category}>
                     {/* Category header row */}
                     <Table.Tr
-                      style={{ cursor: 'pointer', backgroundColor: `var(--mantine-color-${catColor}-0)` }}
+                      style={{ cursor: 'pointer', backgroundColor: `var(--mantine-color-${catColor}-light)` }}
                       onClick={() => handleToggleCategory(category)}
                       data-testid={`category-row-${category}`}
                     >
                       <Table.Td colSpan={7} py={6} px="sm">
                         <Group gap="xs">
                           {isCategoryCollapsed ? (
-                            <IconChevronRight size={14} color={`var(--mantine-color-${catColor}-6)`} />
+                            <IconChevronRight size={14} color={`var(--mantine-color-${catColor}-light-color)`} />
                           ) : (
-                            <IconChevronDown size={14} color={`var(--mantine-color-${catColor}-6)`} />
+                            <IconChevronDown size={14} color={`var(--mantine-color-${catColor}-light-color)`} />
                           )}
-                          <Text size="sm" fw={600} c={catColor}>
+                          <Text size="sm" fw={600} style={{ color: `var(--mantine-color-${catColor}-light-color)` }}>
                             {getCategoryDisplayName(category)}
                           </Text>
                           <Badge variant="light" color={catColor} size="xs">
@@ -593,7 +607,7 @@ const LabResultsComponentTable: React.FC<Props> = ({
                                 key={comp.id}
                                 data-testid={`history-row-${comp.id}`}
                                 className="lab-history-row"
-                                style={{ backgroundColor: 'var(--mantine-color-gray-0)' }}
+                                style={{ backgroundColor: 'var(--color-bg-secondary)' }}
                               >
                                 <Table.Td />
                                 <Table.Td />
@@ -613,18 +627,6 @@ const LabResultsComponentTable: React.FC<Props> = ({
                                 </Table.Td>
                                 <Table.Td>
                                   <Group gap={4} wrap="nowrap">
-                                    {onView && (
-                                      <ActionIcon
-                                        size="xs"
-                                        variant="subtle"
-                                        color="blue"
-                                        disabled={disableActions}
-                                        onClick={() => onView(comp)}
-                                        aria-label={t('shared:buttons.view', 'View')}
-                                      >
-                                        <IconEye size={13} />
-                                      </ActionIcon>
-                                    )}
                                     {onEdit && (
                                       <ActionIcon
                                         size="xs"
@@ -642,7 +644,7 @@ const LabResultsComponentTable: React.FC<Props> = ({
                                         variant="subtle"
                                         color="red"
                                         disabled={disableActions}
-                                        onClick={() => onDelete(comp.id)}
+                                        onClick={() => onDelete(comp)}
                                         aria-label={t('shared:buttons.delete', 'Delete')}
                                       >
                                         <IconTrash size={13} />
@@ -677,6 +679,10 @@ const LabResultsComponentTable: React.FC<Props> = ({
         testName={trendTestName}
         unit={trendUnit}
         patientId={patientId}
+        onMutate={onRefresh}
+        readOnly={disableActions}
+        onEditLegacyResult={makeLegacyResultHandler(onEdit)}
+        onDeleteLegacyResult={makeLegacyResultHandler(onDelete)}
       />
     </Stack>
   );

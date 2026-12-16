@@ -14,12 +14,13 @@ const MedicationFormWrapper = memo(
     pharmacies,
     editingMedication,
     conditions,
+    patientId,
     navigate,
     isLoading,
     statusMessage,
     onDocumentManagerRef,
     onFileUploadComplete,
-    onError,
+    formError,
   }) => {
     return (
       <MantineMedicationForm
@@ -33,12 +34,13 @@ const MedicationFormWrapper = memo(
         pharmacies={pharmacies}
         editingMedication={editingMedication}
         conditions={conditions}
+        patientId={patientId}
         navigate={navigate}
         isLoading={isLoading}
         statusMessage={statusMessage}
         onDocumentManagerRef={onDocumentManagerRef}
         onFileUploadComplete={onFileUploadComplete}
-        onError={onError}
+        formError={formError}
       />
     );
   },
@@ -49,8 +51,10 @@ const MedicationFormWrapper = memo(
       'title',
       'formData',
       'editingMedication',
+      'patientId',
       'isLoading',
       'statusMessage',
+      'formError',
     ];
 
     // Check primitive props

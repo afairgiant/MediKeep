@@ -1,4 +1,22 @@
 {
+  "entityNames": {
+    "allergy": "аллергия",
+    "bloodDonation": "сдача крови",
+    "condition": "заболевание",
+    "equipment": "оборудование",
+    "familyMember": "член семьи",
+    "immunization": "вакцинация",
+    "injury": "травма",
+    "insurance": "страховка",
+    "labResult": "результат анализа",
+    "medication": "лекарство",
+    "pharmacy": "аптека",
+    "practitioner": "специалист",
+    "procedure": "процедура",
+    "treatment": "лечение",
+    "visit": "визит",
+    "vitals": "запись жизненных показателей"
+  },
   "allergies": {
     "allergen": {
       "description": "Название аллергена",
@@ -75,11 +93,74 @@
       }
     }
   },
+  "bloodDonations": {
+    "loading": "Загрузка данных о донациях крови...",
+    "add": "+ Добавить донацию",
+    "addTitle": "Добавить донацию крови",
+    "editTitle": "Редактировать донацию крови",
+    "noneFound": "Донации крови не найдены",
+    "startAdding": "Начните с регистрации вашей первой донации крови.",
+    "addFirst": "Зарегистрировать первую донацию",
+    "types": {
+      "whole_blood": "Цельная кровь",
+      "plasma": "Плазма",
+      "platelets": "Тромбоциты",
+      "double_red_cells": "Двойные эритроциты"
+    },
+    "fields": {
+      "donationDate": "Дата донации",
+      "donationType": "Тип донации",
+      "location": "Место",
+      "bloodPressure": "Артериальное давление",
+      "systolic": "Систолическое (мм рт.ст.)",
+      "diastolic": "Диастолическое (мм рт.ст.)",
+      "temperature": "Температура",
+      "hemoglobin": "Гемоглобин"
+    },
+    "tabs": {
+      "donation": "Донация",
+      "screening": "Предварительный осмотр"
+    },
+    "form": {
+      "locationPlaceholder": "например, акция Красного Креста, городская больница",
+      "notesPlaceholder": "Дополнительные заметки об этой донации",
+      "save": "Сохранить донацию",
+      "update": "Обновить донацию",
+      "saving": "Сохранение донации...",
+      "vitalsNote": "Артериальное давление и температура также записываются в разделе «Жизненные показатели»."
+    },
+    "viewModal": {
+      "title": "Сведения о донации крови",
+      "viewInVitals": "Открыть в «Жизненных показателях»"
+    },
+    "eligibility": {
+      "title": "Следующая донация",
+      "eligibleNow": "Сдавать можно уже сейчас",
+      "nextDate": "Снова сможете сдать кровь {{date}}",
+      "daysRemaining_one": "Остался {{count}} день",
+      "daysRemaining_few": "Осталось {{count}} дня",
+      "daysRemaining_many": "Осталось {{count}} дней",
+      "daysRemaining_other": "Осталось {{count}} дней",
+      "basedOn": "По донации ({{type}}) от {{date}} и интервалу {{days}} дн.",
+      "estimateNote": "Это лишь оценка. Приоритет имеют правила службы донорства.",
+      "noDonations": "Донации пока не зарегистрированы",
+      "loadError": "Не удалось рассчитать следующую дату донации"
+    },
+    "validation": {
+      "dateRequired": "Дата донации обязательна",
+      "typeRequired": "Тип донации обязателен",
+      "bpOrder": "Систолическое давление должно быть больше диастолического",
+      "outOfRange": "{{field}} должно быть между {{min}} и {{max}}"
+    },
+    "filters": {
+      "allTypes": "Все типы",
+      "allLocations": "Все места"
+    }
+  },
   "componentCatalog": {
     "fetchError": "Не удалось загрузить каталог анализов",
     "noData": "Добавьте результаты анализов, чтобы увидеть их здесь.",
     "noResults": "Результаты анализов не найдены",
-    "readingCount_one": "{{count}} измерение",
     "refRange": "Норма",
     "searchPlaceholder": "Поиск анализов...",
     "sort": {
@@ -161,7 +242,15 @@
     }
   },
   "emergencyContacts": {
+    "entityName": "экстренный контакт",
+    "filters": {
+      "allRelationships": "Все отношения"
+    },
     "form": {
+      "actions": {
+        "create": "Создать экстренный контакт",
+        "update": "Обновить экстренный контакт"
+      },
       "address": {
         "description": "Адрес контакта (необязательно)",
         "label": "Адрес",
@@ -190,14 +279,40 @@
         "placeholder": "Дополнительная информация (например, «Доступен только в будни», «Говорит по-английски»)"
       },
       "primaryPhone": {
-        "description": "Основной номер телефона",
         "label": "Основной телефон",
         "placeholder": "например, +7 495 123-45-67"
       },
       "relationship": {
         "description": "Родство с пациентом",
         "label": "Родство",
-        "placeholder": "Выберите родство"
+        "placeholder": "Выберите родство",
+        "options": {
+          "aunt": "Тётя",
+          "brother": "Брат",
+          "caregiver": "Опекун по уходу",
+          "child": "Ребёнок",
+          "cousin": "Двоюродный брат/сестра",
+          "daughter": "Дочь",
+          "father": "Отец",
+          "friend": "Друг",
+          "grandchild": "Внук/внучка",
+          "granddaughter": "Внучка",
+          "grandfather": "Дедушка",
+          "grandmother": "Бабушка",
+          "grandparent": "Дедушка/бабушка",
+          "grandson": "Внук",
+          "guardian": "Законный опекун",
+          "mother": "Мать",
+          "neighbor": "Сосед",
+          "other": "Другое",
+          "parent": "Родитель",
+          "partner": "Партнёр",
+          "sibling": "Брат/сестра",
+          "sister": "Сестра",
+          "son": "Сын",
+          "spouse": "Супруг(а)",
+          "uncle": "Дядя"
+        }
       },
       "secondaryPhone": {
         "description": "Необязательный дополнительный номер телефона",
@@ -254,6 +369,7 @@
           "critical": "🚨 Критическая — Угроза жизни",
           "mild": "💛 Лёгкая — Незначительное влияние",
           "moderate": "⚡ Средняя — Заметное влияние",
+          "none": "🚫 Отсутствует - Нет дискомфорта",
           "severe": "⚠️ Тяжёлая — Значительное влияние"
         },
         "status": {
@@ -355,14 +471,16 @@
     },
     "form": {
       "linkStatusLinked": "✓ Связано с библиотекой: {{name}}",
-      "linkStatusUnlinked": "⚠ Не связано с библиотекой. Выберите вакцину из списка, чтобы связать."
+      "linkStatusKept": "✓ Связано с библиотекой",
+      "linkStatusUnlinked": "⚠ Не связано с библиотекой. Выберите вакцину из списка, чтобы связать.",
+      "linkStatusAmbiguous": "⚠ Соответствует нескольким записям библиотеки. Выберите конкретную вакцину из списка, чтобы связать."
     },
     "history": {
       "dateRangePlaceholder": "Фильтр по диапазону дат",
       "doseLabel": "Доза {{n}}",
       "dosesCount": "Доз: {{count}}",
-      "dosesCount_one": "{{count}} doses",
-      "dosesCount_other": "{{count}} doses",
+      "dosesCount_one": "Доз: {{count}}",
+      "dosesCount_other": "Доз: {{count}}",
       "dosesCountSingular": "1 доза",
       "emptyAll": "Прививки ещё не зарегистрированы.",
       "emptyRange": "Нет прививок в этом диапазоне.",
@@ -372,13 +490,13 @@
       "miscGroupHint": "Эти записи ещё не связаны с библиотекой вакцин. Нажмите на запись, чтобы изменить её и выбрать элемент библиотеки.",
       "noDiseaseData": "Ни одна прививка не связана с библиотекой. Переключитесь на режим «По дате», чтобы увидеть все записи, или отредактируйте запись и заново выберите вакцину из автозаполнения, чтобы её связать.",
       "recordCount": "Прививок: {{count}}",
-      "recordCount_one": "{{count}} vaccinations",
-      "recordCount_other": "{{count}} vaccinations",
+      "recordCount_one": "Прививок: {{count}}",
+      "recordCount_other": "Прививок: {{count}}",
       "recordCountSingular": "1 прививка",
       "unlinkedTag": "Не связано",
       "unmatchedBanner": "Не связано записей: {{count}}. Отредактируйте запись и выберите её снова в автозаполнении, чтобы связать.",
-      "unmatchedBanner_one": "{{count}} records aren't linked. Edit a record and re-select from the autocomplete to link it.",
-      "unmatchedBanner_other": "{{count}} records aren't linked. Edit a record and re-select from the autocomplete to link it.",
+      "unmatchedBanner_one": "Несвязанных записей: {{count}}. Отредактируйте запись и заново выберите её из автозаполнения, чтобы связать.",
+      "unmatchedBanner_other": "Несвязанных записей: {{count}}. Отредактируйте запись и заново выберите её из автозаполнения, чтобы связать.",
       "unmatchedTitle": "Некоторые записи не связаны с библиотекой вакцин",
       "viewMode": {
         "byDate": "По дате",
@@ -533,6 +651,7 @@
         "lifeThreatening": "Угрожающая жизни — Необходима экстренная помощь",
         "mild": "Лёгкая — Незначительный дискомфорт",
         "moderate": "Умеренная — Заметное воздействие",
+        "none": "Отсутствует - Нет дискомфорта",
         "severe": "Тяжёлая — Существенное воздействие"
       },
       "placeholder": "Выберите тяжесть"
@@ -839,16 +958,21 @@
         "placeholder": "например, https://lk.insurance.ru"
       }
     },
+    "print": {
+      "errorTitle": "Ошибка печати",
+      "readyMessage": "Полные сведения о страховке отправлены на принтер",
+      "readyTitle": "Готово к печати"
+    },
     "viewModal": {
       "coverageDetails": "Сведения о покрытии"
     }
   },
   "labResults": {
     "addPanel": {
-      "componentPartialSaveMessage": "The panel was created but some test components failed to save. Edit the panel to review.",
-      "componentPartialSaveTitle": "Some components not saved",
-      "componentSaveFailedMessage": "The panel was created but test components could not be saved. Edit the panel to add them.",
-      "componentSaveFailedTitle": "Test components not saved",
+      "componentPartialSaveMessage": "Панель создана, но некоторые компоненты исследования не удалось сохранить. Отредактируйте панель, чтобы проверить.",
+      "componentPartialSaveTitle": "Некоторые компоненты не сохранены",
+      "componentSaveFailedMessage": "Панель создана, но компоненты исследования не удалось сохранить. Отредактируйте панель, чтобы добавить их.",
+      "componentSaveFailedTitle": "Компоненты исследования не сохранены",
       "createButton": "Сохранить результаты",
       "createError": "Не удалось создать панель анализов",
       "creating": "Создание...",
@@ -884,8 +1008,6 @@
       "conditionLinkPartialFailure": "Не удалось связать {{count}} заболевание(й)",
       "conditionLinkPartialFailure_one": "Не удалось связать {{count}} заболевание",
       "conditionLinkPartialFailure_other": "Не удалось связать {{count}} заболеваний",
-      "linkConditionsDescription": "При желании свяжите это лекарство с существующими заболеваниями",
-      "noConditionsFound": "Заболевания не найдены",
       "saving": "Сохранение лекарства...",
       "updateMedication": "Обновить лекарство"
     },
@@ -965,8 +1087,8 @@
         "invalid": "Время должно быть в формате ЧЧ:ММ (24 часа)",
         "label": "Время напоминаний",
         "max": "Не более {{count}} значений времени",
-        "max_one": "Maximum of {{count}} times",
-        "max_other": "Maximum of {{count}} times",
+        "max_one": "Максимум времён: {{count}}",
+        "max_other": "Максимум времён: {{count}}",
         "removeAriaLabel": "Удалить время"
       },
       "viewNone": "Напоминания не настроены"
@@ -1540,6 +1662,14 @@
     "diagnosisAssessment": {
       "label": "Диагноз/Заключение"
     },
+    "filters": {
+      "timing": {
+        "all": "Все визиты",
+        "past": "Прошедшие",
+        "placeholder": "Предстоящие или прошедшие",
+        "upcoming": "Предстоящие"
+      }
+    },
     "followUpInstructions": {
       "label": "Инструкции по наблюдению"
     },
@@ -1588,19 +1718,18 @@
           "label": "Причина визита",
           "placeholder": "например, Ежегодный осмотр, Контрольный визит, Обзор симптомов"
         },
-        "relatedCondition": {
-          "description": "Свяжите этот визит с конкретным заболеванием, если применимо",
-          "label": "Связанное заболевание (необязательно)",
-          "placeholder": "Выберите заболевание, связанное с этим визитом"
-        },
         "treatmentPlan": {
           "description": "Рекомендации по лечению и назначенные вмешательства",
           "placeholder": "Рекомендованное лечение или следующие шаги..."
         },
         "visitDate": {
-          "description": "Когда состоялся визит",
+          "description": "Когда состоялся или запланирован визит",
           "label": "Дата визита",
           "placeholder": "Выберите дату визита"
+        },
+        "visitTime": {
+          "description": "Оставьте пустым для визита на весь день",
+          "label": "Время начала"
         },
         "visitType": {
           "description": "Тип медицинского визита",
@@ -1630,12 +1759,65 @@
         "specialistReferral": "Направление к специалисту"
       }
     },
-    "relatedCondition": {
-      "label": "Связанное заболевание (необязательно)"
+    "reminders": {
+      "allDayNote": "Время начала не указано, поэтому это визит на весь день: напоминания приходят в {{time}}. Укажите время начала на вкладке «Информация о визите», чтобы использовать напоминания в часах или минутах.",
+      "custom": {
+        "add": "Добавить",
+        "label": "Своё время до визита",
+        "unit": "Единица"
+      },
+      "enabled": {
+        "description": "Отправляет уведомление через ваши каналы уведомлений.",
+        "label": "Напомнить мне об этом визите"
+      },
+      "includeDetails": {
+        "description": "По умолчанию напоминание показывает только причину и время визита.",
+        "label": "Указывать врача и место"
+      },
+      "noChannelsTitle": "Нет включённого канала уведомлений",
+      "noChannelsWarning": "Для напоминаний о визитах не включён ни один канал уведомлений. Откройте настройки уведомлений, чтобы включить его.",
+      "noneSelected": "Выберите хотя бы одно напоминание.",
+      "off": "Выключены",
+      "offsets": {
+        "dayOf": "В день визита",
+        "daysBefore_few": "За {{count}} дня",
+        "daysBefore_many": "За {{count}} дней",
+        "daysBefore_one": "За {{count}} день",
+        "daysBefore_other": "За {{count}} дня",
+        "hoursBefore_few": "За {{count}} часа",
+        "hoursBefore_many": "За {{count}} часов",
+        "hoursBefore_one": "За {{count}} час",
+        "hoursBefore_other": "За {{count}} часа",
+        "minutesBefore_few": "За {{count}} минуты",
+        "minutesBefore_many": "За {{count}} минут",
+        "minutesBefore_one": "За {{count}} минуту",
+        "minutesBefore_other": "За {{count}} минуты"
+      },
+      "openSettings": "Открыть настройки уведомлений",
+      "pastVisit": "Дата этого визита прошла, поэтому напоминания не будут отправлены.",
+      "problems": {
+        "duplicate": "Такое напоминание уже есть.",
+        "needsTime": "Для напоминаний в часах или минутах нужно время начала.",
+        "tooFar": "Напоминание может быть не раньше чем за 30 дней до визита.",
+        "tooMany": "Можно задать не более {{max}} напоминаний."
+      },
+      "saveBeforeTest": "Сначала сохраните визит, чтобы отправить тестовое напоминание.",
+      "tabLabel": "Напоминания",
+      "testButton": "Отправить тестовое напоминание",
+      "testError": "Не удалось отправить тестовое напоминание",
+      "testSuccess": "Тестовое напоминание отправлено",
+      "timedNote": "Напоминания за дни приходят в {{time}}; напоминания в часах или минутах отсчитываются от времени начала.",
+      "units": {
+        "days": "Дни",
+        "hours": "Часы",
+        "minutes": "Минуты"
+      },
+      "when": "Когда"
     },
     "table": {
       "visitType": "Тип визита"
     },
+    "upcoming": "Предстоящий",
     "viewModal": {
       "chiefComplaint": "Основная жалоба",
       "followUpInstructions": "Инструкции по наблюдению",

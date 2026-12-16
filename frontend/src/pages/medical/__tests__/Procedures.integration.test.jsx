@@ -21,6 +21,7 @@ const {
   mockRefreshData,
   mockClearError,
   mockSetError,
+  mockSetFormError,
   mockOpenModal,
   mockCloseModal,
   mockStartSubmission,
@@ -45,6 +46,7 @@ const {
   mockRefreshData: vi.fn(),
   mockClearError: vi.fn(),
   mockSetError: vi.fn(),
+  mockSetFormError: vi.fn(),
   mockOpenModal: vi.fn(),
   mockCloseModal: vi.fn(),
   mockStartSubmission: vi.fn(),
@@ -119,6 +121,9 @@ vi.mock('../../../services/api', () => ({
     createProcedure: vi.fn(() => Promise.resolve({})),
     updateProcedure: vi.fn(() => Promise.resolve({})),
     deleteProcedure: vi.fn(() => Promise.resolve({})),
+    createRecordEncounterLinksBulk: vi.fn(() => Promise.resolve([])),
+    createRecordLabResultLink: vi.fn(() => Promise.resolve({})),
+    createRecordImagingStudyLinksBulk: vi.fn(() => Promise.resolve([])),
   },
 }));
 vi.mock('../../../services/logger', () => ({
@@ -225,7 +230,11 @@ vi.mock('../../../components/shared/MedicalPageFilters', () => ({
   default: () => <div data-testid="filters">Filters</div>,
 }));
 vi.mock('../../../components/shared/MedicalPageActions', () => ({
-  default: ({ primaryAction, viewMode, onViewModeChange: _onViewModeChange }) => (
+  default: ({
+    primaryAction,
+    viewMode,
+    onViewModeChange: _onViewModeChange,
+  }) => (
     <div data-testid="page-actions">
       <button onClick={primaryAction?.onClick}>{primaryAction?.label}</button>
       <span data-testid="view-mode">{viewMode}</span>
@@ -359,6 +368,36 @@ vi.mock('../../../components/medical/procedures/ProcedureFormWrapper', () => ({
       <div data-testid="form-modal">
         <h2>{title}</h2>
         {children}
+        <button
+          type="button"
+          onClick={() =>
+            handleChange('pending_visit_links', [
+              { entityId: 5, relevanceNote: 'n', purpose: null },
+            ])
+          }
+        >
+          add-pending-visit
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            handleChange('pending_lab_result_links', [
+              { entityId: 7, relevanceNote: 'lab note', purpose: 'safety' },
+            ])
+          }
+        >
+          add-pending-lab-result
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            handleChange('pending_imaging_study_links', [
+              { entityId: 4, relevanceNote: 'pre-op', purpose: null },
+            ])
+          }
+        >
+          add-pending-imaging-study
+        </button>
         <form data-testid="procedure-form" onSubmit={onSubmit}>
           <label>
             procedures.form.procedureName
@@ -522,6 +561,7 @@ vi.mock('../../../components/medical/procedures/ProcedureFormWrapper', () => ({
 /*  Import the component under test (AFTER all mocks)                 */
 /* ------------------------------------------------------------------ */
 import render from '../../../test-utils/render';
+import { apiService } from '../../../services/api';
 import Procedures from '../Procedures';
 
 /* ------------------------------------------------------------------ */
@@ -604,6 +644,8 @@ function setupDefaults(overrides = {}) {
     deleteItem: mockDeleteItem,
     refreshData: mockRefreshData,
     clearError: mockClearError,
+    formError: null,
+    setFormError: mockSetFormError,
     setError: mockSetError,
     ...overrides,
   });
@@ -781,6 +823,132 @@ describe('Procedures Page Integration Tests', () => {
       expect(mockStartSubmission).toHaveBeenCalled();
     });
 
+    it('links the visits chosen in the Add form once the procedure is created', async () => {
+      render(<Procedures />);
+      await userEvent.click(screen.getByText('procedures.addProcedure'));
+      const form = screen.getByTestId('form-modal');
+
+      fireEvent.change(
+        within(form).getByRole('textbox', {
+          name: /procedures\.form\.procedureName/i,
+        }),
+        { target: { name: 'procedure_name', value: 'Blood Test' } }
+      );
+      fireEvent.change(
+        within(form).getByLabelText(/procedures\.form\.procedureDate/i),
+        { target: { name: 'procedure_date', value: '2024-02-15' } }
+      );
+      await userEvent.click(within(form).getByText('add-pending-visit'));
+      await userEvent.click(within(form).getByText('buttons.submit'));
+
+      await vi.waitFor(() =>
+        expect(apiService.createRecordEncounterLinksBulk).toHaveBeenCalledWith(
+          'procedures',
+          99,
+          { encounter_ids: [5], relevance_note: 'n' }
+        )
+      );
+      // The pending visit list is form state only and never part of the create payload
+      expect(mockCreateItem.mock.calls[0][0]).not.toHaveProperty(
+        'pending_visit_links'
+      );
+      // Linking finishes before the form completes
+      expect(
+        apiService.createRecordEncounterLinksBulk.mock.invocationCallOrder[0]
+      ).toBeLessThan(mockCompleteFormSubmission.mock.invocationCallOrder[0]);
+    });
+
+    it('links the lab results chosen in the Add form once the procedure is created (#1128)', async () => {
+      apiService.createRecordLabResultLink.mockClear();
+      render(<Procedures />);
+      await userEvent.click(screen.getByText('procedures.addProcedure'));
+      const form = screen.getByTestId('form-modal');
+
+      fireEvent.change(
+        within(form).getByRole('textbox', {
+          name: /procedures\.form\.procedureName/i,
+        }),
+        { target: { name: 'procedure_name', value: 'Blood Test' } }
+      );
+      fireEvent.change(
+        within(form).getByLabelText(/procedures\.form\.procedureDate/i),
+        { target: { name: 'procedure_date', value: '2024-02-15' } }
+      );
+      await userEvent.click(within(form).getByText('add-pending-lab-result'));
+      await userEvent.click(within(form).getByText('buttons.submit'));
+
+      await vi.waitFor(() =>
+        expect(apiService.createRecordLabResultLink).toHaveBeenCalledWith(
+          'procedures',
+          99,
+          { lab_result_id: 7, relevance_note: 'lab note', purpose: 'safety' }
+        )
+      );
+      // The pending list is form state only and never part of the create payload
+      expect(mockCreateItem.mock.calls[0][0]).not.toHaveProperty(
+        'pending_lab_result_links'
+      );
+      expect(
+        apiService.createRecordLabResultLink.mock.invocationCallOrder[0]
+      ).toBeLessThan(mockCompleteFormSubmission.mock.invocationCallOrder[0]);
+    });
+
+    it('links the imaging studies chosen in the Add form once the procedure is created', async () => {
+      apiService.createRecordImagingStudyLinksBulk.mockClear();
+      render(<Procedures />);
+      await userEvent.click(screen.getByText('procedures.addProcedure'));
+      const form = screen.getByTestId('form-modal');
+
+      fireEvent.change(
+        within(form).getByLabelText(/procedures\.form\.procedureName/i),
+        { target: { name: 'procedure_name', value: 'Blood Test' } }
+      );
+      fireEvent.change(
+        within(form).getByLabelText(/procedures\.form\.procedureDate/i),
+        { target: { name: 'procedure_date', value: '2024-02-15' } }
+      );
+      await userEvent.click(
+        within(form).getByText('add-pending-imaging-study')
+      );
+      await userEvent.click(within(form).getByText('buttons.submit'));
+
+      await vi.waitFor(() =>
+        expect(
+          apiService.createRecordImagingStudyLinksBulk
+        ).toHaveBeenCalledWith('procedures', 99, {
+          imaging_study_ids: [4],
+          relevance_note: 'pre-op',
+        })
+      );
+      expect(mockCreateItem.mock.calls[0][0]).not.toHaveProperty(
+        'pending_imaging_study_links'
+      );
+    });
+
+    it('does not link visits when editing an existing procedure', async () => {
+      render(<Procedures />);
+      const card1 = screen.getByTestId('card-wrapper-1');
+      await userEvent.click(within(card1).getByText('buttons.edit'));
+
+      const form = screen.getByTestId('form-modal');
+      fireEvent.change(
+        within(form).getByRole('textbox', {
+          name: /procedures\.form\.procedureName/i,
+        }),
+        { target: { name: 'procedure_name', value: 'Renamed' } }
+      );
+      fireEvent.change(
+        within(form).getByLabelText(/procedures\.form\.procedureDate/i),
+        { target: { name: 'procedure_date', value: '2024-02-15' } }
+      );
+      await userEvent.click(within(form).getByText('add-pending-visit'));
+      await userEvent.click(within(form).getByText('buttons.update'));
+
+      await vi.waitFor(() => expect(mockUpdateItem).toHaveBeenCalled());
+      expect(apiService.createRecordEncounterLinksBulk).not.toHaveBeenCalled();
+      expect(apiService.createRecordLabResultLink).not.toHaveBeenCalled();
+    });
+
     it('opens edit form with pre-filled data when edit button is clicked', async () => {
       render(<Procedures />);
 
@@ -896,6 +1064,7 @@ describe('Procedures Page Integration Tests', () => {
         items: [],
         currentPatient: { id: 1 },
         loading: true,
+        listLoading: true,
         error: null,
         successMessage: null,
         createItem: mockCreateItem,
@@ -903,6 +1072,8 @@ describe('Procedures Page Integration Tests', () => {
         deleteItem: mockDeleteItem,
         refreshData: mockRefreshData,
         clearError: mockClearError,
+        formError: null,
+        setFormError: mockSetFormError,
         setError: mockSetError,
       });
 
@@ -947,6 +1118,8 @@ describe('Procedures Page Integration Tests', () => {
         deleteItem: mockDeleteItem,
         refreshData: mockRefreshData,
         clearError: mockClearError,
+        formError: null,
+        setFormError: mockSetFormError,
         setError: mockSetError,
       });
 
@@ -968,6 +1141,8 @@ describe('Procedures Page Integration Tests', () => {
         deleteItem: mockDeleteItem,
         refreshData: mockRefreshData,
         clearError: mockClearError,
+        formError: null,
+        setFormError: mockSetFormError,
         setError: mockSetError,
       });
 
@@ -980,7 +1155,7 @@ describe('Procedures Page Integration Tests', () => {
 
   /* ============ Form Validation ============ */
   describe('Form Validation', () => {
-    it('calls setError when submitting without procedure name', async () => {
+    it('shows a missing procedure name inside the form', async () => {
       render(<Procedures />);
 
       // Open form
@@ -991,11 +1166,14 @@ describe('Procedures Page Integration Tests', () => {
       const submitBtn = screen.getByText('buttons.submit');
       await userEvent.click(submitBtn);
 
-      // Component should call setError for required field
-      expect(mockSetError).toHaveBeenCalledWith('Required field missing');
+      // Shown in the dialog, not in the page alert behind it
+      expect(mockSetFormError).toHaveBeenCalledWith(
+        'Please fill in all required fields.'
+      );
+      expect(mockSetError).not.toHaveBeenCalled();
     });
 
-    it('calls setError when submitting without procedure date', async () => {
+    it('shows a missing procedure date inside the form', async () => {
       render(<Procedures />);
 
       // Open form
@@ -1014,8 +1192,10 @@ describe('Procedures Page Integration Tests', () => {
       const submitBtn = screen.getByText('buttons.submit');
       await userEvent.click(submitBtn);
 
-      // Should call setError for invalid date
-      expect(mockSetError).toHaveBeenCalledWith('Invalid date');
+      expect(mockSetFormError).toHaveBeenCalledWith(
+        'Please enter a valid date.'
+      );
+      expect(mockSetError).not.toHaveBeenCalled();
     });
   });
 
@@ -1159,9 +1339,8 @@ describe('Procedures Page Integration Tests', () => {
 /* ------------------------------------------------------------------ */
 describe('proceduresPageConfig — practitioner filtering/sorting', () => {
   it('wires up practitioner_name for filtering, search, and sorting', async () => {
-    const { proceduresPageConfig } = await import(
-      '../../../utils/medicalPageConfigs/procedures'
-    );
+    const { proceduresPageConfig } =
+      await import('../../../utils/medicalPageConfigs/procedures');
 
     expect(proceduresPageConfig.filtering.practitionerField).toBe(
       'practitioner_name'

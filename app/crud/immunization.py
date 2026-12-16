@@ -10,6 +10,7 @@ from app.crud.standardized_vaccine import (
 )
 from app.models.models import Immunization
 from app.schemas.immunization import ImmunizationCreate, ImmunizationUpdate
+from app.schemas.merged_rules import check_merged_rules
 
 
 def _resolve_library_fk(
@@ -80,14 +81,19 @@ class CRUDImmunization(
         absent or null. To explicitly unlink, edit to a vaccine_name that
         doesn't match any library entry.
         """
+        check_merged_rules(obj_in, db_obj)
         update_data = obj_in.model_dump(exclude_unset=True)
 
         # FK touched only when the user changed the vaccine identity (new
         # name, or explicit who_code in the payload). Touching only other
         # fields (e.g., lot number) leaves the existing FK untouched.
-        touches_vaccine = (
-            "standardized_vaccine_who_code" in update_data
-            or "vaccine_name" in update_data
+        # Resending the stored name re-resolves only an unlinked record.
+        touches_vaccine = "standardized_vaccine_who_code" in update_data or (
+            "vaccine_name" in update_data
+            and (
+                update_data["vaccine_name"] != db_obj.vaccine_name
+                or db_obj.standardized_vaccine_id is None
+            )
         )
         if touches_vaccine:
             who_code = update_data.pop("standardized_vaccine_who_code", None)

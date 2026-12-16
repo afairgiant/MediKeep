@@ -13,6 +13,13 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.logging.config import get_logger
+from app.core.logging.constants import LogFields
+from app.core.utils.datetime_utils import (
+    facility_date,
+    facility_day_start_utc,
+    facility_next_day_start_utc,
+    get_utc_now,
+)
 from app.crud.user_preferences import user_preferences as user_preferences_crud
 from app.models.models import (
     Allergy,
@@ -20,6 +27,7 @@ from app.models.models import (
     ConditionMedication,
     EmergencyContact,
     Encounter,
+    EncounterCondition,
     FamilyCondition,
     FamilyMember,
     Immunization,
@@ -36,26 +44,51 @@ from app.models.models import (
     ReportTemplate,
     Symptom,
     Treatment,
-    User,
     Vitals,
 )
+from app.models.clinical import BloodDonation
+from app.models.imaging import ImagingStudy
 from app.models.procedures import MedicalEquipment
+from app.models.types import UtcDateTime
 from app.schemas.custom_reports import (
     CategorySummary,
     CustomReportError,
     CustomReportRequest,
     DataSummaryResponse,
+    DateRange,
+    NoMatchingRecordsError,
     RecordSummary,
     ReportTemplate as ReportTemplateSchema,
     ReportTemplateResponse,
     SelectiveRecordRequest,
 )
+from app.schemas.read_model import read_model
 from app.schemas.trend_charts import TrendChartSelection
 from app.crud.user_preferences import user_preferences as user_preferences_crud
+from app.services.blood_donation_units import (
+    format_blood_pressure,
+    format_hemoglobin,
+)
 from app.services.custom_report_pdf_generator import CustomReportPDFGenerator
 from app.services.export_service import ExportService, UnitConverter
+from app.services.patient_management import get_active_patient_for_user
+from app.services.report_translations import get_translator
+from app.utils.notes_markdown import MARKDOWN_FIELDS_BY_SECTION, notes_to_plain_text
 
 logger = get_logger(__name__, "app")
+
+# Saved templates keep chart selections that today's rules may reject
+_STORED_TREND_CHARTS = read_model(TrendChartSelection)
+
+# Maximum records per category offered for selection in the report builder
+MAX_SUMMARY_RECORDS_PER_CATEGORY = 250
+
+# Record-picker previews are short; parsing the start of a long Markdown field is enough.
+_PREVIEW_SOURCE_CHARS = 500
+
+
+def _markdown_preview(value: Any) -> str:
+    return notes_to_plain_text(str(value)[:_PREVIEW_SOURCE_CHARS])
 
 
 class CustomReportService:
@@ -80,6 +113,8 @@ class CustomReportService:
         "injuries": Injury,
         "insurance": Insurance,
         "medical_equipment": MedicalEquipment,
+        "blood_donations": BloodDonation,
+        "imaging_studies": ImagingStudy,
     }
 
     def __init__(self, db: Session):
@@ -88,12 +123,19 @@ class CustomReportService:
         self.pdf_generator = CustomReportPDFGenerator()
         # Cache for frequently accessed summaries (5 minutes timeout)
         self._summary_cache = {}
+        self._translator = get_translator("en", "mdy")
         self._cache_timeout = 300
         # Default unit system, updated per-request when user prefs are loaded
         self._user_unit_system = "imperial"
+        self._hemoglobin_unit = None
         logger.debug("CustomReportService initialized")
 
-    async def get_data_summary_for_selection(self, user_id: int) -> DataSummaryResponse:
+    async def get_data_summary_for_selection(
+        self,
+        user_id: int,
+        date_range: Optional[DateRange] = None,
+        tags: Optional[List[str]] = None,
+    ) -> DataSummaryResponse:
         """
         Get summarized data for all categories to support record selection.
         Implements caching for performance optimization.
@@ -103,101 +145,30 @@ class CustomReportService:
         # Load user preferences for unit display in summaries
         user_prefs = user_preferences_crud.get_by_user_id(self.db, user_id=user_id)
         self._user_unit_system = (user_prefs and user_prefs.unit_system) or "imperial"
+        self._hemoglobin_unit = user_prefs and user_prefs.hemoglobin_unit
+        language = (user_prefs and user_prefs.language) or "en"
+        self._translator = get_translator(
+            language, (user_prefs and user_prefs.date_format) or "mdy"
+        )
 
-        # Get the active patient for the user first
-        user = self.db.query(User).filter(User.id == user_id).first()
-        if not user:
-            logger.warning(f"User {user_id} not found")
+        patient = get_active_patient_for_user(self.db, user_id)
+        if not patient:
+            logger.warning(
+                "No active patient available",
+                extra={
+                    LogFields.EVENT: "custom_report_no_active_patient",
+                    LogFields.USER_ID: user_id,
+                },
+            )
             return DataSummaryResponse(categories={}, total_records=0)
 
-        # Get the active patient ID
-        if not user.active_patient_id:
-            # Check if user has a self-record that can be set as active
-            self_record = (
-                self.db.query(Patient)
-                .filter(
-                    Patient.owner_user_id == user_id, Patient.is_self_record.is_(True)
-                )
-                .first()
-            )
-
-            if self_record:
-                try:
-                    user.active_patient_id = self_record.id
-                    self.db.commit()
-                    self.db.refresh(user)
-
-                    logger.info(
-                        "Auto-setting self-record as active patient",
-                        extra={
-                            "user_id": user_id,
-                            "patient_id": self_record.id,
-                            "context": "custom_report_access",
-                        },
-                    )
-                except Exception as e:
-                    self.db.rollback()
-                    logger.error(
-                        "Failed to set self-record as active patient",
-                        extra={
-                            "user_id": user_id,
-                            "patient_id": self_record.id,
-                            "context": "custom_report_access",
-                            "error": str(e),
-                        },
-                    )
-                    logger.warning(f"No active patient for user {user_id}")
-                    return DataSummaryResponse(categories={}, total_records=0)
-            else:
-                # Check if user has any owned patients at all
-                any_patient = (
-                    self.db.query(Patient)
-                    .filter(Patient.owner_user_id == user_id)
-                    .first()
-                )
-
-                if any_patient:
-                    try:
-                        user.active_patient_id = any_patient.id
-                        self.db.commit()
-                        self.db.refresh(user)
-
-                        logger.info(
-                            "Auto-setting first available patient as active",
-                            extra={
-                                "user_id": user_id,
-                                "patient_id": any_patient.id,
-                                "context": "custom_report_access",
-                            },
-                        )
-                    except Exception as e:
-                        self.db.rollback()
-                        logger.error(
-                            "Failed to set first available patient as active",
-                            extra={
-                                "user_id": user_id,
-                                "patient_id": any_patient.id,
-                                "context": "custom_report_access",
-                                "error": str(e),
-                            },
-                        )
-                        logger.warning(
-                            "No patients available for user",
-                            extra={
-                                "user_id": user_id,
-                                "context": "custom_report_access",
-                            },
-                        )
-                        return DataSummaryResponse(categories={}, total_records=0)
-                else:
-                    logger.warning(
-                        "No patients available for user",
-                        extra={"user_id": user_id, "context": "custom_report_access"},
-                    )
-                    return DataSummaryResponse(categories={}, total_records=0)
-
         # Include patient ID in cache key so different patients have different caches
-        cache_key = f"summary_{user_id}_{user.active_patient_id}"
+        filter_key = (
+            date_range.start_date if date_range else None,
+            date_range.end_date if date_range else None,
+            tuple(sorted(t.lower() for t in tags or [])),
+        )
+        cache_key = f"summary_{user_id}_{patient.id}_{language}_{filter_key}"
         now = time.time()
 
         # Check cache
@@ -206,25 +177,13 @@ class CustomReportService:
             and now - self._summary_cache[cache_key]["timestamp"] < self._cache_timeout
         ):
             logger.debug(
-                f"Returning cached summary for user {user_id}, patient {user.active_patient_id}"
+                f"Returning cached summary for user {user_id}, patient {patient.id}"
             )
             return self._summary_cache[cache_key]["data"]
 
         logger.debug(
-            f"Generating new data summary for user {user_id}, active patient {user.active_patient_id}"
+            f"Generating new data summary for user {user_id}, active patient {patient.id}"
         )
-
-        # Get the patient
-        patient = (
-            self.db.query(Patient).filter(Patient.id == user.active_patient_id).first()
-        )
-        if not patient:
-            logger.warning(
-                f"Active patient {user.active_patient_id} not found for user {user_id}"
-            )
-            return DataSummaryResponse(categories={}, total_records=0)
-
-        logger.debug(f"Found active patient {patient.id} for user {user_id}")
 
         categories = {}
         total_records = 0
@@ -233,7 +192,7 @@ class CustomReportService:
         for category_name, model_class in self.CATEGORY_MODELS.items():
             try:
                 category_summary = await self._get_category_summary(
-                    patient.id, category_name, model_class
+                    patient.id, category_name, model_class, date_range, tags
                 )
                 categories[category_name] = category_summary
                 total_records += category_summary.count
@@ -269,16 +228,18 @@ class CustomReportService:
         return summary
 
     async def _get_category_summary(
-        self, patient_id: int, category: str, model_class
+        self,
+        patient_id: int,
+        category: str,
+        model_class,
+        date_range: Optional[DateRange] = None,
+        tags: Optional[List[str]] = None,
     ) -> CategorySummary:
-        """Get summary for a specific category"""
+        """Get summary for a specific category, optionally narrowed by filters"""
         records = []
 
-        # Categories that don't have patient_id (shared resources)
-        shared_categories = ["practitioners", "pharmacies"]
-
         # Build base query
-        if category in shared_categories:
+        if category in self.SHARED_CATEGORIES:
             # For shared resources, get all records
             logger.debug(f"Querying shared category: {category}")
             query = self.db.query(model_class)
@@ -297,26 +258,42 @@ class CustomReportService:
             query = self.db.query(model_class).filter(
                 model_class.patient_id == patient_id
             )
+            if category == "imaging_studies":
+                query = query.options(selectinload(ImagingStudy.practitioner))
 
-        # Get total count
-        try:
-            total_count = query.count()
-            logger.debug(f"Category {category}: found {total_count} total records")
-        except Exception as e:
-            logger.error(
-                f"Error counting records for {category}: {str(e)}", exc_info=True
-            )
-            return CategorySummary(count=0, records=[], has_more=False)
-
-        # Get limited records for display (max 100 for UI performance)
-        limit = 100
+        # Get limited records for display (capped for UI performance)
+        limit = MAX_SUMMARY_RECORDS_PER_CATEGORY
 
         # Order by created_at if it exists, otherwise by id
         try:
+            query = self._apply_date_filter_sql(
+                query, model_class, category, date_range
+            )
             if hasattr(model_class, "created_at"):
-                items = query.order_by(model_class.created_at.desc()).limit(limit).all()
+                ordered = query.order_by(model_class.created_at.desc())
             else:
-                items = query.order_by(model_class.id.desc()).limit(limit).all()
+                ordered = query.order_by(model_class.id.desc())
+
+            if (
+                tags
+                and category not in self.FILTER_EXEMPT_CATEGORIES
+                and not hasattr(model_class, "tags")
+            ):
+                # No tags column: nothing can match, skip loading rows
+                total_count, items = 0, []
+            elif tags:
+                # Tags live in a plain JSON column, so they are matched in Python
+                # (same code as report generation) after the date range has
+                # already narrowed the rows in SQL.
+                matched = self._apply_report_filters(
+                    ordered.all(), category, date_range, tags
+                )
+                total_count = len(matched)
+                items = matched[:limit]
+            else:
+                total_count = query.count()
+                items = ordered.limit(limit).all()
+            logger.debug(f"Category {category}: found {total_count} total records")
         except Exception as e:
             logger.error(
                 f"Error fetching records for {category}: {str(e)}", exc_info=True
@@ -359,6 +336,7 @@ class CustomReportService:
                 or getattr(item, "provider_name", None),
                 key_info=key_info,
                 status=getattr(item, "status", None),
+                tags=[str(tag) for tag in (getattr(item, "tags", None) or [])],
             )
 
             return result
@@ -380,6 +358,11 @@ class CustomReportService:
 
     def _get_title_field(self, item: Any, category: str) -> Optional[str]:
         """Get the appropriate title field for the category"""
+        if category == "blood_donations":
+            return self._translator.value(getattr(item, "donation_type", None)) or None
+        if category == "imaging_studies":
+            return item.display_name
+
         # Map categories to their specific name fields and fallback fields
         category_field_map = {
             "medications": {
@@ -463,7 +446,7 @@ class CustomReportService:
             value = getattr(item, field_name, None)
             if value and str(value).strip():
                 logger.debug(f"Using fallback field '{field_name}' for {category}")
-                return f"{str(value).strip()}"
+                return self._field_text(category, field_name, value)
 
         # Final fallback to common generic fields
         common_fields = ["name", "title", "full_name", "description", "notes"]
@@ -471,344 +454,306 @@ class CustomReportService:
             value = getattr(item, field, None)
             if value and str(value).strip():
                 logger.debug(f"Using common fallback field '{field}' for {category}")
-                return str(value).strip()
+                return self._field_text(category, field, value)
 
         logger.info(f"No title field found for {category}")
         return None
 
+    @staticmethod
+    def _field_text(category: str, field_name: str, value: Any) -> str:
+        """Display text for a record-picker field; Markdown fields become plain text."""
+        if field_name in MARKDOWN_FIELDS_BY_SECTION.get(category, ()):
+            return _markdown_preview(value)
+        return str(value).strip()
+
+    # Primary date column per category. Shared by the selection summary and the
+    # report date filter. Categories without a clinically meaningful date
+    # (practitioners, pharmacies, emergency contacts, family history) are absent.
+    CATEGORY_DATE_FIELDS = {
+        "medications": "effective_period_start",
+        "conditions": "onset_date",
+        "procedures": "date",
+        "treatments": "start_date",
+        "lab_results": "ordered_date",
+        "immunizations": "date_administered",
+        "allergies": "onset_date",
+        "encounters": "date",
+        "vitals": "recorded_date",
+        "symptoms": "first_occurrence_date",
+        "injuries": "date_of_injury",
+        "insurance": "effective_date",
+        "medical_equipment": "prescribed_date",
+        "blood_donations": "donation_date",
+        "imaging_studies": "study_date",
+    }
+
+    # Categories without a patient_id column (shared across patients)
+    SHARED_CATEGORIES = frozenset({"practitioners", "pharmacies"})
+
+    # Reference categories that are never narrowed by date or tag filters
+    FILTER_EXEMPT_CATEGORIES = frozenset({"practitioners", "pharmacies"})
+
     def _get_date_field(self, item: Any, category: str) -> Optional[Any]:
-        """Get the appropriate date field for the category"""
-        # Map categories to their specific date fields
-        category_date_map = {
-            "medications": "effective_period_start",
-            "conditions": "onset_date",
-            "procedures": "date",
-            "treatments": "start_date",
-            "lab_results": "ordered_date",
-            "immunizations": "administered_date",
-            "allergies": "onset_date",
-            "encounters": "date",
-            "vitals": "measurement_date",
-            "emergency_contacts": "created_at",
-            "practitioners": "created_at",
-            "pharmacies": "created_at",
-            "family_history": "created_at",
-            "symptoms": "first_occurrence_date",
-            "injuries": "date_of_injury",
-            "insurance": "effective_date",
-        }
+        """The date shown for a record, or None when it has none.
 
-        # Try the specific field first
-        if category in category_date_map:
-            value = getattr(item, category_date_map[category], None)
-            if value:
-                return value
+        Uses the same column the date filter uses (CATEGORY_DATE_FIELDS), with no
+        fallback, so a record never shows a date the filter would not match on.
+        Categories without a clinical date show when the record was created.
+        """
+        return getattr(
+            item, self.CATEGORY_DATE_FIELDS.get(category, "created_at"), None
+        )
 
-        # Fallback to common date fields
-        common_date_fields = ["created_at", "updated_at", "date"]
-        for field in common_date_fields:
-            value = getattr(item, field, None)
-            if value:
-                return value
-
-        return None
+    def _labeled(self, field_key: str, value: Any, translate: bool = False) -> str:
+        """'Label: value' in the user's language; translate=True for stored enum values."""
+        t = self._translator
+        text = t.value(value) if translate else value
+        return f"{t.field(field_key)}: {text}"
 
     def _get_key_info(self, item: Any, category: str) -> str:
-        """Get key information for the record based on category"""
+        """Get key information for the record based on category, in the user's language"""
+        t = self._translator
+        labeled = self._labeled
         try:
+            parts: List[str] = []
+
+            markdown_fields = MARKDOWN_FIELDS_BY_SECTION.get(category, ())
+
+            def get(name):
+                value = getattr(item, name, None)
+                if value and name in markdown_fields:
+                    return _markdown_preview(value)
+                return value
+
             if category == "medications":
-                parts = []
-                dosage = getattr(item, "dosage", None)
-                frequency = getattr(item, "frequency", None)
-                route = getattr(item, "route", None)
-                indication = getattr(item, "indication", None)
+                if get("dosage"):
+                    parts.append(labeled("dosage", get("dosage")))
+                if get("frequency"):
+                    parts.append(labeled("frequency", get("frequency")))
+                if get("route"):
+                    parts.append(labeled("route", get("route")))
+                if get("indication"):
+                    parts.append(labeled("purpose", get("indication")))
 
-                if dosage:
-                    parts.append(f"Dosage: {dosage}")
-                if frequency:
-                    parts.append(f"Frequency: {frequency}")
-                if route:
-                    parts.append(f"Route: {route}")
-                if indication:
-                    parts.append(f"For: {indication}")
+            elif category == "conditions":
+                if get("severity"):
+                    parts.append(labeled("severity", get("severity"), True))
+                if get("verification_status"):
+                    parts.append(labeled("status", get("verification_status"), True))
 
-                return " | ".join(parts) if parts else "Medication details"
+            elif category == "procedures":
+                if get("procedure_code"):
+                    parts.append(labeled("code", get("procedure_code")))
+                if get("status"):
+                    parts.append(labeled("status", get("status"), True))
 
-            if category == "conditions":
-                parts = []
-                severity = getattr(item, "severity", None)
-                verification_status = getattr(item, "verification_status", None)
+            elif category == "lab_results":
+                if get("test_type"):
+                    parts.append(labeled("type", get("test_type"), True))
+                if get("labs_result"):
+                    parts.append(labeled("result", get("labs_result"), True))
+                if get("status"):
+                    parts.append(labeled("status", get("status"), True))
 
-                if severity:
-                    parts.append(f"Severity: {severity}")
-                if verification_status:
-                    parts.append(f"Status: {verification_status}")
+            elif category == "immunizations":
+                if get("site"):
+                    parts.append(labeled("administration_site", get("site")))
+                if get("manufacturer"):
+                    parts.append(labeled("manufacturer", get("manufacturer")))
+                if get("lot_number"):
+                    parts.append(labeled("lot_number", get("lot_number")))
 
-                return " | ".join(parts) if parts else "Condition details"
+            elif category == "treatments":
+                if get("dosage"):
+                    parts.append(labeled("dosage", get("dosage")))
+                if get("frequency"):
+                    parts.append(labeled("frequency", get("frequency")))
+                if get("status"):
+                    parts.append(labeled("status", get("status"), True))
 
-            if category == "procedures":
-                parts = []
-                procedure_code = getattr(item, "procedure_code", None)
-                status = getattr(item, "status", None)
-
-                if procedure_code:
-                    parts.append(f"Code: {procedure_code}")
-                if status:
-                    parts.append(f"Status: {status}")
-
-                return " | ".join(parts) if parts else "Procedure details"
-
-            if category == "lab_results":
-                parts = []
-                test_type = getattr(item, "test_type", None)
-                labs_result = getattr(item, "labs_result", None)
-                status = getattr(item, "status", None)
-
-                if test_type:
-                    parts.append(f"Type: {test_type}")
-                if labs_result:
-                    parts.append(f"Result: {labs_result}")
-                if status:
-                    parts.append(f"Status: {status}")
-
-                return " | ".join(parts) if parts else "Lab result details"
-
-            if category == "immunizations":
-                parts = []
-                site = getattr(item, "site", None)
-                lot_number = getattr(item, "lot_number", None)
-                manufacturer = getattr(item, "manufacturer", None)
-
-                if site:
-                    parts.append(f"Site: {site}")
-                if manufacturer:
-                    parts.append(f"Manufacturer: {manufacturer}")
-                if lot_number:
-                    parts.append(f"Lot: {lot_number}")
-
-                return " | ".join(parts) if parts else "Immunization details"
-
-            if category == "treatments":
-                parts = []
-                dosage = getattr(item, "dosage", None)
-                frequency = getattr(item, "frequency", None)
-                status = getattr(item, "status", None)
-
-                if dosage:
-                    parts.append(f"Dosage: {dosage}")
-                if frequency:
-                    parts.append(f"Frequency: {frequency}")
-                if status:
-                    parts.append(f"Status: {status}")
-
-                return " | ".join(parts) if parts else "Treatment details"
-
-            if category == "vitals":
+            elif category == "vitals":
                 return self._format_vitals_info(
                     item, unit_system=self._user_unit_system
                 )
 
-            if category == "encounters":
-                parts = []
-                reason = getattr(item, "reason", None)
-                visit_type = getattr(item, "visit_type", None)
-                diagnosis = getattr(item, "diagnosis", None)
-                chief_complaint = getattr(item, "chief_complaint", None)
+            elif category == "encounters":
+                if get("reason"):
+                    parts.append(labeled("reason", get("reason")))
+                if get("visit_type"):
+                    parts.append(labeled("type", get("visit_type"), True))
+                if get("diagnosis"):
+                    parts.append(labeled("diagnosis", get("diagnosis")))
+                elif get("chief_complaint"):
+                    parts.append(labeled("chief_complaint", get("chief_complaint")))
 
-                if reason:
-                    parts.append(f"Reason: {reason}")
-                if visit_type:
-                    parts.append(f"Type: {visit_type}")
-                if diagnosis:
-                    parts.append(f"Diagnosis: {diagnosis}")
-                elif chief_complaint:
-                    parts.append(f"Complaint: {chief_complaint}")
+            elif category == "allergies":
+                if get("severity"):
+                    parts.append(labeled("severity", get("severity"), True))
+                if get("reaction"):
+                    parts.append(labeled("reaction", get("reaction")))
 
-                return " | ".join(parts) if parts else "Visit details"
+            elif category == "practitioners":
+                if get("practice"):
+                    parts.append(labeled("practice", get("practice")))
+                if get("specialty"):
+                    parts.append(labeled("specialty", get("specialty")))
+                if get("phone_number"):
+                    parts.append(labeled("phone", get("phone_number")))
 
-            if category == "allergies":
-                parts = []
-                severity = getattr(item, "severity", None)
-                reaction = getattr(item, "reaction", None)
-
-                if severity:
-                    parts.append(f"Severity: {severity}")
-                if reaction:
-                    parts.append(f"Reaction: {reaction}")
-
-                return " | ".join(parts) if parts else "Allergy details"
-
-            if category == "practitioners":
-                parts = []
-                practice = getattr(item, "practice", None)
-                specialty = getattr(item, "specialty", None)
-                phone = getattr(item, "phone_number", None)
-
-                if practice:
-                    parts.append(f"Practice: {practice}")
-                if specialty:
-                    parts.append(f"Specialty: {specialty}")
-                if phone:
-                    parts.append(f"Phone: {phone}")
-
-                return " | ".join(parts) if parts else "Practitioner details"
-
-            if category == "pharmacies":
-                parts = []
-                brand = getattr(item, "brand", None)
-                address = getattr(item, "address", None)
-                phone = getattr(item, "phone_number", None)
-
-                if brand:
-                    parts.append(f"Brand: {brand}")
+            elif category == "pharmacies":
+                if get("brand"):
+                    parts.append(labeled("brand", get("brand")))
+                address = get("address")
                 if address:
                     # Truncate long addresses
-                    addr_display = (
-                        address[:50] + "..." if len(address) > 50 else address
-                    )
-                    parts.append(addr_display)
-                if phone:
-                    parts.append(f"Phone: {phone}")
+                    parts.append(address[:50] + "..." if len(address) > 50 else address)
+                if get("phone_number"):
+                    parts.append(labeled("phone", get("phone_number")))
 
-                return " | ".join(parts) if parts else "Pharmacy details"
+            elif category == "emergency_contacts":
+                if get("relationship"):
+                    parts.append(t.value(get("relationship")))
+                if get("phone_number"):
+                    parts.append(labeled("phone", get("phone_number")))
 
-            if category == "emergency_contacts":
-                parts = []
-                relationship = getattr(item, "relationship", None)
-                phone = getattr(item, "phone_number", None)
+            elif category == "family_history":
+                parts.extend(self._family_member_info(item))
 
-                if relationship:
-                    parts.append(relationship)
-                if phone:
-                    parts.append(f"Phone: {phone}")
-
-                return " | ".join(parts) if parts else "Contact details"
-
-            if category == "family_history":
-                parts = []
-                relationship = getattr(item, "relationship", None)
-                birth_year = getattr(item, "birth_year", None)
-                is_deceased = getattr(item, "is_deceased", None)
-
-                if relationship:
-                    parts.append(relationship)
-                if birth_year:
-                    age_info = f"Born {birth_year}"
-                    if is_deceased:
-                        death_year = getattr(item, "death_year", None)
-                        if death_year:
-                            age_info += f", died {death_year}"
-                        else:
-                            age_info += ", deceased"
-                    parts.append(age_info)
-                elif is_deceased:
-                    parts.append("Deceased")
-
-                # Try to get condition count from related conditions
-                try:
-                    condition_count = (
-                        self.db.query(FamilyCondition)
-                        .filter(FamilyCondition.family_member_id == item.id)
-                        .count()
-                    )
-                    if condition_count > 0:
-                        parts.append(
-                            f"{condition_count} medical condition{'s' if condition_count != 1 else ''}"
-                        )
-                except Exception:
-                    # If we can't get conditions, don't add to parts
-                    pass
-
-                return " | ".join(parts) if parts else "Family member details"
-
-            if category == "symptoms":
-                parts = []
-                category_val = getattr(item, "category", None)
-                status = getattr(item, "status", None)
-                is_chronic = getattr(item, "is_chronic", None)
-                typical_triggers = getattr(item, "typical_triggers", None)
-
-                if category_val:
-                    parts.append(f"Category: {category_val}")
-                if status:
-                    parts.append(f"Status: {status}")
-                if is_chronic:
-                    parts.append("Chronic")
+            elif category == "symptoms":
+                if get("category"):
+                    parts.append(labeled("category", get("category"), True))
+                if get("status"):
+                    parts.append(labeled("status", get("status"), True))
+                if get("is_chronic"):
+                    parts.append(t.field("chronic"))
+                typical_triggers = get("typical_triggers")
                 if typical_triggers:
                     if isinstance(typical_triggers, (list, tuple)):
-                        triggers_text = ", ".join(str(t) for t in typical_triggers)
+                        triggers_text = ", ".join(str(x) for x in typical_triggers)
                     else:
                         triggers_text = str(typical_triggers)
-                    triggers_display = (
-                        triggers_text[:50] + "..."
-                        if len(triggers_text) > 50
-                        else triggers_text
+                    parts.append(
+                        labeled(
+                            "triggers",
+                            triggers_text[:50] + "..."
+                            if len(triggers_text) > 50
+                            else triggers_text,
+                        )
                     )
-                    parts.append(f"Triggers: {triggers_display}")
 
-                return " | ".join(parts) if parts else "Symptom details"
-
-            if category == "injuries":
-                parts = []
-                body_part = getattr(item, "body_part", None)
-                severity = getattr(item, "severity", None)
-                status = getattr(item, "status", None)
-                mechanism = getattr(item, "mechanism", None)
-
-                if body_part:
-                    parts.append(f"Body Part: {body_part}")
-                if severity:
-                    parts.append(f"Severity: {severity}")
-                if status:
-                    parts.append(f"Status: {status}")
+            elif category == "injuries":
+                if get("body_part"):
+                    parts.append(labeled("body_area", get("body_part")))
+                if get("severity"):
+                    parts.append(labeled("severity", get("severity"), True))
+                if get("status"):
+                    parts.append(labeled("status", get("status"), True))
+                mechanism = get("mechanism")
                 if mechanism:
-                    mech_display = (
-                        mechanism[:30] + "..."
-                        if len(str(mechanism)) > 30
-                        else mechanism
+                    parts.append(
+                        labeled(
+                            "cause",
+                            mechanism[:30] + "..."
+                            if len(str(mechanism)) > 30
+                            else mechanism,
+                        )
                     )
-                    parts.append(f"Cause: {mech_display}")
 
-                return " | ".join(parts) if parts else "Injury details"
+            elif category == "insurance":
+                if get("insurance_type"):
+                    parts.append(t.value(get("insurance_type")))
+                if get("plan_name"):
+                    parts.append(labeled("plan", get("plan_name")))
+                if get("member_id"):
+                    parts.append(labeled("member_id", get("member_id")))
+                if get("is_primary"):
+                    parts.append(t.field("primary"))
 
-            if category == "insurance":
-                parts = []
-                insurance_type = getattr(item, "insurance_type", None)
-                plan_name = getattr(item, "plan_name", None)
-                member_id = getattr(item, "member_id", None)
-                is_primary = getattr(item, "is_primary", None)
+            elif category == "medical_equipment":
+                if get("equipment_type"):
+                    parts.append(labeled("type", get("equipment_type")))
+                if get("manufacturer"):
+                    parts.append(labeled("manufacturer", get("manufacturer")))
+                if get("status"):
+                    parts.append(labeled("status", get("status"), True))
 
-                if insurance_type:
-                    parts.append(insurance_type)
-                if plan_name:
-                    parts.append(f"Plan: {plan_name}")
-                if member_id:
-                    parts.append(f"Member ID: {member_id}")
-                if is_primary:
-                    parts.append("Primary")
+            elif category == "blood_donations":
+                if get("location"):
+                    parts.append(labeled("location", get("location")))
+                bp = format_blood_pressure(get("systolic_bp"), get("diastolic_bp"))
+                if bp:
+                    parts.append(labeled("blood_pressure", bp))
+                hemoglobin = format_hemoglobin(get("hemoglobin"), self._hemoglobin_unit)
+                if hemoglobin:
+                    parts.append(labeled("hemoglobin", hemoglobin))
 
-                return " | ".join(parts) if parts else "Insurance details"
+            elif category == "imaging_studies":
+                if get("modalities"):
+                    parts.append(labeled("modality", ", ".join(get("modalities"))))
+                if get("body_part"):
+                    parts.append(labeled("body_part", get("body_part")))
+                if get("institution_name"):
+                    parts.append(labeled("institution", get("institution_name")))
 
-            return f"{category.replace('_', ' ').title()} record"
+            else:
+                return f"{category.replace('_', ' ').title()} record"
+
+            return " | ".join(parts) if parts else t.text("no_details")
         except Exception:
-            return "Details not available"
+            return t.text("details_unavailable")
+
+    def _family_member_info(self, item: Any) -> List[str]:
+        """Detail parts for a family history record"""
+        t = self._translator
+        parts: List[str] = []
+        if getattr(item, "relationship", None):
+            parts.append(t.relationship(item.relationship))
+        birth_year = getattr(item, "birth_year", None)
+        is_deceased = getattr(item, "is_deceased", None)
+        death_year = getattr(item, "death_year", None)
+        if birth_year:
+            if is_deceased and death_year:
+                parts.append(t.text("born_died", birth=birth_year, death=death_year))
+            elif is_deceased:
+                parts.append(t.text("born_deceased", year=birth_year))
+            else:
+                parts.append(t.text("born", year=birth_year))
+        elif is_deceased:
+            parts.append(t.text("deceased"))
+
+        # Try to get condition count from related conditions
+        try:
+            condition_count = (
+                self.db.query(FamilyCondition)
+                .filter(FamilyCondition.family_member_id == item.id)
+                .count()
+            )
+            if condition_count > 0:
+                parts.append(t.text("medical_condition_count", count=condition_count))
+        except Exception:
+            # If we can't get conditions, don't add to parts
+            pass
+        return parts
 
     def _format_vitals_info(self, vital: Vitals, unit_system: str = "imperial") -> str:
         """Format vital signs into a readable summary with unit conversion"""
+        t = self._translator
         parts = []
         unit_labels = UnitConverter.get_unit_labels(unit_system)
         if hasattr(vital, "blood_pressure_systolic") and vital.blood_pressure_systolic:
             parts.append(
-                f"BP: {vital.blood_pressure_systolic}/{vital.blood_pressure_diastolic or '?'}"
+                f"{t.field('blood_pressure')}: {vital.blood_pressure_systolic}/{vital.blood_pressure_diastolic or '?'}"
             )
         if hasattr(vital, "heart_rate") and vital.heart_rate:
-            parts.append(f"HR: {vital.heart_rate}")
+            parts.append(f"{t.field('heart_rate')}: {vital.heart_rate}")
         if hasattr(vital, "temperature") and vital.temperature:
             temp = vital.temperature
             if unit_system == "metric":
                 temp = UnitConverter.fahrenheit_to_celsius(temp)
-            parts.append(f"Temp: {temp}{unit_labels['temperature']}")
-        return " | ".join(parts) if parts else "No measurements"
+            parts.append(
+                f"{t.field('temperature')}: {temp}{unit_labels['temperature']}"
+            )
+        return " | ".join(parts) if parts else t.text("no_measurements")
 
     def _get_last_update_timestamp(self, patient_id: int) -> Optional[datetime]:
         """Get the most recent update timestamp across all categories"""
@@ -837,22 +782,9 @@ class CustomReportService:
         self, user_id: int, selected_records: List[SelectiveRecordRequest]
     ):
         """Ensure user can only access their own records"""
-        # Get the active patient for the user
-        user = self.db.query(User).filter(User.id == user_id).first()
-        if not user:
-            raise PermissionError("User not found")
-
-        if not user.active_patient_id:
-            raise PermissionError("No active patient selected")
-
-        patient = (
-            self.db.query(Patient).filter(Patient.id == user.active_patient_id).first()
-        )
+        patient = get_active_patient_for_user(self.db, user_id)
         if not patient:
-            raise PermissionError("Active patient record not found")
-
-        # Categories that don't have patient_id (shared resources)
-        shared_categories = ["practitioners", "pharmacies"]
+            raise PermissionError("No active patient available")
 
         for record_group in selected_records:
             if record_group.category not in self.CATEGORY_MODELS:
@@ -860,7 +792,7 @@ class CustomReportService:
 
             model_class = self.CATEGORY_MODELS[record_group.category]
 
-            if record_group.category in shared_categories:
+            if record_group.category in self.SHARED_CATEGORIES:
                 # For shared resources, just validate that the IDs exist
                 valid_ids = set(
                     record[0]
@@ -906,23 +838,14 @@ class CustomReportService:
                 await self.validate_record_ownership(user_id, request.selected_records)
 
             # Get the active patient information
-            user = self.db.query(User).filter(User.id == user_id).first()
-            if not user:
-                raise CustomReportError("User not found")
-            patient = (
-                self.db.query(Patient)
-                .filter(Patient.id == user.active_patient_id)
-                .first()
-            )
-
-            if not patient:
-                raise CustomReportError("No active patient found")
+            patient = self._get_active_patient(user_id)
 
             # Read user preferences for unit system, language, and date format
             user_prefs = user_preferences_crud.get_by_user_id(self.db, user_id=user_id)
             unit_system = (user_prefs and user_prefs.unit_system) or "imperial"
             language = (user_prefs and user_prefs.language) or "en"
             date_format = (user_prefs and user_prefs.date_format) or "mdy"
+            hemoglobin_unit = user_prefs and user_prefs.hemoglobin_unit
             self._user_unit_system = unit_system
 
             # Collect selected data
@@ -932,7 +855,11 @@ class CustomReportService:
             for record_group in request.selected_records:
                 try:
                     category_data = await self._get_selected_records(
-                        patient.id, record_group.category, record_group.record_ids
+                        patient.id,
+                        record_group.category,
+                        record_group.record_ids,
+                        request.date_range,
+                        request.tags,
                     )
                     if category_data:
                         report_data[record_group.category] = category_data
@@ -961,6 +888,10 @@ class CustomReportService:
                 )
 
             if not report_data and not trend_chart_data:
+                if request.tags or request.date_range:
+                    raise NoMatchingRecordsError(
+                        "No records match the selected date range or tags"
+                    )
                 raise CustomReportError("No data available for report generation")
 
             # Generate PDF using export service
@@ -973,6 +904,7 @@ class CustomReportService:
                 unit_system=unit_system,
                 language=language,
                 date_format=date_format,
+                hemoglobin_unit=hemoglobin_unit,
             )
 
             # Log successful generation
@@ -1047,13 +979,16 @@ class CustomReportService:
         date_format: str = "mdy",
     ) -> List[Dict[str, Any]]:
         """Generate trend chart images and collect their data for PDF inclusion."""
-        from app.services.report_translations import get_translator
+        from app.services.report_fonts import find_dedicated_font_path
         from app.services.trend_chart_generator import TrendChartGenerator
         from app.services.trend_data_fetcher import TrendDataFetcher
 
         fetcher = TrendDataFetcher(self.db)
-        generator = TrendChartGenerator()
         translator = get_translator(language, date_format)
+        generator = TrendChartGenerator(
+            translator=translator,
+            font_path=find_dedicated_font_path(language),
+        )
         chart_results = []
 
         # Build a unified list of (label, fetch_fn, render_fn, chart_type) tasks
@@ -1128,34 +1063,85 @@ class CustomReportService:
         logger.info("Generated %d trend charts for report", len(chart_results))
         return chart_results
 
-    async def _get_selected_records(
+    def _get_active_patient(self, user_id: int) -> Patient:
+        """The user's active patient, or CustomReportError when there is none they can view"""
+        patient = get_active_patient_for_user(self.db, user_id)
+        if not patient:
+            raise CustomReportError("No active patient found")
+        return patient
+
+    def _build_selection_query(
         self, patient_id: int, category: str, record_ids: List[int]
-    ) -> List[Dict[str, Any]]:
-        """Get specific records for a category"""
+    ):
+        """Query for the explicitly selected ids of a category, scoped to the patient"""
         if category not in self.CATEGORY_MODELS:
             raise ValueError(f"Invalid category: {category}")
 
         model_class = self.CATEGORY_MODELS[category]
 
         # Categories that don't have patient_id (shared resources)
-        shared_categories = ["practitioners", "pharmacies"]
-
-        if category in shared_categories:
+        if category in self.SHARED_CATEGORIES:
             # For shared resources, just filter by IDs
-            query = self.db.query(model_class).filter(model_class.id.in_(record_ids))
-        else:
-            # For patient-specific records, filter by patient_id and IDs
-            query = (
-                self.db.query(model_class)
-                .filter(model_class.patient_id == patient_id)
-                .filter(model_class.id.in_(record_ids))
+            return self.db.query(model_class).filter(model_class.id.in_(record_ids))
+
+        # For patient-specific records, filter by patient_id and IDs
+        return (
+            self.db.query(model_class)
+            .filter(model_class.patient_id == patient_id)
+            .filter(model_class.id.in_(record_ids))
+        )
+
+    async def count_matching_records(
+        self, user_id: int, request: CustomReportRequest
+    ) -> Dict[str, Any]:
+        """Count the selected records that survive the date/tag filters.
+
+        Uses the same query and filter as report generation so the preview
+        cannot drift from what the report will contain.
+        """
+        if not request.selected_records:
+            # Chart-only request: nothing to count, and no patient is needed
+            return {"total": 0, "categories": {}, "matching_ids": {}}
+        await self.validate_record_ownership(user_id, request.selected_records)
+        patient = self._get_active_patient(user_id)
+
+        counts: Dict[str, int] = {}
+        matching_ids: Dict[str, List[int]] = {}
+        for group in request.selected_records:
+            query = self._build_selection_query(
+                patient.id, group.category, group.record_ids
             )
+            records = self._apply_report_filters(
+                query.all(), group.category, request.date_range, request.tags
+            )
+            counts[group.category] = len(records)
+            matching_ids[group.category] = [record.id for record in records]
+        return {
+            "total": sum(counts.values()),
+            "categories": counts,
+            "matching_ids": matching_ids,
+        }
+
+    async def _get_selected_records(
+        self,
+        patient_id: int,
+        category: str,
+        record_ids: List[int],
+        date_range: Optional[DateRange] = None,
+        tags: Optional[List[str]] = None,
+    ) -> List[Dict[str, Any]]:
+        """Get specific records for a category"""
+        query = self._build_selection_query(patient_id, category, record_ids)
 
         # Eager-load test components for lab results to avoid N+1 queries
         if category == "lab_results":
             query = query.options(selectinload(LabResult.test_components))
+        elif category == "symptoms":
+            query = query.options(selectinload(Symptom.occurrences))
+        elif category == "imaging_studies":
+            query = query.options(selectinload(ImagingStudy.practitioner))
 
-        records = query.all()
+        records = self._apply_report_filters(query.all(), category, date_range, tags)
 
         logger.info(
             f"Retrieved {len(records)} {category} records for report generation"
@@ -1185,13 +1171,27 @@ class CustomReportService:
                     f"Family member {family_member_id} has {len(family_conditions)} conditions"
                 )
 
+            elif category == "symptoms":
+                record_dict["occurrences"] = [
+                    self._model_to_dict(occurrence)
+                    for occurrence in record.occurrences
+                ]
+
+            elif category == "imaging_studies":
+                record_dict["display_name"] = record.display_name
+                record_dict["practitioner_name"] = record.practitioner_name
+
             # Enrich records with practitioner and condition names
             elif category in ("encounters", "treatments", "procedures"):
                 practitioner_name = self._resolve_practitioner_name(record)
                 if practitioner_name:
                     record_dict["practitioner_name"] = practitioner_name
 
-                condition_display = self._resolve_condition_display(record)
+                condition_display = (
+                    self._resolve_linked_condition_display(record)
+                    if category == "encounters"
+                    else self._resolve_condition_display(record)
+                )
                 if condition_display:
                     record_dict["condition_name"] = condition_display
 
@@ -1223,6 +1223,19 @@ class CustomReportService:
                 logger.info(
                     f"Lab result {record.id} enhanced with {len(record_dict.get('test_components', []))} test components"
                 )
+
+            # Practitioners: resolve specialty and practice details, including the
+            # practice's locations (the practitioner row itself has no address)
+            elif category == "practitioners":
+                specialty = getattr(record, "specialty_rel", None)
+                if specialty and specialty.name:
+                    record_dict["specialty"] = specialty.name
+
+                practice = getattr(record, "practice_rel", None)
+                if practice:
+                    if practice.name:
+                        record_dict["practice"] = practice.name
+                    record_dict["locations"] = list(practice.locations or [])
 
             # Special handling for injuries - include practitioner and injury_type names
             elif category == "injuries":
@@ -1270,9 +1283,7 @@ class CustomReportService:
                         .first()
                     )
                     if condition:
-                        entry = {
-                            "condition_name": self._format_condition_name(condition)
-                        }
+                        entry = {"condition_name": condition.display_name}
                         if rel.relevance_note:
                             entry["relevance_note"] = rel.relevance_note
                         associated_conditions.append(entry)
@@ -1317,14 +1328,103 @@ class CustomReportService:
                 if associated_medications:
                     record_dict["associated_medications"] = associated_medications
 
+                associated_visits = self._resolve_linked_visits(record)
+                if associated_visits:
+                    record_dict["associated_visits"] = associated_visits
+
                 logger.info(
-                    f"Condition {record.id} enhanced with practitioner and medication info"
+                    f"Condition {record.id} enhanced with practitioner, medication and visit info"
                 )
 
             logger.debug(f"Processed record {record.id}")
             result.append(record_dict)
 
         return result
+
+    def _apply_date_filter_sql(
+        self, query, model_class, category: str, date_range: Optional[DateRange]
+    ):
+        """SQL form of the date part of _apply_report_filters (same semantics).
+
+        Inclusive bounds; rows with a NULL date never match once a bound is set.
+        Categories exempt from filters or without a date column are untouched.
+        """
+        attr = self.CATEGORY_DATE_FIELDS.get(category)
+        if (
+            not date_range
+            or category in self.FILTER_EXEMPT_CATEGORIES
+            or not attr
+            or not (date_range.start_date or date_range.end_date)
+        ):
+            return query
+
+        column = getattr(model_class, attr)
+        is_datetime = isinstance(column.type, UtcDateTime)
+        if date_range.start_date:
+            start = date_range.start_date
+            if is_datetime:
+                start = facility_day_start_utc(start)
+            query = query.filter(column >= start)
+        if date_range.end_date:
+            if is_datetime:
+                # Whole end day: strictly before the start of the next day
+                query = query.filter(
+                    column < facility_next_day_start_utc(date_range.end_date)
+                )
+            else:
+                query = query.filter(column <= date_range.end_date)
+        return query
+
+    def _apply_report_filters(
+        self,
+        records: List[Any],
+        category: str,
+        date_range: Optional[DateRange],
+        tags: Optional[List[str]],
+    ) -> List[Any]:
+        """Narrow selected records by date range and/or tags (AND semantics).
+
+        Date: inclusive bounds on the category's primary date column; records
+        with no date are excluded while a bound is set. Categories with no date
+        column are not date-filtered.
+        Tags: case-insensitive, a record matches if it has ANY of the tags.
+        Categories without a tags column cannot match and are excluded while a
+        tag filter is set. Reference categories are never filtered.
+        """
+        if category in self.FILTER_EXEMPT_CATEGORIES:
+            return records
+
+        start = date_range.start_date if date_range else None
+        end = date_range.end_date if date_range else None
+        date_attr = self.CATEGORY_DATE_FIELDS.get(category)
+        if (start or end) and date_attr:
+            filtered = []
+            for record in records:
+                value = getattr(record, date_attr, None)
+                if isinstance(value, datetime):
+                    value = facility_date(value)
+                if value is None:
+                    continue
+                if start and value < start:
+                    continue
+                if end and value > end:
+                    continue
+                filtered.append(record)
+            records = filtered
+
+        wanted = {tag.lower() for tag in tags or []}
+        if wanted:
+            records = [
+                record
+                for record in records
+                if wanted & self._lowercase_tags(record)
+            ]
+        return records
+
+    @staticmethod
+    def _lowercase_tags(record) -> set:
+        """The record's tags, lowercased; empty when it has none or no tags column"""
+        return {str(tag).lower() for tag in (getattr(record, "tags", None) or [])}
 
     def _resolve_practitioner_name(self, record) -> Optional[str]:
         """Look up the practitioner name for a record with a practitioner_id foreign key."""
@@ -1338,16 +1438,6 @@ class CustomReportService:
         )
         return practitioner.name if practitioner else None
 
-    @staticmethod
-    def _format_condition_name(condition) -> str:
-        return (
-            condition.condition_name
-            or condition.diagnosis
-            or condition.code_description
-            or condition.icd10_code
-            or f"Condition #{condition.id}"
-        )
-
     def _resolve_condition_display(self, record) -> Optional[str]:
         """Look up a display name for a record with a condition_id foreign key."""
         condition_id = getattr(record, "condition_id", None)
@@ -1358,7 +1448,40 @@ class CustomReportService:
         )
         if not condition:
             return None
-        return self._format_condition_name(condition)
+        return condition.display_name
+
+    def _resolve_linked_visits(self, condition) -> List[Dict[str, Any]]:
+        """The visits linked to a condition of the same patient, newest first."""
+        rows = (
+            self.db.query(Encounter, EncounterCondition.relevance_note)
+            .join(EncounterCondition, EncounterCondition.encounter_id == Encounter.id)
+            .filter(
+                EncounterCondition.condition_id == condition.id,
+                Encounter.patient_id == condition.patient_id,
+            )
+            .order_by(Encounter.date.desc(), Encounter.id.desc())
+            .all()
+        )
+        visits = []
+        for visit, note in rows:
+            entry = {"reason": visit.reason, "date": visit.date.isoformat()}
+            if note:
+                entry["relevance_note"] = note
+            visits.append(entry)
+        return visits
+
+    def _resolve_linked_condition_display(self, visit) -> Optional[str]:
+        """The names of the conditions linked to a visit, oldest link first."""
+        conditions = (
+            self.db.query(Condition)
+            .join(EncounterCondition, EncounterCondition.condition_id == Condition.id)
+            .filter(EncounterCondition.encounter_id == visit.id)
+            .order_by(EncounterCondition.id)
+            .all()
+        )
+        if not conditions:
+            return None
+        return ", ".join(c.display_name for c in conditions)
 
     @staticmethod
     def _build_reference_range(component) -> Optional[str]:
@@ -1395,6 +1518,7 @@ class CustomReportService:
         unit_system: str = "imperial",
         language: str = "en",
         date_format: str = "mdy",
+        hemoglobin_unit: Optional[str] = None,
     ) -> bytes:
         """Generate PDF report using the custom PDF generator with user preferences"""
         # Prepare data for PDF generator
@@ -1403,7 +1527,7 @@ class CustomReportService:
                 self._model_to_dict(patient) if request.include_patient_info else None
             ),
             "report_title": request.report_title,
-            "generation_date": datetime.now(),
+            "generation_date": get_utc_now(),
             "data": report_data,
             "summary": (
                 self._generate_summary(report_data) if request.include_summary else None
@@ -1412,11 +1536,13 @@ class CustomReportService:
             "include_patient_info": request.include_patient_info,
             "include_summary": request.include_summary,
             "include_profile_picture": request.include_profile_picture,
+            "include_header_footer": request.include_header_footer,
             "trend_charts": trend_chart_data if trend_chart_data else None,
             # User preferences for formatting
             "unit_system": unit_system,
             "language": language,
             "date_format": date_format,
+            "hemoglobin_unit": hemoglobin_unit,
         }
 
         # Use new PDF generator
@@ -1450,7 +1576,7 @@ class CustomReportService:
         trend_charts = None
         if trend_charts_data:
             try:
-                trend_charts = TrendChartSelection(**trend_charts_data)
+                trend_charts = _STORED_TREND_CHARTS.model_validate(trend_charts_data)
             except Exception as exc:  # stored blob from older schema; ignore
                 logger.warning(
                     "Failed to deserialize trend_charts from template: %s", exc
@@ -1470,12 +1596,7 @@ class CustomReportService:
             user_id=template.user_id,
             name=template.name,
             description=template.description,
-            selected_records=[
-                SelectiveRecordRequest(
-                    category=sr["category"], record_ids=sr["record_ids"]
-                )
-                for sr in selected_records_raw
-            ],
+            selected_records=selected_records_raw,
             trend_charts=trend_charts,
             report_settings=report_settings,
             is_public=template.is_public,

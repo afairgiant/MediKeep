@@ -6,21 +6,22 @@ import React, {
 } from 'react';
 import {
   Stack,
-  Alert,
   Modal,
   Group,
   Button,
   FileInput,
   TextInput,
 } from '@mantine/core';
-import { IconUpload, IconAlertTriangle } from '@tabler/icons-react';
+import { IconUpload } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import useDocumentManagerCore from './DocumentManagerCore';
 import ProgressTracking from './ProgressTracking';
 import RenderModeContent from './RenderModeContent';
 import DocumentManagerErrorBoundary from './DocumentManagerErrorBoundary';
+import ErrorPopup from './ErrorPopup';
 import LinkPaperlessDocumentModal from './LinkPaperlessDocumentModal';
 import LinkPapraDocumentModal from './LinkPapraDocumentModal';
+import ConvertToImagingModal from '../medical/imaging/ConvertToImagingModal';
 import { linkPaperlessDocument } from '../../services/api/paperlessApi';
 import { linkPapraDocument } from '../../services/api/papraApi.jsx';
 import logger from '../../services/logger';
@@ -67,6 +68,26 @@ const DocumentManagerContent = ({
   // Store handlers in ref for stable access
   updateHandlersRef(coreHandlers);
 
+  // A popup, not an alert at the top: the user is often scrolled down to the
+  // file they acted on. The message stays until OK, even when a reload clears
+  // the core's error in the meantime.
+  const [popupError, setPopupError] = useState('');
+  useEffect(() => {
+    if (coreHandlers.error) setPopupError(coreHandlers.error);
+  }, [coreHandlers.error]);
+  const { setError } = coreHandlers;
+  const dismissError = useCallback(() => {
+    setPopupError('');
+    setError('');
+  }, [setError]);
+
+  const [convertFile, setConvertFile] = useState(null);
+  const { noteFilesChanged, loadFiles } = coreHandlers;
+  const handleImagingFilesChanged = useCallback(() => {
+    noteFilesChanged?.();
+    loadFiles?.({ background: true });
+  }, [noteFilesChanged, loadFiles]);
+
   // logger.debug('document_manager_with_progress_render', 'DocumentManagerWithProgress rendering', {
   //   mode,
   //   entityType,
@@ -79,19 +100,12 @@ const DocumentManagerContent = ({
 
   return (
     <Stack gap="md" className={className}>
-      {/* Error Display */}
-      {coreHandlers.error && (
-        <Alert
-          variant="light"
-          color="red"
-          title="File Operation Error"
-          icon={<IconAlertTriangle size={16} />}
-          withCloseButton
-          onClose={() => coreHandlers.setError('')}
-        >
-          {coreHandlers.error}
-        </Alert>
-      )}
+      <ErrorPopup
+        opened={Boolean(popupError)}
+        title={t('manager.errorPopupTitle', 'Document error')}
+        message={popupError}
+        onDismiss={dismissError}
+      />
 
       {/* Main Content */}
       <DocumentManagerErrorBoundary
@@ -118,7 +132,7 @@ const DocumentManagerContent = ({
           onCheckSyncStatus={coreHandlers.handleCheckSyncStatus}
           onDownloadFile={coreHandlers.handleDownloadFile}
           onViewFile={coreHandlers.handleViewFile}
-          onImmediateDelete={coreHandlers.handleImmediateDelete}
+          onConvertToImaging={setConvertFile}
           onMarkFileForDeletion={coreHandlers.handleMarkFileForDeletion}
           onUnmarkFileForDeletion={coreHandlers.handleUnmarkFileForDeletion}
           onAddPendingFile={coreHandlers.handleAddPendingFile}
@@ -174,6 +188,13 @@ const DocumentManagerContent = ({
           </Group>
         </Stack>
       </Modal>
+
+      <ConvertToImagingModal
+        file={convertFile}
+        entityType={entityType}
+        onClose={() => setConvertFile(null)}
+        onFilesChanged={handleImagingFilesChanged}
+      />
 
       {/* Link Paperless Document Modal */}
       <LinkPaperlessDocumentModal
@@ -275,6 +296,7 @@ const DocumentManagerWithProgress = React.memo(
             });
 
             await linkApiFn(entityType, entityId, linkData);
+            handlersRef.current?.noteFilesChanged?.();
 
             if (handlersRef.current?.loadFiles) {
               await handlersRef.current.loadFiles();

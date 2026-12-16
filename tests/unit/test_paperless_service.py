@@ -4,6 +4,7 @@ Unit tests for paperless service.
 
 import pytest
 import asyncio
+from types import SimpleNamespace
 import datetime as datetime_module
 from unittest.mock import Mock, AsyncMock, patch
 import aiohttp
@@ -16,6 +17,7 @@ from app.services.paperless_service import (
     PaperlessError,
     PaperlessConnectionError,
     PaperlessAuthenticationError,
+    PaperlessCredentialsError,
     PaperlessUploadError,
     _build_title_fallback_query,
     create_paperless_service,
@@ -23,6 +25,7 @@ from app.services.paperless_service import (
     create_paperless_service_with_username_password,
 )
 from app.services.credential_encryption import credential_encryption
+from app.services.paperless_auth_methods import credential_kwargs
 
 
 class TestPaperlessService:
@@ -55,8 +58,9 @@ class TestPaperlessService:
         assert service.user_id == self.user_id
         assert service.get_auth_type() == "token"
 
-    def test_init_invalid_url_basic_auth(self):
+    def test_init_invalid_url_basic_auth(self, fake_dns):
         """Test service initialization rejects HTTP URLs with basic auth."""
+        fake_dns({"insecure.example.com": "8.8.8.8"})
         with pytest.raises(PaperlessConnectionError, match="must use HTTPS"):
             PaperlessService(
                 "http://insecure.example.com",
@@ -65,11 +69,56 @@ class TestPaperlessService:
                 self.user_id,
             )
 
-    def test_init_invalid_url_token_auth(self):
+    def test_init_invalid_url_token_auth(self, fake_dns):
         """Test service initialization rejects HTTP URLs with token auth."""
+        fake_dns({"insecure.example.com": "8.8.8.8"})
         with pytest.raises(PaperlessConnectionError, match="must use HTTPS"):
             PaperlessServiceToken(
                 "http://insecure.example.com", self.api_token, self.user_id
+            )
+
+    def test_init_allows_http_to_private_hostname(self, monkeypatch, fake_dns):
+        monkeypatch.setattr(
+            "app.core.config.settings.ALLOW_PRIVATE_INTEGRATION_URLS", True
+        )
+        fake_dns({"paperless-container": "172.18.0.5"})
+        service = PaperlessServiceToken(
+            "http://paperless-container:8000", self.api_token, self.user_id
+        )
+        assert service.base_url == "http://paperless-container:8000"
+
+    @pytest.mark.asyncio
+    async def test_session_connects_to_validated_address_after_dns_changes(
+        self, monkeypatch, fake_dns
+    ):
+        monkeypatch.setattr(
+            "app.core.config.settings.ALLOW_PRIVATE_INTEGRATION_URLS", True
+        )
+        app = web.Application()
+        app.router.add_get("/api/", lambda request: web.json_response({"ok": True}))
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, "127.0.0.1", 0)
+        await site.start()
+        port = runner.addresses[0][1]
+        try:
+            fake_dns({"paperless-container": "127.0.0.1"})
+            service = PaperlessServiceToken(
+                f"http://paperless-container:{port}", self.api_token, self.user_id
+            )
+            fake_dns({"paperless-container": "8.8.8.8"})
+            await service._create_session()
+            async with service.session.get(f"{service.base_url}/api/") as response:
+                assert await response.json() == {"ok": True}
+            await service._close_session()
+        finally:
+            await runner.cleanup()
+
+    def test_init_unresolved_hostname_reports_resolution_error(self, fake_dns):
+        fake_dns({})
+        with pytest.raises(PaperlessConnectionError, match="could not be resolved"):
+            PaperlessServiceToken(
+                "http://paperless-container:8000", self.api_token, self.user_id
             )
 
     def test_safe_endpoint_validation(self):
@@ -685,6 +734,34 @@ class TestPaperlessServiceCreation:
             create_paperless_service(
                 self.paperless_url, invalid_encrypted_token, self.user_id
             )
+
+    def test_unset_auth_method_falls_back_to_username_password(self):
+        """Users who never chose a method keep the token-then-password fallback."""
+        prefs = SimpleNamespace(
+            paperless_api_token_encrypted="not-decryptable",
+            paperless_username_encrypted=credential_encryption.encrypt_token("alice"),
+            paperless_password_encrypted=credential_encryption.encrypt_token("secret"),
+            paperless_auth_method=None,
+        )
+
+        service = create_paperless_service(
+            self.paperless_url, **credential_kwargs(prefs), user_id=self.user_id
+        )
+        assert service.username == "alice"
+
+        # Once the token is the chosen method, there is no silent fallback
+        prefs.paperless_auth_method = "token"
+        with pytest.raises(PaperlessCredentialsError):
+            create_paperless_service(
+                self.paperless_url, **credential_kwargs(prefs), user_id=self.user_id
+            )
+
+    def test_blocked_url_with_valid_credentials_is_a_connection_error(self):
+        """A blocked URL must not be reported as unreadable credentials."""
+        encrypted_token = credential_encryption.encrypt_token(self.api_token)
+
+        with pytest.raises(PaperlessConnectionError):
+            create_paperless_service("http://169.254.169.254", encrypted_token)
 
     def test_create_service_empty_token(self):
         """Test service creation with empty token raises no-credentials error."""

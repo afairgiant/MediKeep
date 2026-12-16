@@ -39,14 +39,54 @@
   },
   "auditLog": {
     "actionFilter": "Actie",
+    "actions": {
+      "activated": "Geactiveerd",
+      "backup_codes_regenerated": "Back-upcodes opnieuw gemaakt",
+      "backup_created": "Back-up gemaakt",
+      "cancelled": "Geannuleerd",
+      "completed": "Voltooid",
+      "created": "Aangemaakt",
+      "deactivated": "Gedeactiveerd",
+      "deleted": "Verwijderd",
+      "downloaded": "Gedownload",
+      "login": "Aangemeld",
+      "login_failed": "Mislukte aanmelding",
+      "logout": "Afgemeld",
+      "maintenance_completed": "Onderhoud voltooid",
+      "maintenance_started": "Onderhoud gestart",
+      "sessions_revoked": "Andere apparaten afgemeld",
+      "sign_in_lockout_cleared": "Aanmeldblokkade opgeheven",
+      "two_factor_disabled": "Tweestapsverificatie uit",
+      "two_factor_enabled": "Tweestapsverificatie aan",
+      "two_factor_reset": "Tweestapsverificatie hersteld",
+      "updated": "Bijgewerkt",
+      "uploaded": "Geüpload",
+      "viewed": "Bekeken"
+    },
+    "actorFilter": "Wie handelde",
+    "actorMcp": "Alleen AI-agents (MCP)",
     "dateRange": "Datumbereik",
     "entityTypeFilter": "Entiteitstype",
     "errorLoading": "Fout bij laden auditlogboek",
+    "failureReasons": {
+      "code_reused": "Code al gebruikt",
+      "deactivated": "Account gedeactiveerd",
+      "locked": "Te veel mislukte pogingen, geblokkeerd",
+      "unknown_user": "Onbekende gebruikersnaam",
+      "wrong_code": "Verkeerde code",
+      "wrong_password": "Verkeerd wachtwoord"
+    },
     "filterByAction": "Filteren op actie",
+    "filterByActor": "Filteren op wie handelde",
     "filterByDateRange": "Filteren op datumbereik",
     "filterByEntityType": "Filteren op entiteitstype",
     "filterByUser": "Filteren op gebruiker",
     "loading": "Auditlogboek laden...",
+    "lockoutEnded": {
+      "admin": "Aanmeldblokkade opgeheven door een beheerder: {{username}}",
+      "expired": "Aanmeldblokkade automatisch verlopen: {{username}}",
+      "restart": "Aanmeldblokkade beëindigd door een herstart van de server: {{username}}"
+    },
     "noLogs": "Geen activiteitenlogboeken gevonden",
     "pageInfo": "pagina {{page}} van {{totalPages}}",
     "searchAriaLabel": "Zoeken in activiteitenlogboek",
@@ -56,10 +96,12 @@
     "system": "Systeem",
     "tableHeaders": {
       "action": "Actie",
+      "device": "Apparaat",
       "entityType": "Entiteitstype",
       "recordId": "Dossier-ID",
       "timestamp": "Tijdstempel"
     },
+    "unknownUser": "Onbekende gebruiker",
     "viewRecord": "{{type}} dossier bekijken",
     "viewRecordAriaLabel": "{{type}} #{{id}} bekijken"
   },
@@ -91,7 +133,6 @@
       "completeCleanup": "Volledige systeemopschoning",
       "deleteBackup": "Back-up verwijderen",
       "deleteConfirm": "Weet u zeker dat u back-up \"{{filename}}\" wilt verwijderen?",
-      "discardChanges": "Wijzigingen verwerpen",
       "executeCleanup": "Opschoning uitvoeren",
       "proceedWithRestore": "Doorgaan met herstel",
       "restoreFromBackup": "Herstellen vanuit back-up",
@@ -99,10 +140,7 @@
       "restorePreview": "Herstelvoorbeeld",
       "restoreSafetyNote": "Er wordt automatisch een veiligheidsback-up aangemaakt voordat het herstelproces begint.",
       "restoreWarning": "Dit zal herstellen vanuit de back-up en de huidige gegevens VERVANGEN!",
-      "stayOnSettings": "Op instellingen blijven",
-      "typeCleanupToConfirm": "Typ <strong>CLEANUP</strong> om te bevestigen",
-      "unsavedChanges": "Niet-opgeslagen wijzigingen",
-      "unsavedWarning": "U heeft niet-opgeslagen wijzigingen in uw bewaarinstellingen. Dit tabblad verlaten zal uw wijzigingen ongedaan maken."
+      "typeCleanupToConfirm": "Typ <strong>CLEANUP</strong> om te bevestigen"
     },
     "operations": {
       "advancedOptions": "Geavanceerde opties",
@@ -117,11 +155,11 @@
       "fullBackup": "Volledige systeemback-up",
       "fullBackupDesc": "Volledige back-up (database + bestanden)",
       "invalidFileType": "Ongeldig bestandstype",
-      "invalidFileTypeDesc": "Selecteer een .sql of .zip back-upbestand.",
+      "invalidFileTypeDesc": "Selecteer een .dump, .sql of .zip back-upbestand.",
       "moreOptions": "Meer opties",
       "title": "Back-upbewerkingen",
       "uploadBackup": "Back-up uploaden",
-      "uploadBackupDesc": "Een extern back-upbestand uploaden (.sql of .zip)"
+      "uploadBackupDesc": "Een extern back-upbestand uploaden (.dump, .sql of .zip)"
     },
     "preview": {
       "affectedData": "Beïnvloede gegevens",
@@ -139,57 +177,49 @@
       "restoreMethod": "Herstelmethode",
       "unknownType": "Onbekend back-uptype"
     },
-    "retention": {
-      "backupsUnit": "back-ups",
-      "currentStatus_one": "<strong>Huidige status:</strong> {{count}} back-up opgeslagen (max: {{max}})",
-      "currentStatus_other": "<strong>Huidige status:</strong> {{count}} back-ups opgeslagen (max: {{max}})",
-      "daysUnit": "dagen",
-      "maximumCount": "Maximum aantal back-ups",
-      "maximumCountDesc": "Waarschuw wanneer het aantal back-ups deze limiet overschrijdt (optioneel)",
-      "minimumCount": "Minimum aantal back-ups",
-      "minimumCountDesc": "Bewaar altijd ten minste dit aantal back-ups (ongeacht leeftijd)",
-      "priority": "<strong>Prioriteit:</strong> Minimumaantal heeft altijd voorrang op tijdslimieten",
-      "retentionDays": "Back-up bewaartermijn (dagen)",
-      "retentionDaysDesc": "Verwijder back-ups ouder dan dit aantal dagen (boven minimum aantal)",
-      "retentionLogic": "Bewaarlogica",
-      "saveRetention": "Bewaarinstellingen opslaan",
-      "timeBasedCleanup": "<strong>Tijdgebaseerde opschoning:</strong> Verwijder back-ups ouder dan {{days}} dagen (boven minimum aantal)",
-      "title": "Back-up bewaarinstellingen"
-    },
     "schedule": {
+      "changeInSettings": "Schema en bewaartermijn wijzigen",
       "completedSuccessfully": "Succesvol voltooid",
-      "dayOfWeek": "Dag van de week",
-      "dayOfWeekDesc": "Op welke dag moet de wekelijkse back-up worden uitgevoerd?",
-      "days": {
-        "fri": "Vrijdag",
-        "mon": "Maandag",
-        "sat": "Zaterdag",
-        "sun": "Zondag",
-        "thu": "Donderdag",
-        "tue": "Dinsdag",
-        "wed": "Woensdag"
-      },
+      "dayOfMonth": "Dag van de maand",
+      "dayOfMonthDesc": "Tot de 28e, zodat de back-up elke maand draait.",
+      "daysOfWeek": "Dagen van de week",
+      "daysOfWeekDesc": "Op welke dagen moet de back-up draaien?",
       "failed": "Mislukt: {{error}}",
       "frequency": "Back-upfrequentie",
       "frequencyDesc": "Plan automatische volledige back-ups (database + bestanden)",
+      "intervalHours": "Uitvoeren elke",
+      "intervalHoursDesc": "Uren tussen back-ups, tot een week.",
       "lastBackup": "Laatste back-up:",
       "nextScheduledRun": "Volgende geplande uitvoering",
+      "noDays": "Kies minstens één dag.",
       "presets": {
         "daily": "Dagelijks",
-        "every12Hours": "Elke 12 uur",
-        "every6Hours": "Elke 6 uur"
+        "interval": "Elke N uur",
+        "monthly": "Maandelijks"
       },
-      "saveSchedule": "Schema opslaan",
+      "preview": {
+        "cleanupOff": "Automatisch opschonen staat uit, dus ze stapelen zich op tot u handmatig opschoont.",
+        "estimate_one": "Opschonen bewaart ongeveer {{count}} geplande back-up, ongeveer {{size}}.",
+        "estimate_other": "Opschonen bewaart ongeveer {{count}} geplande back-ups, ongeveer {{size}}.",
+        "failed": "Het voorbeeld kon niet worden geladen.",
+        "loading": "Voorbeeld bijwerken",
+        "nextRuns": "Volgende uitvoeringen: {{runs}}"
+      },
+      "summary": {
+        "daily": "Dagelijks om {{time}}",
+        "hourly": "Elk uur",
+        "interval_one": "Elke {{count}} uur",
+        "interval_other": "Elke {{count}} uur",
+        "monthly": "Maandelijks op dag {{day}} om {{time}}",
+        "weekly": "{{days}} om {{time}}"
+      },
       "timeOfDay": "Tijdstip",
       "timeOfDayDesc": "Wanneer moet de back-up worden uitgevoerd? (24-uursnotatie)",
+      "timeZone": "Tijdzone: {{zone}}",
       "title": "Automatisch back-upschema",
       "unknownError": "Onbekende fout"
     },
-    "subtitle": "Systeemback-ups aanmaken en beheren",
-    "tabs": {
-      "backups": "Back-ups"
-    },
-    "unsavedBadge": "Niet opgeslagen"
+    "subtitle": "Systeemback-ups aanmaken en beheren"
   },
   "createUser": {
     "autoFeatures": {
@@ -294,6 +324,7 @@
     "clearFilter": "Filter wissen",
     "descriptions": {
       "allergy": "Patiëntallergieën en reacties",
+      "blood_donation": "Bloed-, plasma- en trombocytendonaties met keuringswaarden",
       "condition": "Medische aandoeningen en diagnoses",
       "emergency_contact": "Noodcontactinformatie voor patiënten",
       "encounter": "Patiëntbezoeken en afspraken",
@@ -309,12 +340,12 @@
       "lab_result": "Laboratoriumtestresultaten en waarden",
       "lab_result_file": "Laboratoriumresultaatdocumenten en bijlagen",
       "medical_equipment": "Medische apparaten en hulpmiddelen voorgeschreven aan patiënten",
-      "medical_specialty": "Medical specialties (e.g. Cardiology) assigned to practitioners",
+      "medical_specialty": "Medische specialismen (bijv. cardiologie) toegewezen aan zorgverleners",
       "medication": "Voorgeschreven medicatie en doseringen",
       "patient": "Demografische en contactgegevens van patiënten",
       "patient_share": "Deelrelaties van patiëntgegevens tussen gebruikers",
       "pharmacy": "Apotheeklocaties en contactgegevens",
-      "practice": "Medical practices — contact details and multiple locations",
+      "practice": "Praktijken — contactgegevens en meerdere locaties",
       "practitioner": "Zorgverleners en specialisten",
       "procedure": "Medische ingrepen en operaties",
       "symptom": "Symptoomdefinities en -tracking",
@@ -324,8 +355,20 @@
       "vitals": "Bloeddruk, hartslag, temperatuur"
     },
     "displayNames": {
-      "medical_specialty": "Medical Specialties",
-      "practice": "Practices"
+      "encounter": "Consulten",
+      "entity_file": "Bijlagen",
+      "family_condition": "Familieaandoeningen",
+      "family_history_share": "Gedeelde familiegeschiedenis",
+      "family_member": "Familieleden",
+      "injury_type": "Letseltypen",
+      "invitation": "Uitnodigingen",
+      "lab_result_file": "Labbestanden",
+      "medical_specialty": "Medische specialismen",
+      "patient": "Patiënten",
+      "patient_share": "Gedeelde patiënten",
+      "practice": "Praktijken",
+      "symptom_occurrence": "Symptoomepisodes",
+      "user": "Gebruikers"
     },
     "fallbackWarning": "Kon modellen niet laden van server. Ingebouwde modellenlijst wordt getoond.",
     "filterAriaLabel": "Datamodellen filteren",
@@ -341,7 +384,7 @@
   "fieldRenderer": {
     "autoGenerated": "Automatisch gegenereerd",
     "autoPopulated": "Automatisch ingevuld vanuit huidige gebruiker",
-    "computedField": "Computed from related record (read-only)",
+    "computedField": "Berekend uit gerelateerd record (alleen-lezen)",
     "enterField": "Voer {{field}} in...",
     "enterPassword": "Voer wachtwoord in voor nieuwe gebruiker...",
     "notApplicable": "Niet van toepassing",
@@ -396,11 +439,6 @@
       "title": "Applicatieprestaties"
     },
     "scheduled": "Gepland: {{schedule}}",
-    "schedulePresets": {
-      "daily": "Dagelijks",
-      "every_12_hours": "Elke 12 uur",
-      "every_6_hours": "Elke 6 uur"
-    },
     "services": {
       "adminInterface": "Beheerinterface",
       "apiStatus": "API-status",
@@ -426,9 +464,97 @@
     "subtitle": "Realtime systeemstatus en prestatiegegevens",
     "title": "Systeemstatusmonitor"
   },
+  "mcp": {
+    "instance": {
+      "description": "Wanneer uitgeschakeld, wordt elk MCP-verzoek geweigerd. Tokens en gebruikersinstellingen blijven bewaard en werken weer zodra het opnieuw wordt ingeschakeld.",
+      "label": "AI-toegang (MCP) toestaan op deze installatie",
+      "turnedOff": "MCP uitgeschakeld voor deze installatie",
+      "turnedOn": "MCP ingeschakeld voor deze installatie"
+    },
+    "loadFailed": "De instellingen voor AI-toegang (MCP) konden niet worden geladen",
+    "preview": "Voorbeeldversie",
+    "subtitle": "Toegang tot medische dossiers voor AI-agents, via het Model Context Protocol",
+    "title": "AI-toegang (MCP)",
+    "tokenLifetime": {
+      "label": "Langste geldigheid van tokens (dagen)",
+      "description": "Van 1 tot {{limit}} dagen. Dit geldt ook voor bestaande tokens, dus bij verlagen kunnen sommige meteen verlopen. Een verlopen token kan niet worden hersteld.",
+      "save": "Geldigheid opslaan",
+      "saved": "Langste geldigheid van tokens opgeslagen."
+    },
+    "users": {
+      "title": "Gebruikers",
+      "search": "Zoeken op naam, gebruikersnaam of e-mail",
+      "statusFilter": {
+        "label": "Filteren op status",
+        "all": "Elke status",
+        "allowed": "Toegestaan",
+        "not_allowed": "Niet toegestaan",
+        "with_tokens": "Met actieve tokens"
+      },
+      "badge": {
+        "notAllowed": "Niet toegestaan",
+        "off": "Toegestaan, uit",
+        "on_one": "Aan, {{count}} token",
+        "on_other": "Aan, {{count}} tokens",
+        "offWithTokens_one": "Toegestaan, uit, {{count}} token",
+        "offWithTokens_other": "Toegestaan, uit, {{count}} tokens"
+      },
+      "selectPage": "Alles op deze pagina selecteren",
+      "selectUser": "{{username}} selecteren",
+      "allUsersMenu": "Alle gebruikers",
+      "actions": {
+        "allow": "Toestaan",
+        "disallow": "Niet toestaan",
+        "revoke": "Tokens intrekken"
+      },
+      "allActions": {
+        "allow": "Alle gebruikers toestaan",
+        "disallow": "Niemand toestaan",
+        "revoke": "Alle tokens intrekken"
+      },
+      "confirm": {
+        "allowAll": "Elke gebruiker die nu bestaat kan dan AI-toegang aanzetten, ook gebruikers die uw zoekopdracht of filter niet toont. Later toegevoegde gebruikers zijn eerst niet toegestaan.",
+        "disallowAll": "Dit geldt voor alle gebruikers, ook die uw zoekopdracht of filter niet toont. Hun tokens worden ingetrokken en AI-toegang wordt uitgeschakeld. Gebruikers krijgen een melding als ze die gebeurtenis hebben aangezet.",
+        "revokeAll": "Alle tokens van alle gebruikers worden ingetrokken, ook van gebruikers die uw zoekopdracht of filter niet toont. Hun agents verliezen direct de toegang. Gebruikers krijgen een melding als ze die gebeurtenis hebben aangezet.",
+        "disallow_one": "{{count}} gebruiker niet toestaan? De tokens worden ingetrokken en AI-toegang wordt uitgeschakeld. Er volgt een melding als die gebeurtenis aanstaat.",
+        "disallow_other": "{{count}} gebruikers niet toestaan? Hun tokens worden ingetrokken en AI-toegang wordt uitgeschakeld. Ze krijgen een melding als die gebeurtenis aanstaat.",
+        "revoke_one": "Alle tokens van {{count}} gebruiker intrekken? De agents verliezen direct de toegang. Er volgt een melding als die gebeurtenis aanstaat.",
+        "revoke_other": "Alle tokens van {{count}} gebruikers intrekken? Hun agents verliezen direct de toegang. Ze krijgen een melding als die gebeurtenis aanstaat."
+      },
+      "empty": "Geen overeenkomende gebruikers.",
+      "loadFailed": "De gebruikers konden niet worden geladen.",
+      "selected_one": "{{count}} geselecteerd",
+      "selected_other": "{{count}} geselecteerd"
+    },
+    "userSection": {
+      "allowedLabel": "Mag MCP gebruiken",
+      "changedBy": "Laatst gewijzigd door {{admin}} op {{date}}",
+      "changedOn": "Laatst gewijzigd op {{date}}",
+      "disallowTitle": "AI-toegang niet toestaan?",
+      "disallowBody": "De tokens van {{username}} worden ingetrokken en AI-toegang wordt uitgeschakeld. De toegangsinstellingen blijven bewaard. Er volgt een melding als die gebeurtenis aanstaat.",
+      "userSwitch": "Door de gebruiker aangezet",
+      "on": "Ja",
+      "off": "Nee",
+      "tokens": "Actieve tokens",
+      "noTokens": "Geen",
+      "revoke": "Intrekken",
+      "revokeNamed": "{{name}} intrekken",
+      "created": "Aangemaakt",
+      "expires": "Verloopt",
+      "lastUsed": "Laatst gebruikt",
+      "neverUsed": "Nooit",
+      "client": "Client",
+      "clientUnknown": "Niet opgegeven",
+      "revokeTitle": "Token intrekken?",
+      "revokeBody": "De agent die „{{name}}” gebruikt, verliest direct de toegang. {{username}} krijgt een melding als die gebeurtenis aanstaat.",
+      "revokeAllBody": "Alle agents die tokens van {{username}} gebruiken, verliezen direct de toegang. Er volgt een melding als die gebeurtenis aanstaat.",
+      "loadFailed": "De AI-toegang van deze gebruiker kon niet worden geladen.",
+      "auditLink": "Activiteit van agents bekijken in het auditlogboek"
+    }
+  },
   "medicalSpecialty": {
-    "description": "Description",
-    "name": "Name"
+    "description": "Beschrijving",
+    "name": "Naam"
   },
   "models": {
     "backToDataModels": "Terug naar Datamodellen",
@@ -505,48 +631,117 @@
   },
   "practices": {
     "locations": {
-      "add": "Add location",
-      "empty": "No locations yet.",
+      "add": "Locatie toevoegen",
+      "empty": "Nog geen locaties.",
       "labelField": "Label",
-      "labelPlaceholder": "Main office",
-      "locationNumber": "Location {{num}}",
-      "moveDown": "Move down",
-      "moveUp": "Move up",
-      "title": "Locations"
+      "labelPlaceholder": "Hoofdpraktijk",
+      "locationNumber": "Locatie {{num}}",
+      "moveDown": "Omlaag verplaatsen",
+      "moveUp": "Omhoog verplaatsen",
+      "title": "Locaties"
     },
-    "subtitle": "Manage medical practices — contact details, locations, and more.",
-    "title": "Practices"
+    "subtitle": "Beheer praktijken — contactgegevens, locaties en meer.",
+    "title": "Praktijken"
   },
   "practitioner": {
-    "quickAddSpecialty": "Add new specialty",
-    "specialtyPlaceholder": "Select a specialty",
-    "specialtySaved": "Specialty ready to use"
+    "quickAddSpecialty": "+ Nieuw specialisme toevoegen…",
+    "specialtyPlaceholder": "Selecteer een specialisme",
+    "specialtySaved": "Specialisme klaar voor gebruik"
   },
   "settings": {
+    "backups": {
+      "autoCleanup": "Oude back-ups automatisch verwijderen",
+      "autoCleanupDesc": "Verwijdert na elke geplande back-up back-ups die ouder zijn dan de limiet hieronder, ook handmatig gemaakte.",
+      "maxCount": "Verwacht maximum",
+      "maxCountDesc": "Alleen ter informatie. Back-ups boven dit aantal worden niet verwijderd of geblokkeerd.",
+      "minCount": "Altijd minstens bewaren",
+      "minCountDesc": "De meest recente geslaagde back-ups worden bewaard, ongeacht hun leeftijd. Mislukte pogingen tellen niet mee.",
+      "operationsLink": "Back-ups maken, downloaden en herstellen op de pagina Back-upbeheer",
+      "retentionDays": "Back-ups verwijderen die ouder zijn dan",
+      "retentionDaysDesc": "Het opschonen gaat nooit onder het minimumaantal.",
+      "scheduleUnavailable": "Het back-upschema kon niet worden geladen."
+    },
     "dataRetention": {
-      "title": "Gegevensbewaring",
-      "trashRetention": "Prullenbakbewaring",
-      "trashRetentionDesc": "Aantal dagen om verwijderde bestanden in de prullenbak te bewaren voordat ze permanent worden verwijderd"
+      "trashRetention": "Verwijderde bestanden in de prullenbak bewaren gedurende",
+      "trashRetentionDesc": "Daarna worden bestanden in de prullenbak definitief verwijderd.",
+      "keepForever": "Voor altijd bewaren",
+      "activityLogRetention": "Activiteitengeschiedenis bewaren gedurende",
+      "activityLogRetentionDesc": "Als er een termijn is ingesteld, worden oudere vermeldingen, inclusief aanmeldingen en hun IP-adressen, eenmaal per dag verwijderd. Ze verdwijnen ook uit het auditlogboek en recente activiteit.",
+      "notificationHistoryRetention": "Meldingsgeschiedenis bewaren gedurende",
+      "notificationHistoryRetentionDesc": "Als er een termijn is ingesteld, worden oudere verzonden meldingen eenmaal per dag verwijderd, ook uit de meldingsgeschiedenis van elke gebruiker in diens instellingen."
+    },
+    "deployment": {
+      "autoRedirectDesc": "Om dezelfde reden als de modus alleen-SSO buiten de app gehouden.",
+      "logLevel": "Logniveau",
+      "logLevelDesc": "Hoeveel detail de server in zijn logboeken schrijft.",
+      "privateUrls": "Privé-integratieadressen",
+      "privateUrlsDesc": "Of Paperless en Papra LAN-, loopback- of Docker-adressen mogen gebruiken.",
+      "ssoOnlyDesc": "Buiten de app gehouden zodat een defecte identiteitsprovider altijd ongedaan kan worden gemaakt door het compose-bestand aan te passen."
+    },
+    "errors": {
+      "minAboveMax": "Mag niet hoger zijn dan het maximumaantal back-ups.",
+      "outOfRange": "Voer een geheel getal in van {{min}} tot {{max}}.",
+      "scheduleNotSaved": "Uw andere wijzigingen zijn opgeslagen, maar het back-upschema niet: {{error}}"
+    },
+    "groups": {
+      "accounts": "Gebruikersaccounts",
+      "backupCleanup": "Back-ups opschonen",
+      "deployment": "Wijzig deze in docker-compose.yml of .env en start daarna opnieuw",
+      "retention": "Bewaartermijn",
+      "updates": "Updates"
     },
     "loading": "Instellingen laden...",
-    "resetAll": "Alles herstellen",
-    "saveAllChanges": "Alle wijzigingen opslaan",
+    "saveBar": {
+      "discard": "Verwerpen",
+      "region": "Niet-opgeslagen wijzigingen",
+      "save": "Wijzigingen opslaan",
+      "saved": "Instellingen opgeslagen",
+      "unsaved_one": "{{count}} niet-opgeslagen wijziging",
+      "unsaved_other": "{{count}} niet-opgeslagen wijzigingen"
+    },
+    "sections": {
+      "backups": "Back-ups",
+      "data": "Gegevens en opslag",
+      "deployment": "Ingesteld via deployment",
+      "general": "Algemeen",
+      "users": "Gebruikers en aanmelden"
+    },
+    "source": {
+      "composeOverridden": "Compose stelt {{value}} in; in plaats daarvan wordt de opgeslagen waarde gebruikt.",
+      "default": "Standaard",
+      "env": "Uit compose",
+      "reset": "Terugzetten naar standaard",
+      "saved": "Hier opgeslagen"
+    },
     "sso": {
       "autoRedirect": "Automatisch doorsturen naar provider",
       "envOnly": "Deze instellingen worden bepaald door omgevingsvariabelen en kunnen hier niet worden gewijzigd.",
+      "howToEnable": "Zo zet u het aan",
+      "off": "Single sign-on staat uit",
       "ssoDisabledInfo": "SSO is momenteel uitgeschakeld. Om SSO in te schakelen, configureer de volgende omgevingsvariabelen en herstart de applicatie:",
       "ssoOnly": "Alleen-SSO-modus",
       "ssoRegistration": "SSO-registratie",
-      "testConnection": "Verbinding testen",
-      "testConnectionDesc": "Test de SSO-providerverbinding en -configuratie",
+      "testFailed": "Verbindingstest mislukt",
       "testSsoConnection": "SSO-verbinding testen",
       "title": "Eenmalige aanmelding (SSO)"
     },
-    "subtitle": "Configureer systeembrede instellingen en bewaarbeleid",
-    "title": "Beheerinstellingen",
+    "subtitle": "Systeembrede instellingen voor deze MediKeep-installatie",
+    "title": "Instellingen",
+    "units": {
+      "backups": "back-ups",
+      "days": "dagen",
+      "hours": "uur"
+    },
+    "updates": {
+      "releaseCheck": "Controleren op updates",
+      "releaseCheckDesc": "Toont aangemelde gebruikers in de voettekst en naast het versienummer in hun instellingen wanneer er een nieuwere MediKeep-versie is.",
+      "whatsNewPopup": "Release-opmerkingen tonen na een upgrade",
+      "whatsNewPopupDesc": "Toont de opmerkingen bij de nieuwe versie één keer aan elke gebruiker, bij de eerste aanmelding na een upgrade."
+    },
     "userManagement": {
-      "allowRegistration": "Nieuwe gebruikersregistratie toestaan",
-      "allowRegistrationDesc": "Schakel de mogelijkheid voor nieuwe gebruikers om accounts aan te maken vanaf de inlogpagina in of uit"
+      "allowRegistration": "Nieuwe accounts via de aanmeldpagina toestaan",
+      "allowRegistrationDesc": "Indien uit, kan alleen een beheerder accounts aanmaken.",
+      "sealedPreview": "De modus alleen-SSO staat aan, dus als dit uit staat kan niemand zelf een account aanmaken. Een beheerder moet elk account aanmaken."
     },
     "warnings": {
       "sso_only_no_registration_route": "De SSO-only-modus staat aan en gebruikersregistratie is nu uitgeschakeld. Er kan geen nieuw account meer via zelfregistratie worden aangemaakt - een beheerder moet ze aanmaken. Als dat niet de bedoeling was, schakel registratie weer in of zet de SSO-only-modus uit."
@@ -564,6 +759,7 @@
     "items": {
       "analytics": "Analyse",
       "maintenance": "Onderhoud",
+      "mcp": "AI-toegang (MCP)",
       "trash": "Prullenbak"
     },
     "sections": {
@@ -605,7 +801,8 @@
     "fileDeleted": "Bestand verwijderd",
     "fileDeletedMessage": "{{filename}} permanent verwijderd",
     "fileRestored": "Bestand hersteld",
-    "fileRestoredMessage": "{{filename}} hersteld naar oorspronkelijke locatie",
+    "fileRestoredReattached": "{{filename}} is hersteld en weer aan het bijbehorende record gekoppeld",
+    "fileRestoredFileOnly": "{{filename}} is hersteld maar is aan geen enkel record gekoppeld",
     "fileType": "Bestandstype",
     "filterByDeletedDate": "Filteren op verwijderdatum",
     "filterByFileType": "Filteren op bestandstype",
@@ -627,11 +824,13 @@
     "purgeExpiredFiles": "Verlopen bestanden opschonen",
     "purgeFailed": "Opschoning mislukt",
     "purgeWarning": "Dit zal alle verlopen bestanden permanent uit de prullenbak verwijderen. Deze actie kan niet ongedaan worden gemaakt.",
-    "restoreConfirm": "Weet u zeker dat u <strong>{{filename}}</strong> wilt herstellen",
+    "restoreConfirmReattach": "{{filename}} herstellen en weer koppelen aan het record waaruit het is verwijderd?",
+    "restoreConfirmFileOnly": "{{filename}} herstellen? Het wordt aan geen enkel record gekoppeld.",
     "restoreFailed": "Herstellen mislukt",
     "restoreFile": "Bestand herstellen",
-    "restoreTo": "naar",
+    "restoreDestination": "Herstellen naar: {{path}}",
     "restoreToOriginal": "Herstellen naar oorspronkelijke locatie",
+    "recordDeleted": "Het record van dit bestand is verwijderd, dus het kan niet worden hersteld",
     "searchAriaLabel": "Zoeken in prullenbak",
     "searchPlaceholder": "Zoeken op bestandsnaam of pad...",
     "showingFiltered": "{{shown}} van {{total}} {{files}} weergegeven",
@@ -649,7 +848,6 @@
     "trashPurged": "Prullenbak opgeschoond"
   },
   "users": {
-    "actionsFor": "Acties voor {{username}}",
     "activate": "Activeren",
     "authFilter": {
       "all": "Alle authenticatiemethoden",
@@ -659,24 +857,35 @@
     },
     "changeRole": "Rol wijzigen",
     "clear": "Wissen",
+    "clearLockout": "Aanmeldblokkade opheffen",
+    "dangerZone": "Gevarenzone",
     "deactivate": "Deactiveren",
     "deleteModal": {
-      "cannotDeleteLastAdmin": "Kan de laatste beheerder niet verwijderen.",
       "cannotDeleteSelf": "U kunt uw eigen account niet verwijderen.",
       "title": "Gebruiker verwijderen",
       "typeUsername": "Typ \"{{username}}\" om te bevestigen",
       "warning": "Deze actie kan niet ongedaan worden gemaakt. Alle gegevens van deze gebruiker worden permanent verwijderd."
     },
     "deleteUser": "Gebruiker verwijderen",
-    "justNow": "Zojuist",
+    "detailsDialog": {
+      "loadFailed": "Deze gebruiker kon niet worden geladen. Mogelijk is het account verwijderd.",
+      "title": "Gebruiker"
+    },
+    "lockout": {
+      "label": "Aanmeldblokkade",
+      "none": "Niet geblokkeerd"
+    },
     "loginHistory": "Inloggeschiedenis",
     "loginHistoryModal": {
       "dateTime": "Datum & tijd",
+      "device": "Apparaat",
       "ipAddress": "IP-adres",
+      "loadFailed": "De inloggeschiedenis kon niet worden geladen.",
       "noHistory": "Geen inloggeschiedenis gevonden",
-      "notAvailable": "N.v.t.",
-      "title": "Inloggeschiedenis: {{username}}"
+      "notAvailable": "N.v.t."
     },
+    "manage": "Beheren",
+    "manageUser": "{{username}} beheren",
     "never": "Nooit",
     "noUsersFound": "Geen gebruikers gevonden",
     "noUsersInSystem": "Geen gebruikers in het systeem.",
@@ -692,22 +901,29 @@
       "passwordsDoNotMatch": "Wachtwoorden komen niet overeen",
       "resetFailed": "Wachtwoord herstellen mislukt. Probeer het opnieuw.",
       "resetSuccess": "Wachtwoord succesvol hersteld voor {{username}}!",
-      "resettingFor": "Wachtwoord herstellen voor <strong>{{username}}</strong>",
       "ssoWarning": "Deze gebruiker authenticeert via SSO ({{provider}}). Het instellen van een lokaal wachtwoord maakt hybride authenticatie mogelijk.",
       "title": "Wachtwoord herstellen voor {{username}}",
       "userInfo": "Gebruiker: {{username}} (ID: {{userId}})"
+    },
+    "resetTwoFactor": "Tweestapsverificatie herstellen",
+    "resetTwoFactorModal": {
+      "body": "Tweestapsverificatie uitzetten voor {{username}}? De authenticator-app en back-upcodes werken dan niet meer, en de gebruiker wordt overal afgemeld.",
+      "hint": "Het wachtwoord verandert niet. De gebruiker kan zich ermee aanmelden en tweestapsverificatie opnieuw aanzetten in Instellingen.",
+      "title": "Tweestapsverificatie herstellen",
+      "revokeMcp": "Ook de tokens voor AI-toegang (MCP) intrekken"
     },
     "roleFilter": {
       "all": "Alle rollen"
     },
     "roleModal": {
-      "cannotRemoveLastAdmin": "Kan de laatste beheerdersrol niet verwijderen.",
-      "changingRole": "Rol wijzigen voor <strong>{{username}}</strong>",
+      "cannotRemoveOwnRole": "U kunt uw eigen beheerdersrol niet verwijderen.",
       "grantAdmin": "Dit verleent volledige beheerdersrechten.",
       "revokeAdmin": "Dit trekt beheerdersrechten in.",
       "title": "Gebruikersrol wijzigen"
     },
     "searchPlaceholder": "Gebruikers zoeken...",
+    "securityLoadFailed": "De status van tweestapsverificatie en blokkade kon niet worden geladen.",
+    "signInMethod": "Aanmeldmethode",
     "statusFilter": {
       "all": "Alle statussen"
     },
@@ -715,16 +931,27 @@
       "auth": "Authenticatie",
       "lastLogin": "Laatste inlog"
     },
+    "tabs": {
+      "general": "Algemeen",
+      "security": "Beveiliging"
+    },
     "toggleActiveModal": {
       "activateConfirm": "\"{{username}}\" activeren? Deze gebruiker kan dan weer inloggen.",
       "activateTitle": "Gebruiker activeren",
-      "cannotDeactivateLastAdmin": "Kan de laatste beheerder niet deactiveren.",
       "cannotDeactivateSelf": "U kunt uw eigen account niet deactiveren.",
       "deactivateConfirm": "\"{{username}}\" deactiveren? Deze gebruiker kan niet meer inloggen totdat het account opnieuw wordt geactiveerd.",
       "deactivateTitle": "Gebruiker deactiveren"
     },
+    "twoFactor": {
+      "codesLeft": "Resterende back-upcodes: {{count}}",
+      "label": "Tweestapsverificatie",
+      "locked": "Geblokkeerd",
+      "off": "Uit",
+      "on": "Aan"
+    },
     "userCount": "{{count}} gebruikers",
     "userCount_one": "{{count}} gebruiker",
-    "userCount_other": "{{count}} gebruikers"
+    "userCount_other": "{{count}} gebruikers",
+    "mcpTokensRevoked": "De tokens voor AI-toegang (MCP) worden ingetrokken."
   }
 }

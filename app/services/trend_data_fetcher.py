@@ -5,14 +5,22 @@ Thin adapter that wraps existing CRUD functions to fetch vital sign
 and lab test trend data for chart generation in custom reports.
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.logging.config import get_logger
+from app.core.utils.datetime_utils import (
+    facility_day_start_utc,
+    facility_next_day_start_utc,
+    to_local,
+)
 from app.crud.lab_test_component import (
+    _component_sort_date,
+    _normalized_test_name,
+    _recorded_date,
     apply_unit_filter,
     lab_test_component as crud_lab_test_component,
 )
@@ -62,6 +70,25 @@ VITAL_REFERENCE_RANGES: Dict[str, Tuple[float, float]] = {
 }
 
 
+def _within_reading_days(query, date_from: Optional[date], date_to: Optional[date]):
+    """Readings taken from date_from to date_to, as facility timezone dates."""
+    if date_from:
+        query = query.filter(Vitals.recorded_date >= facility_day_start_utc(date_from))
+    if date_to:
+        query = query.filter(
+            Vitals.recorded_date < facility_next_day_start_utc(date_to)
+        )
+    return query
+
+
+def _facility_wall_time(value: datetime) -> datetime:
+    """A stored instant as naive facility time, which the charts plot as it is.
+
+    matplotlib would put an aware value on its axis in UTC.
+    """
+    return to_local(value).replace(tzinfo=None)
+
+
 class TrendDataFetcher:
     """Fetches trend data for vital signs and lab tests."""
 
@@ -98,14 +125,10 @@ class TrendDataFetcher:
             .order_by(Vitals.recorded_date.asc())
         )
 
-        if date_from:
-            query = query.filter(func.date(Vitals.recorded_date) >= date_from)
-        if date_to:
-            query = query.filter(func.date(Vitals.recorded_date) <= date_to)
-
+        query = _within_reading_days(query, date_from, date_to)
         rows = query.all()
 
-        dates = [row[0] for row in rows]
+        dates = [_facility_wall_time(row[0]) for row in rows]
         values = [float(row[1]) for row in rows]
 
         statistics = _compute_vital_statistics(values) if values else {}
@@ -146,14 +169,10 @@ class TrendDataFetcher:
             .order_by(Vitals.recorded_date.asc())
         )
 
-        if date_from:
-            query = query.filter(func.date(Vitals.recorded_date) >= date_from)
-        if date_to:
-            query = query.filter(func.date(Vitals.recorded_date) <= date_to)
-
+        query = _within_reading_days(query, date_from, date_to)
         rows = query.all()
 
-        dates = [row[0] for row in rows]
+        dates = [_facility_wall_time(row[0]) for row in rows]
         systolic = [float(row[1]) for row in rows]
         diastolic = [float(row[2]) for row in rows]
 
@@ -201,6 +220,10 @@ class TrendDataFetcher:
             unit=unit,
         )
 
+        # Undated readings are left out of the statistics shown beside the chart as
+        # well, not only out of the plot.
+        components = self._dated(components)
+
         display_name = f"{test_name} ({unit})" if unit else test_name
 
         if not components:
@@ -220,19 +243,19 @@ class TrendDataFetcher:
 
         statistics = calculate_trend_statistics(components)
 
-        # Components are returned newest-first; reverse for chronological order
-        components_chronological = list(reversed(components))
+        # Components are returned newest-first; reverse for chronological order.
+        # Same-day results tie on date, so break ties by id to keep their entry
+        # order stable between renders.
+        components_chronological = sorted(
+            reversed(components),
+            key=lambda c: (_component_sort_date(c), getattr(c, "id", None) or 0),
+        )
 
         dates = []
         values = []
         statuses = []
         for comp in components_chronological:
-            recorded = (
-                comp.lab_result.completed_date
-                if comp.lab_result and comp.lab_result.completed_date
-                else comp.created_at
-            )
-            dates.append(recorded)
+            dates.append(_recorded_date(comp))
             values.append(comp.value)
             statuses.append(comp.status or "unknown")
 
@@ -301,6 +324,10 @@ class TrendDataFetcher:
         apply_unit_filter's comparison rules. The display unit returned is a
         representative raw value (MAX) from the group so conventional casing
         (e.g. the capital L in 'mg/L') is preserved.
+
+        Legacy (component-less) results with a value count toward the group of the
+        name they are grouped under, the same as in the trend itself (#1425). A test
+        needs at least two readings, counting both kinds.
         """
         # Treat empty / whitespace-only canonical_test_name as NULL (sync service uses "" for "no library match").
         name_expr = func.coalesce(
@@ -325,19 +352,69 @@ class TrendDataFetcher:
                 func.length(func.trim(name_expr)) >= 2,
             )
             .group_by(name_expr, unit_group_expr)
-            .having(func.count(LabTestComponent.id) >= 2)
             .order_by(name_expr, unit_group_expr)
             .all()
         )
 
-        return [
-            {
+        # The SQL groups on the name as recorded, so spellings of one test that
+        # differ only in case or trailing punctuation come back as separate rows.
+        # They are one trend (the trend lookup ignores both), so their counts add up.
+        available = []
+        available_by_group = {}
+        for row in results:
+            entry = {
                 "test_name": row.name.strip(),
                 "unit": (row.unit or "").strip(),
                 "count": row.count,
             }
-            for row in results
-        ]
+            existing = available_by_group.get(self._lab_group_key(entry))
+            if existing is not None:
+                existing["count"] += entry["count"]
+            else:
+                available.append(entry)
+                available_by_group[self._lab_group_key(entry)] = entry
+
+        legacy_only_added = False
+        for legacy in self._dated(
+            crud_lab_test_component.get_legacy_components(
+                self.db, patient_id=patient_id
+            )
+        ):
+            name = (legacy.canonical_test_name or legacy.test_name or "").strip()
+            if legacy.value is None or len(name) < 2:
+                continue
+            entry = {
+                "test_name": name,
+                "unit": (legacy.trend_unit or legacy.unit or "").strip(),
+                "count": 1,
+            }
+            existing = available_by_group.get(self._lab_group_key(entry))
+            if existing is not None:
+                existing["count"] += 1
+            else:
+                available.append(entry)
+                available_by_group[self._lab_group_key(entry)] = entry
+                legacy_only_added = True
+
+        available = [entry for entry in available if entry["count"] >= 2]
+        if legacy_only_added:
+            available.sort(key=lambda e: (e["test_name"].casefold(), e["unit"].lower()))
+        return available
+
+    @staticmethod
+    def _dated(components: List[Any]) -> List[Any]:
+        """The readings that have a date. One without any (a legacy result saved
+        before created_at had a default) has no place on a chart's time axis, so it
+        is not plotted, counted or summarized in the report builder."""
+        return [c for c in components if _recorded_date(c) is not None]
+
+    @staticmethod
+    def _lab_group_key(entry: Dict[str, Any]) -> Tuple[str, str]:
+        """(normalized test name, normalized unit) of an available-test entry."""
+        return (
+            _normalized_test_name(entry["test_name"]),
+            entry["unit"].strip().lower(),
+        )
 
     def count_vital_records(
         self,
@@ -350,10 +427,7 @@ class TrendDataFetcher:
         if vital_type not in SUPPORTED_VITAL_TYPES:
             return 0
         query = self._vital_count_query(patient_id, vital_type)
-        if date_from:
-            query = query.filter(func.date(Vitals.recorded_date) >= date_from)
-        if date_to:
-            query = query.filter(func.date(Vitals.recorded_date) <= date_to)
+        query = _within_reading_days(query, date_from, date_to)
         return query.scalar() or 0
 
     def count_lab_test_records(
@@ -364,7 +438,9 @@ class TrendDataFetcher:
         date_to: Optional[date] = None,
         unit: Optional[str] = None,
     ) -> int:
-        """Count lab test component records for a (test_name, unit) within a date range.
+        """Count lab test records for a (test_name, unit) within a date range: real
+        components plus legacy (component-less) results in the same trend (#1425),
+        so the count matches the points fetch_lab_test_trend plots.
 
         Unit semantics match `get_by_patient_and_test_name`:
           - None: no unit filter (legacy).
@@ -381,8 +457,13 @@ class TrendDataFetcher:
                         and_(
                             LabTestComponent.canonical_test_name.isnot(None),
                             func.trim(LabTestComponent.canonical_test_name) != "",
-                            func.lower(func.trim(LabTestComponent.canonical_test_name))
-                            == func.lower(func.trim(test_name)),
+                            func.lower(
+                                func.rtrim(
+                                    func.trim(LabTestComponent.canonical_test_name),
+                                    ",;: ",
+                                )
+                            )
+                            == func.lower(test_name.strip().rstrip(",;: ")),
                         ),
                         and_(
                             or_(
@@ -390,7 +471,7 @@ class TrendDataFetcher:
                                 func.trim(LabTestComponent.canonical_test_name) == "",
                             ),
                             func.lower(func.rtrim(LabTestComponent.test_name, ",;: "))
-                            == func.lower(test_name),
+                            == func.lower(test_name.rstrip(",;: ")),
                         ),
                     ),
                 )
@@ -409,7 +490,19 @@ class TrendDataFetcher:
             if date_to:
                 query = query.filter(recorded_date_expr <= date_to)
 
-        return query.scalar() or 0
+        legacy_count = len(
+            self._dated(
+                crud_lab_test_component.get_legacy_components(
+                    self.db,
+                    patient_id=patient_id,
+                    test_name=test_name,
+                    date_from=date_from,
+                    date_to=date_to,
+                    unit=unit,
+                )
+            )
+        )
+        return (query.scalar() or 0) + legacy_count
 
 
 def _compute_vital_statistics(values: List[float]) -> Dict[str, Any]:

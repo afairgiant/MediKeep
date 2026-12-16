@@ -25,7 +25,7 @@
 ## Database Overview
 
 ### Technology Stack
-- **Database**: PostgreSQL 15+
+- **Database**: PostgreSQL 15-18
 - **ORM**: SQLAlchemy 2.0+
 - **Migration Tool**: Alembic
 - **Schema Location**: `app/models/models.py`
@@ -37,6 +37,13 @@
 4. **Referential Integrity**: Foreign key constraints with appropriate cascade rules
 5. **Performance Indexing**: Strategic indexes on foreign keys and frequently queried fields
 6. **JSONB Usage**: For flexible, semi-structured data (tags, metadata)
+
+### References Between Records
+A record or link only names records of the same patient. The database does not enforce this; the
+application does. The upgrade that introduced the check removes stored references that broke it and
+keeps them in `removed_record_references` (`table_name`, `row_id`, `column_name`, `removed_data` as
+JSON) so that a downgrade can restore them. A restored link is left without any pharmacy or
+prescriber deleted since. That table has no model.
 
 ### Database Configuration
 - **Migration Location**: `alembic/migrations/versions/`
@@ -160,7 +167,8 @@ JUNCTION TABLES (Many-to-Many)
 | last_sso_login | DateTime | | Last SSO login timestamp |
 | account_linked_at | DateTime | | When account linked to SSO |
 | sso_linking_preference | String(20) | | auto_link, create_separate, always_ask |
-| active_patient_id | Integer | FK(patients.id) | Current patient context |
+| active_patient_id | Integer | FK(patients.id), ON DELETE SET NULL | Current patient context |
+| session_version | Integer | NOT NULL, DEFAULT 0 | Compared with each JWT's `sv` claim; raising it ends every existing session |
 | created_at | DateTime | NOT NULL | Account creation timestamp |
 | updated_at | DateTime | NOT NULL | Last modification timestamp |
 
@@ -179,7 +187,10 @@ JUNCTION TABLES (Many-to-Many)
 **Business Rules**:
 - Username and email must be unique across the system
 - SSO users may have external_id instead of password_hash
-- active_patient_id determines which patient's records are currently active
+- active_patient_id determines which patient's records are currently active; deleting
+  that patient clears it (ON DELETE SET NULL)
+- session_version is raised on password change, admin password reset, deactivation,
+  turning two-factor off, and "sign out other sessions"
 
 ### patients
 **Purpose**: Core patient demographic and profile information
@@ -225,6 +236,8 @@ JUNCTION TABLES (Many-to-Many)
 - `insurances`: One-to-many with Insurance (cascade delete)
 - `symptoms`: One-to-many with Symptom (cascade delete)
 - `injuries`: One-to-many with Injury (cascade delete)
+- `blood_donations`: One-to-many with BloodDonation (cascade delete)
+- `imaging_studies`: One-to-many with ImagingStudy (cascade delete)
 - `shares`: One-to-many with PatientShare (cascade delete)
 - `photo`: One-to-one with PatientPhoto (cascade delete)
 
@@ -254,6 +267,8 @@ JUNCTION TABLES (Many-to-Many)
 | default_storage_backend | String(20) | NOT NULL, DEFAULT 'local' | local or paperless |
 | paperless_auto_sync | Boolean | NOT NULL, DEFAULT FALSE | Auto-sync to Paperless |
 | paperless_sync_tags | Boolean | NOT NULL, DEFAULT TRUE | Sync tags to Paperless |
+| blood_donation_intervals | JSON | NULL | Per-type minimum days between blood donations (overrides defaults) |
+| hemoglobin_unit | String(10) | NULL | Unit for blood donation hemoglobin: `g_dl`, `g_l` or `mmol_l` (NULL = g/dL) |
 | created_at | DateTime | NOT NULL | Record creation timestamp |
 | updated_at | DateTime | NOT NULL | Last modification timestamp |
 
@@ -264,6 +279,74 @@ JUNCTION TABLES (Many-to-Many)
 - One preference record per user (UNIQUE constraint on user_id)
 - Paperless credentials stored encrypted
 - Cascade delete with user account
+
+### user_totp
+**Purpose**: A user's authenticator-app (TOTP) secret
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | Integer | PRIMARY KEY | Unique ID |
+| user_id | Integer | FK(users.id) ON DELETE CASCADE, NOT NULL, UNIQUE | Owner |
+| secret_encrypted | Text | NOT NULL | Base32 secret, Fernet-encrypted with a key derived from `SECRET_KEY` and `MFA_SALT` |
+| enabled_at | DateTime | NULL | When setup was confirmed; NULL means setup was started but not finished |
+| last_used_step | BigInteger | NULL | Highest 30-second step accepted, so a code works once |
+| created_at | DateTime | NOT NULL | Record creation timestamp |
+| updated_at | DateTime | NOT NULL | Last modification timestamp |
+
+**Business Rules**:
+- Two-factor is on for a user only when a row exists with enabled_at set
+- last_used_step is only ever raised, with a conditional UPDATE, so two requests with
+  one code cannot both pass
+- A changed `SECRET_KEY` makes the secret unreadable; the user signs in with a backup
+  code, or an operator runs `app/scripts/reset_user_mfa.py`
+- No ORM relationship on User: removed by the FK cascade and explicitly by the user
+  deletion service
+
+### user_backup_codes
+**Purpose**: Single-use two-factor recovery codes
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | Integer | PRIMARY KEY | Unique ID |
+| user_id | Integer | FK(users.id) ON DELETE CASCADE, NOT NULL | Owner |
+| code_hash | String(100) | NOT NULL | bcrypt hash of the normalized code |
+| used_at | DateTime | NULL | When the code was used; NULL means still available |
+| created_at | DateTime | NOT NULL | Record creation timestamp |
+| updated_at | DateTime | NOT NULL | Last modification timestamp |
+
+**Indexes**:
+- `idx_user_backup_codes_user_id` on user_id
+
+**Business Rules**:
+- Ten per user, replaced as a set on regenerate
+- Hashed with bcrypt rather than encrypted, so they keep working after `SECRET_KEY` changes
+- Marked used with a conditional UPDATE, so a code cannot be used twice
+
+### trusted_devices
+**Purpose**: Browsers that may skip the second sign-in step for a while ("remember this device")
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | Integer | PRIMARY KEY | Unique ID |
+| user_id | Integer | FK(users.id) ON DELETE CASCADE, NOT NULL | Owner |
+| token_hash | String(64) | NOT NULL, UNIQUE | SHA-256 of the `medapp_trusted_device_<user id>` cookie value; the value itself is never stored |
+| user_agent | String(255) | NULL | Browser's user agent when it was remembered, for the Settings list |
+| session_version | Integer | NOT NULL | The user's `session_version` when remembered |
+| expires_at | DateTime | NOT NULL | End of the `TWO_FACTOR_REMEMBER_DAYS` window |
+| last_used_at | DateTime | NULL | Last sign-in that skipped the code |
+| created_at | DateTime | NOT NULL | Record creation timestamp |
+| updated_at | DateTime | NOT NULL | Last modification timestamp |
+
+**Indexes**:
+- `idx_trusted_devices_user_id` on user_id
+
+**Business Rules**:
+- Trusted only while session_version matches the user's, so anything that ends the
+  user's sessions also ends trust in every device
+- Also untrusted once older than `TWO_FACTOR_REMEMBER_DAYS`, so shortening the setting
+  applies to devices remembered before
+- Expired and outdated rows of a user are deleted when that user remembers a device or
+  lists them; turning two-factor off deletes all of them
 
 ### activity_log
 **Purpose**: Audit trail for user and system activities (referenced in code, table definition in separate migration)
@@ -366,6 +449,7 @@ JUNCTION TABLES (Many-to-Many)
 - relapse
 
 **Severity Values** (SeverityLevel enum):
+- none
 - mild
 - moderate
 - severe
@@ -410,8 +494,8 @@ JUNCTION TABLES (Many-to-Many)
 | completed_date | Date | | When results received |
 | notes | Text | | Additional notes |
 | tags | JSONB | DEFAULT [] | User tags |
-| created_at | DateTime | | Record creation timestamp |
-| updated_at | DateTime | | Last modification timestamp |
+| created_at | DateTime | | Record creation timestamp, set on create; empty on rows saved before it was set automatically |
+| updated_at | DateTime | | Last modification timestamp, set on create and update; empty on rows saved before it was set automatically |
 
 **Status Values** (LabResultStatus enum):
 - ordered
@@ -560,6 +644,7 @@ JUNCTION TABLES (Many-to-Many)
 | notes | Text | | Additional notes |
 | location | String | | Where recorded (home, clinic) |
 | device_used | String | | Measurement device |
+| blood_donation_id | Integer | FK(blood_donations.id, ON DELETE CASCADE), UNIQUE, nullable | Set on the reading kept in step with a blood donation; NULL for readings entered by hand |
 | created_at | DateTime | NOT NULL | Record creation timestamp |
 | updated_at | DateTime | NOT NULL | Last modification timestamp |
 
@@ -569,11 +654,14 @@ JUNCTION TABLES (Many-to-Many)
 
 **Indexes**:
 - `idx_vitals_patient_id` on patient_id
+- `idx_vitals_blood_donation_id` on blood_donation_id (unique)
 
 **Business Rules**:
 - At least one vital measurement required
 - BMI auto-calculated from height and weight when available
 - recorded_date tracks when measurement was taken
+- A reading with `blood_donation_id` set is changed only through its blood donation; updating or
+  deleting it through `/vitals` is refused (409)
 
 ### immunizations
 **Purpose**: Patient vaccination records
@@ -732,7 +820,6 @@ JUNCTION TABLES (Many-to-Many)
 | id | Integer | PRIMARY KEY | Unique encounter ID |
 | patient_id | Integer | FK(patients.id) | Associated patient |
 | practitioner_id | Integer | FK(practitioners.id) | Attending practitioner |
-| condition_id | Integer | FK(conditions.id) | Related condition |
 | reason | String | NOT NULL | Reason for encounter |
 | date | Date | NOT NULL | Encounter date |
 | notes | String | | Additional notes |
@@ -744,6 +831,10 @@ JUNCTION TABLES (Many-to-Many)
 | duration_minutes | Integer | | Visit duration |
 | location | String | | office, hospital, telehealth |
 | priority | String | | EncounterPriority enum value |
+| visit_time | Time | | Facility-local start time; null means all day |
+| reminder_enabled | Boolean | NOT NULL, DEFAULT false | Visit reminders on |
+| reminder_offsets | JSON | | Minutes before the visit start, sorted |
+| reminder_include_details | Boolean | NOT NULL, DEFAULT false | Add practitioner and location to reminders |
 | tags | JSONB | DEFAULT [] | User tags |
 | created_at | DateTime | NOT NULL | Record creation timestamp |
 | updated_at | DateTime | NOT NULL | Last modification timestamp |
@@ -756,10 +847,11 @@ JUNCTION TABLES (Many-to-Many)
 **Relationships**:
 - `patient`: Many-to-one with Patient
 - `practitioner`: Many-to-one with Practitioner
-- `condition`: Many-to-one with Condition
+- `condition_relationships`: One-to-many with EncounterCondition; a visit's conditions are its `encounter_conditions` links (there is no `condition_id` column)
 
 **Indexes**:
 - `idx_encounters_patient_id` on patient_id
+- `idx_encounters_reminder_enabled_date` on (reminder_enabled, date), for the visit reminder scheduler
 
 **Business Rules**:
 - Reason and date are required
@@ -800,6 +892,7 @@ JUNCTION TABLES (Many-to-Many)
 |--------|------|-------------|-------------|
 | id | Integer | PRIMARY KEY | Unique insurance ID |
 | patient_id | Integer | FK(patients.id), NOT NULL | Associated patient |
+| practitioner_id | Integer | FK(practitioners.id), ON DELETE SET NULL | Linked Primary Care Physician (medical insurance) |
 | insurance_type | String | NOT NULL | InsuranceType enum value |
 | company_name | String | NOT NULL | Insurance company name |
 | employer_group | String | | Employer/group name |
@@ -816,6 +909,7 @@ JUNCTION TABLES (Many-to-Many)
 | coverage_details | JSON | | Copays, deductibles, etc. |
 | contact_info | JSON | | Phone, address, website |
 | notes | Text | | Additional notes |
+| tags | JSON | | User-defined tags (list of strings, max 15) |
 | created_at | DateTime | NOT NULL | Record creation timestamp |
 | updated_at | DateTime | NOT NULL | Last modification timestamp |
 
@@ -833,11 +927,182 @@ JUNCTION TABLES (Many-to-Many)
 
 **Relationships**:
 - `patient`: Many-to-one with Patient
+- `practitioner_id`: Optional many-to-one with Practitioner (Primary Care Physician)
 
 **Business Rules**:
 - Insurance type, company, member name/ID, and effective date required
 - Only one is_primary insurance per insurance_type per patient
 - coverage_details stores type-specific data (BIN/PCN for prescription)
+- practitioner_id links the PCP to a real Practitioner record via the same
+  autocomplete/inline-create picker used elsewhere (e.g. lab result ordering
+  practitioner). Legacy records may still carry a free-text PCP name at
+  `coverage_details.primary_care_physician`; this is preserved (not
+  auto-migrated) and used as a display fallback only when practitioner_id
+  is unset.
+
+### blood_donations
+**Purpose**: Patient blood donation records with optional pre-donation screening values
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | Integer | PRIMARY KEY | Unique blood donation ID |
+| patient_id | Integer | FK(patients.id, ON DELETE CASCADE), NOT NULL | Associated patient |
+| donation_date | Date | NOT NULL | Date of the donation |
+| donation_type | String(50) | NOT NULL | DonationType enum value |
+| location | String | | Where the donation took place |
+| systolic_bp | Integer | | Systolic blood pressure (mmHg) |
+| diastolic_bp | Integer | | Diastolic blood pressure (mmHg) |
+| temperature | Float | | Body temperature (Fahrenheit) |
+| hemoglobin | Float | | Hemoglobin (g/dL) |
+| notes | Text | | Additional notes |
+| tags | JSON | DEFAULT [] | User tags |
+| created_at | DateTime | NOT NULL | Record creation timestamp |
+| updated_at | DateTime | NOT NULL | Last modification timestamp |
+
+**Donation Type Values** (DonationType enum):
+- whole_blood
+- plasma
+- platelets
+- double_red_cells
+
+**Relationships**:
+- `patient`: Many-to-one with Patient
+- `vitals_reading`: One-to-one with Vitals (`vitals.blood_donation_id`, deleted with the donation)
+
+**Indexes**:
+- `idx_blood_donations_patient_date` on (patient_id, donation_date)
+
+**Business Rules**:
+- Donation date and type are required; the date cannot be in the future
+- Screening values are optional; systolic must be greater than diastolic when both are set
+- Temperature is always stored in Fahrenheit and converted for display
+- Hemoglobin is always stored in g/dL and converted to `user_preferences.hemoglobin_unit` for display
+- Saving a donation keeps a Vitals reading in step with its systolic, diastolic and temperature values
+  (`app/services/blood_donation_vitals.py`), in the same transaction. The reading is dated to the donation
+  at 12:00 UTC and is removed when all three are cleared or the donation is deleted. Values outside the
+  Vitals limits (systolic 60-250, diastolic 30-150, temperature 80-115) are left out, and so is a
+  measurement that a reading entered by hand already records for the patient on the same UTC day with the
+  same value (blood pressure is compared as one measurement). That check applies when a measurement is
+  first added to the reading; one the reading already holds keeps following the donation. Hemoglobin is
+  not carried over
+- Eligibility is computed, not stored: the latest of donation date plus the per-type interval over all donations
+  from `user_preferences.blood_donation_intervals` (defaults: whole_blood 56, plasma 14,
+  platelets 14, double_red_cells 112 days)
+
+## Imaging Tables
+
+DICOM files live on disk at
+`{UPLOAD_DIR}/imaging/{patient_id}/{study_instance_uid}/{series_instance_uid}/{sop_instance_uid}.dcm`.
+The server builds every path component; UIDs are validated as DICOM UIDs (digits and
+dots, at most 64 characters) before use. Header values are PHI and are never logged.
+
+### imaging_studies
+**Purpose**: One imaging exam per row, with fields read from its DICOM headers
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | Integer | PRIMARY KEY | Unique study ID |
+| patient_id | Integer | FK(patients.id, ON DELETE CASCADE), NOT NULL | Associated patient |
+| study_instance_uid | String(64) | NOT NULL | DICOM Study Instance UID |
+| study_date | Date | | Study date from the header |
+| modalities | JSON | DEFAULT [] | Modalities across the study's series (e.g. ["CT"]) |
+| body_part | String(64) | | Body part examined |
+| study_description | String(255) | | Study description |
+| accession_number | String(64) | | Accession number |
+| institution_name | String(255) | | Performing institution |
+| referring_physician | String(255) | | Referring physician name |
+| title | String(255) | | User-chosen name, shown instead of study_description when set |
+| notes | Text | | User notes |
+| report_text | Text | | Radiologist's report, pasted by the user |
+| tags | JSON | DEFAULT [] | User tags |
+| practitioner_id | Integer | FK(practitioners.id, ON DELETE SET NULL) | Optional practitioner |
+| source_file_id | Integer | FK(entity_files.id, ON DELETE SET NULL) | Attachment the study was first imported from (migration `5b9e3c1d7a24`) |
+| series_count | Integer | NOT NULL | Number of series |
+| instance_count | Integer | NOT NULL | Number of stored images |
+| total_size | BigInteger | NOT NULL | Total bytes on disk |
+| created_at | DateTime | NOT NULL | Record creation timestamp |
+| updated_at | DateTime | NOT NULL | Last modification timestamp |
+
+**Constraints and Indexes**:
+- `uq_imaging_studies_patient_study_uid` UNIQUE (patient_id, study_instance_uid)
+- `idx_imaging_studies_patient_date` on (patient_id, study_date)
+- `idx_imaging_studies_practitioner_id`
+- `idx_imaging_studies_source_file_id`
+
+**Relationships**:
+- `patient`: Many-to-one with Patient
+- `series`: One-to-many with ImagingSeries (cascade delete)
+- `encounter_relationships`, `procedure_relationships`, `condition_relationships`: links to
+  visits, procedures and conditions (see `imaging_study_procedures, imaging_study_conditions`
+  and the encounter link tables); migration `16d3c7fd61b7` moved the former single
+  `procedure_id` and `encounter_id` columns into them
+
+### imaging_study_procedures, imaging_study_conditions
+**Purpose**: Many-to-many links from an imaging study to procedures and conditions. Both
+tables share one shape (`ImagingStudyLinkMixin` in `app/models/associations.py`).
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | Integer | PRIMARY KEY | Unique relationship ID |
+| imaging_study_id | Integer | FK(imaging_studies.id) ON DELETE CASCADE, NOT NULL | Associated study |
+| procedure_id / condition_id | Integer | FK(<record table>.id) ON DELETE CASCADE, NOT NULL | Associated record (one column per table) |
+| relevance_note | String | | Optional note for this link (max 500 characters via the API) |
+| created_at | DateTime | NOT NULL | Relationship creation timestamp |
+| updated_at | DateTime | NOT NULL | Last modification timestamp |
+
+**Indexes and Constraints** (`<key>` is procedure or condition):
+- `idx_imaging_study_<key>_imaging_study_id`, `idx_imaging_study_<key>_<key>_id`
+- `uq_imaging_study_<key>` UNIQUE on (imaging_study_id, record column)
+
+**Business Rules**:
+- The study and the record must belong to the same patient; moving a study removes its links
+- Cascade deletes with either parent; deleting a link never deletes either record
+
+### imaging_series
+**Purpose**: One series (a run of images) within a study
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | Integer | PRIMARY KEY | Unique series ID |
+| study_id | Integer | FK(imaging_studies.id, ON DELETE CASCADE), NOT NULL | Parent study |
+| series_instance_uid | String(64) | NOT NULL | DICOM Series Instance UID |
+| modality | String(16) | | Modality (CT, MR, US, ...) |
+| series_number | Integer | | Series number |
+| series_description | String(255) | | Series description |
+| instance_count | Integer | NOT NULL | Number of images |
+| created_at | DateTime | NOT NULL | Record creation timestamp |
+| updated_at | DateTime | NOT NULL | Last modification timestamp |
+
+**Constraints and Indexes**:
+- `uq_imaging_series_study_series_uid` UNIQUE (study_id, series_instance_uid), which
+  also serves lookups by study_id
+
+### imaging_instances
+**Purpose**: One stored DICOM file (an image, possibly multi-frame)
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | Integer | PRIMARY KEY | Unique instance ID |
+| series_id | Integer | FK(imaging_series.id, ON DELETE CASCADE), NOT NULL | Parent series |
+| sop_instance_uid | String(64) | NOT NULL | DICOM SOP Instance UID |
+| instance_number | Integer | | Instance number (slice order) |
+| file_path | String | NOT NULL | Path of the stored file |
+| file_size | BigInteger | NOT NULL | File size in bytes |
+| transfer_syntax_uid | String(64) | | Transfer syntax (compression) |
+| rows | Integer | | Image rows |
+| cols | Integer | | Image columns |
+| number_of_frames | Integer | | Frames, for multi-frame images |
+| created_at | DateTime | NOT NULL | Record creation timestamp |
+| updated_at | DateTime | NOT NULL | Last modification timestamp |
+
+**Constraints and Indexes**:
+- `uq_imaging_instances_series_sop_uid` UNIQUE (series_id, sop_instance_uid); a
+  re-import skips images already stored; also serves lookups by series_id
+
+**Business Rules**:
+- Deleting a study removes its rows (cascade) and moves its directory to trash as one
+  entry, named `imaging_{patient_id}_{study_instance_uid}`
+- Deleting a patient or an account does the same for every study of the deleted patients
 
 ## Symptom System Tables
 
@@ -910,6 +1175,7 @@ JUNCTION TABLES (Many-to-Many)
 | updated_at | DateTime | NOT NULL | Last modification timestamp |
 
 **Severity Values** (SymptomSeverity enum):
+- none
 - mild
 - moderate
 - severe
@@ -1287,6 +1553,9 @@ JUNCTION TABLES (Many-to-Many)
 | storage_backend | String(20) | NOT NULL, DEFAULT 'local' | local or paperless |
 | paperless_document_id | String(255) | | Paperless-ngx document ID |
 | paperless_task_uuid | String(255) | | Paperless-ngx task UUID |
+| paperless_sha256 | String(64) | | SHA-256 of the uploaded bytes, matched against the document checksum of Paperless-ngx 3.x when the upload's task can't be read. NULL for files uploaded before it was stored |
+| paperless_md5 | String(32) | | MD5 of the uploaded bytes, matched the same way against Paperless-ngx 2.x |
+| uploaded_by_user_id | Integer | FK users.id, ON DELETE SET NULL | User who uploaded or linked the file, so whose Paperless or Papra holds it. NULL when the uploader is unknown (older files with no activity-log entry) or their account was deleted |
 | sync_status | String(20) | NOT NULL, DEFAULT 'synced' | Sync status |
 | last_sync_at | DateTime | | Last sync timestamp |
 | created_at | DateTime | NOT NULL | Record creation timestamp |
@@ -1314,10 +1583,13 @@ JUNCTION TABLES (Many-to-Many)
 - `idx_storage_backend` on storage_backend
 - `idx_paperless_document_id` on paperless_document_id
 - `idx_sync_status` on sync_status
+- `idx_entity_files_uploaded_by_user_id` on uploaded_by_user_id
 
 **Business Rules**:
 - Supports multiple files per entity
 - Paperless-ngx integration for DMS sync
+- A processing Paperless upload is resolved only by its uploader, or by a user whose saved Paperless URL is the same as the uploader's; either must still be able to edit the patient. The processing poll and the sync checks only touch a file with no recorded uploader on the caller's own patients. A Paperless sync check only marks a file `missing` when the caller uploaded it, or it has no recorded uploader; another user's upload that is not found keeps its status. A file another user uploaded to a Paperless or Papra the acting user's connection cannot reach (different URL, or for Papra a different organisation) is never viewed, downloaded, exported, deleted remotely or sync-checked through that connection; deleting it removes only the MediKeep row. A saved URL counts even while the integration is off. A Paperless delete is also skipped when the acting user's instance holds a document with the file's ID under another name
+- The migration that added `uploaded_by_user_id` filled it from the newest activity-log `created` entry logged since the file row was created; files with no such entry stay NULL
 - Composite index on (entity_type, entity_id) for efficient queries
 
 ### patient_photos
@@ -1621,6 +1893,33 @@ JUNCTION TABLES (Many-to-Many)
 - Performance metrics for monitoring
 - user_id SET NULL if user deleted (preserve audit)
 
+### import_provenance
+**Purpose**: Where each imported record came from, so re-imports can tell duplicates from local edits
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | Integer | PRIMARY KEY | Unique provenance ID |
+| patient_id | Integer | FK(patients.id) CASCADE, NOT NULL | Patient the record belongs to |
+| record_type | String | NOT NULL | Record table key (condition, allergy, ...) |
+| record_id | Integer | NOT NULL | ID in that record type's table |
+| source | String | NOT NULL | Importer source (fhir, ccda) |
+| external_id | String | | Resource id in the source file |
+| content_hash | String(64) | NOT NULL | sha256 of the fields the import wrote |
+| import_batch_id | String(32) | NOT NULL | One id per execute call |
+| imported_at | DateTime | NOT NULL | When the row was imported |
+
+**Indexes**:
+- `uq_import_provenance_record` unique on (record_type, record_id)
+- `uq_import_provenance_external` unique on (patient_id, record_type, source, external_id); NULL external ids may repeat
+- `idx_import_provenance_patient_hash` on (patient_id, record_type, content_hash)
+- `idx_import_provenance_batch` on import_batch_id
+
+**Business Rules**:
+- A record is matched on (source, external_id) first, then on content_hash, since source ids change between exports
+- A row whose current content hash differs from content_hash was edited in MediKeep and is skipped on re-import by default
+- There is no FK on record_id because it spans several tables; a provenance row whose record the user deleted is replaced on the next import that recreates that record
+- Vitals keep their own `import_source` column from the CSV import
+
 ## Admin Tables
 
 ### activity_logs
@@ -1643,7 +1942,12 @@ JUNCTION TABLES (Many-to-Many)
 **Action Types**:
 - created, updated, deleted, viewed
 - uploaded, downloaded
-- login, logout
+- login, login_failed, logout
+- two_factor_enabled, two_factor_disabled, two_factor_reset, backup_codes_regenerated,
+  sessions_revoked, sign_in_lockout_cleared
+
+A `login_failed` row keeps `{"reason", "method"}` in `event_metadata`; for an unknown
+username `user_id` is null and the typed name is not stored.
 - activated, deactivated, completed, cancelled
 - backup_created, maintenance_started, maintenance_completed
 
@@ -1799,6 +2103,7 @@ JUNCTION TABLES (Many-to-Many)
 | id | Integer | PRIMARY KEY | Unique relationship ID |
 | lab_result_id | Integer | FK(lab_results.id), NOT NULL | Associated lab result |
 | condition_id | Integer | FK(conditions.id), NOT NULL | Associated condition |
+| purpose | String(50) | | Why the lab result is linked (one of `LAB_RESULT_LINK_PURPOSES`) |
 | relevance_note | String | | How lab relates to condition |
 | created_at | DateTime | NOT NULL | Relationship creation timestamp |
 | updated_at | DateTime | NOT NULL | Last modification timestamp |
@@ -1849,6 +2154,7 @@ JUNCTION TABLES (Many-to-Many)
 | id | Integer | PRIMARY KEY | Unique relationship ID |
 | lab_result_id | Integer | FK(lab_results.id), ON DELETE CASCADE, NOT NULL | Associated lab result |
 | procedure_id | Integer | FK(procedures.id), ON DELETE CASCADE, NOT NULL | Associated procedure |
+| purpose | String(50) | | Why the lab result is linked (one of `LAB_RESULT_LINK_PURPOSES`) |
 | relevance_note | String | | How lab relates to procedure |
 | created_at | DateTime | NOT NULL | Relationship creation timestamp |
 | updated_at | DateTime | NOT NULL | Last modification timestamp |
@@ -1964,6 +2270,31 @@ JUNCTION TABLES (Many-to-Many)
 - relevance_note provides additional clinical context
 - Cascade deletes with either parent
 - Only one relationship per encounter/lab_result pair
+
+### encounter_procedures, encounter_symptoms, encounter_injuries, encounter_medications, encounter_conditions, encounter_imaging_studies
+**Purpose**: Many-to-many relationships between encounters (visits) and procedures, symptoms, injuries, medications, conditions and imaging studies. The six tables share one shape (`EncounterLinkMixin` in `app/models/associations.py`); only the linked-record column differs.
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | Integer | PRIMARY KEY | Unique relationship ID |
+| encounter_id | Integer | FK(encounters.id) ON DELETE CASCADE, NOT NULL | Associated encounter |
+| procedure_id / symptom_id / injury_id / medication_id / condition_id / imaging_study_id | Integer | FK(<record table>.id) ON DELETE CASCADE, NOT NULL | Associated record (one column per table) |
+| relevance_note | String | | Optional note for this link (max 500 characters via the API) |
+| created_at | DateTime | NOT NULL | Relationship creation timestamp |
+| updated_at | DateTime | NOT NULL | Last modification timestamp |
+
+**Indexes** (`<key>` is procedure, symptom, injury, medication, condition or imaging_study):
+- `idx_encounter_<key>_encounter_id` on encounter_id
+- `idx_encounter_<key>_<key>_id` on the record column
+
+**Constraints**:
+- `uq_encounter_<key>` UNIQUE on (encounter_id, record column)
+
+**Business Rules**:
+- The encounter and the linked record must belong to the same patient
+- Cascade deletes with either parent; deleting a link never deletes the record or the visit
+- Only one link per encounter/record pair
+- Created by migration `7c1e4a9b2d35` (`encounter_imaging_studies` by `16d3c7fd61b7`); see `docs/developer-guide/encounter-links.md` for the API
 
 ### treatment_encounters
 **Purpose**: Many-to-many relationship between treatments and encounters
@@ -2277,7 +2608,17 @@ JUNCTION TABLES (Many-to-Many)
 
 ### Timezone Handling
 
-- All DateTime fields use timezone-aware timestamps
+- Date-time columns use `UtcDateTime` (`app/models/types.py`), never plain `DateTime`. They are
+  `TIMESTAMP WITHOUT TIME ZONE` holding UTC, and are read back as aware UTC values, so API
+  responses carry a zone. An aware value is converted to UTC when written; a naive one is taken
+  to be UTC.
+- PostgreSQL sessions are set to `TimeZone=UTC`, so `now()` defaults and type casts agree with
+  the values the application writes.
+- A calendar date for a stored instant is taken in the facility time zone (`TZ`):
+  `facility_date()` and `facility_day_start_utc()` on the server, `timezoneService.getDateKey()`
+  and `getTodayKey()` in the web app. Date-only columns have no time zone.
+- Times read from device files (Dexcom CSV) have no zone and are read in the facility time zone.
+- Rules for writing code that handles times: [Dates and Times](05-contributing.md#dates-and-times)
 - Helper function: `get_utc_now()` returns current UTC time
 - Replaces deprecated `datetime.utcnow()`
 
@@ -2342,6 +2683,7 @@ def get_utc_now():
 
 **Vitals**:
 - `idx_vitals_patient_id` on patient_id
+- `idx_vitals_blood_donation_id` on blood_donation_id (unique)
 
 **Entity Files**:
 - `idx_entity_type_id` on (entity_type, entity_id)
@@ -2855,13 +3197,13 @@ stmt = select(Patient)\
 - routine, urgent, emergency
 
 **SeverityLevel**:
-- mild, moderate, severe, life-threatening
+- none, mild, moderate, severe, life-threatening
 
 **SymptomStatus**:
 - active, resolved, recurring
 
 **SymptomSeverity**:
-- mild, moderate, severe, critical
+- none, mild, moderate, severe, critical
 
 **InjuryStatus**:
 - active (currently being treated)

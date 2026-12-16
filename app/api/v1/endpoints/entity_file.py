@@ -22,8 +22,14 @@ from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.api.activity_logging import log_create, log_delete, log_update
-from app.api.v1.endpoints.utils import handle_not_found, verify_patient_ownership
+from app.api.v1.endpoints.utils import handle_not_found
+from app.core.http.content_disposition import content_disposition_header
 from app.core.http.error_handling import MedicalRecordsAPIException, NotFoundException
+from app.core.http.integration_errors import (
+    IntegrationErrorCode,
+    integration_error_response,
+    raise_if_integration_failure,
+)
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
 from app.core.logging.helpers import (
@@ -46,6 +52,7 @@ from app.crud import (
     symptom_parent,
     treatment,
 )
+from app.crud.medical_equipment import medical_equipment
 from app.crud.user_preferences import user_preferences
 from app.models.activity_log import EntityType as ActivityEntityType
 from app.models.models import EntityFile, User
@@ -57,7 +64,15 @@ from app.schemas.entity_file import (
     FileBatchCountResponse,
     FileOperationResult,
 )
-from app.services.generic_entity_file_service import GenericEntityFileService
+from app.services.generic_entity_file_service import (
+    GenericEntityFileService,
+    responses_for_viewer,
+    stored_elsewhere_for,
+)
+from app.services.paperless_auth_methods import (
+    credential_kwargs,
+    has_usable_credentials,
+)
 from app.services.paperless_client import (
     PaperlessClientError,
 )
@@ -104,6 +119,7 @@ def get_entity_by_type_and_id(db: Session, entity_type: str, entity_id: int):
         "treatment": treatment.get,
         "symptom": symptom_parent.get,
         "injury": injury.get,
+        "medical-equipment": medical_equipment.get,
     }
     crud_func = entity_map.get(entity_type)
     if not crud_func:
@@ -217,12 +233,14 @@ def get_entity_files(
         if entity_patient_id:
             try:
                 # Use the multi-patient access verification system
-                deps.verify_patient_access(entity_patient_id, db, current_user)
+                deps.verify_patient_view_access(entity_patient_id, db, current_user)
             except (HTTPException, NotFoundException, MedicalRecordsAPIException):
                 # Entity exists but user doesn't have access - return empty list
                 return []
 
-        return file_service.get_entity_files(db, entity_type, entity_id)
+        return file_service.get_entity_files(
+            db, entity_type, entity_id, viewer_id=current_user.id
+        )
 
     except (HTTPException, NotFoundException, MedicalRecordsAPIException):
         raise
@@ -238,220 +256,7 @@ def get_entity_files(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve files: {str(e)}",
-        )
-
-
-@router.post(
-    "/{entity_type}/{entity_id}/files/pending",
-    response_model=EntityFileResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def create_pending_file_record(
-    *,
-    request: Request,
-    db: Session = Depends(deps.get_db),
-    entity_type: str,
-    entity_id: int,
-    file_name: str = Form(...),
-    file_size: int = Form(...),
-    file_type: str = Form(...),
-    description: Optional[str] = Form(None),
-    category: Optional[str] = Form(None),
-    storage_backend: Optional[str] = Form(None),
-    current_user_id: int = Depends(deps.get_current_user_id),
-    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
-    current_user: User = Depends(deps.get_current_user),
-) -> EntityFileResponse:
-    """
-    Create a pending file record without actual file upload.
-    This allows tracking files that will be uploaded asynchronously.
-
-    Args:
-        entity_type: Type of entity (lab-result, insurance, visit, procedure)
-        entity_id: ID of the entity
-        file_name: Name of the file
-        file_size: Size of the file in bytes
-        file_type: MIME type of the file
-        description: Optional description
-        category: Optional category
-        storage_backend: Storage backend to use ('local' or 'paperless')
-
-    Returns:
-        Created pending file record
-    """
-    try:
-        # Get the parent entity (lab-result, procedure, etc.) and verify ownership
-        parent_entity = get_entity_by_type_and_id(db, entity_type, entity_id)
-        handle_not_found(parent_entity, entity_type)
-        verify_patient_ownership(
-            parent_entity,
-            current_user_patient_id,
-            entity_type,
-            db=db,
-            current_user=current_user,
-            permission="edit",
-        )
-
-        log_endpoint_access(
-            logger,
-            request,
-            current_user_id,
-            "pending_file_record_created",
-            message=f"Creating pending file record for {entity_type} {entity_id}",
-            entity_type=entity_type,
-            entity_id=entity_id,
-            file_name=file_name,
-            file_size=file_size,
-            storage_backend=storage_backend,
-        )
-
-        # Create pending file record
-        result = await file_service.create_pending_file_record(
-            db=db,
-            entity_type=entity_type,
-            entity_id=entity_id,
-            file_name=file_name,
-            file_size=file_size,
-            file_type=file_type,
-            description=description,
-            category=category,
-            storage_backend=storage_backend or "local",
-            user_id=current_user_id,
-        )
-
-        if not result.success:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail=result.error_message
-            )
-
-        # Log activity
-        log_create(
-            db=db,
-            entity_type=ActivityEntityType.ENTITY_FILE,
-            entity_obj=result.file_record,
-            user_id=current_user_id,
-            details=f"Created pending file record: {file_name}",
-        )
-
-        return result.file_record
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        log_endpoint_error(
-            logger,
-            request,
-            f"Failed to create pending file record for {entity_type} {entity_id}",
-            e,
-            user_id=current_user_id,
-            entity_type=entity_type,
-            entity_id=entity_id,
-            file_name=file_name,
-        )
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to create pending file record",
-        )
-
-
-@router.put(
-    "/files/{file_id}/status",
-    response_model=EntityFileResponse,
-)
-async def update_file_upload_status(
-    *,
-    request: Request,
-    db: Session = Depends(deps.get_db),
-    file_id: int,
-    actual_file_path: str = Form(...),
-    sync_status: str = Form("synced"),
-    paperless_document_id: Optional[str] = Form(None),
-    current_user_id: int = Depends(deps.get_current_user_id),
-    current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
-    current_user: User = Depends(deps.get_current_user),
-) -> EntityFileResponse:
-    """
-    Update the upload status of a pending file record.
-
-    Args:
-        file_id: ID of the file record to update
-        actual_file_path: Actual path where the file was saved
-        sync_status: New sync status ('synced', 'failed')
-        paperless_document_id: Paperless document ID if uploaded to paperless
-
-    Returns:
-        Updated file record
-    """
-    try:
-        # Get file record first to check authorization
-        file_record = file_service.get_file_by_id(db, file_id)
-        handle_not_found(file_record, "File")
-
-        # Get the parent entity and verify ownership
-        parent_entity = get_entity_by_type_and_id(
-            db, file_record.entity_type, file_record.entity_id
-        )
-        handle_not_found(parent_entity, file_record.entity_type)
-        verify_patient_ownership(
-            parent_entity,
-            current_user_patient_id,
-            file_record.entity_type,
-            db=db,
-            current_user=current_user,
-            permission="edit",
-        )
-
-        log_endpoint_access(
-            logger,
-            request,
-            current_user_id,
-            "file_status_updated",
-            message=f"Updating file {file_id} status to {sync_status}",
-            file_id=file_id,
-            sync_status=sync_status,
-            actual_file_path=actual_file_path,
-        )
-
-        result = await file_service.update_file_upload_status(
-            db=db,
-            file_id=file_id,
-            actual_file_path=actual_file_path,
-            sync_status=sync_status,
-            paperless_document_id=paperless_document_id,
-        )
-
-        if not result.success:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail=result.error_message
-            )
-
-        # Log activity
-        log_update(
-            db=db,
-            entity_type=ActivityEntityType.ENTITY_FILE,
-            entity_obj=result.file_record,
-            user_id=current_user_id,
-            details=f"Updated file status to {sync_status}",
-        )
-
-        return result.file_record
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        log_endpoint_error(
-            logger,
-            request,
-            f"Failed to update file {file_id} status",
-            e,
-            user_id=current_user_id,
-            file_id=file_id,
-            sync_status=sync_status,
-        )
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to update file status",
+            detail="Failed to retrieve files",
         )
 
 
@@ -577,7 +382,7 @@ async def upload_entity_file(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to upload file: {str(e)}",
+            detail="Failed to upload file",
         )
 
 
@@ -656,10 +461,7 @@ async def link_paperless_document(
             )
 
         # Check if credentials exist
-        has_auth = user_prefs.paperless_api_token_encrypted or (
-            user_prefs.paperless_username_encrypted
-            and user_prefs.paperless_password_encrypted
-        )
+        has_auth = has_usable_credentials(user_prefs)
 
         if not user_prefs.paperless_url or not has_auth:
             raise HTTPException(
@@ -670,9 +472,7 @@ async def link_paperless_document(
         # Create Paperless client and verify document exists
         paperless_client = create_paperless_client(
             url=user_prefs.paperless_url,
-            encrypted_token=user_prefs.paperless_api_token_encrypted,
-            encrypted_username=user_prefs.paperless_username_encrypted,
-            encrypted_password=user_prefs.paperless_password_encrypted,
+            **credential_kwargs(user_prefs),
             user_id=current_user_id,
         )
 
@@ -739,6 +539,7 @@ async def link_paperless_document(
                 category=link_request.category,
                 storage_backend="paperless",
                 paperless_document_id=link_request.paperless_document_id,
+                uploaded_by_user_id=current_user_id,
                 sync_status="synced",  # Already in Paperless
                 uploaded_at=get_utc_now(),
                 created_at=get_utc_now(),
@@ -796,9 +597,11 @@ async def link_paperless_document(
             entity_type=entity_type,
             paperless_document_id=link_request.paperless_document_id,
         )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unable to connect to Paperless: {str(e)}",
+        raise integration_error_response(
+            e,
+            "Paperless",
+            "Unable to connect to Paperless",
+            fallback_code=IntegrationErrorCode.CONNECTION_FAILED,
         )
 
     except PaperlessClientError as e:
@@ -811,8 +614,10 @@ async def link_paperless_document(
             entity_type=entity_type,
             paperless_document_id=link_request.paperless_document_id,
         )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=f"Paperless error: {str(e)}"
+        raise integration_error_response(
+            e,
+            "Paperless",
+            "Paperless error",
         )
 
     except Exception as e:
@@ -826,9 +631,10 @@ async def link_paperless_document(
             entity_id=entity_id,
             paperless_document_id=link_request.paperless_document_id,
         )
+        raise_if_integration_failure(e, "Paperless")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to link document: {str(e)}",
+            detail="Failed to link document",
         )
 
 
@@ -984,6 +790,7 @@ async def link_papra_document(
                 storage_backend="papra",
                 papra_document_id=doc_id,
                 papra_organization_id=org_id,
+                uploaded_by_user_id=current_user_id,
                 sync_status="synced",
                 uploaded_at=get_utc_now(),
                 created_at=get_utc_now(),
@@ -1041,9 +848,11 @@ async def link_papra_document(
             entity_type=entity_type,
             papra_document_id=link_request.papra_document_id,
         )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unable to connect to Papra: {str(e)}",
+        raise integration_error_response(
+            e,
+            "Papra",
+            "Unable to connect to Papra",
+            fallback_code=IntegrationErrorCode.CONNECTION_FAILED,
         )
 
     except PapraClientError as e:
@@ -1056,9 +865,10 @@ async def link_papra_document(
             entity_type=entity_type,
             papra_document_id=link_request.papra_document_id,
         )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Papra error: {str(e)}",
+        raise integration_error_response(
+            e,
+            "Papra",
+            "Papra error",
         )
 
     except Exception as e:
@@ -1072,9 +882,10 @@ async def link_papra_document(
             entity_id=entity_id,
             papra_document_id=link_request.papra_document_id,
         )
+        raise_if_integration_failure(e, "Papra")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to link Papra document: {str(e)}",
+            detail="Failed to link Papra document",
         )
 
 
@@ -1109,7 +920,7 @@ async def download_file(
         # Verify user has access to the patient that owns this entity
         entity_patient_id = getattr(parent_entity, "patient_id", None)
         if entity_patient_id:
-            deps.verify_patient_access(entity_patient_id, db, current_user)
+            deps.verify_patient_view_access(entity_patient_id, db, current_user)
 
         # Get file information
         file_info, filename, content_type = await file_service.get_file_download_info(
@@ -1160,7 +971,9 @@ async def download_file(
 
             # Set proper headers for binary content
             headers = {
-                "Content-Disposition": f"attachment; filename={corrected_filename}",
+                "Content-Disposition": content_disposition_header(
+                    "attachment", corrected_filename
+                ),
                 "Content-Length": str(len(file_info)),
                 "Cache-Control": "no-cache",
             }
@@ -1176,9 +989,17 @@ async def download_file(
     except HTTPException:
         raise
     except Exception as e:
+        log_endpoint_error(
+            logger,
+            request,
+            f"Failed to download file {file_id}",
+            e,
+            user_id=current_user.id,
+            file_id=file_id,
+        )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to download file: {str(e)}",
+            detail="Failed to download file",
         )
 
 
@@ -1238,7 +1059,7 @@ async def view_file(
         # Verify user has access to the patient that owns this entity
         entity_patient_id = getattr(parent_entity, "patient_id", None)
         if entity_patient_id:
-            deps.verify_patient_access(entity_patient_id, db, current_user)
+            deps.verify_patient_view_access(entity_patient_id, db, current_user)
 
         # Get file information
         file_info, filename, content_type = await file_service.get_file_view_info(
@@ -1289,7 +1110,9 @@ async def view_file(
 
             # Set secure headers for inline file viewing with proper binary handling
             headers = {
-                "Content-Disposition": f"inline; filename={corrected_filename}",
+                "Content-Disposition": content_disposition_header(
+                    "inline", corrected_filename
+                ),
                 "Content-Length": str(len(file_info)),
                 "X-Content-Type-Options": "nosniff",  # Prevent MIME sniffing
                 "X-Frame-Options": "SAMEORIGIN",  # Prevent embedding in frames from other domains
@@ -1303,7 +1126,6 @@ async def view_file(
             )
         # Local file - return as FileResponse with inline disposition and security headers
         headers = {
-            "Content-Disposition": f"inline; filename={filename}",
             "X-Content-Type-Options": "nosniff",  # Prevent MIME sniffing
             "X-Frame-Options": "SAMEORIGIN",  # Prevent embedding in frames from other domains
         }
@@ -1313,6 +1135,7 @@ async def view_file(
             filename=filename,
             media_type=content_type,
             headers=headers,
+            content_disposition_type="inline",
         )
 
     except HTTPException:
@@ -1328,7 +1151,7 @@ async def view_file(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to view file: {str(e)}",
+            detail="Failed to view file",
         )
 
 
@@ -1400,9 +1223,12 @@ async def delete_file(
     except (HTTPException, NotFoundException, MedicalRecordsAPIException):
         raise
     except Exception as e:
+        log_endpoint_error(
+            logger, request, "Failed to delete file", e, user_id=current_user.id
+        )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete file: {str(e)}",
+            detail="Failed to delete file",
         )
 
 
@@ -1478,14 +1304,27 @@ def update_file_metadata(
                 },
             )
 
-        return result
+        return result.model_copy(
+            update={
+                "stored_elsewhere": stored_elsewhere_for(
+                    db, current_user_id, original_file
+                )
+            }
+        )
 
     except (HTTPException, NotFoundException, MedicalRecordsAPIException):
         raise
     except Exception as e:
+        log_endpoint_error(
+            logger,
+            request,
+            "Failed to update file metadata",
+            e,
+            user_id=current_user.id,
+        )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update file metadata: {str(e)}",
+            detail="Failed to update file metadata",
         )
 
 
@@ -1528,7 +1367,9 @@ def get_batch_file_counts(
                     # Verify user has access to the patient that owns this entity
                     entity_patient_id = getattr(parent_entity, "patient_id", None)
                     if entity_patient_id:
-                        deps.verify_patient_access(entity_patient_id, db, current_user)
+                        deps.verify_patient_view_access(
+                            entity_patient_id, db, current_user
+                        )
 
                     authorized_entity_ids.append(entity_id)
                     log_debug(
@@ -1591,9 +1432,16 @@ def get_batch_file_counts(
     except HTTPException:
         raise
     except Exception as e:
+        log_endpoint_error(
+            logger,
+            request,
+            "Failed to get batch file counts",
+            e,
+            user_id=current_user.id,
+        )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get batch file counts: {str(e)}",
+            detail="Failed to get batch file counts",
         )
 
 
@@ -1628,16 +1476,19 @@ def get_file_details(
         # Verify user has access to the patient that owns this entity
         entity_patient_id = getattr(parent_entity, "patient_id", None)
         if entity_patient_id:
-            deps.verify_patient_access(entity_patient_id, db, current_user)
+            deps.verify_patient_view_access(entity_patient_id, db, current_user)
 
-        return EntityFileResponse.from_orm(file_record)
+        return responses_for_viewer(db, current_user.id, [file_record])[0]
 
     except HTTPException:
         raise
     except Exception as e:
+        log_endpoint_error(
+            logger, request, "Failed to get file details", e, user_id=current_user.id
+        )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get file details: {str(e)}",
+            detail="Failed to get file details",
         )
 
 
@@ -1648,7 +1499,7 @@ async def check_paperless_sync_status(
     db: Session = Depends(deps.get_db),
     current_user_id: int = Depends(deps.get_current_user_id),
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
-) -> Dict[int, bool]:
+) -> Dict[int, Optional[bool]]:
     """
     Check sync status for all Paperless documents.
 
@@ -1688,7 +1539,7 @@ async def check_paperless_sync_status(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to check paperless sync status: {str(e)}",
+            detail="Failed to check paperless sync status",
         )
 
 
@@ -1737,7 +1588,7 @@ async def check_papra_sync_status(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to check Papra sync status: {str(e)}",
+            detail="Failed to check Papra sync status",
         )
 
 
@@ -1779,78 +1630,5 @@ async def update_processing_files(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update processing files: {str(e)}",
-        )
-
-
-@router.post("/{entity_type}/{entity_id}/cleanup")
-async def cleanup_entity_files_on_deletion(
-    *,
-    request: Request,
-    db: Session = Depends(deps.get_db),
-    entity_type: str,
-    entity_id: int,
-    preserve_paperless: bool = True,
-    current_user_id: int = Depends(deps.get_current_user_id),
-) -> Dict[str, int]:
-    """
-    Clean up EntityFiles when an entity is deleted.
-    Preserves Paperless documents by default, deletes local files.
-
-    IMPORTANT: This endpoint assumes authorization has already been performed
-    by the calling endpoint that is deleting the entity. No additional
-    authorization checks are performed here.
-
-    Args:
-        entity_type: Type of entity being deleted
-        entity_id: ID of the entity being deleted
-        preserve_paperless: If True, preserve Paperless documents (default: True)
-
-    Returns:
-        Dictionary with cleanup statistics
-    """
-    try:
-        log_debug(
-            logger,
-            "Starting entity file cleanup",
-            entity_type=entity_type,
-            entity_id=entity_id,
-            preserve_paperless=preserve_paperless,
-            user_id=current_user_id,
-        )
-
-        cleanup_stats = file_service.cleanup_entity_files_on_deletion(
-            db=db,
-            entity_type=entity_type,
-            entity_id=entity_id,
-            preserve_paperless=preserve_paperless,
-        )
-
-        log_endpoint_access(
-            logger,
-            request,
-            current_user_id,
-            "entity_file_cleanup_completed",
-            message="Entity file cleanup completed",
-            entity_type=entity_type,
-            entity_id=entity_id,
-            files_deleted=cleanup_stats.get("files_deleted", 0),
-            paperless_preserved=cleanup_stats.get("paperless_preserved", 0),
-        )
-
-        return cleanup_stats
-
-    except Exception as e:
-        log_endpoint_error(
-            logger,
-            request,
-            "Failed to cleanup entity files",
-            e,
-            user_id=current_user_id,
-            entity_type=entity_type,
-            entity_id=entity_id,
-        )
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to cleanup entity files: {str(e)}",
+            detail="Failed to update processing files",
         )

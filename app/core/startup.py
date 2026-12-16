@@ -1,4 +1,5 @@
 import os
+import tempfile
 
 from app.core import auth_mode
 from app.core.config import settings
@@ -13,6 +14,8 @@ from app.core.events import get_event_registry, setup_event_system
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields, sanitize_log_input
 from app.core.utils.datetime_utils import set_application_startup_time
+from app.core.utils.security import redact_database_url
+from app.services.imaging_storage import remove_stale_import_staging
 from app.services.notification_handlers import create_notification_handler
 
 logger = get_logger(__name__, "app")
@@ -66,6 +69,74 @@ def _log_client_ip_resolution():
             LogFields.EVENT: "client_ip_resolution_configured",
             "trusted_proxy_source": source,
             "trusted_proxies": trusted,
+        },
+    )
+
+
+def _warn_if_temp_dir_unwritable():
+    """Log a warning when the temp directory cannot be written. Never raises."""
+    try:
+        with tempfile.TemporaryFile():
+            pass
+    except OSError as e:
+        logger.warning(
+            "Temporary directory is not writable: large uploads, backups, "
+            "restores and OCR will fail. Mount a writable tmpfs or volume at /tmp "
+            "(or set TMPDIR to a writable path).",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "temp_dir_unwritable",
+                LogFields.ERROR: f"{type(e).__name__}: {e}",
+            },
+        )
+
+
+def _remove_stale_imaging_staging():
+    """Delete imaging import and export work directories left by a restart. Never raises."""
+    try:
+        removed = remove_stale_import_staging()
+    except OSError as e:
+        logger.warning(
+            "Could not remove leftover imaging import or export directories",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "imaging_staging_cleanup_failed",
+                LogFields.ERROR: type(e).__name__,
+            },
+        )
+        return
+    if removed:
+        logger.info(
+            "Removed leftover imaging import or export directories",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "imaging_staging_cleaned",
+                "count": removed,
+            },
+        )
+
+
+def _log_mcp_feature_state():
+    """Log the MCP preview flag and the instance switch the app came up with."""
+    values = {
+        "feature_mcp_enabled": settings.FEATURE_MCP_ENABLED,
+        "mcp_instance_enabled": settings.MCP_INSTANCE_ENABLED,
+    }
+    if not settings.FEATURE_MCP_ENABLED:
+        message = "MCP: feature not available (FEATURE_MCP_ENABLED=False)"
+    elif settings.MCP_INSTANCE_ENABLED:
+        message = "MCP: feature available (FEATURE_MCP_ENABLED=True)"
+    else:
+        message = (
+            "MCP: feature available (FEATURE_MCP_ENABLED=True): "
+            "Use admin switch to enable"
+        )
+    logger.info(
+        message,
+        extra={
+            LogFields.CATEGORY: "app",
+            LogFields.EVENT: "mcp_feature_configured",
+            **values,
         },
     )
 
@@ -127,6 +198,9 @@ async def startup_event():
         )
         raise RuntimeError(str(e)) from e
 
+    _warn_if_temp_dir_unwritable()
+    _remove_stale_imaging_staging()
+
     # Initialize the event system (event registry and bus)
     event_bus = setup_event_system()
     logger.info("Event system initialized")
@@ -171,6 +245,7 @@ async def startup_event():
         _emit_auth_mode_warnings()
         _log_effective_auth_mode()
         _log_client_ip_resolution()
+        _log_mcp_feature_state()
         logger.info("⏭️ Skipping database operations (test mode)")
         logger.info("Application startup completed (test mode)")
         return
@@ -183,7 +258,9 @@ async def startup_event():
 
         # Provide helpful troubleshooting information
         if settings.DATABASE_URL.startswith("postgresql"):
-            error_msg += f"\n   Database URL: {settings.DATABASE_URL}"
+            error_msg += (
+                f"\n   Database URL: {redact_database_url(settings.DATABASE_URL)}"
+            )
             error_msg += "\n   💡 Possible solutions:"
             error_msg += "\n      • Start your PostgreSQL database container: docker-compose up -d postgres"
             error_msg += (
@@ -245,26 +322,29 @@ async def startup_event():
     except Exception as e:
         logger.warning(f"Could not load persisted admin settings: {e}")
         # Non-fatal - app falls back to env-var defaults already in memory
+    mcp_reset_user_ids: tuple = ()
+    try:
+        from app.mcp.lifecycle import sync_at_startup
+
+        if db is not None:
+            mcp_reset_user_ids = sync_at_startup(db)
+    except Exception as e:
+        # Non-fatal, and closed: MCP_INSTANCE_ENABLED keeps its default of off, and a
+        # pending kill switch is applied before an administrator can turn MCP on
+        logger.warning(f"Could not apply the MCP kill switch or load its settings: {e}")
     try:
         _emit_auth_mode_warnings(db)
         _log_effective_auth_mode()
         _log_client_ip_resolution()
+        _log_mcp_feature_state()
     finally:
         if db is not None:
             db.close()
+    if mcp_reset_user_ids:
+        from app.mcp.lifecycle import notify_reset
+        from app.services.mcp_access_service import Notice
 
-    # Initialize standardized tests from LOINC
-    try:
-        from app.core.utils.test_initialization import ensure_tests_initialized
-
-        db = SessionLocal()
-        try:
-            ensure_tests_initialized(db)
-        finally:
-            db.close()
-    except Exception as e:
-        logger.warning(f"Could not initialize standardized tests: {e}")
-        # Non-fatal - app can still function without pre-loaded tests
+        notify_reset(mcp_reset_user_ids, Notice.FEATURE_DISABLED)
 
     # Initialize activity tracking
     # NOTE: Automatic activity tracking disabled to prevent double logging
@@ -292,5 +372,28 @@ async def startup_event():
     except Exception as e:
         logger.warning(f"Could not initialize medication reminder scheduler: {e}")
         # Non-fatal - app still functions without reminders
+
+    try:
+        from app.services.visit_reminder_scheduler import VisitReminderSchedulerService
+
+        await VisitReminderSchedulerService.get_instance().start()
+    except Exception as e:
+        logger.warning(f"Could not initialize visit reminder scheduler: {e}")
+
+    try:
+        from app.services.data_retention_scheduler import (
+            DataRetentionSchedulerService,
+        )
+
+        await DataRetentionSchedulerService.get_instance().start()
+    except Exception as e:
+        logger.warning(f"Could not initialize data retention scheduler: {e}")
+
+    try:
+        from app.services.lockout_watch import LockoutWatchService
+
+        await LockoutWatchService.get_instance().start()
+    except Exception as e:
+        logger.warning(f"Could not initialize sign-in lockout watch: {e}")
 
     logger.info("Application startup completed")

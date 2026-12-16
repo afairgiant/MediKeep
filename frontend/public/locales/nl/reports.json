@@ -3,16 +3,26 @@
     "buttons": {
       "addRecords": "Medische dossiers toevoegen",
       "clearSelections": "Alle selecties wissen",
-      "generateReport": "Rapport genereren ({{count}} dossiers)",
-      "generateReport_one": "Rapport genereren ({{count}} dossier)",
-      "generateReport_other": "Rapport genereren ({{count}} dossiers)",
-      "generateReportChartsOnly": "Rapport genereren ({{chartCount}} grafieken)",
-      "generateReportWithCharts": "Rapport genereren ({{recordCount}} dossiers, {{chartCount}} grafieken)",
-      "selectAll": "Alle dossiers selecteren"
+      "generateReportSummary": "Rapport genereren ({{summary}})",
+      "selectAll": "Alle dossiers selecteren",
+      "selectAllRecordTypes": "Alle recordtypen selecteren"
     },
     "configuration": {
-      "description": "Selecteer medische dossiers om op te nemen in uw aangepaste rapport",
+      "description": "Kies hieronder wat u wilt opnemen en selecteer items, en genereer vervolgens uw rapport. U kunt hier ook een opgeslagen sjabloon laden of de rapportinstellingen aanpassen.",
       "title": "Rapportconfiguratie"
+    },
+    "counts": {
+      "charts_one": "{{count}} grafiek",
+      "charts_other": "{{count}} grafieken"
+    },
+    "flow": {
+      "chartsDescription": "Voeg de vitale waarden of labtests toe die u in de tijd wilt weergeven.",
+      "chooseDescription": "Schakel tussen medische dossiers en trendgrafieken. Eén rapport kan beide bevatten.",
+      "chooseTitle": "1. Kies wat u wilt opnemen",
+      "generateDescription": "Controleer uw selectie en genereer vervolgens het rapport.",
+      "generateTitle": "3. Rapport genereren",
+      "recordsDescription": "Kies een tabblad met een recordtype en zet de gewenste records aan, of selecteer alles in één keer.",
+      "selectTitle": "2. Selecteer items"
     },
     "icon": "📊",
     "loading": "Rapportbouwer laden...",
@@ -21,6 +31,8 @@
       "title": "Geen medische gegevens beschikbaar"
     },
     "notifications": {
+      "noRecordsFound": "Geen records gevonden",
+      "noRecordsFoundMessage": "Er zijn geen records gevonden voor het rapport.",
       "templateLoaded": "Sjabloon geladen",
       "templateLoadedMessage": "Sjabloon \"{{name}}\" is geladen."
     },
@@ -28,6 +40,10 @@
       "recordsSelected": "Dossiers geselecteerd"
     },
     "settingsModal": {
+      "includeHeaderFooter": {
+        "description": "Print de rapportnaam bovenaan en het paginanummer en de datum onderaan elke pagina",
+        "label": "Kop- en voettekst opnemen"
+      },
       "includePatientInfo": {
         "description": "Demografische en contactgegevens toevoegen",
         "label": "Patiëntinformatie opnemen"
@@ -52,6 +68,9 @@
       "emptyState": "Geen trendgegevens beschikbaar. Voeg vitale functies of laboratoriumresultaten toe om trendgrafieken in te schakelen.",
       "labTestCharts": {
         "description": "Zoek en selecteer laboratoriumtests om in grafiek weer te geven",
+        "resultCount": "{{count}} resultaten",
+        "resultCount_one": "{{count}} resultaat",
+        "resultCount_other": "{{count}} resultaten",
         "searchPlaceholder": "Laboratoriumtests zoeken...",
         "title": "Laboratoriumtestgrafieken"
       },
@@ -68,9 +87,39 @@
         "description": "Selecteer vitale functies om in grafiek weer te geven",
         "title": "Grafieken vitale functies"
       }
+    },
+    "filters": {
+      "title": "Filters",
+      "description": "Hieronder kunnen alleen records worden geselecteerd die aan deze filters voldoen. Filters worden opgeslagen met sjablonen.",
+      "startDate": "Startdatum",
+      "endDate": "Einddatum",
+      "invalidRange": "De einddatum mag niet voor de startdatum liggen",
+      "tags": "Labels",
+      "tagsPlaceholder": "Voeg tags toe om op te filteren...",
+      "note": "Een record komt overeen als het een van de tags heeft. Records zonder datum worden uitgesloten wanneer een datum is ingesteld. Trendgrafieken gebruiken eigen datums.",
+      "chips": {
+        "dateBetween": "{{start}} tot {{end}}",
+        "dateFrom": "Vanaf {{date}}",
+        "dateUntil": "Tot {{date}}",
+        "none": "Geen filters toegepast",
+        "remove": "Filter {{name}} verwijderen"
+      }
+    },
+    "matchingCount": {
+      "loading": "Overeenkomende records tellen...",
+      "none": "Geen records komen overeen met de huidige selectie en filters. Pas ze aan om een rapport te genereren.",
+      "result": "{{count}} records worden in het rapport opgenomen",
+      "result_one": "{{count}} record wordt in het rapport opgenomen",
+      "result_other": "{{count}} records worden in het rapport opgenomen"
+    },
+    "recordsPanel": {
+      "title": "Records voor het rapport selecteren",
+      "filtering": "Gegevens filteren..."
     }
   },
   "categories": {
+    "clearSelection": "Selectie wissen",
+    "hideRecords": "Records verbergen",
     "noCategories": "Geen categorieën beschikbaar",
     "noCategoriesDescription": "Er zijn geen medische gegevenscategorieën beschikbaar voor het genereren van rapporten.",
     "noRecords": "Geen dossiers beschikbaar",
@@ -80,25 +129,13 @@
     "selected": "{{count}} geselecteerd",
     "selected_one": "{{count}} geselecteerd",
     "selected_other": "{{count}} geselecteerd",
+    "showRecords": "Records tonen",
     "showingFirst": "De eerste {{count}} dossiers worden weergegeven. Meer dossiers zijn beschikbaar maar worden om prestatieredenen niet getoond.",
     "showingFirst_one": "Het eerste {{count}} dossier wordt weergegeven. Meer dossiers zijn beschikbaar maar worden om prestatieredenen niet getoond.",
     "showingFirst_other": "De eerste {{count}} dossiers worden weergegeven. Meer dossiers zijn beschikbaar maar worden om prestatieredenen niet getoond.",
     "totalCount": "{{count}} totaal",
     "totalCount_one": "{{count}} totaal",
     "totalCount_other": "{{count}} totaal"
-  },
-  "dataExport": {
-    "availableData": "Beschikbare gegevens",
-    "bulkExport": "Bulkexport",
-    "csvDescription": "CSV-formaat is ideaal voor spreadsheets",
-    "dateFilterNote": "Datumfilters zijn van toepassing op alle geselecteerde typen",
-    "exportInfo": "Exportinformatie",
-    "exportTitle": "Medische dossiers exporteren",
-    "includeFilesNote": "Dit kan de downloadgrootte aanzienlijk vergroten",
-    "jsonDescription": "JSON-formaat biedt de volledige gegevensstructuur",
-    "pdfDescription": "PDF-formaat maakt afdrukbare rapporten aan",
-    "singleExport": "Enkelvoudige export",
-    "zipDescription": "Bulkexporten worden verpakt in een ZIP-bestand"
   },
   "export": {
     "availableData": {
@@ -133,6 +170,13 @@
         "placeholder": "Selecteer formaat"
       },
       "includeFiles": "Bestandsbijlagen opnemen (maakt een ZIP-bestand aan)",
+      "includeImagingFiles": {
+        "description": "{{count}} beeldvormingsonderzoeken, in totaal {{size}}",
+        "description_one": "{{count}} beeldvormingsonderzoek, in totaal {{size}}",
+        "description_other": "{{count}} beeldvormingsonderzoeken, in totaal {{size}}",
+        "label": "Beeldbestanden opnemen (DICOM, maakt ZIP-bestand)",
+        "overLimit": "Alle beeldvormingsonderzoeken samen zijn {{size}}, boven de exportlimiet van {{limit}}. Een datumbereik met minder onderzoeken past misschien; is één onderzoek op zichzelf al groter dan de limiet, laat de beeldbestanden dan weg."
+      },
       "includePatientInfo": {
         "description": "Schakel dit uit om persoonlijke patiëntgegevens voor privacy uit te sluiten",
         "label": "Patiëntinformatie opnemen (naam, demografische gegevens, enz.)"
@@ -145,6 +189,7 @@
       "bulkInvalidSettings": "Controleer uw bulkexportinstellingen. Zorg ervoor dat u ten minste één gegevenstype en een geldig formaat heeft geselecteerd.",
       "bulkNoDataFound": "Geen gegevens gevonden voor de geselecteerde exportcriteria. Probeer andere gegevenstypen te selecteren of het datumbereik aan te passen.",
       "exportFailed": "Export mislukt: {{message}}",
+      "imagingTooLarge": "De beeldbestanden overschrijden de maximale exportgrootte. Een datumbereik met minder onderzoeken past misschien; is één onderzoek op zichzelf al groter dan de limiet, laat de beeldbestanden dan weg.",
       "invalidSettings": "Controleer uw exportinstellingen. Zorg ervoor dat u een geldig gegevenstype en formaat heeft geselecteerd.",
       "loadFailed": "Exportgegevens laden mislukt: {{message}}",
       "noActivePatient": "Er is momenteel geen patiëntprofiel geselecteerd. Selecteer een patiënt vanuit het dashboard om de exportfunctie te gebruiken.",
@@ -154,7 +199,7 @@
       "validationFailed": "{{errors}}"
     },
     "exportMode": {
-      "bulkDescription": "Exporteer meerdere gegevenstypen samen in een ZIP-bestand",
+      "bulkDescription": "Exporteer meerdere gegevenstypen samen in een ZIP-bestand, inclusief hun bijlagen",
       "bulkExport": "Bulkexport",
       "singleDescription": "Exporteer een enkel gegevenstype in het door u gekozen formaat",
       "singleExport": "Enkelvoudige export",
@@ -171,7 +216,7 @@
         "title": "CSV-formaat:"
       },
       "fileAttachments": {
-        "description": "Indien beschikbaar voor PDF-exporten, kunnen laboratoriumresultaatbestanden worden opgenomen in een ZIP-archief.",
+        "description": "Bijlagen bij de geëxporteerde gegevens worden toegevoegd aan een ZIP-archief: altijd bij bulkexports en bij enkelvoudige exports wanneer de optie voor bestandsbijlagen is geselecteerd.",
         "title": "Bestandsbijlagen:"
       },
       "json": {

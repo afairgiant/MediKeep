@@ -6,19 +6,16 @@ import {
   Group,
   Text,
   Badge,
-  Button,
   Box,
   SimpleGrid,
   Title,
   Paper,
-  Tooltip,
 } from '@mantine/core';
 import {
   IconInfoCircle,
   IconNeedle,
   IconNotes,
   IconFileText,
-  IconEdit,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useDateFormat } from '../../../hooks/useDateFormat';
@@ -26,6 +23,9 @@ import { useTagColors } from '../../../hooks/useTagColors';
 import { navigateToEntity } from '../../../utils/linkNavigation';
 import { ClickableTagBadge } from '../../common/ClickableTagBadge';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
+import { rememberEditTab } from '../../../utils/editTabHandoff';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
 
 const ImmunizationViewModal = ({
   isOpen,
@@ -34,7 +34,6 @@ const ImmunizationViewModal = ({
   onEdit,
   practitioners = [],
   navigate,
-  onError,
   disableEdit = false,
   disableEditTooltip,
 }) => {
@@ -53,6 +52,7 @@ const ImmunizationViewModal = ({
   if (!isOpen || !immunization) return null;
 
   const handleEdit = () => {
+    rememberEditTab('immunizations', activeTab);
     onEdit(immunization);
     onClose();
   };
@@ -139,14 +139,14 @@ const ImmunizationViewModal = ({
             >
               {t('shared:tabs.administration', 'Administration')}
             </Tabs.Tab>
-            <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
-              {t('shared:tabs.notes', 'Notes')}
-            </Tabs.Tab>
             <Tabs.Tab
               value="documents"
               leftSection={<IconFileText size={16} />}
             >
               {t('shared:tabs.documents', 'Documents')}
+            </Tabs.Tab>
+            <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
+              {t('shared:tabs.notes', 'Notes')}
             </Tabs.Tab>
           </Tabs.List>
 
@@ -398,10 +398,13 @@ const ImmunizationViewModal = ({
                   <Title order={4} mb="sm">
                     {t('shared:labels.clinicalNotes', 'Clinical Notes')}
                   </Title>
-                  <Text size="sm" c={immunization.notes ? 'inherit' : 'dimmed'}>
-                    {immunization.notes ||
-                      t('shared:labels.noNotesAvailable', 'No notes available')}
-                  </Text>
+                  <NotesView
+                    value={immunization.notes}
+                    emptyText={t(
+                      'shared:labels.noNotesAvailable',
+                      'No notes available'
+                    )}
+                  />
                 </div>
               </Stack>
             </Box>
@@ -413,33 +416,17 @@ const ImmunizationViewModal = ({
               <DocumentManagerWithProgress
                 entityType="immunization"
                 entityId={immunization.id}
-                onError={onError}
               />
             </Box>
           </Tabs.Panel>
         </Tabs>
 
-        {/* Action Buttons */}
-        <Group justify="flex-end" gap="sm">
-          <Button variant="default" onClick={onClose}>
-            {t('shared:labels.close', 'Close')}
-          </Button>
-          <Tooltip
-            label={disableEditTooltip}
-            disabled={!disableEdit || !disableEditTooltip}
-          >
-            <span>
-              <Button
-                variant="filled"
-                onClick={handleEdit}
-                leftSection={<IconEdit size={16} />}
-                disabled={disableEdit}
-              >
-                {t('shared:labels.edit', 'Edit')}
-              </Button>
-            </span>
-          </Tooltip>
-        </Group>
+        <ViewModalFooter
+          onClose={onClose}
+          onEdit={handleEdit}
+          disableEdit={disableEdit}
+          disableEditTooltip={disableEditTooltip}
+        />
       </Stack>
     </Modal>
   );

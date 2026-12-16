@@ -48,22 +48,42 @@ class ParsedTask:
         return self.status in IN_PROGRESS_STATUSES
 
 
-def extract_task(payload: Any) -> Optional[Dict[str, Any]]:
-    """Pull the first task object out of a /api/tasks/ response body.
+def extract_task(payload: Any, task_uuid: Any) -> Optional[Dict[str, Any]]:
+    """Pull the task with ``task_uuid`` out of a /api/tasks/ response body.
 
     Accepts the bare list, the paginated envelope, and a single task object.
+    A lone task with no ``task_id`` field is accepted as the requested one.
     """
+    tasks = _task_list(payload)
+    if not tasks:
+        return None
+
+    wanted = str(task_uuid)
+    if any(isinstance(task, dict) and "task_id" in task for task in tasks):
+        return next(
+            (
+                task
+                for task in tasks
+                if isinstance(task, dict) and str(task.get("task_id")) == wanted
+            ),
+            None,
+        )
+
+    return tasks[0] if len(tasks) == 1 else None
+
+
+def _task_list(payload: Any) -> list:
     if isinstance(payload, list):
-        return payload[0] if payload else None
+        return payload
 
     if isinstance(payload, dict):
         results = payload.get("results")
         if isinstance(results, list):
-            return results[0] if results else None
+            return results
         if "status" in payload:
-            return payload
+            return [payload]
 
-    return None
+    return []
 
 
 def parse_task(task: Dict[str, Any]) -> ParsedTask:
@@ -149,4 +169,17 @@ def _is_duplicate(task: Dict[str, Any], error_message: Optional[str]) -> bool:
         return False
 
     lowered = error_message.lower()
+    file_name = _task_file_name(task)
+    if file_name:
+        # Paperless quotes the file name, which must not decide the outcome
+        lowered = lowered.replace(file_name.lower(), "")
     return any(keyword in lowered for keyword in DUPLICATE_KEYWORDS)
+
+
+def _task_file_name(task: Dict[str, Any]) -> Optional[str]:
+    """The uploaded file's name: v10 ``input_data.filename``, v9 ``task_file_name``."""
+    input_data = task.get("input_data")
+    if isinstance(input_data, dict) and input_data.get("filename"):
+        return str(input_data["filename"])
+    file_name = task.get("task_file_name")
+    return str(file_name) if file_name else None

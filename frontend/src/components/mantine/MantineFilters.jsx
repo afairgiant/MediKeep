@@ -63,6 +63,9 @@ const MantineFilters = ({
     showPractitioner = false,
     showPharmacy = false,
     showSearch = true,
+    typePlaceholder,
+    categoryPlaceholder,
+    statusPlaceholder,
   } = config;
 
   const { colorScheme } = useMantineColorScheme();
@@ -305,7 +308,11 @@ const MantineFilters = ({
                 {/* Status Filter */}
                 {showStatus && statusOptions && statusOptions.length > 1 && (
                   <Select
-                    placeholder={t('filters.placeholders.status', 'Status')}
+                    placeholder={
+                      statusPlaceholder
+                        ? t(statusPlaceholder, statusPlaceholder)
+                        : t('filters.placeholders.status', 'Status')
+                    }
                     value={filters.status}
                     onChange={value => updateFilter('status', value || 'all')}
                     data={statusOptions.map(option => ({
@@ -347,10 +354,10 @@ const MantineFilters = ({
                   categoryOptions &&
                   categoryOptions.length > 1 && (
                     <Select
-                      placeholder={t(
-                        'filters.placeholders.category',
-                        'Category'
-                      )}
+                      placeholder={
+                        categoryPlaceholder ||
+                        t('filters.placeholders.category', 'Category')
+                      }
                       value={filters.category}
                       onChange={value =>
                         updateFilter('category', value || 'all')
@@ -498,7 +505,10 @@ const MantineFilters = ({
                 {/* Type Filter */}
                 {showType && typeOptions && typeOptions.length > 1 && (
                   <Select
-                    placeholder={t('filters.placeholders.priority', 'Priority')}
+                    placeholder={
+                      typePlaceholder ||
+                      t('filters.placeholders.priority', 'Priority')
+                    }
                     value={filters.type}
                     onChange={value => updateFilter('type', value || 'all')}
                     data={typeOptions.map(option => ({

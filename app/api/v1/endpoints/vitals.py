@@ -16,7 +16,7 @@ from app.api.v1.endpoints.utils import (
 from app.core.http.error_handling import handle_database_errors
 from app.core.logging.config import get_logger
 from app.core.logging.helpers import log_data_access, log_endpoint_error
-from app.crud.vitals import vitals
+from app.crud.vitals import ensure_not_donation_reading, vitals
 from app.models.activity_log import EntityType
 from app.models.models import User
 from app.schemas.vitals import (
@@ -58,6 +58,33 @@ def _normalize_glucose_context(
             request=request,
         )
     return normalized
+
+
+def _refuse_donation_reading(
+    db: Session,
+    vitals_id: int,
+    current_user: User,
+    current_user_patient_id: int,
+    request: Request,
+) -> None:
+    """Answer 409 for a reading that belongs to a blood donation.
+
+    Checked after the patient access check, so a reading of someone else's is
+    still a 404. Other records are left to the generic update and delete handlers.
+    """
+    with handle_database_errors(request=request):
+        reading = vitals.get(db, id=vitals_id)
+        if reading is None or reading.blood_donation_id is None:
+            return
+        verify_patient_ownership(
+            reading,
+            current_user_patient_id,
+            "vitals",
+            db=db,
+            current_user=current_user,
+            permission="edit",
+        )
+        ensure_not_donation_reading(reading)
 
 
 @router.post("/", response_model=VitalsResponse)
@@ -175,20 +202,12 @@ def read_current_user_vitals_stats(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: Optional[int] = Query(
-        None, description="Patient ID for Phase 1 patient switching"
-    ),
+    target_patient_id: int = Depends(deps.get_accessible_patient_id),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """Get vitals statistics for the current user or specified patient (Phase 1 support)."""
 
     with handle_database_errors(request=request):
-        # Phase 1 support: Use patient_id if provided, otherwise fall back to user's own patient
-        if patient_id is not None:
-            target_patient_id = patient_id
-        else:
-            target_patient_id = deps.get_current_user_patient_id(db, current_user_id)
-
         stats = vitals.get_vitals_stats(db=db, patient_id=target_patient_id)
 
         log_data_access(
@@ -265,7 +284,7 @@ def preview_import(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_edit_access),
     device_key: str = Form(...),
     file: UploadFile = File(...),
     current_user_id: int = Depends(deps.get_current_user_id),
@@ -344,7 +363,7 @@ def execute_import(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_edit_access),
     device_key: str = Form(...),
     skip_duplicates: bool = Form(True),
     file: UploadFile = File(...),
@@ -408,7 +427,7 @@ def delete_imported_day(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_edit_access),
     import_source: str,
     date: str,
     current_user_id: int = Depends(deps.get_current_user_id),
@@ -493,7 +512,10 @@ def update_vitals(
     current_user: User = Depends(deps.get_current_user),
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
-    """Update vitals reading."""
+    """Update vitals reading. A reading from a blood donation is refused (409)."""
+    _refuse_donation_reading(
+        db, vitals_id, current_user, current_user_patient_id, request
+    )
     return handle_update_with_logging(
         db=db,
         crud_obj=vitals,
@@ -518,7 +540,10 @@ def delete_vitals(
     current_user: User = Depends(deps.get_current_user),
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
-    """Delete a vitals reading."""
+    """Delete a vitals reading. A reading from a blood donation is refused (409)."""
+    _refuse_donation_reading(
+        db, vitals_id, current_user, current_user_patient_id, request
+    )
     return handle_delete_with_logging(
         db=db,
         crud_obj=vitals,
@@ -537,7 +562,7 @@ def read_patient_vitals_paginated(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=10, ge=1, le=100),
     vital_type: Optional[str] = Query(
@@ -616,7 +641,7 @@ def read_patient_vitals(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     skip: int = 0,
     limit: int = Query(default=10000, le=10000),
     vital_type: Optional[str] = Query(
@@ -678,7 +703,7 @@ def read_patient_latest_vitals(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """Get the most recent vitals reading for a patient."""
@@ -710,7 +735,7 @@ def read_patient_vitals_stats(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
     """Get vitals statistics for a patient."""
@@ -735,7 +760,7 @@ def read_patient_vitals_date_range(
     *,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
+    patient_id: int = Depends(deps.verify_patient_view_access),
     start_date: datetime = Query(..., description="Start date for the range"),
     end_date: datetime = Query(..., description="End date for the range"),
     skip: int = 0,
@@ -790,17 +815,24 @@ def create_patient_vitals(
     vitals_in: VitalsCreate,
     request: Request,
     db: Session = Depends(deps.get_db),
-    patient_id: int = Depends(deps.verify_patient_access),
-    current_user_id: int = Depends(deps.get_current_user_id),
+    patient_id: int = Depends(deps.verify_patient_edit_access),
+    current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Create a new vitals reading for a specific patient."""
-    # Ensure the patient_id in the URL matches the one in the request body
     if vitals_in.patient_id != patient_id:
         raise BusinessLogicException(
             message="Patient ID in URL does not match patient ID in request body",
             request=request,
         )
 
-    return create_vitals(
-        vitals_in=vitals_in, request=request, db=db, current_user_id=current_user_id
+    return handle_create_with_logging(
+        db=db,
+        crud_obj=vitals,
+        obj_in=vitals_in,
+        entity_type=EntityType.VITALS,
+        user_id=current_user.id,
+        entity_name="Vitals",
+        request=request,
+        current_user_patient_id=patient_id,
+        current_user=current_user,
     )

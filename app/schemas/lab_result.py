@@ -1,11 +1,28 @@
 import math
 from datetime import date, datetime
-from typing import List, Optional
+from typing import ClassVar, List, Optional
 
 from pydantic import BaseModel, field_validator, model_validator
 
 from app.core.constants import LAB_TEST_COMPONENT_LIMITS
-from app.schemas.base_tags import TaggedEntityMixin
+from app.schemas.base_tags import (
+    TaggedEntityMixin,
+    TaggedEntityResponseMixin,
+    TaggedEntityUpdateMixin,
+)
+from app.schemas.merged_rules import MergedRule, ordered_check
+from app.schemas.validators import validate_lab_result_link_purpose
+from app.schemas.read_model import read_model
+
+
+check_completed_after_ordered = ordered_check(
+    "Completed date cannot be before ordered date"
+)
+
+
+check_ref_range_order = ordered_check(
+    "Reference range maximum must be greater than minimum", strict=True
+)
 
 
 def _validate_relevance_note(v):
@@ -242,17 +259,13 @@ class LabResultBase(TaggedEntityMixin):
     @model_validator(mode="after")
     def validate_date_order(self):
         """Validate that completed date is not before ordered date"""
-        if self.completed_date and self.ordered_date:
-            if self.completed_date < self.ordered_date:
-                raise ValueError("Completed date cannot be before ordered date")
+        check_completed_after_ordered(self.ordered_date, self.completed_date)
         return self
 
     @model_validator(mode="after")
     def validate_ref_range_order(self):
         """Validate that ref_range_max is greater than ref_range_min"""
-        if self.ref_range_min is not None and self.ref_range_max is not None:
-            if self.ref_range_max <= self.ref_range_min:
-                raise ValueError("Reference range maximum must be greater than minimum")
+        check_ref_range_order(self.ref_range_min, self.ref_range_max)
         return self
 
 
@@ -293,7 +306,7 @@ class LabResultCreate(LabResultBase):
         return v
 
 
-class LabResultUpdate(BaseModel):
+class LabResultUpdate(TaggedEntityUpdateMixin):
     """Schema for updating an existing lab result"""
 
     test_name: Optional[str] = None
@@ -307,12 +320,16 @@ class LabResultUpdate(BaseModel):
     completed_date: Optional[date] = None
     notes: Optional[str] = None
     practitioner_id: Optional[int] = None
-    tags: Optional[List[str]] = None
     value: Optional[float] = None
     unit: Optional[str] = None
     ref_range_min: Optional[float] = None
     ref_range_max: Optional[float] = None
     ref_range_text: Optional[str] = None
+
+    MERGED_RULES: ClassVar[tuple[MergedRule, ...]] = (
+        MergedRule(("ordered_date", "completed_date"), check_completed_after_ordered),
+        MergedRule(("ref_range_min", "ref_range_max"), check_ref_range_order),
+    )
 
     @field_validator("test_name")
     @classmethod
@@ -483,24 +500,8 @@ class LabResultUpdate(BaseModel):
             return v if v else None
         return v
 
-    @model_validator(mode="after")
-    def validate_date_order(self):
-        """Validate that completed date is not before ordered date"""
-        if self.completed_date and self.ordered_date:
-            if self.completed_date < self.ordered_date:
-                raise ValueError("Completed date cannot be before ordered date")
-        return self
 
-    @model_validator(mode="after")
-    def validate_ref_range_order(self):
-        """Validate that ref_range_max is greater than ref_range_min"""
-        if self.ref_range_min is not None and self.ref_range_max is not None:
-            if self.ref_range_max <= self.ref_range_min:
-                raise ValueError("Reference range maximum must be greater than minimum")
-        return self
-
-
-class LabResultResponse(LabResultBase):
+class LabResultResponse(TaggedEntityResponseMixin, read_model(LabResultBase)):
     """Schema for lab result response"""
 
     id: int
@@ -522,6 +523,76 @@ class LabResultWithRelations(LabResultResponse):
     model_config = {"from_attributes": True}
 
 
+# Record-side lab result links (shown on a medication, procedure or condition)
+
+
+class RecordLabResultLinkCreate(BaseModel):
+    """Link an existing lab result to the record in the URL path"""
+
+    lab_result_id: int
+    # Conditions and procedures only; medication links have no purpose
+    purpose: Optional[str] = None
+    relevance_note: Optional[str] = None
+
+    @field_validator("purpose")
+    @classmethod
+    def validate_purpose(cls, v):
+        return validate_lab_result_link_purpose(v)
+
+    @field_validator("relevance_note")
+    @classmethod
+    def validate_relevance_note(cls, v):
+        return _validate_relevance_note(v)
+
+
+class RecordLabResultLinkUpdate(BaseModel):
+    """Update the purpose and note of a record-side lab result link"""
+
+    # Conditions and procedures only; medication links have no purpose
+    purpose: Optional[str] = None
+    relevance_note: Optional[str] = None
+
+    @field_validator("purpose")
+    @classmethod
+    def validate_purpose(cls, v):
+        return validate_lab_result_link_purpose(v)
+
+    @field_validator("relevance_note")
+    @classmethod
+    def validate_relevance_note(cls, v):
+        return _validate_relevance_note(v)
+
+
+class RecordLabResultSummary(BaseModel):
+    """The lab result fields shown in a record's linked lab results list"""
+
+    id: int
+    test_name: str
+    test_category: Optional[str] = None
+    status: Optional[str] = None
+    labs_result: Optional[str] = None
+    completed_date: Optional[date] = None
+
+    model_config = {"from_attributes": True}
+
+
+class RecordLabResultLinkResponse(BaseModel):
+    """A lab result link as seen from the medication, procedure or condition"""
+
+    id: int
+    lab_result_id: int
+    medication_id: Optional[int] = None
+    procedure_id: Optional[int] = None
+    condition_id: Optional[int] = None
+    purpose: Optional[str] = None
+    relevance_note: Optional[str] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    lab_result: Optional[RecordLabResultSummary] = None
+
+    model_config = {"from_attributes": True}
+
+
 # Lab Result - Condition Relationship Schemas
 
 
@@ -530,7 +601,13 @@ class LabResultConditionBase(BaseModel):
 
     lab_result_id: int
     condition_id: int
+    purpose: Optional[str] = None
     relevance_note: Optional[str] = None
+
+    @field_validator("purpose")
+    @classmethod
+    def validate_purpose(cls, v):
+        return validate_lab_result_link_purpose(v)
 
     @field_validator("relevance_note")
     @classmethod
@@ -545,7 +622,13 @@ class LabResultConditionCreate(LabResultConditionBase):
 class LabResultConditionUpdate(BaseModel):
     """Schema for updating a lab result condition relationship"""
 
+    purpose: Optional[str] = None
     relevance_note: Optional[str] = None
+
+    @field_validator("purpose")
+    @classmethod
+    def validate_purpose(cls, v):
+        return validate_lab_result_link_purpose(v)
 
     @field_validator("relevance_note")
     @classmethod
@@ -553,7 +636,7 @@ class LabResultConditionUpdate(BaseModel):
         return _validate_relevance_note(v)
 
 
-class LabResultConditionResponse(LabResultConditionBase):
+class LabResultConditionResponse(read_model(LabResultConditionBase)):
     """Schema for lab result condition relationship response"""
 
     id: int
@@ -604,7 +687,7 @@ class LabResultMedicationUpdate(BaseModel):
         return _validate_relevance_note(v)
 
 
-class LabResultMedicationResponse(LabResultMedicationBase):
+class LabResultMedicationResponse(read_model(LabResultMedicationBase)):
     """Schema for lab result medication relationship response"""
 
     id: int
@@ -630,7 +713,13 @@ class LabResultProcedureBase(BaseModel):
 
     lab_result_id: int
     procedure_id: int
+    purpose: Optional[str] = None
     relevance_note: Optional[str] = None
+
+    @field_validator("purpose")
+    @classmethod
+    def validate_purpose(cls, v):
+        return validate_lab_result_link_purpose(v)
 
     @field_validator("relevance_note")
     @classmethod
@@ -647,7 +736,13 @@ class LabResultProcedureCreate(LabResultProcedureBase):
 class LabResultProcedureUpdate(BaseModel):
     """Schema for updating a lab result procedure relationship"""
 
+    purpose: Optional[str] = None
     relevance_note: Optional[str] = None
+
+    @field_validator("purpose")
+    @classmethod
+    def validate_purpose(cls, v):
+        return validate_lab_result_link_purpose(v)
 
     @field_validator("relevance_note")
     @classmethod
@@ -655,7 +750,7 @@ class LabResultProcedureUpdate(BaseModel):
         return _validate_relevance_note(v)
 
 
-class LabResultProcedureResponse(LabResultProcedureBase):
+class LabResultProcedureResponse(read_model(LabResultProcedureBase)):
     """Schema for lab result procedure relationship response"""
 
     id: int
@@ -675,15 +770,11 @@ class LabResultProcedureWithDetails(LabResultProcedureResponse):
 
 # OCR/PDF Extraction Schemas
 
-# Valid extraction methods - centralized for maintainability
-EXTRACTION_METHODS_BASE = ["native", "ocr", "failed"]
-EXTRACTION_METHODS_PARSERS = ["labcorp_parser", "quest_parser"]
-EXTRACTION_METHODS_ALL = EXTRACTION_METHODS_BASE + EXTRACTION_METHODS_PARSERS
-
 
 class PDFExtractionMetadata(BaseModel):
     """Metadata about PDF text extraction"""
 
+    # Server-generated, not validated: each registered parser adds its own method name
     method: str  # "native", "ocr", "labcorp_parser", etc.
     confidence: float  # 0.0 to 1.0
     page_count: int
@@ -694,23 +785,6 @@ class PDFExtractionMetadata(BaseModel):
     test_date: Optional[str] = None  # Extracted test date in YYYY-MM-DD format
     fallback_triggered: Optional[bool] = False  # Indicates OCR fallback was used
     native_test_count: Optional[int] = None  # Original test count before fallback
-
-    @field_validator("method")
-    @classmethod
-    def validate_method(cls, v):
-        """Validate extraction method"""
-        # Allow OCR variants (e.g., "labcorp_parser_ocr", "quest_parser_ocr")
-        if v.endswith("_ocr"):
-            base_method = v[:-4]  # Remove "_ocr" suffix
-            if base_method in EXTRACTION_METHODS_PARSERS:
-                return v
-
-        if v not in EXTRACTION_METHODS_ALL:
-            raise ValueError(
-                f"Method must be one of: {', '.join(EXTRACTION_METHODS_ALL)} "
-                f"or parser_ocr variants ({', '.join(p + '_ocr' for p in EXTRACTION_METHODS_PARSERS)})"
-            )
-        return v
 
     @field_validator("confidence")
     @classmethod

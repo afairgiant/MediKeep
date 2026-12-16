@@ -35,18 +35,27 @@
     "extractedChars": "{{charCount}} tecken från {{pageCount}} sida",
     "extractedChars_one": "{{charCount}} tecken från {{pageCount}} sida",
     "extractedChars_other": "{{charCount}} tecken från {{pageCount}} sidor",
+    "extractedCharsWithDate": "{{charCount}} tecken från {{pageCount}} sida. Testdatum: {{date}}",
+    "extractedCharsWithDate_one": "{{charCount}} tecken från {{pageCount}} sida. Testdatum: {{date}}",
+    "extractedCharsWithDate_other": "{{charCount}} tecken från {{pageCount}} sidor. Testdatum: {{date}}",
+    "extractingText": "Extraherar text från PDF...",
+    "extractionFailedMessage": "Det gick inte att extrahera text från PDF-filen.",
     "fastExtraction": "Snabb extrahering",
     "firstColumnName": "Antag att första kolumnen är testnamn",
     "firstColumnNameDesc": "Behandla första kolumnen som testnamn i tabelldata",
     "foundComponents": "Hittade {{count}} giltig komponent redo för granskning",
     "foundComponents_one": "Hittade {{count}} giltig komponent redo för granskning",
     "foundComponents_other": "Hittade {{count}} giltiga komponenter redo för granskning",
+    "foundTestResults": "{{count}} testresultat hittades",
+    "foundTestResults_one": "{{count}} testresultat hittades",
+    "foundTestResults_other": "{{count}} testresultat hittades",
     "labResultsText": "Laboratorieresultattext",
     "linked": "Länkad: {{name}}",
     "manualParsing": "Manuell tolkning",
     "noMatch": "Ingen standardmatchning",
     "noParsedComponents": "Inga tolkade komponenter",
     "noParsedDescription": "Gå till fliken Textinmatning och klistra in några laboratorieresultat för att komma igång",
+    "noRangeDetected": "Hittades inte",
     "ocrExtraction": "OCR-extrahering",
     "parseMode": "Tolkningsläge",
     "parseResults": "Tolkningsresultat",
@@ -56,6 +65,8 @@
     "pastePlaceholder": "Klistra in dina laboratorieresultat här...",
     "pdfAccepted": "Accepterat: Endast PDF. Max storlek: 15MB",
     "pdfAutoExtract": "Laboratorieresultat kommer att extraheras och tolkas automatiskt",
+    "pdfParsed": "PDF analyserad",
+    "pdfProcessed": "PDF bearbetad",
     "pdfUpload": "PDF-uppladdning",
     "previewComponents": "Förhandsgranska {{count}} komponent",
     "previewComponents_one": "Förhandsgranska {{count}} komponent",
@@ -63,6 +74,7 @@
     "previewCount": "Förhandsgranskning ({{count}})",
     "previewCount_one": "Förhandsgranskning ({{count}})",
     "previewCount_other": "Förhandsgranskning ({{count}})",
+    "processingPdf": "Bearbetar PDF...",
     "qualitativeResults": "Kvalitativa resultat (positiv/negativ)",
     "skipEmptyLines": "Hoppa över tomma rader",
     "skipEmptyLinesDesc": "Ignorera tomma rader under tolkning",
@@ -72,6 +84,7 @@
     "textInput": "Textinmatning",
     "tryExamples": "Prova att kopiera och klistra in dessa exempelformat:",
     "tryTextInput": "Prova att använda fliken Textinmatning för att manuellt klistra in dina resultat.",
+    "uploadingPdf": "Laddar upp PDF...",
     "useExample": "Använd exempel",
     "validComponents": "{{count}} giltiga komponenter",
     "validComponents_one": "{{count}} giltiga komponenter",
@@ -98,7 +111,8 @@
   "completedDate": {
     "description": "Datum då resultaten färdigställdes",
     "label": "Slutförandedatum",
-    "placeholder": "När resultaten blev tillgängliga"
+    "placeholder": "När resultaten blev tillgängliga",
+    "sameAsOrdered": "Samma som beställningsdatum"
   },
   "continueEditing": "Fortsätt redigera",
   "createAndContinue": "Skapa & ladda upp PDF",
@@ -128,12 +142,7 @@
     "autoCalculated": "Automatiskt beräknad",
     "cannotRemoveLastRow": "Kan inte ta bort sista raden",
     "componentCreationWarning": "Laboratorieresultat sparat men testkomponenter kunde inte läggas till. Du kan lägga till dem från visningssidan.",
-    "linkConditionsDescription": "Associera detta laboratorieresultat med relevanta medicinska tillstånd för bättre spårning och organisation.",
-    "linkConditionsTitle": "Länka medicinska tillstånd",
     "linkedVisits": "Länkade besök",
-    "linkMedicationsTitle": "Link to Medications",
-    "linkProceduresTitle": "Link to Procedures",
-    "linkTreatmentsTitle": "Link to Treatments",
     "linkVisitsDescription": "Associera detta laboratorieresultat med besök där det beställdes eller granskades.",
     "linkVisitsTitle": "Länka till besök",
     "matchedCommonName": "matchning: {{name}}",
@@ -149,7 +158,6 @@
     "statusIndicator": "Statusindikator:",
     "testCodePlaceholder": "t.ex. 718-7",
     "testComponents": "Testkomponenter (valfritt)",
-    "testDetails": "Testdetaljer",
     "unit": "Enhet"
   },
   "keepEmptyLabResult": "Behåll laboratorieresultat",
@@ -164,14 +172,9 @@
   "loadingHint": "Om detta tar för lång tid, uppdatera sidan",
   "messages": {
     "confirmDiscardAdvancedForm": "Om du byter läge kommer det du har angett hittills att gå förlorat. Fortsätta?",
-    "noRelationshipsAvailable": "Inga medicinska tillstånd eller besök registrerade. Lägg till dem först för att länka dem här.",
-    "noRelationshipsOnRecord": "No medical conditions, visits, medications, procedures, or treatments on record for this patient.",
-    "relationshipsCreateInfo": "Relationer kan läggas till efter att laboratorieresultatet sparats.",
-    "relationshipsSaveFirst": "Spara laboratorieresultatet först för att skapa relationslänkar.",
     "testComponentsEditInfo": "Testkomponenter kan hanteras från visningssidan efter sparande."
   },
   "modal": {
-    "editLabResult": "Redigera laboratorieresultat",
     "labels": {
       "referenceRange": "Referensintervall",
       "testType": "Testtyp"
@@ -215,12 +218,6 @@
     "placeholder": "Välj läkare"
   },
   "patientIdRequired": "Patient-ID krävs. Välj en patient först.",
-  "pendingRelationships": {
-    "addCondition": "Lägg till tillstånd",
-    "addVisit": "Lägg till besök",
-    "removeCondition": "Ta bort tillstånd",
-    "removeVisit": "Ta bort besök"
-  },
   "quickFormInstructions": "Ange ett namn för detta laboratorieresultat, sedan kan du ladda upp och tolka din PDF.",
   "quickImportModalTitle": "Snabb PDF-import - Steg {{step}} av 2",
   "quickImportSuccess": "Laboratorieresultat och testkomponenter importerade framgångsrikt",
@@ -241,21 +238,13 @@
     "expandAll": "Expandera alla",
     "noResults": "Inga testresultat matchar de aktuella filtren",
     "results": "{{count}} resultat",
-    "results_one": "{{count}} results",
+    "results_one": "{{count}} resultat",
     "results_other": "{{count}} resultat",
     "source": "Källa",
     "viewTrends": "Visa trender"
   },
   "stackedView": {
-    "dateRange": "{{from}} – {{to}}",
-    "fromPanel": "Från panelen",
-    "latestResult": "Senaste",
-    "noResults": "Inga resultat i den här gruppen",
-    "panel": "Panel",
-    "results": "{{count}} resultat",
-    "results_one": "{{count}} resultat",
-    "results_other": "{{count}} resultat",
-    "trendChart": "Värde över tid"
+    "panel": "Panel"
   },
   "startAdding": "Börja med att lägga till ditt första laboratorieresultat.",
   "stats": {
@@ -329,7 +318,6 @@
     "bulkEntry": "Bulkinmatning",
     "noComponentsDescription": "Lägg till testresultat med hjälp av mallar eller bulkinmatningsverktygen nedan för att spåra individuella labvärden och trender.",
     "noComponentsYet": "Inga testresultat ännu",
-    "relationships": "Relationer",
     "resultsStatus": "Resultat & status",
     "templates": "Mallar"
   },
@@ -372,6 +360,7 @@
   "testComponents": {
     "addTestComponents": "Lägg till tester",
     "addTests": "Lägg till test",
+    "confirmDelete": "Är du säker på att du vill ta bort detta testresultat? Denna åtgärd kan inte ångras.",
     "categories": {
       "cardiology": "Kardiologi - Hjärt- & hjärtmarkörer",
       "chemistry": "Klinisk kemi - Elektrolyter & mineraler",
@@ -431,10 +420,12 @@
     "noComponentsDescription": "Detta laboratorieresultat har inga tester ännu.",
     "notifications": {
       "componentDeleted": "Komponent borttagen",
-      "hasBeenDeleted": "{{name}} har tagits bort"
+      "hasBeenDeleted": "{{name}} har tagits bort",
+      "legacyResultNotFound": "Det gick inte att hitta laboratorieresultatet som ska redigeras"
     },
     "refreshComponents": "Uppdatera komponenter",
     "resultType": {
+      "label": "Resultattyp",
       "qualitative": "Kvalitativ (Pos/Neg)",
       "quantitative": "Kvantitativ (Numerisk)",
       "textual": "Textuell (Rapport)"
@@ -535,5 +526,6 @@
   "unsavedDataInstructions": "Klicka på \"Lägg till komponenter\" i fliken Förhandsgranskning för att spara dina tolkade data innan du stänger.",
   "unsavedDataMessage_one": "Du har {{count}} tolkad testkomponent som inte har lagts till ännu. Om du stänger nu kommer du att förlora denna tolkade data.",
   "unsavedDataMessage_other": "Du har {{count}} tolkade testkomponenter som inte har lagts till ännu. Om du stänger nu kommer du att förlora denna tolkade data.",
-  "unsavedDataWarning": "Osparade tolkade data"
+  "unsavedDataWarning": "Osparade tolkade data",
+  "bulkImport": "Massimport"
 }

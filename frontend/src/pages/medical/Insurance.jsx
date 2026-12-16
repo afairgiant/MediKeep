@@ -5,6 +5,7 @@ import { useEntityFileCounts } from '../../hooks/useEntityFileCounts';
 import { useViewModalNavigation } from '../../hooks/useViewModalNavigation';
 import { apiService } from '../../services/api';
 import { useDateFormat } from '../../hooks/useDateFormat';
+import { usePractitioners } from '../../hooks/useGlobalData';
 import { getMedicalPageConfig } from '../../utils/medicalPageConfigs';
 import {
   initializeFormData as initFormData,
@@ -12,7 +13,10 @@ import {
   insuranceFieldConfig,
   insuranceDefaultValues,
 } from '../../utils/nestedFormUtils';
-import { printInsuranceRecord } from '../../utils/printTemplateGenerator';
+import {
+  printInsuranceRecord,
+  PopupBlockedError,
+} from '../../utils/printTemplateGenerator';
 import logger from '../../services/logger';
 import { notifications } from '@mantine/notifications';
 import {
@@ -30,7 +34,6 @@ import StatusBadge from '../../components/medical/StatusBadge';
 import InsuranceCard from '../../components/medical/insurance/InsuranceCard';
 import InsuranceFormWrapper from '../../components/medical/insurance/InsuranceFormWrapper';
 import InsuranceViewModal from '../../components/medical/insurance/InsuranceViewModal';
-import FormLoadingOverlay from '../../components/shared/FormLoadingOverlay';
 import EmptyState from '../../components/shared/EmptyState';
 import MedicalPageAlerts from '../../components/shared/MedicalPageAlerts';
 import MedicalPageLoading from '../../components/shared/MedicalPageLoading';
@@ -49,7 +52,7 @@ import {
 } from '@mantine/core';
 
 const Insurance = () => {
-  const { t } = useTranslation(['common', 'shared']);
+  const { t, i18n } = useTranslation(['common', 'shared']);
   const { isViewOnly, viewOnlyTooltip } = usePatientPermissions();
   const { formatDate } = useDateFormat();
   const responsive = useResponsive();
@@ -71,6 +74,7 @@ const Insurance = () => {
     items: insurances = [],
     currentPatient,
     loading = false,
+    listLoading,
     error,
     successMessage,
     clearError,
@@ -78,8 +82,11 @@ const Insurance = () => {
     updateItem = async () => {},
     deleteItem = async () => {},
     refreshData = () => {},
+    formError,
+    setFormError,
   } = useMedicalData({
     entityName: 'insurance',
+    entityLabel: t('medical:entityNames.insurance'),
     apiMethodsConfig: {
       getAll: signal => apiService.getInsurances(signal),
       getByPatient: (patientId, signal) =>
@@ -95,6 +102,9 @@ const Insurance = () => {
   // Get configuration for filtering and sorting
   const config = getMedicalPageConfig('insurances');
 
+  // Get practitioners data (for linking the Primary Care Physician field)
+  const { practitioners } = usePractitioners();
+
   // File count management for cards
   const { fileCounts, fileCountsLoading, cleanupFileCount, refreshFileCount } =
     useEntityFileCounts('insurance', insurances);
@@ -108,11 +118,6 @@ const Insurance = () => {
   } = useViewModalNavigation({
     items: insurances,
     loading,
-    onClose: insurance => {
-      if (insurance) {
-        refreshFileCount(insurance.id);
-      }
-    },
   });
 
   // Track if we need to refresh after form submission (but not after uploads)
@@ -131,6 +136,7 @@ const Insurance = () => {
     statusMessage,
   } = useFormSubmissionWithUploads({
     entityType: 'insurance',
+    onFormError: setFormError,
     onSuccess: () => {
       // Reset form and close modal on complete success
       setIsFormOpen(false);
@@ -242,11 +248,22 @@ const Insurance = () => {
 
   // Initialize form data using utility
   const initializeFormData = (insurance = null) => {
-    return initFormData(
+    const data = initFormData(
       insurance,
       insuranceFieldConfig,
       insuranceDefaultValues
     );
+    return {
+      ...data,
+      practitioner_id: insurance?.practitioner_id
+        ? String(insurance.practitioner_id)
+        : '',
+      // Legacy records created before tags existed have tags: null, which
+      // flattens to '' - a bare string fails InsuranceUpdate's
+      // Optional[List[str]] validation (422) if the user saves without
+      // touching the Tags field. Keep it an array either way.
+      tags: Array.isArray(data.tags) ? data.tags : [],
+    };
   };
 
   // Handle form input changes
@@ -276,6 +293,9 @@ const Insurance = () => {
     try {
       // Use utility to restructure form data
       const submitData = restructureFormData(formData, insuranceFieldConfig);
+      submitData.practitioner_id = formData.practitioner_id
+        ? parseInt(formData.practitioner_id)
+        : null;
 
       // Only add patient_id for new insurance (create), not for updates
       if (!editingInsurance) {
@@ -284,6 +304,7 @@ const Insurance = () => {
 
       let success;
       let resultId;
+      let createdInsurance = null;
 
       // Submit form data
       if (editingInsurance) {
@@ -305,6 +326,7 @@ const Insurance = () => {
         resultId = result?.id;
         // Set flag to refresh after new insurance creation (but only after form submission, not uploads)
         if (success) {
+          createdInsurance = result;
           needsRefreshAfterSubmissionRef.current = true;
         }
       }
@@ -354,6 +376,8 @@ const Insurance = () => {
               0,
               documentManagerMethods.getPendingFilesCount()
             );
+            // Saved now, so Save again updates it instead of adding a copy
+            if (createdInsurance) setEditingInsurance(createdInsurance);
           }
         } else {
           // No files to upload, complete immediately
@@ -383,6 +407,7 @@ const Insurance = () => {
 
       setEditingInsurance(insurance);
       setFormData(initialFormData);
+      setFormError(null);
       setIsFormOpen(true);
     } catch (error) {
       logger.error('Error initiating insurance edit:', error);
@@ -413,15 +438,10 @@ const Insurance = () => {
       return;
     }
 
-    if (
-      window.confirm(
-        `Are you sure you want to delete this ${insurance.insurance_type} insurance?`
-      )
-    ) {
-      const success = await deleteItem(insuranceId);
-      if (success) {
-        cleanupFileCount(insuranceId);
-      }
+    // deleteItem shows the confirmation prompt
+    const success = await deleteItem(insuranceId);
+    if (success) {
+      cleanupFileCount(insuranceId);
     }
   };
 
@@ -459,9 +479,38 @@ const Insurance = () => {
     }
   };
 
+  const handlePrintInsurance = insurance => {
+    printInsuranceRecord(
+      insurance,
+      () => {
+        notifications.show({
+          title: t('medical:insurance.print.readyTitle', 'Print Ready'),
+          message: t(
+            'medical:insurance.print.readyMessage',
+            'Complete insurance details sent to printer'
+          ),
+          color: 'blue',
+        });
+      },
+      _error => {
+        notifications.show({
+          title: t('medical:insurance.print.errorTitle', 'Print Error'),
+          message:
+            _error instanceof PopupBlockedError
+              ? ERROR_MESSAGES.POPUP_BLOCKED
+              : ERROR_MESSAGES.FILE_PROCESSING_FAILED,
+          color: 'red',
+        });
+      },
+      undefined, // formatDate: keep printInsuranceRecord's own default
+      i18n.language
+    );
+  };
+
   // Handle add new
   const handleAddNew = () => {
     resetSubmission(); // Reset submission state
+    setFormError(null);
     setEditingInsurance(null);
     setDocumentManagerMethods(null); // Reset document manager methods
     setFormData(initializeFormData());
@@ -469,7 +518,7 @@ const Insurance = () => {
   };
 
   // Loading state
-  if (loading) {
+  if (listLoading) {
     return (
       <MedicalPageLoading
         message={t('insurance.loading', 'Loading insurance records...')}
@@ -543,10 +592,12 @@ const Insurance = () => {
                     onDelete={handleDelete}
                     onSetPrimary={handleSetPrimary}
                     onView={handleViewInsurance}
+                    onPrint={handlePrintInsurance}
                     fileCount={fileCounts[insurance.id] || 0}
                     fileCountLoading={fileCountsLoading[insurance.id] || false}
                     disableActions={isViewOnly}
                     disableActionsTooltip={viewOnlyTooltip}
+                    practitioners={practitioners}
                   />
                 )}
               />
@@ -649,14 +700,24 @@ const Insurance = () => {
 
       {/* Form Modal */}
       <InsuranceFormWrapper
+        formError={formError}
         isOpen={isFormOpen}
         onClose={() => {
           if (!isBlocking) {
+            // Files added in the Edit form are attached straight away, so refresh
+            // the card's count even when the form closes without saving
+            if (editingInsurance) refreshFileCount(editingInsurance.id);
             resetSubmission();
+            setFormError(null);
             setIsFormOpen(false);
             setEditingInsurance(null);
             setDocumentManagerMethods(null);
             setFormData(initializeFormData());
+            // A new record whose upload failed is saved but not listed yet
+            if (needsRefreshAfterSubmissionRef.current) {
+              needsRefreshAfterSubmissionRef.current = false;
+              refreshData();
+            }
           }
         }}
         title={
@@ -676,15 +737,8 @@ const Insurance = () => {
             refreshFileCount(editingInsurance.id);
           }
         }}
-      >
-        {/* Form Loading Overlay */}
-        <FormLoadingOverlay
-          visible={isBlocking}
-          message={statusMessage?.title || 'Processing...'}
-          submessage={statusMessage?.message}
-          type={statusMessage?.type || 'loading'}
-        />
-      </InsuranceFormWrapper>
+        practitioners={practitioners}
+      />
 
       {/* View Modal */}
       <InsuranceViewModal
@@ -694,31 +748,8 @@ const Insurance = () => {
         onEdit={handleEdit}
         disableEdit={isViewOnly}
         disableEditTooltip={viewOnlyTooltip}
-        onPrint={insurance => {
-          printInsuranceRecord(
-            insurance,
-            () => {
-              notifications.show({
-                title: 'Print Ready',
-                message: 'Complete insurance details sent to printer',
-                color: 'blue',
-              });
-            },
-            _error => {
-              notifications.show({
-                title: 'Print Error',
-                message: ERROR_MESSAGES.FILE_PROCESSING_FAILED,
-                color: 'red',
-              });
-            }
-          );
-        }}
         onSetPrimary={handleSetPrimary}
-        onFileUploadComplete={success => {
-          if (success && viewingInsurance) {
-            refreshFileCount(viewingInsurance.id);
-          }
-        }}
+        practitioners={practitioners}
       />
     </Container>
   );

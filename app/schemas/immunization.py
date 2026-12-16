@@ -1,9 +1,19 @@
 from datetime import date
-from typing import TYPE_CHECKING, Dict, List, Optional
+from typing import TYPE_CHECKING, ClassVar, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
-from app.schemas.base_tags import TaggedEntityMixin
+from app.schemas.base_tags import (
+    TaggedEntityMixin,
+    TaggedEntityResponseMixin,
+    TaggedEntityUpdateMixin,
+)
+from app.schemas.merged_rules import MergedRule, ordered_check
+from app.schemas.read_model import read_model
+
+check_expiration_after_administered = ordered_check(
+    "Expiration date cannot be before administration date"
+)
 
 if TYPE_CHECKING:
     pass
@@ -63,21 +73,18 @@ class ImmunizationBase(TaggedEntityMixin):
 
     @field_validator("expiration_date", mode="before")
     @classmethod
-    def validate_expiration_date(cls, v, info: ValidationInfo):
+    def validate_expiration_date(cls, v):
         if v and isinstance(v, str):
             try:
                 v = date.fromisoformat(v)
             except ValueError:
                 raise ValueError("Invalid expiration date format. Use YYYY-MM-DD")
-        if v and info.data.get("date_administered"):
-            admin_date = info.data["date_administered"]
-            if isinstance(admin_date, str):
-                try:
-                    admin_date = date.fromisoformat(admin_date)
-                except ValueError:
-                    pass  # Skip comparison if admin_date is invalid
-            if isinstance(admin_date, date) and v < admin_date:
-                raise ValueError("Expiration date cannot be before administration date")
+        return v
+
+    @field_validator("expiration_date")
+    @classmethod
+    def validate_expiration_after_administered(cls, v, info: ValidationInfo):
+        check_expiration_after_administered(info.data.get("date_administered"), v)
         return v
 
     @field_validator("route")
@@ -111,7 +118,7 @@ class ImmunizationCreate(ImmunizationBase):
     )
 
 
-class ImmunizationUpdate(BaseModel):
+class ImmunizationUpdate(TaggedEntityUpdateMixin):
     vaccine_name: Optional[str] = Field(None, min_length=2, max_length=200)
     vaccine_trade_name: Optional[str] = Field(None, max_length=200)
     date_administered: Optional[date] = None
@@ -125,13 +132,19 @@ class ImmunizationUpdate(BaseModel):
     location: Optional[str] = Field(None, max_length=200)
     notes: Optional[str] = Field(None, max_length=5000)
     practitioner_id: Optional[int] = Field(None, gt=0)
-    tags: Optional[List[str]] = None
     standardized_vaccine_who_code: Optional[str] = Field(
         None,
         max_length=100,
         description=(
             "WHO PCMT code of the standardized vaccine the user picked. Pass "
             "explicit null to clear the link (e.g., user converted to free-text)."
+        ),
+    )
+
+    MERGED_RULES: ClassVar[tuple[MergedRule, ...]] = (
+        MergedRule(
+            ("date_administered", "expiration_date"),
+            check_expiration_after_administered,
         ),
     )
 
@@ -149,18 +162,12 @@ class ImmunizationUpdate(BaseModel):
 
     @field_validator("expiration_date", mode="before")
     @classmethod
-    def validate_expiration_date(cls, v, info: ValidationInfo):
+    def validate_expiration_date(cls, v):
         if v and isinstance(v, str):
             try:
                 v = date.fromisoformat(v)
             except ValueError:
                 raise ValueError("Invalid expiration date format. Use YYYY-MM-DD")
-        if (
-            v
-            and info.data.get("date_administered")
-            and v < info.data["date_administered"]
-        ):
-            raise ValueError("Expiration date cannot be before administration date")
         return v
 
     @field_validator("route")
@@ -180,11 +187,10 @@ class ImmunizationUpdate(BaseModel):
         return v
 
 
-class ImmunizationResponse(ImmunizationBase):
+class ImmunizationResponse(TaggedEntityResponseMixin, read_model(ImmunizationBase)):
     id: int
     standardized_vaccine_id: Optional[int] = Field(
         None,
-        gt=0,
         description="FK to standardized_vaccines.id if this record is linked to the library",
     )
 
@@ -240,6 +246,5 @@ class ImmunizationHistoryResponse(BaseModel):
     )
     unmatched_count: int = Field(
         0,
-        ge=0,
         description="Number of records that could not be matched to the library",
     )

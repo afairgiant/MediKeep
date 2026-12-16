@@ -33,20 +33,35 @@
     "errorProcessingPdf": "Błąd przetwarzania PDF",
     "examples": "Przykłady",
     "extractedChars": "{{charCount}} znaków z {{pageCount}} strony",
+    "extractedChars_few": "{{charCount}} znaków z {{pageCount}} stron",
+    "extractedChars_many": "{{charCount}} znaków z {{pageCount}} stron",
     "extractedChars_one": "{{charCount}} znaków z {{pageCount}} strony",
     "extractedChars_other": "{{charCount}} znaków z {{pageCount}} stron",
+    "extractedCharsWithDate": "{{charCount}} znaków z {{pageCount}} strony. Data badania: {{date}}",
+    "extractedCharsWithDate_few": "{{charCount}} znaków z {{pageCount}} stron. Data badania: {{date}}",
+    "extractedCharsWithDate_many": "{{charCount}} znaków z {{pageCount}} stron. Data badania: {{date}}",
+    "extractedCharsWithDate_one": "{{charCount}} znaków z {{pageCount}} strony. Data badania: {{date}}",
+    "extractedCharsWithDate_other": "{{charCount}} znaków z {{pageCount}} stron. Data badania: {{date}}",
+    "extractingText": "Wyodrębnianie tekstu z PDF...",
+    "extractionFailedMessage": "Nie udało się wyodrębnić tekstu z PDF.",
     "fastExtraction": "Szybka Ekstrakcja",
     "firstColumnName": "Założ że pierwsza kolumna to nazwa badania",
     "firstColumnNameDesc": "Traktuj pierwszą kolumnę jako nazwę badania w danych tabelarycznych",
     "foundComponents": "Znaleziono {{count}} prawidłowy składnik gotowy do przeglądu",
     "foundComponents_one": "Znaleziono {{count}} prawidłowy składnik gotowy do przeglądu",
     "foundComponents_other": "Znaleziono {{count}} prawidłowych składników gotowych do przeglądu",
+    "foundTestResults": "Znaleziono {{count}} wynik badania",
+    "foundTestResults_few": "Znaleziono {{count}} wyniki badań",
+    "foundTestResults_many": "Znaleziono {{count}} wyników badań",
+    "foundTestResults_one": "Znaleziono {{count}} wynik badania",
+    "foundTestResults_other": "Znaleziono {{count}} wyników badań",
     "labResultsText": "Tekst Wyników Laboratoryjnych",
     "linked": "Połączono: {{name}}",
     "manualParsing": "Ręczne parsowanie",
     "noMatch": "Brak standardowego dopasowania",
     "noParsedComponents": "Brak sparsowanych składników",
     "noParsedDescription": "Przejdź do zakładki Wprowadzanie Tekstu i wklej wyniki laboratoryjne aby rozpocząć",
+    "noRangeDetected": "Nie wykryto",
     "ocrExtraction": "Ekstrakcja OCR",
     "parseMode": "Tryb Parsowania",
     "parseResults": "Wyniki Parsowania",
@@ -56,6 +71,8 @@
     "pastePlaceholder": "Wklej tutaj wyniki laboratoryjne...",
     "pdfAccepted": "Akceptowane: tylko PDF. Maksymalny rozmiar: 15MB",
     "pdfAutoExtract": "Wyniki laboratoryjne zostaną wyodrębnione i sparsowane automatycznie",
+    "pdfParsed": "PDF przeanalizowany",
+    "pdfProcessed": "PDF przetworzony",
     "pdfUpload": "Przesyłanie PDF",
     "previewComponents": "Podgląd {{count}} Składnika",
     "previewComponents_one": "Podgląd {{count}} Składnika",
@@ -63,6 +80,7 @@
     "previewCount": "Podgląd ({{count}})",
     "previewCount_one": "Podgląd ({{count}})",
     "previewCount_other": "Podgląd ({{count}})",
+    "processingPdf": "Przetwarzanie PDF...",
     "qualitativeResults": "Wyniki jakościowe (dodatnie/ujemne)",
     "skipEmptyLines": "Pomiń puste linie",
     "skipEmptyLinesDesc": "Ignoruj puste linie podczas parsowania",
@@ -72,6 +90,7 @@
     "textInput": "Wprowadzanie Tekstu",
     "tryExamples": "Spróbuj skopiować i wkleić te przykładowe formaty:",
     "tryTextInput": "Spróbuj użyć zakładki Wprowadzanie Tekstu aby ręcznie wkleić wyniki.",
+    "uploadingPdf": "Przesyłanie PDF...",
     "useExample": "Użyj Przykładu",
     "validComponents": "{{count}} prawidłowych składników",
     "validComponents_one": "{{count}} prawidłowych składników",
@@ -98,7 +117,8 @@
   "completedDate": {
     "description": "Data sfinalizowania wyników",
     "label": "Data Ukończenia",
-    "placeholder": "Kiedy wyniki były dostępne"
+    "placeholder": "Kiedy wyniki były dostępne",
+    "sameAsOrdered": "Taka sama jak data zlecenia"
   },
   "continueEditing": "Kontynuuj Edycję",
   "createAndContinue": "Utwórz i Prześlij PDF",
@@ -128,12 +148,7 @@
     "autoCalculated": "Obliczane automatycznie",
     "cannotRemoveLastRow": "Nie można usunąć ostatniego wiersza",
     "componentCreationWarning": "Wynik laboratoryjny zapisany ale składniki badania nie mogły zostać dodane. Możesz je dodać ze strony podglądu.",
-    "linkConditionsDescription": "Powiąż ten wynik laboratoryjny z odpowiednimi schorzeniami dla lepszego śledzenia i organizacji.",
-    "linkConditionsTitle": "Powiąż Schorzenia",
     "linkedVisits": "Powiązane Wizyty",
-    "linkMedicationsTitle": "Link to Medications",
-    "linkProceduresTitle": "Link to Procedures",
-    "linkTreatmentsTitle": "Link to Treatments",
     "linkVisitsDescription": "Powiąż ten wynik laboratoryjny z wizytami podczas których został zlecony lub przejrzany.",
     "linkVisitsTitle": "Powiąż z Wizytami",
     "matchedCommonName": "dopasowanie: {{name}}",
@@ -149,7 +164,6 @@
     "statusIndicator": "Wskaźnik Statusu:",
     "testCodePlaceholder": "np. 718-7",
     "testComponents": "Składniki Badania (Opcjonalne)",
-    "testDetails": "Szczegóły Badania",
     "unit": "Jednostka"
   },
   "keepEmptyLabResult": "Zachowaj Wynik Laboratoryjny",
@@ -164,14 +178,9 @@
   "loadingHint": "Jeśli to trwa zbyt długo, odśwież stronę",
   "messages": {
     "confirmDiscardAdvancedForm": "Zmiana trybu spowoduje utratę dotychczas wprowadzonych danych. Kontynuować?",
-    "noRelationshipsAvailable": "Brak zarejestrowanych schorzeń ani wizyt. Dodaj je najpierw, aby połączyć je tutaj.",
-    "noRelationshipsOnRecord": "No medical conditions, visits, medications, procedures, or treatments on record for this patient.",
-    "relationshipsCreateInfo": "Powiązania można dodać po zapisaniu wyniku laboratoryjnego.",
-    "relationshipsSaveFirst": "Najpierw zapisz wynik laboratoryjny aby utworzyć linki powiązań.",
     "testComponentsEditInfo": "Składniki badania można zarządzać ze strony podglądu po zapisaniu."
   },
   "modal": {
-    "editLabResult": "Edytuj Wynik Laboratoryjny",
     "labels": {
       "referenceRange": "Zakres Referencyjny",
       "testType": "Typ Badania"
@@ -215,12 +224,6 @@
     "placeholder": "Wybierz lekarza"
   },
   "patientIdRequired": "ID pacjenta jest wymagane. Najpierw wybierz pacjenta.",
-  "pendingRelationships": {
-    "addCondition": "Dodaj schorzenie",
-    "addVisit": "Dodaj wizytę",
-    "removeCondition": "Usuń schorzenie",
-    "removeVisit": "Usuń wizytę"
-  },
   "quickFormInstructions": "Wprowadź nazwę dla tego wyniku laboratoryjnego, następnie będziesz mógł przesłać i sparsować swój PDF.",
   "quickImportModalTitle": "Szybki Import PDF - Krok {{step}} z 2",
   "quickImportSuccess": "Wynik laboratoryjny i składniki badania zaimportowane pomyślnie",
@@ -247,15 +250,7 @@
     "viewTrends": "Wyświetl trendy"
   },
   "stackedView": {
-    "dateRange": "{{from}} – {{to}}",
-    "fromPanel": "Z panelu",
-    "latestResult": "Ostatni",
-    "noResults": "Brak wyników w tej grupie",
-    "panel": "Panel",
-    "results": "{{count}} wynik",
-    "results_one": "{{count}} wynik",
-    "results_other": "{{count}} wyniki",
-    "trendChart": "Wartość w czasie"
+    "panel": "Panel"
   },
   "startAdding": "Zacznij od dodania pierwszego wyniku laboratoryjnego.",
   "stats": {
@@ -329,7 +324,6 @@
     "bulkEntry": "Import Grupowy",
     "noComponentsDescription": "Dodaj wyniki badania używając szablonów lub narzędzi importu grupowego poniżej aby śledzić poszczególne wartości laboratoryjne i trendy.",
     "noComponentsYet": "Jeszcze brak wyników badania",
-    "relationships": "Powiązania",
     "resultsStatus": "Wyniki i Status",
     "templates": "Szablony"
   },
@@ -372,6 +366,7 @@
   "testComponents": {
     "addTestComponents": "Dodaj badania",
     "addTests": "Dodaj Badania",
+    "confirmDelete": "Czy na pewno chcesz usunąć ten wynik badania? Tej czynności nie można cofnąć.",
     "categories": {
       "cardiology": "Kardiologia - Serce i Markery Sercowe",
       "chemistry": "Chemia Kliniczna - Elektrolity i Minerały",
@@ -431,10 +426,12 @@
     "noComponentsDescription": "Ten wynik laboratoryjny nie ma jeszcze żadnych badań.",
     "notifications": {
       "componentDeleted": "Składnik usunięty",
-      "hasBeenDeleted": "{{name}} zostało usunięte"
+      "hasBeenDeleted": "{{name}} zostało usunięte",
+      "legacyResultNotFound": "Nie znaleziono wyniku laboratoryjnego do edycji"
     },
     "refreshComponents": "Odśwież składniki",
     "resultType": {
+      "label": "Typ wyniku",
       "qualitative": "Jakościowy (Poz/Neg)",
       "quantitative": "Ilościowy (Numeryczny)",
       "textual": "Tekstowy (Raport)"
@@ -490,7 +487,7 @@
   "title": "Wyniki Laboratoryjne",
   "trendChart": {
     "highLow": "Wysoki/Niski",
-    "labLabel": "Lab: {{name}}",
+    "labLabel": "Laboratorium: {{name}}",
     "negativeUndetected": "Ujemny/Niewykryty",
     "noDataPoints": "Brak punktów danych do wyświetlenia",
     "notAvailableForTextual": "Wykresy trendów nie są dostępne dla wyników tekstowych.",
@@ -535,5 +532,6 @@
   "unsavedDataInstructions": "Kliknij \"Dodaj Składniki\" w zakładce Podgląd aby zapisać sparsowane dane przed zamknięciem.",
   "unsavedDataMessage_one": "Masz {{count}} sparsowany składnik badania który nie został jeszcze dodany. Jeśli zamkniesz teraz, stracisz te sparsowane dane.",
   "unsavedDataMessage_other": "Masz {{count}} sparsowanych składników badania które nie zostały jeszcze dodane. Jeśli zamkniesz teraz, stracisz te sparsowane dane.",
-  "unsavedDataWarning": "Niezapisane Sparsowane Dane"
+  "unsavedDataWarning": "Niezapisane Sparsowane Dane",
+  "bulkImport": "Import zbiorczy"
 }

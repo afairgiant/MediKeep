@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import MantineVisitForm from '../MantineVisitForm';
 import logger from '../../../services/logger';
 
@@ -10,16 +11,13 @@ const VisitFormWrapper = ({
   onSubmit,
   editingItem,
   practitioners,
-  conditions,
   isLoading,
   statusMessage,
   onDocumentManagerRef,
   onFileUploadComplete,
-  onError,
-  labResults,
-  encounterLabResults,
-  fetchEncounterLabResults,
+  patientId,
   navigate,
+  formError = null,
   children,
 }) => {
   const handleDocumentError = error => {
@@ -29,7 +27,6 @@ const VisitFormWrapper = ({
       error,
       component: 'VisitFormWrapper',
     });
-    onError?.(error);
   };
 
   const handleDocumentUploadComplete = (
@@ -57,21 +54,38 @@ const VisitFormWrapper = ({
       onInputChange={onInputChange}
       onSubmit={onSubmit}
       practitioners={practitioners}
-      conditionsOptions={conditions}
       editingVisit={editingItem}
       isLoading={isLoading}
       statusMessage={statusMessage}
-      labResults={labResults}
-      encounterLabResults={encounterLabResults}
-      fetchEncounterLabResults={fetchEncounterLabResults}
+      patientId={patientId}
       navigate={navigate}
       onDocumentManagerRef={onDocumentManagerRef}
       onFileUploadComplete={handleDocumentUploadComplete}
       onDocumentError={handleDocumentError}
+      formError={formError}
     >
       {children}
     </MantineVisitForm>
   );
+};
+
+VisitFormWrapper.propTypes = {
+  isOpen: PropTypes.bool,
+  onClose: PropTypes.func,
+  title: PropTypes.string,
+  formData: PropTypes.object,
+  onInputChange: PropTypes.func,
+  onSubmit: PropTypes.func,
+  editingItem: PropTypes.object,
+  practitioners: PropTypes.array,
+  isLoading: PropTypes.bool,
+  statusMessage: PropTypes.object,
+  onDocumentManagerRef: PropTypes.func,
+  onFileUploadComplete: PropTypes.func,
+  patientId: PropTypes.number,
+  navigate: PropTypes.func,
+  formError: PropTypes.string,
+  children: PropTypes.node,
 };
 
 export default VisitFormWrapper;

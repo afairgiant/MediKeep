@@ -1,6 +1,6 @@
 {
-  "version": "1.8.1",
-  "lastUpdated": "2026-07-28",
+  "version": "1.8.3",
+  "lastUpdated": "2026-11-09",
   "tests": [
     {
       "test_name": "Alanine Aminotransferase",
@@ -743,13 +743,13 @@
     {
       "test_name": "LDL/HDL Ratio",
       "abbreviation": "LDL/HDL",
+      "test_code": "11054-4",
       "default_unit": "ratio",
       "category": "lipids",
       "common_names": [
         "LDL/HDL Ratio",
-        "Cholesterol Ratio",
-        "CHOL/HDLC RATIO",
-        "Total Cholesterol/HDL Ratio"
+        "LDL/HDL Index",
+        "LDL/HDL Quotient"
       ],
       "is_common": false,
       "display_order": 48,
@@ -1319,6 +1319,26 @@
       ],
       "is_common": true,
       "display_order": 81,
+      "result_type": "quantitative"
+    },
+    {
+      "test_name": "Total Cholesterol/HDL Ratio",
+      "abbreviation": "CHOL/HDL",
+      "test_code": "9830-1",
+      "default_unit": "ratio",
+      "category": "lipids",
+      "common_names": [
+        "Total Cholesterol/HDL Ratio",
+        "Cholesterol/HDL Ratio",
+        "CHOL/HDLC RATIO",
+        "Cholesterol Ratio",
+        "Chol/HDL Ratio",
+        "T. Chol/HDL Ratio",
+        "TC/HDL Ratio",
+        "TC/HDL"
+      ],
+      "is_common": false,
+      "display_order": 179,
       "result_type": "quantitative"
     },
     {
@@ -2561,6 +2581,173 @@
       "is_common": false,
       "result_type": "quantitative",
       "display_order": 175
+    },
+    {
+      "test_name": "Hepatitis B Surface Antigen",
+      "abbreviation": "HBsAg",
+      "test_code": "5196-1",
+      "default_unit": "",
+      "category": "immunology",
+      "common_names": [
+        "HBsAg",
+        "HBs Antigen",
+        "HBs-Antigen",
+        "Hepatitis B Surface Ag",
+        "Hep B Surface Antigen",
+        "HBsAg Screen",
+        "Hepatitis B Surface Ag Screen",
+        "Hepatitis B Surface Antigen w/Reflex Confirmation"
+      ],
+      "is_common": true,
+      "result_type": "quantitative",
+      "display_order": 176
+    },
+    {
+      "test_name": "Parietal Cell Antibody",
+      "abbreviation": "APCA",
+      "test_code": "56147-2",
+      "default_unit": "U/mL",
+      "category": "immunology",
+      "common_names": [
+        "Parietal Cell Ab",
+        "Parietal Cell Antibodies",
+        "Parietal Cell Antibody, ELISA",
+        "Parietal Cell Antibodies, IgG",
+        "Antiparietal Cell Antibody",
+        "Anti-Parietal Cell Antibody"
+      ],
+      "is_common": false,
+      "result_type": "quantitative",
+      "display_order": 177
+    },
+    {
+      "test_name": "Intrinsic Factor Antibody",
+      "abbreviation": "IFAB",
+      "test_code": "56539-0",
+      "default_unit": "U/mL",
+      "category": "immunology",
+      "common_names": [
+        "Intrinsic Factor Ab",
+        "Intrinsic Factor Antibodies",
+        "Anti-Intrinsic Factor Antibody"
+      ],
+      "is_common": false,
+      "result_type": "quantitative",
+      "display_order": 178
+    },
+    {
+      "test_name": "Biopsy",
+      "default_unit": "",
+      "category": "pathology",
+      "common_names": [
+        "Tissue Biopsy",
+        "Biopsy Report",
+        "Biopsy Pathology Report"
+      ],
+      "is_common": true,
+      "result_type": "qualitative",
+      "display_order": 179
+    },
+    {
+      "test_name": "Skin Biopsy",
+      "default_unit": "",
+      "category": "pathology",
+      "common_names": [
+        "Skin Punch Biopsy",
+        "Skin Shave Biopsy",
+        "Skin Biopsy Report",
+        "Dermatopathology"
+      ],
+      "is_common": true,
+      "result_type": "qualitative",
+      "display_order": 180
+    },
+    {
+      "test_name": "Bone Marrow Biopsy",
+      "abbreviation": "BMB",
+      "default_unit": "",
+      "category": "pathology",
+      "common_names": [
+        "Bone Marrow Biopsy Report",
+        "Bone Marrow Trephine Biopsy"
+      ],
+      "is_common": false,
+      "result_type": "qualitative",
+      "display_order": 181
+    },
+    {
+      "test_name": "Cytology",
+      "default_unit": "",
+      "category": "pathology",
+      "common_names": [
+        "Cytopathology",
+        "Cytology Report",
+        "Pap Smear",
+        "Pap Test",
+        "Papanicolaou Test",
+        "Fine Needle Aspiration",
+        "Fine Needle Aspirate",
+        "FNA"
+      ],
+      "is_common": true,
+      "result_type": "qualitative",
+      "display_order": 182
+    },
+    {
+      "test_name": "Immunohistochemistry",
+      "abbreviation": "IHC",
+      "default_unit": "",
+      "category": "pathology",
+      "common_names": [
+        "IHC",
+        "Immunohistochemical Staining",
+        "Immunostain"
+      ],
+      "is_common": false,
+      "result_type": "qualitative",
+      "display_order": 183
+    },
+    {
+      "test_name": "Molecular Pathology",
+      "default_unit": "",
+      "category": "pathology",
+      "common_names": [
+        "Molecular Pathology Testing",
+        "In Situ Hybridization",
+        "ISH",
+        "FISH",
+        "Fluorescence In Situ Hybridization"
+      ],
+      "is_common": false,
+      "result_type": "qualitative",
+      "display_order": 184
+    },
+    {
+      "test_name": "Flow Cytometry",
+      "default_unit": "",
+      "category": "pathology",
+      "common_names": [
+        "Flow Cytometry Report",
+        "Flow Cytometric Immunophenotyping",
+        "Immunophenotyping"
+      ],
+      "is_common": false,
+      "result_type": "textual",
+      "display_order": 185
+    },
+    {
+      "test_name": "Cytogenetics",
+      "default_unit": "",
+      "category": "pathology",
+      "common_names": [
+        "Karyotype",
+        "Chromosome Analysis",
+        "Chromosomal Analysis",
+        "Cytogenetic Analysis"
+      ],
+      "is_common": false,
+      "result_type": "textual",
+      "display_order": 186
     }
   ]
 }

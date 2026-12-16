@@ -1,6 +1,7 @@
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api import deps
@@ -11,6 +12,8 @@ from app.api.v1.endpoints.utils import (
     handle_update_with_logging,
 )
 from app.core.http.error_handling import handle_database_errors
+from app.core.logging.config import get_logger
+from app.core.logging.constants import LogFields
 from app.crud.practitioner import practitioner
 from app.models.activity_log import EntityType
 from app.schemas.practitioner import (
@@ -20,6 +23,9 @@ from app.schemas.practitioner import (
 )
 
 router = APIRouter()
+logger = get_logger(__name__, "app")
+
+IN_USE_DETAIL = "Cannot delete a practitioner who is linked to records"
 
 
 @router.post("/", response_model=Practitioner)
@@ -143,16 +149,35 @@ def delete_practitioner(
     db: Session = Depends(deps.get_db),
     current_user_id: int = Depends(deps.get_current_user_id),
 ) -> Any:
-    """Delete a practitioner."""
-    return handle_delete_with_logging(
-        db=db,
-        crud_obj=practitioner,
-        entity_id=practitioner_id,
-        entity_type=EntityType.PRACTITIONER,
-        user_id=current_user_id,
-        entity_name="Practitioner",
-        request=request,
-    )
+    """Delete a practitioner. Refused with 409 while any record still uses them."""
+    with handle_database_errors(request=request):
+        in_use = practitioner.is_referenced(db, practitioner_id)
+    if in_use:
+        raise HTTPException(status_code=409, detail=IN_USE_DETAIL)
+
+    try:
+        return handle_delete_with_logging(
+            db=db,
+            crud_obj=practitioner,
+            entity_id=practitioner_id,
+            entity_type=EntityType.PRACTITIONER,
+            user_id=current_user_id,
+            entity_name="Practitioner",
+            request=request,
+        )
+    except IntegrityError as exc:
+        # A record was linked after the check; the database refused the delete
+        logger.warning(
+            "Practitioner delete refused by the database",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "practitioner_delete_blocked",
+                LogFields.USER_ID: current_user_id,
+                LogFields.RECORD_ID: practitioner_id,
+                LogFields.ERROR: str(exc),
+            },
+        )
+        raise HTTPException(status_code=409, detail=IN_USE_DETAIL)
 
 
 @router.get("/search/by-name", response_model=List[Practitioner])

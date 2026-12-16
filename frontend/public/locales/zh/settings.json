@@ -30,6 +30,24 @@
       "title": "反馈问题"
     }
   },
+  "integration": {
+    "enable": "启用 {{name}} 集成",
+    "serverUrl": "服务器 URL",
+    "defaultUrlDescription": "本地地址允许使用 HTTP，外部 URL 需要使用 HTTPS",
+    "urlRequired": "必须填写 URL",
+    "urlInvalid": "URL 格式无效",
+    "urlBadScheme": "URL 必须以 http:// 或 https:// 开头",
+    "apiToken": "API 令牌",
+    "tokenPlaceholder": "输入您的 API 令牌",
+    "tokenSavedPlaceholder": "令牌已保存 - 留空以保留当前令牌",
+    "tokenTooShort": "令牌似乎太短",
+    "tokenRequired": "必须填写 API 令牌",
+    "testConnection": "测试连接",
+    "testing": "测试中...",
+    "connectedTo": "已成功连接到 {{name}}",
+    "connectionFailedTo": "无法连接到 {{name}}。请检查您的 URL 和凭据。",
+    "statusConnected": "已连接"
+  },
   "paperlessConnection": {
     "privateUrlNote": "私有和内部地址（localhost、192.168.x.x、10.x.x.x）支持自托管部署。出于安全考虑，云元数据和链路本地地址（169.254.x.x）始终被阻止。如果管理员已将集成限制为公共地址，则私有 URL 将被拒绝。",
     "apiTokenHelp": "您的 paperless-ngx API 令牌。可在 Paperless 管理面板的设置中找到。",
@@ -47,7 +65,19 @@
     "urlLabel": "服务器 URL",
     "usernameHelp": "您的 paperless-ngx 用户名。",
     "usernameLabel": "用户名",
-    "usernamePassword": "用户名和密码"
+    "usernamePassword": "用户名和密码",
+    "authMethodDescription": "API 令牌更安全。请在 Paperless-ngx 管理面板中生成。",
+    "noSavedCredentials": "此方法尚未保存凭据。请在下方输入以使用该方法。",
+    "usernamePlaceholder": "输入您的用户名",
+    "passwordPlaceholder": "输入您的密码",
+    "passwordSavedPlaceholder": "密码已保存 - 留空以保留当前密码",
+    "autoSyncLabel": "启用自动同步状态检查",
+    "autoSyncDescription": "页面加载时自动检查文档在 Paperless 中是否仍然存在",
+    "syncTagsLabel": "同步文档标签和分类",
+    "syncTagsDescription": "保持文档元数据与 Paperless 同步（即将推出）",
+    "loadingSettings": "正在加载设置...",
+    "credentialsIncomplete": "请输入用户名和密码以测试连接。",
+    "taskPermissionMissing": "已连接，但此 Paperless 帐户无法读取上传任务，因此 MediKeep 只能按文件名查找新上传的文件。请在 Paperless 中为该帐户授予 PaperlessTask 的查看权限（设置 > 用户和组 > 编辑用户 > 权限）。"
   },
   "papra": {
     "privateUrlNote": "私有和内部地址（localhost、192.168.x.x、10.x.x.x）支持自托管部署。出于安全考虑，云元数据和链路本地地址（169.254.x.x）始终被阻止。如果管理员已将集成限制为公共地址，则私有 URL 将被拒绝。",
@@ -61,6 +91,16 @@
     "urlPlaceholder": "https://your-papra-instance.com"
   },
   "preferences": {
+    "hemoglobinUnit": {
+      "description": "用于输入和显示献血记录中血红蛋白数值的单位。已保存的数值不会改变。",
+      "title": "血红蛋白单位"
+    },
+    "bloodDonationIntervals": {
+      "days": "天",
+      "description": "献血后到可以再次献血之前的最少天数。请根据您的献血机构指南调整这些数值。",
+      "reset": "重置为默认值",
+      "title": "献血间隔"
+    },
     "dateFormat": {
       "description": "选择在整个应用程序中如何显示日期",
       "dmy": "DD/MM/YYYY（英国/国际）",
@@ -149,13 +189,100 @@
         "title": "需要更改密码"
       },
       "newPassword": "新密码",
-      "passwordHelp": "至少 6 个字符，必须包含字母和数字。"
+      "passwordHelp": "至少 6 个字符，必须包含字母和数字。",
+      "revokeMcpTokens": "同时撤销 MCP 令牌（AI 代理将失去访问权限）"
+    },
+    "sessions": {
+      "button": "退出其他设备",
+      "confirmBody": "所有其他已登录您账户的浏览器和设备都将退出登录，已记住的浏览器将再次要求输入验证码。您在此处仍保持登录。",
+      "confirmBodyMcp": "您的 MCP 令牌也会被撤销，使用这些令牌的 AI 代理将失去访问权限。",
+      "confirmTitle": "退出其他设备？",
+      "description": "在除此浏览器以外的所有地方退出 MediKeep。",
+      "title": "其他设备"
+    },
+    "trustedDevices": {
+      "added": "记住于 {{date}}",
+      "count_one": "{{count}} 个浏览器无需验证码即可登录。",
+      "count_other": "{{count}} 个浏览器无需验证码即可登录。",
+      "expires": "记住至 {{date}}",
+      "forget": "忘记",
+      "forgetAll": "全部忘记",
+      "forgetLabel": "忘记 {{name}}",
+      "intro": "在显示的日期之前，这些浏览器仅凭密码即可登录。忘记某个浏览器后，它在下次登录时会要求输入验证码。更改密码或退出其他设备会忘记所有浏览器。",
+      "lastUsed": "上次使用：{{date}}",
+      "loadFailed": "无法加载已记住的设备。",
+      "manage": "管理",
+      "none": "没有浏览器跳过验证码步骤。",
+      "title": "已记住的设备"
+    },
+    "twoFactor": {
+      "backupCodes": {
+        "acknowledge": "我已将这些备用码保存在安全的地方",
+        "copied": "已复制",
+        "copy": "复制",
+        "description": "如果无法使用身份验证器应用，可以用备用码登录。每个备用码只能使用一次。",
+        "done": "完成",
+        "download": "下载",
+        "fileHeader": "MediKeep 备用码。每个备用码只能使用一次。",
+        "listLabel": "备用码",
+        "onlyOnce": "这些备用码不会再次显示。请在关闭此窗口前保存。",
+        "print": "打印",
+        "title": "您的备用码"
+      },
+      "blocked": {
+        "disabled_by_operator": "管理员已在此服务器上关闭双重身份验证。",
+        "secret_key_not_configured": "双重身份验证需要此服务器配置固定的 SECRET_KEY。请联系管理员进行设置。",
+        "sso_account": "您的账户通过身份提供商登录。请在身份提供商处设置双重身份验证。",
+        "sso_only_mode": "此服务器只允许通过身份提供商登录。请在身份提供商处设置双重身份验证。",
+        "unknown": "此账户无法开启双重身份验证。"
+      },
+      "cancel": "取消",
+      "codesRemaining_one": "剩余 {{count}} 个备用码。",
+      "codesRemaining_other": "剩余 {{count}} 个备用码。",
+      "confirmIdentity": {
+        "codeHelp": "身份验证器应用中的 6 位验证码，或一个备用码。",
+        "codeLabel": "验证码"
+      },
+      "description": "每次使用密码登录时，要求输入身份验证器应用中的验证码。",
+      "disable": "关闭",
+      "disableModal": {
+        "description": "之后登录只需要密码。您的所有其他会话将退出登录。",
+        "title": "关闭双重身份验证"
+      },
+      "enable": "开启",
+      "enabledDescription": "使用密码登录时还需要身份验证器应用中的验证码。",
+      "failed": "出现问题，请重试。",
+      "loadFailed": "无法加载双重身份验证状态。",
+      "lowCodes_one": "仅剩 {{count}} 个备用码。请生成新的备用码，以免无法登录。",
+      "lowCodes_other": "仅剩 {{count}} 个备用码。请生成新的备用码，以免无法登录。",
+      "regenerate": "新的备用码",
+      "regenerateModal": {
+        "description": "当前的备用码将失效，您会获得一组新的备用码。",
+        "title": "生成新的备用码"
+      },
+      "retry": "重试",
+      "setup": {
+        "codeStep": "输入应用显示的 6 位验证码以完成设置。",
+        "confirm": "开启",
+        "continue": "继续",
+        "manualKey": "无法扫描？请在应用中输入此密钥：",
+        "passwordStep": "请输入当前密码以开始。",
+        "qrLabel": "身份验证器应用的二维码",
+        "scanStep": "使用身份验证器应用（如 Google Authenticator、Microsoft Authenticator、Aegis 或 1Password）扫描此二维码。",
+        "title": "设置双重身份验证"
+      },
+      "statusOff": "已关闭",
+      "statusOn": "已开启",
+      "title": "双重身份验证"
     }
   },
   "settings": {
     "releaseNotes": {
       "noChanges": "此版本未列出更改",
       "whatsNewSubtitle": "这里是自您上次更新以来的更改"
+    },
+    "tabs": {
+      "mcp": "AI 访问 (MCP)"
     }
   },
   "sponsor": {
@@ -188,7 +315,153 @@
       "title": "应用程序版本",
       "unavailable": "版本信息不可用",
       "unknownApp": "未知应用",
-      "unknownVersion": "未知版本"
+      "unknownVersion": "未知版本",
+      "updateAvailable": "（有可用更新：{{version}}）"
+    }
+  },
+  "mcp": {
+    "preview": "预览",
+    "insecure": "此页面未使用 HTTPS。令牌和记录将以未加密方式传输。",
+    "saveFailed": "无法保存您的更改，请重试。",
+    "categories": {
+      "patient": "患者信息",
+      "imaging_studies": "影像检查",
+      "documents": "文档",
+      "directory": "医生和药房"
+    },
+    "groups": {
+      "patient": "患者",
+      "records": "医疗记录",
+      "other": "保险、文档和名录"
+    },
+    "levels": {
+      "none": "无",
+      "read": "读取",
+      "write": "读写",
+      "delete": "完全"
+    },
+    "status": {
+      "title": "AI 代理访问 (MCP)",
+      "switchLabel": "允许 AI 代理使用我的记录",
+      "switchDescription": "关闭后会立即阻止所有令牌。",
+      "instanceOff": "此服务器已关闭 AI 访问 (MCP)，管理员可以开启。",
+      "notAllowed": "管理员尚未允许您的账户使用 AI 访问 (MCP)。"
+    },
+    "notice": {
+      "admin_disallowed": "管理员于 {{date}} 关闭了您账户的 AI 访问 (MCP)。您的 MCP 令牌已被撤销。",
+      "admin_revoked": "管理员于 {{date}} 撤销了您的一个或多个 MCP 令牌。",
+      "feature_disabled": "此服务器于 {{date}} 关闭了 AI 访问 (MCP)，因此您的 MCP 令牌已撤销。",
+      "restore": "此服务器于 {{date}} 从备份恢复，因此您的 MCP 令牌已撤销。"
+    },
+    "matrix": {
+      "title": "代理可以访问的内容",
+      "description": "设置您任一 MCP 令牌的最高访问权限",
+      "setAll": "全部设置：",
+      "readOnly": "只读",
+      "notAvailable": "暂不可用",
+      "save": "保存访问权限",
+      "discard": "放弃更改",
+      "warnTitle": "部分令牌将停止工作",
+      "warnBody": "以下令牌可访问多名患者，需要患者信息权限才能区分他们：",
+      "saveAnyway": "仍然保存"
+    },
+    "reauth": {
+      "title": "确认是您本人",
+      "accessDescription": "扩大代理的访问权限需要确认。",
+      "recentSignIn": "您的账户无需密码登录，因此需要最近 10 分钟内的登录。",
+      "signInAgain": "重新登录"
+    },
+    "tokens": {
+      "title": "访问令牌",
+      "description": "令牌让 AI 代理以您的身份连接。请为每个 AI 代理单独创建令牌。",
+      "empty": "您没有有效的令牌。",
+      "create": "创建令牌",
+      "needsInstance": "此服务器开启 MCP 后即可创建令牌。",
+      "needsAllowed": "管理员允许您使用 AI 访问 (MCP) 后即可创建 MCP 令牌。",
+      "needsEnabled": "请先在上方开启 AI 代理访问，再创建令牌。",
+      "needsAccess": "请先选择代理可以访问的内容。",
+      "accessSame": "与您的设置相同",
+      "accessNothing": "无：您的访问设置已阻止",
+      "unknownPatient": "未知患者",
+      "expires": "{{date}} 到期",
+      "neverUsed": "从未使用",
+      "lastUsed": "上次使用 {{date}}",
+      "lastUsedBy": "上次使用 {{date}}，客户端 {{client}}",
+      "revoke": "撤销",
+      "revokeNamed": "撤销 {{name}}",
+      "revokeTitle": "撤销令牌？",
+      "revokeBody": "使用\"{{name}}\"的应用将立即失去访问权限。",
+      "expired": "{{date}} 已过期",
+      "details": "详情",
+      "detailsNamed": "{{name}} 的详情",
+      "accessRestricted": "受限：{{count}} / {{total}} 种类型",
+      "patientCount": "{{count}} 位患者",
+      "patientCount_one": "{{count}} 位患者",
+      "patientCount_other": "{{count}} 位患者"
+    },
+    "tokenDetails": {
+      "tabs": {
+        "overview": "概览",
+        "access": "权限"
+      },
+      "fields": {
+        "token": "令牌",
+        "created": "创建于",
+        "expires": "到期",
+        "lastUsed": "上次使用",
+        "client": "客户端",
+        "patients": "患者"
+      },
+      "clientNote": "由应用自行报告，因此未经验证。",
+      "intro": {
+        "restricted": "此令牌在创建时已受限，只能访问下面列出的记录类型。",
+        "nothing": "您当前的访问设置阻止了授予此令牌的全部权限，因此它无法读取任何内容。"
+      },
+      "noAccess": "无权限",
+      "blocked": "被您的访问设置阻止",
+      "blockedNote": "已授予此令牌，但您的访问设置现在更低。再次调高后即可恢复，最高不超过授予令牌的权限。"
+    },
+    "wizard": {
+      "title": "创建访问令牌",
+      "steps": {
+        "name": "名称",
+        "patients": "患者",
+        "access": "权限",
+        "confirm": "确认",
+        "token": "令牌"
+      },
+      "name": "令牌名称",
+      "nameHelp": "便于识别，例如\"我笔记本上的助手\"",
+      "days": "有效期（天）",
+      "daysHelp": "最多 {{max}} 天",
+      "patients": "患者",
+      "patientsHelp": "仅限您拥有的患者",
+      "noPatients": "您没有可授权的自有患者。",
+      "patientRequired": "多名患者时必需",
+      "accessIntro": "默认情况下，令牌获得当前的访问设置。选择\"限制此令牌\"可进行更改。",
+      "restrict": "限制此令牌",
+      "summary": "令牌\"{{name}}\"。患者：{{names}}。有效天数：{{days}}。",
+      "next": "下一步",
+      "back": "上一步",
+      "create": "创建令牌",
+      "noAccess": "请先在\"代理可以访问的内容\"中设置权限。",
+      "created": "访问令牌已创建。",
+      "secretOnce": "请立即复制此令牌，之后不会再次显示。",
+      "done": "完成"
+    },
+    "errors": {
+      "mcp_instance_off": "此服务器已关闭 AI 访问 (MCP)。",
+      "mcp_not_allowed": "管理员尚未允许您的账户使用 AI 访问 (MCP)。",
+      "mcp_off": "创建令牌前请先开启 AI 代理访问。",
+      "invalid_scopes": "该访问级别不可用。",
+      "no_access": "令牌至少需要一种记录的访问权限。",
+      "scopes_exceed_access": "令牌的权限不能超过您的设置。",
+      "patient_not_found": "找不到一名或多名患者。",
+      "patient_read_required": "要选择多名患者，请先授予代理读取患者信息的权限。",
+      "token_limit": "有效令牌过多，请撤销不再使用的令牌。",
+      "invalid_expiry": "请为令牌选择更短的有效期。",
+      "invalid_token_name": "请输入不含控制字符的名称。",
+      "no_patients": "请至少选择一名患者。"
     }
   }
 }

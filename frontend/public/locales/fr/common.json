@@ -1,7 +1,7 @@
 {
   "actions": {
-    "delete": "Delete",
-    "view": "View"
+    "delete": "Supprimer",
+    "view": "Afficher"
   },
   "allergies": {
     "messages": {
@@ -12,20 +12,17 @@
     "addNew": "Ajouter nouveau",
     "back": "Retour",
     "cancelSelection": "Annuler la sélection",
-    "clear": "Clear",
+    "clear": "Effacer",
     "create": "Créer",
     "delete": "Supprimer",
     "done": "Fait",
     "link": "Connecter",
-    "linkCondition": "Connecter condition",
-    "linkConditions": "Connecter conditions",
-    "linkEquipment": "Connecter équipment",
+    "linkEquipment": "Connecter équipement",
     "linkLabResult": "Connecter résultat d'analyse",
     "linkMedication": "Connecter médicament",
     "linkMedications": "Connecter médicaments",
-    "linkProcedure": "Link Procedure",
-    "linkTreatment": "Link Treatment",
     "linkVisit": "Connecter visite",
+    "openCalendar": "Ouvrir le calendrier",
     "print": "Imprimer",
     "refresh": "Rafraîchir",
     "restore": "Restaurer",
@@ -61,8 +58,6 @@
         "snomedCode": "Code de terminologie clinique SNOMED",
         "tags": "Ajoutez des étiquettes pour catégoriser et organiser les conditions"
       },
-      "labResultsDescription": "Link lab results that relate to or monitor this condition.",
-      "medicationsDescription": "Connectez les médicaments utilisés pour traiter ou gérer cette condition.",
       "placeholders": {
         "codeDescription": "Description du code médical",
         "conditionName": "Saisissez le nom de la condition",
@@ -72,10 +67,9 @@
         "severity": "Sélectionnez la sévérité",
         "snomedCode": "ex : 44054006"
       },
-      "saveFirstToLinkLabResults": "Save the condition first, then return to edit mode to link lab results.",
       "saving": "Sauvegarde de la condition...",
       "severity": {
-        "lifeThreatening": "Critique",
+        "lifeThreatening": "Danger mortel",
         "mild": "Bénigne",
         "moderate": "Modérée",
         "severe": "Sévère"
@@ -107,6 +101,11 @@
       "icd10": "CIM-10"
     }
   },
+  "device": {
+    "name": "{{browser}} sur {{os}}",
+    "unknown": "Navigateur inconnu",
+    "mcpClient": "Client MCP"
+  },
   "emergencyContacts": {
     "actions": {
       "addNew": "Ajouter un contact d'urgence"
@@ -134,7 +133,6 @@
     },
     "viewModal": {
       "contactInfo": "📞 Informations de contact",
-      "editContact": "Editer le contact",
       "icon": "🚨",
       "notes": "📝 Notes",
       "primaryPhone": "Téléphone primaire",
@@ -144,8 +142,8 @@
   },
   "equipment": {
     "addEquipment": "Ajouter de l'équipement",
-    "addFirstEquipment": "Ajouter votre premier équipment",
-    "editEquipment": "Editer un équipment",
+    "addFirstEquipment": "Ajouter votre premier équipement",
+    "editEquipment": "Editer un équipement",
     "fields": {
       "modelNumber": "Modèle",
       "nextService": "Prochain service",
@@ -153,7 +151,7 @@
       "serialNumber": "Numéro de série"
     },
     "form": {
-      "create": "Créer un équipment",
+      "create": "Créer un équipement",
       "lastService": "Dernière date de service",
       "manufacturerPlaceholder": "ex : ResMed, Philips",
       "modelNumber": "Numéro de modèle",
@@ -163,15 +161,15 @@
       "notesPlaceholder": "Notes supplémentaires sur cet équipement",
       "practitioner": "Prescrit par",
       "prescribedDate": "Date de prescription",
-      "saving": "Sauvegarde de l'équipment...",
+      "saving": "Sauvegarde de l'équipement...",
       "serialPlaceholder": "Numéro de série de l'équipement",
       "supplierPlaceholder": "Fournisseur de l'équipement",
       "type": "Type d'équipement",
       "update": "Mettre à jour l'équipement",
       "usageInstructions": "Instructions d'usage",
-      "usagePlaceholder": "Comment utiliser ces équipement"
+      "usagePlaceholder": "Comment utiliser cet équipement"
     },
-    "loading": "Chargement de l'équipment...",
+    "loading": "Chargement de l'équipement...",
     "noEquipmentFound": "Aucun équipement trouvé",
     "startAdding": "Commencez par ajouter votre premier équipement médical.",
     "viewModal": {
@@ -195,7 +193,7 @@
     "addFamilyMember": "Ajouter un membre de la famille",
     "card": {
       "addCondition": "Ajouter une condition",
-      "age": "Age",
+      "age": "Âge",
       "birthYear": "Année de naissance",
       "cannotEditSharedMember": "Impossible d'éditer un membre partagé",
       "conditions": "conditions",
@@ -302,23 +300,47 @@
     "clear": "Effacer",
     "itemCount": "{{filtered}} sur {{total}} objets",
     "title": "Filtres et recherche",
-    "toggle": "Basculer les filtres",
+    "toggle": "Activer les filtres",
+    "placeholders": {
+      "status": "Statut",
+      "medicationType": "Type de médicament",
+      "category": "Catégorie",
+      "prescriber": "Médecin prescrivant",
+      "pharmacy": "Pharmacie",
+      "dateRange": "Plage temporelle",
+      "orderedDate": "Date de prescription",
+      "completedDate": "Date de complétion",
+      "results": "Résultats",
+      "priority": "Priorité",
+      "files": "Fichiers",
+      "sortBy": "Trier par"
+    },
+    "sortAscending": "A-Z",
+    "sortDescending": "Z-A",
     "defaults": {
-      "all": "Tous",
-      "completedDate": {
-        "all": "Toutes les dates d'achèvement"
+      "all": "Tout",
+      "status": {
+        "all": "Tous les status",
+        "active": "Actif",
+        "inactive": "Inactif"
       },
       "dateRange": {
-        "all": "Toutes périodes",
-        "lastYear": "L'an passé",
-        "month": "Ce mois-ci",
-        "pastYear": "12 derniers mois",
+        "all": "Depuis toujours",
         "today": "Aujourd'hui",
         "week": "Cette semaine",
-        "year": "Cette année"
+        "month": "Ce mois",
+        "year": "Cette année",
+        "pastYear": "Les 12 derniers mois",
+        "lastYear": "L'an dernier"
+      },
+      "result": {
+        "all": "Tous les résultats"
+      },
+      "type": {
+        "all": "Tous les types"
       },
       "files": {
-        "all": "Tous les dossiers"
+        "all": "Toutes les entrées"
       },
       "medicationType": {
         "all": "Tous les types"
@@ -326,34 +348,10 @@
       "orderedDate": {
         "all": "Toutes les dates de prescription"
       },
-      "result": {
-        "all": "Tous les résultats"
-      },
-      "status": {
-        "active": "Actif",
-        "all": "Tous les statuts",
-        "inactive": "Inactif"
-      },
-      "type": {
-        "all": "Tous les types"
+      "completedDate": {
+        "all": "Toutes les dates de complétion"
       }
-    },
-    "placeholders": {
-      "category": "Catégorie",
-      "completedDate": "Date d'achèvement",
-      "dateRange": "Plage temporelle",
-      "files": "Fichiers",
-      "medicationType": "Type de médicament",
-      "orderedDate": "Date de prescription",
-      "pharmacy": "Pharmacie",
-      "prescriber": "Prescripteur",
-      "priority": "Priorité",
-      "results": "Résultats",
-      "sortBy": "Trier par",
-      "status": "Statut"
-    },
-    "sortAscending": "A-Z",
-    "sortDescending": "Z-A"
+    }
   },
   "immunizations": {
     "addImmunization": "Ajouter une nouvelle immunisation",
@@ -407,7 +405,7 @@
       "vaccineNamePlaceholder": "ex : vaccin contre la grippe, COVID-19, DTP"
     },
     "history": {
-      "noPatient": "Sélectionnez un patient pour afficher l'historique."
+      "noPatient": "Sélectionnez un patient pour voir son historique."
     },
     "loadingImmunizations": "Chargement des immunisations...",
     "noImmunizationsFound": "Aucune immunisation trouvée",
@@ -416,7 +414,7 @@
     },
     "tabs": {
       "history": "Historique",
-      "records": "Enregistrements"
+      "records": "Données"
     },
     "viewModal": {
       "adminDetails": "Détails d'administration",
@@ -426,6 +424,26 @@
       "tradeName": "Nom commercial",
       "vaccineInfo": "Informations sur le vaccin"
     }
+  },
+  "inlineCreate": {
+    "add": {
+      "condition": "Ajouter condition",
+      "injury": "Ajouter blessure",
+      "medication": "Ajouter médicament",
+      "treatment": "Ajouter traitement",
+      "labResult": "Ajouter résultat d'analyse",
+      "equipment": "Ajouter équipement",
+      "procedure": "Ajouter procédure",
+      "symptom": "Ajouter symptôme",
+      "visit": "Ajouter visite"
+    },
+    "createError": "Création impossible. Veuillez réessayer.",
+    "created": "Création réussie.",
+    "createdLinked": "Création et connexion réussies.",
+    "createdPending": "Création réussie. La connexion sera effectuée au moment de la sauvegarde.",
+    "linkFailed": "Création réussie, mais connexion impossible. Celle-ci peut être réalisée depuis la liste.",
+    "loadError": "Impossible d'ouvrir ce formulaire. Rien dans le dialogue en arrière-plan n'a été modifié. Veuillez réessayer.",
+    "uploadFailed": "Création réussie, mais certains fichiers n'ont pas pu être téléversés. Vous pouvez les ajouter en éditant l'entrée."
   },
   "insurance": {
     "actions": {
@@ -499,60 +517,41 @@
   "key": "Par défaut {{var}}",
   "labels": {
     "addCustom": "+ Ajouter \"{{value}}\"",
-    "cancelEdit": "Cancel edit",
     "conditionsAvailableToLink": "{{count}} conditions pouvant être connectées",
-    "deleteRelationship": "Delete relationship",
-    "editRelationship": "Edit relationship",
-    "expectedFrequency": "Expected frequency",
-    "labResultsAvailableToLink_one": "{{count}} lab results available to link",
-    "labResultsAvailableToLink_other": "{{count}} lab results available to link",
-    "linkedLabResults": "Résultats de laboratoire connectés",
-    "linkedMedications": "Médicaments connectés",
+    "expectedFrequency": "Fréquence attendue",
+    "labResultsAvailableToLink_one": "{{count}} résultat d'analyse pouvant être connecté",
+    "labResultsAvailableToLink_other": "{{count}} résultats d'analyse pouvant être connectés",
     "loading": "Chargement...",
-    "loadingLabResults": "Chargement des résultats de laboratoire...",
+    "verifyingAuthentication": "Vérification de l'authentification...",
     "loadingOption": "Chargement : {{option}}...",
-    "loadingRelatedConditions": "Chargement des conditions connectées...",
     "medicationsAvailableToLink": "{{count}} médicaments pouvant être connectés",
     "new": "Nouveau",
     "no": "Non",
-    "noConditionsLinked": "Aucune condition connectée à ce résultat d'analyse",
     "noConditionsLinkedToMedication": "Aucune condition connectée à ce médicament",
-    "noDate": "No date",
+    "noDate": "Aucune date",
     "noEncountersLinked": "Aucune visite connectée à ce traitement",
     "noEquipmentLinked": "Aucun équipement connecté à ce traitement",
     "noLabResultsLinked": "Aucun résultat d'analyse connecté à cette visite",
-    "noLabResultsLinkedToCondition": "Aucun résultat d'analyse connecté à cette condition",
     "noMedicationsLinked": "Aucun médicament connecté à cette condition",
-    "noMedicationsLinkedToLabResult": "No medications linked to this lab result",
     "none": "Aucun",
-    "noProceduresLinked": "No procedures linked to this lab result",
     "noRating": "Aucun avis",
     "notAvailable": "N/A",
     "notCompleted": "Non complété(e)",
-    "noTreatmentsLinked": "No treatments linked to this lab result",
-    "noVisitsLinked": "Aucune visite connectée à ce résultat d'analyse",
+    "opensInNewTab": "(s'ouvre dans un nouvel onglet)",
     "ordered": "Prescrit",
     "phoneNumber": "Numéro de téléphone",
     "pleaseTryAgain": "Veuillez réessayer.",
     "ratingStars": "{{count}}/5 étoiles",
     "ratingStars_one": "{{count}}/5 étoile",
     "ratingStars_other": "{{count}}/5 étoiles",
-    "saveRelationship": "Save relationship",
-    "selectPurpose": "Sélectionnez le but",
     "viewDetails": "Voir les détails",
     "viewPharmacyDetails": "Voir les détails de la pharmacie",
-    "visitDate": "Date de visite",
     "visitWebsite": "Visiter le site web ↗",
     "yes": "Oui"
   },
   "labResults": {
     "emptyLabResultMessage": "Vous avez créé un résultat d'analyse, mais sans y ajouter de composants d'analyse. Souhaitez-vous supprimer ce résultat d'analyse ?",
     "emptyLabResultWarning": "Résultat d'analyse créé, mais vide",
-    "form": {
-      "linkedVisits": "Visites connectées",
-      "linkVisitsDescription": "Associez ce résultat d'analyse aux visites où il a été prescrit ou examiné.",
-      "linkVisitsTitle": "Connecter aux visites"
-    },
     "labResultCreated": "Le résultat d'analyse \"{{testName}}\" a été créé. Vous pouvez désormais télécharger et analyser votre PDF.",
     "quickFormInstructions": "Saisissez un nom pour ce résultat d'analyse, puis vous pourrez téléverser et analyser votre PDF.",
     "quickImportModalTitle": "Importation PDF rapide - Etape {{step}} sur 2",
@@ -574,7 +573,6 @@
     },
     "loading": "Chargement des médicaments...",
     "modal": {
-      "editMedication": "Editer le médicament",
       "labels": {
         "alternativeName": "Nom alternatif",
         "form": "Forme",
@@ -608,79 +606,35 @@
   "messages": {
     "checkBackSoon": "Revenez bientôt pour des mises à jour !",
     "clearAll": "Tout effacer",
-    "confirmRemoveConditionRelationship": "Voulez-vous vraiment supprimer cette connexion à une condition ?",
+    "confirmDeleteEntity": "Voulez-vous vraiment supprimer cette entrée de type : {{entity}} ?",
+    "entityCreated": "{{entity}} créé(e) avec succès !",
+    "entityUpdated": "{{entity}} mis(e) à jour avec succès !",
+    "entityDeleted": "{{entity}} supprimé(e) avec succès !",
     "confirmRemoveEquipmentRelationship": "Voulez-vous vraiment supprimer cette connexion à un équipement ?",
     "confirmRemoveLabResultLink": "Supprimer cette connexion à un résultat d'analyse ?",
-    "confirmRemoveLabResultRelationship": "Remove this lab result link?",
-    "confirmRemoveMedicationLink": "Remove this medication link?",
+    "confirmRemoveLabResultRelationship": "Supprimer cette connexion à un résultat d'analyse ?",
     "confirmRemoveMedicationRelationship": "Voulez-vous vraiment supprimer cette connexion à un médicament ?",
-    "confirmRemoveProcedureLink": "Remove this procedure link?",
-    "confirmRemoveTreatmentLink": "Remove this treatment link?",
-    "confirmRemoveVisitLink": "Supprimer cette connexion à une visite ?",
     "displayError": "Impossible d'afficher cet objet. Veuillez rafraîchir la page.",
     "doNotClose": "Veuillez ne pas fermer ni quitter cette fenêtre",
     "failedToLinkLabResult": "Echec de la connexion au résultat d'analyse",
-    "failedToLinkMedication": "Failed to link medication",
-    "failedToLinkProcedure": "Failed to link procedure",
-    "failedToLinkTreatment": "Failed to link treatment",
-    "failedToLinkVisit": "Echec de la connexion à la visite",
     "failedToUnlinkLabResult": "Echec de la déconnexion du résultat d'analyse",
-    "failedToUnlinkMedication": "Failed to unlink medication",
-    "failedToUnlinkProcedure": "Failed to unlink procedure",
-    "failedToUnlinkTreatment": "Failed to unlink treatment",
-    "failedToUnlinkVisit": "Echec de la déconnexion de la visite",
-    "failedToUpdateRelationship": "Echec de la mise à jour de la connexion",
     "processing": "Traitement en cours...",
     "selectLabResult": "Veuillez sélectionner un résultat d'analyse",
-    "selectMedication": "Please select a medication",
-    "selectProcedure": "Please select a procedure",
-    "selectTreatment": "Please select a treatment",
-    "selectVisit": "Veuillez sélectionner une visite",
     "underDevelopment": "Cette section est actuellement en cours de développement.",
     "updateSuccess": "Mise à jour réussie"
   },
   "modals": {
-    "chooseConditionsToLink": "Choisissez des conditions à connecter",
-    "chooseConditionToLink": "Choisissez une condition à connecter",
-    "chooseLabResultsToLink": "Choose lab results to link",
     "chooseLabResultToLink": "Choisissez un résultat d'analyse à connecter",
-    "chooseMedicationToLink": "Choisissez des médicaments à connecter",
-    "chooseOneMedicationToLink": "Choose a medication to link",
-    "chooseProcedureToLink": "Choose a procedure to link",
-    "chooseTreatmentToLink": "Choose a treatment to link",
-    "chooseVisitToLink": "Choisissez une visite à connecter",
-    "describeConditionRelevance": "Décrivez quel rapport cette condition a avec le résultat d'analyse (optionnel)",
     "describeConditionRelevanceMedication": "Décrivez quel rapport cette condition a avec le médicament",
-    "describeLabResultRelevance": "Décrivez quel rapport ce résultat d'analyse a avec cette visite",
-    "describeMedicationLabResultRelevance": "Describe how this medication relates to this lab result",
     "describeMedicationRelevance": "Décrivez quel rapport ce médicament a avec cette condition",
-    "describeProcedureRelevance": "Describe how this procedure relates to this lab result",
-    "describeTreatmentRelevance": "Describe how this treatment relates to this lab result",
-    "describeVisitRelevance": "Décrivez quel rapport cette visite a avec ce résultat d'analyse",
-    "expectedFrequencyPlaceholder": "e.g. Monthly, Every 3 months",
     "linkConditionsToMedication": "Connecter des conditions à un médicament",
-    "linkConditionToLabResult": "Connecter une condition à un résultat d'analyse",
-    "linkLabResultsToCondition": "Link Lab Results to Condition",
     "linkLabResultToVisit": "Connecter un résultat d'analyse à une visite",
     "linkMedicationsToCondition": "Connecter des médicaments à une condition",
-    "linkMedicationToLabResult": "Link Medication to Lab Result",
-    "linkProcedureToLabResult": "Link Procedure to Lab Result",
-    "linkTreatmentToLabResult": "Link Treatment to Lab Result",
-    "linkVisitToLabResult": "Connecter une visite à un résultat d'analyse",
     "noRelevanceNoteProvided": "Aucune note de pertinence fournie",
-    "purpose": "But",
     "relevanceNote": "Note de pertinence",
     "relevanceNoteOptional": "Note de pertinence (optionnelle)",
-    "selectCondition": "Sélectionnez une condition",
     "selectConditions": "Sélectionnez des conditions",
-    "selectLabResult": "Sélectionnez un résultat d'analyse",
-    "selectLabResults": "Select Lab Results",
-    "selectMedication": "Select Medication",
-    "selectMedications": "Sélectionnez des médicaments",
-    "selectProcedure": "Select Procedure",
-    "selectPurpose": "Sélectionnez le but",
-    "selectTreatment": "Select Treatment",
-    "selectVisit": "Sélectionnez une visite"
+    "selectLabResult": "Sélectionnez un résultat d'analyse"
   },
   "noResults": "Aucun médecin trouvé",
   "pagination": {
@@ -740,8 +694,8 @@
       },
       "height": {
         "placeholder": {
-          "imperial": "p. ex. : 70",
-          "metric": "p. ex. : 175"
+          "imperial": "ex : 70",
+          "metric": "ex : 175"
         }
       },
       "lastName": {
@@ -785,8 +739,8 @@
       },
       "weight": {
         "placeholder": {
-          "imperial": "p. ex. : 150",
-          "metric": "p. ex. : 70"
+          "imperial": "ex : 150",
+          "metric": "ex : 70"
         }
       }
     },
@@ -857,7 +811,6 @@
     "loading": "Chargement des pharmacies...",
     "viewModal": {
       "contact": "INFORMATIONS DE CONTACT",
-      "editButton": "Editer la pharmacie",
       "location": "EMPLACEMENT",
       "storeNumber": "Numéro du magasin",
       "title": "Détails de la pharmacie"
@@ -871,11 +824,11 @@
       "subtitle": "Médecin"
     },
     "createInline": {
-      "buttonTooltip": "Nouveau praticien",
-      "createError": "Échec de la création du praticien. Veuillez réessayer.",
+      "buttonTooltip": "Nouveau médecin",
+      "createError": "Echec de la création du médecin. Veuillez réessayer.",
       "nameRequired": "Le nom est requis",
       "specialtyRequired": "La spécialité médicale est requise",
-      "successMessage": "Praticien créé et sélectionné"
+      "successMessage": "Médecin créé et sélectionné"
     },
     "createPracticeError": "Echec de la création de l'établissement. Veuillez réessayer.",
     "editPracticeError": "Echec du chargement de l'établissement pour l'éditer",
@@ -991,6 +944,38 @@
       "title": "Détails de la procédure"
     }
   },
+  "linkPanels": {
+    "addRelated": "Ajoutez {{items}} qui concernent {{record}}.",
+    "items": {
+      "medications": "des médicaments",
+      "labResults": "des résultats d'analyse",
+      "visits": "des visites",
+      "procedures": "des procédures",
+      "treatments": "des traitements",
+      "injuries": "des blessures",
+      "symptoms": "des symptômes",
+      "conditions": "des conditions",
+      "equipment": "des équipements médicaux",
+      "imagingStudies": "des examens d'imagerie"
+    },
+    "records": {
+      "visit": "cette visite",
+      "labResult": "ce résultat d'analyse",
+      "medication": "ce médicament",
+      "procedure": "cette procédure",
+      "condition": "cette condition",
+      "treatment": "ce traitement",
+      "injury": "cette blessure",
+      "symptom": "ce symptôme",
+      "imagingStudy": "cet examen d'imagerie"
+    }
+  },
+  "recordRelationships": {
+    "linkFailed": "L'entrée a été créée, mais certains liens de visite n'ont pas pu être sauvegardés. Vous pouvez les ajouter en éditant l'entrée.",
+    "labResultLinkFailed": "L'entrée a été créée, mais certains liens vers des résultats d'analyse n'ont pas pu être sauvegardés. Vous pouvez les ajouter en éditant l'entrée.",
+    "imagingStudyLinkFailed": "L'entrée a été créée, mais certains liens vers des examens d'imagerie n'ont pas pu être sauvegardés. Vous pouvez les ajouter en éditant l'entrée.",
+    "recordLinkFailed": "L'entrée a été créée, mais certains liens n'ont pas pu être sauvegardés. Vous pouvez les ajouter en éditant l'entrée."
+  },
   "search": {
     "activeFilterCount": "{{count}} filtre(s) actif(s)",
     "activeFilterCount_one": "{{count}} filtre actif",
@@ -1005,9 +990,12 @@
     "columnType": "Type de données",
     "dateLabels": {
       "diagnosed": "Diagnostiqué(e)",
+      "donated": "Donné le",
       "given": "Donné(e)",
       "identified": "Identifié(e)",
+      "injured": "Blessé(e)",
       "performed": "Accompli(e)",
+      "prescribed": "Prescrit(e)",
       "recorded": "Enregistré(e)",
       "started": "Débuté(e)",
       "tested": "Analysé(e)",
@@ -1019,11 +1007,15 @@
     "expandFilters": "Développer les filtres",
     "fallbacks": {
       "allergy": "Allergie",
+      "donation": "Don",
       "encounter": "Visite",
+      "equipment": "Équipement",
       "immunization": "Immunisation",
+      "injury": "Blessure",
       "medication": "Médicament",
       "procedure": "Procédure",
-      "record": "Entrée"
+      "record": "Entrée",
+      "symptom": "Symptôme"
     },
     "filterByTag": "Filtrer par l'étiquette : {{tag}}",
     "filtered": "(filtré)",
@@ -1050,7 +1042,7 @@
     "popularTags": "Etiquettes populaires",
     "previewRecord": "Aperçu de la donnée",
     "recordTypes": "Types de données",
-    "removeTypeFilter": "Retirer le filtre : {{type}",
+    "removeTypeFilter": "Retirer le filtre : {{type}}",
     "resultCount": "{{count}} résultat(s)",
     "resultCount_one": "{{count}} résultat",
     "resultCount_other": "{{count}} résultats",
@@ -1065,7 +1057,6 @@
     "sortDateNewest": "Date (plus récent d'abord)",
     "sortDateOldest": "Date (plus ancien d'abord)",
     "sortRelevance": "Pertinence",
-    "sortTitle": "Titre",
     "subtitle": "Recherchez dans toutes les données de santé",
     "subtitles": {
       "result": "Résultat : {{value}}"
@@ -1085,6 +1076,7 @@
     "allergies": "Rechercher parmi les allergies, réactions, étiquettes...",
     "conditions": "Rechercher parmi les conditions, notes, étiquettes...",
     "emergencyContacts": "Rechercher parmi les contacts, liens de parenté, numéros de téléphone, adresses email...",
+    "equipment": "Rechercher équipements...",
     "familyHistory": "Rechercher parmi les membres de la famille, conditions, notes...",
     "generic": "Rechercher...",
     "immunizations": "Rechercher parmi les immunisations, vaccins, étiquettes...",
@@ -1107,6 +1099,7 @@
     "mildImpact": "Bénigne - Impact mineur",
     "moderate": "Modérée - Symptômes notables",
     "moderateImpact": "Modérée - Impact notable",
+    "none": "Aucun - Pas d'inconfort",
     "severe": "Sévère - Réaction significative",
     "severeImpact": "Sévère - Impact significatif"
   },
@@ -1185,7 +1178,6 @@
     "viewModal": {
       "acute": "Aigu",
       "confirmDeleteEpisode": "Voulez-vous vraiment supprimer cette crise ?",
-      "deleteSymptom": "Supprimer le symptôme",
       "editSymptom": "Editer le symptôme",
       "episodeHistory": "Historique des crises",
       "generalNotes": "Notes générales",
@@ -1228,6 +1220,7 @@
       "createFailed": "Echec de la création de l'étiquette",
       "deleteFailed": "Echec de la suppression de l'étiquette",
       "editFailed": "Echec de la mise à jour de l'étiquette",
+      "invalidCharacters": "Les étiquettes ne peuvent contenir que des lettres, des chiffres, et les symboles suivants : . - :",
       "loadFailed": "Echec du chargement des étiquettes",
       "replaceFailed": "Echec du remplacement de l'étiquette"
     },
@@ -1287,7 +1280,6 @@
     "createNew": "Créer nouveau",
     "form": {
       "createTreatment": "Créer un traitement",
-      "createWithLinks": "Création du plan de traitement et connexion des objets...",
       "creatingWithLinks": "Création du traitement et connexion des objets...",
       "descriptionDesc": "Brève description du traitement",
       "descriptionPlaceholder": "Décrivez le traitement",
@@ -1321,6 +1313,85 @@
       "updateTreatment": "Mettre à jour le traitement"
     },
     "linkExisting": "Connecter existant",
+    "links": {
+      "addEquipmentFailed": "Impossible de connecter l'équipement",
+      "chooseEquipment": "Choisir les équipements à connecter",
+      "chooseLabResults": "Choisir les résultats d'analyse à connecter",
+      "chooseMedications": "Choisir les médicaments à connecter",
+      "chooseVisits": "Choisir les visites à connecter",
+      "createAndLinkEquipment": "Créer et connecter l'équipement",
+      "deleteEquipmentFailed": "Impossible de supprimer la connexion de l'équipement",
+      "durationExample": "ex. : 2 semaines, jusqu'à disparition des symptômes",
+      "durationOptional": "Durée (optionnelle)",
+      "durationPlaceholder": "Durée (ex. : 2 semaines)",
+      "equipmentFallback": "ID de l'équipement : {{id}}",
+      "equipmentModalTitle": "Connecter des équipements au traitement",
+      "equipmentNotePlaceholder": "Décrivez le lien entre cet équipement et le traitement",
+      "expectedFrequencyDescription": "À quelle fréquence ce test doit être réalisé",
+      "expectedFrequencyExample": "ex. : mensuelle, hebdomadaire, au besoin",
+      "expectedFrequencyOptional": "Fréquence attendue (optionnelle)",
+      "expectedFrequencyPlaceholder": "Fréquence attendue (ex. : mensuelle)",
+      "labResultFallback": "ID du résultat d'analyse : {{id}}",
+      "labResultNotePlaceholder": "Décrivez le lien entre ce résultat d'analyse et le traitement",
+      "labResultsEmpty": "Connectez des résultats d'analyse pour suivre les tests de référence, de surveillance et d'évolution.",
+      "labResultsModalTitle": "Connecter des résultats d'analyse au traitement",
+      "linkSelectedCount": "Connecter la sélection ({{count}})",
+      "linkSettings": "Paramètres de connexion",
+      "loadEquipmentFailed": "Impossible de charger les connexions d'équipement",
+      "medicationFallback": "ID du médicament : {{id}}",
+      "medicationNotePlaceholder": "Décrivez le lien entre ce médicament et le traitement",
+      "medicationsEmpty": "Connectez des médicaments pour suivre ce qui est prescrit dans ce plan de traitement.",
+      "medicationsModalTitle": "Connecter des médicaments au traitement",
+      "model": "Modèle",
+      "overridePharmacy": "Remplacer la pharmacie",
+      "overridePrescriber": "Remplacer le prescripteur",
+      "pharmacy": "Pharmacie du traitement",
+      "pharmacyFallback": "Pharmacie n° {{id}}",
+      "prescriber": "Prescripteur du traitement",
+      "purposeDescription": "Pourquoi cette analyse fait partie du plan de traitement",
+      "purposeOptional": "But (optionnel)",
+      "result": "Résultat",
+      "selectEquipment": "Sélectionner des équipements",
+      "selectLabResults": "Sélectionner des résultats d'analyse",
+      "selectMedications": "Sélectionner des médicaments",
+      "selectPurpose": "Sélectionner un but",
+      "selectVisitType": "Sélectionner le type de visite",
+      "selectVisits": "Sélectionner des visites",
+      "specificDosageDescription": "Remplace la posologie par défaut du médicament pour ce traitement",
+      "specificDosageExample": "ex. : 400 mg 3 fois par jour pendant les repas",
+      "specificDosageOptional": "Posologie spécifique (optionnelle)",
+      "specificDosagePlaceholder": "Posologie spécifique (ex. : 400 mg 3 fois par jour)",
+      "specificFrequencyPlaceholder": "Fréquence (ex. : toutes les 8 heures)",
+      "specificSettingsDescription": "Réglages de l'équipement propres au traitement",
+      "specificSettingsExample": "ex. : Pression : 10 cmH2O, Débit : 2 l/min",
+      "specificSettingsOptional": "Réglages spécifiques (optionnels)",
+      "specificSettingsPlaceholder": "Réglages spécifiques (ex. : Pression : 10 cmH2O)",
+      "timingExample": "ex. : prendre 30 min avant la séance de kiné",
+      "timingOptional": "Instructions de prise (optionnelles)",
+      "timingPlaceholder": "Instructions de prise",
+      "updateEquipmentFailed": "Impossible de mettre à jour la connexion de l'équipement",
+      "usageFrequencyDescription": "À quelle fréquence cet équipement est utilisé pour ce traitement",
+      "usageFrequencyExample": "ex. : chaque nuit, au besoin, 3 fois par jour",
+      "usageFrequencyOptional": "Fréquence d'utilisation (optionnelle)",
+      "usageFrequencyPlaceholder": "Fréquence d'utilisation (ex. : chaque nuit, au besoin)",
+      "visitFallback": "Visite",
+      "visitLabel": "Libellé de la visite",
+      "visitLabelDescription": "Classez cette visite dans le plan de traitement",
+      "visitLabelOptional": "Libellé de la visite (optionnel)",
+      "visitLabels": {
+        "final": "Visite finale",
+        "followUp": "Suivi",
+        "initial": "Visite initiale",
+        "review": "Bilan"
+      },
+      "visitNotePlaceholder": "Décrivez le lien entre cette visite et le traitement",
+      "visitSequenceDescription": "Ordre de cette visite dans le plan de traitement",
+      "visitSequenceExample": "ex. : 1, 2, 3...",
+      "visitSequenceOptional": "Ordre de la visite (optionnel)",
+      "visitSequencePlaceholder": "Ordre de la visite (1, 2, 3...)",
+      "visitsEmpty": "Connectez des visites pour suivre les rendez-vous liés à ce plan de traitement.",
+      "visitsModalTitle": "Connecter des visites au traitement"
+    },
     "loadingTreatments": "Chargement des traitements...",
     "medications": {
       "default": "(depuis médicament)",
@@ -1332,8 +1403,10 @@
     },
     "mode": {
       "advancedDescription": "Plan centré sur les médicaments, avec des remplacements spécifiques à chaque médicament",
+      "confirmSimpleDropsMedications": "Le mode Simple ne connecte pas de médicaments. Passer en mode Simple et retirer les médicaments sélectionnés ?",
       "label": "Mode de traitement",
       "simple": "Simple",
+      "simpleBlockedByMedications": "Un plan de traitement enregistré ne peut pas passer en mode Simple tant que des médicaments y sont liés. Supprimez d'abord les liens dans l'onglet Médicaments.",
       "simpleDescription": "Suivi simple avec horaires et dosages"
     },
     "noEquipmentLinkedDescription": "Cherchez et connectez de l'équipement médical utilisé dans le cadre de ce traitement.",
@@ -1349,7 +1422,7 @@
       "practitionerId": "Médecin n°{{id}}",
       "schedule": "Horaires",
       "tabs": {
-        "equipment": "Equipment",
+        "equipment": "Équipement",
         "labs": "Résultats d'analyse",
         "schedule": "Horaires & Dosage"
       },
@@ -1358,15 +1431,14 @@
     }
   },
   "validation": {
-    "fieldRequired": "{{field}} is required",
-    "noPatientSelected": "No patient selected. Please select a patient first."
+    "fieldRequired": "Le champ {{field}} est requis",
+    "noPatientSelected": "Aucun patient sélectionné. Veuillez d'abord sélectionner un patient."
   },
   "viewToggle": {
     "cards": "Cartes",
-    "components": "Résultats des tests",
+    "components": "Composants",
     "label": "Mode d'affichage",
-    "labwork": "Analyses",
-    "stacked": "Empilé",
+    "labwork": "Résultats d'analyse",
     "table": "Tableau"
   },
   "visits": {
@@ -1379,10 +1451,7 @@
     "editVisit": "Editer la visite",
     "form": {
       "addVisit": "Ajouter une visite",
-      "chooseLabResultsToLink": "Choose lab results to link",
-      "labResultsDescription": "Link lab results relevant to this visit. You can set purpose and notes after creating the visit.",
       "savingVisit": "Sauvegarde de la visite...",
-      "selectLabResults": "Select Lab Results",
       "tabs": {
         "clinical": "Données cliniques",
         "visitInfo": "Informations sur la visite"
@@ -1391,8 +1460,8 @@
     },
     "loadingVisits": "Chargement des visites...",
     "notifications": {
-      "labResultLinkFailed": "Visit was created, but some lab results could not be linked. You can link them manually by editing the visit.",
-      "labResultLinkWarning": "Lab Result Linking Issue"
+      "relationshipLinkFailed": "La visite a été créée, mais certaines relations n'ont pas pu être sauvegardées. Vous pouvez les ajouter en éditant la visite.",
+      "relationshipLinkWarning": "Erreur de connexion des relations"
     },
     "noVisitsFound": "Aucune visite médicale trouvée",
     "table": {
@@ -1403,7 +1472,6 @@
     "viewModal": {
       "chiefComplaint": "Affection principale",
       "clinicalInformation": "Informations cliniques",
-      "editVisit": "Editer la visite",
       "followUpInstructions": "Instructions de suivi",
       "generalVisit": "Visite générale",
       "location": "Lieu",
@@ -1415,6 +1483,17 @@
       "title": "Visite - {{date}}",
       "treatmentPlan": "Plan de traitement",
       "visitInformation": "Informations sur la visite"
+    },
+    "relationships": {
+      "availableToLink": "{{count}} pouvant être connectés",
+      "confirmRemove": "Supprimer cette connexion ?",
+      "editLink": "Editer note de connexion",
+      "linkSelected": "Connecter la sélection",
+      "modalTitle": "Connecter {{section}}",
+      "none": "Rien de connecté pour l'instant.",
+      "purpose": "But",
+      "removeLink": "Supprimer la connexion",
+      "selectPlaceholder": "Choisissez les entrées à connecter"
     }
   },
   "vitals": {
@@ -1425,7 +1504,7 @@
       "locationPlaceholder": "En quel lieu ces mesures ont-elles été faites ?",
       "lockedByImport": "Géré par l'importation système",
       "missingPatientInfo": "Informations sur le patient manquantes",
-      "notesPlaceholder": "Notes supplémentaires sur les mesures des signes vitaux..",
+      "notesPlaceholder": "Notes supplémentaires sur les mesures des signes vitaux...",
       "pasteDateTimeDescription": "Saisissez ou collez la date/l'heure, ou cliquez sur le calendrier pour la sélectionner",
       "patientHeight": "Taille du patient : {{height}} pouces (d'après le profil)",
       "validation": {
@@ -1451,7 +1530,7 @@
         "systolicMin": "La PAS doit valoir au moins 50 mmHg",
         "temperatureMax": "La température ne peut pas dépasser {{max}}{{unit}}",
         "temperatureMin": "La température doit valoir au moins {{min}}{{unit}}",
-        "timeInFuture": "L'heure sélectionnée ne peut se situer dans le futur",
+        "timeInFuture": "L'heure sélectionnée ne peut pas se situer dans le futur",
         "weightMax": "Le poids ne peut pas dépasser {{max}} {{unit}}",
         "weightMin": "Le poids doit valoir au moins {{min}} {{unit}}"
       }

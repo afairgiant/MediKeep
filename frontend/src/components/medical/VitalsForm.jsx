@@ -8,7 +8,6 @@ import { notifySuccess, notifyError } from '../../utils/notifyTranslated';
 import {
   TextInput,
   NumberInput,
-  Textarea,
   Button,
   Group,
   Stack,
@@ -58,6 +57,10 @@ import {
 import { parseDateTimeString } from '../../utils/dateUtils';
 import { useDateFormat } from '../../hooks/useDateFormat';
 import logger from '../../services/logger';
+import NotesField from '../shared/NotesField';
+import FormErrorPopup from '../shared/FormErrorPopup';
+import RecordForm from '../shared/RecordForm';
+import './VitalsForm.css';
 
 const VitalsForm = ({
   vitals = null,
@@ -66,6 +69,7 @@ const VitalsForm = ({
   onSave,
   onCancel,
   isEdit = false,
+  formError = null,
 }) => {
   const { t } = useTranslation(['common', 'errors', 'shared']);
   // Fields locked from editing (e.g., glucose when editing a day with imported CGM data)
@@ -82,6 +86,13 @@ const VitalsForm = ({
   } = useDateFormat();
 
   const FIELD_CONFIGS = useMemo(() => {
+    // Sample value shown (faintly) in an empty field, e.g. "e.g., 120"
+    const example = value =>
+      t('vitals:form.exampleValue', {
+        value,
+        defaultValue: 'e.g., {{value}}',
+      });
+
     const ranges = validationRanges[unitSystem];
     const labels = unitLabels[unitSystem];
 
@@ -106,7 +117,7 @@ const VitalsForm = ({
         label: t('vitals:form.systolicBP', 'Systolic BP'),
         type: 'number',
         unit: t('vitals:units.mmHg', 'mmHg'),
-        placeholder: '120',
+        placeholder: example('120'),
         icon: IconHeart,
         min: 50,
         max: 300,
@@ -132,7 +143,7 @@ const VitalsForm = ({
         label: t('vitals:form.diastolicBP', 'Diastolic BP'),
         type: 'number',
         unit: t('vitals:units.mmHg', 'mmHg'),
-        placeholder: '80',
+        placeholder: example('80'),
         icon: IconHeart,
         min: 30,
         max: 200,
@@ -158,7 +169,7 @@ const VitalsForm = ({
         label: t('vitals:stats.heartRate', 'Heart Rate'),
         type: 'number',
         unit: t('vitals:units.bpm', 'BPM'),
-        placeholder: '72',
+        placeholder: example('72'),
         icon: IconActivity,
         min: 30,
         max: 250,
@@ -184,7 +195,7 @@ const VitalsForm = ({
         label: t('vitals:stats.temperature', 'Temperature'),
         type: 'number',
         unit: labels.temperature,
-        placeholder: unitSystem === 'imperial' ? '98.6' : '37.0',
+        placeholder: example(unitSystem === 'imperial' ? '98.6' : '37.0'),
         icon: IconThermometer,
         min: ranges.temperature.min,
         max: ranges.temperature.max,
@@ -212,7 +223,7 @@ const VitalsForm = ({
         label: t('vitals:stats.weight', 'Weight'),
         type: 'number',
         unit: labels.weight,
-        placeholder: unitSystem === 'imperial' ? '150' : '68',
+        placeholder: example(unitSystem === 'imperial' ? '150' : '68'),
         icon: IconWeight,
         min: ranges.weight.min,
         max: ranges.weight.max,
@@ -240,7 +251,7 @@ const VitalsForm = ({
         label: t('vitals:modal.respiratoryRate', 'Respiratory Rate'),
         type: 'number',
         unit: t('vitals:units.perMin', '/min'),
-        placeholder: '16',
+        placeholder: example('16'),
         icon: IconLungs,
         min: 5,
         max: 100,
@@ -266,7 +277,7 @@ const VitalsForm = ({
         label: t('vitals:card.oxygenSaturation', 'Oxygen Saturation'),
         type: 'number',
         unit: '%',
-        placeholder: '98',
+        placeholder: example('98'),
         icon: IconDroplet,
         min: 50,
         max: 100,
@@ -292,7 +303,7 @@ const VitalsForm = ({
         label: t('vitals:modal.bloodGlucose', 'Blood Glucose'),
         type: 'number',
         unit: t('vitals:units.mgdl', 'mg/dL'),
-        placeholder: '100',
+        placeholder: example('100'),
         icon: IconDropletFilled,
         min: 20,
         max: 800,
@@ -318,7 +329,7 @@ const VitalsForm = ({
         label: t('vitals:modal.a1c', 'A1C'),
         type: 'number',
         unit: '%',
-        placeholder: '5.7',
+        placeholder: example('5.7'),
         icon: IconDropletFilled,
         min: 0,
         max: 20,
@@ -344,7 +355,7 @@ const VitalsForm = ({
         label: t('vitals:modal.painScale', 'Pain Scale'),
         type: 'number',
         unit: t('vitals:form.painScaleUnit', '(0-10)'),
-        placeholder: '0',
+        placeholder: example('0'),
         icon: IconMoodSad,
         min: 0,
         max: 10,
@@ -419,13 +430,12 @@ const VitalsForm = ({
       },
       notes: {
         label: t('shared:tabs.notes', 'Notes'),
-        type: 'textarea',
+        type: 'markdown',
         placeholder: t(
           'vitals.form.notesPlaceholder',
           'Additional notes about the vital signs measurement...'
         ),
         icon: IconNotes,
-        rows: 3,
         validation: {
           maxLength: {
             value: 5000,
@@ -463,6 +473,8 @@ const VitalsForm = ({
   const [errors, setErrors] = useState({});
   const [warnings] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  // This form's own check failed: shown in the popup like a save error
+  const [checkError, setCheckError] = useState(null);
   const [touchedFields, setTouchedFields] = useState(new Set());
   // State for manual datetime text input (for copy-paste support)
   // Initialize empty, will be set by useEffect once hook is ready
@@ -693,9 +705,15 @@ const VitalsForm = ({
     setTouchedFields(new Set(Object.keys(FIELD_CONFIGS)));
 
     if (!validateForm()) {
-      notifyError('notifications:toasts.vitals.formErrors');
+      setCheckError(
+        t(
+          'notifications:toasts.vitals.formErrors',
+          'Please correct the form errors'
+        )
+      );
       return;
     }
+    setCheckError(null);
 
     setIsLoading(true);
 
@@ -760,7 +778,9 @@ const VitalsForm = ({
         }
       });
 
-      await onSave(processedData);
+      const saved = await onSave(processedData);
+      // false: the save failed and formError says why
+      if (saved === false) return;
       notifySuccess('notifications:toasts.vitals.savedSuccess', {
         interpolation: { action: isEdit ? 'updated' : 'recorded' },
       });
@@ -872,7 +892,7 @@ const VitalsForm = ({
                 <ActionIcon
                   variant="subtle"
                   onClick={() => setDatePickerOpened(o => !o)}
-                  aria-label={t('vitals:form.openCalendar', 'Open calendar')}
+                  aria-label={t('common:buttons.openCalendar', 'Open calendar')}
                 >
                   <IconCalendar size={16} />
                 </ActionIcon>
@@ -942,15 +962,15 @@ const VitalsForm = ({
       );
     }
 
-    if (config.type === 'textarea') {
+    if (config.type === 'markdown') {
       return (
-        <Textarea
+        <NotesField
           key={fieldName}
+          name={fieldName}
           label={config.label}
           placeholder={config.placeholder}
           value={value || ''} // Ensure value is never null or undefined
           onChange={e => handleInputChange(fieldName, e.target.value)}
-          rows={config.rows}
           error={error}
         />
       );
@@ -988,7 +1008,7 @@ const VitalsForm = ({
   };
 
   return (
-    <Stack gap="lg">
+    <Stack gap="lg" className="vitals-form">
       {/* Health warnings - applies globally */}
       {warnings.length > 0 && (
         <Alert
@@ -1007,7 +1027,10 @@ const VitalsForm = ({
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit}>
+      {/* Mark mandatory fields `required`: RecordForm checks them on every tab */}
+      <RecordForm onSubmit={handleSubmit}>
+        {/* Why a save failed, in a popup over the form (dismissed with OK) */}
+        <FormErrorPopup error={checkError || formError} />
         <Stack gap="lg">
           <Tabs value={activeTab} onChange={setActiveTab}>
             <Tabs.List>
@@ -1194,7 +1217,7 @@ const VitalsForm = ({
             </Button>
           </Group>
         </Stack>
-      </form>
+      </RecordForm>
     </Stack>
   );
 };

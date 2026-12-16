@@ -185,13 +185,17 @@
   "description": "Configurez comment vous recevez des notifications pour les événements importants",
   "error": "Echec du chargement des paramètres de notification",
   "events": {
+    "backup_code_used": {
+      "description": "Quand un code de secours est utilisé pour vous connecter",
+      "name": "Code de secours utilisé"
+    },
     "backup_completed": {
-      "description": "Quand un backup se termine avec succès",
-      "name": "Succès de backup"
+      "description": "Quand une sauvegarde se termine avec succès",
+      "name": "Succès de sauvegarde"
     },
     "backup_failed": {
-      "description": "Quand un backup échoue",
-      "name": "Echec de backup"
+      "description": "Quand une sauvegarde échoue",
+      "name": "Echec de sauvegarde"
     },
     "immunization_due": {
       "description": "Quand une immunisation doit être réalisée",
@@ -221,13 +225,29 @@
       "description": "Quand votre compte reçoit une connexion depuis un nouvel appareil",
       "name": "Connexion depuis un nouvel appareil"
     },
+    "mcp_access_reset": {
+      "description": "Lorsque le serveur révoque tous les jetons MCP : MCP a été désactivé sur le serveur ou une sauvegarde a été restaurée",
+      "name": "Tous les jetons MCP révoqués"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Lorsqu'un administrateur désactive votre accès MCP ou révoque vos jetons MCP",
+      "name": "Accès IA révoqué (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "Lorsqu'un jeton MCP est créé pour votre compte",
+      "name": "Jeton MCP créé"
+    },
     "medication_reminder_due": {
-      "description": "Quand il est temps de prendre un médicament programmé",
-      "name": "Rappel de médicament"
+      "description": "Quand il est temps de prendre un médicament donné",
+      "name": "Rappel de prise de médicament"
     },
     "password_changed": {
       "description": "Quand votre mot de passe est modifié",
       "name": "Mot de passe modifié"
+    },
+    "sessions_revoked": {
+      "description": "Quand vos autres appareils sont déconnectés",
+      "name": "Autres appareils déconnectés"
     },
     "share_revoked": {
       "description": "Quand l'accès à un dossier partagé est révoqué",
@@ -236,6 +256,18 @@
     "test_notification": {
       "description": "Notification de test manuelle",
       "name": "Notification de test"
+    },
+    "two_factor_disabled": {
+      "description": "Quand la double authentification est désactivée pour votre compte",
+      "name": "Double authentification désactivée"
+    },
+    "two_factor_failures": {
+      "description": "Quand votre mot de passe est utilisé mais que trop de codes de double authentification sont incorrects",
+      "name": "Codes incorrects répétés"
+    },
+    "visit_reminder_due": {
+      "description": "Avant une visite à venir",
+      "name": "Rappel de visite"
     }
   },
   "history": {
@@ -284,7 +316,7 @@
       "loginFailed": "Echec de la connexion",
       "loginRequired": "Veuillez vous connecter pour accéder à cette page",
       "loginSuccess": "Connexion réussie !",
-      "logoutIncomplete": "Vous avez été déconnecté sur cet appareil, mais le serveur ne l'a pas confirmé. Fermez votre navigateur par sécurité.",
+      "logoutIncomplete": "Vous avez été déconnecté(e) sur cet appareil, mais le serveur ne l'a pas confirmé. Veuillez fermer votre navigateur pour vous en assurer.",
       "logoutSuccess": "Déconnexion réussie",
       "sessionExpired": "La session a expiré pour cause d'inactivité.",
       "sessionExpiredLogin": "Session expirée. Veuillez vous reconnecter.",
@@ -379,12 +411,29 @@
       "templateSaveFailed": "Echec de la sauvegarde du modèle",
       "validationError": "Erreur de validation"
     },
+    "security": {
+      "backupCodesLow_one": "Il vous reste {{count}} code de secours. Générez-en de nouveaux dans les Paramètres.",
+      "backupCodesLow_other": "Il vous reste {{count}} codes de secours. Générez-en de nouveaux dans les Paramètres.",
+      "backupCodesRegenerated": "Nouveaux codes de secours générés. Les anciens ne fonctionnent plus.",
+      "lockoutCleared": "{{username}} peut de nouveau essayer de se connecter.",
+      "lockoutClearFailed": "Impossible de lever le blocage de connexion. Veuillez réessayer.",
+      "otherSessionsFailed": "Impossible de déconnecter vos autres appareils. Veuillez réessayer.",
+      "otherSessionsSignedOut": "Vos autres appareils ont été déconnectés.",
+      "printBlocked": "La fenêtre d'impression a été bloquée par votre navigateur. Autorisez les fenêtres pop-up pour ce site ou utilisez plutôt Télécharger.",
+      "trustedDeviceForgetFailed": "Impossible d'oublier l'appareil. Veuillez réessayer.",
+      "trustedDeviceForgotten": "Ce navigateur demandera un code à sa prochaine connexion.",
+      "trustedDevicesForgotten": "Tous les navigateurs demanderont un code à leur prochaine connexion.",
+      "twoFactorDisabled": "Authentification à deux facteurs désactivée.",
+      "twoFactorEnabled": "Authentification à deux facteurs activée. Vos autres appareils ont été déconnectés.",
+      "twoFactorResetByAdmin": "Double authentification désactivée pour {{username}}.",
+      "twoFactorResetFailed": "Impossible de réinitialiser la double authentification. Veuillez réessayer."
+    },
     "settings": {
       "cleanupComplete": "Nettoyage complété : {{cleaned}} fichiers nettoyés, {{deleted}} fichiers supprimés",
       "cleanupFailed": "Echec du nettoyage des fichiers. Veuillez réessayer ultérieurement.",
       "noOutOfSync": "Aucun fichier désynchronisé à nettoyer",
-      "saved": "Paramètres enregistrés avec succès",
-      "saveFailed": "Échec de l'enregistrement des paramètres",
+      "saved": "Paramètres sauvegardés avec succès",
+      "saveFailed": "Echec de la sauvegarde des paramètres",
       "sessionTimeoutUpdated": "Expiration de session mise à jour pour durer désormais {{minutes}} minutes. Votre session a été rafraîchie."
     },
     "sharing": {
@@ -420,6 +469,39 @@
       "formErrors": "Veuillez corriger les erreurs de formulation",
       "savedSuccess": "Signes vitaux {{action}} avec succès !",
       "saveFailed": "Echec : {{action}} des signes vitaux"
+    },
+    "mcp": {
+      "turnedOn": "Accès des agents IA activé.",
+      "turnedOff": "Accès des agents IA désactivé.",
+      "accessSaved": "Accès des agents enregistré.",
+      "tokenRevoked": "Jeton révoqué.",
+      "saveFailed": "Impossible d'enregistrer les réglages MCP. Réessayez.",
+      "revokeFailed": "Impossible de révoquer le jeton. Réessayez."
+    },
+    "adminUsers": {
+      "loadFailed": "Impossible de charger les utilisateurs. Veuillez réessayer.",
+      "roleChanged": "Le rôle de {{username}} a été modifié.",
+      "roleChangeFailed": "Impossible de modifier le rôle. Veuillez réessayer.",
+      "passwordReset": "Le mot de passe de {{username}} a été réinitialisé.",
+      "passwordResetFailed": "Impossible de réinitialiser le mot de passe. Veuillez réessayer.",
+      "forceChangeFailed": "Le mot de passe a été réinitialisé, mais son changement à la prochaine connexion n'a pas pu être imposé.",
+      "activated": "{{username}} a été activé.",
+      "deactivated": "{{username}} a été désactivé.",
+      "statusFailed": "Impossible de modifier l'état du compte. Veuillez réessayer.",
+      "deleted": "{{username}} a été supprimé.",
+      "deleteFailed": "Impossible de supprimer l'utilisateur. Veuillez réessayer."
+    },
+    "adminMcp": {
+      "failed": "L'opération a échoué. Veuillez réessayer.",
+      "userAllowed": "{{username}} peut désormais activer l'accès IA.",
+      "userDisallowed": "{{username}} ne peut plus utiliser l'accès IA.",
+      "tokenRevoked": "Jeton révoqué.",
+      "userTokensRevoked": "Tous les jetons de {{username}} ont été révoqués.",
+      "bulk": {
+        "allow": "Autorisé. Utilisateurs : {{users}}.",
+        "disallow": "Interdit. Utilisateurs : {{users}}. Jetons révoqués : {{tokens}}.",
+        "revoke": "Jetons révoqués : {{tokens}}."
+      }
     }
   },
   "validation": {

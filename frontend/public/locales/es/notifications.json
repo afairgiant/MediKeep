@@ -185,6 +185,10 @@
   "description": "Configure cómo recibir notificaciones de eventos importantes",
   "error": "Error al cargar la configuración de notificaciones",
   "events": {
+    "backup_code_used": {
+      "description": "Cuando se usa un código de respaldo para iniciar sesión en su cuenta",
+      "name": "Código de respaldo usado"
+    },
     "backup_completed": {
       "description": "Cuando una copia de seguridad se completa con éxito",
       "name": "Copia de seguridad completada"
@@ -221,6 +225,18 @@
       "description": "Cuando se accede a su cuenta desde un nuevo dispositivo",
       "name": "Inicio de sesión desde nuevo dispositivo"
     },
+    "mcp_access_reset": {
+      "description": "Cuando el servidor revoca todos los tokens MCP: se desactivó MCP en el servidor o se restauró una copia de seguridad",
+      "name": "Todos los tokens MCP revocados"
+    },
+    "mcp_access_revoked_by_admin": {
+      "description": "Cuando un administrador desactiva su acceso MCP o revoca sus tokens MCP",
+      "name": "Acceso de IA revocado (MCP)"
+    },
+    "mcp_token_created": {
+      "description": "Cuando se crea un token MCP para su cuenta",
+      "name": "Token MCP creado"
+    },
     "medication_reminder_due": {
       "description": "Cuando es hora de tomar un medicamento programado",
       "name": "Recordatorio de medicamento"
@@ -229,6 +245,10 @@
       "description": "Cuando se cambia su contraseña",
       "name": "Contraseña cambiada"
     },
+    "sessions_revoked": {
+      "description": "Cuando se cierra la sesión en sus otros dispositivos",
+      "name": "Otros dispositivos desconectados"
+    },
     "share_revoked": {
       "description": "Cuando se revoca el acceso a registros compartidos",
       "name": "Acceso compartido revocado"
@@ -236,6 +256,18 @@
     "test_notification": {
       "description": "Notificación de prueba manual",
       "name": "Notificación de prueba"
+    },
+    "two_factor_disabled": {
+      "description": "Cuando se desactiva la verificación en dos pasos de su cuenta",
+      "name": "Verificación en dos pasos desactivada"
+    },
+    "two_factor_failures": {
+      "description": "Cuando se usa su contraseña pero demasiados códigos de verificación son incorrectos",
+      "name": "Códigos incorrectos repetidos"
+    },
+    "visit_reminder_due": {
+      "description": "Antes de una próxima consulta",
+      "name": "Recordatorio de consulta"
     }
   },
   "history": {
@@ -379,6 +411,23 @@
       "templateSaveFailed": "Error al guardar la plantilla",
       "validationError": "Error de validación"
     },
+    "security": {
+      "backupCodesLow_one": "Le queda {{count}} código de respaldo. Genere otros nuevos en Configuración.",
+      "backupCodesLow_other": "Le quedan {{count}} códigos de respaldo. Genere otros nuevos en Configuración.",
+      "backupCodesRegenerated": "Nuevos códigos de respaldo generados. Los anteriores ya no funcionan.",
+      "lockoutCleared": "{{username}} puede volver a intentar iniciar sesión.",
+      "lockoutClearFailed": "No se pudo eliminar el bloqueo de inicio de sesión. Inténtelo de nuevo.",
+      "otherSessionsFailed": "No se pudo cerrar la sesión en sus otros dispositivos. Inténtelo de nuevo.",
+      "otherSessionsSignedOut": "Se ha cerrado la sesión en sus otros dispositivos.",
+      "printBlocked": "Su navegador ha bloqueado la ventana de impresión. Permita las ventanas emergentes para este sitio o use Descargar.",
+      "trustedDeviceForgetFailed": "No se pudo olvidar el dispositivo. Inténtelo de nuevo.",
+      "trustedDeviceForgotten": "Ese navegador pedirá un código en su próximo inicio de sesión.",
+      "trustedDevicesForgotten": "Todos los navegadores pedirán un código en su próximo inicio de sesión.",
+      "twoFactorDisabled": "Autenticación en dos pasos desactivada.",
+      "twoFactorEnabled": "Autenticación en dos pasos activada. Se ha cerrado la sesión en sus otros dispositivos.",
+      "twoFactorResetByAdmin": "Verificación en dos pasos desactivada para {{username}}.",
+      "twoFactorResetFailed": "No se pudo restablecer la verificación en dos pasos. Inténtelo de nuevo."
+    },
     "settings": {
       "cleanupComplete": "Limpieza completada: {{cleaned}} archivos limpiados, {{deleted}} archivos eliminados",
       "cleanupFailed": "Error al limpiar los archivos. Por favor, inténtelo de nuevo más tarde.",
@@ -420,6 +469,39 @@
       "formErrors": "Por favor, corrija los errores del formulario",
       "savedSuccess": "¡Signos vitales {{action}} con éxito!",
       "saveFailed": "Error al {{action}} los signos vitales"
+    },
+    "mcp": {
+      "turnedOn": "Acceso de agentes de IA activado.",
+      "turnedOff": "Acceso de agentes de IA desactivado.",
+      "accessSaved": "Acceso de agentes guardado.",
+      "tokenRevoked": "Token revocado.",
+      "saveFailed": "No se pudo guardar la configuración MCP. Inténtelo de nuevo.",
+      "revokeFailed": "No se pudo revocar el token. Inténtelo de nuevo."
+    },
+    "adminUsers": {
+      "loadFailed": "No se pudieron cargar los usuarios. Inténtelo de nuevo.",
+      "roleChanged": "Se cambió el rol de {{username}}.",
+      "roleChangeFailed": "No se pudo cambiar el rol. Inténtelo de nuevo.",
+      "passwordReset": "Se restableció la contraseña de {{username}}.",
+      "passwordResetFailed": "No se pudo restablecer la contraseña. Inténtelo de nuevo.",
+      "forceChangeFailed": "La contraseña se restableció, pero no se pudo exigir un cambio en el próximo inicio de sesión.",
+      "activated": "Se activó a {{username}}.",
+      "deactivated": "Se desactivó a {{username}}.",
+      "statusFailed": "No se pudo actualizar el estado de la cuenta. Inténtelo de nuevo.",
+      "deleted": "Se eliminó a {{username}}.",
+      "deleteFailed": "No se pudo eliminar el usuario. Inténtelo de nuevo."
+    },
+    "adminMcp": {
+      "failed": "No se pudo completar. Inténtelo de nuevo.",
+      "userAllowed": "{{username}} ya puede activar el acceso de IA.",
+      "userDisallowed": "{{username}} ya no puede usar el acceso de IA.",
+      "tokenRevoked": "Token revocado.",
+      "userTokensRevoked": "Se revocaron todos los tokens de {{username}}.",
+      "bulk": {
+        "allow": "Permitido. Usuarios: {{users}}.",
+        "disallow": "No permitido. Usuarios: {{users}}. Tokens revocados: {{tokens}}.",
+        "revoke": "Tokens revocados: {{tokens}}."
+      }
     }
   },
   "validation": {

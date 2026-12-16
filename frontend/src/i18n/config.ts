@@ -29,6 +29,7 @@ const {
   vitals: vitalsEn,
   invitations: invitationsEn,
   documents: documentsEn,
+  imaging: imagingEn,
 } = bundledEn as Record<string, Record<string, unknown>>;
 
 i18n
@@ -61,6 +62,7 @@ i18n
         vitals: vitalsEn,
         invitations: invitationsEn,
         documents: documentsEn,
+        imaging: imagingEn,
       },
     },
 
@@ -79,6 +81,7 @@ i18n
       'vitals',
       'invitations',
       'documents',
+      'imaging',
     ],
     defaultNS: 'common',
 

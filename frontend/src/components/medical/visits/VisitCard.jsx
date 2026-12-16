@@ -5,6 +5,9 @@ import BaseMedicalCard from '../base/BaseMedicalCard';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import { navigateToEntity } from '../../../utils/linkNavigation';
 import logger from '../../../services/logger';
+import NotesView from '../../shared/NotesView';
+import { isUpcomingVisit, withStartTime } from '../../../utils/upcomingVisits';
+import { UPCOMING_BADGE_COLOR, UPCOMING_LABEL_KEY } from './UpcomingVisitBadge';
 
 const VisitCard = ({
   visit,
@@ -14,7 +17,6 @@ const VisitCard = ({
   fileCount,
   fileCountLoading,
   practitioners,
-  conditions,
   navigate,
   disableActions = false,
   disableActionsTooltip,
@@ -54,11 +56,6 @@ const VisitCard = ({
     });
   };
 
-  const getConditionDetails = conditionId => {
-    if (!conditionId || !conditions) return null;
-    return conditions.find(c => c.id === conditionId);
-  };
-
   const getPriorityColor = priority => {
     switch (priority) {
       case 'urgent':
@@ -92,14 +89,20 @@ const VisitCard = ({
   };
 
   try {
-    // Find practitioner and condition for this visit
+    // Find practitioner for this visit
     const practitioner = practitioners.find(
       p => p.id === visit.practitioner_id
     );
-    const condition = getConditionDetails(visit.condition_id);
 
     // Generate badges
     const badges = [];
+    if (isUpcomingVisit(visit)) {
+      // BaseMedicalCard takes badge data, not elements
+      badges.push({
+        label: t(UPCOMING_LABEL_KEY, 'Upcoming'),
+        color: UPCOMING_BADGE_COLOR,
+      });
+    }
     if (visit.visit_type) {
       badges.push({
         label: visit.visit_type,
@@ -118,8 +121,10 @@ const VisitCard = ({
       {
         label: t('shared:labels.date'),
         value: visit.date,
-        render: value =>
-          value ? formatLongDate(value) : t('shared:labels.notSpecified'),
+        render: value => {
+          if (!value) return t('shared:labels.notSpecified');
+          return withStartTime(formatLongDate(value), visit);
+        },
       },
       {
         label: t('visits.attendingPractitioner.label'),
@@ -173,28 +178,6 @@ const VisitCard = ({
       },
     ];
 
-    // Add related condition if exists
-    if (condition) {
-      fields.push({
-        label: t('visits.relatedCondition.label'),
-        value: condition.id,
-        render: value => (
-          <Text
-            size="sm"
-            c="blue"
-            style={{ cursor: 'pointer', textDecoration: 'underline' }}
-            onClick={() => navigateToEntity('condition', value, navigate)}
-            title={t(
-              'shared:labels.viewConditionDetails',
-              'View condition details'
-            )}
-          >
-            {condition.diagnosis}
-          </Text>
-        ),
-      });
-    }
-
     // Create additional content sections for SOAP notes
     const additionalContent = (
       <>
@@ -209,7 +192,7 @@ const VisitCard = ({
             <Text size="sm" c="dimmed" mb="xs">
               📋 {t('visits.diagnosisAssessment.label')}
             </Text>
-            <Text size="sm">{visit.diagnosis}</Text>
+            <NotesView value={visit.diagnosis} />
           </Box>
         )}
 
@@ -224,7 +207,7 @@ const VisitCard = ({
             <Text size="sm" c="dimmed" mb="xs">
               💊 {t('shared:labels.treatmentPlan')}
             </Text>
-            <Text size="sm">{visit.treatment_plan}</Text>
+            <NotesView value={visit.treatment_plan} />
           </Box>
         )}
 
@@ -239,7 +222,7 @@ const VisitCard = ({
             <Text size="sm" c="dimmed" mb="xs">
               📅 {t('visits.followUpInstructions.label')}
             </Text>
-            <Text size="sm">{visit.follow_up_instructions}</Text>
+            <NotesView value={visit.follow_up_instructions} />
           </Box>
         )}
       </>

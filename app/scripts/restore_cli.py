@@ -135,6 +135,12 @@ async def execute_restore(backup_id: int, confirm_code: Optional[str] = None):
 
         print("Restore completed successfully!")
         print(f"Safety backup ID: {result['safety_backup_id']}")
+        if result.get("backup_type") in ("database", "full"):
+            # The server loaded its settings at startup; this ran in another process
+            print(
+                "Restart MediKeep now: a running server keeps the settings it "
+                "loaded before the restore."
+            )
 
         return True
     except Exception as e:

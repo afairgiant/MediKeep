@@ -1,7 +1,14 @@
 import logger from '../../services/logger';
 import { getTodayString } from '../../utils/dateUtils';
+import { linkPendingVisitsOrWarn } from '../../utils/recordVisitLinks';
+import {
+  linkPendingRecordLinksOrWarn,
+  pendingByKind,
+} from '../../utils/pendingRecordLinks';
+import { OWNER_LINK_KINDS } from '../../constants/injurySymptomLinks';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useFormSubmissionWithUploads } from '../../hooks/useFormSubmissionWithUploads';
 import { useTranslation } from 'react-i18next';
 import {
@@ -20,13 +27,10 @@ import MedicalPageActions from '../../components/shared/MedicalPageActions';
 import {
   IconStethoscope,
   IconPlus,
-  IconTrash,
   IconTimeline,
   IconCalendar,
   IconList,
-  IconEye,
   IconNote,
-  IconEdit,
 } from '@tabler/icons-react';
 import { useViewModalNavigation } from '../../hooks/useViewModalNavigation';
 import { usePatientWithStaticData } from '../../hooks/useGlobalData';
@@ -43,6 +47,15 @@ import { useDateFormat } from '../../hooks/useDateFormat';
 import { usePagination } from '../../hooks/usePagination';
 import PaginationControls from '../../components/shared/PaginationControls';
 import { usePatientPermissions } from '../../hooks/usePatientPermissions';
+import { applyOccurrenceSeverityAutoFill } from '../../utils/anticipatoryAutoFill';
+import { notesToPlainText } from '../../utils/notesMarkdown';
+import { getUserFriendlyError } from '../../constants/errorMessages';
+import {
+  applySymptomInputChange,
+  buildSymptomPayload,
+  createInitialSymptomFormData,
+  validateSymptomForm,
+} from '../../utils/symptomFormUtils';
 
 const Symptoms = () => {
   const { t } = useTranslation(['common', 'shared']);
@@ -59,6 +72,8 @@ const Symptoms = () => {
     PAGE_SIZE_OPTIONS,
   } = usePagination();
 
+  const navigate = useNavigate();
+
   // Get current patient from global hook (same as Medication.js)
   const { patient } = usePatientWithStaticData();
   const currentPatient = patient?.patient;
@@ -67,6 +82,8 @@ const Symptoms = () => {
   const [symptoms, setSymptoms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // Why the open symptom or episode form could not be saved, shown inside it
+  const [formError, setFormError] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
 
   // View state
@@ -76,15 +93,11 @@ const Symptoms = () => {
   const [showSymptomForm, setShowSymptomForm] = useState(false);
   const [editingSymptom, setEditingSymptom] = useState(null);
   const [symptomFormData, setSymptomFormData] = useState({
-    symptom_name: '',
-    category: '',
-    first_occurrence_date: '',
-    status: 'active',
-    is_chronic: false,
-    resolved_date: '',
-    typical_triggers: [],
-    general_notes: '',
-    tags: [],
+    ...createInitialSymptomFormData(),
+    pending_visit_links: [],
+    pending_condition_links: [],
+    pending_medication_links: [],
+    pending_treatment_links: [],
   });
 
   // Default occurrence form state - used for both initial state and reset
@@ -116,6 +129,10 @@ const Symptoms = () => {
   const [occurrenceFormData, setOccurrenceFormData] = useState(
     getDefaultOccurrenceFormData()
   );
+  // Tracks which occurrence fields currently hold a severity=none auto-fill
+  // value rather than one the user typed in, so they can be reverted if the
+  // user changes severity away from none without editing them directly.
+  const autoFilledOccurrenceFieldsRef = useRef(new Set());
 
   // Document manager methods ref for upload orchestration
   const [documentManagerMethods, setDocumentManagerMethods] = useState(null);
@@ -174,6 +191,10 @@ const Symptoms = () => {
     };
   }, [patientId, fetchSymptoms]);
 
+  // Set when a new symptom is saved. If its upload then fails, the form stays
+  // open and the list is refreshed when it closes.
+  const needsRefreshAfterSubmissionRef = useRef(false);
+
   const {
     startSubmission,
     completeFormSubmission,
@@ -185,9 +206,11 @@ const Symptoms = () => {
     statusMessage,
   } = useFormSubmissionWithUploads({
     entityType: 'symptom',
+    onFormError: setFormError,
     onSuccess: () => {
       setShowSymptomForm(false);
       setEditingSymptom(null);
+      needsRefreshAfterSubmissionRef.current = false;
       fetchSymptoms();
     },
     onError: error => {
@@ -214,17 +237,14 @@ const Symptoms = () => {
   // Symptom Definition Handlers
   const handleAddSymptom = () => {
     resetSubmission();
+    setFormError(null);
     setDocumentManagerMethods(null);
     setSymptomFormData({
-      symptom_name: '',
-      category: '',
-      first_occurrence_date: getTodayString(),
-      status: 'active',
-      is_chronic: false,
-      resolved_date: '',
-      typical_triggers: [],
-      general_notes: '',
-      tags: [],
+      ...createInitialSymptomFormData(),
+      pending_visit_links: [],
+      pending_condition_links: [],
+      pending_medication_links: [],
+      pending_treatment_links: [],
     });
     setEditingSymptom(null);
     setShowSymptomForm(true);
@@ -232,6 +252,7 @@ const Symptoms = () => {
 
   const handleEditSymptom = symptom => {
     resetSubmission();
+    setFormError(null);
     setDocumentManagerMethods(null);
     setSymptomFormData({
       symptom_name: symptom.symptom_name || '',
@@ -249,44 +270,35 @@ const Symptoms = () => {
   };
 
   const handleSymptomInputChange = e => {
-    const { name, value, type, checked } = e.target;
-    setSymptomFormData(prev => {
-      const updated = {
-        ...prev,
-        [name]: type === 'checkbox' ? checked : value,
-      };
-      if (name === 'status') {
-        if (value === 'resolved' && !prev.resolved_date) {
-          // Auto-fill resolved_date with today when status changes to resolved
-          updated.resolved_date = getTodayString();
-        } else if (value !== 'resolved') {
-          // Clear resolved_date when status changes away from resolved
-          updated.resolved_date = '';
-        }
-      }
-      return updated;
-    });
+    setSymptomFormData(prev => applySymptomInputChange(prev, e.target));
   };
 
   const handleSymptomSubmit = async e => {
     e.preventDefault();
 
-    if (!currentPatient?.id) {
-      setError('Patient information not available');
+    const validationError = validateSymptomForm(
+      symptomFormData,
+      currentPatient?.id
+    );
+    if (validationError) {
+      setFormError(validationError);
       return;
     }
 
+    setFormError(null);
     startSubmission();
 
     try {
-      const submitData = {
-        ...symptomFormData,
-        patient_id: currentPatient.id,
-        resolved_date: symptomFormData.resolved_date || null,
-      };
+      // pending_*_links are form-only state and are saved separately below
+      const pendingVisitLinks = symptomFormData.pending_visit_links;
+      const submitData = buildSymptomPayload(
+        symptomFormData,
+        currentPatient.id
+      );
 
       let success;
       let resultId;
+      let createdSymptom = null;
 
       if (editingSymptom) {
         await symptomApi.update(editingSymptom.id, submitData);
@@ -296,6 +308,22 @@ const Symptoms = () => {
         const result = await symptomApi.create(submitData);
         success = !!result;
         resultId = result?.id;
+        if (success) {
+          createdSymptom = result;
+          needsRefreshAfterSubmissionRef.current = true;
+        }
+      }
+
+      // Link what was chosen in the Add form now that the record exists
+      if (success && resultId && !editingSymptom) {
+        await Promise.allSettled([
+          linkPendingVisitsOrWarn('symptoms', resultId, pendingVisitLinks),
+          linkPendingRecordLinksOrWarn(
+            'symptoms',
+            resultId,
+            pendingByKind(symptomFormData, OWNER_LINK_KINDS.symptoms)
+          ),
+        ]);
       }
 
       completeFormSubmission(success, resultId);
@@ -323,6 +351,8 @@ const Symptoms = () => {
               0,
               documentManagerMethods.getPendingFilesCount()
             );
+            // Saved now, so Save again updates it instead of adding a copy
+            if (createdSymptom) setEditingSymptom(createdSymptom);
           }
         } else {
           completeFileUpload(true, 0, 0);
@@ -342,7 +372,6 @@ const Symptoms = () => {
         editing: !!editingSymptom,
         component: 'Symptoms',
       });
-      setError(err.message || 'Failed to save symptom');
     }
   };
 
@@ -382,7 +411,9 @@ const Symptoms = () => {
   const handleLogEpisode = symptom => {
     setSelectedSymptomForOccurrence(symptom);
     setEditingOccurrence(null);
+    autoFilledOccurrenceFieldsRef.current.clear();
     setOccurrenceFormData(getDefaultOccurrenceFormData(true));
+    setFormError(null);
     setShowOccurrenceForm(true);
   };
 
@@ -393,6 +424,7 @@ const Symptoms = () => {
 
     setSelectedSymptomForOccurrence(symptom);
     setEditingOccurrence(occurrence);
+    autoFilledOccurrenceFieldsRef.current.clear();
     setOccurrenceFormData({
       occurrence_date: occurrence.occurrence_date || '',
       occurrence_time: occurrence.occurrence_time || '',
@@ -410,22 +442,33 @@ const Symptoms = () => {
       resolution_notes: occurrence.resolution_notes || '',
       notes: occurrence.notes || '',
     });
+    setFormError(null);
     setShowOccurrenceForm(true);
   };
 
   const handleOccurrenceInputChange = e => {
     const { name, value } = e.target;
-    setOccurrenceFormData(prev => ({ ...prev, [name]: value }));
+    setOccurrenceFormData(prev =>
+      applyOccurrenceSeverityAutoFill(
+        prev,
+        name,
+        value,
+        autoFilledOccurrenceFieldsRef.current
+      )
+    );
   };
 
   const handleOccurrenceSubmit = async e => {
     e.preventDefault();
 
     if (!selectedSymptomForOccurrence?.id) {
-      setError('Symptom information not available');
+      setFormError(
+        t('errors:symptomNotAvailable', 'Symptom information not available')
+      );
       return;
     }
 
+    setFormError(null);
     try {
       const submitData = {
         ...occurrenceFormData,
@@ -485,7 +528,16 @@ const Symptoms = () => {
         error: err.message,
         component: 'Symptoms',
       });
-      setError(err.message || 'Failed to save episode');
+      setFormError(
+        getUserFriendlyError(
+          err.message ||
+            t(
+              'errors:form.submissionFailed',
+              'Failed to save form. Please check your input and try again.'
+            ),
+          'save'
+        )
+      );
     }
   };
 
@@ -503,8 +555,10 @@ const Symptoms = () => {
     clampPage(symptoms.length);
   }, [symptoms.length, clampPage]);
 
-  // Loading state
-  if (loading && symptoms.length === 0) {
+  // Loading state. Never replace an open form: it holds the files queued for
+  // upload, and a new symptom whose upload failed can be open while the list
+  // is still empty.
+  if (loading && symptoms.length === 0 && !showSymptomForm) {
     return (
       <MedicalPageLoading
         message={t('symptoms.loading', 'Loading symptoms...')}
@@ -650,7 +704,7 @@ const Symptoms = () => {
 
                         {symptom.general_notes && (
                           <Text size="sm" lineClamp={2}>
-                            {symptom.general_notes}
+                            {notesToPlainText(symptom.general_notes)}
                           </Text>
                         )}
 
@@ -714,16 +768,14 @@ const Symptoms = () => {
                         </Button>
                         <Button
                           size="xs"
-                          variant="light"
-                          leftSection={<IconEye size={14} />}
+                          variant="filled"
                           onClick={() => handleViewSymptom(symptom)}
                         >
                           {t('buttons.view', 'View')}
                         </Button>
                         <Button
                           size="xs"
-                          variant="light"
-                          leftSection={<IconEdit size={14} />}
+                          variant="filled"
                           disabled={isViewOnly}
                           onClick={() => handleEditSymptom(symptom)}
                         >
@@ -731,9 +783,8 @@ const Symptoms = () => {
                         </Button>
                         <Button
                           size="xs"
-                          variant="light"
+                          variant="filled"
                           color="red"
-                          leftSection={<IconTrash size={14} />}
                           disabled={isViewOnly}
                           onClick={() => handleDeleteSymptom(symptom.id)}
                         >
@@ -778,21 +829,27 @@ const Symptoms = () => {
         onClose={handleCloseViewModal}
         symptom={viewingSymptom}
         onEdit={handleEditSymptom}
-        onDelete={handleDeleteSymptom}
         onLogEpisode={handleLogEpisode}
         onEditOccurrence={handleEditOccurrence}
         onRefresh={fetchSymptoms}
+        navigate={navigate}
         disableEdit={isViewOnly}
         disableEditTooltip={viewOnlyTooltip}
       />
 
       {/* Symptom Definition Form Modal */}
       <MantineSymptomForm
+        formError={formError}
         isOpen={showSymptomForm}
         onClose={() => {
           if (!isBlocking) {
             setShowSymptomForm(false);
             setEditingSymptom(null);
+            // A new record whose upload failed is saved but not listed yet
+            if (needsRefreshAfterSubmissionRef.current) {
+              needsRefreshAfterSubmissionRef.current = false;
+              fetchSymptoms();
+            }
           }
         }}
         title={
@@ -804,6 +861,8 @@ const Symptoms = () => {
         onInputChange={handleSymptomInputChange}
         onSubmit={handleSymptomSubmit}
         editingSymptom={editingSymptom}
+        patientId={currentPatient?.id}
+        navigate={navigate}
         isLoading={isBlocking}
         statusMessage={statusMessage}
         onDocumentManagerRef={setDocumentManagerMethods}
@@ -811,12 +870,6 @@ const Symptoms = () => {
           if (success) {
             fetchSymptoms();
           }
-        }}
-        onError={error => {
-          logger.error('symptom_document_error', {
-            error,
-            component: 'Symptoms',
-          });
         }}
       />
 
@@ -837,6 +890,7 @@ const Symptoms = () => {
         onInputChange={handleOccurrenceInputChange}
         onSubmit={handleOccurrenceSubmit}
         editingOccurrence={editingOccurrence}
+        formError={formError}
         submitButtonText={
           editingOccurrence
             ? t('buttons.update', 'Update')

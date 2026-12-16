@@ -4,6 +4,7 @@ Pytest configuration and fixtures for Medical Records application tests.
 
 import asyncio
 import os
+import socket
 import tempfile
 from datetime import date
 from pathlib import Path
@@ -35,6 +36,9 @@ from app.crud.patient import patient as patient_crud
 from app.schemas.user import UserCreate
 from app.schemas.patient import PatientCreate
 from app.core.utils.security import create_access_token
+from app.api.v1.endpoints import frontend_logs
+from app.services import lockout_watch, two_factor_service
+from app.services.login_throttle import login_throttle
 from tests.utils.user import create_random_user, create_user_authentication_headers
 from app.core.events import setup_event_system
 
@@ -138,18 +142,19 @@ def db_session(test_db_engine) -> Generator[Session, None, None]:
     # cycle makes topological deletion impossible, so drop FKs just for the
     # teardown sweep and restore immediately after.
     session.rollback()
-
-    from sqlalchemy import text as _sql_text
-
-    session.execute(_sql_text("PRAGMA foreign_keys=OFF"))
-    try:
-        for table in reversed(Base.metadata.sorted_tables):
-            session.execute(table.delete())
-        session.commit()
-    finally:
-        session.execute(_sql_text("PRAGMA foreign_keys=ON"))
-
     session.close()
+
+    # One connection throughout: a session may return to the pool on commit, and the
+    # restoring pragma would then land on another connection, leaving this one off
+    with test_db_engine.connect() as conn:
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        try:
+            for table in reversed(Base.metadata.sorted_tables):
+                conn.execute(table.delete())
+            conn.commit()
+        finally:
+            conn.rollback()
+            conn.exec_driver_sql("PRAGMA foreign_keys=ON")
 
 
 @pytest.fixture(scope="function")
@@ -388,6 +393,15 @@ def setup_test_environment():
 
 
 # File handling fixtures
+@pytest.fixture
+def isolated_uploads(tmp_path, monkeypatch):
+    """A per-test uploads directory with its trash inside, for tests that inspect it."""
+    uploads = tmp_path / "uploads"
+    monkeypatch.setattr(settings, "UPLOAD_DIR", uploads)
+    monkeypatch.setattr(settings, "TRASH_DIR", uploads / "trash")
+    return uploads
+
+
 @pytest.fixture(scope="session", autouse=True)
 def temp_upload_dir():
     """Redirect all file uploads to a temporary directory during testing.
@@ -570,6 +584,33 @@ def cleanup_after_test():
     """Automatically cleanup after each test."""
     yield
 
-    # Clear any global state
-    # Reset singletons, clear caches, etc.
-    pass
+    # Failed logins from the shared test client IP would otherwise add up across tests
+    login_throttle.reset()
+    two_factor_service.reset_state()
+    lockout_watch.reset()
+    frontend_logs._anonymous_limiter.reset()
+
+
+@pytest.fixture
+def fake_dns(monkeypatch):
+    """Call with a {hostname: ip or [ips]} map; only those hosts resolve, the rest are NXDOMAIN."""
+
+    def install(hosts):
+        def fake_getaddrinfo(host, *args, **kwargs):
+            if host not in hosts:
+                raise socket.gaierror("not found")
+            ips = hosts[host] if isinstance(hosts[host], list) else [hosts[host]]
+            return [
+                (
+                    socket.AF_INET6 if ":" in ip else socket.AF_INET,
+                    socket.SOCK_STREAM,
+                    6,
+                    "",
+                    (ip, 0),
+                )
+                for ip in ips
+            ]
+
+        monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+
+    return install

@@ -3,16 +3,25 @@
     "buttons": {
       "addRecords": "添加医疗记录",
       "clearSelections": "清除所有选择",
-      "generateReport": "生成报告（{{count}} 条记录）",
-      "generateReport_one": "生成报告（{{count}} 条记录）",
-      "generateReport_other": "生成报告（{{count}} 条记录）",
-      "generateReportChartsOnly": "生成报告（{{chartCount}} 个图表）",
-      "generateReportWithCharts": "生成报告（{{recordCount}} 条记录，{{chartCount}} 个图表）",
-      "selectAll": "选择所有记录"
+      "generateReportSummary": "生成报告（{{summary}}）",
+      "selectAll": "选择所有记录",
+      "selectAllRecordTypes": "选择所有记录类型"
     },
     "configuration": {
-      "description": "选择要包含在自定义报告中的医疗记录",
+      "description": "请在下方选择要包含的内容和项目，然后生成报告。您也可以在此加载已保存的模板或调整报告设置。",
       "title": "报告配置"
+    },
+    "counts": {
+      "charts_other": "{{count}} 个图表"
+    },
+    "flow": {
+      "chartsDescription": "添加要按时间绘制图表的生命体征或化验项目。",
+      "chooseDescription": "在医疗记录和趋势图之间切换。一份报告可以同时包含两者。",
+      "chooseTitle": "1. 选择要包含的内容",
+      "generateDescription": "请检查您的选择，然后生成报告。",
+      "generateTitle": "3. 生成报告",
+      "recordsDescription": "选择一个记录类型标签页，然后开启所需的单条记录，或一次性全选。",
+      "selectTitle": "2. 选择项目"
     },
     "icon": "📊",
     "loading": "正在加载报告生成器...",
@@ -21,6 +30,8 @@
       "title": "无可用医疗数据"
     },
     "notifications": {
+      "noRecordsFound": "未找到记录",
+      "noRecordsFoundMessage": "未找到可用于报告的记录。",
       "templateLoaded": "模板已加载",
       "templateLoadedMessage": "模板\"{{name}}\"已加载。"
     },
@@ -28,6 +39,10 @@
       "recordsSelected": "已选择记录"
     },
     "settingsModal": {
+      "includeHeaderFooter": {
+        "description": "在每页顶部打印报告名称,在底部打印页码和日期",
+        "label": "包含页眉和页脚"
+      },
       "includePatientInfo": {
         "description": "添加人口统计学信息和联系信息",
         "label": "包含患者信息"
@@ -52,6 +67,9 @@
       "emptyState": "无趋势数据可用。请添加生命体征或实验室结果以启用趋势图表。",
       "labTestCharts": {
         "description": "搜索并选择要制图的实验室检查",
+        "resultCount": "{{count}} 条结果",
+        "resultCount_one": "{{count}} 条结果",
+        "resultCount_other": "{{count}} 条结果",
         "searchPlaceholder": "搜索实验室检查...",
         "title": "实验室检查图表"
       },
@@ -68,9 +86,39 @@
         "description": "选择要制图的生命体征",
         "title": "生命体征图表"
       }
+    },
+    "filters": {
+      "title": "筛选",
+      "description": "下方只能选择符合这些筛选条件的记录。筛选条件会随模板一起保存。",
+      "startDate": "开始日期",
+      "endDate": "结束日期",
+      "invalidRange": "结束日期不能早于开始日期",
+      "tags": "标签",
+      "tagsPlaceholder": "添加要筛选的标签...",
+      "note": "记录只要包含任一标签即匹配。设置日期后，没有日期的记录会被排除。趋势图使用各自的日期。",
+      "chips": {
+        "dateBetween": "{{start}} 至 {{end}}",
+        "dateFrom": "从 {{date}}",
+        "dateUntil": "截至 {{date}}",
+        "none": "未应用筛选",
+        "remove": "移除筛选 {{name}}"
+      }
+    },
+    "matchingCount": {
+      "loading": "正在统计匹配的记录...",
+      "none": "没有记录符合当前选择和筛选条件。请调整后再生成报告。",
+      "result": "报告将包含 {{count}} 条记录",
+      "result_one": "报告将包含 {{count}} 条记录",
+      "result_other": "报告将包含 {{count}} 条记录"
+    },
+    "recordsPanel": {
+      "title": "选择报告记录",
+      "filtering": "正在筛选数据..."
     }
   },
   "categories": {
+    "clearSelection": "清除选择",
+    "hideRecords": "隐藏记录",
     "noCategories": "无可用分类",
     "noCategoriesDescription": "没有可用于报告生成的医疗数据分类。",
     "noRecords": "无可用记录",
@@ -80,25 +128,13 @@
     "selected": "已选择 {{count}} 个",
     "selected_one": "已选择 {{count}} 个",
     "selected_other": "已选择 {{count}} 个",
+    "showRecords": "显示记录",
     "showingFirst": "显示前 {{count}} 条记录。出于性能考虑，更多记录可用但未显示。",
     "showingFirst_one": "显示前 {{count}} 条记录。出于性能考虑，更多记录可用但未显示。",
     "showingFirst_other": "显示前 {{count}} 条记录。出于性能考虑，更多记录可用但未显示。",
     "totalCount": "共 {{count}} 条",
     "totalCount_one": "共 {{count}} 条",
     "totalCount_other": "共 {{count}} 条"
-  },
-  "dataExport": {
-    "availableData": "可用数据",
-    "bulkExport": "批量导出",
-    "csvDescription": "CSV 格式适用于电子表格",
-    "dateFilterNote": "日期过滤器适用于所有选定类型",
-    "exportInfo": "导出信息",
-    "exportTitle": "导出医疗记录",
-    "includeFilesNote": "这可能会显著增加下载大小",
-    "jsonDescription": "JSON 格式提供完整的数据结构",
-    "pdfDescription": "PDF 格式创建可打印报告",
-    "singleExport": "单独导出",
-    "zipDescription": "批量导出打包为 ZIP 文件"
   },
   "export": {
     "availableData": {
@@ -133,6 +169,13 @@
         "placeholder": "选择格式"
       },
       "includeFiles": "包含附件（创建 ZIP 文件）",
+      "includeImagingFiles": {
+        "description": "{{count}} 项影像检查，共 {{size}}",
+        "description_one": "{{count}} 项影像检查，共 {{size}}",
+        "description_other": "{{count}} 项影像检查，共 {{size}}",
+        "label": "包含影像文件（DICOM，生成 ZIP 文件）",
+        "overLimit": "全部影像检查共 {{size}}，超过 {{limit}} 的导出上限。缩小日期范围以减少检查数量可能可以导出；如果单个检查本身就超过上限，请不包含影像文件。"
+      },
       "includePatientInfo": {
         "description": "取消勾选以出于隐私考虑排除患者个人详细信息",
         "label": "包含患者信息（姓名、人口统计等）"
@@ -145,6 +188,7 @@
       "bulkInvalidSettings": "请检查您的批量导出设置。确保您至少选择了一种数据类型和有效的格式。",
       "bulkNoDataFound": "未找到符合所选导出条件的数据。请尝试选择不同的数据类型或调整日期范围。",
       "exportFailed": "导出失败：{{message}}",
+      "imagingTooLarge": "影像文件超过导出大小上限。缩小日期范围以减少检查数量可能可以导出；如果单个检查本身就超过上限，请不包含影像文件。",
       "invalidSettings": "请检查您的导出设置。确保您选择了有效的数据类型和格式。",
       "loadFailed": "加载导出数据失败：{{message}}",
       "noActivePatient": "当前未选择患者档案。请从仪表板选择患者以使用导出功能。",
@@ -154,7 +198,7 @@
       "validationFailed": "{{errors}}"
     },
     "exportMode": {
-      "bulkDescription": "将多种数据类型一起导出到 ZIP 文件中",
+      "bulkDescription": "将多种数据类型及其附件一起导出到 ZIP 文件中",
       "bulkExport": "批量导出",
       "singleDescription": "以您选择的格式导出单一数据类型",
       "singleExport": "单独导出",
@@ -171,7 +215,7 @@
         "title": "CSV 格式："
       },
       "fileAttachments": {
-        "description": "当可用于 PDF 导出时，实验室结果文件可以包含在 ZIP 存档中。",
+        "description": "所导出记录的附件会添加到 ZIP 存档中：批量导出始终包含，单独导出则在选中文件附件选项时包含。",
         "title": "文件附件："
       },
       "json": {

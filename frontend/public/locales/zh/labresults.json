@@ -35,18 +35,27 @@
     "extractedChars": "从 {{pageCount}} 页提取了 {{charCount}} 个字符",
     "extractedChars_one": "从 {{pageCount}} 页提取了 {{charCount}} 个字符",
     "extractedChars_other": "从 {{pageCount}} 页提取了 {{charCount}} 个字符",
+    "extractedCharsWithDate": "从 {{pageCount}} 页提取了 {{charCount}} 个字符。检测日期：{{date}}",
+    "extractedCharsWithDate_one": "从 {{pageCount}} 页提取了 {{charCount}} 个字符。检测日期：{{date}}",
+    "extractedCharsWithDate_other": "从 {{pageCount}} 页提取了 {{charCount}} 个字符。检测日期：{{date}}",
+    "extractingText": "正在从 PDF 提取文本...",
+    "extractionFailedMessage": "无法从 PDF 提取文本。",
     "fastExtraction": "快速提取",
     "firstColumnName": "假设第一列为检验名称",
     "firstColumnNameDesc": "将表格数据的第一列视为检验名称",
     "foundComponents": "找到 {{count}} 个有效组件，准备审查",
     "foundComponents_one": "找到 {{count}} 个有效组件，准备审查",
     "foundComponents_other": "找到 {{count}} 个有效组件，准备审查",
+    "foundTestResults": "找到 {{count}} 个检测结果",
+    "foundTestResults_one": "找到 {{count}} 个检测结果",
+    "foundTestResults_other": "找到 {{count}} 个检测结果",
     "labResultsText": "检验结果文本",
     "linked": "已关联：{{name}}",
     "manualParsing": "手动解析",
     "noMatch": "无标准匹配",
     "noParsedComponents": "无已解析组件",
     "noParsedDescription": "转到文本输入标签页并粘贴一些检验结果以开始使用",
+    "noRangeDetected": "未检测到",
     "ocrExtraction": "OCR提取",
     "parseMode": "解析模式",
     "parseResults": "解析结果",
@@ -56,6 +65,8 @@
     "pastePlaceholder": "在此粘贴您的检验结果...",
     "pdfAccepted": "接受格式：仅PDF。最大大小：15MB",
     "pdfAutoExtract": "检验结果将被自动提取和解析",
+    "pdfParsed": "PDF 已解析",
+    "pdfProcessed": "PDF 已处理",
     "pdfUpload": "PDF上传",
     "previewComponents": "预览 {{count}} 个组件",
     "previewComponents_one": "预览 {{count}} 个组件",
@@ -63,6 +74,7 @@
     "previewCount": "预览 ({{count}})",
     "previewCount_one": "预览 ({{count}})",
     "previewCount_other": "预览 ({{count}})",
+    "processingPdf": "正在处理 PDF...",
     "qualitativeResults": "定性结果（阳性/阴性）",
     "skipEmptyLines": "跳过空行",
     "skipEmptyLinesDesc": "解析时忽略空白行",
@@ -72,6 +84,7 @@
     "textInput": "文本输入",
     "tryExamples": "尝试复制粘贴这些示例格式：",
     "tryTextInput": "尝试使用文本输入标签页手动粘贴您的结果。",
+    "uploadingPdf": "正在上传 PDF...",
     "useExample": "使用示例",
     "validComponents": "{{count}} 个有效组件",
     "validComponents_one": "{{count}} 个有效组件",
@@ -98,7 +111,8 @@
   "completedDate": {
     "description": "结果确定的日期",
     "label": "完成日期",
-    "placeholder": "结果可用时间"
+    "placeholder": "结果可用时间",
+    "sameAsOrdered": "与开单日期相同"
   },
   "continueEditing": "继续编辑",
   "createAndContinue": "创建并上传PDF",
@@ -128,12 +142,7 @@
     "autoCalculated": "自动计算",
     "cannotRemoveLastRow": "无法移除最后一行",
     "componentCreationWarning": "检验结果已保存但无法添加检验组件。您可以从查看页面添加它们。",
-    "linkConditionsDescription": "将此检验结果与相关疾病关联，以便更好地跟踪和组织。",
-    "linkConditionsTitle": "关联疾病",
     "linkedVisits": "关联就诊",
-    "linkMedicationsTitle": "Link to Medications",
-    "linkProceduresTitle": "Link to Procedures",
-    "linkTreatmentsTitle": "Link to Treatments",
     "linkVisitsDescription": "将此检验结果与开具或审查该检验的就诊记录关联。",
     "linkVisitsTitle": "关联就诊",
     "matchedCommonName": "匹配：{{name}}",
@@ -149,7 +158,6 @@
     "statusIndicator": "状态指示符：",
     "testCodePlaceholder": "例如：718-7",
     "testComponents": "检验组件（可选）",
-    "testDetails": "检验详情",
     "unit": "单位"
   },
   "keepEmptyLabResult": "保留检验结果",
@@ -164,14 +172,9 @@
   "loadingHint": "如果加载时间过长，请刷新页面",
   "messages": {
     "confirmDiscardAdvancedForm": "切换模式将丢弃您目前输入的内容。是否继续？",
-    "noRelationshipsAvailable": "没有记录的医疗状况或就诊记录。请先添加它们，然后再在此处链接。",
-    "noRelationshipsOnRecord": "No medical conditions, visits, medications, procedures, or treatments on record for this patient.",
-    "relationshipsCreateInfo": "保存检验结果后可以添加关系。",
-    "relationshipsSaveFirst": "请先保存检验结果以创建关系链接。",
     "testComponentsEditInfo": "保存后可以从查看页面管理检验组件。"
   },
   "modal": {
-    "editLabResult": "编辑检验结果",
     "labels": {
       "referenceRange": "参考范围",
       "testType": "检验类型"
@@ -197,7 +200,7 @@
     "refTextDescription": "在显示中覆盖最小值/最大值",
     "refTextLabel": "范围文本",
     "refTextPlaceholder": "例如 4.0-5.6 或 <200",
-    "sectionDescription": "输入测量值和参考范围以启用堆叠结果的趋势图。",
+    "sectionDescription": "输入测量值和参考范围以启用趋势图。",
     "sectionLabel": "数值结果（可选）",
     "unitLabel": "单位",
     "unitPlaceholder": "例如 mg/dL, mmol/L",
@@ -215,12 +218,6 @@
     "placeholder": "选择医师"
   },
   "patientIdRequired": "需要患者ID。请先选择患者。",
-  "pendingRelationships": {
-    "addCondition": "添加病症",
-    "addVisit": "添加就诊",
-    "removeCondition": "移除病症",
-    "removeVisit": "移除就诊"
-  },
   "quickFormInstructions": "为此检验结果输入名称，然后您就可以上传并解析您的PDF。",
   "quickImportModalTitle": "快速PDF导入 - 第 {{step}} 步，共2步",
   "quickImportSuccess": "检验结果和检验组件导入成功",
@@ -246,15 +243,7 @@
     "viewTrends": "查看趋势"
   },
   "stackedView": {
-    "dateRange": "{{from}} – {{to}}",
-    "fromPanel": "来自面板",
-    "latestResult": "最新",
-    "noResults": "该组中没有结果",
-    "panel": "面板",
-    "results": "{{count}} 个结果",
-    "results_one": "{{count}} 个结果",
-    "results_other": "{{count}} 个结果",
-    "trendChart": "随时间变化的值"
+    "panel": "面板"
   },
   "startAdding": "开始添加您的第一个检验结果。",
   "stats": {
@@ -328,7 +317,6 @@
     "bulkEntry": "批量输入",
     "noComponentsDescription": "使用下方的模板或批量输入工具添加检验结果，以跟踪单个检验值和趋势。",
     "noComponentsYet": "尚无检验结果",
-    "relationships": "关系",
     "resultsStatus": "结果和状态",
     "templates": "模板"
   },
@@ -371,6 +359,7 @@
   "testComponents": {
     "addTestComponents": "添加检验项目",
     "addTests": "添加检验",
+    "confirmDelete": "确定要删除此检验结果吗？此操作无法撤销。",
     "categories": {
       "cardiology": "心脏病学 - 心脏和心肌标志物",
       "chemistry": "生化检验 - 电解质和矿物质",
@@ -430,10 +419,12 @@
     "noComponentsDescription": "此检验结果尚未添加任何检验项目。",
     "notifications": {
       "componentDeleted": "组件已删除",
-      "hasBeenDeleted": "{{name}} 已被删除"
+      "hasBeenDeleted": "{{name}} 已被删除",
+      "legacyResultNotFound": "找不到要编辑的检验结果"
     },
     "refreshComponents": "刷新组件",
     "resultType": {
+      "label": "结果类型",
       "qualitative": "定性（阳性/阴性）",
       "quantitative": "定量（数值）",
       "textual": "文本（报告）"
@@ -534,5 +525,6 @@
   "unsavedDataInstructions": "在关闭前，请在预览标签页中点击\"添加组件\"以保存您解析的数据。",
   "unsavedDataMessage_one": "您有 {{count}} 个已解析的检验组件尚未添加。如果现在关闭，您将丢失这些解析数据。",
   "unsavedDataMessage_other": "您有 {{count}} 个已解析的检验组件尚未添加。如果现在关闭，您将丢失这些解析数据。",
-  "unsavedDataWarning": "未保存的解析数据"
+  "unsavedDataWarning": "未保存的解析数据",
+  "bulkImport": "批量导入"
 }

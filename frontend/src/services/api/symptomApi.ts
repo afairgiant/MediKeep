@@ -26,14 +26,6 @@ export type ImpactLevel =
   | 'severe'
   | 'debilitating';
 
-/**
- * Medication relationship types
- */
-export type MedicationRelationshipType =
-  | 'side_effect'
-  | 'helped_by'
-  | 'related_to';
-
 // ============================================================================
 // Symptom (Parent Definition) Interfaces
 // ============================================================================
@@ -162,75 +154,6 @@ export interface SymptomOccurrenceUpdate {
 }
 
 // ============================================================================
-// Junction Table Interfaces
-// ============================================================================
-
-/**
- * Symptom-Condition relationship
- */
-export interface SymptomCondition {
-  id: number;
-  symptom_id: number;
-  condition_id: number;
-  relevance_note?: string;
-  created_at: string;
-  updated_at: string;
-}
-
-/**
- * Data for creating symptom-condition link
- */
-export interface SymptomConditionCreate {
-  symptom_id: number;
-  condition_id: number;
-  relevance_note?: string;
-}
-
-/**
- * Symptom-Medication relationship
- */
-export interface SymptomMedication {
-  id: number;
-  symptom_id: number;
-  medication_id: number;
-  relationship_type: MedicationRelationshipType;
-  relevance_note?: string;
-  created_at: string;
-  updated_at: string;
-}
-
-/**
- * Data for creating symptom-medication link
- */
-export interface SymptomMedicationCreate {
-  symptom_id: number;
-  medication_id: number;
-  relationship_type?: MedicationRelationshipType;
-  relevance_note?: string;
-}
-
-/**
- * Symptom-Treatment relationship
- */
-export interface SymptomTreatment {
-  id: number;
-  symptom_id: number;
-  treatment_id: number;
-  relevance_note?: string;
-  created_at: string;
-  updated_at: string;
-}
-
-/**
- * Data for creating symptom-treatment link
- */
-export interface SymptomTreatmentCreate {
-  symptom_id: number;
-  treatment_id: number;
-  relevance_note?: string;
-}
-
-// ============================================================================
 // Stats & Timeline Interfaces
 // ============================================================================
 
@@ -257,7 +180,20 @@ export interface TimelineDataPoint {
   pain_scale?: number;
   occurrence_id: number;
   symptom_id: number;
-  resolved_date?: string;
+  duration?: string | null;
+  location?: string | null;
+  time_of_day?: TimeOfDay | null; // Legacy field
+  occurrence_time?: string | null; // HH:MM:SS format
+  impact_level?: ImpactLevel | null;
+  triggers?: string[] | null;
+  relief_methods?: string[] | null;
+  associated_symptoms?: string[] | null;
+  notes?: string | null;
+  resolved_date?: string | null;
+  resolved_time?: string | null; // HH:MM:SS format
+  resolution_notes?: string | null;
+  created_at?: string;
+  updated_at?: string;
   symptom_status: SymptomStatus;
 }
 
@@ -490,7 +426,7 @@ class SymptomApiService extends BaseApiService {
   async getOccurrences(
     symptomId: number,
     skip: number = 0,
-    limit: number = 100,
+    limit?: number,
     signal?: AbortSignal
   ): Promise<SymptomOccurrence[]> {
     try {
@@ -501,10 +437,9 @@ class SymptomApiService extends BaseApiService {
         component: 'SymptomApiService',
       });
 
-      const params: Record<string, string> = {
-        skip: String(skip),
-        limit: String(limit),
-      };
+      const params: Record<string, string> = { skip: String(skip) };
+      // Without a limit the endpoint returns every occurrence
+      if (limit !== undefined) params.limit = String(limit);
 
       const response = await this.get(`/${symptomId}/occurrences`, {
         params,
@@ -723,343 +658,26 @@ class SymptomApiService extends BaseApiService {
   }
 
   // ============================================================================
-  // Junction Table Relationship Methods
+  // Links to conditions, medications and treatments. `kind` is the route segment
+  // ("conditions"); a link is addressed by the linked record's id.
   // ============================================================================
 
-  /**
-   * Link a symptom to a condition
-   */
-  async linkCondition(
-    symptomId: number,
-    conditionId: number,
-    relevanceNote?: string,
-    signal?: AbortSignal
-  ): Promise<SymptomCondition> {
-    try {
-      logger.info('symptom_api_link_condition', {
-        symptomId,
-        conditionId,
-        component: 'SymptomApiService',
-      });
-
-      const data: SymptomConditionCreate = {
-        symptom_id: symptomId,
-        condition_id: conditionId,
-        relevance_note: relevanceNote,
-      };
-
-      const response = await this.post(`/${symptomId}/link-condition`, data, {
-        signal,
-      });
-
-      logger.info('symptom_api_link_condition_success', {
-        symptomId,
-        conditionId,
-        component: 'SymptomApiService',
-      });
-
-      return response;
-    } catch (error: any) {
-      logger.error('symptom_api_link_condition_error', {
-        symptomId,
-        conditionId,
-        error: error.message,
-        component: 'SymptomApiService',
-      });
-      throw error;
-    }
+  getLinks(symptomId: number, kind: string, signal?: AbortSignal) {
+    return this.get(`/${symptomId}/${kind}`, { signal });
   }
 
-  /**
-   * Get all conditions linked to a symptom
-   */
-  async getLinkedConditions(
-    symptomId: number,
-    signal?: AbortSignal
-  ): Promise<SymptomCondition[]> {
-    try {
-      logger.debug('symptom_api_get_linked_conditions', {
-        symptomId,
-        component: 'SymptomApiService',
-      });
-
-      const response = await this.get(`/${symptomId}/conditions`, { signal });
-
-      logger.info('symptom_api_get_linked_conditions_success', {
-        symptomId,
-        count: response?.length || 0,
-        component: 'SymptomApiService',
-      });
-
-      return response;
-    } catch (error: any) {
-      logger.error('symptom_api_get_linked_conditions_error', {
-        symptomId,
-        error: error.message,
-        component: 'SymptomApiService',
-      });
-      throw error;
-    }
+  createLink(symptomId: number, kind: string, data: object) {
+    // The create route names one record: link-condition, link-medication, ...
+    return this.post(`/${symptomId}/link-${kind.slice(0, -1)}`, data);
   }
 
-  /**
-   * Unlink a symptom from a condition
-   */
-  async unlinkCondition(
-    symptomId: number,
-    conditionId: number,
-    signal?: AbortSignal
-  ): Promise<void> {
-    try {
-      logger.info('symptom_api_unlink_condition', {
-        symptomId,
-        conditionId,
-        component: 'SymptomApiService',
-      });
-
-      await super.delete(`/${symptomId}/unlink-condition/${conditionId}`, {
-        signal,
-      });
-
-      logger.info('symptom_api_unlink_condition_success', {
-        symptomId,
-        conditionId,
-        component: 'SymptomApiService',
-      });
-    } catch (error: any) {
-      logger.error('symptom_api_unlink_condition_error', {
-        symptomId,
-        conditionId,
-        error: error.message,
-        component: 'SymptomApiService',
-      });
-      throw error;
-    }
+  updateLink(symptomId: number, kind: string, targetId: number, data: object) {
+    return this.put(`/${symptomId}/${kind}/${targetId}`, data);
   }
 
-  /**
-   * Link a symptom to a medication
-   */
-  async linkMedication(
-    symptomId: number,
-    medicationId: number,
-    relationshipType: MedicationRelationshipType = 'related_to',
-    relevanceNote?: string,
-    signal?: AbortSignal
-  ): Promise<SymptomMedication> {
-    try {
-      logger.info('symptom_api_link_medication', {
-        symptomId,
-        medicationId,
-        relationshipType,
-        component: 'SymptomApiService',
-      });
-
-      const data: SymptomMedicationCreate = {
-        symptom_id: symptomId,
-        medication_id: medicationId,
-        relationship_type: relationshipType,
-        relevance_note: relevanceNote,
-      };
-
-      const response = await this.post(`/${symptomId}/link-medication`, data, {
-        signal,
-      });
-
-      logger.info('symptom_api_link_medication_success', {
-        symptomId,
-        medicationId,
-        component: 'SymptomApiService',
-      });
-
-      return response;
-    } catch (error: any) {
-      logger.error('symptom_api_link_medication_error', {
-        symptomId,
-        medicationId,
-        error: error.message,
-        component: 'SymptomApiService',
-      });
-      throw error;
-    }
-  }
-
-  /**
-   * Get all medications linked to a symptom
-   */
-  async getLinkedMedications(
-    symptomId: number,
-    signal?: AbortSignal
-  ): Promise<SymptomMedication[]> {
-    try {
-      logger.debug('symptom_api_get_linked_medications', {
-        symptomId,
-        component: 'SymptomApiService',
-      });
-
-      const response = await this.get(`/${symptomId}/medications`, { signal });
-
-      logger.info('symptom_api_get_linked_medications_success', {
-        symptomId,
-        count: response?.length || 0,
-        component: 'SymptomApiService',
-      });
-
-      return response;
-    } catch (error: any) {
-      logger.error('symptom_api_get_linked_medications_error', {
-        symptomId,
-        error: error.message,
-        component: 'SymptomApiService',
-      });
-      throw error;
-    }
-  }
-
-  /**
-   * Unlink a symptom from a medication
-   */
-  async unlinkMedication(
-    symptomId: number,
-    medicationId: number,
-    signal?: AbortSignal
-  ): Promise<void> {
-    try {
-      logger.info('symptom_api_unlink_medication', {
-        symptomId,
-        medicationId,
-        component: 'SymptomApiService',
-      });
-
-      await super.delete(`/${symptomId}/unlink-medication/${medicationId}`, {
-        signal,
-      });
-
-      logger.info('symptom_api_unlink_medication_success', {
-        symptomId,
-        medicationId,
-        component: 'SymptomApiService',
-      });
-    } catch (error: any) {
-      logger.error('symptom_api_unlink_medication_error', {
-        symptomId,
-        medicationId,
-        error: error.message,
-        component: 'SymptomApiService',
-      });
-      throw error;
-    }
-  }
-
-  /**
-   * Link a symptom to a treatment
-   */
-  async linkTreatment(
-    symptomId: number,
-    treatmentId: number,
-    relevanceNote?: string,
-    signal?: AbortSignal
-  ): Promise<SymptomTreatment> {
-    try {
-      logger.info('symptom_api_link_treatment', {
-        symptomId,
-        treatmentId,
-        component: 'SymptomApiService',
-      });
-
-      const data: SymptomTreatmentCreate = {
-        symptom_id: symptomId,
-        treatment_id: treatmentId,
-        relevance_note: relevanceNote,
-      };
-
-      const response = await this.post(`/${symptomId}/link-treatment`, data, {
-        signal,
-      });
-
-      logger.info('symptom_api_link_treatment_success', {
-        symptomId,
-        treatmentId,
-        component: 'SymptomApiService',
-      });
-
-      return response;
-    } catch (error: any) {
-      logger.error('symptom_api_link_treatment_error', {
-        symptomId,
-        treatmentId,
-        error: error.message,
-        component: 'SymptomApiService',
-      });
-      throw error;
-    }
-  }
-
-  /**
-   * Get all treatments linked to a symptom
-   */
-  async getLinkedTreatments(
-    symptomId: number,
-    signal?: AbortSignal
-  ): Promise<SymptomTreatment[]> {
-    try {
-      logger.debug('symptom_api_get_linked_treatments', {
-        symptomId,
-        component: 'SymptomApiService',
-      });
-
-      const response = await this.get(`/${symptomId}/treatments`, { signal });
-
-      logger.info('symptom_api_get_linked_treatments_success', {
-        symptomId,
-        count: response?.length || 0,
-        component: 'SymptomApiService',
-      });
-
-      return response;
-    } catch (error: any) {
-      logger.error('symptom_api_get_linked_treatments_error', {
-        symptomId,
-        error: error.message,
-        component: 'SymptomApiService',
-      });
-      throw error;
-    }
-  }
-
-  /**
-   * Unlink a symptom from a treatment
-   */
-  async unlinkTreatment(
-    symptomId: number,
-    treatmentId: number,
-    signal?: AbortSignal
-  ): Promise<void> {
-    try {
-      logger.info('symptom_api_unlink_treatment', {
-        symptomId,
-        treatmentId,
-        component: 'SymptomApiService',
-      });
-
-      await super.delete(`/${symptomId}/unlink-treatment/${treatmentId}`, {
-        signal,
-      });
-
-      logger.info('symptom_api_unlink_treatment_success', {
-        symptomId,
-        treatmentId,
-        component: 'SymptomApiService',
-      });
-    } catch (error: any) {
-      logger.error('symptom_api_unlink_treatment_error', {
-        symptomId,
-        treatmentId,
-        error: error.message,
-        component: 'SymptomApiService',
-      });
-      throw error;
-    }
+  async deleteLink(symptomId: number, kind: string, targetId: number) {
+    // super: this class's own delete() removes a symptom
+    await super.delete(`/${symptomId}/unlink-${kind.slice(0, -1)}/${targetId}`);
   }
 }
 

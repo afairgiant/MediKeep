@@ -33,20 +33,35 @@
     "errorProcessingPdf": "Ошибка обработки PDF",
     "examples": "Примеры",
     "extractedChars": "{{charCount}} символов с {{pageCount}} страницы",
+    "extractedChars_few": "{{charCount}} символов с {{pageCount}} страниц",
+    "extractedChars_many": "{{charCount}} символов с {{pageCount}} страниц",
     "extractedChars_one": "{{charCount}} символов с {{pageCount}} страницы",
     "extractedChars_other": "{{charCount}} символов с {{pageCount}} страниц",
+    "extractedCharsWithDate": "{{charCount}} символов с {{pageCount}} страницы. Дата анализа: {{date}}",
+    "extractedCharsWithDate_few": "{{charCount}} символов с {{pageCount}} страниц. Дата анализа: {{date}}",
+    "extractedCharsWithDate_many": "{{charCount}} символов с {{pageCount}} страниц. Дата анализа: {{date}}",
+    "extractedCharsWithDate_one": "{{charCount}} символов с {{pageCount}} страницы. Дата анализа: {{date}}",
+    "extractedCharsWithDate_other": "{{charCount}} символов с {{pageCount}} страниц. Дата анализа: {{date}}",
+    "extractingText": "Извлечение текста из PDF...",
+    "extractionFailedMessage": "Не удалось извлечь текст из PDF.",
     "fastExtraction": "Быстрое извлечение",
     "firstColumnName": "Считать первый столбец названием исследования",
     "firstColumnNameDesc": "Обрабатывать первый столбец как название исследования в табличных данных",
     "foundComponents": "Найден {{count}} действительный компонент готовый к просмотру",
     "foundComponents_one": "Найден {{count}} действительный компонент готовый к просмотру",
     "foundComponents_other": "Найдено {{count}} действительных компонентов готовых к просмотру",
+    "foundTestResults": "Найден {{count}} результат анализа",
+    "foundTestResults_few": "Найдено {{count}} результата анализов",
+    "foundTestResults_many": "Найдено {{count}} результатов анализов",
+    "foundTestResults_one": "Найден {{count}} результат анализа",
+    "foundTestResults_other": "Найдено {{count}} результатов анализов",
     "labResultsText": "Текст результатов исследований",
     "linked": "Связано: {{name}}",
     "manualParsing": "Ручной разбор",
     "noMatch": "Нет стандартного соответствия",
     "noParsedComponents": "Нет разобранных компонентов",
     "noParsedDescription": "Перейдите на вкладку «Ввод текста» и вставьте результаты исследований, чтобы начать",
+    "noRangeDetected": "Не обнаружен",
     "ocrExtraction": "OCR-извлечение",
     "parseMode": "Режим разбора",
     "parseResults": "Результаты разбора",
@@ -56,6 +71,8 @@
     "pastePlaceholder": "Вставьте результаты ваших исследований сюда...",
     "pdfAccepted": "Принимается: только PDF. Максимальный размер: 15МБ",
     "pdfAutoExtract": "Результаты исследований будут извлечены и разобраны автоматически",
+    "pdfParsed": "PDF проанализирован",
+    "pdfProcessed": "PDF обработан",
     "pdfUpload": "Загрузка PDF",
     "previewComponents": "Просмотр {{count}} компонента",
     "previewComponents_one": "Просмотр {{count}} компонента",
@@ -63,6 +80,7 @@
     "previewCount": "Просмотр ({{count}})",
     "previewCount_one": "Просмотр ({{count}})",
     "previewCount_other": "Просмотр ({{count}})",
+    "processingPdf": "Обработка PDF...",
     "qualitativeResults": "Качественные результаты (положительные/отрицательные)",
     "skipEmptyLines": "Пропускать пустые строки",
     "skipEmptyLinesDesc": "Игнорировать пустые строки при разборе",
@@ -72,6 +90,7 @@
     "textInput": "Ввод текста",
     "tryExamples": "Попробуйте скопировать и вставить эти примеры форматов:",
     "tryTextInput": "Попробуйте использовать вкладку «Ввод текста» для ручной вставки результатов.",
+    "uploadingPdf": "Загрузка PDF...",
     "useExample": "Использовать пример",
     "validComponents": "{{count}} действительных компонентов",
     "validComponents_one": "{{count}} действительных компонентов",
@@ -98,7 +117,8 @@
   "completedDate": {
     "description": "Дата получения окончательных результатов",
     "label": "Дата завершения",
-    "placeholder": "Когда результаты стали доступны"
+    "placeholder": "Когда результаты стали доступны",
+    "sameAsOrdered": "Совпадает с датой назначения"
   },
   "continueEditing": "Продолжить редактирование",
   "createAndContinue": "Создать и загрузить PDF",
@@ -128,12 +148,7 @@
     "autoCalculated": "Вычислено автоматически",
     "cannotRemoveLastRow": "Нельзя удалить последнюю строку",
     "componentCreationWarning": "Результат исследования сохранен, но компоненты тестов не удалось добавить. Вы можете добавить их со страницы просмотра.",
-    "linkConditionsDescription": "Свяжите этот результат исследования с соответствующими медицинскими состояниями для лучшего отслеживания и организации.",
-    "linkConditionsTitle": "Связать медицинские состояния",
     "linkedVisits": "Связанные визиты",
-    "linkMedicationsTitle": "Link to Medications",
-    "linkProceduresTitle": "Link to Procedures",
-    "linkTreatmentsTitle": "Link to Treatments",
     "linkVisitsDescription": "Свяжите этот результат исследования с визитами, во время которых он был назначен или рассмотрен.",
     "linkVisitsTitle": "Связать с визитами",
     "matchedCommonName": "совпадение: {{name}}",
@@ -149,7 +164,6 @@
     "statusIndicator": "Индикатор статуса:",
     "testCodePlaceholder": "напр., 718-7",
     "testComponents": "Компоненты тестов (необязательно)",
-    "testDetails": "Детали теста",
     "unit": "Единица измерения"
   },
   "keepEmptyLabResult": "Оставить результат исследования",
@@ -164,14 +178,9 @@
   "loadingHint": "Если это занимает слишком много времени, пожалуйста, обновите страницу",
   "messages": {
     "confirmDiscardAdvancedForm": "При переключении режима введённые данные будут потеряны. Продолжить?",
-    "noRelationshipsAvailable": "Нет зарегистрированных заболеваний или визитов. Сначала добавьте их, чтобы создать связи здесь.",
-    "noRelationshipsOnRecord": "No medical conditions, visits, medications, procedures, or treatments on record for this patient.",
-    "relationshipsCreateInfo": "Связи можно добавить после сохранения результата исследования.",
-    "relationshipsSaveFirst": "Сначала сохраните результат исследования, чтобы создать связи.",
     "testComponentsEditInfo": "Компонентами тестов можно управлять со страницы просмотра после сохранения."
   },
   "modal": {
-    "editLabResult": "Редактировать результат исследования",
     "labels": {
       "referenceRange": "Референсный диапазон",
       "testType": "Тип исследования"
@@ -215,12 +224,6 @@
     "placeholder": "Выберите врача"
   },
   "patientIdRequired": "Требуется ID пациента. Пожалуйста, сначала выберите пациента.",
-  "pendingRelationships": {
-    "addCondition": "Добавить заболевание",
-    "addVisit": "Добавить визит",
-    "removeCondition": "Удалить заболевание",
-    "removeVisit": "Удалить визит"
-  },
   "quickFormInstructions": "Введите название для этого результата исследования, затем вы сможете загрузить и обработать ваш PDF.",
   "quickImportModalTitle": "Быстрый импорт PDF - Шаг {{step}} из 2",
   "quickImportSuccess": "Результат исследования и компоненты тестов успешно импортированы",
@@ -247,15 +250,7 @@
     "viewTrends": "Просмотр тенденций"
   },
   "stackedView": {
-    "dateRange": "{{from}} – {{to}}",
-    "fromPanel": "Из панели",
-    "latestResult": "Последний",
-    "noResults": "Нет результатов в этой группе",
-    "panel": "Панель",
-    "results": "{{count}} результат",
-    "results_one": "{{count}} результат",
-    "results_other": "{{count}} результатов",
-    "trendChart": "Значение с течением времени"
+    "panel": "Панель"
   },
   "startAdding": "Начните с добавления вашего первого результата исследования.",
   "stats": {
@@ -329,7 +324,6 @@
     "bulkEntry": "Массовый ввод",
     "noComponentsDescription": "Добавьте результаты тестов, используя шаблоны или инструменты массового ввода ниже, чтобы отслеживать отдельные значения тестов и тенденции.",
     "noComponentsYet": "Пока нет результатов тестов",
-    "relationships": "Связи",
     "resultsStatus": "Результаты и статус",
     "templates": "Шаблоны"
   },
@@ -372,6 +366,7 @@
   "testComponents": {
     "addTestComponents": "Добавить тесты",
     "addTests": "Добавить тесты",
+    "confirmDelete": "Вы уверены, что хотите удалить этот результат теста? Это действие нельзя отменить.",
     "categories": {
       "cardiology": "Кардиология - Сердце и кардиальные маркеры",
       "chemistry": "Биохимия - Электролиты и минералы",
@@ -431,10 +426,12 @@
     "noComponentsDescription": "Этот результат исследования пока не имеет отдельных тестов.",
     "notifications": {
       "componentDeleted": "Компонент удален",
-      "hasBeenDeleted": "{{name}} был удален"
+      "hasBeenDeleted": "{{name}} был удален",
+      "legacyResultNotFound": "Не удалось найти результат исследования для редактирования"
     },
     "refreshComponents": "Обновить компоненты",
     "resultType": {
+      "label": "Тип результата",
       "qualitative": "Качественный (Пол/Отр)",
       "quantitative": "Количественный (Числовой)",
       "textual": "Текстовый (Отчёт)"
@@ -535,5 +532,6 @@
   "unsavedDataInstructions": "Нажмите \"Добавить компоненты\" на вкладке Просмотр, чтобы сохранить разобранные данные перед закрытием.",
   "unsavedDataMessage_one": "У вас есть {{count}} разобранный компонент теста, который еще не добавлен. Если вы закроете сейчас, эти разобранные данные будут потеряны.",
   "unsavedDataMessage_other": "У вас есть {{count}} разобранных компонентов тестов, которые еще не добавлены. Если вы закроете сейчас, эти разобранные данные будут потеряны.",
-  "unsavedDataWarning": "Несохраненные разобранные данные"
+  "unsavedDataWarning": "Несохраненные разобранные данные",
+  "bulkImport": "Массовый импорт"
 }

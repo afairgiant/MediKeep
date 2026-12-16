@@ -1,5 +1,5 @@
 {
-  "addDetailsTitle": "Ajouter les détails du résultat de laboratoire",
+  "addDetailsTitle": "Ajouter les détails du résultat d'analyse",
   "addFirst": "Ajoutez votre premier résultat d'analyse",
   "additionalNotes": {
     "description": "Notes cliniques ou instructions spéciales",
@@ -9,14 +9,14 @@
   "addNew": "+ Ajouter un résultat d'analyse",
   "addTitle": "Ajouter un résultat d'analyse",
   "advancedMode": "Mode avancé",
-  "advancedModeDescription": "Afficher tous les onglets (connexions, notes, fichiers) lors de la création d'un nouveau résultat d'analyse",
+  "advancedModeDescription": "Affiche tous les onglets (connexions, notes, fichiers) quand vous créez un nouveau résulatt d'analyse",
   "bulkEntry": {
     "addComponents": "Ajouter {{count}} composant(s)",
     "addComponents_one": "Ajouter {{count}} composant",
     "addComponents_other": "Ajouter {{count}} composants",
     "autoParseDescription": "Analyser au fil de la saisie",
     "clearAll": "Tout effacer",
-    "colonSeparated": "Séparé par des virgules, avec plages",
+    "colonSeparated": "Séparé par des deux points, avec plages",
     "completedDate": "Date de réalisation de l'analyse",
     "completedDateDescription": "Spécifiez quand l'analyse a été réalisée. Cette date est requise pour assurer le suivi des tendances au fil du temps.",
     "confidence": "Confiance : {{percent}} %",
@@ -35,18 +35,27 @@
     "extractedChars": "{{charCount}} caractères sur {{pageCount}} page(s)",
     "extractedChars_one": "{{charCount}} caractères sur {{pageCount}} page",
     "extractedChars_other": "{{charCount}} caractères sur {{pageCount}} pages",
+    "extractedCharsWithDate": "{{charCount}} caractères sur {{pageCount}} page(s). Date du test : {{date}}",
+    "extractedCharsWithDate_one": "{{charCount}} caractères sur {{pageCount}} page. Date du test : {{date}}",
+    "extractedCharsWithDate_other": "{{charCount}} caractères sur {{pageCount}} pages. Date du test : {{date}}",
+    "extractingText": "Extraction du texte du PDF...",
+    "extractionFailedMessage": "Impossible d'extraire le texte du PDF.",
     "fastExtraction": "Extraction rapide",
     "firstColumnName": "Présumer que la première colonne est le nom de l'analyse",
     "firstColumnNameDesc": "Traite la première colonne comme le nom de l'analyse dans les données de tableur",
     "foundComponents": "Trouvé {{count}} composant(s) valide(s) prêt(s) pour examen",
     "foundComponents_one": "Trouvé {{count}} composant valide prêt pour examen",
     "foundComponents_other": "Trouvé {{count}} composants valides prêts pour examen",
+    "foundTestResults": "{{count}} résultat trouvé",
+    "foundTestResults_one": "{{count}} résultat trouvé",
+    "foundTestResults_other": "{{count}} résultats trouvés",
     "labResultsText": "Texte des résultats d'analyse",
     "linked": "Connecté : {{name}}",
     "manualParsing": "Analyse manuelle",
     "noMatch": "Aucune correspondance standard",
     "noParsedComponents": "Aucun composant analysé",
     "noParsedDescription": "Rendez-vous dans l'onglet de saisie de texte et collez-y des résultats d'analyse pour commencer",
+    "noRangeDetected": "Non détecté",
     "ocrExtraction": "Extraction par OCR",
     "parseMode": "Mode d'analyse",
     "parseResults": "Analyser les résultats",
@@ -56,6 +65,8 @@
     "pastePlaceholder": "Collez vos résultats d'analyse ici...",
     "pdfAccepted": "Accepté : PDF uniquement. Taille max : 15Mb",
     "pdfAutoExtract": "Les résultats d'analyse seront extraits et analysés automatiquement",
+    "pdfParsed": "PDF analysé",
+    "pdfProcessed": "PDF traité",
     "pdfUpload": "Téléversement de PDF",
     "previewComponents": "Aperçu de {{count}} composant(s)",
     "previewComponents_one": "Aperçu de {{count}} composant",
@@ -63,6 +74,7 @@
     "previewCount": "Aperçu ({{count}})",
     "previewCount_one": "Aperçu ({{count}})",
     "previewCount_other": "Aperçu ({{count}})",
+    "processingPdf": "Traitement du PDF...",
     "qualitativeResults": "Résultats qualitatifs (positif/négatif)",
     "skipEmptyLines": "Ignorer les lignes vides",
     "skipEmptyLinesDesc": "Ignore les lignes vides durant l'analyse",
@@ -72,6 +84,7 @@
     "textInput": "Saisie de texte",
     "tryExamples": "Essayez de copier et coller ces formats d'exemple :",
     "tryTextInput": "Essayez d'utiliser l'onglet de saisie de texte pour coller manuellement vos résultats.",
+    "uploadingPdf": "Téléversement du PDF...",
     "useExample": "Utiliser l'exemple",
     "validComponents": "{{count}} composant(s) valide(s)",
     "validComponents_one": "{{count}} composant valide",
@@ -80,6 +93,7 @@
     "withIssues_one": "{{count}} avec problèmes",
     "withIssues_other": "{{count}} avec problèmes"
   },
+  "bulkImport": "Importation de masse",
   "category": {
     "bloodWork": "Analyse sanguine",
     "cardiology": "Cardiologie",
@@ -98,7 +112,8 @@
   "completedDate": {
     "description": "Date à laquelle les résultats ont été finalisés",
     "label": "Date de réalisation",
-    "placeholder": "Quand les résultats sont disponibles"
+    "placeholder": "Quand les résultats sont disponibles",
+    "sameAsOrdered": "Identique à la date de prescription"
   },
   "continueEditing": "Continuer à éditer",
   "createAndContinue": "Créer & Téléverser PDF",
@@ -110,8 +125,8 @@
   "discardParsedData": "Abandonner les données analysées",
   "display": {
     "errorDisplaying": "Erreur lors de l'affichage des composants d'analyse",
-    "noComponents": "Aucun résultat d'analyse trouvé",
-    "noComponentsDescription": "Les résultats d'analyse apparaîtront ici une fois qu'ils seront ajoutés à ce résultat d'analyse.",
+    "noComponents": "Aucun composant d'analyse trouvé",
+    "noComponentsDescription": "Les composants d'analyse apparaîtront ici une fois qu'ils seront ajoutés à ce résultat d'analyse.",
     "referenceLabel": "Référence :",
     "resultsGrouped": "{{count}} résultat en plus dans ce groupe",
     "resultsGrouped_other": "{{count}} résultats en plus dans ce groupe",
@@ -128,15 +143,10 @@
     "autoCalculated": "Auto-calculé",
     "cannotRemoveLastRow": "Impossible de supprimer la dernière ligne",
     "componentCreationWarning": "Résultat d'analyse sauvegardé, mais les composants d'analyse n'ont pas pu être ajoutés. Vous pouvez les ajouter depuis la page d'aperçu.",
-    "linkConditionsDescription": "Associez ce résultat d'analyse aux conditions médicales concernées pour améliorer le suivi et l'organisation.",
-    "linkConditionsTitle": "Connecter des conditions médicales",
     "linkedVisits": "Visites connectées",
-    "linkMedicationsTitle": "Link to Medications",
-    "linkProceduresTitle": "Link to Procedures",
-    "linkTreatmentsTitle": "Link to Treatments",
     "linkVisitsDescription": "Associez ce résultat d'analyse aux visites où il a été prescrit ou traité.",
     "linkVisitsTitle": "Connecter des visites",
-    "matchedCommonName": "correspondance : {{name}}",
+    "matchedCommonName": "corresponance : {{name}}",
     "notesOptional": "Notes (optionnel)",
     "refMax": "Réf max",
     "refMin": "Réf min",
@@ -148,8 +158,7 @@
     "selectResult": "Sélectionner le résultat",
     "statusIndicator": "Indicateur de statut :",
     "testCodePlaceholder": "ex : 718-7",
-    "testComponents": "Composants d'analyse (optionnel)",
-    "testDetails": "Détails de l'analyse",
+    "testComponents": "Ajouter des résultats",
     "unit": "Unité"
   },
   "keepEmptyLabResult": "Conserver le résultat d'analyse",
@@ -163,46 +172,41 @@
   "loading": "Chargement des résultats d'analyse...",
   "loadingHint": "Si cela prend trop longtemps, veuillez rafraîchir la page",
   "messages": {
-    "confirmDiscardAdvancedForm": "Changer de mode annulera ce que vous avez saisi jusqu'à présent. Continuer ?",
-    "noRelationshipsAvailable": "Aucune condition médicale ni visite enregistrée. Ajoutez-les d'abord pour les lier ici.",
-    "noRelationshipsOnRecord": "No medical conditions, visits, medications, procedures, or treatments on record for this patient.",
-    "relationshipsCreateInfo": "Les connexions peuvent être ajoutées après avoir sauvegardé le résultat d'analyse.",
-    "relationshipsSaveFirst": "Sauvegardez d'abord le résultat d'analyse pour pouvoir le connecter.",
+    "confirmDiscardAdvancedForm": "Changer de mode supprimera tout ce que vous avez saisi jusqu'à présent. Continuer ?",
     "testComponentsEditInfo": "Les composants d'analyse peuvent être gérés depuis la page d'aperçu après sauvegarde."
   },
   "modal": {
-    "editLabResult": "Editer le résultat d'analyse",
     "labels": {
       "referenceRange": "Plage de référence",
       "testType": "Type d'analyse"
     },
     "sections": {
       "associatedFiles": "Documents associés",
-      "panelDetails": "Détails du panneau",
+      "panelDetails": "Détails du panel",
       "testInfo": "Informations de l'analyse",
       "testResults": "Résultats d'analyse"
     },
     "tabs": {
-      "testComponents": "Résultats d'analyse"
+      "testComponents": "Composants d'analyse"
     },
     "title": "Détails du résultat d'analyse"
   },
   "networkError": "Erreur réseau. Veuillez vérifier votre connexion et réessayer.",
   "noResults": "Aucun résultat d'analyse trouvé",
   "numericResult": {
-    "refMaxLabel": "Max de plage",
-    "refMaxPlaceholder": "ex. 5,6",
-    "refMinLabel": "Min de plage",
-    "refMinPlaceholder": "ex. 4,0",
-    "refTextDescription": "Remplace min/max dans l'affichage",
+    "refMaxLabel": "Maximum de plage",
+    "refMaxPlaceholder": "ex : 5,6",
+    "refMinLabel": "Minimum de plage",
+    "refMinPlaceholder": "ex : 4,0",
+    "refTextDescription": "Remplace les min/max dans l'aperçu",
     "refTextLabel": "Texte de plage",
-    "refTextPlaceholder": "ex. 4,0-5,6 ou <200",
-    "sectionDescription": "Saisissez une valeur mesurée et une plage de référence pour activer les graphiques de tendance.",
+    "refTextPlaceholder": "ex : 4,0-5,6 ou <200",
+    "sectionDescription": "Saisissez une valeur mesurée et une plage de référence pour activer le suivi des tendances.",
     "sectionLabel": "Résultat numérique (optionnel)",
     "unitLabel": "Unité",
-    "unitPlaceholder": "ex. mg/dL, mmol/L",
+    "unitPlaceholder": "ex : mg/dL, mmol/L",
     "valueLabel": "Valeur",
-    "valuePlaceholder": "ex. 6,2"
+    "valuePlaceholder": "ex : 6,2"
   },
   "orderedDate": {
     "description": "Date à laquelle l'analyse a été prescrite",
@@ -215,12 +219,6 @@
     "placeholder": "Sélectionnez un médecin"
   },
   "patientIdRequired": "L'ID du patient est requis. Veuillez d'abord sélectionner un patient.",
-  "pendingRelationships": {
-    "addCondition": "Ajouter une condition",
-    "addVisit": "Ajouter une visite",
-    "removeCondition": "Supprimer la condition",
-    "removeVisit": "Supprimer la visite"
-  },
   "quickFormInstructions": "Saisissez un nom pour ce résultat d'analyse, puis vous pourrez téléverser et analyser votre PDF.",
   "quickImportModalTitle": "Importation PDF rapide - Etape {{step}} sur 2",
   "quickImportSuccess": "Résultat et composants d'analyse importés avec succès",
@@ -236,26 +234,18 @@
   },
   "resultsTable": {
     "collapseAll": "Tout réduire",
-    "dateFrom": "Date de début",
-    "dateTo": "Date de fin",
-    "expandAll": "Tout développer",
-    "noResults": "Aucun résultat de test ne correspond aux filtres actuels",
-    "results": "{{count}} résultat",
+    "dateFrom": "Date depuis",
+    "dateTo": "Date jusqu'à",
+    "expandAll": "Tout étendre",
+    "noResults": "Aucun résultat d'analyse ne correspond aux filtres actuels",
+    "results": "{{count}} résultat(s)",
     "results_one": "{{count}} résultat",
     "results_other": "{{count}} résultats",
     "source": "Source",
     "viewTrends": "Voir les tendances"
   },
   "stackedView": {
-    "dateRange": "{{from}} – {{to}}",
-    "fromPanel": "Du panneau",
-    "latestResult": "Dernier",
-    "noResults": "Aucun résultat dans ce groupe",
-    "panel": "Panneau",
-    "results": "{{count}} résultat",
-    "results_one": "{{count}} résultat",
-    "results_other": "{{count}} résultats",
-    "trendChart": "Évolution dans le temps"
+    "panel": "Panel"
   },
   "startAdding": "Commencez en ajoutant votre premier résultat d'analyse.",
   "stats": {
@@ -316,20 +306,19 @@
     "moreCategories": "+{{count}} en plus",
     "moreCategories_one": "+{{count}} en plus",
     "moreCategories_other": "+{{count}} en plus",
-    "noComponents": "Aucun résultat d'analyse",
-    "testComponentsCount": "Résultats d'analyse ({{count}})",
-    "testComponentsCount_one": "Résultat d'analyse ({{count}})",
-    "testComponentsCount_other": "Résultats d'analyse ({{count}})",
-    "testComponentsTotal": "{{count}} résultat(s) d'analyse",
-    "testComponentsTotal_one": "{{count}} résultat d'analyse",
-    "testComponentsTotal_other": "{{count}} résultats d'analyse",
-    "unavailable": "Résultats d'analyse indisponibles"
+    "noComponents": "Aucun composant d'analyse",
+    "testComponentsCount": "Composants d'analyse ({{count}})",
+    "testComponentsCount_one": "Composant d'analyse ({{count}})",
+    "testComponentsCount_other": "Composants d'analyse ({{count}})",
+    "testComponentsTotal": "{{count}} composant(s) d'analyse",
+    "testComponentsTotal_one": "{{count}} composant d'analyse",
+    "testComponentsTotal_other": "{{count}} composants d'analyse",
+    "unavailable": "Composants d'analyse indisponibles"
   },
   "tabs": {
     "bulkEntry": "Saisie de masse",
-    "noComponentsDescription": "Ajoutez des résultats d'analyse en utilisant les modèles ou les outils de saisie de masse pour suivre les valeurs d'analyse individuelles et les tendances.",
-    "noComponentsYet": "Aucun résultat d'analyse pour l'instant",
-    "relationships": "Connexions",
+    "noComponentsDescription": "Ajoutez des composants d'analyse en utilisant les modèles ou les outils de saisie de masse pour suivre les valeurs d'analyse individuelles et les tendances.",
+    "noComponentsYet": "Aucun composant d'analyse pour l'instant",
     "resultsStatus": "Résultats & Statut",
     "templates": "Modèle"
   },
@@ -370,8 +359,9 @@
     "placeholder": "ex : 85025"
   },
   "testComponents": {
-    "addTestComponents": "Ajouter des analyses",
+    "addTestComponents": "Ajouter des composants d'analyse",
     "addTests": "Ajouter des analyses",
+    "confirmDelete": "Voulez-vous vraiment supprimer ce résultat d'analyse ? Cette action est définitive.",
     "categories": {
       "cardiology": "Cardiologie - Coeur et marqueurs cardiaques",
       "chemistry": "Chimie - Electrolytes et minéraux",
@@ -419,22 +409,24 @@
         "unit": "ex : g/dL",
         "value": "Saisissez la valeur de l'analyse"
       },
-      "title": "Modifier l'analyse",
+      "title": "Editer le composant d'analyse",
       "trendLinking": "Connexion aux tendances",
-      "updating": "Mise à jour de l'analyse..."
+      "updating": "Mise à jour du composant d'analyse..."
     },
     "emptyState": {
       "description": "Les modèles fournissent des batteries d'analyse communes (hémogramme, panel métabolique complet, etc.) où vous pouvez saisir des valeurs et des plages. L'importation de masse vous permet de copier/coller des résultats de rapports d'analyse pour les analyser automatiquement."
     },
-    "errorLoading": "Erreur lors du chargement des analyses",
-    "noComponents": "Aucune analyse",
-    "noComponentsDescription": "Ce résultat ne possède pas encore d'analyses.",
+    "errorLoading": "Erreur lors du chargement des composants d'analyse",
+    "noComponents": "Aucun composant d'analyse",
+    "noComponentsDescription": "Ce résultat d'analyse ne possède pas encore de composants d'analyse individuels.",
     "notifications": {
       "componentDeleted": "Composant supprimé",
-      "hasBeenDeleted": "{{name}} a été supprimé"
+      "hasBeenDeleted": "{{name}} a été supprimé",
+      "legacyResultNotFound": "Impossible de trouver le résultat d'analyse à éditer"
     },
     "refreshComponents": "Rafraîchir les composants",
     "resultType": {
+      "label": "Type de résultat",
       "qualitative": "Qualitatif (Pos/Nég)",
       "quantitative": "Quantitatif (Numérique)",
       "textual": "Textuel (Rapport)"
@@ -443,10 +435,10 @@
       "statistics": "Statistiques",
       "testResults": "Résultats d'analyse"
     },
-    "title": "Analyses"
+    "title": "Composants d'analyse"
   },
   "testEntry": {
-    "label": "Test #{{number}}"
+    "label": "Analyse n°{{number}}"
   },
   "testingFacility": {
     "description": "Où l'analyse est / a été réalisée",
@@ -483,8 +475,8 @@
   },
   "textualResult": {
     "label": "Texte du résultat",
-    "noText": "—",
-    "placeholder": "Saisir le texte du résultat (p. ex. Aucune anomalie aiguë)"
+    "noText": "-",
+    "placeholder": "Saisissez le texte du résultat (ex : Rien d'anormal)"
   },
   "timeoutError": "Requête expirée. Veuillez réessayer.",
   "title": "Résultats d'analyse",
@@ -492,8 +484,8 @@
     "highLow": "Elevé/Bas",
     "labLabel": "Analyse : {{name}}",
     "negativeUndetected": "Négatif/Non détecté",
-    "noDataPoints": "Aucun point de donnée à afficher",
-    "notAvailableForTextual": "Les graphiques de tendance ne sont pas disponibles pour les résultats textuels.",
+    "noDataPoints": "Aucun point de données à afficher",
+    "notAvailableForTextual": "Les tableaux de tendances ne sont pas disponibles pour les résultats textuels.",
     "positiveDetected": "Positif/Détecté",
     "referenceRange": "Plage de référence :",
     "referenceValue": "Référence : {{min}} - {{max}}"
@@ -502,16 +494,16 @@
     "abnormalLabel": "Anormal :",
     "average": "Moyenne",
     "chart": "Tableau",
-    "dataPoints": "{{count}} point(s) de donnée",
-    "dataPoints_one": "{{count}} point de donnée",
-    "dataPoints_other": "{{count}} points de donnée",
+    "dataPoints": "{{count}} point(s) de données",
+    "dataPoints_one": "{{count}} point de données",
+    "dataPoints_other": "{{count}} points de données",
     "dataTable": "Tableau de données",
-    "decreasing": "Décroissant",
-    "increasing": "Croissant",
+    "decreasing": "En baisse",
+    "increasing": "En hausse",
     "inRange": "{{percent}} % dans les plages",
     "latest": "Plus récent",
     "noData": "Aucune donnée de tendances disponible",
-    "noDataDescription": "Il n'y a pas de points de donnée historiques pour ce composant d'analyse.",
+    "noDataDescription": "Il n'y a pas de points de données historiques pour ce composant d'analyse.",
     "normalLabel": "Normal :",
     "range": "Plage ",
     "showing": "Affichage :",

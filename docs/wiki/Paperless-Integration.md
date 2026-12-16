@@ -17,6 +17,10 @@ Before configuring the integration, you need:
 1. A running **Paperless-ngx instance** accessible from your MediKeep server (2.x and 3.x are both supported)
 2. A **Paperless-ngx API token** (recommended) or username/password credentials
 
+### Required Paperless Permissions
+
+The Paperless-ngx account MediKeep uses needs to add, view and delete documents, and to **view PaperlessTask**. MediKeep reads the upload task to learn which document an upload became. Only superusers have every permission automatically; any other account, including a staff account, may lack this one. To grant it, open **Settings > Users & Groups** in Paperless, edit the user, and tick **View** on **PaperlessTask** under **Permissions**. **Test Connection** warns when this permission is missing.
+
 ### Getting an API Token
 
 1. Log in to your Paperless-ngx instance
@@ -39,7 +43,7 @@ Before configuring the integration, you need:
 - **API Token** (recommended) - Your Paperless-ngx API token
 - **Username / Password** (alternative) - If you prefer basic authentication instead of a token
 
-**Security note:** External URLs must use HTTPS. Local network addresses (localhost, 192.168.x.x, 10.x.x.x, 172.16-31.x.x) can use HTTP for development purposes.
+**Security note:** URLs that reach the public internet must use HTTPS. Plain HTTP is allowed when the host resolves to a private or loopback address - for example `localhost`, `192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`, a Tailscale address, a `.lan` name, or a Docker service name on a network shared with MediKeep (e.g. `http://paperless:8000`). Setting `ALLOW_PRIVATE_INTEGRATION_URLS=false` blocks private addresses entirely. If your Paperless URL redirects to a different hostname, MediKeep refuses the redirect - save the final URL instead. If Paperless redirects HTTP to HTTPS, save the final HTTPS URL.
 
 ### Step 3: Test the Connection
 
@@ -84,6 +88,23 @@ Documents linked to medical records (lab results, encounter notes, etc.) can be 
 - Affected MediKeep 0.69.0 and earlier with Paperless-ngx 3.x, which reports task
   status in a new format; update MediKeep, then use **Link Existing Document** to
   attach anything uploaded while the bug was present
+
+### Uploads Stay In "Processing"
+
+- The document reaches Paperless, but the Paperless account cannot read upload tasks,
+  so MediKeep cannot tell which document the upload became
+- Give the account the View permission on PaperlessTask (see Required Paperless
+  Permissions above), then open the record's documents or run a sync check
+- Until then, MediKeep finds the document by its checksum (Paperless records one for
+  every file) and upload time, which links most uploads; affected MediKeep 0.75.0 and
+  earlier left them processing
+- Uploads made before MediKeep stored checksums are not looked up: attach the document
+  with **Link Existing Document**, then delete the stuck entry. Uploading the file again
+  does not help, because Paperless already holds it: 2.x rejects the new upload and 3.x
+  stores a second copy
+- On Paperless-ngx 3.x with `PAPERLESS_CONSUMER_DELETE_DUPLICATES` on, a file Paperless
+  already holds stays processing when uploaded again, because Paperless keeps no copy of
+  it: delete that entry
 
 ### Timeout Errors
 

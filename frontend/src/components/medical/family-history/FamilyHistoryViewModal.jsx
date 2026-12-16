@@ -10,7 +10,6 @@ import {
   ActionIcon,
   Title,
   Paper,
-  Tooltip,
 } from '@mantine/core';
 import { IconEdit, IconStethoscope } from '@tabler/icons-react';
 import { useMantineColorScheme } from '@mantine/core';
@@ -18,6 +17,8 @@ import { useTranslation } from 'react-i18next';
 import StatusBadge from '../StatusBadge';
 import logger from '../../../services/logger';
 import { useDateFormat } from '../../../hooks/useDateFormat';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
 
 // Style constants matching the main component
 const CARD_STYLES = {
@@ -310,10 +311,12 @@ const FamilyHistoryViewModal = ({
                 </Text>
               )}
               {member.notes && (
-                <Text size="sm">
-                  <strong>{t('shared:tabs.notes', 'Notes')}:</strong>{' '}
-                  {member.notes}
-                </Text>
+                <div>
+                  <Text size="sm" fw={700}>
+                    {t('shared:tabs.notes', 'Notes')}:
+                  </Text>
+                  <NotesView value={member.notes} />
+                </div>
               )}
             </Stack>
           </Card>
@@ -490,9 +493,7 @@ const FamilyHistoryViewModal = ({
                     )}
 
                     {condition.notes && (
-                      <Text size="sm" c="dimmed">
-                        {condition.notes}
-                      </Text>
+                      <NotesView value={condition.notes} c="dimmed" />
                     )}
                   </Box>
                 ))}
@@ -500,32 +501,16 @@ const FamilyHistoryViewModal = ({
             )}
           </Card>
 
-          {/* Action Buttons */}
-          <Group justify="flex-end" gap="sm">
-            <Button variant="default" onClick={onClose}>
-              {t('shared:labels.close', 'Close')}
-            </Button>
-            {!isReadOnly && (
-              <Tooltip
-                label={disableEditTooltip}
-                disabled={!disableEdit || !disableEditTooltip}
-              >
-                <span>
-                  <Button
-                    variant="filled"
-                    onClick={handleEdit}
-                    leftSection={<IconEdit size={16} />}
-                    disabled={disableEdit}
-                  >
-                    {t(
-                      'familyHistory.viewModal.editFamilyMember',
-                      'Edit Family Member'
-                    )}
-                  </Button>
-                </span>
-              </Tooltip>
+          <ViewModalFooter
+            onClose={onClose}
+            onEdit={isReadOnly ? undefined : handleEdit}
+            editLabel={t(
+              'familyHistory.viewModal.editFamilyMember',
+              'Edit Family Member'
             )}
-          </Group>
+            disableEdit={disableEdit}
+            disableEditTooltip={disableEditTooltip}
+          />
         </Stack>
       </Modal>
     );

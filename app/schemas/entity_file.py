@@ -4,6 +4,8 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from app.schemas.read_model import read_model
+
 
 class EntityType(str, Enum):
     """Supported entity types for file management"""
@@ -21,6 +23,7 @@ class EntityType(str, Enum):
     TREATMENT = "treatment"
     SYMPTOM = "symptom"
     INJURY = "injury"
+    MEDICAL_EQUIPMENT = "medical-equipment"
 
 
 class EntityFileBase(BaseModel):
@@ -155,6 +158,7 @@ class EntityFileCreate(EntityFileBase):
     paperless_task_uuid: Optional[str] = None  # Task UUID for Paperless processing
     papra_document_id: Optional[str] = None
     papra_organization_id: Optional[str] = None
+    uploaded_by_user_id: Optional[int] = None
 
     @field_validator("entity_id")
     @classmethod
@@ -162,6 +166,13 @@ class EntityFileCreate(EntityFileBase):
         """Validate entity ID"""
         if v <= 0:
             raise ValueError("Entity ID must be a positive integer")
+        return v
+
+    @field_validator("uploaded_by_user_id")
+    @classmethod
+    def validate_uploaded_by_user_id(cls, v):
+        if v is not None and v <= 0:
+            raise ValueError("Uploader ID must be a positive integer")
         return v
 
 
@@ -284,7 +295,7 @@ class EntityFileUpdate(BaseModel):
         return v.strip() if v else None
 
 
-class EntityFileResponse(EntityFileBase):
+class EntityFileResponse(read_model(EntityFileBase)):
     """Schema for entity file response"""
 
     id: int
@@ -302,6 +313,8 @@ class EntityFileResponse(EntityFileBase):
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
     last_sync_at: Optional[datetime] = None
+    # For the requesting user: in a Paperless or Papra their connection cannot reach
+    stored_elsewhere: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 

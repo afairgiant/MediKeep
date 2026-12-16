@@ -7,6 +7,7 @@
   "categories": {
     "admin_dashboard": "Admin Dashboard",
     "allergies": "Allergies",
+    "blood_donations": "Blood Donations",
     "conditions": "Conditions",
     "count_active_prescriptions": "{{count}} active prescriptions",
     "count_active_prescriptions_one": "{{count}} active prescription",
@@ -18,6 +19,7 @@
     "family_history": "Family History",
     "healthcare_practitioners": "Healthcare Practitioners",
     "immunizations": "Immunizations",
+    "imaging_studies": "Imaging Studies",
     "injuries": "Injuries",
     "insurance": "Insurance",
     "lab_results": "Lab Results",
@@ -29,6 +31,7 @@
     "shared": "Shared",
     "symptoms": "Symptoms",
     "treatments": "Treatments",
+    "visit_history": "Visit History",
     "vital_signs": "Vital Signs",
     "vitals": "Vitals"
   },
@@ -165,9 +168,9 @@
     "countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem_one": "{{count}} reading already exists in this date range. Check the box above to skip it.",
     "countReadingsAlreadyExistInThisDateRangeCheckTheBoxAboveToSkipThem_other": "{{count}} readings already exist in this date range. Check the box above to skip them.",
     "country": "Country",
-    "countSqlStatements": "{{count}} SQL statements",
-    "countSqlStatements_one": "{{count}} SQL statement",
-    "countSqlStatements_other": "{{count}} SQL statements",
+    "countDatabaseObjects": "{{count}} database objects",
+    "countDatabaseObjects_one": "{{count}} database object",
+    "countDatabaseObjects_other": "{{count}} database objects",
     "countTest": "{{count}} test",
     "countTest_one": "{{count}} test",
     "countTest_other": "{{count}} tests",
@@ -247,7 +250,6 @@
     "recordedBy": "Recorded By",
     "recordedDate": "Recorded Date",
     "relatedCondition": "Related Condition",
-    "relatedConditions": "Related Conditions",
     "relationship": "Relationship",
     "remove": "Remove",
     "resetPassword": "Reset Password",
@@ -278,9 +280,6 @@
     "startDate": "Start Date",
     "state": "State",
     "stateProvince": "State / Province",
-    "strongcountProtectionstrongAlwaysKeepTheCountMostRecentBackups": "<strong>Count Protection:</strong> Always keep the {{count}} most recent backups",
-    "strongcountProtectionstrongAlwaysKeepTheCountMostRecentBackups_one": "<strong>Count Protection:</strong> Always keep the {{count}} most recent backups",
-    "strongcountProtectionstrongAlwaysKeepTheCountMostRecentBackups_other": "<strong>Count Protection:</strong> Always keep the {{count}} most recent backups",
     "success": "Success",
     "successfullyImportedCountReadings": "Successfully imported {{count}} readings",
     "successfullyImportedCountReadings_one": "Successfully imported {{count}} readings",
@@ -298,6 +297,7 @@
     "type": "Type",
     "unknown": "Unknown",
     "unknownError": "Unknown error",
+    "updateFailed": "Update Failed",
     "uploadFailed": "Upload Failed",
     "user": "User",
     "userManagement": "User Management",
@@ -315,6 +315,21 @@
     "weight": "Weight",
     "zip": "ZIP"
   },
+  "linkPurposes": {
+    "relationshipType": "Relationship",
+    "relatedTo": "Related",
+    "sideEffect": "Side effect",
+    "helpedByMedication": "Helped by medication",
+    "baseline": "Baseline",
+    "followUpFor": "Follow-up For Results",
+    "monitoring": "Monitoring",
+    "orderedDuring": "Ordered During Visit",
+    "other": "Other",
+    "outcome": "Outcome",
+    "reference": "Reference",
+    "resultsReviewed": "Results Reviewed",
+    "safety": "Safety"
+  },
   "permissions": {
     "viewOnly": "View-only access"
   },
@@ -322,6 +337,7 @@
     "addFiles": "Add Files",
     "administration": "Administration",
     "basicInfo": "Basic Info",
+    "careAndRecovery": "Care and Recovery",
     "clinicalDetails": "Clinical Details",
     "details": "Details",
     "documents": "Documents",
@@ -334,6 +350,39 @@
     "overview": "Overview",
     "procedures": "Procedures",
     "treatments": "Treatments",
-    "visits": "Visits"
+    "visits": "Visits",
+    "withCount": "{{label}} ({{count}})"
+  },
+  "notesEditor": {
+    "toolbar": "Formatting",
+    "bold": "Bold",
+    "italic": "Italic",
+    "heading": "Heading",
+    "bulletList": "Bulleted list",
+    "numberedList": "Numbered list",
+    "checklist": "Checklist",
+    "link": "Link",
+    "boldPlaceholder": "bold text",
+    "italicPlaceholder": "italic text",
+    "linkPlaceholder": "link text",
+    "help": "Formatting help",
+    "helpTitle": "Markdown is supported",
+    "write": "Write",
+    "preview": "Preview",
+    "previewEmpty": "Nothing to preview"
+  },
+  "formValidation": {
+    "required": "{{field}} is required.",
+    "requiredOnTab": "{{field}} on the {{tab}} tab is required.",
+    "invalid": "{{field}}: {{reason}}",
+    "invalidOnTab": "{{field}} on the {{tab}} tab: {{reason}}",
+    "unnamedField": "A field",
+    "popupTitle": "Cannot save",
+    "ok": "OK"
+  },
+  "agent": {
+    "viaMcp": "via MCP: {{token}}",
+    "viaMcpClient": "via MCP: {{token}} ({{client}})",
+    "viaMcpUnknown": "via MCP"
   }
 }

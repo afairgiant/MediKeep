@@ -36,7 +36,7 @@ export const cssVariablesResolver = theme => ({
     '--input-section-color': '#f7fafc',
     '--input-bd': '#4a5568',
     '--mantine-color-body': '#1a202c',
-    '--mantine-color-default': '#2d3748',
+    '--mantine-color-default': '#3d4a61',
     '--mantine-color-default-border': '#718096',
     '--mantine-color-default-border-hover': '#a0aec0',
   },
@@ -99,6 +99,24 @@ export const theme = createTheme({
       '#991b1b',
       '#7f1d1d',
       '#6b1f1f',
+    ],
+    // Purple - not one of Mantine's default color names (which stop at
+    // grape/violet/indigo for this hue range). Added specifically so
+    // labCategories.ts's CATEGORY_COLORS (endocrinology: 'purple') resolves
+    // to a real --mantine-color-purple-* token instead of an undefined CSS
+    // variable, which made that category's row background/text/icon fail to
+    // render with no visible error.
+    purple: [
+      '#faf5ff',
+      '#f3e8ff',
+      '#e9d5ff',
+      '#d8b4fe',
+      '#c084fc',
+      '#a855f7',
+      '#9333ea',
+      '#7e22ce',
+      '#6b21a8',
+      '#581c87',
     ],
   },
 

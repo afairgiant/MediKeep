@@ -8,33 +8,30 @@ import {
   Text,
   Paper,
   Group,
-  Button,
   ScrollArea,
   Tabs,
-  Badge,
   Box,
-  Tooltip,
 } from '@mantine/core';
 import {
   IconInfoCircle,
   IconFlask,
-  IconTags,
   IconFileText,
   IconNotes,
-  IconLink,
 } from '@tabler/icons-react';
 import StatusBadge from '../StatusBadge';
 import { ClickableTagBadge } from '../../common/ClickableTagBadge';
 import { useTagColors } from '../../../hooks/useTagColors';
-import ConditionRelationships from '../ConditionRelationships';
-import LabResultEncounterRelationships from './LabResultEncounterRelationships';
-import LabResultMedicationRelationships from './LabResultMedicationRelationships';
-import LabResultProcedureRelationships from './LabResultProcedureRelationships';
-import LabResultTreatmentRelationships from './LabResultTreatmentRelationships';
+import RecordVisitsCard from '../../shared/RecordVisitsCard';
+import LabResultLinkTabButtons from './LabResultLinkTabs';
+import LabResultRecordLinksCard from './LabResultRecordLinksCard';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
 import TestComponentsTab from './TestComponentsTab';
 import logger from '../../../services/logger';
 import { useDateFormat } from '../../../hooks/useDateFormat';
+import { rememberEditTab } from '../../../utils/editTabHandoff';
+import { listCountState } from '../../../utils/linkCountStore';
+import ViewModalFooter from '../../shared/ViewModalFooter';
+import NotesView from '../../shared/NotesView';
 
 const LabResultViewModal = ({
   isOpen,
@@ -42,8 +39,6 @@ const LabResultViewModal = ({
   labResult,
   onEdit,
   practitioners,
-  onFileUploadComplete,
-  conditions = [],
   labResultConditions = {},
   fetchLabResultConditions,
   navigate,
@@ -51,16 +46,10 @@ const LabResultViewModal = ({
   onError,
   onLabResultUpdated,
   initialTab = 'overview',
-  encounters = [],
-  labResultEncounters = {},
-  fetchLabResultEncounters,
-  medications = [],
   labResultMedications = {},
   fetchLabResultMedications,
-  procedures = [],
   labResultProcedures = {},
   fetchLabResultProcedures,
-  treatments = [],
   labResultTreatments = {},
   fetchLabResultTreatments,
   disableEdit = false,
@@ -89,7 +78,6 @@ const LabResultViewModal = ({
     if (!isOpen) return;
     const conditionalTabs = {
       notes: !!labResult?.notes,
-      tags: labResult?.tags?.length > 0,
       'test-components': isGroupedResult || hasTestComponents !== false,
     };
     if (activeTab in conditionalTabs && !conditionalTabs[activeTab]) {
@@ -100,7 +88,6 @@ const LabResultViewModal = ({
     activeTab,
     isGroupedResult,
     labResult?.notes,
-    labResult?.tags?.length,
     hasTestComponents,
   ]);
 
@@ -117,13 +104,33 @@ const LabResultViewModal = ({
     }
   };
 
+  // The document manager shows its errors inside this dialog. They are only
+  // logged here: passing them to onError would show them again on the page.
   const handleDocumentError = error => {
-    handleError(error, 'document_manager');
+    logger.error('document_manager_error', {
+      message: 'Document manager error in lab result view',
+      labResultId: labResult?.id,
+      error,
+      component: 'LabResultViewModal',
+    });
   };
 
   const handleTestComponentsError = error => {
     handleError(error, 'test_components');
   };
+
+  // The saved links are loaded when the dialog opens so the tabs can show their numbers
+  const labResultId = labResult?.id;
+  useEffect(() => {
+    if (!isOpen || !labResultId) return;
+    fetchLabResultConditions?.(labResultId);
+    fetchLabResultMedications?.(labResultId);
+    fetchLabResultProcedures?.(labResultId);
+    fetchLabResultTreatments?.(labResultId);
+    // The fetch functions are recreated on every render of the page; only opening, or a
+    // different lab result, should load the links again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, labResultId]);
 
   if (!labResult) return null;
 
@@ -195,25 +202,27 @@ const LabResultViewModal = ({
                   {t('labresults:modal.tabs.testComponents', 'Tests')}
                 </Tabs.Tab>
               )}
-              <Tabs.Tab value="relationships" leftSection={<IconLink size={16} />}>
-                {t('labresults:tabs.relationships', 'Relationships')}
+              <LabResultLinkTabButtons
+                labResultId={labResult.id}
+                isViewMode
+                activeTab={activeTab}
+                counts={{
+                  conditions: listCountState(labResultConditions[labResult.id]),
+                  medications: listCountState(
+                    labResultMedications[labResult.id]
+                  ),
+                  procedures: listCountState(labResultProcedures[labResult.id]),
+                  treatments: listCountState(labResultTreatments[labResult.id]),
+                }}
+              />
+              <Tabs.Tab value="files" leftSection={<IconFileText size={16} />}>
+                {t('shared:tabs.documents', 'Documents')}
               </Tabs.Tab>
               {labResult.notes && (
                 <Tabs.Tab value="notes" leftSection={<IconNotes size={16} />}>
                   {t('shared:tabs.notes', 'Notes')}
                 </Tabs.Tab>
               )}
-              {!isGroupedResult && labResult.tags && labResult.tags.length > 0 && (
-                <Tabs.Tab value="tags" leftSection={<IconTags size={16} />}>
-                  {t('shared:labels.tags', 'Tags')}
-                  <Badge size="sm" color="blue" style={{ marginLeft: 8 }}>
-                    {labResult.tags.length}
-                  </Badge>
-                </Tabs.Tab>
-              )}
-              <Tabs.Tab value="files" leftSection={<IconFileText size={16} />}>
-                {t('shared:tabs.documents', 'Documents')}
-              </Tabs.Tab>
             </Tabs.List>
 
             {/* Overview Tab */}
@@ -251,12 +260,6 @@ const LabResultViewModal = ({
                           </Stack>
                           <Stack gap="xs">
                             <Text fw={600} size="sm" c="dimmed">
-                              {t('shared:fields.status', 'Status')}
-                            </Text>
-                            <StatusBadge status={labResult.status} />
-                          </Stack>
-                          <Stack gap="xs">
-                            <Text fw={600} size="sm" c="dimmed">
                               {t('shared:labels.orderedDate', 'Ordered Date')}
                             </Text>
                             <Text>{formatDate(labResult.ordered_date)}</Text>
@@ -270,6 +273,12 @@ const LabResultViewModal = ({
                                 ? formatDate(labResult.completed_date)
                                 : t('common:labels.notCompleted', 'Not completed')}
                             </Text>
+                          </Stack>
+                          <Stack gap="xs">
+                            <Text fw={600} size="sm" c="dimmed">
+                              {t('shared:fields.status', 'Status')}
+                            </Text>
+                            <StatusBadge status={labResult.status} />
                           </Stack>
                         </SimpleGrid>
                       </div>
@@ -302,22 +311,6 @@ const LabResultViewModal = ({
                           )}
                         </SimpleGrid>
                       </div>
-                      {labResult.tags && labResult.tags.length > 0 && (
-                        <div>
-                          <Title order={4} mb="sm">
-                            {t('shared:labels.tags', 'Tags')}
-                          </Title>
-                          <Group gap="xs">
-                            {labResult.tags.map((tag, index) => (
-                              <ClickableTagBadge
-                                key={index}
-                                tag={tag}
-                                color={getTagColor(tag)}
-                              />
-                            ))}
-                          </Group>
-                        </div>
-                      )}
                     </>
                   ) : (
                     /* Individual test overview */
@@ -485,6 +478,26 @@ const LabResultViewModal = ({
                       </div>
                     </>
                   )}
+                  <div>
+                    <Title order={4} mb="sm">
+                      {t('shared:labels.tags', 'Tags')}
+                    </Title>
+                    {labResult.tags && labResult.tags.length > 0 ? (
+                      <Group gap="xs">
+                        {labResult.tags.map((tag, index) => (
+                          <ClickableTagBadge
+                            key={index}
+                            tag={tag}
+                            color={getTagColor(tag)}
+                          />
+                        ))}
+                      </Group>
+                    ) : (
+                      <Text c="dimmed">
+                        {t('shared:labels.notSpecified', 'Not specified')}
+                      </Text>
+                    )}
+                  </div>
                 </Stack>
               </Box>
             </Tabs.Panel>
@@ -499,131 +512,79 @@ const LabResultViewModal = ({
                   onError={handleTestComponentsError}
                   onLabResultUpdated={onLabResultUpdated}
                   onHasComponents={setHasTestComponents}
+                  orderedDate={labResult.ordered_date}
                 />
               </Box>
             </Tabs.Panel>
 
-            {/* Relationships Tab */}
-            <Tabs.Panel value="relationships">
+            {/* Linked-record tabs (read-only) */}
+            <Tabs.Panel value="rel-conditions">
               <Box mt="md">
-                <Stack gap="md">
-                  {conditions.length > 0 && (
-                    <Paper withBorder p="md" bg="var(--color-bg-secondary)">
-                      <Stack gap="md">
-                        <Title order={5}>
-                          {t('labresults:form.linkConditionsTitle')}
-                        </Title>
-                        <ConditionRelationships
-                          key={`conditions-${labResult.id}`}
-                          labResultId={labResult.id}
-                          labResultConditions={labResultConditions}
-                          conditions={conditions}
-                          fetchLabResultConditions={fetchLabResultConditions}
-                          navigate={navigate}
-                          isViewMode={true}
-                        />
-                      </Stack>
-                    </Paper>
-                  )}
-                  {encounters.length > 0 && (
-                    <Paper withBorder p="md" bg="var(--color-bg-secondary)">
-                      <Stack gap="md">
-                        <Title order={5}>
-                          {t(
-                            'common:labResults.form.linkVisitsTitle',
-                            'Link to Visits'
-                          )}
-                        </Title>
-                        <LabResultEncounterRelationships
-                          key={`encounters-${labResult.id}`}
-                          labResultId={labResult.id}
-                          labResultEncounters={labResultEncounters}
-                          encounters={encounters}
-                          fetchLabResultEncounters={fetchLabResultEncounters}
-                          navigate={navigate}
-                          isViewMode={true}
-                        />
-                      </Stack>
-                    </Paper>
-                  )}
-                  {medications.length > 0 && (
-                    <Paper withBorder p="md" bg="var(--color-bg-secondary)">
-                      <Stack gap="md">
-                        <Title order={5}>
-                          {t(
-                            'labresults:form.linkMedicationsTitle',
-                            'Link to Medications'
-                          )}
-                        </Title>
-                        <LabResultMedicationRelationships
-                          key={`medications-${labResult.id}`}
-                          labResultId={labResult.id}
-                          labResultMedications={labResultMedications}
-                          medications={medications}
-                          fetchLabResultMedications={fetchLabResultMedications}
-                          navigate={navigate}
-                          isViewMode={true}
-                        />
-                      </Stack>
-                    </Paper>
-                  )}
-                  {procedures.length > 0 && (
-                    <Paper withBorder p="md" bg="var(--color-bg-secondary)">
-                      <Stack gap="md">
-                        <Title order={5}>
-                          {t(
-                            'labresults:form.linkProceduresTitle',
-                            'Link to Procedures'
-                          )}
-                        </Title>
-                        <LabResultProcedureRelationships
-                          key={`procedures-${labResult.id}`}
-                          labResultId={labResult.id}
-                          labResultProcedures={labResultProcedures}
-                          procedures={procedures}
-                          fetchLabResultProcedures={fetchLabResultProcedures}
-                          navigate={navigate}
-                          isViewMode={true}
-                        />
-                      </Stack>
-                    </Paper>
-                  )}
-                  {treatments.length > 0 && (
-                    <Paper withBorder p="md" bg="var(--color-bg-secondary)">
-                      <Stack gap="md">
-                        <Title order={5}>
-                          {t(
-                            'labresults:form.linkTreatmentsTitle',
-                            'Link to Treatments'
-                          )}
-                        </Title>
-                        <LabResultTreatmentRelationships
-                          key={`treatments-${labResult.id}`}
-                          labResultId={labResult.id}
-                          labResultTreatments={labResultTreatments}
-                          treatments={treatments}
-                          fetchLabResultTreatments={fetchLabResultTreatments}
-                          navigate={navigate}
-                          isViewMode={true}
-                        />
-                      </Stack>
-                    </Paper>
-                  )}
-                  {conditions.length === 0 &&
-                    encounters.length === 0 &&
-                    medications.length === 0 &&
-                    procedures.length === 0 &&
-                    treatments.length === 0 && (
-                      <Paper withBorder p="md" ta="center">
-                        <Text c="dimmed">
-                          {t(
-                            'labresults:messages.noRelationshipsOnRecord',
-                            'No medical conditions, visits, medications, procedures, or treatments on record for this patient.'
-                          )}
-                        </Text>
-                      </Paper>
-                    )}
-                </Stack>
+                {activeTab === 'rel-conditions' && (
+                  <LabResultRecordLinksCard
+                    key={`conditions-${labResult.id}`}
+                    linkKey="conditions"
+                    labResultId={labResult.id}
+                    isViewMode
+                    navigate={navigate}
+                  />
+                )}
+              </Box>
+            </Tabs.Panel>
+
+            <Tabs.Panel value="rel-visits">
+              <Box mt="md">
+                {activeTab === 'rel-visits' && (
+                  <RecordVisitsCard
+                    key={`visits-${labResult.id}`}
+                    recordType="labResults"
+                    recordId={labResult.id}
+                    isViewMode
+                    navigate={navigate}
+                  />
+                )}
+              </Box>
+            </Tabs.Panel>
+
+            <Tabs.Panel value="rel-medications">
+              <Box mt="md">
+                {activeTab === 'rel-medications' && (
+                  <LabResultRecordLinksCard
+                    key={`medications-${labResult.id}`}
+                    linkKey="medications"
+                    labResultId={labResult.id}
+                    isViewMode
+                    navigate={navigate}
+                  />
+                )}
+              </Box>
+            </Tabs.Panel>
+
+            <Tabs.Panel value="rel-procedures">
+              <Box mt="md">
+                {activeTab === 'rel-procedures' && (
+                  <LabResultRecordLinksCard
+                    key={`procedures-${labResult.id}`}
+                    linkKey="procedures"
+                    labResultId={labResult.id}
+                    isViewMode
+                    navigate={navigate}
+                  />
+                )}
+              </Box>
+            </Tabs.Panel>
+
+            <Tabs.Panel value="rel-treatments">
+              <Box mt="md">
+                {activeTab === 'rel-treatments' && (
+                  <LabResultRecordLinksCard
+                    key={`treatments-${labResult.id}`}
+                    linkKey="treatments"
+                    labResultId={labResult.id}
+                    isViewMode
+                    navigate={navigate}
+                  />
+                )}
               </Box>
             </Tabs.Panel>
 
@@ -635,31 +596,9 @@ const LabResultViewModal = ({
                     <Title order={4}>{t('shared:tabs.notes', 'Notes')}</Title>
                     <Paper withBorder p="sm" bg="var(--color-bg-secondary)">
                       <ScrollArea.Autosize mah={400}>
-                        <Text style={{ whiteSpace: 'pre-wrap' }}>
-                          {labResult.notes}
-                        </Text>
+                        <NotesView value={labResult.notes} size="md" />
                       </ScrollArea.Autosize>
                     </Paper>
-                  </Stack>
-                </Box>
-              </Tabs.Panel>
-            )}
-
-            {/* Tags Tab — individual results only; panels show tags inline in overview */}
-            {!isGroupedResult && labResult.tags && labResult.tags.length > 0 && (
-              <Tabs.Panel value="tags">
-                <Box mt="md">
-                  <Stack gap="md">
-                    <Title order={4}>{t('shared:labels.tags', 'Tags')}</Title>
-                    <Group gap="xs">
-                      {labResult.tags.map((tag, index) => (
-                        <ClickableTagBadge
-                          key={index}
-                          tag={tag}
-                          color={getTagColor(tag)}
-                        />
-                      ))}
-                    </Group>
                   </Stack>
                 </Box>
               </Tabs.Panel>
@@ -679,37 +618,23 @@ const LabResultViewModal = ({
                     entityType="lab-result"
                     entityId={labResult.id}
                     mode="view"
-                    onUploadComplete={onFileUploadComplete}
                     onError={handleDocumentError}
-                    showProgressModal={true}
                   />
                 </Stack>
               </Box>
             </Tabs.Panel>
           </Tabs>
 
-          {/* Action Buttons */}
-          <Group justify="space-between" mt="md">
-            <Button variant="outline" onClick={onClose}>
-              {t('shared:labels.close', 'Close')}
-            </Button>
-            <Tooltip
-              label={disableEditTooltip}
-              disabled={!disableEdit || !disableEditTooltip}
-            >
-              <span>
-                <Button
-                  onClick={() => {
-                    onClose();
-                    onEdit(labResult);
-                  }}
-                  disabled={disableEdit}
-                >
-                  {t('labresults:modal.editLabResult', 'Edit Lab Result')}
-                </Button>
-              </span>
-            </Tooltip>
-          </Group>
+          <ViewModalFooter
+            onClose={onClose}
+            onEdit={() => {
+              rememberEditTab('labResults', activeTab);
+              onClose();
+              onEdit(labResult);
+            }}
+            disableEdit={disableEdit}
+            disableEditTooltip={disableEditTooltip}
+          />
         </Stack>
       </Modal>
     );

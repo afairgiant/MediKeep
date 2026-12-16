@@ -7,23 +7,48 @@ including connection testing, document upload, download, and management.
 
 import asyncio
 import re
-import ssl
 import uuid
 from abc import ABC, abstractmethod
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Union
-from urllib.parse import urlparse
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import aiohttp
 
 from app.core.config import settings
+from app.core.http.integration_errors import (
+    PAPERLESS_AUTH_FAILED_MESSAGE,
+    PAPERLESS_CREDENTIALS_UNUSABLE_MESSAGE,
+    IntegrationErrorCode,
+    IntegrationFailureInfo,
+)
 from app.core.logging.config import get_logger
-from app.core.utils.url_security import validate_no_ssrf
+from app.core.utils.datetime_utils import get_utc_now
+from app.core.logging.constants import LogFields
+from app.core.utils.integration_http import (
+    UnsafeRedirectError,
+    build_integration_session,
+    pin_integration_url,
+)
 from app.services.credential_encryption import credential_encryption
 from app.services.paperless_task_status import extract_task, parse_task
 
 logger = get_logger(__name__)
+
+# Matches no task, so the read answers with the permission check alone
+_NO_SUCH_TASK_ID = "00000000-0000-0000-0000-000000000000"
+
+
+def log_task_permission_denied(user_id: Optional[int]) -> None:
+    """Log that Paperless refused this account's task read (it lacks View on PaperlessTask)."""
+    logger.warning(
+        "Paperless refused to show upload tasks to this account",
+        extra={
+            LogFields.CATEGORY: "app",
+            LogFields.EVENT: "paperless_task_permission_denied",
+            LogFields.USER_ID: user_id,
+        },
+    )
 
 
 # Lucene/Whoosh special characters that must be escaped inside a query term.
@@ -50,7 +75,7 @@ def _build_title_fallback_query(query: str, user_id: Optional[int] = None) -> st
     return " AND ".join(clauses) if clauses else "*"
 
 
-class PaperlessError(Exception):
+class PaperlessError(IntegrationFailureInfo, Exception):
     """Base exception for paperless service errors."""
 
 
@@ -58,12 +83,155 @@ class PaperlessConnectionError(PaperlessError):
     """Exception raised for connection-related errors."""
 
 
+class PaperlessRedirectError(PaperlessConnectionError):
+    """The server redirected to a host, port, or scheme other than the saved URL."""
+
+
 class PaperlessAuthenticationError(PaperlessError):
     """Exception raised for authentication errors."""
+
+    integration_message = PAPERLESS_AUTH_FAILED_MESSAGE
+    integration_code = IntegrationErrorCode.AUTH_FAILED
+
+
+class PaperlessCredentialsError(PaperlessError):
+    """No usable credentials: none were provided, or the saved ones cannot be decrypted.
+
+    This is raised before any request is made, so it says nothing about the
+    Paperless server itself. A common cause is a changed SECRET_KEY, which makes
+    previously saved credentials unreadable.
+    """
+
+    integration_message = PAPERLESS_CREDENTIALS_UNUSABLE_MESSAGE
+    integration_code = IntegrationErrorCode.CREDENTIALS_UNUSABLE
 
 
 class PaperlessUploadError(PaperlessError):
     """Exception raised for upload errors."""
+
+
+# Paperless answers an upload with free text. It is only ever *classified* here:
+# the keywords pick one of these templates, and nothing Paperless wrote is quoted.
+# The templates interpolate only the user's own file name.
+_UPLOAD_ERROR_TEMPLATES = (
+    (
+        IntegrationErrorCode.DUPLICATE_DOCUMENT,
+        (
+            "duplicate",
+            "already exists",
+            "similar document",
+            "document with this checksum",
+            "identical file",
+        ),
+        "Document '{filename}' appears to be a duplicate. A similar or identical "
+        "document already exists in Paperless. Please check your Paperless "
+        "instance for existing documents.",
+    ),
+    (
+        IntegrationErrorCode.UNSUPPORTED_FORMAT,
+        (
+            "unsupported file",
+            "invalid file type",
+            "file format",
+            "not supported",
+            "invalid format",
+        ),
+        "File '{filename}' has an unsupported format. Please check that the file "
+        "type is supported by Paperless-ngx.",
+    ),
+    (
+        IntegrationErrorCode.FILE_TOO_LARGE,
+        ("file too large", "size exceeds", "maximum file size", "too big"),
+        "File '{filename}' is too large for Paperless. Please reduce the file size "
+        "or check your Paperless configuration.",
+    ),
+    (
+        IntegrationErrorCode.PERMISSION_DENIED,
+        ("permission denied", "access denied", "not authorized", "forbidden"),
+        "Permission denied uploading '{filename}'. Please check your Paperless "
+        "user permissions.",
+    ),
+    (
+        IntegrationErrorCode.STORAGE_FULL,
+        ("disk space", "storage full", "no space", "insufficient space"),
+        "Paperless storage is full. Unable to upload '{filename}'. Please contact "
+        "your administrator.",
+    ),
+    (
+        IntegrationErrorCode.PROCESSING_FAILED,
+        ("ocr failed", "processing failed", "document processing", "text extraction"),
+        "Paperless could not process '{filename}' (text extraction failed). Please "
+        "try again, or check that the document can be read.",
+    ),
+    (
+        IntegrationErrorCode.NETWORK_ERROR,
+        (
+            "timeout",
+            "timed out",
+            "connection error",
+            "connection refused",
+            "connection reset",
+            "network error",
+            "network is unreachable",
+            "request failed",
+        ),
+        "Network error uploading '{filename}' to Paperless. Please try again.",
+    ),
+)
+
+
+def parse_upload_error(
+    error_data: Union[Dict, str], filename: str, status: int = 400
+) -> Tuple[str, str]:
+    """Classify a Paperless upload error into (error code, user-facing message).
+
+    The message is always one of our own templates, so it is safe to show: the
+    upstream text decides *which* template, but is never included in it. A reason
+    is only reported when exactly one matches; with none, or several, the generic
+    message is used rather than guessing which instruction applies.
+    """
+    if isinstance(error_data, dict):
+        if "non_field_errors" in error_data:
+            errors = error_data["non_field_errors"]
+            if isinstance(errors, list) and errors:
+                error_msg = errors[0]
+            else:
+                error_msg = errors
+        elif "detail" in error_data:
+            error_msg = error_data["detail"]
+        elif "error" in error_data:
+            error_msg = error_data["error"]
+        else:
+            error_msg = error_data
+    else:
+        error_msg = error_data
+
+    error_lower = str(error_msg).lower()
+    # The user's own file name says nothing about why the upload was rejected
+    # ("duplicate_notes.xls" is not a duplicate), so keep it out of the matching.
+    # Only whole tokens are removed: a short name such as "a.pdf" must not eat
+    # letters out of the words that carry the actual reason.
+    stem = filename.rsplit(".", 1)[0]
+    for name in sorted({filename.lower(), stem.lower()}, key=len, reverse=True):
+        if name:
+            error_lower = re.sub(
+                rf"(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])", " ", error_lower
+            )
+
+    matches = [
+        (code, template)
+        for code, keywords, template in _UPLOAD_ERROR_TEMPLATES
+        if any(keyword in error_lower for keyword in keywords)
+    ]
+    if len(matches) == 1:
+        code, template = matches[0]
+        return code, template.format(filename=filename)
+
+    return (
+        IntegrationErrorCode.UPLOAD_FAILED,
+        f"Paperless rejected '{filename}' (HTTP {int(status)}). Please check your "
+        "Paperless configuration or contact support.",
+    )
 
 
 class PaperlessServiceBase(ABC):
@@ -83,45 +251,7 @@ class PaperlessServiceBase(ABC):
         self.user_id = user_id
         self._lookup_cache: Dict[str, Dict[int, str]] = {}
 
-        # Enforce HTTPS for external URLs, allow HTTP for local development
-        parsed = urlparse(self.base_url)
-
-        is_local = parsed.hostname in ["localhost", "127.0.0.1"] or (
-            parsed.hostname
-            and (
-                parsed.hostname.startswith("192.168.")
-                or parsed.hostname.startswith("10.")
-                or (
-                    parsed.hostname.startswith("172.")
-                    and len(parsed.hostname.split(".")) >= 2
-                    and parsed.hostname.split(".")[1].isdigit()
-                    and 16 <= int(parsed.hostname.split(".")[1]) <= 31
-                )
-            )
-        )
-
-        if not is_local and not self.base_url.startswith("https://"):
-            raise PaperlessConnectionError(
-                "External paperless connections must use HTTPS for security"
-            )
-
-        # SSRF protection: reject targets that resolve to private/internal
-        # addresses unless the deployment has explicitly opted in. This is the
-        # authoritative connection-time boundary (also closes DNS rebinding).
-        try:
-            validate_no_ssrf(
-                self.base_url,
-                allow_private=settings.ALLOW_PRIVATE_INTEGRATION_URLS,
-            )
-        except ValueError as exc:
-            raise PaperlessConnectionError(str(exc)) from exc
-
-        # Create SSL context with strict security for HTTPS connections
-        self.ssl_context = None
-        if self.base_url.startswith("https://"):
-            self.ssl_context = ssl.create_default_context()
-            self.ssl_context.check_hostname = True
-            self.ssl_context.verify_mode = ssl.CERT_REQUIRED
+        self._target = pin_integration_url(self.base_url, PaperlessConnectionError)
 
         # Setup session configuration
         self.timeout = aiohttp.ClientTimeout(
@@ -153,6 +283,12 @@ class PaperlessServiceBase(ABC):
     @abstractmethod
     def get_auth_type(self) -> str:
         """Return authentication type for logging."""
+
+    def _build_session(self, **session_kwargs) -> aiohttp.ClientSession:
+        """Session pinned to the addresses validated in ``__init__``."""
+        return build_integration_session(
+            self._target, timeout=self.timeout, **session_kwargs
+        )
 
     async def _close_session(self):
         """Close HTTP session."""
@@ -279,6 +415,8 @@ class PaperlessServiceBase(ABC):
 
                 yield response
 
+        except UnsafeRedirectError as e:
+            raise PaperlessRedirectError(str(e)) from e
         except aiohttp.ClientError as e:
             logger.debug(f"Paperless ClientError: {type(e).__name__}: {str(e)}")
             logger.error(
@@ -371,7 +509,7 @@ class PaperlessServiceBase(ABC):
                         "status": "connected",
                         "server_url": self.base_url,
                         "user_id": self.user_id,
-                        "test_timestamp": datetime.utcnow().isoformat(),
+                        "test_timestamp": get_utc_now().isoformat(),
                         "note": "Connection successful",
                     }
                 if response.status == 401:
@@ -394,6 +532,29 @@ class PaperlessServiceBase(ABC):
                 extra={"user_id": self.user_id, "error": str(e)},
             )
             raise PaperlessConnectionError(f"Connection test failed: {str(e)}")
+
+    async def can_view_tasks(self) -> Optional[bool]:
+        """Whether this account may read upload tasks: False on a 403, None when the check could not tell."""
+        try:
+            async with self._make_request(
+                "GET", f"/api/tasks/?task_id={_NO_SUCH_TASK_ID}"
+            ) as response:
+                if response.status == 200:
+                    return True
+                if response.status == 403:
+                    return False
+                return None
+        except Exception as e:
+            logger.warning(
+                "Could not check Paperless task permission",
+                extra={
+                    LogFields.CATEGORY: "app",
+                    LogFields.EVENT: "paperless_task_permission_check_failed",
+                    LogFields.USER_ID: self.user_id,
+                    LogFields.ERROR: str(e),
+                },
+            )
+            return None
 
     async def get_task_status(self, task_id: str) -> Dict[str, Any]:
         """
@@ -509,7 +670,7 @@ class PaperlessServiceBase(ABC):
                         await asyncio.sleep(poll_interval)
                         continue
 
-                    task_data = extract_task(await response.json())
+                    task_data = extract_task(await response.json(), task_uuid)
 
                     if task_data is None:
                         logger.warning(f"No task found with UUID {task_uuid}")
@@ -791,18 +952,7 @@ class PaperlessServiceToken(PaperlessServiceBase):
             },
         )
 
-        # Use SSL context only for HTTPS connections
-        connector = aiohttp.TCPConnector(
-            ssl=self.ssl_context if self.base_url.startswith("https://") else False,
-            limit=10,
-            limit_per_host=5,
-            ttl_dns_cache=300,
-            use_dns_cache=True,
-        )
-
-        self.session = aiohttp.ClientSession(
-            connector=connector, timeout=self.timeout, headers=auth_headers
-        )
+        self.session = self._build_session(headers=auth_headers)
 
     def get_auth_type(self) -> str:
         """Return authentication type for logging."""
@@ -893,12 +1043,17 @@ class PaperlessServiceToken(PaperlessServiceBase):
                 if response.status == 400:
                     try:
                         error_data = await response.json()
-                        error_message = self._parse_upload_error(error_data, filename)
-                        raise PaperlessUploadError(error_message)
                     except Exception:
-                        error_text = await response.text()
-                        error_message = self._parse_upload_error(error_text, filename)
-                        raise PaperlessUploadError(error_message)
+                        error_data = await response.text()
+                    error_code, error_message = parse_upload_error(
+                        error_data, filename, response.status
+                    )
+                    raise PaperlessUploadError(
+                        error_message,
+                        integration_message=error_message,
+                        integration_code=error_code,
+                        upstream_status=response.status,
+                    )
                 elif response.status == 401:
                     raise PaperlessAuthenticationError(
                         "Authentication failed during upload"
@@ -906,7 +1061,8 @@ class PaperlessServiceToken(PaperlessServiceBase):
                 elif response.status not in [200, 201]:
                     response_text = await response.text()
                     raise PaperlessUploadError(
-                        f"Upload failed: HTTP {response.status} - {response_text}"
+                        f"Upload failed: HTTP {response.status} - {response_text}",
+                        upstream_status=response.status,
                     )
 
                 # Get task UUID from response - read as text first then try to parse
@@ -950,7 +1106,7 @@ class PaperlessServiceToken(PaperlessServiceBase):
                     "document_id": None,  # Will be set once task completes
                     "document_filename": filename,
                     "file_size": len(file_data),
-                    "upload_timestamp": datetime.utcnow().isoformat(),
+                    "upload_timestamp": get_utc_now().isoformat(),
                     "entity_type": entity_type,
                     "entity_id": entity_id,
                     "tags": [],  # No custom tags for now
@@ -972,123 +1128,6 @@ class PaperlessServiceToken(PaperlessServiceBase):
                 },
             )
             raise PaperlessUploadError(f"Upload failed: {str(e)}")
-
-    def _parse_upload_error(self, error_data: Union[Dict, str], filename: str) -> str:
-        """
-        Parse Paperless upload error and return user-friendly message.
-
-        Args:
-            error_data: Error response from Paperless API
-            filename: Original filename for context
-
-        Returns:
-            User-friendly error message
-        """
-        if isinstance(error_data, dict):
-            # Handle structured error responses
-            if "non_field_errors" in error_data:
-                errors = error_data["non_field_errors"]
-                if isinstance(errors, list) and errors:
-                    error_msg = errors[0]
-                else:
-                    error_msg = str(errors)
-            elif "detail" in error_data:
-                error_msg = error_data["detail"]
-            elif "error" in error_data:
-                error_msg = error_data["error"]
-            else:
-                error_msg = str(error_data)
-        else:
-            error_msg = str(error_data)
-
-        # Check for common error patterns and provide user-friendly messages
-        error_lower = error_msg.lower()
-
-        # Duplicate document detection
-        if any(
-            keyword in error_lower
-            for keyword in [
-                "duplicate",
-                "already exists",
-                "similar document",
-                "document with this checksum",
-                "identical file",
-            ]
-        ):
-            return f"Document '{filename}' appears to be a duplicate. A similar or identical document already exists in Paperless. Please check your Paperless instance for existing documents."
-
-        # File format/type errors
-        if any(
-            keyword in error_lower
-            for keyword in [
-                "unsupported file",
-                "invalid file type",
-                "file format",
-                "not supported",
-                "invalid format",
-            ]
-        ):
-            return f"File '{filename}' has an unsupported format. Please check that the file type is supported by Paperless-ngx."
-
-        # File size errors
-        if any(
-            keyword in error_lower
-            for keyword in [
-                "file too large",
-                "size exceeds",
-                "maximum file size",
-                "too big",
-            ]
-        ):
-            return f"File '{filename}' is too large for Paperless. Please reduce the file size or check your Paperless configuration."
-
-        # Permission/access errors
-        if any(
-            keyword in error_lower
-            for keyword in [
-                "permission denied",
-                "access denied",
-                "not authorized",
-                "forbidden",
-            ]
-        ):
-            return f"Permission denied uploading '{filename}'. Please check your Paperless user permissions."
-
-        # Storage/disk space errors
-        if any(
-            keyword in error_lower
-            for keyword in [
-                "disk space",
-                "storage full",
-                "no space",
-                "insufficient space",
-            ]
-        ):
-            return f"Paperless storage is full. Unable to upload '{filename}'. Please contact your administrator."
-
-        # OCR/processing errors
-        if any(
-            keyword in error_lower
-            for keyword in [
-                "ocr failed",
-                "processing failed",
-                "document processing",
-                "text extraction",
-            ]
-        ):
-            return f"Paperless had trouble processing '{filename}'. The document was uploaded but text extraction may have failed."
-
-        # Network/timeout errors
-        if any(
-            keyword in error_lower
-            for keyword in ["timeout", "connection", "network", "request failed"]
-        ):
-            return (
-                f"Network error uploading '{filename}' to Paperless. Please try again."
-            )
-
-        # Default message for unknown errors
-        return f"Upload of '{filename}' failed: {error_msg}. Please check your Paperless configuration or contact support."
 
     async def download_document(self, document_id: int) -> bytes:
         """
@@ -1368,21 +1407,10 @@ class PaperlessService(PaperlessServiceBase):
 
     async def _create_session(self):
         """Create HTTP session with basic authentication."""
-        # Use SSL context only for HTTPS connections
-        connector = aiohttp.TCPConnector(
-            ssl=self.ssl_context if self.base_url.startswith("https://") else False,
-            limit=10,
-            limit_per_host=5,
-            ttl_dns_cache=300,
-            use_dns_cache=True,
-        )
-
         # Create BasicAuth for username/password authentication
         auth = aiohttp.BasicAuth(self.username, self.password)
 
-        self.session = aiohttp.ClientSession(
-            connector=connector, timeout=self.timeout, headers=self.headers, auth=auth
-        )
+        self.session = self._build_session(headers=self.headers, auth=auth)
 
     def get_auth_type(self) -> str:
         """Return authentication type for logging."""
@@ -1473,12 +1501,17 @@ class PaperlessService(PaperlessServiceBase):
                 if response.status == 400:
                     try:
                         error_data = await response.json()
-                        error_message = self._parse_upload_error(error_data, filename)
-                        raise PaperlessUploadError(error_message)
                     except Exception:
-                        error_text = await response.text()
-                        error_message = self._parse_upload_error(error_text, filename)
-                        raise PaperlessUploadError(error_message)
+                        error_data = await response.text()
+                    error_code, error_message = parse_upload_error(
+                        error_data, filename, response.status
+                    )
+                    raise PaperlessUploadError(
+                        error_message,
+                        integration_message=error_message,
+                        integration_code=error_code,
+                        upstream_status=response.status,
+                    )
                 elif response.status == 401:
                     raise PaperlessAuthenticationError(
                         "Authentication failed during upload"
@@ -1486,7 +1519,8 @@ class PaperlessService(PaperlessServiceBase):
                 elif response.status not in [200, 201]:
                     response_text = await response.text()
                     raise PaperlessUploadError(
-                        f"Upload failed: HTTP {response.status} - {response_text}"
+                        f"Upload failed: HTTP {response.status} - {response_text}",
+                        upstream_status=response.status,
                     )
 
                 # Get task UUID from response - read as text first then try to parse
@@ -1530,7 +1564,7 @@ class PaperlessService(PaperlessServiceBase):
                     "document_id": None,  # Will be set once task completes
                     "document_filename": filename,
                     "file_size": len(file_data),
-                    "upload_timestamp": datetime.utcnow().isoformat(),
+                    "upload_timestamp": get_utc_now().isoformat(),
                     "entity_type": entity_type,
                     "entity_id": entity_id,
                     "tags": [],  # No custom tags for now
@@ -1552,123 +1586,6 @@ class PaperlessService(PaperlessServiceBase):
                 },
             )
             raise PaperlessUploadError(f"Upload failed: {str(e)}")
-
-    def _parse_upload_error(self, error_data: Union[Dict, str], filename: str) -> str:
-        """
-        Parse Paperless upload error and return user-friendly message.
-
-        Args:
-            error_data: Error response from Paperless API
-            filename: Original filename for context
-
-        Returns:
-            User-friendly error message
-        """
-        if isinstance(error_data, dict):
-            # Handle structured error responses
-            if "non_field_errors" in error_data:
-                errors = error_data["non_field_errors"]
-                if isinstance(errors, list) and errors:
-                    error_msg = errors[0]
-                else:
-                    error_msg = str(errors)
-            elif "detail" in error_data:
-                error_msg = error_data["detail"]
-            elif "error" in error_data:
-                error_msg = error_data["error"]
-            else:
-                error_msg = str(error_data)
-        else:
-            error_msg = str(error_data)
-
-        # Check for common error patterns and provide user-friendly messages
-        error_lower = error_msg.lower()
-
-        # Duplicate document detection
-        if any(
-            keyword in error_lower
-            for keyword in [
-                "duplicate",
-                "already exists",
-                "similar document",
-                "document with this checksum",
-                "identical file",
-            ]
-        ):
-            return f"Document '{filename}' appears to be a duplicate. A similar or identical document already exists in Paperless. Please check your Paperless instance for existing documents."
-
-        # File format/type errors
-        if any(
-            keyword in error_lower
-            for keyword in [
-                "unsupported file",
-                "invalid file type",
-                "file format",
-                "not supported",
-                "invalid format",
-            ]
-        ):
-            return f"File '{filename}' has an unsupported format. Please check that the file type is supported by Paperless-ngx."
-
-        # File size errors
-        if any(
-            keyword in error_lower
-            for keyword in [
-                "file too large",
-                "size exceeds",
-                "maximum file size",
-                "too big",
-            ]
-        ):
-            return f"File '{filename}' is too large for Paperless. Please reduce the file size or check your Paperless configuration."
-
-        # Permission/access errors
-        if any(
-            keyword in error_lower
-            for keyword in [
-                "permission denied",
-                "access denied",
-                "not authorized",
-                "forbidden",
-            ]
-        ):
-            return f"Permission denied uploading '{filename}'. Please check your Paperless user permissions."
-
-        # Storage/disk space errors
-        if any(
-            keyword in error_lower
-            for keyword in [
-                "disk space",
-                "storage full",
-                "no space",
-                "insufficient space",
-            ]
-        ):
-            return f"Paperless storage is full. Unable to upload '{filename}'. Please contact your administrator."
-
-        # OCR/processing errors
-        if any(
-            keyword in error_lower
-            for keyword in [
-                "ocr failed",
-                "processing failed",
-                "document processing",
-                "text extraction",
-            ]
-        ):
-            return f"Paperless had trouble processing '{filename}'. The document was uploaded but text extraction may have failed."
-
-        # Network/timeout errors
-        if any(
-            keyword in error_lower
-            for keyword in ["timeout", "connection", "network", "request failed"]
-        ):
-            return (
-                f"Network error uploading '{filename}' to Paperless. Please try again."
-            )
-
-        # Default message for unknown errors
-        return f"Upload of '{filename}' failed: {error_msg}. Please check your Paperless configuration or contact support."
 
     async def download_document(self, document_id: int) -> bytes:
         """
@@ -2103,31 +2020,35 @@ def create_paperless_service(
                 logger.debug("Encrypted token received, attempting decryption")
                 api_token = credential_encryption.decrypt_token(encrypted_token)
                 logger.debug(f"Token decryption successful: {bool(api_token)}")
+            except Exception as e:
+                logger.warning(f"Token decryption failed for user {user_id}: {e}")
+            else:
+                # Outside the try: a blocked or unresolvable URL must surface as
+                # a connection error, not as unreadable credentials
                 if api_token:
                     logger.info(
                         f"Creating paperless service with token auth for user {user_id}"
                     )
                     return PaperlessServiceToken(paperless_url, api_token, user_id)
-            except Exception as e:
-                logger.warning(f"Token decryption failed for user {user_id}: {e}")
 
         # Priority 2: Username/Password authentication
         if encrypted_username and encrypted_password:
             try:
                 username = credential_encryption.decrypt_token(encrypted_username)
                 password = credential_encryption.decrypt_token(encrypted_password)
+            except Exception as e:
+                logger.warning(
+                    f"Username/password decryption failed for user {user_id}: {e}"
+                )
+            else:
                 if username and password:
                     logger.info(
                         f"Creating paperless service with basic auth for user {user_id}"
                     )
                     return PaperlessService(paperless_url, username, password, user_id)
-            except Exception as e:
-                logger.warning(
-                    f"Username/password decryption failed for user {user_id}: {e}"
-                )
 
         # No valid credentials found
-        raise PaperlessError("No valid authentication credentials provided")
+        raise PaperlessCredentialsError("No valid authentication credentials provided")
 
     except PaperlessError:
         raise

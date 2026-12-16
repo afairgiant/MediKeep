@@ -14,8 +14,23 @@ vi.mock('@mantine/core', () => ({
   TextInput: ({ placeholder, ...props }: any) => (
     <input placeholder={placeholder} data-testid="search-input" {...props} />
   ),
-  Select: ({ placeholder, ...props }: any) => (
-    <select data-testid={`select-${placeholder}`} {...props} />
+  Select: ({ placeholder, data, value, onChange }: any) => (
+    <select
+      data-testid={`select-${placeholder}`}
+      value={value ?? ''}
+      onChange={e => onChange?.(e.target.value || null)}
+    >
+      <option value="">{placeholder}</option>
+      {(data || []).map((opt: any) => {
+        const optValue = typeof opt === 'string' ? opt : opt.value;
+        const optLabel = typeof opt === 'string' ? opt : opt.label;
+        return (
+          <option key={optValue} value={optValue}>
+            {optLabel}
+          </option>
+        );
+      })}
+    </select>
   ),
   Text: ({ children, ...props }: any) => <span {...props}>{children}</span>,
   Skeleton: ({ ...props }: any) => <div data-testid="skeleton" {...props} />,
@@ -100,6 +115,7 @@ vi.mock('../../../../constants/labCategories', () => ({
   CATEGORY_SELECT_OPTIONS: [
     { value: 'chemistry', label: 'Chemistry' },
     { value: 'hematology', label: 'Hematology' },
+    { value: 'other', label: 'Other Tests' },
   ],
   getCategoryDisplayName: (cat: string) => `Display ${cat}`,
   getCategoryColor: (cat: string) => `color-${cat}`,
@@ -137,13 +153,40 @@ vi.mock('../TestComponentCatalogCard', () => ({
 
 // Mock TestComponentTrendsPanel
 vi.mock('../TestComponentTrendsPanel', () => ({
-  default: ({ opened, testName, unit }: any) => (
+  default: ({ opened, testName, unit, readOnly, onEditLegacyResult, onDeleteLegacyResult, onMutate }: any) => (
     <div
       data-testid="trends-panel"
       data-opened={opened}
       data-test-name={testName}
       data-unit={unit ?? ''}
-    />
+      data-read-only={String(Boolean(readOnly))}
+    >
+      {/* #1025 follow-up: exposes the props under test below, without needing
+          to mock the panel's own real data-fetching to reach its Data Table. */}
+      <button
+        data-testid="fake-trends-panel-edit-trigger"
+        onClick={() =>
+          onEditLegacyResult?.({
+            id: -42,
+            result_type: 'status_only',
+            status: 'abnormal',
+            lab_result: { id: 42, test_name: 'A1C' },
+          })
+        }
+      />
+      <button
+        data-testid="fake-trends-panel-delete-trigger"
+        onClick={() =>
+          onDeleteLegacyResult?.({
+            id: -42,
+            result_type: 'status_only',
+            status: 'abnormal',
+            lab_result: { id: 42, test_name: 'A1C' },
+          })
+        }
+      />
+      <button data-testid="fake-trends-panel-mutate-trigger" onClick={() => onMutate?.()} />
+    </div>
   ),
 }));
 
@@ -235,6 +278,64 @@ describe('TestComponentCatalog', () => {
     expect(screen.getByText('Display hematology')).toBeInTheDocument();
   });
 
+  it('sorts tests within a category alphabetically by name', () => {
+    const components: LabTestComponentForStack[] = [
+      makeComponent({ id: 1, test_name: 'Zinc', canonical_test_name: 'Zinc', category: 'chemistry', completed_date: '2024-03-01' }),
+      makeComponent({ id: 2, test_name: 'Albumin', canonical_test_name: 'Albumin', category: 'chemistry', completed_date: '2024-01-01' }),
+      makeComponent({ id: 3, test_name: 'Magnesium', canonical_test_name: 'Magnesium', category: 'chemistry', completed_date: '2024-02-01' }),
+    ];
+
+    render(<TestComponentCatalog {...defaultProps} components={components} />);
+
+    const names = screen
+      .getAllByTestId('catalog-card')
+      .map(card => card.getAttribute('data-test-name'));
+    expect(names).toEqual(['Albumin', 'Magnesium', 'Zinc']);
+  });
+
+  it('keeps priority (status) ordering within a category instead of forcing alphabetical', () => {
+    // Default sort mode is 'priority': a critical result must outrank an
+    // alphabetically-earlier normal result in the same category (#1014 review fix —
+    // a blanket per-category name sort previously defeated this).
+    const components: LabTestComponentForStack[] = [
+      makeComponent({ id: 1, test_name: 'Albumin', canonical_test_name: 'Albumin', category: 'chemistry', status: 'normal' }),
+      makeComponent({ id: 2, test_name: 'Zinc', canonical_test_name: 'Zinc', category: 'chemistry', status: 'critical' }),
+    ];
+
+    render(<TestComponentCatalog {...defaultProps} components={components} />);
+
+    const names = screen
+      .getAllByTestId('catalog-card')
+      .map(card => card.getAttribute('data-test-name'));
+    expect(names).toEqual(['Zinc', 'Albumin']);
+  });
+
+  it('category filter "Other Tests" includes legacy entries with no category set', () => {
+    const components: LabTestComponentForStack[] = [
+      makeComponent({ id: 1, test_name: 'Glucose', canonical_test_name: 'Glucose', category: 'chemistry' }),
+      makeComponent({
+        id: -2,
+        test_name: 'Ferritin',
+        canonical_test_name: 'Ferritin',
+        category: null as any,
+        lab_result_id: 11,
+        is_legacy: true,
+      }),
+    ];
+
+    render(<TestComponentCatalog {...defaultProps} components={components} />);
+
+    expect(screen.getAllByTestId('catalog-card')).toHaveLength(2);
+
+    fireEvent.change(screen.getByTestId('select-Category'), {
+      target: { value: 'other' },
+    });
+
+    const cards = screen.getAllByTestId('catalog-card');
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toHaveTextContent('Ferritin');
+  });
+
   it('renders search input always visible', () => {
     render(<TestComponentCatalog {...defaultProps} />);
 
@@ -295,5 +396,70 @@ describe('TestComponentCatalog', () => {
       expect(panel.getAttribute('data-test-name')).toBe('Calcium');
       expect(panel.getAttribute('data-unit')).toBe('mmol/L');
     });
+  });
+
+  it('wires onEdit through to the trend panel so editing a status_only point routes to the same handler as any other legacy component (#1025 follow-up)', () => {
+    const onEdit = vi.fn();
+    render(<TestComponentCatalog {...defaultProps} onEdit={onEdit} />);
+
+    fireEvent.click(screen.getByTestId('fake-trends-panel-edit-trigger'));
+
+    expect(onEdit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: -42,
+        lab_result_id: 42,
+        test_name: 'A1C',
+        is_legacy: true,
+      })
+    );
+  });
+
+  it('does not wire the trend panel edit route when no onEdit is provided', () => {
+    render(<TestComponentCatalog {...defaultProps} />);
+
+    expect(() =>
+      fireEvent.click(screen.getByTestId('fake-trends-panel-edit-trigger'))
+    ).not.toThrow();
+  });
+
+  it('wires onRefresh through to the trend panel as onMutate, so an edit/delete made there refreshes the cards this catalog is built from', () => {
+    const onRefresh = vi.fn();
+    render(<TestComponentCatalog {...defaultProps} onRefresh={onRefresh} />);
+
+    fireEvent.click(screen.getByTestId('fake-trends-panel-mutate-trigger'));
+
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('wires the trend panel so deleting a legacy trend point routes to onDelete with the same shim shape as onEdit (#1025 follow-up)', () => {
+    const onDelete = vi.fn();
+    render(<TestComponentCatalog {...defaultProps} onDelete={onDelete} />);
+
+    fireEvent.click(screen.getByTestId('fake-trends-panel-delete-trigger'));
+
+    expect(onDelete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: -42,
+        lab_result_id: 42,
+        test_name: 'A1C',
+        is_legacy: true,
+      })
+    );
+  });
+
+  it('does not wire the trend panel delete route when no onDelete is provided', () => {
+    render(<TestComponentCatalog {...defaultProps} />);
+
+    expect(() =>
+      fireEvent.click(screen.getByTestId('fake-trends-panel-delete-trigger'))
+    ).not.toThrow();
+  });
+
+  it('passes readOnly through to the trend panel (#1025 follow-up: Card mode must hide Edit/Delete for a view-only share, same as Table mode already does via disableActions)', () => {
+    const { rerender } = render(<TestComponentCatalog {...defaultProps} readOnly={false} />);
+    expect(screen.getByTestId('trends-panel').getAttribute('data-read-only')).toBe('false');
+
+    rerender(<TestComponentCatalog {...defaultProps} readOnly />);
+    expect(screen.getByTestId('trends-panel').getAttribute('data-read-only')).toBe('true');
   });
 });
