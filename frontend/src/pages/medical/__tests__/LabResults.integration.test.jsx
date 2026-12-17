@@ -4,7 +4,13 @@ import { vi } from 'vitest';
  * @jest-environment jsdom
  */
 import { useEffect } from 'react';
-import { screen, waitFor, within, fireEvent } from '@testing-library/react';
+import {
+  act,
+  screen,
+  waitFor,
+  within,
+  fireEvent,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithPatient } from '../../../test-utils/render';
 import LabResults from '../LabResults';
@@ -423,19 +429,16 @@ vi.mock(
     default: () => null,
   })
 );
-vi.mock(
-  '../../../components/medical/labresults/TestPanelCreateDialog',
-  () => ({
-    default: ({ opened, onClose }) => {
-      if (!opened) return null;
-      return (
-        <div data-testid="panel-create-dialog" role="dialog">
-          <button onClick={onClose}>Cancel</button>
-        </div>
-      );
-    },
-  })
-);
+vi.mock('../../../components/medical/labresults/TestPanelCreateDialog', () => ({
+  default: ({ opened, onClose }) => {
+    if (!opened) return null;
+    return (
+      <div data-testid="panel-create-dialog" role="dialog">
+        <button onClick={onClose}>Cancel</button>
+      </div>
+    );
+  },
+}));
 
 // --- Framer motion mock ---
 vi.mock('framer-motion', () => ({
@@ -632,7 +635,9 @@ describe('Lab Results Page Integration Tests', () => {
       renderWithPatient(<LabResults />);
 
       await waitFor(() => {
-        expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+        expect(
+          screen.getByText('Complete Blood Count (CBC)')
+        ).toBeInTheDocument();
       });
 
       const cbcWrapper = screen.getByTestId('card-wrapper-1');
@@ -879,6 +884,47 @@ describe('Lab Results Page Integration Tests', () => {
         );
       });
 
+      test('keeps the newer list when an older request for the same lab result fails later', async () => {
+        const { apiService } = await import('../../../services/api');
+        let failOlder = () => undefined;
+        apiService.getLabResultConditions
+          .mockImplementationOnce(
+            () =>
+              new Promise((_resolve, reject) => {
+                failOlder = () => reject(new Error('late'));
+              })
+          )
+          .mockResolvedValueOnce([{ id: 1 }, { id: 2 }]);
+        const viewing = isOpen => ({
+          isOpen,
+          viewingItem: mockLabResults[0],
+          openModal: vi.fn(),
+          closeModal: vi.fn(),
+        });
+        useViewModalNavigation.mockReturnValue(viewing(true));
+        const { rerender } = renderWithPatient(<LabResults />);
+
+        // Closed and opened again while the first request is still on its way
+        useViewModalNavigation.mockReturnValue(viewing(false));
+        rerender(<LabResults />);
+        useViewModalNavigation.mockReturnValue(viewing(true));
+        rerender(<LabResults />);
+        await waitFor(() =>
+          expect(screen.getByTestId('view-modal')).toHaveAttribute(
+            'data-conditions',
+            '2'
+          )
+        );
+
+        await act(async () => {
+          failOlder();
+        });
+        expect(screen.getByTestId('view-modal')).toHaveAttribute(
+          'data-conditions',
+          '2'
+        );
+      });
+
       test('marks the list as failed instead of leaving it loading, when the request fails', async () => {
         const { apiService } = await import('../../../services/api');
         apiService.getLabResultConditions.mockRejectedValueOnce(
@@ -999,7 +1045,10 @@ describe('Lab Results Page Integration Tests', () => {
     test('defaults the persisted view mode to panels so the first render uses the card grid', () => {
       renderWithPatient(<LabResults />);
 
-      expect(usePersistedViewMode).toHaveBeenCalledWith('lab-results', 'panels');
+      expect(usePersistedViewMode).toHaveBeenCalledWith(
+        'lab-results',
+        'panels'
+      );
     });
 
     test.each(['cards', 'table'])(
@@ -1093,7 +1142,9 @@ describe('Lab Results Page Integration Tests', () => {
       renderWithPatient(<LabResults />);
 
       await waitFor(() => {
-        expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+        expect(
+          screen.getByText('Complete Blood Count (CBC)')
+        ).toBeInTheDocument();
       });
 
       const cbcWrapper = screen.getByTestId('card-wrapper-1');
@@ -1139,7 +1190,9 @@ describe('Lab Results Page Integration Tests', () => {
       renderWithPatient(<LabResults />);
 
       await waitFor(() => {
-        expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+        expect(
+          screen.getByText('Complete Blood Count (CBC)')
+        ).toBeInTheDocument();
       });
 
       const cbcWrapper = screen.getByTestId('card-wrapper-1');
@@ -1160,7 +1213,9 @@ describe('Lab Results Page Integration Tests', () => {
       renderWithPatient(<LabResults />);
 
       await waitFor(() => {
-        expect(screen.getByText('Complete Blood Count (CBC)')).toBeInTheDocument();
+        expect(
+          screen.getByText('Complete Blood Count (CBC)')
+        ).toBeInTheDocument();
       });
 
       const cbcWrapper = screen.getByTestId('card-wrapper-1');
