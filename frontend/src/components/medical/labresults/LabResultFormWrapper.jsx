@@ -56,6 +56,7 @@ import {
 } from '../../../constants/labResultRecordLinks';
 import logger from '../../../services/logger';
 import { getRememberedEditTab } from '../../../utils/editTabHandoff';
+import { listCountState } from '../../../utils/linkCountStore';
 import NotesField from '../../shared/NotesField';
 import FormErrorPopup from '../../shared/FormErrorPopup';
 import RecordForm from '../../shared/RecordForm';
@@ -379,34 +380,24 @@ const LabResultFormWrapper = ({
   // Numbers shown on the linked-record tabs: the saved links of an existing lab result,
   // or the links chosen so far in the Add form
   const savedLabResultId = editingItem?.id;
-  const linkCounts = savedLabResultId
+  // A link card reports the newest count; until one has, the page's list gives it
+  const savedCountState = (kind, lists) =>
+    savedLinkCounts[kind] === undefined
+      ? listCountState(lists[savedLabResultId])
+      : { count: savedLinkCounts[kind], loading: false };
+  const linkCountStates = savedLabResultId
     ? {
-        conditions:
-          savedLinkCounts.conditions ??
-          labResultConditions[savedLabResultId]?.length,
-        medications:
-          savedLinkCounts.medications ??
-          labResultMedications[savedLabResultId]?.length,
-        procedures:
-          savedLinkCounts.procedures ??
-          labResultProcedures[savedLabResultId]?.length,
-        treatments:
-          savedLinkCounts.treatments ??
-          labResultTreatments[savedLabResultId]?.length,
+        conditions: savedCountState('conditions', labResultConditions),
+        medications: savedCountState('medications', labResultMedications),
+        procedures: savedCountState('procedures', labResultProcedures),
+        treatments: savedCountState('treatments', labResultTreatments),
       }
     : {
-        conditions: pendingConditions.length,
-        medications: pendingMedications.length,
-        procedures: pendingProcedures.length,
-        treatments: pendingTreatments.length,
+        conditions: listCountState(pendingConditions),
+        medications: listCountState(pendingMedications),
+        procedures: listCountState(pendingProcedures),
+        treatments: listCountState(pendingTreatments),
       };
-  // Every type is shown while editing, so only the numbers matter here
-  const linkCountStates = Object.fromEntries(
-    Object.entries(linkCounts).map(([kind, count]) => [
-      kind,
-      { count, loading: false },
-    ])
-  );
 
   // The saved links are loaded when the dialog opens so the tabs can show their numbers
   useEffect(() => {

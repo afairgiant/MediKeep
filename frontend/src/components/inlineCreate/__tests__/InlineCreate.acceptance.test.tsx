@@ -230,22 +230,31 @@ const renderWithHost = (editing: boolean, onFormData?: (_f: unknown) => void) =>
     </InlineCreateProvider>
   );
 
+/** The "Link" buttons: the tab bar's menu has a popup, the panel's own button has none. */
+const linkButton = (opensMenu: boolean) =>
+  screen
+    .queryAllByRole('button', { name: 'common:buttons.link' })
+    .find(button => button.hasAttribute('aria-haspopup') === opensMenu);
+
 /**
- * Open a link tab. An unsaved Add Visit only shows tabs for types that already have
- * links, so the others are reached through the tab bar's "Link" menu.
+ * Open a link tab. A Visit only shows tabs for types that have links, so the others are
+ * reached through the tab bar's "Link" menu; a saved Visit shows both once its link
+ * counts have loaded.
  */
 const openLinkTab = async (name: string) => {
   const user = userEvent.setup();
-  const tab = screen.queryByRole('tab', { name: withCount(name) });
-  if (tab) {
-    await user.click(tab);
-    return user;
+  const target = await waitFor(() => {
+    const found =
+      screen.queryByRole('tab', { name: withCount(name) }) ?? linkButton(true);
+    if (!found) throw new Error(`No tab or Link menu yet for ${name}`);
+    return found;
+  });
+  await user.click(target);
+  if (target.getAttribute('role') !== 'tab') {
+    await user.click(
+      await screen.findByRole('menuitem', { name, hidden: true })
+    );
   }
-  const menuButton = screen
-    .getAllByRole('button', { name: 'common:buttons.link' })
-    .find(button => button.hasAttribute('aria-haspopup')) as HTMLElement;
-  await user.click(menuButton);
-  await user.click(await screen.findByRole('menuitem', { name, hidden: true }));
   return user;
 };
 
@@ -484,7 +493,11 @@ describe('Add Procedure from an open Visit (saved visit)', () => {
 
     // The warning promises it can be linked from the list: it really is offered there
     await user.click(
-      await screen.findByRole('button', { name: 'common:buttons.link' })
+      await waitFor(() => {
+        const button = linkButton(false);
+        if (!button) throw new Error('No Link button in the panel yet');
+        return button;
+      })
     );
     const linkDialog = await screen.findByRole('dialog', {
       name: /common:visits.relationships.modalTitle/,

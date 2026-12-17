@@ -43,6 +43,7 @@ import { apiService } from '../../../services/api';
 import logger from '../../../services/logger';
 import PractitionerSelectWithCreate from '../practitioners/PractitionerSelectWithCreate';
 import { getRememberedEditTab } from '../../../utils/editTabHandoff';
+import { listCountState } from '../../../utils/linkCountStore';
 import { useTreatmentLinkCounts } from '../../../hooks/useTreatmentLinkCounts';
 import RecordLinkPanels from '../../shared/RecordLinkPanels';
 import { RECORD_OWNER_KINDS } from '../../../constants/injurySymptomLinks';
@@ -341,35 +342,35 @@ const TreatmentFormWrapper = ({
 
   // Count shown on a relationship tab: what is held for a new treatment, or what a saved
   // one is linked to (undefined until known, so the tab shows only its label)
-  const getTabCount = tabValue => {
+  const getTabCountState = tabValue => {
     const countKey = TAB_TO_COUNT_KEY[tabValue];
     if (editingTreatment) {
-      return savedCounts[countKey].count;
+      return savedCounts[countKey];
     }
-    return (pendingRelationships[countKey] || []).length;
+    return listCountState(pendingRelationships[countKey] || []);
   };
+  const getTabCount = tabValue => getTabCountState(tabValue).count;
 
   // Visits, Lab Results and Equipment are available in both Simple and Treatment Plan
   // modes; Medications only in Treatment Plan mode (and no link tabs in a sub-dialog).
-  // A new treatment shows only the types that already hold links and a "Link" menu for
-  // the rest; editing a saved treatment shows them all.
+  // Only the types that hold links are tabs; a "Link" menu offers the rest.
   const visitsItem = {
     key: 'visits',
     label: t('shared:tabs.visits'),
     icon: IconStethoscope,
-    count: getTabCount('visits'),
+    ...getTabCountState('visits'),
   };
   const labsItem = {
     key: 'labs',
     label: t('shared:categories.lab_results'),
     icon: IconTestPipe,
-    count: getTabCount('labs'),
+    ...getTabCountState('labs'),
   };
   const equipmentItem = {
     key: 'equipment',
     label: t('shared:categories.medical_equipment'),
     icon: IconDeviceDesktop,
-    count: getTabCount('equipment'),
+    ...getTabCountState('equipment'),
   };
   const linkTabItems =
     formData.mode === 'advanced'
@@ -378,7 +379,7 @@ const TreatmentFormWrapper = ({
             key: 'medications',
             label: t('shared:categories.medications'),
             icon: IconPill,
-            count: getTabCount('medications'),
+            ...getTabCountState('medications'),
           },
           visitsItem,
           labsItem,
@@ -386,7 +387,6 @@ const TreatmentFormWrapper = ({
           ...injurySymptomTabs,
         ]
       : [visitsItem, labsItem, equipmentItem, ...injurySymptomTabs];
-  const linkTabMode = editingTreatment ? 'edit' : 'add';
 
   // Total badge count for Basic Info alert
   const totalBadgeCount = editingTreatment
@@ -453,7 +453,6 @@ const TreatmentFormWrapper = ({
               {!subDialog && (
                 <CollapsibleLinkTabs
                   items={linkTabItems}
-                  mode={linkTabMode}
                   activeTab={activeTab}
                   onSelectTab={setActiveTab}
                 />

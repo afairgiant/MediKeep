@@ -19,7 +19,6 @@ import { useTabLabel } from '../../../hooks/useTabLabel';
 import LinkedRecordsSection from '../../shared/LinkedRecordsSection';
 import {
   LinkTabMenu,
-  linkTabMode,
   useLinkTabVisibility,
   type LinkTabNavigationProps,
 } from '../../shared/LinkTabMenu';
@@ -51,10 +50,6 @@ const visitCountKey = (
   config: EncounterLinkTypeConfig
 ) => linkCountKey('visit', visitId, config.key);
 
-/**
- * View mode shows only the types that have links. Add mode (no visitId yet) does the
- * same and adds a "Link" menu to reveal the others. Editing a saved visit shows all.
- */
 type LinkTabButtonsProps = {
   /** Saved visit id; null/undefined while a new visit is being created */
   visitId?: number | null;
@@ -83,13 +78,11 @@ const LinkTabButton = ({
 
 /**
  * A tab button per linked record type, with its count: "Procedures (3)".
- * - View mode, and adding a new visit: types without links stay out of the tab bar to
- *   keep it short. When adding, a "Link" menu reveals the others.
- * - Editing a saved visit: every type is shown.
- * When adding, a type opened from the "Link" menu stays while it is open; once the user
- * leaves it with no links it goes back into the menu. Render inside <Tabs.List>. For a
- * saved visit the counts are loaded up front (the panels only load when their tab is opened)
- * and the panels keep them current.
+ * Types without links stay out of the tab bar to keep it short. When editing or adding a
+ * visit, a "Link" menu reveals the others; a type opened from it stays while it is open,
+ * and once the user leaves it with no links it goes back into the menu. Render inside
+ * <Tabs.List>. For a saved visit the counts are loaded up front (the panels only load when
+ * their tab is opened) and the panels keep them current.
  */
 export const VisitLinkTabButtons = ({
   visitId,
@@ -125,7 +118,6 @@ export const VisitLinkTabButtons = ({
       : { count: pendingLinks?.[config.key]?.length ?? 0, loading: false }
   );
 
-  const mode = linkTabMode(isViewMode, Boolean(visitId));
   const { isShown, hidden } = useLinkTabVisibility(
     ENCOUNTER_LINK_TYPES.map((config, index) => ({
       key: config.key,
@@ -135,7 +127,6 @@ export const VisitLinkTabButtons = ({
       loading: counts[index].loading,
       tabValue: linkTabValue(config),
     })),
-    mode,
     activeTab
   );
 
@@ -150,7 +141,7 @@ export const VisitLinkTabButtons = ({
           />
         ) : null
       )}
-      {mode === 'add' && (
+      {!isViewMode && (
         <LinkTabMenu
           hidden={hidden}
           onPick={key => {
