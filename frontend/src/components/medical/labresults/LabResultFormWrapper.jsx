@@ -113,6 +113,8 @@ const LabResultFormWrapper = ({
   const [pendingProcedures, setPendingProcedures] = useState([]);
   const [pendingTreatments, setPendingTreatments] = useState([]);
   const [savedLinkCounts, setSavedLinkCounts] = useState({});
+  // The lab result whose saved links the page has finished loading for this dialog
+  const [loadedLinksFor, setLoadedLinksFor] = useState(null);
 
   // Notes and create-mode relationship linking are only shown once the record exists
   // (edit mode) or when the user has opted into the advanced create form.
@@ -264,6 +266,7 @@ const LabResultFormWrapper = ({
       setPendingProcedures([]);
       setPendingTreatments([]);
       setSavedLinkCounts({});
+      setLoadedLinksFor(null);
       // Links changed in the link cards are not known to the page's lists
       if (linkedLabResultIdRef.current) {
         const id = linkedLabResultIdRef.current;
@@ -380,11 +383,17 @@ const LabResultFormWrapper = ({
   // Numbers shown on the linked-record tabs: the saved links of an existing lab result,
   // or the links chosen so far in the Add form
   const savedLabResultId = editingItem?.id;
-  // A link card reports the newest count; until one has, the page's list gives it
-  const savedCountState = (kind, lists) =>
-    savedLinkCounts[kind] === undefined
+  // A link card reports the newest count; until one has, the page's list gives it, once
+  // the page has loaded it for this dialog (a list kept from an earlier visit may be
+  // out of date, and must not hide a tab)
+  const savedCountState = (kind, lists) => {
+    if (savedLinkCounts[kind] !== undefined) {
+      return { count: savedLinkCounts[kind], loading: false };
+    }
+    return loadedLinksFor === savedLabResultId
       ? listCountState(lists[savedLabResultId])
-      : { count: savedLinkCounts[kind], loading: false };
+      : { count: undefined, loading: true };
+  };
   const linkCountStates = savedLabResultId
     ? {
         conditions: savedCountState('conditions', labResultConditions),
@@ -401,11 +410,19 @@ const LabResultFormWrapper = ({
 
   // The saved links are loaded when the dialog opens so the tabs can show their numbers
   useEffect(() => {
-    if (!isOpen || !savedLabResultId) return;
-    fetchLabResultConditions?.(savedLabResultId);
-    fetchLabResultMedications?.(savedLabResultId);
-    fetchLabResultProcedures?.(savedLabResultId);
-    fetchLabResultTreatments?.(savedLabResultId);
+    if (!isOpen || !savedLabResultId) return undefined;
+    let cancelled = false;
+    Promise.all([
+      fetchLabResultConditions?.(savedLabResultId),
+      fetchLabResultMedications?.(savedLabResultId),
+      fetchLabResultProcedures?.(savedLabResultId),
+      fetchLabResultTreatments?.(savedLabResultId),
+    ]).then(() => {
+      if (!cancelled) setLoadedLinksFor(savedLabResultId);
+    });
+    return () => {
+      cancelled = true;
+    };
     // The fetch functions are recreated on every render of the page; only opening, or a
     // different lab result, should load the links again
     // eslint-disable-next-line react-hooks/exhaustive-deps

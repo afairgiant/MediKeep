@@ -551,6 +551,41 @@ describe('LabResultFormWrapper', () => {
       ).toBeInTheDocument();
     });
 
+    test('does not use the lists the page kept from an earlier visit until it has loaded them again', async () => {
+      let finishLoading: () => void = () => undefined;
+      const fetchLabResultConditions = vi.fn(
+        () => new Promise<void>(resolve => (finishLoading = resolve))
+      );
+      const props = {
+        ...defaultProps,
+        editingItem: { id: 42, test_name: 'CBC' },
+        fetchLabResultConditions,
+      };
+      // Conditions were empty when the page last loaded them; a link has been added since
+      const { rerender } = render(
+        <LabResultFormWrapper
+          {...props}
+          {...savedLinks(42)}
+          labResultConditions={{ 42: [] }}
+        />
+      );
+      await waitFor(() =>
+        expect(fetchLabResultConditions).toHaveBeenCalledWith(42)
+      );
+      expect(
+        screen.queryAllByRole('tab', { name: /categories\./ })
+      ).toHaveLength(0);
+      expect(linkMenuButton()).toBeUndefined();
+
+      finishLoading();
+      rerender(<LabResultFormWrapper {...props} {...savedLinks(42)} />);
+      expect(
+        await screen.findByRole('tab', {
+          name: 'shared:categories.conditions (1)',
+        })
+      ).toBeInTheDocument();
+    });
+
     test('does not load saved links for a lab result that is not saved yet', async () => {
       const fetchLabResultConditions = vi.fn();
       render(

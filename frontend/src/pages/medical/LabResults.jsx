@@ -234,12 +234,11 @@ const LabResults = () => {
   const [labResultProcedures, setLabResultProcedures] = useState({});
   const [labResultTreatments, setLabResultTreatments] = useState({});
 
-  // A list that could not be loaded is null, so its tab does not wait for it; a list
-  // loaded earlier is kept
+  // A list that could not be loaded is null, so its tab does not wait for it. A list
+  // loaded earlier is not kept: it may be out of date, and a count taken from it could
+  // hide a link that exists
   const markLinksFailed = (setLinks, labResultId) =>
-    setLinks(prev =>
-      prev[labResultId] === undefined ? { ...prev, [labResultId]: null } : prev
-    );
+    setLinks(prev => ({ ...prev, [labResultId]: null }));
 
   // Helper function to fetch condition relationships for a lab result
   const fetchLabResultConditions = async labResultId => {

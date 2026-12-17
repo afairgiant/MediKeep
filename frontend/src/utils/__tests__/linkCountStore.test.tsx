@@ -115,6 +115,43 @@ describe('useLoadLinkCounts', () => {
     expect(loadB).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    [
+      'succeeds',
+      (settle: { resolve: (_n: number) => void }) => settle.resolve(0),
+    ],
+    [
+      'fails',
+      (settle: { reject: (_e: Error) => void }) =>
+        settle.reject(new Error('late')),
+    ],
+  ] as const)(
+    'keeps the count a panel reported while the first load was still on its way, when that load %s',
+    async (_outcome, finish) => {
+      const key = linkCountKey('t3b', 1, 'a');
+      const settle = {} as {
+        resolve: (_n: number) => void;
+        reject: (_e: Error) => void;
+      };
+      const load = () =>
+        new Promise<number>((resolve, reject) => {
+          settle.resolve = resolve;
+          settle.reject = reject;
+        });
+      const { result } = renderHook(() => useLoaded(key, load));
+
+      // The panel reads its own list and reports one link before the first answer arrives
+      act(() => setLinkCount(key, 1));
+      await act(async () => {
+        finish(settle as never);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(result.current).toEqual({ count: 1, loading: false });
+    }
+  );
+
   it('does nothing for an owner that is not saved', () => {
     const load = vi.fn().mockResolvedValue(1);
     const key = linkCountKey('t4', undefined, 'a');

@@ -218,8 +218,9 @@ alone.
 - **Where:** `utils/linkCountStore.ts` (a small store shared by a tab button and its panel, numbers
   only), `hooks/useTabLabel.ts`, `VisitLinkTabButtons` (visits), `RecordVisitsTabButton` (records),
   `LabResultLinkTabButtons` (lab results; the four older sections take their numbers from the page's
-  per-lab-result link maps, which the dialog loads when it opens: absent while loading, `null` when
-  the load failed), `useTreatmentLinkCounts` (treatments; the relationship panels report their lists
+  per-lab-result link maps, which the dialog loads when it opens and does not use until that load
+  has finished, as a map kept from an earlier visit may be out of date: absent while loading, `null`
+  when the load failed), `useTreatmentLinkCounts` (treatments; the relationship panels report their lists
   to the same store).
 - **Not covered:** the Condition dialog's older Medications / Lab Results tabs.
 
