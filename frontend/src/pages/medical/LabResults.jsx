@@ -240,15 +240,29 @@ const LabResults = () => {
   const markLinksFailed = (setLinks, labResultId) =>
     setLinks(prev => ({ ...prev, [labResultId]: null }));
 
+  // Each load of a lab result's links of one kind supersedes the one before it, as when a
+  // dialog is closed and reopened while a request is still on its way: an older answer,
+  // or an older failure, must not replace what the newer load found
+  const linkRequestsRef = useRef({});
+  const startLinkRequest = (kind, labResultId) => {
+    const key = `${kind}:${labResultId}`;
+    const request = (linkRequestsRef.current[key] ?? 0) + 1;
+    linkRequestsRef.current[key] = request;
+    return () => linkRequestsRef.current[key] === request;
+  };
+
   // Helper function to fetch condition relationships for a lab result
   const fetchLabResultConditions = async labResultId => {
+    const isCurrent = startLinkRequest('conditions', labResultId);
     try {
       const relationships =
         await apiService.getLabResultConditions(labResultId);
-      setLabResultConditions(prev => ({
-        ...prev,
-        [labResultId]: relationships || [],
-      }));
+      if (isCurrent()) {
+        setLabResultConditions(prev => ({
+          ...prev,
+          [labResultId]: relationships || [],
+        }));
+      }
       return relationships || [];
     } catch (err) {
       logger.error('medical_conditions_fetch_error', {
@@ -257,20 +271,23 @@ const LabResults = () => {
         error: err.message,
         component: 'LabResults',
       });
-      markLinksFailed(setLabResultConditions, labResultId);
+      if (isCurrent()) markLinksFailed(setLabResultConditions, labResultId);
       return [];
     }
   };
 
   // Helper function to fetch medication relationships for a lab result
   const fetchLabResultMedications = async labResultId => {
+    const isCurrent = startLinkRequest('medications', labResultId);
     try {
       const relationships =
         await apiService.getLabResultMedications(labResultId);
-      setLabResultMedications(prev => ({
-        ...prev,
-        [labResultId]: relationships || [],
-      }));
+      if (isCurrent()) {
+        setLabResultMedications(prev => ({
+          ...prev,
+          [labResultId]: relationships || [],
+        }));
+      }
       return relationships || [];
     } catch (err) {
       logger.error('medical_medications_fetch_error', {
@@ -279,20 +296,23 @@ const LabResults = () => {
         error: err.message,
         component: 'LabResults',
       });
-      markLinksFailed(setLabResultMedications, labResultId);
+      if (isCurrent()) markLinksFailed(setLabResultMedications, labResultId);
       return [];
     }
   };
 
   // Helper function to fetch procedure relationships for a lab result
   const fetchLabResultProcedures = async labResultId => {
+    const isCurrent = startLinkRequest('procedures', labResultId);
     try {
       const relationships =
         await apiService.getLabResultProcedures(labResultId);
-      setLabResultProcedures(prev => ({
-        ...prev,
-        [labResultId]: relationships || [],
-      }));
+      if (isCurrent()) {
+        setLabResultProcedures(prev => ({
+          ...prev,
+          [labResultId]: relationships || [],
+        }));
+      }
       return relationships || [];
     } catch (err) {
       logger.error('medical_procedures_fetch_error', {
@@ -301,20 +321,23 @@ const LabResults = () => {
         error: err.message,
         component: 'LabResults',
       });
-      markLinksFailed(setLabResultProcedures, labResultId);
+      if (isCurrent()) markLinksFailed(setLabResultProcedures, labResultId);
       return [];
     }
   };
 
   // Helper function to fetch treatment relationships for a lab result
   const fetchLabResultTreatments = async labResultId => {
+    const isCurrent = startLinkRequest('treatments', labResultId);
     try {
       const relationships =
         await apiService.getLabResultTreatments(labResultId);
-      setLabResultTreatments(prev => ({
-        ...prev,
-        [labResultId]: relationships || [],
-      }));
+      if (isCurrent()) {
+        setLabResultTreatments(prev => ({
+          ...prev,
+          [labResultId]: relationships || [],
+        }));
+      }
       return relationships || [];
     } catch (err) {
       logger.error('medical_treatments_fetch_error', {
@@ -323,7 +346,7 @@ const LabResults = () => {
         error: err.message,
         component: 'LabResults',
       });
-      markLinksFailed(setLabResultTreatments, labResultId);
+      if (isCurrent()) markLinksFailed(setLabResultTreatments, labResultId);
       return [];
     }
   };

@@ -113,8 +113,9 @@ const LabResultFormWrapper = ({
   const [pendingProcedures, setPendingProcedures] = useState([]);
   const [pendingTreatments, setPendingTreatments] = useState([]);
   const [savedLinkCounts, setSavedLinkCounts] = useState({});
-  // The lab result whose saved links the page has finished loading for this dialog
-  const [loadedLinksFor, setLoadedLinksFor] = useState(null);
+  // For each kind of link, the lab result whose saved links the page has finished loading
+  // for this dialog
+  const [loadedLinksFor, setLoadedLinksFor] = useState({});
 
   // Notes and create-mode relationship linking are only shown once the record exists
   // (edit mode) or when the user has opted into the advanced create form.
@@ -266,7 +267,7 @@ const LabResultFormWrapper = ({
       setPendingProcedures([]);
       setPendingTreatments([]);
       setSavedLinkCounts({});
-      setLoadedLinksFor(null);
+      setLoadedLinksFor({});
       // Links changed in the link cards are not known to the page's lists
       if (linkedLabResultIdRef.current) {
         const id = linkedLabResultIdRef.current;
@@ -390,7 +391,7 @@ const LabResultFormWrapper = ({
     if (savedLinkCounts[kind] !== undefined) {
       return { count: savedLinkCounts[kind], loading: false };
     }
-    return loadedLinksFor === savedLabResultId
+    return loadedLinksFor[kind] === savedLabResultId
       ? listCountState(lists[savedLabResultId])
       : { count: undefined, loading: true };
   };
@@ -412,13 +413,18 @@ const LabResultFormWrapper = ({
   useEffect(() => {
     if (!isOpen || !savedLabResultId) return undefined;
     let cancelled = false;
-    Promise.all([
-      fetchLabResultConditions?.(savedLabResultId),
-      fetchLabResultMedications?.(savedLabResultId),
-      fetchLabResultProcedures?.(savedLabResultId),
-      fetchLabResultTreatments?.(savedLabResultId),
-    ]).then(() => {
-      if (!cancelled) setLoadedLinksFor(savedLabResultId);
+    // Each kind counts as soon as its own list has been loaded
+    Object.entries({
+      conditions: fetchLabResultConditions,
+      medications: fetchLabResultMedications,
+      procedures: fetchLabResultProcedures,
+      treatments: fetchLabResultTreatments,
+    }).forEach(([kind, fetchLinks]) => {
+      Promise.resolve(fetchLinks?.(savedLabResultId)).then(() => {
+        if (!cancelled) {
+          setLoadedLinksFor(prev => ({ ...prev, [kind]: savedLabResultId }));
+        }
+      });
     });
     return () => {
       cancelled = true;

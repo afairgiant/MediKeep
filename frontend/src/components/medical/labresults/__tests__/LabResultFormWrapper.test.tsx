@@ -5,6 +5,7 @@ import { vi } from 'vitest';
  * @jest-environment jsdom
  */
 import render, {
+  act,
   screen,
   fireEvent,
   waitFor,
@@ -13,6 +14,7 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import LabResultFormWrapper from '../LabResultFormWrapper';
 import { apiService } from '../../../../services/api';
+import { LINK_TAB_LOADING_DEADLINE_MS } from '../../../shared/LinkTabMenu';
 
 /** A link tab's name, with or without its "(n)" count. */
 const withCount = (name: string) =>
@@ -584,6 +586,41 @@ describe('LabResultFormWrapper', () => {
           name: 'shared:categories.conditions (1)',
         })
       ).toBeInTheDocument();
+    });
+
+    test('after the deadline, kinds whose lists have loaded keep their counts while a slow one shows without a number', async () => {
+      vi.useFakeTimers();
+      try {
+        render(
+          <LabResultFormWrapper
+            {...defaultProps}
+            editingItem={{ id: 42, test_name: 'CBC' }}
+            {...savedLinks(42)}
+            labResultConditions={{ 42: [] }}
+            fetchLabResultTreatments={() => new Promise<void>(() => undefined)}
+          />
+        );
+        await act(async () => {
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+        // Treatments has not answered: no tab yet, so the bar changes once
+        expect(
+          screen.queryAllByRole('tab', { name: /categories\./ })
+        ).toHaveLength(0);
+
+        act(() => {
+          vi.advanceTimersByTime(LINK_TAB_LOADING_DEADLINE_MS);
+        });
+        const names = screen.getAllByRole('tab').map(tab => tab.textContent);
+        expect(names).toContain('shared:categories.medications (1)');
+        expect(names).toContain('shared:categories.procedures (1)');
+        expect(names).toContain('shared:categories.treatments');
+        // Loaded, and empty
+        expect(names.join('|')).not.toContain('shared:categories.conditions');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     test('does not load saved links for a lab result that is not saved yet', async () => {
