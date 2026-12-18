@@ -13,6 +13,12 @@ updates:
     ignore:
       # pydantic pins pydantic-core exactly; bumping it alone is unresolvable
       - dependency-name: "pydantic-core"
+      # 2.1 defaults postgresql:// to psycopg 3; the app ships psycopg2 only
+      - dependency-name: "sqlalchemy"
+        versions: [">=2.1"]
+      # 2.x sends from a worker thread, so app/core/utils/pinned_dns.py no longer applies
+      - dependency-name: "apprise"
+        versions: [">=2"]
     groups:
       minor-and-patch:
         update-types:
