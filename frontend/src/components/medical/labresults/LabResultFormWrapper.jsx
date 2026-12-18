@@ -56,6 +56,7 @@ import {
 } from '../../../constants/labResultRecordLinks';
 import logger from '../../../services/logger';
 import { getRememberedEditTab } from '../../../utils/editTabHandoff';
+import { listCountState } from '../../../utils/linkCountStore';
 import NotesField from '../../shared/NotesField';
 import FormErrorPopup from '../../shared/FormErrorPopup';
 import RecordForm from '../../shared/RecordForm';
@@ -112,6 +113,9 @@ const LabResultFormWrapper = ({
   const [pendingProcedures, setPendingProcedures] = useState([]);
   const [pendingTreatments, setPendingTreatments] = useState([]);
   const [savedLinkCounts, setSavedLinkCounts] = useState({});
+  // For each kind of link, the lab result whose saved links the page has finished loading
+  // for this dialog
+  const [loadedLinksFor, setLoadedLinksFor] = useState({});
 
   // Notes and create-mode relationship linking are only shown once the record exists
   // (edit mode) or when the user has opted into the advanced create form.
@@ -263,6 +267,7 @@ const LabResultFormWrapper = ({
       setPendingProcedures([]);
       setPendingTreatments([]);
       setSavedLinkCounts({});
+      setLoadedLinksFor({});
       // Links changed in the link cards are not known to the page's lists
       if (linkedLabResultIdRef.current) {
         const id = linkedLabResultIdRef.current;
@@ -379,42 +384,51 @@ const LabResultFormWrapper = ({
   // Numbers shown on the linked-record tabs: the saved links of an existing lab result,
   // or the links chosen so far in the Add form
   const savedLabResultId = editingItem?.id;
-  const linkCounts = savedLabResultId
+  // A link card reports the newest count; until one has, the page's list gives it, once
+  // the page has loaded it for this dialog (a list kept from an earlier visit may be
+  // out of date, and must not hide a tab)
+  const savedCountState = (kind, lists) => {
+    if (savedLinkCounts[kind] !== undefined) {
+      return { count: savedLinkCounts[kind], loading: false };
+    }
+    return loadedLinksFor[kind] === savedLabResultId
+      ? listCountState(lists[savedLabResultId])
+      : { count: undefined, loading: true };
+  };
+  const linkCountStates = savedLabResultId
     ? {
-        conditions:
-          savedLinkCounts.conditions ??
-          labResultConditions[savedLabResultId]?.length,
-        medications:
-          savedLinkCounts.medications ??
-          labResultMedications[savedLabResultId]?.length,
-        procedures:
-          savedLinkCounts.procedures ??
-          labResultProcedures[savedLabResultId]?.length,
-        treatments:
-          savedLinkCounts.treatments ??
-          labResultTreatments[savedLabResultId]?.length,
+        conditions: savedCountState('conditions', labResultConditions),
+        medications: savedCountState('medications', labResultMedications),
+        procedures: savedCountState('procedures', labResultProcedures),
+        treatments: savedCountState('treatments', labResultTreatments),
       }
     : {
-        conditions: pendingConditions.length,
-        medications: pendingMedications.length,
-        procedures: pendingProcedures.length,
-        treatments: pendingTreatments.length,
+        conditions: listCountState(pendingConditions),
+        medications: listCountState(pendingMedications),
+        procedures: listCountState(pendingProcedures),
+        treatments: listCountState(pendingTreatments),
       };
-  // Every type is shown while editing, so only the numbers matter here
-  const linkCountStates = Object.fromEntries(
-    Object.entries(linkCounts).map(([kind, count]) => [
-      kind,
-      { count, loading: false },
-    ])
-  );
 
   // The saved links are loaded when the dialog opens so the tabs can show their numbers
   useEffect(() => {
-    if (!isOpen || !savedLabResultId) return;
-    fetchLabResultConditions?.(savedLabResultId);
-    fetchLabResultMedications?.(savedLabResultId);
-    fetchLabResultProcedures?.(savedLabResultId);
-    fetchLabResultTreatments?.(savedLabResultId);
+    if (!isOpen || !savedLabResultId) return undefined;
+    let cancelled = false;
+    // Each kind counts as soon as its own list has been loaded
+    Object.entries({
+      conditions: fetchLabResultConditions,
+      medications: fetchLabResultMedications,
+      procedures: fetchLabResultProcedures,
+      treatments: fetchLabResultTreatments,
+    }).forEach(([kind, fetchLinks]) => {
+      Promise.resolve(fetchLinks?.(savedLabResultId)).then(() => {
+        if (!cancelled) {
+          setLoadedLinksFor(prev => ({ ...prev, [kind]: savedLabResultId }));
+        }
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
     // The fetch functions are recreated on every render of the page; only opening, or a
     // different lab result, should load the links again
     // eslint-disable-next-line react-hooks/exhaustive-deps

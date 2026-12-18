@@ -211,6 +211,26 @@ describe('TreatmentFormWrapper - Visits tab in both modes', () => {
     formData: { ...defaultProps.formData, mode: 'advanced' },
   };
   const tabNames = () => screen.getAllByRole('tab').map(t => t.textContent);
+  const linkSpies: Array<{ mockRestore: () => void }> = [];
+  // A saved treatment with one visit, lab result and piece of equipment
+  const mockSavedLinks = () => {
+    for (const method of [
+      'getTreatmentMedications',
+      'getTreatmentEncounters',
+      'getTreatmentLabResults',
+      'getTreatmentEquipment',
+    ] as const) {
+      linkSpies.push(
+        vi.spyOn(apiService, method).mockResolvedValue([{ id: 1 }])
+      );
+    }
+    linkSpies.push(
+      vi.spyOn(apiService, 'getRecordLinks').mockResolvedValue([])
+    );
+  };
+  afterEach(() => {
+    linkSpies.splice(0).forEach(created => created.mockRestore());
+  });
   const visitsTab = () =>
     screen.getByRole('tab', { name: /shared:tabs.visits/ });
   // A new treatment shows only link tabs that hold links; the rest sit in the Link menu
@@ -270,13 +290,14 @@ describe('TreatmentFormWrapper - Visits tab in both modes', () => {
   );
 
   test('Simple mode edit shows all three link tabs, each with its own section', async () => {
+    mockSavedLinks();
     render(
       <TreatmentFormWrapper
         {...defaultProps}
         editingTreatment={{ id: 42, patient_id: 7 }}
       />
     );
-    expect(tabNames().join('|')).toMatch(/lab_results/);
+    await screen.findByRole('tab', { name: /lab_results/ });
     expect(tabNames().join('|')).toMatch(/medical_equipment/);
     expect(tabNames().join('|')).not.toMatch(/medications/);
 
@@ -303,13 +324,16 @@ describe('TreatmentFormWrapper - Visits tab in both modes', () => {
   });
 
   test('Simple mode edit uses the saved treatment and shows only the visits section', async () => {
+    mockSavedLinks();
     render(
       <TreatmentFormWrapper
         {...defaultProps}
         editingTreatment={{ id: 42, patient_id: 7 }}
       />
     );
-    fireEvent.click(visitsTab());
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /shared:tabs.visits/ })
+    );
     const manager = await screen.findByTestId(
       'treatment-relationships-manager'
     );
@@ -534,6 +558,7 @@ describe('TreatmentFormWrapper - Simple mode on a saved treatment plan', () => {
     spy(vi.spyOn(apiService, 'getTreatmentEncounters')).mockResolvedValue([]);
     spy(vi.spyOn(apiService, 'getTreatmentLabResults')).mockResolvedValue([]);
     spy(vi.spyOn(apiService, 'getTreatmentEquipment')).mockResolvedValue([]);
+    spy(vi.spyOn(apiService, 'getRecordLinks')).mockResolvedValue([]);
   };
 
   afterEach(() => {
@@ -566,9 +591,8 @@ describe('TreatmentFormWrapper - Simple mode on a saved treatment plan', () => {
     const show = spy(vi.spyOn(notifications, 'show')).mockReturnValue('id');
     const onInputChange = vi.fn();
     render(savedPlan(onInputChange));
-    await screen.findByRole('tab', {
-      name: /shared:categories.medications.*0/,
-    });
+    // Every count has loaded once the tab bar offers the Link menu
+    await screen.findByRole('button', { name: 'common:buttons.link' });
 
     fireEvent.click(screen.getByText('Simple'));
 

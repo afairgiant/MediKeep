@@ -4,10 +4,17 @@ import { vi } from 'vitest';
 /**
  * @jest-environment jsdom
  */
-import render, { screen, fireEvent } from '../../../../test-utils/render';
+import render, {
+  act,
+  screen,
+  fireEvent,
+  waitFor,
+} from '../../../../test-utils/render';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import LabResultFormWrapper from '../LabResultFormWrapper';
+import { apiService } from '../../../../services/api';
+import { LINK_TAB_LOADING_DEADLINE_MS } from '../../../shared/LinkTabMenu';
 
 /** A link tab's name, with or without its "(n)" count. */
 const withCount = (name: string) =>
@@ -173,28 +180,48 @@ const defaultProps = {
   practitioners: [{ id: 1, name: 'Dr. Smith', specialty: 'Internal Medicine' }],
 };
 
+/** The page's lists of a saved lab result's links, one link of each kind. */
+const savedLinks = (id: number) => ({
+  labResultConditions: { [id]: [{ id: 1 }] },
+  labResultMedications: { [id]: [{ id: 2 }] },
+  labResultProcedures: { [id]: [{ id: 3 }] },
+  labResultTreatments: { [id]: [{ id: 4 }] },
+});
+
+const linkMenuButton = () =>
+  screen
+    .queryAllByRole('button', { name: 'common:buttons.link' })
+    .find(button => button.hasAttribute('aria-haspopup'));
+
 /**
- * Open a linked-record tab. When creating, only types that already have links are tabs;
- * the others are reached through the tab bar's "Link" menu.
+ * Open a linked-record tab. Only types that have links are tabs; the others are reached
+ * through the tab bar's "Link" menu. A saved lab result shows both once its link counts
+ * have loaded.
  */
 const openLinkTab = async (name: string) => {
   const user = userEvent.setup();
-  const tab = screen.queryByRole('tab', { name: withCount(name) });
-  if (tab) {
-    await user.click(tab);
-    return user;
+  const target = await waitFor(() => {
+    const found =
+      screen.queryByRole('tab', { name: withCount(name) }) ?? linkMenuButton();
+    if (!found) throw new Error(`No tab or Link menu yet for ${name}`);
+    return found;
+  });
+  await user.click(target);
+  if (target.getAttribute('role') !== 'tab') {
+    await user.click(
+      await screen.findByRole('menuitem', { name, hidden: true })
+    );
   }
-  const menuButton = screen
-    .getAllByRole('button', { name: 'common:buttons.link' })
-    .find(button => button.hasAttribute('aria-haspopup')) as HTMLElement;
-  await user.click(menuButton);
-  await user.click(await screen.findByRole('menuitem', { name, hidden: true }));
   return user;
 };
 
 describe('LabResultFormWrapper', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // The saved lab result's visits, which the form asks for itself
+    vi.spyOn(apiService, 'getLabResultEncounters').mockResolvedValue([
+      { id: 1 },
+    ]);
   });
 
   describe('Test name autocomplete (#1027)', () => {
@@ -443,24 +470,25 @@ describe('LabResultFormWrapper', () => {
     const openTab = openLinkTab;
     const openRelationships = () => openTab('Visits');
 
-    test('edit mode has a tab per linked record type and no Relationships tab', () => {
+    test('edit mode has a tab per linked record type and no Relationships tab', async () => {
       render(
         <LabResultFormWrapper
           {...defaultProps}
           editingItem={{ id: 42, test_name: 'CBC' }}
+          {...savedLinks(42)}
         />
       );
-      LINK_TABS.forEach(name =>
+      for (const name of LINK_TABS) {
         expect(
-          screen.getByRole('tab', { name: withCount(name) })
-        ).toBeInTheDocument()
-      );
+          await screen.findByRole('tab', { name: withCount(name) })
+        ).toBeInTheDocument();
+      }
       expect(
         screen.queryByRole('tab', { name: 'labresults:tabs.relationships' })
       ).not.toBeInTheDocument();
     });
 
-    test('shows the number of saved links on each tab, loaded when the dialog opens', () => {
+    test('shows the number of saved links on each tab, loaded when the dialog opens', async () => {
       const fetchers = {
         fetchLabResultConditions: vi.fn(),
         fetchLabResultMedications: vi.fn(),
@@ -474,26 +502,125 @@ describe('LabResultFormWrapper', () => {
           labResultConditions={{ 42: [{ id: 1 }, { id: 2 }] }}
           labResultMedications={{ 42: [{ id: 1 }] }}
           labResultProcedures={{ 42: [] }}
-          labResultTreatments={{}}
+          labResultTreatments={{ 42: null }}
           {...fetchers}
         />
       );
       expect(
-        screen.getByRole('tab', { name: 'shared:categories.conditions (2)' })
+        await screen.findByRole('tab', {
+          name: 'shared:categories.conditions (2)',
+        })
       ).toBeInTheDocument();
       expect(
         screen.getByRole('tab', { name: 'shared:categories.medications (1)' })
       ).toBeInTheDocument();
+      // Without links: no tab
       expect(
-        screen.getByRole('tab', { name: 'shared:categories.procedures (0)' })
-      ).toBeInTheDocument();
-      // Not loaded yet: the name alone
+        screen.queryByRole('tab', {
+          name: withCount('shared:categories.procedures'),
+        })
+      ).not.toBeInTheDocument();
+      // Could not be loaded: the name alone
       expect(
         screen.getByRole('tab', { name: 'shared:categories.treatments' })
       ).toBeInTheDocument();
       Object.values(fetchers).forEach(fetcher =>
         expect(fetcher).toHaveBeenCalledWith(42)
       );
+    });
+
+    test('edit mode shows no link tab and no Link menu until the saved links have loaded', async () => {
+      const props = {
+        ...defaultProps,
+        editingItem: { id: 42, test_name: 'CBC' },
+      };
+      const { rerender } = render(<LabResultFormWrapper {...props} />);
+      await waitFor(() =>
+        expect(apiService.getLabResultEncounters).toHaveBeenCalled()
+      );
+      LINK_TABS.forEach(name =>
+        expect(
+          screen.queryByRole('tab', { name: withCount(name) })
+        ).not.toBeInTheDocument()
+      );
+      expect(linkMenuButton()).toBeUndefined();
+
+      rerender(<LabResultFormWrapper {...props} {...savedLinks(42)} />);
+      expect(
+        await screen.findByRole('tab', {
+          name: 'shared:categories.conditions (1)',
+        })
+      ).toBeInTheDocument();
+    });
+
+    test('does not use the lists the page kept from an earlier visit until it has loaded them again', async () => {
+      let finishLoading: () => void = () => undefined;
+      const fetchLabResultConditions = vi.fn(
+        () => new Promise<void>(resolve => (finishLoading = resolve))
+      );
+      const props = {
+        ...defaultProps,
+        editingItem: { id: 42, test_name: 'CBC' },
+        fetchLabResultConditions,
+      };
+      // Conditions were empty when the page last loaded them; a link has been added since
+      const { rerender } = render(
+        <LabResultFormWrapper
+          {...props}
+          {...savedLinks(42)}
+          labResultConditions={{ 42: [] }}
+        />
+      );
+      await waitFor(() =>
+        expect(fetchLabResultConditions).toHaveBeenCalledWith(42)
+      );
+      expect(
+        screen.queryAllByRole('tab', { name: /categories\./ })
+      ).toHaveLength(0);
+      expect(linkMenuButton()).toBeUndefined();
+
+      finishLoading();
+      rerender(<LabResultFormWrapper {...props} {...savedLinks(42)} />);
+      expect(
+        await screen.findByRole('tab', {
+          name: 'shared:categories.conditions (1)',
+        })
+      ).toBeInTheDocument();
+    });
+
+    test('after the deadline, kinds whose lists have loaded keep their counts while a slow one shows without a number', async () => {
+      vi.useFakeTimers();
+      try {
+        render(
+          <LabResultFormWrapper
+            {...defaultProps}
+            editingItem={{ id: 42, test_name: 'CBC' }}
+            {...savedLinks(42)}
+            labResultConditions={{ 42: [] }}
+            fetchLabResultTreatments={() => new Promise<void>(() => undefined)}
+          />
+        );
+        await act(async () => {
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+        // Treatments has not answered: no tab yet, so the bar changes once
+        expect(
+          screen.queryAllByRole('tab', { name: /categories\./ })
+        ).toHaveLength(0);
+
+        act(() => {
+          vi.advanceTimersByTime(LINK_TAB_LOADING_DEADLINE_MS);
+        });
+        const names = screen.getAllByRole('tab').map(tab => tab.textContent);
+        expect(names).toContain('shared:categories.medications (1)');
+        expect(names).toContain('shared:categories.procedures (1)');
+        expect(names).toContain('shared:categories.treatments');
+        // Loaded, and empty
+        expect(names.join('|')).not.toContain('shared:categories.conditions');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     test('does not load saved links for a lab result that is not saved yet', async () => {
@@ -556,6 +683,7 @@ describe('LabResultFormWrapper', () => {
         <LabResultFormWrapper
           {...defaultProps}
           editingItem={{ id: 42, test_name: 'CBC' }}
+          {...savedLinks(42)}
         />
       );
       const sections: Array<[string, string]> = [
@@ -576,6 +704,7 @@ describe('LabResultFormWrapper', () => {
         <LabResultFormWrapper
           {...defaultProps}
           editingItem={{ id: 42, test_name: 'CBC' }}
+          {...savedLinks(42)}
         />
       );
       await openTab('shared:categories.medications');
@@ -603,6 +732,7 @@ describe('LabResultFormWrapper', () => {
           {...defaultProps}
           patientId={7}
           editingItem={{ id: 42, test_name: 'CBC' }}
+          {...savedLinks(42)}
         />
       );
       await openRelationships();
@@ -619,6 +749,7 @@ describe('LabResultFormWrapper', () => {
           patientId={7}
           postCreate
           editingItem={{ id: 99, test_name: 'CBC' }}
+          {...savedLinks(99)}
         />
       );
       await openRelationships();
@@ -731,6 +862,7 @@ describe('LabResultFormWrapper', () => {
         <LabResultFormWrapper
           {...defaultProps}
           editingItem={{ id: 1, test_name: 'CBC' }}
+          {...savedLinks(1)}
         />
       );
       for (const key of [
@@ -741,7 +873,7 @@ describe('LabResultFormWrapper', () => {
       ]) {
         const user = userEvent.setup();
         await user.click(
-          screen.getByRole('tab', {
+          await screen.findByRole('tab', {
             name: withCount(`shared:categories.${key}`),
           })
         );
@@ -765,6 +897,7 @@ describe('LabResultFormWrapper', () => {
           {...defaultProps}
           editingItem={{ id: 1, test_name: 'CBC' }}
           patientId={9}
+          {...savedLinks(1)}
         />
       );
       await openLinkTab('shared:categories.conditions');
@@ -881,6 +1014,7 @@ describe('LabResultFormWrapper', () => {
       const props = {
         ...defaultProps,
         editingItem: { id: 42, test_name: 'CBC' },
+        ...savedLinks(42),
         ...fetchers,
       };
       const { rerender } = render(<LabResultFormWrapper {...props} />);
@@ -914,11 +1048,13 @@ describe('LabResultFormWrapper', () => {
         <LabResultFormWrapper
           {...defaultProps}
           editingItem={{ id: 42, test_name: 'CBC' }}
-          labResultConditions={{ 42: [{ id: 1 }] }}
+          {...savedLinks(42)}
         />
       );
       expect(
-        screen.getByRole('tab', { name: 'shared:categories.conditions (1)' })
+        await screen.findByRole('tab', {
+          name: 'shared:categories.conditions (1)',
+        })
       ).toBeInTheDocument();
       const user = await openLinkTab('shared:categories.conditions');
       await user.click(

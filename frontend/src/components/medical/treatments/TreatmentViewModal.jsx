@@ -252,7 +252,7 @@ const TreatmentViewModal = ({
                 {t('treatments.viewModal.tabs.schedule', 'Schedule & Dosage')}
               </Tabs.Tab>
             )}
-            <CollapsibleLinkTabs items={linkTabItems} mode="view" />
+            <CollapsibleLinkTabs items={linkTabItems} isViewMode />
             <Tabs.Tab
               value="documents"
               leftSection={<IconFileText size={16} />}

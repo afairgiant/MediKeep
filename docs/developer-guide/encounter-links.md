@@ -133,8 +133,8 @@ tab (imaging studies only in Edit and View: they are added by import, not a form
 
 - **Medications** get a Visits tab next to the existing Conditions tab.
 - **Lab results** (Advanced Add, Edit and View; the quick Simple Add dialog creates the result
-  and hands off to the Edit form) have five tabs: Conditions, Visits, Medications, Procedures
-  and Treatments (`labresults/LabResultLinkTabs.jsx`). The Visits tab is
+  and hands off to the Edit form) have five kinds of link tab: Conditions, Visits, Medications,
+  Procedures and Treatments (`labresults/LabResultLinkTabs.jsx`). The Visits tab is
   `RecordVisitsCard recordType="labResults"`; it uses the lab result's own routes and edits the
   link `purpose`. The other four tabs hold the existing sections unchanged. In Advanced Add the
   pending visits stay in the form's `pendingEncounters` (API field names) and are saved by the
@@ -196,26 +196,31 @@ in the form (hide link tabs, use `zIndex`), and the `inlineCreate.add.<type>` st
 
 Every link tab shows its count, like the Symptoms "Episodes (n)" tab: "Procedures (3)" on a
 visit, "Visits (2)" on a record, and Conditions / Medications / Procedures / Treatments / Visits on
-a lab result. A tab with nothing linked shows "(0)". A count that is not known yet (still loading,
-or the load failed) shows the name alone.
+a lab result. A count that is not known yet (still loading, or the load failed) shows the name
+alone.
 
 - **Saved record:** the counts are loaded when the dialog opens, in parallel, one list request per
   type (7 for a visit, 1 for a record), so they are there before any tab is opened. The tab's panel
   keeps its count current when you add, remove or create links.
 - **Unsaved record (Add form):** the count is the number of links chosen so far.
-- **Read-only dialog:** shows only the types that have links. No link tab is shown until every
-  count has loaded, so the tab bar changes once instead of tabs appearing and vanishing. The open
-  tab is always shown, a count whose load failed keeps its tab (without a number), and a count that
-  has still not arrived after 3 seconds (`LINK_TAB_LOADING_DEADLINE_MS`) is treated the same way, so
-  a request that never returns cannot hide links that exist. The editable dialogs never wait.
+- **Which tabs are shown:** the same rule in the View, Edit and Add dialogs
+  (`useLinkTabVisibility` in `components/shared/LinkTabMenu.tsx`): only the types that have links,
+  plus the open tab (which shows "(0)" when it has none). The Edit and Add dialogs also have a
+  "+ Link" menu with the other types; one picked there goes back into the menu if it is left with
+  nothing linked. No other link tab, and no menu, is shown until every count has loaded, so the tab
+  bar changes once instead of tabs appearing and vanishing. A count whose load failed keeps its tab
+  (without a number), and a count that has still not arrived after 3 seconds
+  (`LINK_TAB_LOADING_DEADLINE_MS`) is treated the same way, so a request that never returns cannot
+  hide links that exist.
 - **Shared loads:** a count is loaded once however many dialogs of the record are open. A record's
   view dialog and its edit form share it, and it is kept for 2 seconds (`LINK_COUNT_GRACE_MS`) after
   the last of them closes, so the edit form opened from a view dialog needs no new requests.
 - **Where:** `utils/linkCountStore.ts` (a small store shared by a tab button and its panel, numbers
   only), `hooks/useTabLabel.ts`, `VisitLinkTabButtons` (visits), `RecordVisitsTabButton` (records),
   `LabResultLinkTabButtons` (lab results; the four older sections take their numbers from the page's
-  per-lab-result link maps, which the dialog loads when it opens: absent while loading, `null` when
-  the load failed), `useTreatmentLinkCounts` (treatments; the relationship panels report their lists
+  per-lab-result link maps, which the dialog loads when it opens and does not use, for each kind, until
+  that kind's load has finished, as a map kept from an earlier visit may be out of date: absent while loading, `null`
+  when the load failed), `useTreatmentLinkCounts` (treatments; the relationship panels report their lists
   to the same store).
 - **Not covered:** the Condition dialog's older Medications / Lab Results tabs.
 

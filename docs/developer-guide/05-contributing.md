@@ -225,7 +225,7 @@ hold, then use the matching tool. How values are stored is in
 
 | You hold                                      | Store it as                  | Zone rule                                                    |
 | --------------------------------------------- | ---------------------------- | ------------------------------------------------------------ |
-| An instant (a reading, an expiry, a log time) | `UtcDateTime` column         | UTC in the database, sent with a zone, shown in the `TZ` zone |
+| An instant (a reading, an expiry, a log time) | `UtcDateTime` column         | UTC in the database, sent with a zone, shown in the `TZ` zone (admin and audit screens: the viewer's zone) |
 | A calendar date (birth date, onset)           | `Date` column                | No zone; never turn it into a date-time                      |
 | A time from a file or device with no zone     | Convert on the way in        | Read it in the facility zone (`TZ`) with `to_utc()`          |
 
@@ -252,6 +252,9 @@ hold, then use the matching tool. How values are stored is in
   string with `parseDateInput`. `new Date('2026-12-01')` is midnight UTC, which is the day before
   in the Americas. Mantine v8 date pickers return strings, not `Date` objects.
 - Show dates and times through `useDateFormat`, which dates an instant in the `TZ` zone.
+- On admin and audit screens use `formatViewerDateTime` instead. It shows when something happened in
+  the viewer's own zone and names the zone (for example `11:00 AM EST`), so an administrator never
+  has to guess which zone a log time is in. Never show a log time with no zone named.
 
 **Tests**
 
