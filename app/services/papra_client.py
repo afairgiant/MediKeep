@@ -5,7 +5,10 @@ A clean client for Papra document management operations.
 Unlike Paperless, Papra uploads are synchronous - no task polling needed.
 """
 
+import hashlib
+import json
 from typing import Optional, Tuple
+from urllib.parse import quote
 
 import aiohttp
 
@@ -40,10 +43,119 @@ class PapraClientAuthError(PapraClientError):
     integration_code = IntegrationErrorCode.AUTH_FAILED
 
 
+PAPRA_DOCUMENT_ALREADY_EXISTS_CODE = "document.already_exists"
+# Papra lists at most this many documents per page.
+_PAPRA_LIST_PAGE_SIZE = 100
+# A hard stop so a broken documentsCount cannot page forever.
+_PAPRA_LIST_MAX_PAGES = 1000
+
+PAPRA_DUPLICATE_UNRESOLVED_MESSAGE = (
+    "This file is already in Papra, but MediKeep could not find the existing "
+    "document to attach. Use Link Papra Document to attach it from your Papra "
+    "library."
+)
+PAPRA_DUPLICATE_READ_PERMISSION_MESSAGE = (
+    "This file is already in Papra. The API key needs permission to read "
+    "documents so MediKeep can attach the existing copy."
+)
+
+
+class PapraDuplicateDocumentError(PapraUploadError):
+    """Papra already holds this file and the existing document could not be reused."""
+
+    integration_code = IntegrationErrorCode.DUPLICATE_DOCUMENT
+    integration_message = PAPRA_DUPLICATE_UNRESOLVED_MESSAGE
+
+
 def _raise_if_token_rejected(status: int) -> None:
     """Papra answers 401/403 when the API token is wrong or lacks permission."""
     if status in (401, 403):
         raise PapraClientAuthError(f"Papra rejected the API token (HTTP {status})")
+
+
+def _as_document(item) -> dict:
+    """A list item as a document dict, including a nested ``{"document": ...}`` shape."""
+    if isinstance(item, dict) and isinstance(item.get("document"), dict):
+        return item["document"]
+    return item if isinstance(item, dict) else {}
+
+
+def _document_sha256(document: dict) -> Optional[str]:
+    """The content hash Papra stores, lowercased, or None if it is missing."""
+    value = document.get("originalSha256Hash") or document.get("original_sha256_hash")
+    if isinstance(value, str) and value.strip():
+        return value.strip().lower()
+    return None
+
+
+def _papra_error_code(error_text: str) -> Optional[str]:
+    """The ``error.code`` Papra put in a JSON error body, if it is one we can read."""
+    try:
+        payload = json.loads(error_text)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    error = payload.get("error")
+    if isinstance(error, dict):
+        code = error.get("code")
+        if isinstance(code, str) and code:
+            return code
+    return None
+
+
+def _is_document_already_exists(status: int, error_text: str) -> bool:
+    """Papra rejects a re-upload of identical bytes with HTTP 409."""
+    if status != 409:
+        return False
+    code = _papra_error_code(error_text)
+    # Older or proxied responses may omit the code; 409 on this endpoint is the duplicate.
+    return code in (None, PAPRA_DOCUMENT_ALREADY_EXISTS_CODE)
+
+
+def utf8_file_content_disposition(filename: str) -> str:
+    """Content-Disposition that keeps Unicode names through Papra's multipart parser.
+
+    aiohttp percent-encodes non-ASCII ``filename`` values. Papra then stores that
+    encoded string. RFC 5987 ``filename*`` is ASCII-only and busboy prefers it.
+    """
+    fallback = []
+    for char in filename:
+        if char in {'"', "\\"} or not (32 <= ord(char) < 127):
+            fallback.append("_")
+        else:
+            fallback.append(char)
+    ascii_name = "".join(fallback).strip() or "upload"
+    return (
+        f'form-data; name="file"; filename="{ascii_name}"; '
+        f"filename*=UTF-8''{quote(filename, safe='')}"
+    )
+
+
+def build_papra_upload_payload(
+    file_data: bytes,
+    filename: str,
+    content_type: Optional[str] = None,
+    title: Optional[str] = None,
+):
+    """Multipart body for a Papra document upload, with a UTF-8 filename."""
+    form_data = aiohttp.FormData()
+    form_data.add_field(
+        "file",
+        file_data,
+        filename=filename,
+        content_type=content_type or "application/octet-stream",
+    )
+    if title:
+        form_data.add_field("title", title)
+    payload = form_data()
+    for part, _, _ in payload:
+        disposition = part.headers.get("Content-Disposition", "")
+        if 'name="file"' in disposition:
+            part.headers["Content-Disposition"] = utf8_file_content_disposition(
+                filename
+            )
+    return payload
 
 
 class PapraClient:
@@ -115,16 +227,12 @@ class PapraClient:
         await self._ensure_session()
 
         try:
-            form_data = aiohttp.FormData()
-            form_data.add_field(
-                "file",
+            payload = build_papra_upload_payload(
                 file_data,
-                filename=filename,
-                content_type=content_type or "application/octet-stream",
+                filename,
+                content_type=content_type,
+                title=title,
             )
-
-            if title:
-                form_data.add_field("title", title)
 
             logger.debug(f"Uploading document to Papra: {filename}")
 
@@ -134,47 +242,128 @@ class PapraClient:
             upload_timeout = aiohttp.ClientTimeout(total=upload_timeout_seconds)
 
             url = self._org_url("/documents")
+            duplicate = False
+            status = None
+            error_text = ""
+            result = None
             async with self._session.post(
-                url, data=form_data, timeout=upload_timeout
+                url, data=payload, timeout=upload_timeout
             ) as response:
                 _raise_if_token_rejected(response.status)
-                if response.status not in [200, 201]:
+                status = response.status
+                if status not in [200, 201]:
                     error_text = await response.text()
-                    logger.error(
-                        f"Papra upload failed: {response.status} - {error_text}"
-                    )
-                    raise PapraUploadError(
-                        f"Upload failed with status {response.status}: {error_text}",
-                        upstream_status=response.status,
-                    )
+                    logger.error(f"Papra upload failed: {status} - {error_text}")
+                    duplicate = _is_document_already_exists(status, error_text)
+                    if not duplicate:
+                        raise PapraUploadError(
+                            f"Upload failed with status {status}: {error_text}",
+                            upstream_status=status,
+                        )
+                else:
+                    result = await response.json()
 
-                result = await response.json()
+            if duplicate:
+                return await self._reuse_existing_document(file_data, filename)
 
-                # Papra returns {"document": {"id": "doc_xxx", ...}}
-                doc_data = (
-                    result.get("document", {}) if isinstance(result, dict) else {}
-                )
-                doc_id = (
-                    doc_data.get("id")
-                    or result.get("id")
-                    or result.get("documentId")
-                    or result.get("document_id")
-                )
-                if not doc_id:
-                    logger.error(f"Papra upload response missing document ID: {result}")
-                    raise PapraUploadError("No document ID returned from Papra upload")
+            # Papra returns {"document": {"id": "doc_xxx", ...}}
+            doc_data = result.get("document", {}) if isinstance(result, dict) else {}
+            doc_id = (
+                doc_data.get("id")
+                or (result.get("id") if isinstance(result, dict) else None)
+                or (result.get("documentId") if isinstance(result, dict) else None)
+                or (result.get("document_id") if isinstance(result, dict) else None)
+            )
+            if not doc_id:
+                logger.error(f"Papra upload response missing document ID: {result}")
+                raise PapraUploadError("No document ID returned from Papra upload")
 
-                logger.info(f"Document uploaded to Papra: {filename} -> {doc_id}")
-                return {"document_id": str(doc_id), "metadata": doc_data or result}
+            logger.info(f"Document uploaded to Papra: {filename} -> {doc_id}")
+            return {"document_id": str(doc_id), "metadata": doc_data or result}
 
         except aiohttp.ClientError as e:
             logger.error(f"Papra upload connection error: {e}")
             raise PapraConnectionError(f"Connection error during upload: {e}")
-        except (PapraUploadError, PapraClientAuthError):
+        except (PapraUploadError, PapraClientAuthError, PapraClientError):
             raise
         except Exception as e:
             logger.error(f"Unexpected Papra upload error: {e}")
             raise PapraUploadError(f"Upload error: {e}")
+
+    async def _reuse_existing_document(self, file_data: bytes, filename: str) -> dict:
+        """Attach the Papra document that already holds these bytes.
+
+        Papra stores one copy of each SHA-256 in an organisation and answers a
+        re-upload with HTTP 409. MediKeep still needs the existing document ID
+        so the file can be attached to the record.
+        """
+        sha256 = hashlib.sha256(file_data).hexdigest()
+        try:
+            existing = await self.find_document_by_sha256(sha256)
+        except PapraClientAuthError:
+            logger.warning(
+                "Papra already has '%s' but the API key cannot list documents",
+                filename,
+            )
+            raise PapraDuplicateDocumentError(
+                f"Document already exists in Papra and could not be listed: {filename}",
+                integration_message=PAPRA_DUPLICATE_READ_PERMISSION_MESSAGE,
+            )
+        except PapraClientError as lookup_error:
+            logger.warning(
+                "Papra already has '%s' but the existing document could not be found: %s",
+                filename,
+                lookup_error,
+            )
+            existing = None
+
+        doc_id = existing.get("id") if isinstance(existing, dict) else None
+        if doc_id:
+            logger.info(
+                "Reusing Papra document %s for duplicate upload of '%s'",
+                doc_id,
+                filename,
+            )
+            return {
+                "document_id": str(doc_id),
+                "metadata": existing,
+                "reused": True,
+            }
+
+        raise PapraDuplicateDocumentError(
+            f"Document already exists in Papra: {filename}"
+        )
+
+    async def find_document_by_sha256(self, sha256: str) -> Optional[dict]:
+        """Find the organisation document whose content hash is ``sha256``."""
+        wanted = sha256.strip().lower()
+        page = 0
+        seen = 0
+        while page < _PAPRA_LIST_MAX_PAGES:
+            result = await self.search_documents(
+                query="", page=page, page_size=_PAPRA_LIST_PAGE_SIZE
+            )
+            documents = result.get("documents") or []
+            for item in documents:
+                document = _as_document(item)
+                if _document_sha256(document) == wanted and document.get("id"):
+                    return document
+            seen += len(documents)
+            total = result.get("documentsCount")
+            if not documents:
+                return None
+            if isinstance(total, int) and total > 0:
+                if seen >= total:
+                    return None
+            elif len(documents) < _PAPRA_LIST_PAGE_SIZE:
+                return None
+            page += 1
+        logger.warning(
+            "Stopped looking for Papra document with hash %s after %s pages",
+            wanted,
+            _PAPRA_LIST_MAX_PAGES,
+        )
+        return None
 
     async def download_document(self, document_id: str) -> bytes:
         """

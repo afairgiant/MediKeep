@@ -12,6 +12,7 @@ expired and sign the user out.
 
 import asyncio
 import errno
+import hashlib
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -288,11 +289,15 @@ class _FakeResponse:
 
 
 class _FakeSession:
-    def __init__(self, response):
+    def __init__(self, response, get_response=None):
         self._response = response
+        self._get_response = get_response if get_response is not None else response
 
     def post(self, *args, **kwargs):
         return self._response
+
+    def get(self, *args, **kwargs):
+        return self._get_response
 
     async def close(self):
         return None
@@ -341,13 +346,17 @@ def _paperless_answering(monkeypatch, response):
     )
 
 
-def _papra_answering(monkeypatch, response):
-    client = PapraClient(
-        SimpleNamespace(url="http://papra.test", organization_id="org_1")
-    )
-    client._session = _FakeSession(response)
+def _papra_answering(monkeypatch, response, get_response=None):
+    def factory(**kwargs):
+        # A new client per request: the real client closes its session on exit.
+        client = PapraClient(
+            SimpleNamespace(url="http://papra.test", organization_id="org_1")
+        )
+        client._session = _FakeSession(response, get_response=get_response)
+        return client
+
     monkeypatch.setattr(
-        "app.services.papra_client.create_papra_client", lambda **kwargs: client
+        "app.services.papra_client.create_papra_client", factory
     )
 
 
@@ -433,3 +442,70 @@ class TestPapraUpload:
         )
 
         assert "HTTP 503" in message
+
+    def test_duplicate_attaches_the_existing_document(
+        self, authenticated_client, upload_env, monkeypatch, db_session
+    ):
+        digest = hashlib.sha256(PDF).hexdigest()
+        _papra_answering(
+            monkeypatch,
+            _FakeResponse(
+                409,
+                body='{"error":{"message":"Document already exists.","code":"document.already_exists"}}',
+            ),
+            get_response=_FakeResponse(
+                200,
+                json_body={
+                    "documents": [
+                        {
+                            "id": "doc_existing",
+                            "originalSha256Hash": digest,
+                            "name": "scan.pdf",
+                        }
+                    ],
+                    "documentsCount": 1,
+                },
+            ),
+        )
+
+        response = _upload(authenticated_client, "papra")
+
+        assert response.status_code == 201
+        body = response.json()
+        assert body["papra_document_id"] == "doc_existing"
+        assert body["storage_backend"] == "papra"
+
+        retry = _upload(authenticated_client, "papra")
+        assert retry.status_code == 201
+        assert retry.json()["id"] == body["id"]
+
+        from app.models.models import EntityFile
+
+        stored = (
+            db_session.query(EntityFile)
+            .filter(EntityFile.papra_document_id == "doc_existing")
+            .all()
+        )
+        assert len(stored) == 1
+
+    def test_duplicate_without_a_matching_document_is_explained(
+        self, authenticated_client, upload_env, monkeypatch
+    ):
+        _papra_answering(
+            monkeypatch,
+            _FakeResponse(
+                409,
+                body='{"error":{"message":"Document already exists.","code":"document.already_exists"}}',
+            ),
+            get_response=_FakeResponse(
+                200, json_body={"documents": [], "documentsCount": 0}
+            ),
+        )
+
+        message = _assert_safe_message(
+            _upload(authenticated_client, "papra"),
+            IntegrationErrorCode.DUPLICATE_DOCUMENT,
+        )
+
+        assert "already in Papra" in message
+        assert "Link Papra Document" in message
