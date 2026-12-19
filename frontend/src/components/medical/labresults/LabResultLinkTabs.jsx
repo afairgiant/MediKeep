@@ -12,11 +12,7 @@ import { useTabLabel } from '../../../hooks/useTabLabel';
 import RecordVisitsTabButton, {
   useRecordVisitsCount,
 } from '../../shared/RecordVisitsTabButton';
-import {
-  LinkTabMenu,
-  linkTabMode,
-  useLinkTabVisibility,
-} from '../../shared/LinkTabMenu';
+import { LinkTabMenu, useLinkTabVisibility } from '../../shared/LinkTabMenu';
 
 // One tab per kind of record a lab result links to. The Visits tab is rendered separately
 // (it keeps its own count); the others take theirs from `counts`.
@@ -51,9 +47,8 @@ export const LAB_LINK_TABS = [
 /**
  * Tab buttons for the linked-record tabs, each with its count: "Medications (2)".
  * Render inside <Tabs.List>.
- * - View mode, and adding a new lab result: only the types that have links are shown.
- *   When adding, a "Link" menu reveals the others.
- * - Editing a saved lab result: every type is shown.
+ * Only the types that have links are shown (plus the open tab). When editing or adding a
+ * lab result, a "Link" menu reveals the others.
  * Props:
  * - labResultId: the saved lab result, if any (the Visits count is loaded for it)
  * - counts: { conditions, medications, procedures, treatments }, each { count, loading }
@@ -81,7 +76,6 @@ const LabResultLinkTabButtons = ({
     pendingVisitLinks
   );
 
-  const mode = linkTabMode(isViewMode, Boolean(labResultId));
   const { isShown, hidden } = useLinkTabVisibility(
     LAB_LINK_TABS.map(({ value, countKey, labelKey, Icon }) => ({
       key: value,
@@ -90,7 +84,6 @@ const LabResultLinkTabButtons = ({
       count: countKey ? counts[countKey]?.count : visitsCount.count,
       loading: countKey ? counts[countKey]?.loading : visitsCount.loading,
     })),
-    mode,
     activeTab
   );
 
@@ -113,11 +106,8 @@ const LabResultLinkTabButtons = ({
           />
         );
       })}
-      {mode === 'add' && (
-        <LinkTabMenu
-          hidden={hidden}
-          onPick={value => onSelectTab?.(value)}
-        />
+      {!isViewMode && (
+        <LinkTabMenu hidden={hidden} onPick={value => onSelectTab?.(value)} />
       )}
     </>
   );

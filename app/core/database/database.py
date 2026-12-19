@@ -96,6 +96,26 @@ if db_config.database_url.startswith("sqlite"):
         cursor.close()
 
 
+def pin_session_to_utc(target_engine) -> None:
+    """Run every PostgreSQL session of ``target_engine`` in UTC.
+
+    Date-time columns hold UTC wall time, and server defaults and now() are
+    converted using the session's zone, which otherwise is the server's. Set
+    after connecting, not as a startup option, which a connection pooler can refuse.
+    """
+
+    @event.listens_for(target_engine, "connect")
+    def set_utc(dbapi_connection, _connection_record):
+        with dbapi_connection.cursor() as cursor:
+            cursor.execute("SET TIME ZONE 'UTC'")
+        # Uncommitted, the setting would be undone by the pool's rollback
+        dbapi_connection.commit()
+
+
+if db_config.database_url.startswith("postgresql"):
+    pin_session_to_utc(engine)
+
+
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 

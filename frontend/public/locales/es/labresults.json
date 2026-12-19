@@ -55,6 +55,7 @@
     "noMatch": "Sin coincidencia estándar",
     "noParsedComponents": "Sin componentes analizados",
     "noParsedDescription": "Vaya a la pestaña de entrada de texto y pegue algunos resultados de laboratorio para comenzar",
+    "noRangeDetected": "No detectado",
     "ocrExtraction": "Extracción OCR",
     "parseMode": "Modo de análisis",
     "parseResults": "Resultados del análisis",

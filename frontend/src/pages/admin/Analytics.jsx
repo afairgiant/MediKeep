@@ -41,6 +41,7 @@ import ChartErrorBoundary from '../../components/shared/ChartErrorBoundary';
 import { useAdminData } from '../../hooks/useAdminData';
 import { adminApiService } from '../../services/api/adminApi';
 import useThemeColors from '../../hooks/useThemeColors';
+import { formatDateInputChange } from '../../utils/dateUtils';
 
 // Register Chart.js components
 ChartJS.register(
@@ -97,8 +98,8 @@ const Analytics = () => {
     try {
       const opts = { compare: true, signal: controller.signal };
       if (analyticsDateRange[0] && analyticsDateRange[1]) {
-        opts.startDate = analyticsDateRange[0].toISOString().split('T')[0];
-        opts.endDate = analyticsDateRange[1].toISOString().split('T')[0];
+        opts.startDate = formatDateInputChange(analyticsDateRange[0]);
+        opts.endDate = formatDateInputChange(analyticsDateRange[1]);
       } else {
         opts.days = analyticsDays;
       }

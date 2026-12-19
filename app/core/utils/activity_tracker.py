@@ -7,12 +7,12 @@ and user activity feeds.
 """
 
 import contextvars
-from datetime import datetime
 from typing import Any, Dict, Optional, Type
 
 from sqlalchemy import event
 
 from app.core.logging.config import get_logger
+from app.core.utils.datetime_utils import get_utc_now
 from app.models.activity_log import (
     ActionType,
     ActivityLog,
@@ -255,7 +255,7 @@ class ActivityTracker:
         metadata = {
             "entity_type": self._get_entity_type(instance),
             "action": action,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": get_utc_now().isoformat(),
         }  # Add entity-specific metadata
         entity_type = self._get_entity_type(instance)
 

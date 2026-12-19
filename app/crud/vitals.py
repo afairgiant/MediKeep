@@ -5,6 +5,11 @@ from sqlalchemy import asc, desc, func
 from sqlalchemy.orm import Query, Session, joinedload
 
 from app.core.http.error_handling import ConflictException
+from app.core.utils.datetime_utils import (
+    facility_day_start_utc,
+    facility_next_day_start_utc,
+    get_utc_now,
+)
 from app.crud.base import CRUDBase
 from app.models.models import Vitals
 from app.schemas.vitals import VitalsCreate, VitalsUpdate
@@ -389,14 +394,14 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
         self, db: Session, *, patient_id: int, days: int = 30
     ) -> List[Vitals]:
         """Get recent vitals readings for a patient"""
-        start_date = datetime.now() - timedelta(days=days)
+        start_date = get_utc_now() - timedelta(days=days)
         return self.query(
             db=db,
             filters={"patient_id": patient_id},
             date_range={
                 "field": "recorded_date",
                 "start": start_date,
-                "end": datetime.now(),
+                "end": get_utc_now(),
             },
         )
 
@@ -534,8 +539,10 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
         Returns:
             Number of records deleted.
         """
-        date_start = datetime.strptime(date_str, "%Y-%m-%d")
-        date_end = date_start + timedelta(days=1)
+        # The endpoint validates with strptime, which also accepts "2026-1-5"
+        day = datetime.strptime(date_str, "%Y-%m-%d").date()
+        date_start = facility_day_start_utc(day)
+        date_end = facility_next_day_start_utc(day)
 
         count = (
             db.query(Vitals)

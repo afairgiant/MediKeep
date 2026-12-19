@@ -5,7 +5,6 @@ Handles logging requests from the React frontend, providing centralized
 error tracking and user interaction logging.
 """
 
-from datetime import datetime
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, Request
@@ -13,6 +12,7 @@ from pydantic import BaseModel
 
 from app.api import deps
 from app.core.logging.config import get_logger
+from app.core.utils.datetime_utils import get_utc_now
 from app.core.logging.constants import LogFields, sanitize_log_input
 from app.core.utils.client_ip import get_client_ip
 from app.core.utils.rate_limit import SlidingWindowRateLimiter
@@ -127,7 +127,7 @@ def log_frontend_event(
     message = sanitize_log_input(log_data.message, MAX_MESSAGE_LENGTH)
     log(f"Frontend {label}: {message}", extra=log_context)
 
-    return {"status": "logged", "timestamp": datetime.utcnow().isoformat()}
+    return {"status": "logged", "timestamp": get_utc_now().isoformat()}
 
 
 @router.post("/error")
@@ -168,7 +168,7 @@ def log_frontend_error(
         extra=error_context,
     )
 
-    return {"status": "error_logged", "timestamp": datetime.utcnow().isoformat()}
+    return {"status": "error_logged", "timestamp": get_utc_now().isoformat()}
 
 
 @router.post("/user-action")
@@ -206,7 +206,7 @@ def log_user_action(
         extra=action_context,
     )
 
-    return {"status": "action_logged", "timestamp": datetime.utcnow().isoformat()}
+    return {"status": "action_logged", "timestamp": get_utc_now().isoformat()}
 
 
 @router.get("/health")
@@ -217,5 +217,5 @@ def frontend_logging_health() -> Dict[str, str]:
     return {
         "status": "healthy",
         "service": "frontend_logging",
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": get_utc_now().isoformat(),
     }

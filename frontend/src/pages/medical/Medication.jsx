@@ -1,10 +1,4 @@
-import {
-  useState,
-  useRef,
-  useEffect,
-  useCallback,
-  useMemo,
-} from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
@@ -52,13 +46,16 @@ import { withResponsive } from '../../hoc/withResponsive';
 import { useResponsive } from '../../hooks/useResponsive';
 import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
 import { usePagination } from '../../hooks/usePagination';
-import {
-  MEDICATION_TYPES,
-} from '../../constants/medicationTypes';
+import { MEDICATION_TYPES } from '../../constants/medicationTypes';
 import { useFormSubmissionWithUploads } from '../../hooks/useFormSubmissionWithUploads';
 import logger from '../../services/logger';
 import { usePatientPermissions } from '../../hooks/usePatientPermissions';
 import { linkPendingVisitsOrWarn } from '../../utils/recordVisitLinks';
+import {
+  linkPendingRecordLinksOrWarn,
+  pendingByKind,
+} from '../../utils/pendingRecordLinks';
+import { RECORD_OWNER_KINDS } from '../../constants/injurySymptomLinks';
 import { linkPendingLabResultsOrWarn } from '../../utils/recordLabResultLinks';
 import { linkPendingMedicationConditionsOrWarn } from '../../utils/medicationConditionLinks';
 import {
@@ -223,6 +220,8 @@ const Medication = () => {
     ...INITIAL_MEDICATION_FORM_DATA,
     pending_condition_links: [],
     pending_visit_links: [],
+    pending_injury_links: [],
+    pending_symptom_links: [],
     pending_lab_result_links: [],
   });
 
@@ -281,6 +280,8 @@ const Medication = () => {
       ...INITIAL_MEDICATION_FORM_DATA,
       pending_condition_links: [],
       pending_visit_links: [],
+      pending_injury_links: [],
+      pending_symptom_links: [],
       pending_lab_result_links: [],
     });
     setEditingMedication(null);
@@ -309,41 +310,44 @@ const Medication = () => {
     }
   }, [isBlocking, editingMedication, refreshFileCount, refreshData]);
 
-  const handleEditMedication = useCallback(medication => {
-    resetSubmission();
-    setFormError(null);
-    setFormData({
-      medication_name: medication.medication_name || '',
-      alternative_name: medication.alternative_name || '',
-      medication_type: medication.medication_type || 'prescription',
-      dosage: medication.dosage || '',
-      frequency: medication.frequency || '',
-      route: medication.route || '',
-      indication: medication.indication || '',
-      effective_period_start: medication.effective_period_start || '',
-      effective_period_end: medication.effective_period_end || '',
-      status: medication.status || 'active',
-      practitioner_id: medication.practitioner_id
-        ? String(medication.practitioner_id)
-        : null,
-      pharmacy_id: medication.pharmacy_id
-        ? String(medication.pharmacy_id)
-        : null,
-      notes: medication.notes || '',
-      side_effects: medication.side_effects || '',
-      tags: medication.tags || [],
-      reminder_enabled: Boolean(medication.reminder_enabled),
-      reminder_times: Array.isArray(medication.reminder_times)
-        ? medication.reminder_times
-        : [],
-      reminder_days: Array.isArray(medication.reminder_days)
-        ? medication.reminder_days
-        : null,
-      reminder_message: medication.reminder_message || '',
-    });
-    setEditingMedication(medication);
-    setShowAddForm(true);
-  }, [resetSubmission, setFormError]);
+  const handleEditMedication = useCallback(
+    medication => {
+      resetSubmission();
+      setFormError(null);
+      setFormData({
+        medication_name: medication.medication_name || '',
+        alternative_name: medication.alternative_name || '',
+        medication_type: medication.medication_type || 'prescription',
+        dosage: medication.dosage || '',
+        frequency: medication.frequency || '',
+        route: medication.route || '',
+        indication: medication.indication || '',
+        effective_period_start: medication.effective_period_start || '',
+        effective_period_end: medication.effective_period_end || '',
+        status: medication.status || 'active',
+        practitioner_id: medication.practitioner_id
+          ? String(medication.practitioner_id)
+          : null,
+        pharmacy_id: medication.pharmacy_id
+          ? String(medication.pharmacy_id)
+          : null,
+        notes: medication.notes || '',
+        side_effects: medication.side_effects || '',
+        tags: medication.tags || [],
+        reminder_enabled: Boolean(medication.reminder_enabled),
+        reminder_times: Array.isArray(medication.reminder_times)
+          ? medication.reminder_times
+          : [],
+        reminder_days: Array.isArray(medication.reminder_days)
+          ? medication.reminder_days
+          : null,
+        reminder_message: medication.reminder_message || '',
+      });
+      setEditingMedication(medication);
+      setShowAddForm(true);
+    },
+    [resetSubmission, setFormError]
+  );
 
   const handleDeleteMedication = async medicationId => {
     const success = await deleteItem(medicationId);
@@ -398,6 +402,11 @@ const Medication = () => {
         // Link what was chosen in the Add form now that the record exists
         if (success && resultId && !editingMedication) {
           await Promise.allSettled([
+            linkPendingRecordLinksOrWarn(
+              'medications',
+              resultId,
+              pendingByKind(formData, RECORD_OWNER_KINDS.medications)
+            ),
             linkPendingVisitsOrWarn(
               'medications',
               resultId,

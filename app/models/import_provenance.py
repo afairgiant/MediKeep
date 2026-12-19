@@ -1,6 +1,5 @@
 from sqlalchemy import (
     Column,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -10,6 +9,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class ImportProvenance(Base):
@@ -27,7 +27,7 @@ class ImportProvenance(Base):
     external_id = Column(String, nullable=True)  # Resource id in the source file
     content_hash = Column(String(64), nullable=False)  # sha256 of the mapped fields
     import_batch_id = Column(String(32), nullable=False)  # One id per execute call
-    imported_at = Column(DateTime, default=get_utc_now, nullable=False)
+    imported_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
 
     __table_args__ = (
         UniqueConstraint(

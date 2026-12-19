@@ -67,6 +67,7 @@ vi.mock('../../../hooks/useDateFormat', () => ({
   useDateFormat: () => ({
     formatDate: vi.fn(d => d),
     formatDateTime: vi.fn(d => d),
+    formatViewerDateTime: vi.fn(d => d),
   }),
 }));
 

@@ -404,6 +404,10 @@ docker compose logs -f medikeep-app
 
 Database migrations run automatically on container startup.
 
+When upgrading from 0.76.1 or earlier, read
+[Upgrading from 0.76.1 or earlier](../wiki/Installation-Guide.md#upgrading-from-0761-or-earlier-times-are-now-stored-in-utc)
+first. It covers the database's time zone and `TZ`, which the upgrade uses even when the database is UTC.
+
 ## Environment Variables Reference
 
 Complete reference of all configuration options from `app/core/config.py`.

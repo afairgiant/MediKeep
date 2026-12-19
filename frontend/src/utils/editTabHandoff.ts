@@ -46,7 +46,9 @@ const VIEW_TO_EDIT_TAB: Record<EditTabEntity, TabMap> = {
       'notes',
       'labResults',
       'imagingStudies',
-      'documents'
+      'documents',
+      'injuries',
+      'symptoms'
     ),
   },
   equipment: sameTabs('basic', 'device', 'dates', 'documents', 'notes'),
@@ -60,7 +62,16 @@ const VIEW_TO_EDIT_TAB: Record<EditTabEntity, TabMap> = {
   },
   injuries: {
     overview: 'basic',
-    ...sameTabs('treatment', 'documents', 'visits', 'notes'),
+    ...sameTabs(
+      'treatment',
+      'documents',
+      'visits',
+      'notes',
+      'conditions',
+      'medications',
+      'procedures',
+      'treatments'
+    ),
   },
   insurance: sameTabs(
     'basic',
@@ -92,7 +103,9 @@ const VIEW_TO_EDIT_TAB: Record<EditTabEntity, TabMap> = {
       'visits',
       'labResults',
       'notes',
-      'documents'
+      'documents',
+      'injuries',
+      'symptoms'
     ),
   },
   procedures: {
@@ -103,14 +116,22 @@ const VIEW_TO_EDIT_TAB: Record<EditTabEntity, TabMap> = {
       'labResults',
       'imagingStudies',
       'notes',
-      'documents'
+      'documents',
+      'injuries'
     ),
   },
   symptoms: {
     overview: 'basic',
     // Episodes have no tab on the Edit form
     occurrences: null,
-    ...sameTabs('visits', 'notes', 'documents'),
+    ...sameTabs(
+      'visits',
+      'notes',
+      'documents',
+      'conditions',
+      'medications',
+      'treatments'
+    ),
   },
   treatments: {
     overview: 'basic',
@@ -121,7 +142,9 @@ const VIEW_TO_EDIT_TAB: Record<EditTabEntity, TabMap> = {
       'labs',
       'equipment',
       'notes',
-      'documents'
+      'documents',
+      'injuries',
+      'symptoms'
     ),
   },
   visits: {

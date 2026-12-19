@@ -50,7 +50,9 @@ const schedule = (overrides = {}) => ({
 test('has no settings tab; schedule and retention live on the settings page', async () => {
   render(<BackupManagement />);
 
-  expect(await screen.findByText('Mon, Fri at 03:30')).toBeInTheDocument();
+  expect(
+    await screen.findByText('Mon, Fri at 03:30 (Time zone: America/New_York)')
+  ).toBeInTheDocument();
   expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   expect(
     screen.getByRole('link', { name: /Change schedule and retention/ })
@@ -60,8 +62,11 @@ test('has no settings tab; schedule and retention live on the settings page', as
 test.each([
   [{ preset: 'interval', interval_hours: 6 }, 'Every 6 hours'],
   [{ preset: 'interval', interval_hours: 1 }, 'Every hour'],
-  [{ preset: 'daily' }, 'Daily at 03:30'],
-  [{ preset: 'monthly', day_of_month: 28 }, 'Monthly on day 28 at 03:30'],
+  [{ preset: 'daily' }, 'Daily at 03:30 (Time zone: America/New_York)'],
+  [
+    { preset: 'monthly', day_of_month: 28 },
+    'Monthly on day 28 at 03:30 (Time zone: America/New_York)',
+  ],
 ])('summarises the %o schedule', async (overrides, summary) => {
   adminApiService.getAutoBackupSchedule.mockResolvedValue(schedule(overrides));
 

@@ -43,7 +43,12 @@ import { apiService } from '../../../services/api';
 import logger from '../../../services/logger';
 import PractitionerSelectWithCreate from '../practitioners/PractitionerSelectWithCreate';
 import { getRememberedEditTab } from '../../../utils/editTabHandoff';
+import { listCountState } from '../../../utils/linkCountStore';
 import { useTreatmentLinkCounts } from '../../../hooks/useTreatmentLinkCounts';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { RECORD_OWNER_KINDS } from '../../../constants/injurySymptomLinks';
+import { useTreatmentInjurySymptomTabs } from '../../../hooks/useTreatmentInjurySymptomTabs';
+import { recordLinkSource } from '../../../constants/recordLinkSources';
 import CollapsibleLinkTabs from '../../shared/CollapsibleLinkTabs';
 import { useSubDialog } from '../../../contexts/SubDialogContext';
 import NotesField from '../../shared/NotesField';
@@ -55,6 +60,8 @@ const EMPTY_PENDING_RELATIONSHIPS = {
   encounters: [],
   labResults: [],
   equipment: [],
+  injuries: [],
+  symptoms: [],
 };
 
 const TreatmentFormWrapper = ({
@@ -91,6 +98,16 @@ const TreatmentFormWrapper = ({
   // Track pending relationships for creation mode
   const [pendingRelationships, setPendingRelationships] = useState(
     EMPTY_PENDING_RELATIONSHIPS
+  );
+
+  // Injuries and symptoms are linked on their own tabs, not as part of the plan
+  const injurySymptomTabs = useTreatmentInjurySymptomTabs(
+    isOpen ? editingTreatment?.id : null,
+    pendingRelationships
+  );
+  const pendingInjurySymptomCount = RECORD_OWNER_KINDS.treatments.reduce(
+    (sum, kind) => sum + (pendingRelationships[kind]?.length || 0),
+    0
   );
 
   const handleDocumentManagerRef = methods => {
@@ -162,7 +179,11 @@ const TreatmentFormWrapper = ({
       const result = await onSubmit(e);
 
       // If this is a new treatment and we have pending relationships, create them
-      if (!editingTreatment && result?.id && pendingCount > 0) {
+      if (
+        !editingTreatment &&
+        result?.id &&
+        pendingCount + pendingInjurySymptomCount > 0
+      ) {
         const treatmentId = result.id;
 
         // Create all pending relationships in parallel, tracking failures
@@ -250,6 +271,22 @@ const TreatmentFormWrapper = ({
           );
         }
 
+        for (const kind of RECORD_OWNER_KINDS.treatments) {
+          const source = recordLinkSource(
+            kind,
+            'treatments',
+            treatmentId,
+            null
+          );
+          for (const link of pendingRelationships[kind] || []) {
+            promises.push(
+              source
+                .createLinks([link.entityId], link.relevanceNote, null)
+                .catch(trackFailure(kind))
+            );
+          }
+        }
+
         // Wait for all relationships to be created
         await Promise.all(promises);
 
@@ -305,35 +342,35 @@ const TreatmentFormWrapper = ({
 
   // Count shown on a relationship tab: what is held for a new treatment, or what a saved
   // one is linked to (undefined until known, so the tab shows only its label)
-  const getTabCount = tabValue => {
+  const getTabCountState = tabValue => {
     const countKey = TAB_TO_COUNT_KEY[tabValue];
     if (editingTreatment) {
-      return savedCounts[countKey].count;
+      return savedCounts[countKey];
     }
-    return (pendingRelationships[countKey] || []).length;
+    return listCountState(pendingRelationships[countKey] || []);
   };
+  const getTabCount = tabValue => getTabCountState(tabValue).count;
 
   // Visits, Lab Results and Equipment are available in both Simple and Treatment Plan
   // modes; Medications only in Treatment Plan mode (and no link tabs in a sub-dialog).
-  // A new treatment shows only the types that already hold links and a "Link" menu for
-  // the rest; editing a saved treatment shows them all.
+  // Only the types that hold links are tabs; a "Link" menu offers the rest.
   const visitsItem = {
     key: 'visits',
     label: t('shared:tabs.visits'),
     icon: IconStethoscope,
-    count: getTabCount('visits'),
+    ...getTabCountState('visits'),
   };
   const labsItem = {
     key: 'labs',
     label: t('shared:categories.lab_results'),
     icon: IconTestPipe,
-    count: getTabCount('labs'),
+    ...getTabCountState('labs'),
   };
   const equipmentItem = {
     key: 'equipment',
     label: t('shared:categories.medical_equipment'),
     icon: IconDeviceDesktop,
-    count: getTabCount('equipment'),
+    ...getTabCountState('equipment'),
   };
   const linkTabItems =
     formData.mode === 'advanced'
@@ -342,14 +379,14 @@ const TreatmentFormWrapper = ({
             key: 'medications',
             label: t('shared:categories.medications'),
             icon: IconPill,
-            count: getTabCount('medications'),
+            ...getTabCountState('medications'),
           },
           visitsItem,
           labsItem,
           equipmentItem,
+          ...injurySymptomTabs,
         ]
-      : [visitsItem, labsItem, equipmentItem];
-  const linkTabMode = editingTreatment ? 'edit' : 'add';
+      : [visitsItem, labsItem, equipmentItem, ...injurySymptomTabs];
 
   // Total badge count for Basic Info alert
   const totalBadgeCount = editingTreatment
@@ -376,7 +413,9 @@ const TreatmentFormWrapper = ({
         visible={isSubmitting || isLoading}
         message={
           statusMessage?.title ||
-          (isSubmitting && pendingCount > 0 && !editingTreatment
+          (isSubmitting &&
+          pendingCount + pendingInjurySymptomCount > 0 &&
+          !editingTreatment
             ? t(
                 'treatments.form.creatingWithLinks',
                 'Creating treatment and linking items...'
@@ -405,13 +444,15 @@ const TreatmentFormWrapper = ({
                   value="schedule"
                   leftSection={<IconCalendar size={16} />}
                 >
-                  {t('treatments.form.tabs.scheduleDosage', 'Schedule & Dosage')}
+                  {t(
+                    'treatments.form.tabs.scheduleDosage',
+                    'Schedule & Dosage'
+                  )}
                 </Tabs.Tab>
               )}
               {!subDialog && (
                 <CollapsibleLinkTabs
                   items={linkTabItems}
-                  mode={linkTabMode}
                   activeTab={activeTab}
                   onSelectTab={setActiveTab}
                 />
@@ -707,7 +748,10 @@ const TreatmentFormWrapper = ({
                       }
                       onChange={value =>
                         onInputChange({
-                          target: { name: 'practitioner_id', value: value || '' },
+                          target: {
+                            name: 'practitioner_id',
+                            value: value || '',
+                          },
                         })
                       }
                       practitioners={practitionersOptions}
@@ -869,6 +913,22 @@ const TreatmentFormWrapper = ({
                   </Grid>
                 </Box>
               </Tabs.Panel>
+            )}
+
+            {/* Injuries and Symptoms Tabs (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <RecordLinkPanels
+                kinds={RECORD_OWNER_KINDS.treatments}
+                recordPath="treatments"
+                record="treatment"
+                recordId={editingTreatment?.id}
+                activeTab={activeTab}
+                patientId={patientId}
+                pendingLinks={pendingRelationships}
+                onPendingChange={(kind, next) =>
+                  setPendingRelationships(prev => ({ ...prev, [kind]: next }))
+                }
+              />
             )}
 
             {/* Documents Tab */}

@@ -2,12 +2,14 @@
 
 import warnings
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.core.http.error_handling import ConflictException
+from app.core.utils import datetime_utils
 from app.crud.blood_donation import blood_donation
 from app.crud.patient import patient as patient_crud
 from app.crud.vitals import vitals
@@ -23,7 +25,14 @@ from app.services.blood_donation_vitals import (
 from tests.utils.user import create_random_user
 
 DONATION_DATE = date(2026, 5, 1)
-NOON = datetime(2026, 5, 1, 12, 0)
+
+
+def _facility(*moment: int) -> datetime:
+    """A time on the facility's wall clock, which is what a donation's day is."""
+    return datetime(*moment, tzinfo=datetime_utils.get_facility_timezone())
+
+
+NOON = _facility(2026, 5, 1, 12, 0)
 
 
 def _create(db: Session, patient_id: int, **overrides) -> BloodDonation:
@@ -163,7 +172,7 @@ class TestKeepingInStep:
         reading = _reading(db_session, donation)
         assert reading.id == reading_id
         assert _values(reading) == (130, 85, 99.1)
-        assert reading.recorded_date == datetime(2026, 5, 3, 12, 0)
+        assert reading.recorded_date == _facility(2026, 5, 3, 12, 0)
 
     def test_update_sent_without_the_values_leaves_the_reading_alone(
         self, db_session: Session, test_patient
@@ -294,6 +303,35 @@ class TestKeepingInStep:
         assert db_session.query(Vitals).count() == 0
 
 
+class TestFacilityZone:
+    """The donation's day is the facility's day, in zones far from UTC."""
+
+    @pytest.mark.parametrize("zone", ["Pacific/Auckland", "Pacific/Pago_Pago"])
+    def test_reading_is_dated_on_the_donation_day(
+        self, db_session: Session, test_patient, monkeypatch, zone
+    ):
+        monkeypatch.setattr(datetime_utils, "FACILITY_TIMEZONE", ZoneInfo(zone))
+        donation = _create(db_session, test_patient.id, temperature=98.0)
+
+        reading = _reading(db_session, donation)
+
+        assert datetime_utils.facility_date(reading.recorded_date) == DONATION_DATE
+
+    def test_hand_entered_reading_late_that_day_is_matched(
+        self, db_session: Session, test_patient, monkeypatch
+    ):
+        monkeypatch.setattr(
+            datetime_utils, "FACILITY_TIMEZONE", ZoneInfo("America/Chicago")
+        )
+        # 22:00 on the donation day is already the next day in UTC
+        late = datetime(2026, 5, 1, 22, 0, tzinfo=ZoneInfo("America/Chicago"))
+        _by_hand(db_session, test_patient.id, late, temperature=98.0)
+
+        donation = _create(db_session, test_patient.id, temperature=98.0)
+
+        assert _reading(db_session, donation) is None
+
+
 class TestReadingsEnteredByHand:
     def test_blood_pressure_already_recorded_that_day_is_left_out(
         self, db_session: Session, test_patient
@@ -398,17 +436,20 @@ class TestReadingsEnteredByHand:
         matching = _create(db_session, test_patient.id, systolic_bp=140)
         assert _reading(db_session, matching) is None
 
-    def test_matching_uses_the_utc_date_of_the_reading(
+    def test_matching_uses_the_facility_date_of_the_reading(
         self, db_session: Session, test_patient
     ):
         _by_hand(
-            db_session, test_patient.id, datetime(2026, 5, 1, 23, 59), temperature=98.0
+            db_session, test_patient.id, _facility(2026, 5, 1, 23, 59), temperature=98.0
         )
         _by_hand(
-            db_session, test_patient.id, datetime(2026, 5, 2, 0, 0), temperature=97.0
+            db_session, test_patient.id, _facility(2026, 5, 2, 0, 0), temperature=97.0
         )
         _by_hand(
-            db_session, test_patient.id, datetime(2026, 4, 30, 23, 59), temperature=96.0
+            db_session,
+            test_patient.id,
+            _facility(2026, 4, 30, 23, 59),
+            temperature=96.0,
         )
 
         same_day = _create(db_session, test_patient.id, temperature=98.0)

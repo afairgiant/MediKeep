@@ -4,7 +4,12 @@ import {
   EDIT_TAB_TTL_MS,
   getRememberedEditTab,
   rememberEditTab,
+  type EditTabEntity,
 } from '../editTabHandoff';
+import {
+  OWNER_LINK_KINDS,
+  RECORD_OWNER_KINDS,
+} from '../../constants/injurySymptomLinks';
 
 describe('editTabHandoff', () => {
   beforeEach(() => {
@@ -27,6 +32,20 @@ describe('editTabHandoff', () => {
     expect(getRememberedEditTab('procedures', 'basic')).toBe('basic');
     rememberEditTab('visits', 'overview');
     expect(getRememberedEditTab('visits', 'info')).toBe('info');
+  });
+
+  it('keeps every injury and symptom link tab, from either side', () => {
+    const dialogs = [
+      ...Object.entries(OWNER_LINK_KINDS),
+      ...Object.entries(RECORD_OWNER_KINDS),
+    ] as [EditTabEntity, string[]][];
+
+    for (const [entity, tabs] of dialogs) {
+      for (const tab of tabs) {
+        rememberEditTab(entity, tab);
+        expect(getRememberedEditTab(entity, 'basic')).toBe(tab);
+      }
+    }
   });
 
   it('keeps tabs that have the same name in both dialogs', () => {

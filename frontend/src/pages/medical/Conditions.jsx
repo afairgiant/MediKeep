@@ -30,6 +30,11 @@ import { useResponsive } from '../../hooks/useResponsive';
 import logger from '../../services/logger';
 import { useFormSubmissionWithUploads } from '../../hooks/useFormSubmissionWithUploads';
 import { linkPendingVisitsOrWarn } from '../../utils/recordVisitLinks';
+import {
+  linkPendingRecordLinksOrWarn,
+  pendingByKind,
+} from '../../utils/pendingRecordLinks';
+import { RECORD_OWNER_KINDS } from '../../constants/injurySymptomLinks';
 import { linkPendingLabResultsOrWarn } from '../../utils/recordLabResultLinks';
 import { linkPendingImagingStudiesOrWarn } from '../../utils/recordImagingStudyLinks';
 import { linkPendingConditionMedicationsOrWarn } from '../../utils/conditionMedicationLinks';
@@ -133,6 +138,8 @@ const Conditions = () => {
     pending_medication_links: [], // Linked once the condition is created
     pending_lab_result_links: [],
     pending_visit_links: [],
+    pending_injury_links: [],
+    pending_symptom_links: [],
     pending_imaging_study_links: [],
   });
 
@@ -174,6 +181,8 @@ const Conditions = () => {
         pending_medication_links: [],
         pending_lab_result_links: [],
         pending_visit_links: [],
+        pending_injury_links: [],
+        pending_symptom_links: [],
         pending_imaging_study_links: [],
       });
       setDocumentManagerMethods(null);
@@ -203,6 +212,8 @@ const Conditions = () => {
       pending_medication_links: [],
       pending_lab_result_links: [],
       pending_visit_links: [],
+      pending_injury_links: [],
+      pending_symptom_links: [],
       pending_imaging_study_links: [],
     });
     setShowModal(true);
@@ -248,6 +259,8 @@ const Conditions = () => {
       pending_medication_links: [], // Not used during edit, but keeps formData shape consistent
       pending_lab_result_links: [],
       pending_visit_links: [],
+      pending_injury_links: [],
+      pending_symptom_links: [],
       pending_imaging_study_links: [],
     });
     setShowModal(true);
@@ -304,6 +317,11 @@ const Conditions = () => {
       // Link what was chosen in the Add form now that the record exists
       if (success && resultId && !editingCondition) {
         await Promise.allSettled([
+          linkPendingRecordLinksOrWarn(
+            'conditions',
+            resultId,
+            pendingByKind(formData, RECORD_OWNER_KINDS.conditions)
+          ),
           linkPendingVisitsOrWarn(
             'conditions',
             resultId,

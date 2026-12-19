@@ -468,7 +468,9 @@
     },
     "form": {
       "linkStatusLinked": "✓ 已关联至疫苗库：{{name}}",
-      "linkStatusUnlinked": "⚠ 尚未关联至疫苗库。请从下拉列表中选择疫苗以关联。"
+      "linkStatusKept": "✓ 已关联至疫苗库",
+      "linkStatusUnlinked": "⚠ 尚未关联至疫苗库。请从下拉列表中选择疫苗以关联。",
+      "linkStatusAmbiguous": "⚠ 匹配多个疫苗库条目。请从下拉列表中选择具体疫苗以关联。"
     },
     "history": {
       "dateRangePlaceholder": "按日期范围筛选",

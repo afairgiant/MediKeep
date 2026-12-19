@@ -3,7 +3,7 @@ Tests for Lab Results API endpoints.
 """
 
 import pytest
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 import io
@@ -243,7 +243,7 @@ class TestLabResultsAPI:
         assert created["updated_at"] is not None
 
         # Both in the past, so a later updated_at can only come from the update
-        past = datetime(2020, 1, 1, 12, 0)
+        past = datetime(2020, 1, 1, 12, 0, tzinfo=timezone.utc)
         record = db_session.get(LabResult, created["id"])
         record.created_at = past
         record.updated_at = past

@@ -8,6 +8,7 @@ import render, { screen, fireEvent } from '../../../test-utils/render';
 import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 import MantineVisitForm from '../MantineVisitForm';
+import { apiService } from '../../../services/api';
 import { visitFormFields } from '../../../utils/medicalFormFields/visit';
 
 /** A link tab's name, with or without its "(n)" count. */
@@ -219,21 +220,39 @@ describe('MantineVisitForm — linked record tabs', () => {
     ).toBeNull();
   });
 
-  test('editing a saved visit keeps a tab for every linked record type and no Link menu', () => {
+  test('editing a saved visit shows only the types with links, and opens one picked from the Link menu', async () => {
+    const links = vi
+      .spyOn(apiService, 'getEncounterLinks')
+      .mockImplementation((_id: number, type: string) =>
+        Promise.resolve(type === 'procedures' ? [{ id: 1 }] : [])
+      );
     render(
       <LooseVisitForm {...defaultProps} editingVisit={{ id: 55 } as never} />
     );
-    LINK_TABS.forEach(name =>
-      expect(
-        screen.getByRole('tab', { name: withCount(name) })
-      ).toBeInTheDocument()
-    );
-    expect(screen.queryByRole('tab', { name: /elationships/ })).toBeNull();
     expect(
-      screen
-        .queryAllByRole('button', { name: 'common:buttons.link' })
-        .some(button => button.hasAttribute('aria-haspopup'))
-    ).toBe(false);
+      await screen.findByRole('tab', {
+        name: 'shared:categories.procedures (1)',
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('tab', {
+        name: withCount('shared:categories.injuries'),
+      })
+    ).toBeNull();
+
+    const user = userEvent.setup();
+    await user.click(linkMenuButton());
+    await user.click(
+      await screen.findByRole('menuitem', {
+        name: 'shared:categories.injuries',
+        hidden: true,
+      })
+    );
+    expect(screen.getByTestId('visit-link-panels')).toHaveAttribute(
+      'data-active-tab',
+      'link-injuries'
+    );
+    links.mockRestore();
   });
 
   test('choosing a type from the Link menu opens its tab, so the panel loads on demand', async () => {

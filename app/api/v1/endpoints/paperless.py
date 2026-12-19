@@ -6,7 +6,6 @@ settings management, and document operations.
 """
 
 import traceback
-from datetime import datetime
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -25,6 +24,7 @@ from app.core.http.integration_errors import (
     upstream_status_failure,
 )
 from app.core.logging.config import get_logger
+from app.core.utils.datetime_utils import get_utc_now
 from app.core.logging.constants import LogFields
 from app.core.logging.helpers import (
     log_debug,
@@ -926,7 +926,7 @@ async def check_paperless_health(
                 "message": "Paperless integration is not enabled",
                 "details": {
                     "paperless_enabled": False,
-                    "timestamp": datetime.utcnow().isoformat(),
+                    "timestamp": get_utc_now().isoformat(),
                 },
             }
 
@@ -936,7 +936,7 @@ async def check_paperless_health(
             return {
                 "status": "unconfigured",
                 "message": "Paperless configuration incomplete",
-                "details": {"timestamp": datetime.utcnow().isoformat()},
+                "details": {"timestamp": get_utc_now().isoformat()},
             }
 
         # Test actual connection
@@ -965,7 +965,7 @@ async def check_paperless_health(
                 "message": "Paperless connection is working",
                 "details": {
                     "server_url": user_prefs.paperless_url,
-                    "timestamp": datetime.utcnow().isoformat(),
+                    "timestamp": get_utc_now().isoformat(),
                     "connection_test": result,
                 },
             }
@@ -980,7 +980,7 @@ async def check_paperless_health(
             "message": "Authentication failed",
             "details": {
                 "error_type": "authentication",
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": get_utc_now().isoformat(),
             },
         }
 
@@ -994,7 +994,7 @@ async def check_paperless_health(
             "message": "Connection failed",
             "details": {
                 "error_type": "connection",
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": get_utc_now().isoformat(),
             },
         }
 
@@ -1014,7 +1014,7 @@ async def check_paperless_health(
             "message": "Health check failed due to internal error",
             "details": {
                 "error_type": "internal",
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": get_utc_now().isoformat(),
             },
         }
 
@@ -1034,7 +1034,7 @@ async def check_paperless_health(
             "message": "Health check failed due to internal error",
             "details": {
                 "error_type": "internal",
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": get_utc_now().isoformat(),
             },
         }
 
@@ -1108,7 +1108,7 @@ async def cleanup_out_of_sync_files(
         return {
             "files_cleaned": deleted_count,
             "files_deleted": deleted_count,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": get_utc_now().isoformat(),
         }
 
     except SQLAlchemyError as e:
@@ -1247,7 +1247,7 @@ async def get_paperless_task_status(
                                 "status": "SUCCESS",
                                 "result": {"document_id": parsed.document_id},
                                 "task_id": task_uuid,
-                                "timestamp": datetime.utcnow().isoformat(),
+                                "timestamp": get_utc_now().isoformat(),
                             }
 
                         if parsed.is_failure:
@@ -1282,7 +1282,7 @@ async def get_paperless_task_status(
                                 "status": "FAILURE",
                                 "result": error_message,
                                 "task_id": task_uuid,
-                                "timestamp": datetime.utcnow().isoformat(),
+                                "timestamp": get_utc_now().isoformat(),
                                 "error_type": error_type,
                             }
 
@@ -1299,7 +1299,7 @@ async def get_paperless_task_status(
                             "status": "PENDING",
                             "result": None,
                             "task_id": task_uuid,
-                            "timestamp": datetime.utcnow().isoformat(),
+                            "timestamp": get_utc_now().isoformat(),
                         }
                     if response.status == 403:
                         log_task_permission_denied(current_user.id)

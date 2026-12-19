@@ -1276,10 +1276,10 @@ def get_model_metadata(model_class: Type[Any]) -> ModelMetadata:
             field_type = "string"
         elif "INTEGER" in field_type:
             field_type = "integer"
+        elif "DATETIME" in field_type or "TIMESTAMP" in field_type:
+            field_type = "datetime"
         elif "DATE" in field_type:
             field_type = "date"
-        elif "DATETIME" in field_type:
-            field_type = "datetime"
         elif "TEXT" in field_type:
             field_type = "text"
         else:

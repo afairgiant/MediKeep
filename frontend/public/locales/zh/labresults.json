@@ -55,6 +55,7 @@
     "noMatch": "无标准匹配",
     "noParsedComponents": "无已解析组件",
     "noParsedDescription": "转到文本输入标签页并粘贴一些检验结果以开始使用",
+    "noRangeDetected": "未检测到",
     "ocrExtraction": "OCR提取",
     "parseMode": "解析模式",
     "parseResults": "解析结果",

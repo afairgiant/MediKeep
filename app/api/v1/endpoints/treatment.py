@@ -4,6 +4,9 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.api.v1.endpoints.injury_symptom_links import (
+    register_record_injury_symptom_routes,
+)
 from app.api.v1.endpoints.utils import (
     handle_create_with_logging,
     handle_delete_with_logging,
@@ -1534,3 +1537,6 @@ def delete_treatment_equipment_link(
         )
 
         return {"status": "success", "message": "Equipment link removed"}
+
+
+register_record_injury_symptom_routes(router, "treatments")
