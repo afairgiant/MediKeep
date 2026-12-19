@@ -2563,6 +2563,38 @@ class TestEncounterFixture:
             for p in self._visit_provenance(db_session, patient_id)
         } == {("fhir", "v1"), ("ccda", "c1"), ("fhir", "v3")}
 
+    def test_a_visit_kept_apart_from_its_own_source_is_new_even_with_an_id_less_visit_stored(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+    ):
+        """Test that a visit kept apart from a same-source visit can be new even with an id-less visit stored."""
+        patient_id = user_with_patient["patient"].id
+        headers = authenticated_headers
+        body = self._execute(
+            client,
+            patient_id,
+            headers,
+            _visits_bundle(_visit("a", "2024-03-01", reasons=("Fever",))),
+        )
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        body = self._execute(
+            client, patient_id, headers, _visits_bundle(self._idless("2024-03-01"))
+        )
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        body = self._execute(
+            client, patient_id, headers, _visits_bundle(_visit("a", "2024-03-01"))
+        )
+        assert body["counts"]["encounter"] == self._ex(updated=1)
+        body = self._execute(
+            client, patient_id, headers, _visits_bundle(_visit("b", "2024-03-01"))
+        )
+        assert body["counts"]["encounter"] == self._ex(created=1)
+        assert len(_encounters(db_session, patient_id)) == 3
+        assert self._ids(db_session, patient_id) == {"a", None, "b"}
+
     @pytest.mark.parametrize("edited", [False, True], ids=["unedited", "edited"])
     def test_two_visits_matching_one_visit_from_another_source(
         self,
