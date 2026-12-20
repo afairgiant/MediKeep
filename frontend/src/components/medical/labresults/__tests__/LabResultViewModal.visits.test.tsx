@@ -310,8 +310,27 @@ describe('LabResultViewModal - imaging studies tab (#1439)', () => {
   });
 
   it('has no imaging studies tab without linked studies', async () => {
-    renderModal('overview');
-    await waitFor(() => expect(studiesSpy).toHaveBeenCalled());
+    render(
+      <LabResultViewModal
+        isOpen
+        onClose={vi.fn()}
+        labResult={{ id: 5, test_name: 'CBC', status: 'completed', tags: [] }}
+        practitioners={[]}
+        isGroupedResult
+        initialTab="overview"
+        labResultConditions={{ 5: [{ id: 1 }] }}
+        labResultMedications={{ 5: [] }}
+        labResultProcedures={{ 5: [] }}
+        labResultTreatments={{ 5: [] }}
+      />
+    );
+    // Tabs show only once every count has settled, the imaging one included
+    expect(
+      await screen.findByRole('tab', {
+        name: 'shared:categories.conditions (1)',
+      })
+    ).toBeInTheDocument();
+    expect(studiesSpy).toHaveBeenCalled();
     expect(
       screen.queryByRole('tab', {
         name: withCount('shared:categories.imaging_studies'),

@@ -5,6 +5,7 @@ import {
   LINK_COUNT_GRACE_MS,
   linkCountKey,
   listCountState,
+  reloadLinkCounts,
   setLinkCount,
   useLinkCount,
   useLinkCounts,
@@ -343,5 +344,42 @@ describe('useLoadLinkCounts with two holders of one key', () => {
 
     await waitFor(() => expect(first.result.current.count).toBe(6));
     expect(working).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('reloadLinkCounts', () => {
+  it('loads a held count again, keeping the old number shown until the new one arrives', async () => {
+    const key = linkCountKey('t17', 1, 'a');
+    let resolveReload: (_count: number) => void = () => {};
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce(1)
+      .mockImplementationOnce(
+        () =>
+          new Promise<number>(resolve => {
+            resolveReload = resolve;
+          })
+      );
+    const { result } = renderHook(() => useLoaded(key, load));
+    await waitFor(() => expect(result.current.count).toBe(1));
+
+    act(() => reloadLinkCounts());
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(result.current).toEqual({ count: 1, loading: false });
+
+    await act(async () => resolveReload(2));
+    expect(result.current).toEqual({ count: 2, loading: false });
+  });
+
+  it('leaves a count nobody holds alone', async () => {
+    const key = linkCountKey('t18', 1, 'a');
+    const load = vi.fn().mockResolvedValue(1);
+    const { result, unmount } = renderHook(() => useLoaded(key, load));
+    await waitFor(() => expect(result.current.count).toBe(1));
+    unmount();
+
+    reloadLinkCounts();
+    await flush();
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });
