@@ -10,6 +10,7 @@ import {
   validateTreatmentForm,
   type TreatmentFormData,
 } from '../../utils/treatmentFormUtils';
+import { applyPrefill } from '../../utils/inlineCreatePrefill';
 import type { InlineCreateDialogProps } from '../../contexts/InlineCreateContext';
 import TreatmentFormWrapper from '../medical/treatments/TreatmentFormWrapper';
 import { useInlineCreateFlow } from './useInlineCreateFlow';
@@ -56,7 +57,11 @@ const TreatmentCreateDialog = (props: InlineCreateDialogProps) => {
   const flow = useInlineCreateFlow<TreatmentFormData>({
     ...props,
     entity: 'treatment',
-    initialData: INITIAL_TREATMENT_FORM_DATA,
+    initialData: applyPrefill(
+      'treatments',
+      INITIAL_TREATMENT_FORM_DATA,
+      props.prefill
+    ),
     validate: validateTreatmentForm,
     buildPayload: buildTreatmentPayload,
     create: payload => apiService.createTreatment(payload),

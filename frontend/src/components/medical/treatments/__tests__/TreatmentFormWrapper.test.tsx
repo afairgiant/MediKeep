@@ -543,15 +543,19 @@ describe('TreatmentFormWrapper - Simple mode on a saved treatment plan', () => {
   const SavedPlanForm = TreatmentFormWrapper as unknown as ComponentType<
     Record<string, unknown>
   >;
-  const savedPlan = (onInputChange: ReturnType<typeof vi.fn>) => (
+  // The form is in Treatment Plan mode; `savedMode` is the mode the server holds
+  const savedPlan = (
+    onInputChange: ReturnType<typeof vi.fn>,
+    savedMode = 'advanced'
+  ) => (
     <SavedPlanForm
       {...defaultProps}
       formData={{ ...defaultProps.formData, mode: 'advanced' }}
       onInputChange={onInputChange}
-      editingTreatment={{ id: 42, patient_id: 7 }}
+      editingTreatment={{ id: 42, patient_id: 7, mode: savedMode }}
     />
   );
-  const mockLinks = (medications: unknown[]) => {
+  const mockLinks = (medications: unknown[] | Promise<unknown[]>) => {
     spy(vi.spyOn(apiService, 'getTreatmentMedications')).mockResolvedValue(
       medications
     );
@@ -593,6 +597,79 @@ describe('TreatmentFormWrapper - Simple mode on a saved treatment plan', () => {
     render(savedPlan(onInputChange));
     // Every count has loaded once the tab bar offers the Link menu
     await screen.findByRole('button', { name: 'common:buttons.link' });
+
+    fireEvent.click(screen.getByText('Simple'));
+
+    expect(onInputChange).toHaveBeenCalledWith({
+      target: { name: 'mode', value: 'simple' },
+    });
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  test('stays in Treatment Plan mode while the medication count is loading', async () => {
+    mockLinks(new Promise<unknown[]>(() => {}));
+    const show = spy(vi.spyOn(notifications, 'show')).mockReturnValue('id');
+    const onInputChange = vi.fn();
+    render(savedPlan(onInputChange));
+    await vi.waitFor(() =>
+      expect(apiService.getTreatmentMedications).toHaveBeenCalled()
+    );
+
+    fireEvent.click(screen.getByText('Simple'));
+
+    expect(onInputChange).not.toHaveBeenCalled();
+    expect(show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('Still checking'),
+      })
+    );
+  });
+
+  test('stays in Treatment Plan mode when the medication count failed to load', async () => {
+    mockLinks([]);
+    vi.mocked(apiService.getTreatmentMedications).mockRejectedValue(
+      new Error('network down')
+    );
+    const show = spy(vi.spyOn(notifications, 'show')).mockReturnValue('id');
+    const onInputChange = vi.fn();
+    render(savedPlan(onInputChange));
+    // Every count has settled once the tab bar offers the Link menu
+    await screen.findByRole('button', { name: 'common:buttons.link' });
+
+    fireEvent.click(screen.getByText('Simple'));
+
+    expect(onInputChange).not.toHaveBeenCalled();
+    expect(show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining("Couldn't check"),
+      })
+    );
+  });
+
+  test('a treatment saved as Simple cannot switch back once medications are linked', async () => {
+    mockLinks([{ id: 1 }]);
+    const show = spy(vi.spyOn(notifications, 'show')).mockReturnValue('id');
+    const onInputChange = vi.fn();
+    render(savedPlan(onInputChange, 'simple'));
+    await screen.findByRole('tab', {
+      name: /shared:categories.medications.*1/,
+    });
+
+    fireEvent.click(screen.getByText('Simple'));
+
+    expect(onInputChange).not.toHaveBeenCalled();
+    expect(show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('cannot switch to Simple mode'),
+      })
+    );
+  });
+
+  test('a treatment saved as Simple can switch back while the count is unknown', async () => {
+    mockLinks(new Promise<unknown[]>(() => {}));
+    const show = spy(vi.spyOn(notifications, 'show')).mockReturnValue('id');
+    const onInputChange = vi.fn();
+    render(savedPlan(onInputChange, 'simple'));
 
     fireEvent.click(screen.getByText('Simple'));
 

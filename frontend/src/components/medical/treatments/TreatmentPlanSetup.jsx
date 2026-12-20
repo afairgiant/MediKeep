@@ -124,6 +124,7 @@ const TreatmentPlanSetup = ({
   pendingRelationships,
   onRelationshipsChange,
   patientId,
+  treatmentForm,
 }) => {
   const { t } = useTranslation('medical');
   const { dateInputFormat, dateParser } = useDateFormat();
@@ -329,21 +330,25 @@ const TreatmentPlanSetup = ({
   const medicationCreate = useTreatmentInlineCreate({
     createType: 'medications',
     patientId,
+    parentForm: treatmentForm,
     onCreated: holdCreated('medications', setMedications),
   });
   const encounterCreate = useTreatmentInlineCreate({
     createType: 'visits',
     patientId,
+    parentForm: treatmentForm,
     onCreated: holdCreated('encounters', setEncounters),
   });
   const labResultCreate = useTreatmentInlineCreate({
     createType: 'labResults',
     patientId,
+    parentForm: treatmentForm,
     onCreated: holdCreated('labResults', setLabResults),
   });
   const equipmentCreate = useTreatmentInlineCreate({
     createType: 'equipment',
     patientId,
+    parentForm: treatmentForm,
     onCreated: holdCreated('equipment', setEquipment),
   });
 
@@ -885,6 +890,8 @@ TreatmentPlanSetup.propTypes = {
   }).isRequired,
   onRelationshipsChange: PropTypes.func.isRequired,
   patientId: PropTypes.number,
+  /** The treatment form's current values, copied into a record created from one of its tabs */
+  treatmentForm: PropTypes.object,
 };
 
 export default TreatmentPlanSetup;
