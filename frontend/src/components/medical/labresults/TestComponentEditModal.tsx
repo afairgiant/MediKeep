@@ -31,6 +31,41 @@ import {
 } from '../../../utils/labTestComponentUtils';
 import NotesField from '../../shared/NotesField';
 
+const storedResultType = (component: LabTestComponent) =>
+  component.result_type || 'quantitative';
+
+/**
+ * The fields that hold a result, as the form has them for a result type. A type
+ * keeps what the component stores for it. For the fields it cannot hold, null
+ * clears what the component stores: undefined is not sent, so the old value would
+ * stay, and a qualitative or textual result that still carries a number cannot be
+ * saved. A field the component never had stays undefined and is not sent.
+ */
+function getResultFields(
+  resultType: NonNullable<LabTestComponent['result_type']>,
+  component: LabTestComponent
+): Partial<LabTestComponent> {
+  const clearIfStored = (stored: unknown) => (stored == null ? undefined : null);
+  const numeric = resultType !== 'qualitative' && resultType !== 'textual';
+  return {
+    value: numeric ? component.value : clearIfStored(component.value),
+    ref_range_min: numeric
+      ? (component.ref_range_min ?? undefined)
+      : clearIfStored(component.ref_range_min),
+    ref_range_max: numeric
+      ? (component.ref_range_max ?? undefined)
+      : clearIfStored(component.ref_range_max),
+    qualitative_value:
+      resultType === 'qualitative'
+        ? component.qualitative_value || undefined
+        : clearIfStored(component.qualitative_value),
+    textual_value:
+      resultType === 'textual'
+        ? component.textual_value || undefined
+        : clearIfStored(component.textual_value),
+  };
+}
+
 interface TestComponentEditModalProps {
   component: LabTestComponent | null;
   opened: boolean;
@@ -179,10 +214,12 @@ const TestComponentEditModal: React.FC<TestComponentEditModalProps> = ({
   // Initialize form when component changes
   useEffect(() => {
     if (component) {
+      const resultType = storedResultType(component);
+      const resultFields = getResultFields(resultType, component);
       const calculatedStatus = calculateStatus(
-        component.value,
-        component.ref_range_min ?? undefined,
-        component.ref_range_max ?? undefined,
+        resultFields.value,
+        resultFields.ref_range_min,
+        resultFields.ref_range_max,
         component.ref_range_text
       );
 
@@ -194,18 +231,14 @@ const TestComponentEditModal: React.FC<TestComponentEditModalProps> = ({
         test_name: component.test_name,
         abbreviation: component.abbreviation || '',
         test_code: component.test_code || '',
-        value: component.value,
+        ...resultFields,
         unit: component.unit,
-        ref_range_min: component.ref_range_min ?? undefined,
-        ref_range_max: component.ref_range_max ?? undefined,
         ref_range_text: component.ref_range_text || '',
         status: calculatedStatus,
         category: categoryToUse,
         canonical_test_name: component.canonical_test_name || '',
         notes: component.notes || '',
-        result_type: component.result_type || 'quantitative',
-        qualitative_value: component.qualitative_value || undefined,
-        textual_value: component.textual_value || undefined,
+        result_type: resultType,
       });
     }
   }, [component]);
@@ -256,28 +289,22 @@ const TestComponentEditModal: React.FC<TestComponentEditModalProps> = ({
 
     // A key set to undefined is dropped from the JSON body and the server keeps
     // the stored value, so a cleared bound is sent as null. Only null means the
-    // user cleared a bound: a bound the dialog never held, or one left undefined
-    // by switching the result type away and back, is not sent and stays as it is.
+    // user cleared a bound: a bound the component never had is not sent.
     const clearedStoredBound =
       (component.ref_range_min != null && formData.ref_range_min === null) ||
       (component.ref_range_max != null && formData.ref_range_max === null);
+    const typeChanged = formData.result_type !== storedResultType(component);
     const payload: Partial<LabTestComponent> = { ...formData };
-    if (formData.result_type === 'quantitative' && clearedStoredBound) {
-      // The status is derived from the range, so it is saved again from the
-      // bounds that will be stored: once the last one is cleared it is "Not
-      // determined" and must be cleared as well, or the old High/Low flag would
-      // stay on the record.
-      const storedAfterSave = (
-        formBound: number | null | undefined,
-        storedBound: number | null | undefined
-      ) => (formBound === undefined ? storedBound : formBound);
-      payload.status =
-        calculateStatus(
-          formData.value,
-          storedAfterSave(formData.ref_range_min, component.ref_range_min),
-          storedAfterSave(formData.ref_range_max, component.ref_range_max),
-          formData.ref_range_text
-        ) ?? null;
+    // The status is derived from the result, so it must not outlive what it was
+    // derived from. Once the last bound is cleared, or the result type changed,
+    // and nothing gives a new status, it is cleared as well, or the old High/Low
+    // flag would stay on the record.
+    if (
+      (typeChanged ||
+        (formData.result_type === 'quantitative' && clearedStoredBound)) &&
+      formData.status == null
+    ) {
+      payload.status = null;
     }
 
     // A quantitative component saved without a result (e.g. a panel row left
@@ -287,7 +314,7 @@ const TestComponentEditModal: React.FC<TestComponentEditModalProps> = ({
     // quantitative and still has no value.
     if (
       formData.result_type === 'quantitative' &&
-      (component.result_type || 'quantitative') === 'quantitative' &&
+      !typeChanged &&
       component.value == null &&
       typeof formData.value !== 'number'
     ) {
@@ -413,30 +440,20 @@ const TestComponentEditModal: React.FC<TestComponentEditModalProps> = ({
           <SegmentedControl
             value={formData.result_type || 'quantitative'}
             onChange={value => {
+              if (!component) return;
+              const resultType = value as 'quantitative' | 'qualitative' | 'textual';
               setFormData(prev => ({
                 ...prev,
-                result_type: value as 'quantitative' | 'qualitative' | 'textual',
-                // Clear incompatible fields when switching result type
-                ...(value === 'qualitative'
-                  ? {
-                      value: undefined,
-                      unit: '',
-                      ref_range_min: undefined,
-                      ref_range_max: undefined,
-                      textual_value: undefined,
-                    }
-                  : value === 'textual'
-                    ? {
-                        value: undefined,
-                        unit: '',
-                        ref_range_min: undefined,
-                        ref_range_max: undefined,
-                        qualitative_value: undefined,
-                      }
-                    : {
-                        qualitative_value: undefined,
-                        textual_value: undefined,
-                      }),
+                result_type: resultType,
+                // Clear the fields the new type cannot hold, and give back what
+                // the component stores when the type is the one it already has
+                ...getResultFields(resultType, component),
+                unit:
+                  resultType !== 'quantitative'
+                    ? ''
+                    : resultType === storedResultType(component)
+                      ? component.unit
+                      : prev.unit,
               }));
             }}
             data={[

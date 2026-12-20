@@ -26,7 +26,7 @@ const makeComponent = (
 
 async function saveAfter(
   component: LabTestComponent,
-  edit: () => void
+  edit: () => unknown
 ): Promise<Partial<LabTestComponent>> {
   const onSubmit = vi.fn().mockResolvedValue(undefined);
   render(
@@ -37,7 +37,7 @@ async function saveAfter(
       onSubmit={onSubmit}
     />
   );
-  edit();
+  await edit();
   fireEvent.click(await screen.findByRole('button', { name: /save changes/i }));
   await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
   return onSubmit.mock.calls[0][0];
@@ -100,41 +100,122 @@ describe('TestComponentEditModal clearing the reference range', () => {
     expect(payload.ref_range_min).toBeUndefined();
     expect(payload.ref_range_max).toBeUndefined();
   });
+});
 
-  // Switching the result type away and back leaves the bounds unset (undefined),
-  // not cleared: they are not sent, so they stay stored and the status must too.
-  it('does not clear the status when a result type round trip leaves the bounds unset', async () => {
-    const payload = await saveAfter(makeComponent(), () => {
-      fireEvent.click(screen.getByLabelText(/qualitative \(pos\/neg\)/i));
-      fireEvent.click(screen.getByLabelText(/quantitative \(numeric\)/i));
-      fireEvent.change(screen.getByLabelText(/^value$/i), {
-        target: { value: '80' },
-      });
+describe('TestComponentEditModal switching the result type', () => {
+  const pick = (label: RegExp) =>
+    fireEvent.click(screen.getByLabelText(label));
+  const qualitative = () => pick(/qualitative \(pos\/neg\)/i);
+  const quantitative = () => pick(/quantitative \(numeric\)/i);
+  const textual = () => pick(/textual \(report\)/i);
+
+  // undefined is dropped from the JSON body and the server keeps the stored
+  // value, so what the new type cannot hold has to be sent as null.
+  it('clears the numeric result when switching to qualitative', async () => {
+    const payload = await saveAfter(makeComponent(), async () => {
+      qualitative();
+      fireEvent.click(screen.getByPlaceholderText(/select result/i));
+      fireEvent.click(await screen.findByRole('option', { name: /positive/i }));
     });
 
-    expect(payload.status).toBeUndefined();
+    expect(payload).toMatchObject({
+      result_type: 'qualitative',
+      qualitative_value: 'positive',
+      value: null,
+      ref_range_min: null,
+      ref_range_max: null,
+      status: 'abnormal',
+    });
+    expect(payload.textual_value).toBeUndefined();
   });
 
-  // After the round trip both bounds are undefined, but the stored ones stay. A
-  // bound typed and cleared again is null; the other still applies to the status.
-  it('derives the status from the stored bound that is still kept after a round trip', async () => {
+  it('clears the numeric result and the status when switching to textual', async () => {
     const payload = await saveAfter(makeComponent(), () => {
-      fireEvent.click(screen.getByLabelText(/qualitative \(pos\/neg\)/i));
-      fireEvent.click(screen.getByLabelText(/quantitative \(numeric\)/i));
-      fireEvent.change(screen.getByLabelText(/^value$/i), {
-        target: { value: '110' },
-      });
-      fireEvent.change(screen.getByLabelText(/minimum/i), {
-        target: { value: '70' },
-      });
-      fireEvent.change(screen.getByLabelText(/minimum/i), {
-        target: { value: '' },
+      textual();
+      fireEvent.change(screen.getByLabelText(/result text/i), {
+        target: { value: 'No acute findings' },
       });
     });
 
-    expect(payload).toHaveProperty('ref_range_min', null);
-    expect(payload.ref_range_max).toBeUndefined();
-    expect(payload).toHaveProperty('status', 'high');
+    expect(payload).toMatchObject({
+      result_type: 'textual',
+      textual_value: 'No acute findings',
+      value: null,
+      ref_range_min: null,
+      ref_range_max: null,
+      status: null,
+    });
+    expect(payload.qualitative_value).toBeUndefined();
+  });
+
+  it('clears the qualitative result and the status when switching to quantitative', async () => {
+    const payload = await saveAfter(
+      makeComponent({
+        result_type: 'qualitative',
+        qualitative_value: 'positive',
+        value: null,
+        ref_range_min: null,
+        ref_range_max: null,
+        status: 'abnormal',
+      }),
+      () => {
+        quantitative();
+        fireEvent.change(screen.getByLabelText(/^value$/i), {
+          target: { value: '5' },
+        });
+      }
+    );
+
+    expect(payload).toMatchObject({
+      result_type: 'quantitative',
+      value: 5,
+      qualitative_value: null,
+      status: null,
+    });
+  });
+
+  // Without this a misclick on another type and back would send value: null,
+  // which the server rejects, or wipe the stored range once a value is typed.
+  it('gives back the stored result when switched away and back', async () => {
+    const payload = await saveAfter(makeComponent(), () => {
+      qualitative();
+      quantitative();
+    });
+
+    expect(payload).toMatchObject({
+      result_type: 'quantitative',
+      value: 110,
+      unit: 'mg/dL',
+      ref_range_min: 70,
+      ref_range_max: 99,
+      status: 'high',
+    });
+    expect(payload.qualitative_value).toBeUndefined();
+  });
+
+  // Rows saved by the earlier switch still hold a number a qualitative result
+  // cannot have, which the server rejects on every later save.
+  it('clears a number left on a qualitative result by an earlier save', async () => {
+    const payload = await saveAfter(
+      makeComponent({
+        result_type: 'qualitative',
+        qualitative_value: 'positive',
+        status: 'abnormal',
+      }),
+      () =>
+        fireEvent.change(screen.getByLabelText(/test name/i), {
+          target: { value: 'Glucose B' },
+        })
+    );
+
+    expect(payload).toMatchObject({
+      result_type: 'qualitative',
+      qualitative_value: 'positive',
+      value: null,
+      ref_range_min: null,
+      ref_range_max: null,
+    });
+    expect(payload.status).toBeUndefined();
   });
 });
 
