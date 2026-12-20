@@ -10,6 +10,7 @@ from datetime import date, datetime, timezone
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
+from app.core.utils import datetime_utils
 from app.core.utils.datetime_utils import (
     ensure_date,
     get_facility_timezone,
@@ -227,6 +228,51 @@ class TestEnsureDate:
         assert ensure_date(date(2024, 1, 15)) == date(2024, 1, 15)
         assert ensure_date("2024-01-15") == date(2024, 1, 15)
         assert ensure_date(None) is None
+
+
+class TestGetFacilityTimezone:
+    @pytest.fixture(autouse=True)
+    def reset_cache(self, monkeypatch):
+        monkeypatch.setattr(datetime_utils, "FACILITY_TIMEZONE", None)
+
+    def test_empty_tz_is_treated_as_unset(self, monkeypatch):
+        """Test that an empty TZ value falls back to UTC."""
+        monkeypatch.setenv("TZ", "")
+        with patch.object(datetime_utils.logger, "warning") as warning:
+            assert get_facility_timezone() == ZoneInfo("UTC")
+        warning.assert_not_called()
+
+    def test_unknown_tz_falls_back_to_utc(self, monkeypatch):
+        """Test that an unknown TZ name falls back to UTC."""
+        monkeypatch.setenv("TZ", "Nope/Zone")
+        assert get_facility_timezone() == ZoneInfo("UTC")
+
+    @pytest.mark.parametrize(
+        "bad_name",
+        [
+            "../etc",
+            "/etc/passwd",
+            "America",
+            "Etc",
+            pytest.param("x" * 300, id="too-long"),
+        ],
+    )
+    def test_rejected_tz_falls_back_to_utc_and_warns(self, monkeypatch, bad_name):
+        """Test that a TZ value ZoneInfo cannot load warns and uses UTC."""
+        monkeypatch.setenv("TZ", bad_name)
+        with patch.object(datetime_utils.logger, "warning") as warning:
+            assert get_facility_timezone() == ZoneInfo("UTC")
+        message = warning.call_args.args[0]
+        prefix = f"Cannot load timezone '{bad_name}', using UTC: "
+        assert message.startswith(prefix)
+        assert message[len(prefix) :].strip()
+
+    def test_rejected_tz_fallback_is_cached(self, monkeypatch):
+        """Test that the UTC fallback for a rejected TZ value is cached."""
+        monkeypatch.setenv("TZ", "../etc")
+        first = get_facility_timezone()
+        assert datetime_utils.FACILITY_TIMEZONE is first
+        assert get_facility_timezone() is first
 
 
 class TestGetFacilityToday:
