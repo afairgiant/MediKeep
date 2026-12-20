@@ -351,6 +351,30 @@ const TreatmentFormWrapper = ({
   };
   const getTabCount = tabValue => getTabCountState(tabValue).count;
 
+  // A saved treatment's links are removed on their own tab, never by switching mode
+  const getSavedSimpleModeBlock = () => {
+    const { count, loading } = getTabCountState('medications');
+    if (count > 0) {
+      return t(
+        'treatments.mode.simpleBlockedByMedications',
+        'A saved treatment plan cannot switch to Simple mode while it has linked medications. Unlink them on the Medications tab first.'
+      );
+    }
+    // An unknown count is safe for a saved Simple treatment: links added here are counted
+    if (count !== undefined || editingTreatment.mode !== 'advanced') {
+      return null;
+    }
+    return loading
+      ? t(
+          'treatments.mode.simpleBlockedWhileChecking',
+          'Still checking whether this treatment plan has linked medications. Try again in a moment.'
+        )
+      : t(
+          'treatments.mode.simpleBlockedUnchecked',
+          "Couldn't check whether this treatment plan has linked medications, so it stays a treatment plan. Close and reopen it to try again."
+        );
+  };
+
   // Visits, Lab Results and Equipment are available in both Simple and Treatment Plan
   // modes; Medications only in Treatment Plan mode (and no link tabs in a sub-dialog).
   // Only the types that hold links are tabs; a "Link" menu offers the rest.
@@ -485,25 +509,21 @@ const TreatmentFormWrapper = ({
                         <SegmentedControl
                           value={formData.mode || 'simple'}
                           onChange={value => {
-                            // Simple mode has no Medications tab, so medications linked
-                            // to the treatment would stay linked without being shown
-                            if (
-                              value === 'simple' &&
-                              getTabCount('medications') > 0
-                            ) {
-                              // The links of a saved treatment are deleted on their own
-                              // tab, not by switching mode
-                              if (editingTreatment) {
+                            // Simple mode has no Medications tab to show linked medications
+                            if (value === 'simple' && editingTreatment) {
+                              const block = getSavedSimpleModeBlock();
+                              if (block) {
                                 notifications.show({
-                                  message: t(
-                                    'treatments.mode.simpleBlockedByMedications',
-                                    'A saved treatment plan cannot switch to Simple mode while it has linked medications. Unlink them on the Medications tab first.'
-                                  ),
+                                  message: block,
                                   color: 'yellow',
                                   autoClose: 8000,
                                 });
                                 return;
                               }
+                            } else if (
+                              value === 'simple' &&
+                              getTabCount('medications') > 0
+                            ) {
                               if (
                                 !window.confirm(
                                   t(

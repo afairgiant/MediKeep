@@ -183,6 +183,97 @@ class TestTreatmentModeField:
 
         assert update_response.status_code == 422
 
+    def _create_treatment(self, client, headers, patient_id, mode, link_medication):
+        treatment_id = client.post(
+            "/api/v1/treatments/",
+            json={
+                "patient_id": patient_id,
+                "treatment_name": "Mode Guard Plan",
+                "start_date": "2024-01-15",
+                "status": "active",
+                "mode": mode,
+            },
+            headers=headers,
+        ).json()["id"]
+        if link_medication:
+            medication_id = client.post(
+                "/api/v1/medications/",
+                json={
+                    "patient_id": patient_id,
+                    "medication_name": "Ibuprofen",
+                    "status": "active",
+                },
+                headers=headers,
+            ).json()["id"]
+            link_response = client.post(
+                f"/api/v1/treatments/{treatment_id}/medications",
+                json={"medication_id": medication_id},
+                headers=headers,
+            )
+            assert link_response.status_code == 200
+        return treatment_id
+
+    def test_plan_with_linked_medications_cannot_switch_to_simple(
+        self, client: TestClient, user_with_patient, authenticated_headers
+    ):
+        treatment_id = self._create_treatment(
+            client,
+            authenticated_headers,
+            user_with_patient["patient"].id,
+            mode="advanced",
+            link_medication=True,
+        )
+
+        update_response = client.put(
+            f"/api/v1/treatments/{treatment_id}",
+            json={"mode": "simple", "treatment_name": "Renamed Plan"},
+            headers=authenticated_headers,
+        )
+
+        assert update_response.status_code == 409
+        stored = client.get(
+            f"/api/v1/treatments/{treatment_id}", headers=authenticated_headers
+        ).json()
+        assert stored["mode"] == "advanced"
+        assert stored["treatment_name"] == "Mode Guard Plan"
+
+    @pytest.mark.parametrize(
+        "saved_mode, link_medication, sent_mode",
+        [
+            pytest.param(
+                "advanced", False, "simple", id="plan_without_links_to_simple"
+            ),
+            pytest.param("advanced", True, "advanced", id="plan_with_links_stays_plan"),
+            pytest.param("simple", True, "simple", id="simple_with_links_stays_simple"),
+        ],
+    )
+    def test_update_allowed_when_no_linked_plan_becomes_simple(
+        self,
+        client: TestClient,
+        user_with_patient,
+        authenticated_headers,
+        saved_mode,
+        link_medication,
+        sent_mode,
+    ):
+        treatment_id = self._create_treatment(
+            client,
+            authenticated_headers,
+            user_with_patient["patient"].id,
+            mode=saved_mode,
+            link_medication=link_medication,
+        )
+
+        update_response = client.put(
+            f"/api/v1/treatments/{treatment_id}",
+            json={"mode": sent_mode, "treatment_name": "Renamed"},
+            headers=authenticated_headers,
+        )
+
+        assert update_response.status_code == 200
+        assert update_response.json()["mode"] == sent_mode
+        assert update_response.json()["treatment_name"] == "Renamed"
+
     def test_treatment_list_returns_mode(
         self, client: TestClient, user_with_patient, authenticated_headers
     ):

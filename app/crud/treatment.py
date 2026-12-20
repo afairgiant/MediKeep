@@ -3,6 +3,7 @@ from typing import List, Optional, Tuple
 from sqlalchemy import and_
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.http.error_handling import ConflictException
 from app.crud.base import CRUDBase
 from app.crud.base_tags import TagFilterMixin
 from app.models.models import (
@@ -40,6 +41,29 @@ class CRUDTreatment(
 
     Handles patient treatments, therapy plans, and treatment schedules.
     """
+
+    def update(self, db: Session, *, db_obj: Treatment, obj_in) -> Treatment:
+        """Update a treatment, unless it moves a plan with linked medications to Simple.
+
+        Raises:
+            ConflictException: ``obj_in`` changes an advanced treatment to simple
+                while medications are linked to it (409); nothing is written
+        """
+        sent = self._normalize_input(obj_in, exclude_unset=True)
+        # Only the change of mode is refused, so a Simple record with links stays editable
+        if (
+            sent.get("mode") == "simple"
+            and db_obj.mode == "advanced"
+            and db.query(TreatmentMedication.id)
+            .filter(TreatmentMedication.treatment_id == db_obj.id)
+            .first()
+            is not None
+        ):
+            raise ConflictException(
+                message="A treatment plan with linked medications cannot switch to Simple mode",
+                description="Unlink its medications first, then change the mode.",
+            )
+        return super().update(db, db_obj=db_obj, obj_in=obj_in)
 
     def get_by_condition(
         self,

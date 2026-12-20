@@ -1407,6 +1407,8 @@
       "label": "Mode de traitement",
       "simple": "Simple",
       "simpleBlockedByMedications": "Un plan de traitement enregistré ne peut pas passer en mode Simple tant que des médicaments y sont liés. Supprimez d'abord les liens dans l'onglet Médicaments.",
+      "simpleBlockedUnchecked": "Impossible de vérifier si des médicaments sont liés à ce plan de traitement ; il reste donc un plan de traitement. Fermez-le et rouvrez-le pour réessayer.",
+      "simpleBlockedWhileChecking": "Vérification en cours des médicaments liés à ce plan de traitement. Réessayez dans un instant.",
       "simpleDescription": "Suivi simple avec horaires et dosages"
     },
     "noEquipmentLinkedDescription": "Cherchez et connectez de l'équipement médical utilisé dans le cadre de ce traitement.",
