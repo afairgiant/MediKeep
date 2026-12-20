@@ -258,9 +258,11 @@ const TestComponentEditModal: React.FC<TestComponentEditModalProps> = ({
     // the stored value, so a cleared bound is sent as null. The status is derived
     // from the range: once the last bound is cleared it is "Not determined" and
     // must be cleared as well, or the old High/Low flag would stay on the record.
+    // Only null means the user cleared a bound: switching the result type away
+    // and back leaves it undefined, and that bound stays stored on the server.
     const clearedStoredBound =
-      (component.ref_range_min != null && formData.ref_range_min == null) ||
-      (component.ref_range_max != null && formData.ref_range_max == null);
+      (component.ref_range_min != null && formData.ref_range_min === null) ||
+      (component.ref_range_max != null && formData.ref_range_max === null);
     const payload: Partial<LabTestComponent> = { ...formData };
     if (
       formData.result_type === 'quantitative' &&

@@ -97,6 +97,20 @@ describe('TestComponentEditModal clearing the reference range', () => {
     expect(payload).toHaveProperty('ref_range_min', null);
     expect(payload).toHaveProperty('ref_range_max', null);
   });
+
+  // Switching the result type away and back leaves the bounds unset (undefined),
+  // not cleared: they are not sent, so they stay stored and the status must too.
+  it('does not clear the status when a result type round trip leaves the bounds unset', async () => {
+    const payload = await saveAfter(makeComponent(), () => {
+      fireEvent.click(screen.getByLabelText(/qualitative \(pos\/neg\)/i));
+      fireEvent.click(screen.getByLabelText(/quantitative \(numeric\)/i));
+      fireEvent.change(screen.getByLabelText(/^value$/i), {
+        target: { value: '80' },
+      });
+    });
+
+    expect(payload.status).toBeUndefined();
+  });
 });
 
 describe('TestComponentEditModal saving a quantitative component with no value', () => {
