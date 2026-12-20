@@ -196,8 +196,8 @@ const TestComponentEditModal: React.FC<TestComponentEditModalProps> = ({
         test_code: component.test_code || '',
         value: component.value,
         unit: component.unit,
-        ref_range_min: component.ref_range_min ?? null,
-        ref_range_max: component.ref_range_max ?? null,
+        ref_range_min: component.ref_range_min ?? undefined,
+        ref_range_max: component.ref_range_max ?? undefined,
         ref_range_text: component.ref_range_text || '',
         status: calculatedStatus,
         category: categoryToUse,
@@ -255,21 +255,29 @@ const TestComponentEditModal: React.FC<TestComponentEditModalProps> = ({
     if (!component) return;
 
     // A key set to undefined is dropped from the JSON body and the server keeps
-    // the stored value, so a cleared bound is sent as null. The status is derived
-    // from the range: once the last bound is cleared it is "Not determined" and
-    // must be cleared as well, or the old High/Low flag would stay on the record.
-    // Only null means the user cleared a bound: switching the result type away
-    // and back leaves it undefined, and that bound stays stored on the server.
+    // the stored value, so a cleared bound is sent as null. Only null means the
+    // user cleared a bound: a bound the dialog never held, or one left undefined
+    // by switching the result type away and back, is not sent and stays as it is.
     const clearedStoredBound =
       (component.ref_range_min != null && formData.ref_range_min === null) ||
       (component.ref_range_max != null && formData.ref_range_max === null);
     const payload: Partial<LabTestComponent> = { ...formData };
-    if (
-      formData.result_type === 'quantitative' &&
-      clearedStoredBound &&
-      formData.status == null
-    ) {
-      payload.status = null;
+    if (formData.result_type === 'quantitative' && clearedStoredBound) {
+      // The status is derived from the range, so it is saved again from the
+      // bounds that will be stored: once the last one is cleared it is "Not
+      // determined" and must be cleared as well, or the old High/Low flag would
+      // stay on the record.
+      const storedAfterSave = (
+        formBound: number | null | undefined,
+        storedBound: number | null | undefined
+      ) => (formBound === undefined ? storedBound : formBound);
+      payload.status =
+        calculateStatus(
+          formData.value,
+          storedAfterSave(formData.ref_range_min, component.ref_range_min),
+          storedAfterSave(formData.ref_range_max, component.ref_range_max),
+          formData.ref_range_text
+        ) ?? null;
     }
 
     // A quantitative component saved without a result (e.g. a panel row left

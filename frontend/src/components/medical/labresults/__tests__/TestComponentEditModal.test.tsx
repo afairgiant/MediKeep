@@ -87,15 +87,18 @@ describe('TestComponentEditModal clearing the reference range', () => {
     expect(payload).toHaveProperty('status', 'normal');
   });
 
-  it('leaves a stored status alone when no range was cleared', async () => {
+  // A bound the dialog never held must not be sent as null: someone else may add
+  // one while the dialog is open, and a stale save would wipe it.
+  it('leaves a stored status and absent bounds alone when no range was cleared', async () => {
     const payload = await saveAfter(
       makeComponent({ ref_range_min: null, ref_range_max: null }),
       setUnit
     );
 
+    // undefined is dropped from the JSON body; null would be sent and clear it
     expect(payload.status).toBeUndefined();
-    expect(payload).toHaveProperty('ref_range_min', null);
-    expect(payload).toHaveProperty('ref_range_max', null);
+    expect(payload.ref_range_min).toBeUndefined();
+    expect(payload.ref_range_max).toBeUndefined();
   });
 
   // Switching the result type away and back leaves the bounds unset (undefined),
@@ -110,6 +113,28 @@ describe('TestComponentEditModal clearing the reference range', () => {
     });
 
     expect(payload.status).toBeUndefined();
+  });
+
+  // After the round trip both bounds are undefined, but the stored ones stay. A
+  // bound typed and cleared again is null; the other still applies to the status.
+  it('derives the status from the stored bound that is still kept after a round trip', async () => {
+    const payload = await saveAfter(makeComponent(), () => {
+      fireEvent.click(screen.getByLabelText(/qualitative \(pos\/neg\)/i));
+      fireEvent.click(screen.getByLabelText(/quantitative \(numeric\)/i));
+      fireEvent.change(screen.getByLabelText(/^value$/i), {
+        target: { value: '110' },
+      });
+      fireEvent.change(screen.getByLabelText(/minimum/i), {
+        target: { value: '70' },
+      });
+      fireEvent.change(screen.getByLabelText(/minimum/i), {
+        target: { value: '' },
+      });
+    });
+
+    expect(payload).toHaveProperty('ref_range_min', null);
+    expect(payload.ref_range_max).toBeUndefined();
+    expect(payload).toHaveProperty('status', 'high');
   });
 });
 
