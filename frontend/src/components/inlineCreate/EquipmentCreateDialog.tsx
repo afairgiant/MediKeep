@@ -9,6 +9,7 @@ import {
   validateEquipmentForm,
   type EquipmentFormData,
 } from '../../utils/equipmentFormUtils';
+import { applyPrefill } from '../../utils/inlineCreatePrefill';
 import type { InlineCreateDialogProps } from '../../contexts/InlineCreateContext';
 import EquipmentFormWrapper from '../medical/equipment/EquipmentFormWrapper';
 import { useInlineCreateFlow } from './useInlineCreateFlow';
@@ -28,7 +29,11 @@ const EquipmentCreateDialog = (props: InlineCreateDialogProps) => {
   const flow = useInlineCreateFlow<EquipmentFormData>({
     ...props,
     entity: 'equipment',
-    initialData: INITIAL_EQUIPMENT_FORM_DATA,
+    initialData: applyPrefill(
+      'equipment',
+      INITIAL_EQUIPMENT_FORM_DATA,
+      props.prefill
+    ),
     validate: validateEquipmentForm,
     buildPayload: buildEquipmentPayload,
     create: payload => apiService.createMedicalEquipment(payload),

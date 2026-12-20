@@ -10,6 +10,7 @@ import {
   validateMedicationForm,
   type MedicationFormData,
 } from '../../utils/medicationFormUtils';
+import { applyPrefill } from '../../utils/inlineCreatePrefill';
 import { getWontFireWarning } from '../../utils/medicationReminders';
 import type { InlineCreateDialogProps } from '../../contexts/InlineCreateContext';
 import MantineMedicationForm from '../medical/MantineMedicationForm';
@@ -32,7 +33,11 @@ const MedicationCreateDialog = (props: InlineCreateDialogProps) => {
   const flow = useInlineCreateFlow<MedicationFormData>({
     ...props,
     entity: 'medication',
-    initialData: INITIAL_MEDICATION_FORM_DATA,
+    initialData: applyPrefill(
+      'medications',
+      INITIAL_MEDICATION_FORM_DATA,
+      props.prefill
+    ),
     validate: validateMedicationForm,
     buildPayload: buildMedicationPayload,
     create: payload => apiService.createMedication(payload),

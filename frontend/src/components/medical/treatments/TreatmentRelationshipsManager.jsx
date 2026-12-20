@@ -20,6 +20,7 @@ const TreatmentRelationshipsManager = ({
   activeSection = 'medications',
   treatmentId,
   patientId,
+  treatmentForm,
   isViewMode = false,
   onMedicationClick,
   onEncounterClick,
@@ -177,6 +178,7 @@ const TreatmentRelationshipsManager = ({
           pharmacies={pharmacies}
           isViewMode={isViewMode}
           patientId={patientId}
+          parentForm={treatmentForm}
           onEntityCreated={handleMedicationCreated}
           onRelationshipsChange={handleMedicationCountChange}
           onEntityClick={onMedicationClick}
@@ -192,6 +194,7 @@ const TreatmentRelationshipsManager = ({
           encounters={encounters}
           isViewMode={isViewMode}
           patientId={patientId}
+          parentForm={treatmentForm}
           onEntityCreated={handleEncounterCreated}
           onRelationshipsChange={handleEncounterCountChange}
           onEntityClick={onEncounterClick}
@@ -205,6 +208,7 @@ const TreatmentRelationshipsManager = ({
           labResults={labResults}
           isViewMode={isViewMode}
           patientId={patientId}
+          parentForm={treatmentForm}
           onEntityCreated={handleLabResultCreated}
           onRelationshipsChange={handleLabResultCountChange}
           onEntityClick={onLabResultClick}
@@ -218,6 +222,7 @@ const TreatmentRelationshipsManager = ({
         <TreatmentEquipmentRelationships
           treatmentId={treatmentId}
           patientId={patientId}
+          parentForm={treatmentForm}
           equipment={equipment}
           isViewMode={isViewMode}
           onRelationshipsChange={handleEquipmentCountChange}
@@ -238,6 +243,8 @@ TreatmentRelationshipsManager.propTypes = {
   ]),
   treatmentId: PropTypes.number,
   patientId: PropTypes.number,
+  /** The treatment form's current values, copied into a record created from one of its tabs */
+  treatmentForm: PropTypes.object,
   isViewMode: PropTypes.bool,
   onMedicationClick: PropTypes.func,
   onEncounterClick: PropTypes.func,
