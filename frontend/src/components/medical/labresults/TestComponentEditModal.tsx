@@ -196,8 +196,8 @@ const TestComponentEditModal: React.FC<TestComponentEditModalProps> = ({
         test_code: component.test_code || '',
         value: component.value,
         unit: component.unit,
-        ref_range_min: component.ref_range_min ?? undefined,
-        ref_range_max: component.ref_range_max ?? undefined,
+        ref_range_min: component.ref_range_min ?? null,
+        ref_range_max: component.ref_range_max ?? null,
         ref_range_text: component.ref_range_text || '',
         status: calculatedStatus,
         category: categoryToUse,
@@ -254,9 +254,40 @@ const TestComponentEditModal: React.FC<TestComponentEditModalProps> = ({
   const handleSubmit = async () => {
     if (!component) return;
 
+    // A key set to undefined is dropped from the JSON body and the server keeps
+    // the stored value, so a cleared bound is sent as null. The status is derived
+    // from the range: once the last bound is cleared it is "Not determined" and
+    // must be cleared as well, or the old High/Low flag would stay on the record.
+    const clearedStoredBound =
+      (component.ref_range_min != null && formData.ref_range_min == null) ||
+      (component.ref_range_max != null && formData.ref_range_max == null);
+    const payload: Partial<LabTestComponent> = { ...formData };
+    if (
+      formData.result_type === 'quantitative' &&
+      clearedStoredBound &&
+      formData.status == null
+    ) {
+      payload.status = null;
+    }
+
+    // A quantitative component saved without a result (e.g. a panel row left
+    // blank) has nothing to send for value. Sending value: null is rejected as
+    // clearing a quantitative value, and result_type without value is rejected as
+    // a switch to quantitative, so neither is sent while the component stays
+    // quantitative and still has no value.
+    if (
+      formData.result_type === 'quantitative' &&
+      (component.result_type || 'quantitative') === 'quantitative' &&
+      component.value == null &&
+      typeof formData.value !== 'number'
+    ) {
+      delete payload.value;
+      delete payload.result_type;
+    }
+
     setIsSubmitting(true);
     try {
-      await onSubmit(formData);
+      await onSubmit(payload);
     } finally {
       setIsSubmitting(false);
     }
@@ -460,8 +491,7 @@ const TestComponentEditModal: React.FC<TestComponentEditModalProps> = ({
                     onChange={value =>
                       setFormData(prev => ({
                         ...prev,
-                        ref_range_min:
-                          value === '' ? undefined : (value as number),
+                        ref_range_min: value === '' ? null : (value as number),
                       }))
                     }
                     decimalScale={2}
@@ -479,8 +509,7 @@ const TestComponentEditModal: React.FC<TestComponentEditModalProps> = ({
                     onChange={value =>
                       setFormData(prev => ({
                         ...prev,
-                        ref_range_max:
-                          value === '' ? undefined : (value as number),
+                        ref_range_max: value === '' ? null : (value as number),
                       }))
                     }
                     decimalScale={2}
