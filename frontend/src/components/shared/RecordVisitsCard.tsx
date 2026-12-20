@@ -7,6 +7,10 @@ import {
   labResultVisitLinkSource,
   visitCandidateLabel,
 } from '../../constants/recordEncounterLinks';
+import {
+  isInlineCreateType,
+  prefillFromParent,
+} from '../../utils/inlineCreatePrefill';
 import { setLinkCount } from '../../utils/linkCountStore';
 import LinkedRecordsSection from './LinkedRecordsSection';
 import { recordVisitsCountKey } from './RecordVisitsTabButton';
@@ -18,6 +22,8 @@ export interface RecordVisitsCardProps {
   /** Saved record id; null/undefined while a new record is being created */
   recordId?: number | null;
   patientId?: number | null;
+  /** The record form's current values: what a visit created from this tab starts with */
+  parentForm?: object;
   isViewMode?: boolean;
   /** Short line under the card title saying what the panel is for */
   description?: string;
@@ -36,6 +42,7 @@ const RecordVisitsCard = ({
   recordType,
   recordId,
   patientId,
+  parentForm,
   isViewMode = false,
   description,
   pendingLinks,
@@ -75,6 +82,11 @@ const RecordVisitsCard = ({
       }}
       createType="visits"
       patientId={patientId}
+      prefill={
+        parentForm && isInlineCreateType(recordType)
+          ? prefillFromParent(recordType, 'visits', parentForm)
+          : undefined
+      }
       candidateLabel={visitCandidateLabel}
     />
   );

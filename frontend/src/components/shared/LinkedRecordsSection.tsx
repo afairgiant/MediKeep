@@ -7,6 +7,7 @@ import { useSubDialog } from '../../contexts/SubDialogContext';
 import {
   useInlineCreate,
   type CreatedRecord,
+  type InlineCreatePrefill,
   type InlineCreateType,
 } from '../../contexts/InlineCreateContext';
 import { usePatientPermissions } from '../../hooks/usePatientPermissions';
@@ -48,6 +49,11 @@ interface LinkedRecordsSectionProps {
   createType?: InlineCreateType;
   /** The patient the new record is created for: the parent record's patient */
   patientId?: number | null;
+  /**
+   * Values copied from the parent record into the new record's form. Read only when
+   * "Add" is clicked, so it may be a new object every render.
+   */
+  prefill?: InlineCreatePrefill;
   /** Label for a newly created record in the pending list */
   candidateLabel?: (_record: Record<string, unknown>) => string;
   /** Reports how many links the section holds (saved or pending) */
@@ -93,6 +99,7 @@ const LinkedRecordsSection = ({
   onPendingChange,
   createType,
   patientId,
+  prefill,
   candidateLabel,
   onLoaded,
 }: LinkedRecordsSectionProps) => {
@@ -290,6 +297,7 @@ const LinkedRecordsSection = ({
     if (!createType || !inlineCreate || !patientId) return;
     inlineCreate.open(createType, {
       patientId,
+      prefill,
       onCreated: async (record: CreatedRecord) => {
         // Make the new record known first: if linking then fails, it is still
         // offered in "+ Link", and a pending row gets a proper label instead of "#id"

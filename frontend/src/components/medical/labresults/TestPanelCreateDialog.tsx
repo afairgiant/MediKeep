@@ -61,6 +61,8 @@ interface TestPanelCreateDialogProps {
   /** Omit both to hide the Simple/Advanced switch (e.g. when opened from another dialog) */
   advancedMode?: boolean;
   onAdvancedModeChange?: (_checked: boolean) => void;
+  /** Starting values for the form, read once when the dialog mounts (e.g. copied from a visit) */
+  initialValues?: Partial<FormData>;
 }
 
 interface FormData {
@@ -91,6 +93,7 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
   currentPatient,
   advancedMode,
   onAdvancedModeChange,
+  initialValues,
 }) => {
   const { t } = useTranslation(['medical', 'shared', 'common', 'labresults']);
   const { dateInputFormat, dateParser } = useDateFormat();
@@ -112,7 +115,12 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
     { value: 'other', label: t('shared:fields.other') },
   ];
 
-  const [formData, setFormData] = useState<FormData>(EMPTY_FORM);
+  // Fixed at mount: a new object each render must not reset the form
+  const [startForm] = useState<FormData>(() => ({
+    ...EMPTY_FORM,
+    ...initialValues,
+  }));
+  const [formData, setFormData] = useState<FormData>(startForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inlineTestRef = useRef<InlineTestComponentMethods | null>(null);
@@ -145,12 +153,12 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
 
   const handleClose = useCallback(() => {
     if (isSubmitting) return;
-    setFormData(EMPTY_FORM);
+    setFormData(startForm);
     setError(null);
     resetAutoPopulate();
     inlineTestRef.current?.clearComponents();
     onClose();
-  }, [isSubmitting, onClose, resetAutoPopulate]);
+  }, [isSubmitting, onClose, resetAutoPopulate, startForm]);
 
   // Opened from inside another dialog: Escape closes this one only, through the guarded close
   useNestedDialog(opened && !!subDialog, handleClose);
@@ -220,7 +228,7 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
         component: 'TestPanelCreateDialog',
       });
 
-      setFormData(EMPTY_FORM);
+      setFormData(startForm);
       setError(null);
       resetAutoPopulate();
       inlineTestRef.current?.clearComponents();
@@ -249,7 +257,14 @@ const TestPanelCreateDialog: React.FC<TestPanelCreateDialogProps> = ({
     } finally {
       setIsSubmitting(false);
     }
-  }, [formData, currentPatient, onCreateSuccess, resetAutoPopulate, t]);
+  }, [
+    formData,
+    currentPatient,
+    onCreateSuccess,
+    resetAutoPopulate,
+    startForm,
+    t,
+  ]);
 
   // Saving needs the panel name and a patient, and at least one test result: a test
   // name is enough, its value may stay empty for a test that is ordered but not resulted

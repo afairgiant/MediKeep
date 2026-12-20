@@ -2988,6 +2988,9 @@ Treatments support two modes:
 
 - **Authentication**: Yes
 - **Request Body**: Same as create (all fields optional)
+- **Errors**: `409` when `mode` changes an `advanced` treatment to `simple` while
+  medications are linked to it; unlink them first. A treatment already saved as
+  `simple` is not refused.
 
 #### Delete Treatment
 

@@ -562,6 +562,7 @@ const InjuryFormWrapper = ({
             {/* Linked record tabs (not offered in a sub-dialog, like Visits below) */}
             {!subDialog && (
               <RecordLinkPanels
+                parentForm={formData}
                 kinds={OWNER_LINK_KINDS.injuries}
                 recordPath="injuries"
                 record="injury"
@@ -588,6 +589,7 @@ const InjuryFormWrapper = ({
                   {activeTab === 'visits' && (
                     <RecordVisitsTab
                       recordType="injuries"
+                      parentForm={formData}
                       recordId={editingInjury?.id}
                       description={linkPanelDescription('visits', 'injury')}
                       patientId={patientId}

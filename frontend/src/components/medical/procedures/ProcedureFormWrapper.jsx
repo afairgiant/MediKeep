@@ -592,6 +592,7 @@ const ProcedureFormWrapper = ({
                   {activeTab === 'visits' && (
                     <RecordVisitsTab
                       recordType="procedures"
+                      parentForm={formData}
                       recordId={editingItem?.id}
                       description={linkPanelDescription('visits', 'procedure')}
                       patientId={patientId}
@@ -615,6 +616,7 @@ const ProcedureFormWrapper = ({
                   {activeTab === 'labResults' && (
                     <RecordLinkCard
                       kind="labResults"
+                      parentForm={formData}
                       recordPath="procedures"
                       recordId={editingItem?.id}
                       description={linkPanelDescription(
@@ -671,6 +673,7 @@ const ProcedureFormWrapper = ({
             {/* Injuries and Symptoms Tabs (not offered in a sub-dialog: nesting stays one level deep) */}
             {!subDialog && (
               <RecordLinkPanels
+                parentForm={formData}
                 kinds={RECORD_OWNER_KINDS.procedures}
                 recordPath="procedures"
                 record="procedure"

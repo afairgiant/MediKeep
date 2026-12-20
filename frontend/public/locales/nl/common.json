@@ -1407,6 +1407,8 @@
       "label": "Behandelmodus",
       "simple": "Eenvoudig",
       "simpleBlockedByMedications": "Een opgeslagen behandelplan kan niet naar de modus Eenvoudig zolang er medicatie aan gekoppeld is. Verwijder eerst de koppelingen op het tabblad Medicatie.",
+      "simpleBlockedUnchecked": "Kon niet controleren of er medicatie aan dit behandelplan gekoppeld is, dus het blijft een behandelplan. Sluit het en open het opnieuw om het nog eens te proberen.",
+      "simpleBlockedWhileChecking": "Er wordt nog gecontroleerd of er medicatie aan dit behandelplan gekoppeld is. Probeer het zo opnieuw.",
       "simpleDescription": "Basisregistratie met schema en dosering"
     },
     "noEquipmentLinkedDescription": "Zoek en koppel medische apparatuur die wordt gebruikt bij deze behandeling.",
