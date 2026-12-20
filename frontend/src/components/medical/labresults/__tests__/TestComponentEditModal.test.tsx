@@ -193,6 +193,24 @@ describe('TestComponentEditModal switching the result type', () => {
     expect(payload.qualitative_value).toBeUndefined();
   });
 
+  it('derives the status from the restored range when the value is changed afterwards', async () => {
+    const payload = await saveAfter(makeComponent(), () => {
+      qualitative();
+      quantitative();
+      fireEvent.change(screen.getByLabelText(/^value$/i), {
+        target: { value: '80' },
+      });
+    });
+
+    expect(payload).toMatchObject({
+      result_type: 'quantitative',
+      value: 80,
+      ref_range_min: 70,
+      ref_range_max: 99,
+      status: 'normal',
+    });
+  });
+
   // The status picked with a result belongs to that result: it must not come back
   // with the stored one, or a positive result would be saved as normal.
   it('does not keep a status picked before switching away from a qualitative result', async () => {
