@@ -112,9 +112,20 @@ describe('the create dialog fails to load', () => {
     );
     const user = userEvent.setup();
     await user.type(screen.getByDisplayValue('Annual checkup'), ' - follow up');
+    // A Visit only shows tabs for types that have links: Procedures is reached through
+    // the "Link" menu in the tab bar (the panel's own Link button has no popup)
+    const linkMenu = await waitFor(() => {
+      const found = screen
+        .queryAllByRole('button', { name: 'common:buttons.link' })
+        .find(button => button.hasAttribute('aria-haspopup'));
+      if (!found) throw new Error('No Link menu yet');
+      return found;
+    });
+    await user.click(linkMenu);
     await user.click(
-      screen.getByRole('tab', {
-        name: withCount('shared:categories.procedures'),
+      await screen.findByRole('menuitem', {
+        name: 'shared:categories.procedures',
+        hidden: true,
       })
     );
     await user.click(

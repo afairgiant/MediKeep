@@ -8,12 +8,15 @@ import {
   type InlineCreateType,
 } from '../contexts/InlineCreateContext';
 import { useSubDialog } from '../contexts/SubDialogContext';
+import { prefillFromParent } from '../utils/inlineCreatePrefill';
 import { usePatientPermissions } from './usePatientPermissions';
 
 interface Options {
   createType: InlineCreateType;
   patientId?: number | null;
   isViewMode?: boolean;
+  /** The treatment form's current values: what a new record starts with (read when "Add" is clicked) */
+  parentForm?: object;
   /** Runs once the record exists: links it (or holds it) and says which */
   onCreated: (
     _record: CreatedRecord
@@ -29,6 +32,7 @@ export const useTreatmentInlineCreate = ({
   createType,
   patientId,
   isViewMode = false,
+  parentForm,
   onCreated,
 }: Options): { onCreateNew?: () => void; createLabel?: string } => {
   const { t } = useTranslation(['common']);
@@ -40,7 +44,14 @@ export const useTreatmentInlineCreate = ({
     return {};
   }
   return {
-    onCreateNew: () => inlineCreate.open(createType, { patientId, onCreated }),
+    onCreateNew: () =>
+      inlineCreate.open(createType, {
+        patientId,
+        prefill: parentForm
+          ? prefillFromParent('treatments', createType, parentForm)
+          : undefined,
+        onCreated,
+      }),
     createLabel: t(ADD_LABEL_KEYS[createType]),
   };
 };

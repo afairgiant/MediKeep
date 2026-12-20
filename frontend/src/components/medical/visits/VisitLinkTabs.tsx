@@ -15,6 +15,7 @@ import {
   type LinkCountState,
 } from '../../../utils/linkCountStore';
 import { useLinkPanelDescription } from '../../../hooks/useLinkPanelDescription';
+import { prefillFromParent } from '../../../utils/inlineCreatePrefill';
 import { useTabLabel } from '../../../hooks/useTabLabel';
 import LinkedRecordsSection from '../../shared/LinkedRecordsSection';
 import {
@@ -38,6 +39,8 @@ interface VisitLinkPanelsProps {
   /** Saved visit id; null/undefined while a new visit is being created */
   visitId?: number | null;
   patientId?: number | null;
+  /** The visit form's current values: the practitioner and date a new linked record starts with */
+  visitForm?: object;
   isViewMode?: boolean;
   /** Links chosen in the Add form, saved after the visit is created */
   pendingLinks?: PendingLinks;
@@ -158,6 +161,7 @@ const LinkTypePanel = ({
   config,
   visitId,
   patientId,
+  visitForm,
   isViewMode = false,
   pendingLinks,
   onPendingChange,
@@ -196,6 +200,11 @@ const LinkTypePanel = ({
         onPendingChange={handlePending}
         createType={config.createType}
         patientId={patientId}
+        prefill={
+          config.createType && visitForm
+            ? prefillFromParent('visits', config.createType, visitForm)
+            : undefined
+        }
         candidateLabel={config.candidateLabel}
         onLoaded={count => {
           // Keep the tab's "(n)" current as links are added or removed

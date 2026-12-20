@@ -179,14 +179,15 @@ const parentClose = vi.fn();
 
 const baseVisit = {
   reason: 'Annual checkup',
-  date: '2026-03-01',
+  // Blank: a procedure created from the visit would start with the visit's date
+  date: '',
   practitioner_id: '',
   visit_type: '',
   priority: '',
   chief_complaint: '',
   duration_minutes: '',
   location: '',
-  tags: [],
+  tags: [] as string[],
   diagnosis: '',
   treatment_plan: '',
   follow_up_instructions: '',
@@ -198,11 +199,13 @@ const baseVisit = {
 const ParentVisit = ({
   editing,
   onFormData,
+  initial,
 }: {
   editing: boolean;
   onFormData?: (_f: typeof baseVisit) => void;
+  initial?: Partial<typeof baseVisit>;
 }) => {
-  const [formData, setFormData] = useState(baseVisit);
+  const [formData, setFormData] = useState({ ...baseVisit, ...initial });
   useEffect(() => onFormData?.(formData), [formData, onFormData]);
   return (
     <VisitForm
@@ -547,6 +550,45 @@ describe('Add Procedure from an unsaved Add Visit', () => {
   });
 });
 
+describe('Add Procedure copies the Visit form values', () => {
+  it("starts from the Visit's unsaved practitioner and date, and creates the procedure with them", async () => {
+    render(
+      <InlineCreateProvider>
+        <ParentVisit
+          editing={false}
+          initial={{
+            practitioner_id: '12',
+            date: '2026-03-01',
+            tags: ['knee', 'follow-up'],
+          }}
+        />
+      </InlineCreateProvider>
+    );
+    const user = await openProceduresTab();
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'common:inlineCreate.add.procedure',
+      })
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: 'Add Procedure' });
+    await user.type(
+      within(dialog).getByLabelText(/Procedure Name/),
+      'Knee scope'
+    );
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Create Procedure' })
+    );
+
+    await waitFor(() => expect(api.createProcedure).toHaveBeenCalledTimes(1));
+    expect(api.createProcedure.mock.calls[0][0]).toMatchObject({
+      practitioner_id: 12,
+      date: '2026-03-01',
+      tags: ['knee', 'follow-up'],
+    });
+  });
+});
+
 describe('negative control', () => {
   it('a create dialog rendered INSIDE the parent form would submit the parent', async () => {
     // The old, unsafe arrangement: the dialog is part of the parent <form>'s React tree
@@ -760,12 +802,18 @@ describe.each([
 });
 
 /** A Procedure dialog (edit mode) whose form state lives in the parent. */
-const ParentProcedure = () => {
+const ParentProcedure = ({
+  initial,
+}: {
+  initial?: Partial<typeof INITIAL_PROCEDURE_FORM_DATA>;
+}) => {
   const [formData, setFormData] = useState({
     ...INITIAL_PROCEDURE_FORM_DATA,
     procedure_name: 'Knee arthroscopy',
-    procedure_date: '2026-01-10',
+    // Blank: a visit created from the procedure would start with the procedure's date
+    procedure_date: '',
     pending_visit_links: [],
+    ...initial,
   });
   const Form = ProcedureFormWrapper as unknown as ComponentType<
     Record<string, unknown>
@@ -788,6 +836,47 @@ const ParentProcedure = () => {
     />
   );
 };
+
+describe('Add Visit copies the Procedure form values', () => {
+  it("starts from the Procedure's unsaved practitioner, date and tags", async () => {
+    api.createEncounter.mockResolvedValue({
+      id: 902,
+      reason: 'Pre-op',
+      date: '2026-01-10',
+      visit_type: null,
+    });
+    render(
+      <InlineCreateProvider>
+        <ParentProcedure
+          initial={{
+            practitioner_id: '12',
+            procedure_date: '2026-01-10',
+            tags: ['knee'],
+          }}
+        />
+      </InlineCreateProvider>
+    );
+    const user = userEvent.setup();
+    await openTab('Visits');
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'common:inlineCreate.add.visit',
+      })
+    );
+
+    const sub = await screen.findByRole('dialog', { name: 'Add Visit' });
+    await user.type(within(sub).getAllByRole('textbox')[0], 'Pre-op');
+    await user.click(within(sub).getByRole('button', { name: 'Add Visit' }));
+
+    await waitFor(() => expect(api.createEncounter).toHaveBeenCalledTimes(1));
+    expect(api.createEncounter.mock.calls[0][0]).toMatchObject({
+      reason: 'Pre-op',
+      date: '2026-01-10',
+      practitioner_id: '12',
+      tags: ['knee'],
+    });
+  });
+});
 
 describe('Add Visit from an open Procedure (the other direction)', () => {
   it("creates the visit for the Procedure's patient and links it, leaving the Procedure untouched", async () => {
@@ -964,6 +1053,46 @@ describe('Add Lab Result from an open Visit', () => {
     expect(parentClose).not.toHaveBeenCalled();
     expect(screen.getByDisplayValue('Annual checkup!')).toBeInTheDocument();
     expect(api.createLabResult).not.toHaveBeenCalled();
+  });
+});
+
+describe('Add Treatment copies the Visit form values', () => {
+  it("uses the visit's treatment plan as the description, and copies its practitioner and tags", async () => {
+    api.createTreatment.mockResolvedValue({
+      id: 1002,
+      treatment_name: 'Physio',
+      status: 'planned',
+    });
+    render(
+      <InlineCreateProvider>
+        <ParentVisit
+          editing={false}
+          initial={{
+            practitioner_id: '12',
+            treatment_plan: 'Physio twice a week',
+            tags: ['knee'],
+          }}
+        />
+      </InlineCreateProvider>
+    );
+    const user = await openTab('shared:categories.treatments');
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'common:inlineCreate.add.treatment',
+      })
+    );
+    const sub = await screen.findByRole('dialog', { name: 'Add Treatment' });
+    await user.type(within(sub).getByLabelText(/Treatment Name/), 'Physio');
+    await user.click(
+      within(sub).getByRole('button', { name: /Create Treatment/ })
+    );
+
+    await waitFor(() => expect(api.createTreatment).toHaveBeenCalledTimes(1));
+    expect(api.createTreatment.mock.calls[0][0]).toMatchObject({
+      description: 'Physio twice a week',
+      practitioner_id: '12',
+      tags: ['knee'],
+    });
   });
 });
 

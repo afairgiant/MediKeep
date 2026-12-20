@@ -10,6 +10,7 @@ import {
   validateInjuryForm,
   type InjuryFormData,
 } from '../../utils/injuryFormUtils';
+import { applyPrefill } from '../../utils/inlineCreatePrefill';
 import type { InlineCreateDialogProps } from '../../contexts/InlineCreateContext';
 import InjuryFormWrapper from '../medical/injuries/InjuryFormWrapper';
 import { useInlineCreateFlow } from './useInlineCreateFlow';
@@ -57,7 +58,11 @@ const InjuryCreateDialog = (props: InlineCreateDialogProps) => {
   const flow = useInlineCreateFlow<InjuryFormData>({
     ...props,
     entity: 'injury',
-    initialData: INITIAL_INJURY_FORM_DATA,
+    initialData: applyPrefill(
+      'injuries',
+      INITIAL_INJURY_FORM_DATA,
+      props.prefill
+    ),
     validate: validateInjuryForm,
     buildPayload: buildInjuryPayload,
     create: payload => apiService.createInjury(payload),

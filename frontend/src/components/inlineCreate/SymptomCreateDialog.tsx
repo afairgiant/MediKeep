@@ -9,6 +9,7 @@ import {
   validateSymptomForm,
   type SymptomFormData,
 } from '../../utils/symptomFormUtils';
+import { applyPrefill } from '../../utils/inlineCreatePrefill';
 import type {
   CreatedRecord,
   InlineCreateDialogProps,
@@ -28,7 +29,11 @@ const SymptomCreateDialog = (props: InlineCreateDialogProps) => {
   const flow = useInlineCreateFlow<SymptomFormData>({
     ...props,
     entity: 'symptom',
-    initialData: createInitialSymptomFormData(),
+    initialData: applyPrefill(
+      'symptoms',
+      createInitialSymptomFormData(),
+      props.prefill
+    ),
     validate: validateSymptomForm,
     buildPayload: buildSymptomPayload,
     applyInputChange: applySymptomInputChange,
