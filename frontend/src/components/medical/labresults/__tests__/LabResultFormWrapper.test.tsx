@@ -76,6 +76,7 @@ const PENDING_LINK_BY_KEY: Record<string, Record<string, unknown>> = {
     purpose: 'monitoring',
     expectedFrequency: 'weekly',
   },
+  imagingStudies: { entityId: 11, relevanceNote: 'in', purpose: null },
 };
 vi.mock('../../../../hooks/useLinkPanelDescription', () => ({
   useLinkPanelDescription: () => (items: string, record: string) =>
@@ -111,6 +112,35 @@ vi.mock('../LabResultRecordLinksCard', () => ({
         onClick={() => props.onCountChange?.(props.linkKey, 4)}
       >
         set-count-{props.linkKey}
+      </button>
+    </div>
+  ),
+}));
+vi.mock('../../../shared/RecordLinkCard', () => ({
+  default: (props: {
+    kind: string;
+    recordPath: string;
+    recordId?: number | null;
+    patientId?: number;
+    description?: string;
+    pendingLinks?: unknown;
+    onPendingChange?: (_next: unknown) => void;
+  }) => (
+    <div
+      data-testid={`record-link-card-${props.kind}`}
+      data-record-path={props.recordPath}
+      data-record-id={props.recordId ?? ''}
+      data-patient-id={props.patientId ?? ''}
+      data-description={props.description ?? ''}
+      data-pending={JSON.stringify(props.pendingLinks ?? null)}
+    >
+      <button
+        type="button"
+        onClick={() =>
+          props.onPendingChange?.([PENDING_LINK_BY_KEY[props.kind]])
+        }
+      >
+        add-pending-{props.kind}
       </button>
     </div>
   ),
@@ -464,6 +494,7 @@ describe('LabResultFormWrapper', () => {
       'Visits',
       'shared:categories.medications',
       'shared:categories.procedures',
+      'shared:categories.imaging_studies',
       'shared:categories.treatments',
     ];
 
@@ -926,6 +957,7 @@ describe('LabResultFormWrapper', () => {
         medications: [],
         procedures: [],
         treatments: [],
+        imagingStudies: [],
       });
     });
 
@@ -962,6 +994,12 @@ describe('LabResultFormWrapper', () => {
               relevance_note: 'tn',
             },
           ],
+        ],
+        [
+          'shared:categories.imaging_studies',
+          'imagingStudies',
+          'imagingStudies',
+          [PENDING_LINK_BY_KEY.imagingStudies],
         ],
       ];
       for (const [tab, key, pendingKey, pending] of expected) {

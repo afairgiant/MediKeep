@@ -4112,7 +4112,7 @@ updates and deletes need edit access. A study the user cannot access returns `40
 - **Authentication**: Yes (edit access to the patient of the record the file is attached to)
 - **Behavior**:
   - Imports exactly as `POST /imaging-studies/import` does, and shares its rate limit
-  - When the attachment belongs to a procedure, visit or condition, each imported study
+  - When the attachment belongs to a procedure, visit, condition or lab result, each imported study
     is linked to that record once the import finishes; an existing link is kept as is.
     A link that fails is logged and the import still completes. Nothing is linked if the
     record no longer belongs to the import's patient
@@ -4411,7 +4411,7 @@ updates and deletes need edit access. A study the user cannot access returns `40
 
 - **Purpose**: Move a study, with its files, to another patient, typically after an
   import flagged `patient_mismatch` because a family shared one CD. The study's visit,
-  procedure and condition links are removed, since they belong to the old patient.
+  procedure, condition and lab result links are removed, since they belong to the old patient.
 - **Authentication**: Yes (edit access to both patients)
 - **Request Body**: `{"target_patient_id": 2}`
 - **Success Response** (200): Imaging study object
@@ -4424,7 +4424,7 @@ updates and deletes need edit access. A study the user cannot access returns `40
 
 #### Imaging Study Links
 
-A study links to any number of visits, procedures and conditions of its own patient, and
+A study links to any number of visits, procedures, conditions and lab results of its own patient, and
 each link can carry a relevance note. Every link can be listed, made, edited and removed
 from either side; both sides see the same link rows.
 
@@ -4432,11 +4432,13 @@ from either side; both sides see the same link rows.
 |---|---|---|
 | Procedure | `/imaging-studies/{id}/procedures` | `/procedures/{id}/imaging-studies` |
 | Condition | `/imaging-studies/{id}/conditions` | `/conditions/{id}/imaging-studies` |
+| Lab result | `/imaging-studies/{id}/lab-results` | `/lab-results/{id}/imaging-studies` |
 | Visit | `/imaging-studies/{id}/encounters` | `/encounters/{id}/imaging-studies` |
 
 Visit links are encounter links (the same routes and response shape as a visit's
-procedure or condition links, with `entity_*` naming the study). Procedure and condition
-links use the routes below; `{type}` is `procedures` or `conditions`.
+procedure or condition links, with `entity_*` naming the study). Procedure, condition and
+lab result links use the routes below; `{type}` is `procedures`, `conditions` or
+`lab-results`. Unlike a lab result's other links, its imaging study links have no purpose.
 
 `GET /imaging-studies/{id}/{type}` and `GET /{type}/{id}/imaging-studies`
 
@@ -6046,7 +6048,7 @@ Exports the current user's active patient; there is no `patient_id` parameter.
 - **Error Responses**:
   - `413`: `include_imaging_files` is set and the studies in the date range total more than `IMAGING_EXPORT_MAX_SIZE` bytes
 - **Encounters**: each exported visit carries `upcoming` (boolean, true when dated after today in the server timezone). CSV shows it as a Yes/No column; the PDF shows it only on upcoming visits. `time` is the visit start as `HH:MM`, or empty for an all-day visit.
-- **Imaging studies** (`imaging_studies` scope): one entry per study with `name` (the user's title, else the DICOM description, else the modalities), `description`, `study_date`, `modalities`, `body_part`, `institution`, `referring_physician`, `accession_number`, `practitioner`, `series`, `images`, `report`, `notes`, `tags`, `study_instance_uid`, and the names of linked records in `linked_visits` (reason and date), `linked_procedures` and `linked_conditions`. With `include_imaging_files`, each study's files are stored uncompressed under `imaging/{study date}_{name}/{series number}_{modality}_{series description}/{image number}.dcm`, listed in `attachments/INDEX.csv` with the attachments; files missing on disk are listed in `FILES_NOT_INCLUDED.txt`. The date range filters on `study_date`; studies come out newest first, with undated studies last. CSV and PDF join `tags` with `, ` and the other lists with `; `.
+- **Imaging studies** (`imaging_studies` scope): one entry per study with `name` (the user's title, else the DICOM description, else the modalities), `description`, `study_date`, `modalities`, `body_part`, `institution`, `referring_physician`, `accession_number`, `practitioner`, `series`, `images`, `report`, `notes`, `tags`, `study_instance_uid`, and the names of linked records in `linked_visits` (reason and date), `linked_procedures`, `linked_conditions` and `linked_lab_results`. With `include_imaging_files`, each study's files are stored uncompressed under `imaging/{study date}_{name}/{series number}_{modality}_{series description}/{image number}.dcm`, listed in `attachments/INDEX.csv` with the attachments; files missing on disk are listed in `FILES_NOT_INCLUDED.txt`. The date range filters on `study_date`; studies come out newest first, with undated studies last. CSV and PDF join `tags` with `, ` and the other lists with `; `.
 
 #### Export Summary
 

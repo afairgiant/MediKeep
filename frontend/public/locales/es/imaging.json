@@ -180,7 +180,7 @@
   "scan": {
     "button": "Buscar en adjuntos",
     "title": "Buscar imágenes en los adjuntos",
-    "intro": "Estos adjuntos parecen archivos de imagen. Las imágenes de los que elija se añaden a Estudios de imagen y se vinculan a su registro cuando es un procedimiento, una visita o una afección.",
+    "intro": "Estos adjuntos parecen archivos de imagen. Las imágenes de los que elija se añaden a Estudios de imagen y se vinculan a su registro cuando es un procedimiento, una visita, una afección o un resultado de laboratorio.",
     "loading": "Revisando los adjuntos...",
     "loadError": "No se pudieron revisar los adjuntos. Inténtelo de nuevo en un momento.",
     "retry": "Intentar de nuevo",

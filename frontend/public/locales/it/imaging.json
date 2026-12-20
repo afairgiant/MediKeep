@@ -180,7 +180,7 @@
   "scan": {
     "button": "Cerca negli allegati",
     "title": "Cerca immagini negli allegati",
-    "intro": "Questi allegati sembrano file di imaging. Le immagini di quelli che scegli vengono aggiunte agli Studi di imaging e collegate al loro record quando si tratta di una procedura, una visita o una condizione.",
+    "intro": "Questi allegati sembrano file di imaging. Le immagini di quelli che scegli vengono aggiunte agli Studi di imaging e collegate al loro record quando si tratta di una procedura, una visita, una condizione o un risultato di laboratorio.",
     "loading": "Analisi degli allegati in corso...",
     "loadError": "Non è stato possibile controllare gli allegati. Riprova tra un momento.",
     "retry": "Riprova",

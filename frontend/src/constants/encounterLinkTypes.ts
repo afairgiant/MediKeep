@@ -28,7 +28,7 @@ const withParts = (name: unknown, ...parts: unknown[]): string => {
 };
 
 /** Row shape shared by every generic /encounters/{id}/{type} response. */
-const genericRow = (raw: Raw): LinkRow => ({
+export const genericRow = (raw: Raw): LinkRow => ({
   id: raw.id as number,
   targetId: raw.entity_id as number,
   name: asString(raw.entity_name) ?? `#${String(raw.entity_id)}`,
@@ -38,7 +38,7 @@ const genericRow = (raw: Raw): LinkRow => ({
   purpose: null,
 });
 
-const genericBody = (ids: number[], note: string | null) => ({
+export const genericBody = (ids: number[], note: string | null) => ({
   entity_ids: ids,
   relevance_note: note,
 });

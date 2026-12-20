@@ -43,6 +43,7 @@ import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgres
 import PractitionerSelectWithCreate from '../practitioners/PractitionerSelectWithCreate';
 import TagsField from '../../shared/TagsField';
 import RecordVisitsCard from '../../shared/RecordVisitsCard';
+import RecordLinkCard from '../../shared/RecordLinkCard';
 import LabResultLinkTabButtons from './LabResultLinkTabs';
 import LabResultRecordLinksCard from './LabResultRecordLinksCard';
 import TestComponentsTab from './TestComponentsTab';
@@ -112,6 +113,7 @@ const LabResultFormWrapper = ({
   const [pendingMedications, setPendingMedications] = useState([]);
   const [pendingProcedures, setPendingProcedures] = useState([]);
   const [pendingTreatments, setPendingTreatments] = useState([]);
+  const [pendingImagingStudies, setPendingImagingStudies] = useState([]);
   const [savedLinkCounts, setSavedLinkCounts] = useState({});
   // For each kind of link, the lab result whose saved links the page has finished loading
   // for this dialog
@@ -266,6 +268,7 @@ const LabResultFormWrapper = ({
       setPendingMedications([]);
       setPendingProcedures([]);
       setPendingTreatments([]);
+      setPendingImagingStudies([]);
       setSavedLinkCounts({});
       setLoadedLinksFor({});
       // Links changed in the link cards are not known to the page's lists
@@ -289,6 +292,7 @@ const LabResultFormWrapper = ({
     pendingMedications,
     pendingProcedures,
     pendingTreatments,
+    pendingImagingStudies,
   });
   pendingRelationshipsRef.current = {
     pendingConditions,
@@ -296,6 +300,7 @@ const LabResultFormWrapper = ({
     pendingMedications,
     pendingProcedures,
     pendingTreatments,
+    pendingImagingStudies,
   };
 
   // Expose pending relationships ref to parent (same pattern as onDocumentManagerRef).
@@ -308,13 +313,15 @@ const LabResultFormWrapper = ({
           pendingRelationshipsRef.current.pendingEncounters.length > 0 ||
           pendingRelationshipsRef.current.pendingMedications.length > 0 ||
           pendingRelationshipsRef.current.pendingProcedures.length > 0 ||
-          pendingRelationshipsRef.current.pendingTreatments.length > 0,
+          pendingRelationshipsRef.current.pendingTreatments.length > 0 ||
+          pendingRelationshipsRef.current.pendingImagingStudies.length > 0,
         getPendingRelationships: () => ({
           conditions: pendingRelationshipsRef.current.pendingConditions,
           encounters: pendingRelationshipsRef.current.pendingEncounters,
           medications: pendingRelationshipsRef.current.pendingMedications,
           procedures: pendingRelationshipsRef.current.pendingProcedures,
           treatments: pendingRelationshipsRef.current.pendingTreatments,
+          imagingStudies: pendingRelationshipsRef.current.pendingImagingStudies,
         }),
       });
     }
@@ -561,6 +568,7 @@ const LabResultFormWrapper = ({
                   labResultId={savedLabResultId}
                   counts={linkCountStates}
                   pendingVisitLinks={pendingVisitLinks}
+                  pendingImagingStudyLinks={pendingImagingStudies}
                   activeTab={activeTab}
                   onSelectTab={setActiveTab}
                 />
@@ -1092,6 +1100,25 @@ const LabResultFormWrapper = ({
                   <Box mt="md">
                     {activeTab === 'rel-procedures' &&
                       renderLinksCard('procedures')}
+                  </Box>
+                </Tabs.Panel>
+                <Tabs.Panel value="rel-imaging-studies">
+                  <Box mt="md">
+                    {activeTab === 'rel-imaging-studies' && (
+                      <RecordLinkCard
+                        kind="imagingStudies"
+                        recordPath="lab-results"
+                        recordId={editingItem?.id}
+                        description={linkPanelDescription(
+                          'imagingStudies',
+                          'labResult'
+                        )}
+                        patientId={patientId}
+                        pendingLinks={pendingImagingStudies}
+                        onPendingChange={setPendingImagingStudies}
+                        navigate={navigate}
+                      />
+                    )}
                   </Box>
                 </Tabs.Panel>
                 <Tabs.Panel value="rel-treatments">

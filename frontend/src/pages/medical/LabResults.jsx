@@ -38,6 +38,7 @@ import TestComponentCatalog from '../../components/medical/labresults/TestCompon
 import { notifications } from '@mantine/notifications';
 import { labTestComponentApi } from '../../services/api/labTestComponentApi';
 import { submitPendingTestComponents } from '../../utils/labTestComponentUtils';
+import { linkPendingImagingStudiesOrWarn } from '../../utils/recordImagingStudyLinks';
 import { useFormSubmissionWithUploads } from '../../hooks/useFormSubmissionWithUploads';
 import { Button, Container, Stack, Paper } from '@mantine/core';
 import { IconFileUpload, IconTable, IconLayoutGrid } from '@tabler/icons-react';
@@ -841,6 +842,12 @@ const LabResults = () => {
                 ...medicationPromises,
                 ...procedurePromises,
                 ...treatmentPromises,
+                // Warns on its own, so a failed study link never shows the generic warning
+                linkPendingImagingStudiesOrWarn(
+                  'lab-results',
+                  resultId,
+                  pending.imagingStudies
+                ),
               ]);
 
               logger.info('pending_relationships_created', {
@@ -851,6 +858,7 @@ const LabResults = () => {
                 medicationCount: pending.medications.length,
                 procedureCount: pending.procedures.length,
                 treatmentCount: pending.treatments.length,
+                imagingStudyCount: pending.imagingStudies.length,
                 component: 'LabResults',
               });
             } catch (relError) {

@@ -69,6 +69,14 @@ describe('editTabHandoff', () => {
     expect(getRememberedEditTab('visits', 'info')).toBe('link-labResults');
     rememberEditTab('labResults', 'rel-visits');
     expect(getRememberedEditTab('labResults', 'basic')).toBe('rel-visits');
+    rememberEditTab('labResults', 'rel-imaging-studies');
+    expect(getRememberedEditTab('labResults', 'basic')).toBe(
+      'rel-imaging-studies'
+    );
+    rememberEditTab('imagingStudies', 'labResults');
+    expect(getRememberedEditTab('imagingStudies', 'details')).toBe(
+      'labResults'
+    );
     rememberEditTab('treatments', 'labs');
     expect(getRememberedEditTab('treatments', 'basic')).toBe('labs');
   });

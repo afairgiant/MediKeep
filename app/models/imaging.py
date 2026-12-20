@@ -78,6 +78,12 @@ class ImagingStudy(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    lab_result_relationships = orm_relationship(
+        "ImagingStudyLabResult",
+        back_populates="imaging_study",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
     series = orm_relationship(
         "ImagingSeries",
         back_populates="study",

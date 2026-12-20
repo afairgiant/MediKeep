@@ -18,6 +18,9 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.api.v1.endpoints.imaging_study_links import (
+    register_record_imaging_study_routes,
+)
 from app.api.v1.endpoints.utils import (
     ensure_directory_with_permissions,
     handle_create_with_logging,
@@ -2074,3 +2077,6 @@ async def parse_lab_pdf_with_ocr(
                 {**result, "filename": file.filename}
             ),
         )
+
+
+register_record_imaging_study_routes(router, "lab-results")

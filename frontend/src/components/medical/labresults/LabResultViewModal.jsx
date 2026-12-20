@@ -22,6 +22,7 @@ import StatusBadge from '../StatusBadge';
 import { ClickableTagBadge } from '../../common/ClickableTagBadge';
 import { useTagColors } from '../../../hooks/useTagColors';
 import RecordVisitsCard from '../../shared/RecordVisitsCard';
+import RecordLinkCard from '../../shared/RecordLinkCard';
 import LabResultLinkTabButtons from './LabResultLinkTabs';
 import LabResultRecordLinksCard from './LabResultRecordLinksCard';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
@@ -567,6 +568,21 @@ const LabResultViewModal = ({
                     key={`procedures-${labResult.id}`}
                     linkKey="procedures"
                     labResultId={labResult.id}
+                    isViewMode
+                    navigate={navigate}
+                  />
+                )}
+              </Box>
+            </Tabs.Panel>
+
+            <Tabs.Panel value="rel-imaging-studies">
+              <Box mt="md">
+                {activeTab === 'rel-imaging-studies' && (
+                  <RecordLinkCard
+                    key={`imaging-studies-${labResult.id}`}
+                    kind="imagingStudies"
+                    recordPath="lab-results"
+                    recordId={labResult.id}
                     isViewMode
                     navigate={navigate}
                   />
