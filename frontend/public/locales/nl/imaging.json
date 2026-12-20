@@ -180,7 +180,7 @@
   "scan": {
     "button": "Zoeken in bijlagen",
     "title": "Beeldvorming zoeken in bijlagen",
-    "intro": "Deze bijlagen lijken op beeldbestanden. De beelden in de bijlagen die u kiest worden toegevoegd aan Beeldvormende onderzoeken en gekoppeld aan hun record als dat een ingreep, bezoek of aandoening is.",
+    "intro": "Deze bijlagen lijken op beeldbestanden. De beelden in de bijlagen die u kiest worden toegevoegd aan Beeldvormende onderzoeken en gekoppeld aan hun record als dat een ingreep, bezoek, aandoening of labuitslag is.",
     "loading": "Bijlagen worden doorzocht...",
     "loadError": "De bijlagen konden niet worden gecontroleerd. Probeer het zo opnieuw.",
     "retry": "Opnieuw proberen",

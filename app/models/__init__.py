@@ -9,6 +9,7 @@ from .associations import (
     EncounterProcedure,
     EncounterSymptom,
     ImagingStudyCondition,
+    ImagingStudyLabResult,
     ImagingStudyProcedure,
     InjuryCondition,
     InjuryMedication,
@@ -191,4 +192,5 @@ __all__ = [
     "EncounterImagingStudy",
     "ImagingStudyProcedure",
     "ImagingStudyCondition",
+    "ImagingStudyLabResult",
 ]

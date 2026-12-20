@@ -234,33 +234,37 @@ alone.
   `LabResultLinkTabButtons` (lab results; the four older sections take their numbers from the page's
   per-lab-result link maps, which the dialog loads when it opens and does not use, for each kind, until
   that kind's load has finished, as a map kept from an earlier visit may be out of date: absent while loading, `null`
-  when the load failed), `useTreatmentLinkCounts` (treatments; the relationship panels report their lists
+  when the load failed; the Imaging Studies tab loads its own count with `useRecordLinkCounts`), `useTreatmentLinkCounts` (treatments; the relationship panels report their lists
   to the same store).
 - **Not covered:** the Condition dialog's older Medications / Lab Results tabs.
 
 ## Imaging study links
 
-Besides its visits, an imaging study links to procedures and conditions. These links work
-like visit links, with the study as the owner: `imaging_study_procedures` and
-`imaging_study_conditions` (`ImagingStudyLinkMixin` in `app/models/associations.py`, migration
-`16d3c7fd61b7`).
+Besides its visits, an imaging study links to procedures, conditions and lab results. These
+links work like visit links, with the study as the owner: `imaging_study_procedures`,
+`imaging_study_conditions` and `imaging_study_lab_results` (`ImagingStudyLinkMixin` in
+`app/models/associations.py`, migrations `16d3c7fd61b7` and `7c2e9a4f1b53`). Lab result links
+have no purpose, unlike a lab result's other links.
 
 - Routes: `app/api/v1/endpoints/imaging_study_links.py`, the same factory shape as
   `encounter_links.py` (`IMAGING_STUDY_LINK_CONFIGS`): study side
-  `/imaging-studies/{id}/{procedures|conditions}`, record side
-  `/{procedures|conditions}/{id}/imaging-studies`, each with list, create, bulk, update and
+  `/imaging-studies/{id}/{procedures|conditions|lab-results}`, record side
+  `/{procedures|conditions|lab-results}/{id}/imaging-studies`, each with list, create, bulk, update and
   delete. Responses carry `entity_*` for the record and `imaging_study_name` /
   `imaging_study_date` for the study.
 - CRUD: `CRUDImagingStudyLink` in `app/crud/imaging_study.py`; schemas `ImagingStudyLink*` and
   `RecordImagingStudyLink*` in `app/schemas/imaging_study.py`.
-- Tests: `tests/api/test_imaging_study_links.py` and
-  `tests/api/test_imaging_study_links_migration.py`; visit links to studies run with the other
+- Tests: `tests/api/test_imaging_study_links.py`,
+  `tests/api/test_imaging_study_links_migration.py` and
+  `tests/api/test_imaging_study_lab_results_migration.py`; visit links to studies run with the other
   types in `tests/api/test_encounter_links.py`.
 - Frontend: procedures and conditions have an `imagingStudies` link kind in
   `constants/recordLinkKinds.ts`; the study's own dialog uses `recordPath="imaging-studies"` with
-  the `visits`, `procedures` and `conditions` kinds. Sources are in
+  the `visits`, `procedures`, `conditions` and `labResults` kinds. A lab result's dialog keeps its
+  own tabs (`LabResultLinkTabButtons`) but shows its studies with `RecordLinkCard` and
+  `recordPath="lab-results"`, the only kind of that path. Sources are in
   `constants/imagingStudyLinks.ts`; `utils/recordImagingStudyLinks.ts` saves the studies picked in
-  a procedure's or condition's Add form.
+  a procedure's, condition's or lab result's Add form.
 - Moving a study to another patient removes all of its links.
 - Every route that creates a link to a study, visit links included (`EncounterLinkConfig.lock`),
   locks the study's row first, as a move does, so a link is never checked against a patient

@@ -1,5 +1,6 @@
 import { conditionMedicationLinkSource } from './conditionMedicationLinks';
 import {
+  IMAGING_STUDY_LINK_KINDS,
   imagingStudyLinkSource,
   recordImagingStudyLinkSource,
   type RecordImagingStudyPath,
@@ -61,12 +62,13 @@ const OWNED_SOURCES: Partial<
 > = {
   injuries: ownerSources('injuries'),
   symptoms: ownerSources('symptoms'),
-  'imaging-studies': {
-    procedures: (_path, id, patientId) =>
-      imagingStudyLinkSource('procedures', id, patientId),
-    conditions: (_path, id, patientId) =>
-      imagingStudyLinkSource('conditions', id, patientId),
-  },
+  'imaging-studies': Object.fromEntries(
+    IMAGING_STUDY_LINK_KINDS.map(kind => [
+      kind,
+      ((_path, id, patientId) =>
+        imagingStudyLinkSource(kind, id, patientId)) as SourceBuilder,
+    ])
+  ),
 };
 
 /** The link source behind one kind's tab on a record's dialog. */

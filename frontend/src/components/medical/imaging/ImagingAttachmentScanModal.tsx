@@ -199,7 +199,7 @@ const ImagingAttachmentScanModal = ({
         <Text size="sm">
           {t(
             'scan.intro',
-            'These attachments look like imaging files. The images in the ones you choose are added to Imaging Studies, and linked to their record when it is a procedure, visit or condition.'
+            'These attachments look like imaging files. The images in the ones you choose are added to Imaging Studies, and linked to their record when it is a procedure, visit, condition or lab result.'
           )}
         </Text>
         <AttachmentCandidateList
