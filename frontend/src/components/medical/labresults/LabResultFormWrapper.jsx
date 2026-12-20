@@ -513,6 +513,7 @@ const LabResultFormWrapper = ({
   const renderLinksCard = linkKey => (
     <LabResultRecordLinksCard
       linkKey={linkKey}
+      parentForm={formData}
       labResultId={editingItem?.id}
       description={linkPanelDescription(linkKey, 'labResult')}
       patientId={patientId}
@@ -1070,6 +1071,7 @@ const LabResultFormWrapper = ({
                     {activeTab === 'rel-visits' && (
                       <RecordVisitsCard
                         recordType="labResults"
+                        parentForm={formData}
                         recordId={editingItem?.id}
                         description={linkPanelDescription('visits', 'labResult')}
                         patientId={patientId}

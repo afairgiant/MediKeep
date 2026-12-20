@@ -183,6 +183,18 @@ How it works, and why:
   at link or upload shows a warning and keeps the record.
 - **Parent not saved yet.** The record is created immediately, but its link is held as a pending
   link and saved with the parent. If the parent is then cancelled, the record stays.
+- **Copied from the parent.** A new record starts with the parent's practitioner and tags, and, for
+  the same-event pairs only (visit and procedure, visit and lab result `ordered_date`), its date.
+  Between a visit and a treatment the visit's treatment plan and the treatment's description are
+  copied to each other. Other dates are not copied: a condition's onset or an injury's date is rarely
+  the visit's date, and a copied required date would pass the "date is required" check unnoticed. It
+  is a one-time copy, not a live link, read from the parent form's current values when "Add" is
+  clicked (so unsaved edits count). `utils/inlineCreatePrefill.ts` holds the one table of field names
+  and pairs (`prefillFromParent`, `applyPrefill`); the request carries it as `prefill`, and each
+  create dialog applies it to its initial data. Every parent form passes its current form values to
+  its link cards as `parentForm` (`VisitLinkTabPanels` takes `visitForm`; `useTreatmentInlineCreate`
+  takes `parentForm`); a new form that offers "Add" must do the same. Imaging studies copy nothing
+  (`isInlineCreateType`).
 - **No drift between page and dialog.** Each type's initial data, validation and API body live in
   `utils/<type>FormUtils.ts`, used by both the page and the create dialog. The bodies list their
   fields explicitly, so form-only state such as pending links is never sent to the API.
@@ -190,7 +202,9 @@ How it works, and why:
 Adding a type: write `utils/<type>FormUtils.ts`, a thin `components/inlineCreate/<Type>CreateDialog.tsx`
 using `useInlineCreateFlow`, one line in the registry in `InlineCreateContext.tsx`, an
 `ADD_LABEL_KEYS` entry in `LinkedRecordsSection.tsx`, `createType` on the link config, `useSubDialog()`
-in the form (hide link tabs, use `zIndex`), and the `inlineCreate.add.<type>` string in all locales.
+in the form (hide link tabs, use `zIndex`), the `inlineCreate.add.<type>` string in all locales, and
+`applyPrefill(type, initialData, props.prefill)` in the dialog (add the type to the table in
+`utils/inlineCreatePrefill.ts` if it has a practitioner or a same-event date).
 
 ## Counts on link tabs
 

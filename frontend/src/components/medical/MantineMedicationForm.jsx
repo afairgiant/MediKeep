@@ -657,6 +657,7 @@ const MantineMedicationForm = ({
                   {activeTab === 'conditions' && (
                     <RecordLinkCard
                       kind="conditions"
+                      parentForm={formData}
                       recordPath="medications"
                       recordId={editingMedication?.id}
                       description={linkPanelDescription(
@@ -775,6 +776,7 @@ const MantineMedicationForm = ({
                   {activeTab === 'visits' && (
                     <RecordVisitsTab
                       recordType="medications"
+                      parentForm={formData}
                       recordId={editingMedication?.id}
                       description={linkPanelDescription('visits', 'medication')}
                       patientId={patientId}
@@ -798,6 +800,7 @@ const MantineMedicationForm = ({
                   {activeTab === 'labResults' && (
                     <RecordLinkCard
                       kind="labResults"
+                      parentForm={formData}
                       recordPath="medications"
                       recordId={editingMedication?.id}
                       description={linkPanelDescription(
@@ -824,6 +827,7 @@ const MantineMedicationForm = ({
             {/* Injuries and Symptoms Tabs (not offered in a sub-dialog: nesting stays one level deep) */}
             {!subDialog && (
               <RecordLinkPanels
+                parentForm={formData}
                 kinds={RECORD_OWNER_KINDS.medications}
                 recordPath="medications"
                 record="medication"

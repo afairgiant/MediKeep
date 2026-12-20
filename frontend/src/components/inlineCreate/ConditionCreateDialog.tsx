@@ -9,6 +9,7 @@ import {
   validateConditionForm,
   type ConditionFormData,
 } from '../../utils/conditionFormUtils';
+import { applyPrefill } from '../../utils/inlineCreatePrefill';
 import type { InlineCreateDialogProps } from '../../contexts/InlineCreateContext';
 import ConditionFormWrapper from '../medical/conditions/ConditionFormWrapper';
 import { useInlineCreateFlow } from './useInlineCreateFlow';
@@ -30,7 +31,11 @@ const ConditionCreateDialog = (props: InlineCreateDialogProps) => {
   const flow = useInlineCreateFlow<ConditionFormData>({
     ...props,
     entity: 'condition',
-    initialData: INITIAL_CONDITION_FORM_DATA,
+    initialData: applyPrefill(
+      'conditions',
+      INITIAL_CONDITION_FORM_DATA,
+      props.prefill
+    ),
     validate: validateConditionForm,
     buildPayload: buildConditionPayload,
     create: payload => apiService.createCondition(payload),

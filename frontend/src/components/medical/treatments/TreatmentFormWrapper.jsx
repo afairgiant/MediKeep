@@ -938,6 +938,7 @@ const TreatmentFormWrapper = ({
             {/* Injuries and Symptoms Tabs (not offered in a sub-dialog: nesting stays one level deep) */}
             {!subDialog && (
               <RecordLinkPanels
+                parentForm={formData}
                 kinds={RECORD_OWNER_KINDS.treatments}
                 recordPath="treatments"
                 record="treatment"
@@ -1006,6 +1007,7 @@ const TreatmentFormWrapper = ({
                     activeSection={TAB_TO_SECTION[activeTab] || 'medications'}
                     treatmentId={editingTreatment.id}
                     patientId={editingTreatment.patient_id}
+                    treatmentForm={formData}
                     isViewMode={false}
                   />
                 ) : (
@@ -1013,6 +1015,7 @@ const TreatmentFormWrapper = ({
                     activeSection={TAB_TO_SECTION[activeTab] || 'medications'}
                     pendingRelationships={pendingRelationships}
                     patientId={patientId}
+                    treatmentForm={formData}
                     onRelationshipsChange={setPendingRelationships}
                   />
                 )}
