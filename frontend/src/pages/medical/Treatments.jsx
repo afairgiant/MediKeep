@@ -39,6 +39,7 @@ import {
 import {
   INITIAL_TREATMENT_FORM_DATA,
   buildTreatmentPayload,
+  treatmentToFormData,
   validateTreatmentForm,
 } from '../../utils/treatmentFormUtils';
 import MedicalPageAlerts from '../../components/shared/MedicalPageAlerts';
@@ -226,25 +227,7 @@ const Treatments = () => {
     resetSubmission();
     setFormError(null);
     setEditingTreatment(treatment);
-    setFormData({
-      treatment_name: treatment.treatment_name || '',
-      treatment_type: treatment.treatment_type || '',
-      description: treatment.description || '',
-      start_date: treatment.start_date || '',
-      end_date: treatment.end_date || '',
-      status: treatment.status || 'planned',
-      dosage: treatment.dosage || '',
-      frequency: treatment.frequency || '',
-      mode: treatment.mode || 'simple',
-      notes: treatment.notes || '',
-      condition_id: treatment.condition_id
-        ? String(treatment.condition_id)
-        : '',
-      practitioner_id: treatment.practitioner_id
-        ? String(treatment.practitioner_id)
-        : '',
-      tags: treatment.tags || [],
-    });
+    setFormData(treatmentToFormData(treatment));
     setShowModal(true);
   };
 

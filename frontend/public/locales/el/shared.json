@@ -94,7 +94,9 @@
     "treatmentName": "Όνομα Θεραπείας",
     "treatmentReceived": "Θεραπεία που Λήφθηκε",
     "treatmentType": "Τύπος Θεραπείας",
-    "vaccineName": "Όνομα Εμβολίου"
+    "vaccineName": "Όνομα Εμβολίου",
+    "careSetting": "Πλαίσιο φροντίδας",
+    "expectedOutcome": "Αναμενόμενη έκβαση"
   },
   "labels": {
     "acrossCountFiles": "σε {{count}} αρχεία",

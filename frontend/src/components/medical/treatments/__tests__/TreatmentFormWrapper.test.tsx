@@ -173,6 +173,60 @@ describe('TreatmentFormWrapper', () => {
       });
     });
 
+    test('edits care setting, location and expected outcome as their own fields, not the treatment type', () => {
+      render(
+        <TreatmentFormWrapper
+          {...defaultProps}
+          formData={{
+            ...defaultProps.formData,
+            treatment_category: 'Outpatient',
+            location: 'City Clinic',
+            outcome: 'Full range of motion',
+          }}
+        />
+      );
+
+      expect(screen.getByLabelText('Care Setting')).toHaveValue('Outpatient');
+      expect(screen.getByLabelText('Location')).toHaveValue('City Clinic');
+      expect(screen.getByLabelText('Expected Outcome')).toHaveValue(
+        'Full range of motion'
+      );
+
+      fireEvent.change(screen.getByLabelText('Care Setting'), {
+        target: { value: 'Inpatient' },
+      });
+      fireEvent.change(screen.getByLabelText('Location'), {
+        target: { value: '' },
+      });
+      fireEvent.change(screen.getByLabelText('Expected Outcome'), {
+        target: { value: 'Walks unaided' },
+      });
+
+      expect(defaultProps.onInputChange).toHaveBeenCalledWith({
+        target: { name: 'treatment_category', value: 'Inpatient' },
+      });
+      expect(defaultProps.onInputChange).toHaveBeenCalledWith({
+        target: { name: 'location', value: '' },
+      });
+      expect(defaultProps.onInputChange).toHaveBeenCalledWith({
+        target: { name: 'outcome', value: 'Walks unaided' },
+      });
+    });
+
+    test('saves On-Hold as on_hold, the status the API accepts', async () => {
+      const user = userEvent.setup();
+      render(<TreatmentFormWrapper {...defaultProps} />);
+
+      await user.click(screen.getByRole('textbox', { name: 'Status' }));
+      await user.click(
+        await screen.findByRole('option', { name: 'On-Hold', hidden: true })
+      );
+
+      expect(defaultProps.onInputChange).toHaveBeenCalledWith({
+        target: { name: 'status', value: 'on_hold' },
+      });
+    });
+
     test('calls onClose when cancel button is clicked', () => {
       render(<TreatmentFormWrapper {...defaultProps} />);
       const cancelButton = screen.getByRole('button', { name: /cancel/i });

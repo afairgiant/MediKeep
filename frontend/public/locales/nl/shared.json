@@ -94,7 +94,9 @@
     "treatmentName": "Behandelingsnaam",
     "treatmentReceived": "Ontvangen behandeling",
     "treatmentType": "Behandelingstype",
-    "vaccineName": "Vaccinnaam"
+    "vaccineName": "Vaccinnaam",
+    "careSetting": "Zorgsetting",
+    "expectedOutcome": "Verwachte uitkomst"
   },
   "labels": {
     "acrossCountFiles": "verdeeld over {{count}} bestanden",

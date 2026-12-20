@@ -254,7 +254,7 @@
     "testCategory": "หมวดหมู่การตรวจ",
     "testCode": "รหัสการตรวจ",
     "testType": "ประเภทการตรวจ",
-    "treatmentCategory": "หมวดหมู่การรักษา",
+    "treatmentCategory": "รูปแบบการดูแล",
     "twentyFourHour": "เปิด 24 ชั่วโมง",
     "typicalTriggers": "ปัจจัยกระตุ้นที่พบบ่อย",
     "usageInstructions": "วิธีใช้",
