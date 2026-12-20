@@ -442,18 +442,28 @@ const TestComponentEditModal: React.FC<TestComponentEditModalProps> = ({
             onChange={value => {
               if (!component) return;
               const resultType = value as 'quantitative' | 'qualitative' | 'textual';
+              // Clear the fields the new type cannot hold, and give back what
+              // the component stores when the type is the one it already has
+              const resultFields = getResultFields(resultType, component);
               setFormData(prev => ({
                 ...prev,
                 result_type: resultType,
-                // Clear the fields the new type cannot hold, and give back what
-                // the component stores when the type is the one it already has
-                ...getResultFields(resultType, component),
+                ...resultFields,
                 unit:
                   resultType !== 'quantitative'
                     ? ''
                     : resultType === storedResultType(component)
                       ? component.unit
                       : prev.unit,
+                // The status belongs to the result that was just replaced, and
+                // the status effect does not run when the numeric fields come
+                // back unchanged. A qualitative result gets one when it is picked.
+                status: calculateStatus(
+                  resultFields.value,
+                  resultFields.ref_range_min,
+                  resultFields.ref_range_max,
+                  prev.ref_range_text
+                ),
               }));
             }}
             data={[

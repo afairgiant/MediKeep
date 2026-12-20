@@ -193,6 +193,33 @@ describe('TestComponentEditModal switching the result type', () => {
     expect(payload.qualitative_value).toBeUndefined();
   });
 
+  // The status picked with a result belongs to that result: it must not come back
+  // with the stored one, or a positive result would be saved as normal.
+  it('does not keep a status picked before switching away from a qualitative result', async () => {
+    const payload = await saveAfter(
+      makeComponent({
+        result_type: 'qualitative',
+        qualitative_value: 'positive',
+        value: null,
+        ref_range_min: null,
+        ref_range_max: null,
+        status: 'abnormal',
+      }),
+      async () => {
+        fireEvent.click(screen.getByPlaceholderText(/select result/i));
+        fireEvent.click(await screen.findByRole('option', { name: /negative/i }));
+        textual();
+        qualitative();
+      }
+    );
+
+    expect(payload).toMatchObject({
+      result_type: 'qualitative',
+      qualitative_value: 'positive',
+    });
+    expect(payload.status).toBeUndefined();
+  });
+
   // Rows saved by the earlier switch still hold a number a qualitative result
   // cannot have, which the server rejects on every later save.
   it('clears a number left on a qualitative result by an earlier save', async () => {
