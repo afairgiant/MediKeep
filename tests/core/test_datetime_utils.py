@@ -270,9 +270,11 @@ class TestGetFacilityTimezone:
     def test_rejected_tz_fallback_is_cached(self, monkeypatch):
         """Test that the UTC fallback for a rejected TZ value is cached."""
         monkeypatch.setenv("TZ", "../etc")
-        first = get_facility_timezone()
-        assert datetime_utils.FACILITY_TIMEZONE is first
-        assert get_facility_timezone() is first
+        with patch.object(datetime_utils.logger, "warning") as warning:
+            first = get_facility_timezone()
+            assert datetime_utils.FACILITY_TIMEZONE is first
+            assert get_facility_timezone() is first
+        assert warning.call_count == 1
 
 
 class TestGetFacilityToday:
