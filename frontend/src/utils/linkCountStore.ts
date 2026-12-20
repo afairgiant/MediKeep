@@ -23,6 +23,8 @@ interface KeyLoad {
   controller?: AbortController;
   /** The latest holder's loader, for a reload */
   load?: (_signal: AbortSignal) => Promise<number>;
+  /** The count is kept but out of date until a reload settles */
+  stale?: boolean;
   /** Set while no holder is left, until the count is dropped */
   releaseTimer?: ReturnType<typeof setTimeout>;
 }
@@ -147,6 +149,7 @@ const startLoad = (
 ) => {
   // Forget a failed attempt, so the key reads as loading again
   if (!keepCount) clearLinkCount(key);
+  state.stale = keepCount;
   const controller = new AbortController();
   state.controller = controller;
   const reportsAtStart = reports.get(key) ?? 0;
@@ -156,11 +159,13 @@ const startLoad = (
     .then(count => {
       if (controller.signal.aborted) return;
       state.controller = undefined;
+      state.stale = false;
       if (!superseded()) publishCount(key, count);
     })
     .catch(err => {
       if (controller.signal.aborted) return;
       state.controller = undefined;
+      state.stale = false;
       if (superseded()) return;
       markLinkCountFailed(key);
       logger.error('link_count_load_failed', {
@@ -191,7 +196,13 @@ const acquireKey = (key: string, load: LinkCountLoader['load']) => {
   }
   state.holders += 1;
   state.load = load;
-  if (counts.has(key) || state.controller) return;
+  if (state.controller) return;
+  // A reload cut short when the last holder left still owes a fresh count
+  if (state.stale) {
+    startLoad(key, state, load, true);
+    return;
+  }
+  if (counts.has(key)) return;
   startLoad(key, state, load);
 };
 
