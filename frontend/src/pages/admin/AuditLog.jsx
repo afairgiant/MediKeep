@@ -292,7 +292,8 @@ const AuditLog = () => {
   const openRecord = (link, entryId = null) => {
     const state = {
       auditReturn: {
-        page,
+        // A search not applied yet belongs with the first page of its results
+        page: search === debouncedSearch ? page : 1,
         search,
         dateRange,
         actionFilter,

@@ -15,7 +15,12 @@ from datetime import datetime, timedelta
 import pytest
 from sqlalchemy.orm import Session
 
-from app.models.activity_log import ActionType, ActivityLog, EntityType
+from app.models.activity_log import (
+    ActionType,
+    ActivityLog,
+    ActorType,
+    EntityType,
+)
 
 
 @pytest.fixture
@@ -366,14 +371,14 @@ class TestGetActivityLogEntry:
     """Tests for GET /api/v1/admin/activity-log/{entry_id}"""
 
     def _entry(self, db_session, user_id, **fields):
-        entry = ActivityLog(
-            user_id=user_id,
-            action=ActionType.LOGIN,
-            entity_type=EntityType.USER,
-            description="User logged in",
-            timestamp=datetime.utcnow(),
-            **fields,
-        )
+        values = {
+            "user_id": user_id,
+            "action": ActionType.LOGIN,
+            "entity_type": EntityType.USER,
+            "description": "User logged in",
+            "timestamp": datetime.utcnow(),
+        }
+        entry = ActivityLog(**{**values, **fields})
         db_session.add(entry)
         db_session.commit()
         db_session.refresh(entry)
@@ -399,16 +404,29 @@ class TestGetActivityLogEntry:
         assert data["ip_address"] == "10.0.0.1"
         assert data["details"] == {"method": "sso"}
 
+    # Each kind of entry that reads its metadata to fill in the response
+    @pytest.mark.parametrize(
+        "kind",
+        [
+            {},
+            {"action": ActionType.LOGIN_FAILED},
+            {"action": ActionType.SIGN_IN_LOCKOUT_CLEARED},
+            {"actor_type": ActorType.MCP},
+        ],
+    )
     @pytest.mark.parametrize("stored", [None, ["not", "an", "object"], "text"])
     def test_details_are_null_when_there_is_no_object(
-        self, admin_client, db_session, test_admin_user, stored
+        self, admin_client, db_session, test_admin_user, stored, kind
     ):
-        entry = self._entry(db_session, test_admin_user.id, event_metadata=stored)
+        entry = self._entry(
+            db_session, test_admin_user.id, event_metadata=stored, **kind
+        )
 
         response = admin_client.get(f"/api/v1/admin/activity-log/{entry.id}")
 
         assert response.status_code == 200
         assert response.json()["details"] is None
+        assert admin_client.get("/api/v1/admin/activity-log").status_code == 200
 
     def test_the_list_does_not_carry_details(
         self, admin_client, db_session, test_admin_user

@@ -216,6 +216,33 @@ describe('Back from a record opened in the audit log', () => {
     expect(api.getActivityLogEntry).not.toHaveBeenCalled();
   });
 
+  it('starts at page 1 for a search not yet applied when leaving', async () => {
+    show();
+    await click('2');
+    await waitFor(() =>
+      expect(api.getActivityLog).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 2 })
+      )
+    );
+    await screen.findByRole('button', { name: /^View / });
+    // No wait between the two, so the search debounce cannot have run
+    fireEvent.change(screen.getByLabelText('Search activity log'), {
+      target: { value: 'patient' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^View / }));
+    await screen.findByText('View Patient');
+    api.getActivityLog.mockClear();
+
+    await click('Back');
+
+    await screen.findByText('Created patient record');
+    expect(screen.getByDisplayValue('patient')).toBeInTheDocument();
+    for (const [params] of api.getActivityLog.mock.calls) {
+      expect(params).toMatchObject({ page: 1, search: 'patient' });
+    }
+    expect(api.getActivityLog).toHaveBeenCalled();
+  });
+
   it('goes to the model list from a record opened any other way', async () => {
     show('/admin/models/patient/42');
 
