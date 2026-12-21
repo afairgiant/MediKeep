@@ -151,19 +151,21 @@ const AuditLog = () => {
     navigate(location.pathname + location.search, { replace: true });
   }, [restore, location, navigate]);
 
-  // Reopen the entry the record was opened from
+  // Reopen the entry the record was opened from, unless a row has been picked
+  // while it was still loading
+  const rowPicked = useRef(false);
   useEffect(() => {
     if (!restore?.entryId) return undefined;
     let current = true;
     adminApiService
       .getActivityLogEntry(restore.entryId)
       .then(entry => {
-        if (!current) return;
+        if (!current || rowPicked.current) return;
         setSelectedEntry(entry);
         setDialogOpened(true);
       })
       .catch(err => {
-        if (!current) return;
+        if (!current || rowPicked.current) return;
         logger.error('audit_log_reopen_error', {
           message: 'Failed to reopen audit entry',
           component: 'AuditLog',
@@ -223,23 +225,27 @@ const AuditLog = () => {
     dateRange,
   ]);
 
-  // Fetch data
+  // Fetch data. Answers can arrive out of order, so only the latest one counts
+  const latestRequest = useRef(0);
   const fetchData = useCallback(async () => {
+    const request = ++latestRequest.current;
     setLoading(true);
     setError(null);
 
     try {
       const params = { page, per_page: perPage, ...buildFilterParams() };
       const response = await adminApiService.getActivityLog(params);
-      setData(response);
+      if (request === latestRequest.current) setData(response);
     } catch (err) {
-      setError(err.message || 'Failed to load activity log');
+      if (request === latestRequest.current) {
+        setError(err.message || 'Failed to load activity log');
+      }
       logger.error('audit_log_fetch_error', 'Failed to fetch activity log', {
         component: 'AuditLog',
         error: err.message,
       });
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   }, [page, perPage, buildFilterParams]);
 
@@ -284,6 +290,7 @@ const AuditLog = () => {
     dateRange[1];
 
   const openEntry = entry => {
+    rowPicked.current = true;
     setSelectedEntry(entry);
     setDialogOpened(true);
   };

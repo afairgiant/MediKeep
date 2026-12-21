@@ -10,6 +10,7 @@ vi.hoisted(() => {
 });
 
 import {
+  act,
   render,
   screen,
   waitFor,
@@ -191,6 +192,24 @@ describe('AuditLog', () => {
     renderAuditLog();
 
     expect(screen.getByText('Loading audit log...')).toBeInTheDocument();
+  });
+
+  it('ignores an older list answer that arrives late', async () => {
+    let answerFirst;
+    mockGetActivityLog.mockReturnValueOnce(
+      new Promise(resolve => {
+        answerFirst = resolve;
+      })
+    );
+    renderAuditLog();
+
+    fireEvent.change(screen.getByLabelText('Search activity log'), {
+      target: { value: 'record' },
+    });
+    await screen.findByText('Deleted medication record');
+    await act(async () => answerFirst(emptyData));
+
+    expect(screen.getByText('Deleted medication record')).toBeInTheDocument();
   });
 
   it('renders data table with entries', async () => {

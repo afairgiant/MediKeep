@@ -10,6 +10,7 @@ vi.hoisted(() => {
 });
 
 import {
+  act,
   render,
   screen,
   waitFor,
@@ -249,6 +250,36 @@ describe('Back from a record opened in the audit log', () => {
     await click('Back');
 
     expect(await screen.findByText('model list')).toBeInTheDocument();
+  });
+
+  it('keeps a row picked while the return was still loading', async () => {
+    const other = { ...entry, id: 8, description: 'Updated patient record' };
+    api.getActivityLog.mockResolvedValue({
+      items: [entry, other],
+      total: 100,
+      page: 1,
+      per_page: 50,
+      total_pages: 2,
+    });
+    let answer;
+    api.getActivityLogEntry.mockReturnValue(
+      new Promise(resolve => {
+        answer = resolve;
+      })
+    );
+    await openFromDialog();
+    await click('Back');
+
+    fireEvent.click(await screen.findByText('Updated patient record'));
+    await act(async () => answer({ ...entry, details: null }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText('Updated patient record')
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByText('Created patient record')
+    ).not.toBeInTheDocument();
   });
 
   it('says so if the entry has gone by the time of the return', async () => {
