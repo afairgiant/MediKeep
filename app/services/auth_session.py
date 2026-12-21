@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.api.activity_logging import safe_log_activity
 from app.core.config import settings
+from app.core.events import publish_from_thread
 from app.core.http.auth_codes import AuthErrorCode
 from app.core.http.error_handling import ForbiddenException, UnauthorizedException
 from app.core.logging.config import get_logger
@@ -19,9 +20,11 @@ from app.core.logging.helpers import (
     log_security_event,
 )
 from app.core.utils.cookie_auth import set_auth_cookie
+from app.core.utils.rate_limit import any_exhausted
 from app.core.utils.security import ACCESS_TOKEN_TYPE, create_access_token
 from app.crud.user import user as user_crud
 from app.crud.user_preferences import user_preferences
+from app.events.security_events import TwoFactorFailuresEvent
 from app.models.activity_log import ActionType, EntityType, LoginFailureReason
 from app.models.base import get_utc_now
 from app.models.models import User
@@ -178,6 +181,35 @@ def record_password_failure(
     )
     if locked and known_id is not None:
         lockout_watch.note_lockout(known_id, login_throttle.limits(request, username))
+
+
+def record_code_failure(
+    db: Session,
+    request: Request,
+    user: User,
+    rejected: two_factor_service.CodeRejected,
+    *,
+    method: str,
+) -> None:
+    """Record a refused sign-in code; when it used the last try, also the lockout and an alert.
+
+    Call after the failure's slot under the sign-in code limits is kept.
+    """
+    reason = (
+        LoginFailureReason.CODE_REUSED
+        if rejected.replayed
+        else LoginFailureReason.WRONG_CODE
+    )
+    # Read before the entry is written, which commits and expires the user
+    user_id = user.id
+    limits = two_factor_service.sign_in_code_limits(user_id)
+    locked = any_exhausted(limits)
+    record_login_failure(
+        db, request, reason=reason, method=method, user=user, locked=locked
+    )
+    if locked:
+        lockout_watch.note_lockout(user_id, limits)
+        publish_from_thread(TwoFactorFailuresEvent(user_id=user_id))
 
 
 def record_account_change(

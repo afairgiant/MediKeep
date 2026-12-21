@@ -128,7 +128,8 @@ and a comparison rule with an empty side passes. The encounter rule is the excep
   default 10 per 10 minutes (`/auth/sso/initiate`)
 - Failed password checks: `LOGIN_MAX_FAILED_ATTEMPTS` per username from each IP
   and `LOGIN_MAX_FAILED_ATTEMPTS_PER_IP` per IP within `LOGIN_FAILED_WINDOW_MINUTES`,
-  default 10 / 30 per 15 minutes (`/auth/login`, `/auth/sso/resolve-github-link`).
+  default 10 / 30 per 15 minutes (`/auth/login`, `/auth/sso/resolve-github-link`,
+  `/auth/sso/resolve-conflict` with `action: "link"`).
   Only failures count. The 429 carries `error_code: login_rate_limited`
 - Two-factor sign-in step: 5 attempts per ticket, and per user across tickets 10
   failed codes per 15 minutes and 30 per 24 hours (`/auth/two-factor/verify`,
@@ -531,17 +532,45 @@ Base path: `/api/v1/auth/sso`
 {
   "temp_token": "temporary_token",
   "action": "link",
-  "preference": "auto_link"
+  "preference": "auto_link",
+  "password": "existing account password",
+  "code": "123456"
 }
 ```
 
 - **Actions**:
-  - `link`: Link SSO to existing account
-  - `create_separate`: Create new account with different email
+  - `link`: Link SSO to existing account. Needs `password` (the existing account's), and
+    `code` (an authenticator or backup code) when that account has two-factor enrolled,
+    even while `TWO_FACTOR_ENABLED=false`. The preference is saved only when the link succeeds
+  - `create_separate`: Create new account with different email. Needs no password and
+    changes nothing on the existing account
 - **Preferences**:
-  - `auto_link`: Automatically link in future
+  - `auto_link`: Link later logins without the prompt, when the provider marks the email verified
   - `create_separate`: Always create separate accounts
   - `always_ask`: Prompt user each time
+- **Error Responses**:
+  - `400` `invalid_credentials`: missing or wrong password. The token stays valid
+  - `400` `sso_link_code_required`: the password was right and the account has two-factor
+    enrolled; send it again with `code`
+  - `400` `mfa_code_invalid`, `mfa_code_reused`, `mfa_backup_code_reused`
+  - `400` `mfa_secret_unavailable`: the server cannot read the stored authenticator secret;
+    a backup code still works. Not counted as a failed attempt
+  - `400` `sso_conflict_token_invalid`, `sso_conflict_token_expired`
+  - `401` `account_deactivated`: the password was right but the account is deactivated.
+    Nothing is linked
+  - `429` `login_rate_limited` (wrong passwords), `mfa_rate_limited` (wrong codes, counted
+    with the two-factor sign-in step)
+- Wrong passwords and codes are recorded as failed sign-ins, with the same lockout alert
+  as the two-factor sign-in step. A link made with a backup code sends the owner the
+  backup-code-used notification
+
+The callback returns `400` `sso_link_needs_admin` instead of a conflict when the matched
+account has no usable password (`auth_method: "sso"`) and the email is not verified: nobody
+can prove ownership, so an administrator must set a password first. An account linked under
+a previous `SSO_PROVIDER_TYPE` keeps that link until a new one is made, so switching the
+provider back restores sign-in. A verified email moves that link, or any link to another
+subject, to the new identity without a prompt. A deactivated account's link is never changed,
+and the callback answers `401` `account_deactivated`.
 
 ### GitHub Manual Linking
 
@@ -555,17 +584,22 @@ Base path: `/api/v1/auth/sso`
 {
   "temp_token": "temporary_token",
   "username": "johndoe",
-  "password": "password"
+  "password": "password",
+  "code": "123456"
 }
 ```
 
 - **Success Response** (200): links the GitHub account and signs in, as `/auth/sso/callback`
 - **Error Responses**:
   - `400` `invalid_credentials`, `sso_github_token_invalid`, `sso_github_token_expired`
-  - `400` `sso_github_link_two_factor`: the account has two-factor turned on (even
-    while `TWO_FACTOR_ENABLED=false`). A linked GitHub account signs in without the
-    code, so a password alone cannot create one. Nothing is linked
-  - `429` `login_rate_limited`
+  - `400` `sso_link_code_required`: the account has two-factor enrolled (even while
+    `TWO_FACTOR_ENABLED=false`). A linked GitHub account signs in without the code, so
+    creating the link needs one; send it again with `code`. Nothing is linked
+  - `400` `mfa_code_invalid`, `mfa_code_reused`, `mfa_backup_code_reused`
+  - `400` `mfa_secret_unavailable`, as for `/auth/sso/resolve-conflict`
+  - `401` `account_deactivated`: the password was right but the account is deactivated.
+    Nothing is linked
+  - `429` `login_rate_limited`, `mfa_rate_limited`
 
 ### Test SSO Connection
 

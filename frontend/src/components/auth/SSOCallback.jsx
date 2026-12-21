@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { authService } from '../../services/auth/simpleAuthService';
 import SSOConflictModal from './SSOConflictModal';
 import GitHubLinkModal from './GitHubLinkModal';
+import { isRetryableLinkError } from './ssoLinkErrors';
 import logger from '../../services/logger';
 import { buildLoginPath } from '../../utils/loginRedirect';
 import { safeInternalPath } from '../../utils/safeInternalPath';
@@ -217,6 +218,8 @@ const SSOCallback = () => {
     action,
     preference,
     tempToken,
+    password,
+    code,
   }) => {
     setResolvingConflict(true);
 
@@ -230,7 +233,8 @@ const SSOCallback = () => {
       const result = await authService.resolveSSOConflict(
         tempToken,
         action,
-        preference
+        preference,
+        { password, code }
       );
 
       if (result.success) {
@@ -259,6 +263,9 @@ const SSOCallback = () => {
           }),
           { replace: true }
         );
+      } else if (isRetryableLinkError(result.errorCode)) {
+        // The modal shows it next to the fields, so the user can try again
+        return { error: result.error, errorCode: result.errorCode };
       } else {
         setErrorCode(result.errorCode || null);
         setError(result.error || 'Failed to resolve account conflict');
