@@ -126,8 +126,8 @@ HTTP Request
 - Optional TOTP two-factor (`app/services/two_factor_service.py`): a correct password
   for an enrolled user returns an opaque in-memory `mfa_ticket` instead of a session,
   and `/auth/two-factor/verify` finishes through `complete_login`. SSO sign-ins skip it,
-  so `/auth/sso/resolve-github-link` refuses to link GitHub by password to an enrolled
-  account
+  so linking an SSO identity to an enrolled account (`/auth/sso/resolve-conflict`,
+  `/auth/sso/resolve-github-link`) needs a code as well as the password
 - Dependency injection for auth: `current_user: User = Depends(get_current_user)`
 - Patient ownership verified on every data access
 

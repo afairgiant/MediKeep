@@ -158,3 +158,23 @@ describe('verifyTwoFactor', () => {
     );
   });
 });
+
+describe('resolveSSOConflict', () => {
+  // The link may carry a one-time code the first attempt already spent
+  test('a network failure is not retried on the fallback URL', async () => {
+    fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    const result = await authService.resolveSSOConflict(
+      't',
+      'link',
+      'always_ask',
+      { password: 'pw', code: '123456' }
+    );
+
+    const linkCalls = fetch.mock.calls.filter(([url]) =>
+      String(url).includes('/auth/sso/resolve-conflict')
+    );
+    expect(linkCalls).toHaveLength(1);
+    expect(result.success).toBe(false);
+  });
+});
