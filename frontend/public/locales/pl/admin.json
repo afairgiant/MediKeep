@@ -103,7 +103,39 @@
     },
     "unknownUser": "Nieznany użytkownik",
     "viewRecord": "Wyświetl rekord {{type}}",
-    "viewRecordAriaLabel": "Wyświetl {{type}} #{{id}}"
+    "viewRecordAriaLabel": "Wyświetl {{type}} #{{id}}",
+    "dialog": {
+      "title": "Wpis dziennika audytu",
+      "affectedRecord": "Rekord, którego dotyczy",
+      "openRecord": "Otwórz rekord",
+      "message": "Komunikat",
+      "ipAddress": "Adres IP",
+      "details": "Szczegóły",
+      "detailsError": "Nie udało się wczytać szczegółów.",
+      "tool": "Narzędzie",
+      "returned": "Zwrócone rekordy",
+      "tokenPrefix": "Prefiks tokenu",
+      "signInMethod": "Metoda logowania",
+      "lockoutEnded": "Koniec blokady",
+      "tagChange": "Zmiana tagu",
+      "recordsChanged": "Zmienione rekordy",
+      "entriesDeleted": "Usunięte wpisy",
+      "cutoff": "Usunięto wpisy starsze niż",
+      "reopenError": "Nie udało się ponownie otworzyć wpisu dziennika audytu.",
+      "tokensRevoked": "Unieważnione tokeny dostępu AI"
+    },
+    "signInMethods": {
+      "password": "Hasło",
+      "sso": "Logowanie jednokrotne",
+      "totp": "Kod z aplikacji uwierzytelniającej",
+      "backup_code": "Kod zapasowy",
+      "trusted_device": "Zaufane urządzenie"
+    },
+    "tagOperations": {
+      "rename": "Zmieniono nazwę",
+      "delete": "Usunięto",
+      "replace": "Zastąpiono"
+    }
   },
   "backup": {
     "existingBackups": {

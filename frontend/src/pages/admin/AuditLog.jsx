@@ -1,15 +1,15 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ActionIcon,
+  Badge,
   Card,
   Paper,
   Group,
   Stack,
   Text,
   Title,
-  Badge,
   ThemeIcon,
   TextInput,
   Select,
@@ -22,7 +22,9 @@ import {
   Center,
   Tooltip,
 } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { DatePickerInput } from '@mantine/dates';
+import dayjs from 'dayjs';
 import {
   IconSearch,
   IconDownload,
@@ -34,9 +36,17 @@ import {
 } from '@tabler/icons-react';
 import AdminLayout from '../../components/admin/AdminLayout';
 import AgentLabel, { ACTOR_MCP } from '../../components/shared/AgentLabel';
+import TruncatedText from '../../components/shared/TruncatedText';
 import DeviceLabel from '../../components/admin/DeviceLabel';
-import FailedSignInLabel from '../../components/admin/FailedSignInLabel';
-import { lockoutEndText } from '../../components/admin/lockoutEndText';
+import AuditActionLabel from '../../components/admin/auditLog/AuditActionLabel';
+import AuditRecordDialog from '../../components/admin/auditLog/AuditRecordDialog';
+import {
+  auditActionLabel,
+  auditDescription,
+  auditUserName,
+  getEntityLink,
+} from '../../components/admin/auditLog/auditEntry';
+import { readAuditReturn } from '../../components/admin/auditLog/auditReturn';
 import { adminApiService } from '../../services/api/adminApi';
 import { useDateFormat } from '../../hooks/useDateFormat';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
@@ -45,73 +55,8 @@ import logger from '../../services/logger';
 
 const DEBOUNCE_MS = 300;
 
-const ACTION_COLORS = {
-  created: 'green',
-  updated: 'blue',
-  deleted: 'red',
-  viewed: 'gray',
-  uploaded: 'cyan',
-  downloaded: 'cyan',
-  login: 'teal',
-  logout: 'orange',
-  two_factor_enabled: 'green',
-  two_factor_disabled: 'orange',
-  two_factor_reset: 'orange',
-  backup_codes_regenerated: 'blue',
-  sessions_revoked: 'orange',
-  sign_in_lockout_cleared: 'blue',
-  activated: 'green',
-  deactivated: 'red',
-  completed: 'green',
-  cancelled: 'orange',
-  backup_created: 'indigo',
-  maintenance_started: 'yellow',
-  maintenance_completed: 'green',
-};
-
-// Entity types that have admin model views (matches MODEL_REGISTRY keys)
-const LINKABLE_ENTITY_TYPES = new Set([
-  'user',
-  'patient',
-  'practitioner',
-  'pharmacy',
-  'medication',
-  'lab_result',
-  'lab_result_file',
-  'lab_test_component',
-  'vitals',
-  'condition',
-  'allergy',
-  'immunization',
-  'procedure',
-  'treatment',
-  'encounter',
-  'emergency_contact',
-  'insurance',
-  'family_member',
-  'family_condition',
-  'entity_file',
-  'injury',
-  'injury_type',
-  'symptom',
-  'symptom_occurrence',
-  'medical_equipment',
-  'blood_donation',
-  'patient_share',
-  'invitation',
-  'family_history_share',
-]);
-
-function getEntityLink(entry) {
-  if (
-    !entry.entity_id ||
-    !LINKABLE_ENTITY_TYPES.has(entry.entity_type) ||
-    entry.action === 'deleted'
-  ) {
-    return null;
-  }
-  return `/admin/models/${entry.entity_type}/${entry.entity_id}`;
-}
+// Ten characters, to hold the Action column open for that much of a badge
+const ACTION_WIDTH_SAMPLE = 'DOWNLOADED';
 
 const AuditLog = () => {
   const navigate = useNavigate();
@@ -120,24 +65,35 @@ const AuditLog = () => {
   const { flags, loading: flagsLoading } = useFeatureFlags();
   // A link can open the log already filtered (?user=<id>&actor=mcp)
   const [searchParams] = useSearchParams();
+  const location = useLocation();
+  // Where the reader left off, when coming back from a record opened from here
+  const [restore] = useState(() => readAuditReturn(location.state));
 
   // Pagination
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(restore?.page ?? 1);
   const [perPage] = useState(50);
 
   // Filters
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [dateRange, setDateRange] = useState([null, null]);
-  const [actionFilter, setActionFilter] = useState(null);
-  const [entityTypeFilter, setEntityTypeFilter] = useState(null);
+  const [search, setSearch] = useState(restore?.search ?? '');
+  const [debouncedSearch, setDebouncedSearch] = useState(restore?.search ?? '');
+  const [dateRange, setDateRange] = useState(
+    restore?.dateRange ?? [null, null]
+  );
+  const [actionFilter, setActionFilter] = useState(
+    restore?.actionFilter ?? null
+  );
+  const [entityTypeFilter, setEntityTypeFilter] = useState(
+    restore?.entityTypeFilter ?? null
+  );
   const [userFilter, setUserFilter] = useState(() => {
+    if (restore) return restore.userFilter;
     const requested = searchParams.get('user');
     return requested && /^[1-9]\d{0,9}$/.test(requested) ? requested : null;
   });
-  const [actorFilter, setActorFilter] = useState(() =>
-    searchParams.get('actor') === ACTOR_MCP ? ACTOR_MCP : null
-  );
+  const [actorFilter, setActorFilter] = useState(() => {
+    if (restore) return restore.actorFilter;
+    return searchParams.get('actor') === ACTOR_MCP ? ACTOR_MCP : null;
+  });
   // The filter belongs to the feature: it does nothing, and is hidden, without it
   const activeActor = flags.mcp ? actorFilter : null;
 
@@ -147,6 +103,10 @@ const AuditLog = () => {
   const [error, setError] = useState(null);
   const [filters, setFilters] = useState(null);
   const [exporting, setExporting] = useState(false);
+
+  // The entry stays set while the dialog closes, so it does not empty first
+  const [selectedEntry, setSelectedEntry] = useState(null);
+  const [dialogOpened, setDialogOpened] = useState(false);
 
   const searchTimerRef = useRef(null);
 
@@ -166,17 +126,63 @@ const AuditLog = () => {
     };
   }, [search]);
 
-  // Reset page when filters change
-  useEffect(() => {
-    setPage(1);
-  }, [
+  // Back to the first page when a filter is changed, but not merely because the
+  // log has just opened, which would lose a restored page
+  const filterKey = JSON.stringify([
     debouncedSearch,
     actionFilter,
     entityTypeFilter,
     userFilter,
-    activeActor,
+    actorFilter,
     dateRange,
   ]);
+  const lastFilterKey = useRef(filterKey);
+  useEffect(() => {
+    if (lastFilterKey.current === filterKey) return;
+    lastFilterKey.current = filterKey;
+    setPage(1);
+  }, [filterKey]);
+
+  // The position is used once, so that a later reload does not bring it back
+  const positionCleared = useRef(false);
+  useEffect(() => {
+    if (!restore || positionCleared.current) return;
+    positionCleared.current = true;
+    navigate(location.pathname + location.search, { replace: true });
+  }, [restore, location, navigate]);
+
+  // Reopen the entry the record was opened from, unless a row has been picked
+  // while it was still loading
+  const rowPicked = useRef(false);
+  useEffect(() => {
+    if (!restore?.entryId) return undefined;
+    let current = true;
+    adminApiService
+      .getActivityLogEntry(restore.entryId)
+      .then(entry => {
+        if (!current || rowPicked.current) return;
+        setSelectedEntry(entry);
+        setDialogOpened(true);
+      })
+      .catch(err => {
+        if (!current || rowPicked.current) return;
+        logger.error('audit_log_reopen_error', {
+          message: 'Failed to reopen audit entry',
+          component: 'AuditLog',
+          error: err.message,
+        });
+        notifications.show({
+          color: 'red',
+          message: t(
+            'auditLog.dialog.reopenError',
+            'The audit record could not be reopened.'
+          ),
+        });
+      });
+    return () => {
+      current = false;
+    };
+  }, [restore]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch filters on mount
   useEffect(() => {
@@ -201,8 +207,14 @@ const AuditLog = () => {
     if (entityTypeFilter) params.entity_type = entityTypeFilter;
     if (userFilter) params.user_id = userFilter;
     if (activeActor) params.actor_type = activeActor;
-    if (dateRange[0]) params.start_date = dateRange[0].toISOString();
-    if (dateRange[1]) params.end_date = dateRange[1].toISOString();
+    // The picker gives days as YYYY-MM-DD. The range runs from the start of the
+    // first to the end of the last in the reader's zone, as the times are shown
+    if (dateRange[0]) {
+      params.start_date = dayjs(dateRange[0]).startOf('day').toISOString();
+    }
+    if (dateRange[1]) {
+      params.end_date = dayjs(dateRange[1]).endOf('day').toISOString();
+    }
     return params;
   }, [
     debouncedSearch,
@@ -213,23 +225,27 @@ const AuditLog = () => {
     dateRange,
   ]);
 
-  // Fetch data
+  // Fetch data. Answers can arrive out of order, so only the latest one counts
+  const latestRequest = useRef(0);
   const fetchData = useCallback(async () => {
+    const request = ++latestRequest.current;
     setLoading(true);
     setError(null);
 
     try {
       const params = { page, per_page: perPage, ...buildFilterParams() };
       const response = await adminApiService.getActivityLog(params);
-      setData(response);
+      if (request === latestRequest.current) setData(response);
     } catch (err) {
-      setError(err.message || 'Failed to load activity log');
+      if (request === latestRequest.current) {
+        setError(err.message || 'Failed to load activity log');
+      }
       logger.error('audit_log_fetch_error', 'Failed to fetch activity log', {
         component: 'AuditLog',
         error: err.message,
       });
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   }, [page, perPage, buildFilterParams]);
 
@@ -273,14 +289,41 @@ const AuditLog = () => {
     dateRange[0] ||
     dateRange[1];
 
-  const actionLabel = (action, fallback = action) =>
-    t(`auditLog.actions.${action}`, { defaultValue: fallback });
+  const openEntry = entry => {
+    rowPicked.current = true;
+    setSelectedEntry(entry);
+    setDialogOpened(true);
+  };
+
+  // With an entryId, the way back reopens that entry's dialog
+  const openRecord = (link, entryId = null) => {
+    const state = {
+      auditReturn: {
+        // A search not applied yet belongs with the first page of its results
+        page: search === debouncedSearch ? page : 1,
+        search,
+        dateRange,
+        actionFilter,
+        entityTypeFilter,
+        userFilter,
+        actorFilter,
+        entryId,
+      },
+    };
+    // Kept on this history entry too, for the browser's own Back button
+    navigate(location.pathname + location.search, { replace: true, state });
+    navigate(link, { state });
+  };
+
   const actionOptions =
     filters?.actions?.map(a => ({
       value: a.value,
-      label: actionLabel(a.value, a.label),
+      label: auditActionLabel(t, a.value, a.label),
     })) || [];
   const entityTypeOptions = filters?.entity_types || [];
+  const entityTypeLabels = Object.fromEntries(
+    entityTypeOptions.map(option => [option.value, option.label])
+  );
   const userOptions =
     filters?.users?.map(u => ({
       value: String(u.value),
@@ -493,6 +536,21 @@ const AuditLog = () => {
                     <Table.Th>{t('shared:labels.user', 'User')}</Table.Th>
                     <Table.Th>
                       {t('auditLog.tableHeaders.action', 'Action')}
+                      {/* Never seen. A real badge, not a fixed width, so it is
+                          measured at whatever size the browser draws text */}
+                      <Badge
+                        size="sm"
+                        miw="max-content"
+                        aria-hidden="true"
+                        style={{
+                          display: 'flex',
+                          height: 0,
+                          border: 0,
+                          visibility: 'hidden',
+                        }}
+                      >
+                        {ACTION_WIDTH_SAMPLE}
+                      </Badge>
                     </Table.Th>
                     <Table.Th>
                       {t('auditLog.tableHeaders.entityType', 'Entity Type')}
@@ -512,24 +570,20 @@ const AuditLog = () => {
                   {data.items?.length > 0 ? (
                     data.items.map(entry => {
                       const link = getEntityLink(entry);
-                      const description =
-                        lockoutEndText(t, entry) ?? entry.description;
                       return (
                         <Table.Tr
                           key={entry.id}
-                          style={link ? { cursor: 'pointer' } : undefined}
-                          onClick={link ? () => navigate(link) : undefined}
-                          onKeyDown={
-                            link
-                              ? e => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    navigate(link);
-                                  }
-                                }
-                              : undefined
-                          }
-                          tabIndex={link ? 0 : undefined}
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => openEntry(entry)}
+                          onKeyDown={e => {
+                            // Keys pressed on the link icon are the icon's own
+                            if (e.target !== e.currentTarget) return;
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              openEntry(entry);
+                            }
+                          }}
+                          tabIndex={0}
                         >
                           <Table.Td style={{ whiteSpace: 'nowrap' }}>
                             <Text size="sm">
@@ -539,43 +593,17 @@ const AuditLog = () => {
                             </Text>
                           </Table.Td>
                           <Table.Td style={{ maxWidth: 240 }}>
-                            <Text size="sm">
-                              {entry.action === 'login_failed' && !entry.user_id
-                                ? t('auditLog.unknownUser')
-                                : entry.username ||
-                                  t('auditLog.system', 'System')}
-                            </Text>
+                            <Text size="sm">{auditUserName(t, entry)}</Text>
                             <AgentLabel entry={entry} />
                           </Table.Td>
                           <Table.Td>
-                            {entry.action === 'login_failed' ? (
-                              <FailedSignInLabel
-                                reason={entry.failure_reason}
-                              />
-                            ) : (
-                              <Badge
-                                variant="light"
-                                color={ACTION_COLORS[entry.action] || 'gray'}
-                                size="sm"
-                              >
-                                {actionLabel(entry.action)}
-                              </Badge>
-                            )}
+                            <AuditActionLabel entry={entry} />
                           </Table.Td>
                           <Table.Td>
                             <Text size="sm">{entry.entity_type_display}</Text>
                           </Table.Td>
                           <Table.Td style={{ maxWidth: 300 }}>
-                            <Tooltip
-                              label={description}
-                              disabled={description.length <= 60}
-                              multiline
-                              w={300}
-                            >
-                              <Text size="sm" lineClamp={1}>
-                                {description}
-                              </Text>
-                            </Tooltip>
+                            <TruncatedText text={auditDescription(t, entry)} />
                           </Table.Td>
                           <Table.Td>
                             <DeviceLabel
@@ -598,7 +626,7 @@ const AuditLog = () => {
                                   color="blue"
                                   onClick={e => {
                                     e.stopPropagation();
-                                    navigate(link);
+                                    openRecord(link);
                                   }}
                                   aria-label={t(
                                     'auditLog.viewRecordAriaLabel',
@@ -642,6 +670,14 @@ const AuditLog = () => {
             </ScrollArea>
           </Paper>
         )}
+
+        <AuditRecordDialog
+          opened={dialogOpened}
+          entry={selectedEntry}
+          onClose={() => setDialogOpened(false)}
+          onOpenRecord={link => openRecord(link, selectedEntry.id)}
+          entityTypeLabels={entityTypeLabels}
+        />
 
         {/* Pagination */}
         {data && data.total_pages > 1 && (

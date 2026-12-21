@@ -7791,6 +7791,14 @@ sign-in under `SSO_ONLY_MODE`, a failed SSO handshake with no account) go to the
 security log only. In the list and CSV export, a `login_failed` entry with no user
 shows as `Unknown user` instead of `System`.
 
+**Filter options.** `GET /filters` lists `entity_types` sorted by display name.
+
+**One entry.** `GET /{entry_id}` returns the fields of a list entry plus `details`, the
+`event_metadata` object stored with the entry (null when there is none). The list and the
+CSV export do not carry it. Which keys it has depends on what wrote the entry, for example
+`method` on a sign-in or `tool` and `returned` on an agent's read. It answers `404` for an
+id with no entry, and `422` for one that is not a positive 32-bit integer.
+
 ---
 
 ### 15.11 MCP (Preview)
