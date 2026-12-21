@@ -484,8 +484,9 @@ class SSOService:
             return self._return_github_manual_linking(user_info)
 
         # One locked read, so the account still holds this email and its activity
-        # check is current when the link commits
-        existing_user = _locked_user(db, User.email == user_info.email)
+        # check is current when the link commits; lowercased as get_by_email does
+        email = (user_info.email or "").lower()
+        existing_user = _locked_user(db, User.email == email) if email else None
         if existing_user:
             # A stale or broken link is not trusted, but it stays in place until a
             # replacement is authorized, so switching the provider back restores it
@@ -498,8 +499,13 @@ class SSOService:
                 return self._link_existing_user(existing_user, user_info, db)
             # Any complete link, including one left by another provider, moves only on
             # a verified email; otherwise whoever can set that address would take it.
-            # A subject with no provider is not a link, so it follows the preference.
-            has_link = bool(existing_user.external_id and existing_user.sso_provider)
+            # A subject with no provider, or on a local-only account, is not a link,
+            # so it follows the preference.
+            has_link = bool(
+                existing_user.external_id
+                and existing_user.sso_provider
+                and existing_user.auth_method in ("hybrid", "sso")
+            )
             if has_link and user_info.email_verified is True:
                 logger.warning(
                     "SSO subject replaced on an already linked account",

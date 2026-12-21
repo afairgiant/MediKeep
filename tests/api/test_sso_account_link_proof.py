@@ -422,6 +422,34 @@ class TestProviderSwitchKeepsTheOldLink:
             "google",
         )
 
+    def test_a_mixed_case_callback_email_finds_the_account(
+        self, service, db_session, make_sso_user
+    ):
+        user = make_sso_user(username="casedlink", auth_method="hybrid")
+        assert user.email == user.email.lower()
+        login = login_claiming(user)
+        login.email = user.email.upper()
+
+        result = service._find_or_create_user(login, db_session)
+
+        assert result["conflict"] is True
+        assert result["existing_user_info"]["username"] == "casedlink"
+
+    def test_a_local_account_with_stray_link_fields_is_not_moved_by_a_verified_email(
+        self, service, db_session, make_sso_user
+    ):
+        user = make_sso_user(username="strayfields", auth_method="local")
+        assert user.external_id and user.sso_provider
+
+        result = service._find_or_create_user(
+            login_claiming(user, email_verified=True), db_session
+        )
+
+        assert result["conflict"] is True
+        db_session.refresh(user)
+        assert user.auth_method == "local"
+        assert user.external_id == "external-strayfields"
+
     def test_a_subject_without_a_provider_is_not_moved_by_a_verified_email(
         self, service, db_session, make_sso_user
     ):
