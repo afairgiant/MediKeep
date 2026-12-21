@@ -17,6 +17,8 @@ const CLAMP_CHARS = 40;
 interface AgentLabelProps {
   entry: AgentActivity;
   size?: 'xs' | 'sm';
+  /** Shows all of it, where there is room, with nothing left for a hover. */
+  full?: boolean;
 }
 
 /**
@@ -24,7 +26,7 @@ interface AgentLabelProps {
  * for a person's entry. The token and client may be missing, because they are only
  * given to the token's owner and to administrators.
  */
-const AgentLabel = ({ entry, size = 'xs' }: AgentLabelProps) => {
+const AgentLabel = ({ entry, size = 'xs', full = false }: AgentLabelProps) => {
   const { t } = useTranslation('shared');
   if (entry.actor_type !== ACTOR_MCP) return null;
 
@@ -40,6 +42,14 @@ const AgentLabel = ({ entry, size = 'xs' }: AgentLabelProps) => {
     text = t('agent.viaMcp', 'via MCP: {{token}}', { token });
   } else {
     text = t('agent.viaMcpUnknown', 'via MCP');
+  }
+
+  if (full) {
+    return (
+      <Text size={size} c="dimmed" style={{ wordBreak: 'break-word' }}>
+        {text}
+      </Text>
+    );
   }
 
   return (
