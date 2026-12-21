@@ -1120,7 +1120,7 @@
         "active": "Active",
         "completed": "Completed",
         "stopped": "Stopped",
-        "onHold": "On Hold"
+        "onHold": "On-Hold"
       },
       "dateRange": {
         "all": "All Time Periods",
@@ -1613,7 +1613,7 @@
         "active": "Active - Currently undergoing treatment",
         "cancelled": "Cancelled - Treatment discontinued",
         "completed": "Completed - Treatment finished successfully",
-        "onHold": "On Hold - Temporarily paused",
+        "onHold": "On-Hold - Temporarily paused",
         "planned": "Planned - Treatment scheduled for future"
       },
       "placeholder": "Select status"
@@ -1642,7 +1642,7 @@
         "active": "Active",
         "completed": "Completed",
         "planned": "Planned",
-        "onHold": "On Hold",
+        "onHold": "On-Hold",
         "cancelled": "Cancelled"
       },
       "sort": {

@@ -121,6 +121,18 @@ const TreatmentCard = ({
         render: value => value || t('shared:labels.notSpecified'),
       },
       {
+        label: t('shared:fields.careSetting'),
+        value: treatment.treatment_category,
+      },
+      {
+        label: t('shared:labels.location'),
+        value: treatment.location,
+      },
+      {
+        label: t('shared:fields.expectedOutcome'),
+        value: treatment.outcome,
+      },
+      {
         label: t('shared:labels.description'),
         value: notesToPlainText(treatment.description),
         render: value => value || t('shared:labels.notSpecified'),

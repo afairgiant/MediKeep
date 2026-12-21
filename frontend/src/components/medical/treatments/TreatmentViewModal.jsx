@@ -324,6 +324,42 @@ const TreatmentViewModal = ({
                           : t('shared:labels.ongoing', 'Ongoing')}
                       </Text>
                     </Stack>
+                    <Stack gap="xs">
+                      <Text fw={500} size="sm" c="dimmed">
+                        {t('shared:fields.careSetting', 'Care Setting')}
+                      </Text>
+                      <Text
+                        size="sm"
+                        c={treatment.treatment_category ? 'inherit' : 'dimmed'}
+                      >
+                        {treatment.treatment_category ||
+                          t('shared:labels.notSpecified', 'Not specified')}
+                      </Text>
+                    </Stack>
+                    <Stack gap="xs">
+                      <Text fw={500} size="sm" c="dimmed">
+                        {t('shared:labels.location', 'Location')}
+                      </Text>
+                      <Text
+                        size="sm"
+                        c={treatment.location ? 'inherit' : 'dimmed'}
+                      >
+                        {treatment.location ||
+                          t('shared:labels.notSpecified', 'Not specified')}
+                      </Text>
+                    </Stack>
+                    <Stack gap="xs">
+                      <Text fw={500} size="sm" c="dimmed">
+                        {t('shared:fields.expectedOutcome', 'Expected Outcome')}
+                      </Text>
+                      <Text
+                        size="sm"
+                        c={treatment.outcome ? 'inherit' : 'dimmed'}
+                      >
+                        {treatment.outcome ||
+                          t('shared:labels.notSpecified', 'Not specified')}
+                      </Text>
+                    </Stack>
                     <Stack gap="xs" style={{ gridColumn: '1 / -1' }}>
                       <Text fw={500} size="sm" c="dimmed">
                         {t('shared:labels.description', 'Description')}

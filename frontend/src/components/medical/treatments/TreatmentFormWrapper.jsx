@@ -700,8 +700,8 @@ const TreatmentFormWrapper = ({
                           label: t('shared:labels.active', 'Active'),
                         },
                         {
-                          value: 'on-hold',
-                          label: t('treatments.form.statusOnHold', 'On Hold'),
+                          value: 'on_hold',
+                          label: t('treatments.form.statusOnHold', 'On-Hold'),
                         },
                         {
                           value: 'completed',
@@ -830,6 +830,51 @@ const TreatmentFormWrapper = ({
                       firstDayOfWeek={0}
                       minDate={parseDateInput(formData.start_date) || undefined}
                       popoverProps={{ withinPortal: true, zIndex: 3000 }}
+                    />
+                  </Grid.Col>
+                  {/* Inpatient or outpatient: the API's treatment_category, which is not the
+                      Treatment Type above */}
+                  <Grid.Col span={{ base: 12, sm: 6 }}>
+                    <TextInput
+                      label={t('shared:fields.careSetting', 'Care Setting')}
+                      value={formData.treatment_category || ''}
+                      onChange={handleTextInputChange('treatment_category')}
+                      maxLength={200}
+                      placeholder={t(
+                        'treatments.form.careSettingPlaceholder',
+                        'e.g., Inpatient, Outpatient'
+                      )}
+                      description={t(
+                        'treatments.form.careSettingDesc',
+                        'Type of care, such as inpatient or outpatient'
+                      )}
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 6 }}>
+                    <TextInput
+                      label={t('shared:labels.location', 'Location')}
+                      value={formData.location || ''}
+                      onChange={handleTextInputChange('location')}
+                      maxLength={200}
+                      description={t(
+                        'treatments.form.locationDesc',
+                        'Where the treatment is given'
+                      )}
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 6 }}>
+                    <TextInput
+                      label={t(
+                        'shared:fields.expectedOutcome',
+                        'Expected Outcome'
+                      )}
+                      value={formData.outcome || ''}
+                      onChange={handleTextInputChange('outcome')}
+                      maxLength={200}
+                      description={t(
+                        'treatments.form.expectedOutcomeDesc',
+                        'What the treatment is expected to achieve'
+                      )}
                     />
                   </Grid.Col>
                   <Grid.Col span={12}>
