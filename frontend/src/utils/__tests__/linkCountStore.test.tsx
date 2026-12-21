@@ -5,6 +5,7 @@ import {
   LINK_COUNT_GRACE_MS,
   linkCountKey,
   listCountState,
+  reloadLinkCounts,
   setLinkCount,
   useLinkCount,
   useLinkCounts,
@@ -343,5 +344,60 @@ describe('useLoadLinkCounts with two holders of one key', () => {
 
     await waitFor(() => expect(first.result.current.count).toBe(6));
     expect(working).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('reloadLinkCounts', () => {
+  it('loads a held count again, keeping the old number shown until the new one arrives', async () => {
+    const key = linkCountKey('t17', 1, 'a');
+    let resolveReload: (_count: number) => void = () => {};
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce(1)
+      .mockImplementationOnce(
+        () =>
+          new Promise<number>(resolve => {
+            resolveReload = resolve;
+          })
+      );
+    const { result } = renderHook(() => useLoaded(key, load));
+    await waitFor(() => expect(result.current.count).toBe(1));
+
+    act(() => reloadLinkCounts());
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(result.current).toEqual({ count: 1, loading: false });
+
+    await act(async () => resolveReload(2));
+    expect(result.current).toEqual({ count: 2, loading: false });
+  });
+
+  it('finishes a reload cut short by a handover, as from a view dialog to its edit form', async () => {
+    const key = linkCountKey('t19', 1, 'a');
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce(1)
+      .mockImplementationOnce(() => new Promise<number>(() => {}))
+      .mockResolvedValueOnce(2);
+    const view = renderHook(() => useLoaded(key, load));
+    await waitFor(() => expect(view.result.current.count).toBe(1));
+
+    act(() => reloadLinkCounts());
+    view.unmount();
+    const edit = renderHook(() => useLoaded(key, load));
+
+    expect(load).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(edit.result.current.count).toBe(2));
+  });
+
+  it('leaves a count nobody holds alone', async () => {
+    const key = linkCountKey('t18', 1, 'a');
+    const load = vi.fn().mockResolvedValue(1);
+    const { result, unmount } = renderHook(() => useLoaded(key, load));
+    await waitFor(() => expect(result.current.count).toBe(1));
+    unmount();
+
+    reloadLinkCounts();
+    await flush();
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });

@@ -197,13 +197,19 @@ describe('RecordLinkTabButtons - saved record', () => {
       'Visits',
       'shared:categories.procedures',
       'shared:categories.conditions',
+      'shared:tabs.labResults',
     ]);
   });
 
-  it("counts an imaging study's procedures and conditions from the study's own links", async () => {
+  it("counts an imaging study's procedures, conditions and lab results from the study's own links", async () => {
+    const counts: Record<string, number> = {
+      procedures: 1,
+      conditions: 2,
+      'lab-results': 3,
+    };
     api.getImagingStudyLinks.mockImplementation((_id, linkType) =>
       Promise.resolve(
-        linkType === 'procedures' ? [{ id: 1 }] : [{ id: 1 }, { id: 2 }]
+        Array.from({ length: counts[linkType] }, (_, id) => ({ id }))
       )
     );
     renderTabs('imaging-studies', { recordId: 7 });
@@ -216,12 +222,21 @@ describe('RecordLinkTabButtons - saved record', () => {
     expect(
       screen.getByRole('tab', { name: 'shared:categories.conditions (2)' })
     ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('tab', { name: 'shared:tabs.labResults (3)' })
+    ).toBeInTheDocument();
     expect(api.getImagingStudyLinks).toHaveBeenCalledWith(
       7,
       'conditions',
       expect.anything()
     );
+    expect(api.getImagingStudyLinks).toHaveBeenCalledWith(
+      7,
+      'lab-results',
+      expect.anything()
+    );
     expect(api.getMedicationConditions).not.toHaveBeenCalled();
+    expect(api.getRecordLabResultLinks).not.toHaveBeenCalled();
     expect(api.getRecordImagingStudyLinks).not.toHaveBeenCalled();
   });
 });

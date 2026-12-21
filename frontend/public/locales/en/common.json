@@ -1407,6 +1407,8 @@
       "label": "Treatment Mode",
       "simple": "Simple",
       "simpleBlockedByMedications": "A saved treatment plan cannot switch to Simple mode while it has linked medications. Unlink them on the Medications tab first.",
+      "simpleBlockedUnchecked": "Couldn't check whether this treatment plan has linked medications, so it stays a treatment plan. Close and reopen it to try again.",
+      "simpleBlockedWhileChecking": "Still checking whether this treatment plan has linked medications. Try again in a moment.",
       "simpleDescription": "Basic tracking with schedule and dosage"
     },
     "noEquipmentLinkedDescription": "Search and link medical equipment used in this treatment.",

@@ -1407,6 +1407,8 @@
       "label": "Tryb leczenia",
       "simple": "Prosty",
       "simpleBlockedByMedications": "Zapisany plan leczenia nie może przejść w tryb prosty, dopóki ma powiązane leki. Najpierw usuń powiązania na karcie Leki.",
+      "simpleBlockedUnchecked": "Nie udało się sprawdzić, czy ten plan leczenia ma powiązane leki, więc pozostaje planem leczenia. Zamknij go i otwórz ponownie, aby spróbować jeszcze raz.",
+      "simpleBlockedWhileChecking": "Trwa sprawdzanie, czy ten plan leczenia ma powiązane leki. Spróbuj ponownie za chwilę.",
       "simpleDescription": "Podstawowe śledzenie z harmonogramem i dawkowaniem"
     },
     "noEquipmentLinkedDescription": "Wyszukaj i powiąż sprzęt medyczny używany w tym leczeniu.",

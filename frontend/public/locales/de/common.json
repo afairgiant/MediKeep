@@ -1407,6 +1407,8 @@
       "label": "Behandlungsmodus",
       "simple": "Einfach",
       "simpleBlockedByMedications": "Ein gespeicherter Behandlungsplan kann nicht auf den Modus „Einfach“ umgestellt werden, solange Medikamente verknüpft sind. Entfernen Sie zuerst die Verknüpfungen auf dem Tab „Medikamente“.",
+      "simpleBlockedUnchecked": "Es konnte nicht geprüft werden, ob mit diesem Behandlungsplan Medikamente verknüpft sind, daher bleibt er ein Behandlungsplan. Schließen und öffnen Sie ihn erneut, um es noch einmal zu versuchen.",
+      "simpleBlockedWhileChecking": "Es wird noch geprüft, ob mit diesem Behandlungsplan Medikamente verknüpft sind. Versuchen Sie es gleich noch einmal.",
       "simpleDescription": "Grundlegende Nachverfolgung mit Zeitplan und Dosierung"
     },
     "noEquipmentLinkedDescription": "Suchen und verknüpfen Sie medizinische Geräte, die in dieser Behandlung verwendet werden.",

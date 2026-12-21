@@ -37,6 +37,7 @@ import {
   getModalityLabel,
   getStudyTitle,
 } from '../../../constants/imagingConstants';
+import { IMAGING_STUDY_LINK_KINDS } from '../../../constants/imagingStudyLinks';
 import type {
   ImagingSeries,
   ImagingStudy,
@@ -349,7 +350,7 @@ const ImagingStudyViewModal = ({
             </Box>
           </Tabs.Panel>
 
-          {(['procedures', 'conditions'] as const).map(kind => (
+          {IMAGING_STUDY_LINK_KINDS.map(kind => (
             <Tabs.Panel key={kind} value={kind}>
               <Box mt="md">
                 {activeTab === kind && (

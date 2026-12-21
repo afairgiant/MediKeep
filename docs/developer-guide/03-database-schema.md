@@ -1032,25 +1032,26 @@ dots, at most 64 characters) before use. Header values are PHI and are never log
 **Relationships**:
 - `patient`: Many-to-one with Patient
 - `series`: One-to-many with ImagingSeries (cascade delete)
-- `encounter_relationships`, `procedure_relationships`, `condition_relationships`: links to
-  visits, procedures and conditions (see `imaging_study_procedures, imaging_study_conditions`
-  and the encounter link tables); migration `16d3c7fd61b7` moved the former single
-  `procedure_id` and `encounter_id` columns into them
+- `encounter_relationships`, `procedure_relationships`, `condition_relationships`,
+  `lab_result_relationships`: links to visits, procedures, conditions and lab results (see
+  `imaging_study_procedures, imaging_study_conditions, imaging_study_lab_results` and the
+  encounter link tables); migration `16d3c7fd61b7` moved the former single `procedure_id` and
+  `encounter_id` columns into them, and `7c2e9a4f1b53` added the lab result table
 
-### imaging_study_procedures, imaging_study_conditions
-**Purpose**: Many-to-many links from an imaging study to procedures and conditions. Both
-tables share one shape (`ImagingStudyLinkMixin` in `app/models/associations.py`).
+### imaging_study_procedures, imaging_study_conditions, imaging_study_lab_results
+**Purpose**: Many-to-many links from an imaging study to procedures, conditions and lab
+results. The tables share one shape (`ImagingStudyLinkMixin` in `app/models/associations.py`).
 
 | Column | Type | Constraints | Description |
 |--------|------|-------------|-------------|
 | id | Integer | PRIMARY KEY | Unique relationship ID |
 | imaging_study_id | Integer | FK(imaging_studies.id) ON DELETE CASCADE, NOT NULL | Associated study |
-| procedure_id / condition_id | Integer | FK(<record table>.id) ON DELETE CASCADE, NOT NULL | Associated record (one column per table) |
+| procedure_id / condition_id / lab_result_id | Integer | FK(<record table>.id) ON DELETE CASCADE, NOT NULL | Associated record (one column per table) |
 | relevance_note | String | | Optional note for this link (max 500 characters via the API) |
 | created_at | DateTime | NOT NULL | Relationship creation timestamp |
 | updated_at | DateTime | NOT NULL | Last modification timestamp |
 
-**Indexes and Constraints** (`<key>` is procedure or condition):
+**Indexes and Constraints** (`<key>` is procedure, condition or lab_result):
 - `idx_imaging_study_<key>_imaging_study_id`, `idx_imaging_study_<key>_<key>_id`
 - `uq_imaging_study_<key>` UNIQUE on (imaging_study_id, record column)
 

@@ -1407,6 +1407,8 @@
       "label": "Behandlingsläge",
       "simple": "Enkel",
       "simpleBlockedByMedications": "En sparad behandlingsplan kan inte byta till läget Enkel så länge den har länkade mediciner. Ta först bort länkarna på fliken Mediciner.",
+      "simpleBlockedUnchecked": "Det gick inte att kontrollera om behandlingsplanen har länkade mediciner, så den förblir en behandlingsplan. Stäng och öppna den igen för att försöka på nytt.",
+      "simpleBlockedWhileChecking": "Kontrollerar fortfarande om behandlingsplanen har länkade mediciner. Försök igen om en stund.",
       "simpleDescription": "Grundläggande spårning med schema och dosering"
     },
     "noEquipmentLinkedDescription": "Sök och länka medicinsk utrustning som används i denna behandling.",

@@ -1407,6 +1407,8 @@
       "label": "Modo de tratamiento",
       "simple": "Simple",
       "simpleBlockedByMedications": "Un plan de tratamiento guardado no puede cambiar al modo Simple mientras tenga medicamentos vinculados. Desvincúlelos primero en la pestaña Medicamentos.",
+      "simpleBlockedUnchecked": "No se pudo comprobar si este plan de tratamiento tiene medicamentos vinculados, así que sigue siendo un plan de tratamiento. Ciérrelo y vuelva a abrirlo para intentarlo de nuevo.",
+      "simpleBlockedWhileChecking": "Todavía se está comprobando si este plan de tratamiento tiene medicamentos vinculados. Inténtelo de nuevo en un momento.",
       "simpleDescription": "Seguimiento básico con horario y dosis"
     },
     "noEquipmentLinkedDescription": "Busque y vincule equipo médico utilizado en este tratamiento.",

@@ -13,9 +13,11 @@ from app.core.utils.rate_limit import SlidingWindowRateLimiter
 from app.models.associations import (
     EncounterImagingStudy,
     ImagingStudyCondition,
+    ImagingStudyLabResult,
     ImagingStudyProcedure,
 )
 from app.models.clinical import Condition, Encounter
+from app.models.labs import LabResult
 from app.models.imaging import ImagingInstance, ImagingStudy
 from app.models.procedures import Procedure
 from app.services import imaging_import_jobs
@@ -289,7 +291,10 @@ class TestMove:
             patient_id=source.id, procedure_name="CT", date=date(2026, 1, 15)
         )
         condition = Condition(patient_id=source.id, diagnosis="Nodule", status="active")
-        db_session.add_all([encounter, procedure, condition])
+        lab_result = LabResult(
+            patient_id=source.id, test_name="Creatinine", status="completed"
+        )
+        db_session.add_all([encounter, procedure, condition, lab_result])
         db_session.flush()
         db_session.add_all(
             [
@@ -301,6 +306,9 @@ class TestMove:
                 ),
                 ImagingStudyCondition(
                     condition_id=condition.id, imaging_study_id=imported.id
+                ),
+                ImagingStudyLabResult(
+                    lab_result_id=lab_result.id, imaging_study_id=imported.id
                 ),
             ]
         )
@@ -315,6 +323,7 @@ class TestMove:
             EncounterImagingStudy,
             ImagingStudyProcedure,
             ImagingStudyCondition,
+            ImagingStudyLabResult,
         ):
             assert db_session.query(link_model).count() == 0
         assert not study_directory(source.id, STUDY_UID).exists()
