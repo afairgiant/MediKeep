@@ -89,7 +89,9 @@
     "treatmentReceived": "การรักษาที่ได้รับ",
     "treatmentType": "ประเภทการรักษา",
     "vaccineName": "ชื่อวัคซีน",
-    "reset": "รีเซ็ต"
+    "reset": "รีเซ็ต",
+    "careSetting": "รูปแบบการดูแล",
+    "expectedOutcome": "ผลลัพธ์ที่คาดหวัง"
   },
   "labels": {
     "acrossCountFiles": "จาก {{count}} ไฟล์",

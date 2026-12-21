@@ -2339,7 +2339,13 @@ class CustomReportPDFGenerator:
             if record.get("status"):
                 rows.append((t.field("status"), t.value(record["status"])))
             if record.get("treatment_category"):
-                rows.append((t.field("type"), t.value(record["treatment_category"])))
+                # Inpatient or outpatient, not the treatment type shown in the heading
+                rows.append(
+                    (
+                        t.field("treatment_category"),
+                        t.value(record["treatment_category"]),
+                    )
+                )
             if record.get("location"):
                 rows.append((t.field("location"), record["location"]))
             if record.get("description"):
