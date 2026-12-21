@@ -450,6 +450,42 @@ class TestProviderSwitchKeepsTheOldLink:
         assert user.auth_method == "local"
         assert user.external_id == "external-strayfields"
 
+    def test_a_link_prompt_releases_the_row_lock(
+        self, service, db_session, make_sso_user
+    ):
+        user = make_sso_user(username="promptlock", auth_method="hybrid")
+
+        result = service._find_or_create_user(login_claiming(user), db_session)
+
+        assert result["conflict"] is True
+        assert not db_session.in_transaction()
+
+    def test_a_needs_admin_refusal_releases_the_row_lock(
+        self, service, db_session, make_sso_user
+    ):
+        user = make_sso_user(username="adminlock", auth_method="sso")
+
+        with pytest.raises(SSOAuthenticationError) as refused:
+            service._find_or_create_user(login_claiming(user), db_session)
+
+        assert refused.value.error_code == AuthErrorCode.SSO_LINK_NEEDS_ADMIN
+        assert not db_session.in_transaction()
+
+    def test_an_inactive_match_releases_the_row_lock(
+        self, service, db_session, make_sso_user
+    ):
+        user = make_sso_user(
+            username="inactivelock", auth_method="sso", is_active=False
+        )
+
+        result = service._find_or_create_user(
+            login_claiming(user, email_verified=True), db_session
+        )
+
+        assert not db_session.in_transaction()
+        # Reloaded after the rollback, without a lock
+        assert result["user"].is_active is False
+
     def test_a_subject_without_a_provider_is_not_moved_by_a_verified_email(
         self, service, db_session, make_sso_user
     ):

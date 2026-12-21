@@ -488,54 +488,12 @@ class SSOService:
         email = (user_info.email or "").lower()
         existing_user = _locked_user(db, User.email == email) if email else None
         if existing_user:
-            # A stale or broken link is not trusted, but it stays in place until a
-            # replacement is authorized, so switching the provider back restores it
-            linked_cleanly = (
-                self._validate_sso_linking(existing_user, user_info)
-                and existing_user.external_id
-                and existing_user.sso_provider
-            )
-            if linked_cleanly and existing_user.external_id == user_info.sub:
-                return self._link_existing_user(existing_user, user_info, db)
-            # Any complete link, including one left by another provider, moves only on
-            # a verified email; otherwise whoever can set that address would take it.
-            # A subject with no provider, or on a local-only account, is not a link,
-            # so it follows the preference.
-            has_link = bool(
-                existing_user.external_id
-                and existing_user.sso_provider
-                and existing_user.auth_method in ("hybrid", "sso")
-            )
-            if has_link and user_info.email_verified is True:
-                logger.warning(
-                    "SSO subject replaced on an already linked account",
-                    extra={
-                        "category": "security",
-                        "event": "sso_subject_replaced",
-                        "user_id": existing_user.id,
-                    },
-                )
-                return self._link_existing_user(existing_user, user_info, db)
-            if linked_cleanly:
-                logger.warning(
-                    "Unverified email matched an account linked to another SSO subject",
-                    extra={
-                        "category": "security",
-                        "event": "sso_subject_replace_needs_proof",
-                        "user_id": existing_user.id,
-                    },
-                )
-                return self._prompt_for_link(existing_user, user_info)
-
-            # STEP 3: Account not linked - check user preference
-            preference = existing_user.sso_linking_preference or "always_ask"
-
-            if preference == "auto_link" and user_info.email_verified is True:
-                return self._link_existing_user(existing_user, user_info, db)
-            if preference == "create_separate":
-                # User preference is to always create separate accounts
-                return self._create_new_separate_user(user_info, db)
-            return self._prompt_for_link(existing_user, user_info)
+            try:
+                return self._resolve_email_match(existing_user, user_info, db)
+            finally:
+                # Prompts and refusals never commit; the callback runs on the event
+                # loop, so a held row lock would stall a second callback for it
+                db.rollback()
         # Check if registration is allowed (integration with existing system)
         if not settings.ALLOW_USER_REGISTRATION:
             logger.warning(
@@ -568,6 +526,58 @@ class SSOService:
         )
 
         return {"user": new_user, "is_new_user": True, "auth_method": "sso"}
+
+    def _resolve_email_match(self, existing_user, user_info, db: Session) -> Dict:
+        """Link, prompt for or refuse an account matched by email; existing_user is
+        row-locked, and only a link commits."""
+        # A stale or broken link is not trusted, but it stays in place until a
+        # replacement is authorized, so switching the provider back restores it
+        linked_cleanly = (
+            self._validate_sso_linking(existing_user, user_info)
+            and existing_user.external_id
+            and existing_user.sso_provider
+        )
+        if linked_cleanly and existing_user.external_id == user_info.sub:
+            return self._link_existing_user(existing_user, user_info, db)
+        # Any complete link, including one left by another provider, moves only on
+        # a verified email; otherwise whoever can set that address would take it.
+        # A subject with no provider, or on a local-only account, is not a link,
+        # so it follows the preference.
+        has_link = bool(
+            existing_user.external_id
+            and existing_user.sso_provider
+            and existing_user.auth_method in ("hybrid", "sso")
+        )
+        if has_link and user_info.email_verified is True:
+            logger.warning(
+                "SSO subject replaced on an already linked account",
+                extra={
+                    "category": "security",
+                    "event": "sso_subject_replaced",
+                    "user_id": existing_user.id,
+                },
+            )
+            return self._link_existing_user(existing_user, user_info, db)
+        if linked_cleanly:
+            logger.warning(
+                "Unverified email matched an account linked to another SSO subject",
+                extra={
+                    "category": "security",
+                    "event": "sso_subject_replace_needs_proof",
+                    "user_id": existing_user.id,
+                },
+            )
+            return self._prompt_for_link(existing_user, user_info)
+
+        # STEP 3: Account not linked - check user preference
+        preference = existing_user.sso_linking_preference or "always_ask"
+
+        if preference == "auto_link" and user_info.email_verified is True:
+            return self._link_existing_user(existing_user, user_info, db)
+        if preference == "create_separate":
+            # User preference is to always create separate accounts
+            return self._create_new_separate_user(user_info, db)
+        return self._prompt_for_link(existing_user, user_info)
 
     def _create_new_separate_user(self, user_info, db: Session) -> Dict:
         """Create a new separate user account even when email matches existing user"""
