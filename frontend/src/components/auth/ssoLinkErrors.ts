@@ -8,6 +8,8 @@ const RETRYABLE_LINK_ERRORS = new Set([
   'mfa_code_invalid',
   'mfa_code_reused',
   'mfa_backup_code_reused',
+  // The authenticator cannot be checked, but a backup code can
+  'mfa_secret_unavailable',
   'login_rate_limited',
   'mfa_rate_limited',
 ]);

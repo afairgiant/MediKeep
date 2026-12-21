@@ -142,7 +142,10 @@ def _locked_user(db: Session, *criteria) -> Optional[User]:
     A concurrent password reset or deactivation waits for the link, so the proof
     still holds when the link is committed.
     """
-    return db.query(User).filter(*criteria).with_for_update().first()
+    # populate_existing: an instance already in the session would keep stale values
+    return (
+        db.query(User).filter(*criteria).with_for_update().populate_existing().first()
+    )
 
 
 def _serialize_user_info(user_info) -> Dict:
@@ -492,9 +495,11 @@ class SSOService:
             )
             if linked_cleanly and existing_user.external_id == user_info.sub:
                 return self._link_existing_user(existing_user, user_info, db)
-            # Any existing link, including one left by another provider, moves only on
-            # a verified email; otherwise whoever can set that address would take it
-            if existing_user.external_id and user_info.email_verified is True:
+            # Any complete link, including one left by another provider, moves only on
+            # a verified email; otherwise whoever can set that address would take it.
+            # A subject with no provider is not a link, so it follows the preference.
+            has_link = bool(existing_user.external_id and existing_user.sso_provider)
+            if has_link and user_info.email_verified is True:
                 logger.warning(
                     "SSO subject replaced on an already linked account",
                     extra={
@@ -581,12 +586,20 @@ class SSOService:
         return {"user": new_user, "is_new_user": True, "auth_method": "sso"}
 
     def _link_existing_user(self, existing_user, user_info, db: Session) -> Dict:
-        """Link SSO to existing user account"""
-        # A new identity is a new link, which administrators audit by account_linked_at
-        if (existing_user.external_id, existing_user.sso_provider) != (
+        """Link SSO to existing user account.
+
+        Leaves a deactivated account's link unchanged; the caller's activity check
+        then refuses the sign-in.
+        """
+        new_identity = (existing_user.external_id, existing_user.sso_provider) != (
             user_info.sub,
             settings.SSO_PROVIDER_TYPE,
-        ):
+        )
+        # A refused sign-in must not leave a new sign-in route behind for reactivation
+        if new_identity and not existing_user.is_active:
+            return {"user": existing_user, "is_new_user": False, "auth_method": "sso"}
+        # A new identity is a new link, which administrators audit by account_linked_at
+        if new_identity:
             existing_user.account_linked_at = datetime.utcnow()
             existing_user.sso_metadata = None
         existing_user.external_id = user_info.sub
@@ -734,6 +747,21 @@ class SSOService:
             )
             message, error_code = two_factor_service.code_refusal(rejected)
             raise SSOAccountProofError(message, error_code, user.id) from rejected
+        except two_factor_service.TotpSecretUnavailable as e:
+            logger.warning(
+                "Stored authenticator secret could not be decrypted while linking",
+                extra={
+                    "category": "security",
+                    "event": "mfa_secret_unavailable",
+                    "user_id": user.id,
+                },
+            )
+            # Not the user's mistake, so not a failed attempt: same answer as sign-in
+            raise SSOAuthenticationError(
+                "Authenticator codes cannot be checked on this server right now. "
+                "Use one of your backup codes.",
+                error_code=AuthErrorCode.MFA_SECRET_UNAVAILABLE,
+            ) from e
 
     def resolve_account_conflict(
         self,

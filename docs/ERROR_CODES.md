@@ -89,6 +89,7 @@ user is a 400. Only the sign-in endpoints (login, two-factor verify) refuse with
 | `mfa_code_invalid` | 401 / 400 | Wrong two-factor code at sign-in (401) or in Settings (400) |
 | `mfa_code_reused` | 401 / 400 | Authenticator code already used; wait for the next one |
 | `mfa_backup_code_reused` | 401 / 400 | Backup code already used |
+| `mfa_secret_unavailable` | 401 / 400 | The stored authenticator secret cannot be decrypted; a backup code still works. At sign-in (401) or an SSO link (400) |
 | `sso_not_enabled` | 400 | SSO called while `SSO_ENABLED=false` |
 | `sso_configuration_error` | 400 | Provider config invalid |
 | `sso_initiate_failed` | 400 / 500 | Could not build the authorization URL |

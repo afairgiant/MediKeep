@@ -553,6 +553,8 @@ Base path: `/api/v1/auth/sso`
   - `400` `sso_link_code_required`: the password was right and the account has two-factor
     enrolled; send it again with `code`
   - `400` `mfa_code_invalid`, `mfa_code_reused`, `mfa_backup_code_reused`
+  - `400` `mfa_secret_unavailable`: the server cannot read the stored authenticator secret;
+    a backup code still works. Not counted as a failed attempt
   - `400` `sso_conflict_token_invalid`, `sso_conflict_token_expired`
   - `401` `account_deactivated`: the password was right but the account is deactivated.
     Nothing is linked
@@ -567,7 +569,8 @@ account has no usable password (`auth_method: "sso"`) and the email is not verif
 can prove ownership, so an administrator must set a password first. An account linked under
 a previous `SSO_PROVIDER_TYPE` keeps that link until a new one is made, so switching the
 provider back restores sign-in. A verified email moves that link, or any link to another
-subject, to the new identity without a prompt.
+subject, to the new identity without a prompt. A deactivated account's link is never changed,
+and the callback answers `401` `account_deactivated`.
 
 ### GitHub Manual Linking
 
@@ -593,6 +596,7 @@ subject, to the new identity without a prompt.
     `TWO_FACTOR_ENABLED=false`). A linked GitHub account signs in without the code, so
     creating the link needs one; send it again with `code`. Nothing is linked
   - `400` `mfa_code_invalid`, `mfa_code_reused`, `mfa_backup_code_reused`
+  - `400` `mfa_secret_unavailable`, as for `/auth/sso/resolve-conflict`
   - `401` `account_deactivated`: the password was right but the account is deactivated.
     Nothing is linked
   - `429` `login_rate_limited`, `mfa_rate_limited`

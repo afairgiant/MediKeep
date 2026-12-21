@@ -10,7 +10,9 @@ and endpoints against real User rows; only the provider's network calls are stub
 from unittest.mock import patch
 
 import pytest
+from sqlalchemy import update
 
+from app.api.v1.endpoints import sso as sso_endpoint
 from app.auth.sso.base_provider import SSOUserInfo
 from app.auth.sso.exceptions import SSOAuthenticationError
 from app.auth.sso.providers import GitHubProvider, GoogleProvider, OIDCProvider
@@ -247,6 +249,28 @@ class TestConflictLinkWithTwoFactor:
         assert result["user"].id == local_user.id
         assert key not in _state_storage
 
+    def test_lock_sees_a_deactivation_the_session_has_not(
+        self, service, db_session, local_user
+    ):
+        token = open_conflict(service, db_session, local_user)
+        assert local_user.is_active is True
+        # Written past the session, as another request's commit would be
+        db_session.execute(
+            update(User)
+            .where(User.id == local_user.id)
+            .values(is_active=False)
+            .execution_options(synchronize_session=False)
+        )
+
+        with pytest.raises(SSOAuthenticationError) as raised:
+            service.resolve_account_conflict(
+                token, "link", "auto_link", db_session, password=LOCAL_PASSWORD
+            )
+
+        assert raised.value.error_code == AuthErrorCode.ACCOUNT_DEACTIVATED
+        db_session.refresh(local_user)
+        assert local_user.external_id is None
+
     def test_deactivated_account_is_refused_before_the_code(
         self, service, db_session, local_user
     ):
@@ -327,6 +351,39 @@ class TestProviderSwitchKeepsTheOldLink:
         assert (user.external_id, user.sso_provider) == (ATTACKER_SUB, "oidc")
         assert user.auth_method == "sso"
         assert user.account_linked_at is not None
+
+    def test_verified_email_leaves_a_deactivated_account_link_alone(
+        self, service, db_session, make_sso_user
+    ):
+        user = make_sso_user(
+            username="ssosuspended", auth_method="sso", is_active=False
+        )
+
+        result = service._find_or_create_user(
+            login_claiming(user, email_verified=True), db_session
+        )
+
+        assert result["user"].id == user.id
+        db_session.refresh(user)
+        assert (user.external_id, user.sso_provider) == (
+            "external-ssosuspended",
+            "google",
+        )
+
+    def test_a_subject_without_a_provider_is_not_moved_by_a_verified_email(
+        self, service, db_session, make_sso_user
+    ):
+        user = make_sso_user(username="halflinked", auth_method="hybrid")
+        user.sso_provider = None
+        db_session.commit()
+
+        result = service._find_or_create_user(
+            login_claiming(user, email_verified=True), db_session
+        )
+
+        assert result["conflict"] is True
+        db_session.refresh(user)
+        assert user.external_id == "external-halflinked"
 
     def test_hybrid_account_keeps_its_link_until_the_password_proves_a_new_one(
         self, service, db_session, make_sso_user
@@ -526,6 +583,32 @@ class TestAdvisoryReproduction:
         )
         assert newcomer_login.status_code == 200
 
+    def test_link_is_refused_when_the_token_lookup_misses(
+        self, client, db_session, local_user, attacker_at_the_provider
+    ):
+        token = self.conflict_token(client)
+
+        # The window where another request held the token, then put it back
+        with patch.object(
+            sso_endpoint.sso_service, "conflict_account_id", return_value=None
+        ):
+            response = client.post(
+                RESOLVE_URL,
+                json={
+                    "temp_token": token,
+                    "action": "link",
+                    "preference": "auto_link",
+                    "password": "guess",
+                },
+            )
+
+        assert response.status_code == 400
+        assert (
+            response.headers["X-Error-Code"] == AuthErrorCode.SSO_CONFLICT_TOKEN_INVALID
+        )
+        assert failed_sign_ins(db_session) == []
+        assert f"sso_conflict_{token}" in _state_storage
+
     def test_wrong_code_is_recorded_on_the_account_after_a_rename(
         self, client, db_session, local_user, attacker_at_the_provider
     ):
@@ -549,6 +632,32 @@ class TestAdvisoryReproduction:
         assert response.headers["X-Error-Code"] == AuthErrorCode.MFA_CODE_INVALID
         [row] = failed_sign_ins(db_session)
         assert row.user_id == local_user.id
+
+    def test_unreadable_authenticator_secret_asks_for_a_backup_code(
+        self, client, db_session, local_user, attacker_at_the_provider
+    ):
+        secret, backup_codes = enroll(db_session, local_user)
+        token = self.conflict_token(client)
+        before = mfa_verify_limiter.get_remaining_requests(local_user.id)
+        body = {
+            "temp_token": token,
+            "action": "link",
+            "preference": "auto_link",
+            "password": LOCAL_PASSWORD,
+        }
+
+        with patch(
+            "app.services.two_factor_service._decrypt_secret",
+            side_effect=two_factor_service.TotpSecretUnavailable(),
+        ):
+            refused = client.post(RESOLVE_URL, json={**body, "code": code_at(secret)})
+
+        assert refused.status_code == 400
+        assert refused.headers["X-Error-Code"] == AuthErrorCode.MFA_SECRET_UNAVAILABLE
+        assert failed_sign_ins(db_session) == []
+        assert mfa_verify_limiter.get_remaining_requests(local_user.id) == before
+        linked = client.post(RESOLVE_URL, json={**body, "code": backup_codes[0]})
+        assert linked.status_code == 200
 
     def test_wrong_codes_are_recorded_and_a_lock_alerts_the_owner(
         self,

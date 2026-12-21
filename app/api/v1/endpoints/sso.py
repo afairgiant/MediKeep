@@ -365,10 +365,17 @@ def resolve_account_conflict(
                 code=request.code,
             )
 
-        # The current username: the account may have been renamed since the prompt
-        account_id = sso_service.conflict_account_id(request.temp_token)
-        account = user_crud.get(db, id=account_id) if account_id is not None else None
-        if request.action == "link" and account is not None:
+        if request.action == "link":
+            # The current username: the account may have been renamed since the prompt
+            account_id = sso_service.conflict_account_id(request.temp_token)
+            account = user_crud.get(db, id=account_id) if account_id else None
+            # Also absent while another request holds the token; never check the
+            # password outside the throttle
+            if account is None:
+                raise SSOAuthenticationError(
+                    "Invalid or expired conflict resolution token",
+                    error_code=AuthErrorCode.SSO_CONFLICT_TOKEN_INVALID,
+                )
             result = _throttled_link(req, db, account.username, attempt)
         else:
             result = attempt()
