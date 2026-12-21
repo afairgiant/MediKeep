@@ -370,6 +370,26 @@ class TestProviderSwitchKeepsTheOldLink:
             "google",
         )
 
+    def test_callback_sees_a_deactivation_the_session_has_not(
+        self, service, db_session, make_sso_user
+    ):
+        user = make_sso_user(username="ssoraced", auth_method="sso")
+        assert user.is_active is True
+        # Written past the session, as another request's commit would be
+        db_session.execute(
+            update(User)
+            .where(User.id == user.id)
+            .values(is_active=False)
+            .execution_options(synchronize_session=False)
+        )
+
+        service._find_or_create_user(
+            login_claiming(user, email_verified=True), db_session
+        )
+
+        db_session.refresh(user)
+        assert (user.external_id, user.sso_provider) == ("external-ssoraced", "google")
+
     def test_a_subject_without_a_provider_is_not_moved_by_a_verified_email(
         self, service, db_session, make_sso_user
     ):
@@ -651,12 +671,12 @@ class TestAdvisoryReproduction:
             side_effect=two_factor_service.TotpSecretUnavailable(),
         ):
             refused = client.post(RESOLVE_URL, json={**body, "code": code_at(secret)})
+            linked = client.post(RESOLVE_URL, json={**body, "code": backup_codes[0]})
 
         assert refused.status_code == 400
         assert refused.headers["X-Error-Code"] == AuthErrorCode.MFA_SECRET_UNAVAILABLE
         assert failed_sign_ins(db_session) == []
         assert mfa_verify_limiter.get_remaining_requests(local_user.id) == before
-        linked = client.post(RESOLVE_URL, json={**body, "code": backup_codes[0]})
         assert linked.status_code == 200
 
     def test_wrong_codes_are_recorded_and_a_lock_alerts_the_owner(

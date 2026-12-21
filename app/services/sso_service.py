@@ -484,6 +484,10 @@ class SSOService:
             return self._return_github_manual_linking(user_info)
 
         existing_user = user_crud.get_by_email(db, email=user_info.email)
+        if existing_user:
+            # Fresh and locked through any link commit, so a deactivation meanwhile
+            # cannot be missed by the activity check in _link_existing_user
+            existing_user = _locked_user(db, User.id == existing_user.id)
 
         if existing_user:
             # A stale or broken link is not trusted, but it stays in place until a
