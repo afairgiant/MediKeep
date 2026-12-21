@@ -117,6 +117,8 @@ def run_migrations_online() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        # A failed migration prints its traceback to the container log
+        hide_parameters=True,
     )
 
     with connectable.connect() as connection:

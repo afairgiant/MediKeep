@@ -148,7 +148,14 @@ def _get_rotation_method() -> str:
     return "logrotate" if _is_logrotate_available() else "python"
 
 
-class ConsoleFormatterWithRequestID(logging.Formatter):
+class RedactingFormatter(logging.Formatter):
+    """Text formatter that removes SQL parameter values from what it prints."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        return redact_sql_parameters(super().format(record))
+
+
+class ConsoleFormatterWithRequestID(RedactingFormatter):
     """
     Custom console formatter that includes request ID and key extra fields
     for better debugging in docker logs.
@@ -186,7 +193,8 @@ class ConsoleFormatterWithRequestID(logging.Formatter):
             for field in self._CONSOLE_EXTRA_FIELDS:
                 value = getattr(record, field, None)
                 if value is not None:
-                    extras.append(f"{field}={value}")
+                    # One at a time: redaction can cut to the end of its input
+                    extras.append(f"{field}={redact_sql_parameters(str(value))}")
             if extras:
                 formatted = f"{formatted} | {' '.join(extras)}"
 
@@ -370,7 +378,7 @@ class LoggingConfig:
             console_handler = logging.StreamHandler()
             console_handler.setLevel(logging.INFO)
             console_handler.setFormatter(
-                logging.Formatter(
+                RedactingFormatter(
                     "%(asctime)s EMERGENCY [%(name)s] %(levelname)s: %(message)s"
                 )
             )
