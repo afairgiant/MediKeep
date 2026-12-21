@@ -24,6 +24,7 @@ from app.models.activity_log import ActionType, ActivityLog, LoginFailureReason
 from app.models.models import User
 from app.schemas.user import UserCreate
 from app.services.login_throttle import login_throttle
+from app.services import sso_service as sso_service_module
 from app.services.sso_service import SSOService, _state_storage, _store_state_entry
 from app.services import two_factor_service
 from app.services.two_factor_service import mfa_verify_limiter
@@ -389,6 +390,37 @@ class TestProviderSwitchKeepsTheOldLink:
 
         db_session.refresh(user)
         assert (user.external_id, user.sso_provider) == ("external-ssoraced", "google")
+
+    def test_an_email_changed_after_the_lookup_does_not_link(
+        self, service, db_session, make_sso_user
+    ):
+        user = make_sso_user(username="emailmoved", auth_method="sso")
+        login = login_claiming(user, email_verified=True)
+        real_lock = sso_service_module._locked_user
+
+        def change_email_then_lock(db, *criteria):
+            # Committed by another request while this one waited for the lock
+            db.execute(
+                update(User)
+                .where(User.id == user.id)
+                .values(email="moved@example.com")
+                .execution_options(synchronize_session=False)
+            )
+            return real_lock(db, *criteria)
+
+        with patch.object(
+            sso_service_module, "_locked_user", side_effect=change_email_then_lock
+        ), patch.object(settings, "ALLOW_USER_REGISTRATION", True), patch.object(
+            user_crud, "create_from_sso"
+        ) as create_from_sso:
+            service._find_or_create_user(login, db_session)
+
+        create_from_sso.assert_called_once()
+        db_session.refresh(user)
+        assert (user.external_id, user.sso_provider) == (
+            "external-emailmoved",
+            "google",
+        )
 
     def test_a_subject_without_a_provider_is_not_moved_by_a_verified_email(
         self, service, db_session, make_sso_user
