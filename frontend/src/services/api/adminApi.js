@@ -177,6 +177,10 @@ class AdminApiService extends BaseApiService {
     return this.get('/activity-log', { params: queryParams });
   }
 
+  async getActivityLogEntry(entryId) {
+    return this.get(`/activity-log/${entryId}`);
+  }
+
   async getActivityLogFilters() {
     return this.get('/activity-log/filters');
   }

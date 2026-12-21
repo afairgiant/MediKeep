@@ -103,7 +103,39 @@
     },
     "unknownUser": "Onbekende gebruiker",
     "viewRecord": "{{type}} dossier bekijken",
-    "viewRecordAriaLabel": "{{type}} #{{id}} bekijken"
+    "viewRecordAriaLabel": "{{type}} #{{id}} bekijken",
+    "dialog": {
+      "title": "Auditregel",
+      "affectedRecord": "Betrokken record",
+      "openRecord": "Record openen",
+      "message": "Bericht",
+      "ipAddress": "IP-adres",
+      "details": "Details",
+      "detailsError": "De details konden niet worden geladen.",
+      "tool": "Tool",
+      "returned": "Teruggegeven records",
+      "tokenPrefix": "Tokenvoorvoegsel",
+      "signInMethod": "Aanmeldmethode",
+      "lockoutEnded": "Blokkering beëindigd",
+      "tagChange": "Tagwijziging",
+      "recordsChanged": "Gewijzigde records",
+      "entriesDeleted": "Verwijderde regels",
+      "cutoff": "Regels verwijderd die ouder zijn dan",
+      "reopenError": "De auditregel kon niet opnieuw worden geopend.",
+      "tokensRevoked": "Ingetrokken AI-toegangstokens"
+    },
+    "signInMethods": {
+      "password": "Wachtwoord",
+      "sso": "Single sign-on",
+      "totp": "Authenticatorcode",
+      "backup_code": "Back-upcode",
+      "trusted_device": "Vertrouwd apparaat"
+    },
+    "tagOperations": {
+      "rename": "Hernoemd",
+      "delete": "Verwijderd",
+      "replace": "Vervangen"
+    }
   },
   "backup": {
     "existingBackups": {

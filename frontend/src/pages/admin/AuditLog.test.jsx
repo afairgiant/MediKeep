@@ -9,7 +9,13 @@ vi.hoisted(() => {
   };
 });
 
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import {
+  render,
+  screen,
+  waitFor,
+  fireEvent,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { MantineProvider } from '@mantine/core';
 
@@ -47,14 +53,22 @@ vi.mock('../../hooks/useFeatureFlags', () => ({
   }),
 }));
 
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async importOriginal => ({
+  ...(await importOriginal()),
+  useNavigate: () => mockNavigate,
+}));
+
 // Mock the admin API service
 const mockGetActivityLog = vi.fn();
+const mockGetActivityLogEntry = vi.fn();
 const mockGetActivityLogFilters = vi.fn();
 const mockExportActivityLog = vi.fn();
 
 vi.mock('../../services/api/adminApi', () => ({
   adminApiService: {
     getActivityLog: (...args) => mockGetActivityLog(...args),
+    getActivityLogEntry: (...args) => mockGetActivityLogEntry(...args),
     getActivityLogFilters: (...args) => mockGetActivityLogFilters(...args),
     exportActivityLog: (...args) => mockExportActivityLog(...args),
   },
@@ -428,7 +442,9 @@ describe('AuditLog failed sign-ins', () => {
   it('names an unknown username as an unknown user, not System', async () => {
     renderAuditLog();
 
-    expect(await screen.findByText('auditLog.unknownUser')).toBeInTheDocument();
+    expect(
+      await screen.findByText('admin:auditLog.unknownUser')
+    ).toBeInTheDocument();
     expect(screen.queryByText('System')).not.toBeInTheDocument();
   });
 });
@@ -656,5 +672,198 @@ describe('AuditLog agent activity', () => {
         expect.objectContaining({ actor_type: 'mcp' })
       );
     });
+  });
+});
+
+describe('AuditLog record dialog', () => {
+  const entry = extra => ({ ...mockData.items[0], ...extra });
+  const show = (...items) => {
+    mockGetActivityLog.mockResolvedValue({
+      ...mockData,
+      items,
+      total: items.length,
+    });
+    renderAuditLog();
+  };
+  const openRow = async description => {
+    fireEvent.click(await screen.findByText(description));
+    return screen.findByRole('dialog');
+  };
+  // A field is its label followed by its value
+  const field = (dialog, label) =>
+    within(dialog).getByText(label).parentElement;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    flags.mcp = false;
+    flags.loading = false;
+    mockGetActivityLogFilters.mockResolvedValue(mockFilters);
+  });
+
+  it('shows the whole entry when its row is clicked', async () => {
+    const description = `Admin reset password for user: ${'x'.repeat(80)}`;
+    show(entry({ description }));
+
+    const dialog = await openRow(description);
+
+    expect(within(dialog).getByText('Audit record')).toBeInTheDocument();
+    expect(within(dialog).getByText(description)).toBeInTheDocument();
+    expect(field(dialog, 'IP address')).toHaveTextContent('127.0.0.1');
+    expect(field(dialog, 'Affected record')).toHaveTextContent('Patient #42');
+    expect(within(dialog).getByText(FIREFOX)).toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Open record' })
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/admin/models/patient/42',
+      expect.anything()
+    );
+  });
+
+  it('opens a deleted entry, with no record to open', async () => {
+    show(mockData.items[1]);
+
+    const dialog = await openRow('Deleted medication record');
+
+    expect(field(dialog, 'Affected record')).toHaveTextContent(
+      'Medication #10'
+    );
+    expect(
+      within(dialog).queryByRole('button', { name: 'Open record' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the link icon going straight to the record', async () => {
+    show(mockData.items[0]);
+    const icon = await screen.findByRole('button', { name: /^View / });
+
+    // Enter on a button becomes a click unless a handler above cancels it
+    expect(fireEvent.keyDown(icon, { key: 'Enter' })).toBe(true);
+    fireEvent.click(icon);
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/admin/models/patient/42',
+      expect.anything()
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each(['Enter', ' '])('opens from the keyboard (%j)', async key => {
+    show(mockData.items[1]);
+    const row = (await screen.findByText('Deleted medication record')).closest(
+      'tr'
+    );
+
+    fireEvent.keyDown(row, { key });
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('asks for no details when an entry can have none', async () => {
+    // "method" means the parser here, which is not shown
+    show(entry({ action: 'pdf_ocr_extraction', entity_type: 'lab_result' }));
+
+    const dialog = await openRow('Created patient record for John Doe');
+
+    expect(mockGetActivityLogEntry).not.toHaveBeenCalled();
+    expect(within(dialog).queryByText('Details')).not.toBeInTheDocument();
+  });
+
+  it('shows only the chosen details of an agent entry', async () => {
+    mockGetActivityLogEntry.mockResolvedValue({
+      details: {
+        tool: 'list_records',
+        returned: 0,
+        mcp_token_prefix: 'mk_ab12',
+        category: 'lab_results',
+        mcp_client: 'Claude Desktop',
+      },
+    });
+    show(
+      entry({
+        action: 'viewed',
+        actor_type: 'mcp',
+        agent_token_name: 'A token with a name too long to fit a table cell',
+      })
+    );
+
+    const dialog = await openRow('Created patient record for John Doe');
+    await within(dialog).findByText('list_records');
+
+    expect(mockGetActivityLogEntry).toHaveBeenCalledWith(1);
+    expect(field(dialog, 'Records returned')).toHaveTextContent('0');
+    expect(field(dialog, 'Token prefix')).toHaveTextContent('mk_ab12');
+    expect(within(dialog).queryByText('lab_results')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      { action: 'login', entity_type: 'user' },
+      { method: 'backup_code' },
+      'Sign-in method',
+      'backup_code',
+    ],
+    [
+      { action: 'updated', entity_type: 'tag' },
+      {
+        operation: 'rename',
+        records_changed: { medication: 2, lab_result: 1 },
+      },
+      'Records changed',
+      'Medication: 2, lab result: 1',
+    ],
+    [
+      { action: 'updated', entity_type: 'user' },
+      { revoked_count: '2' },
+      'AI access tokens revoked',
+      '2',
+    ],
+    [
+      { action: 'maintenance_completed', entity_type: 'system' },
+      { deleted: 44, cutoff: '2026-11-20T17:38:05+00:00' },
+      'Entries deleted',
+      '44',
+    ],
+    [
+      { action: 'sign_in_lockout_cleared', entity_type: 'user' },
+      { ended_at: '2026-11-20T17:38:05+00:00' },
+      'Lockout ended',
+      '2026-11-20T17:38:05+00:00',
+    ],
+  ])('shows the details of %o', async (extra, details, label, value) => {
+    mockGetActivityLogEntry.mockResolvedValue({ details });
+    show(entry(extra));
+
+    const dialog = await openRow('Created patient record for John Doe');
+
+    await within(dialog).findByText(label);
+    expect(field(dialog, label)).toHaveTextContent(value);
+  });
+
+  it('leaves out the section when nothing is stored', async () => {
+    mockGetActivityLogEntry.mockResolvedValue({ details: null });
+    show(entry({ action: 'login' }));
+
+    const dialog = await openRow('Created patient record for John Doe');
+
+    await waitFor(() =>
+      expect(within(dialog).queryByText('Details')).not.toBeInTheDocument()
+    );
+  });
+
+  it('says when the details cannot be loaded, and tries again', async () => {
+    mockGetActivityLogEntry
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValue({ details: { method: 'password' } });
+    show(entry({ action: 'login' }));
+
+    const dialog = await openRow('Created patient record for John Doe');
+    await within(dialog).findByText('The details could not be loaded.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retry' }));
+
+    expect(await within(dialog).findByText('password')).toBeInTheDocument();
   });
 });

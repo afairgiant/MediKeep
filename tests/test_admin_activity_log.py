@@ -144,6 +144,46 @@ class TestGetActivityLog:
         # deleted medication (10 hours ago) or login (2 days ago)
         assert data["total"] == 5
 
+    def test_date_range_takes_zoned_bounds(
+        self, admin_client, db_session, test_admin_user
+    ):
+        """The page sends a local day's start and end as UTC instants."""
+        # 5 to 10 December as days in New York, five hours behind UTC
+        stamps = {
+            "before": datetime(2026, 12, 5, 4, 59, 59),
+            "first": datetime(2026, 12, 5, 5, 0, 0),
+            "last": datetime(2026, 12, 11, 4, 59, 59),
+            "after": datetime(2026, 12, 11, 5, 0, 0),
+        }
+        for name, stamp in stamps.items():
+            db_session.add(
+                ActivityLog(
+                    user_id=test_admin_user.id,
+                    action=ActionType.VIEWED,
+                    entity_type=EntityType.PATIENT,
+                    description=name,
+                    timestamp=stamp,
+                )
+            )
+        db_session.commit()
+
+        response = admin_client.get(
+            "/api/v1/admin/activity-log"
+            "?start_date=2026-12-05T05:00:00.000Z"
+            "&end_date=2026-12-11T04:59:59.999Z"
+        )
+
+        assert response.status_code == 200
+        found = {item["description"] for item in response.json()["items"]}
+        assert found == {"first", "last"}
+
+    @pytest.mark.parametrize("bad", ["yesterday", "2026-13-45", "' OR 1=1 --"])
+    def test_date_range_refuses_what_is_not_a_date(self, admin_client, bad):
+        response = admin_client.get(
+            "/api/v1/admin/activity-log", params={"start_date": bad}
+        )
+        assert response.status_code == 422
+
     def test_items_have_expected_fields(self, admin_client, sample_activities):
         response = admin_client.get("/api/v1/admin/activity-log")
         assert response.status_code == 200
@@ -274,6 +314,24 @@ class TestGetActivityLogFilters:
         assert entity_map["patient"] == "Patient"
         assert entity_map["lab_result"] == "Lab Result"
 
+    def test_entity_types_are_sorted_by_display_name(self, admin_client):
+        response = admin_client.get("/api/v1/admin/activity-log/filters")
+
+        labels = [option["label"] for option in response.json()["entity_types"]]
+        assert labels == sorted(labels, key=str.casefold)
+        assert "Medical Equipment" in labels
+
+    @pytest.mark.parametrize(
+        "constants, listed",
+        [
+            (EntityType, EntityType.get_all_types),
+            (ActionType, ActionType.get_all_actions),
+        ],
+    )
+    def test_every_constant_is_offered_as_a_filter(self, constants, listed):
+        defined = {value for name, value in vars(constants).items() if name.isupper()}
+        assert set(listed()) == defined
+
     def test_users_include_active_users(
         self, admin_client, sample_activities, test_admin_user
     ):
@@ -301,4 +359,86 @@ class TestActivityLogAuth:
 
     def test_unauthenticated_gets_401_on_list(self, client):
         response = client.get("/api/v1/admin/activity-log")
+        assert response.status_code == 401
+
+
+class TestGetActivityLogEntry:
+    """Tests for GET /api/v1/admin/activity-log/{entry_id}"""
+
+    def _entry(self, db_session, user_id, **fields):
+        entry = ActivityLog(
+            user_id=user_id,
+            action=ActionType.LOGIN,
+            entity_type=EntityType.USER,
+            description="User logged in",
+            timestamp=datetime.utcnow(),
+            **fields,
+        )
+        db_session.add(entry)
+        db_session.commit()
+        db_session.refresh(entry)
+        return entry
+
+    def test_returns_the_entry_with_its_stored_details(
+        self, admin_client, db_session, test_admin_user
+    ):
+        entry = self._entry(
+            db_session,
+            test_admin_user.id,
+            event_metadata={"method": "sso"},
+            ip_address="10.0.0.1",
+        )
+
+        response = admin_client.get(f"/api/v1/admin/activity-log/{entry.id}")
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["id"] == entry.id
+        assert data["username"] == test_admin_user.username
+        assert data["description"] == "User logged in"
+        assert data["ip_address"] == "10.0.0.1"
+        assert data["details"] == {"method": "sso"}
+
+    @pytest.mark.parametrize("stored", [None, ["not", "an", "object"], "text"])
+    def test_details_are_null_when_there_is_no_object(
+        self, admin_client, db_session, test_admin_user, stored
+    ):
+        entry = self._entry(db_session, test_admin_user.id, event_metadata=stored)
+
+        response = admin_client.get(f"/api/v1/admin/activity-log/{entry.id}")
+
+        assert response.status_code == 200
+        assert response.json()["details"] is None
+
+    def test_the_list_does_not_carry_details(
+        self, admin_client, db_session, test_admin_user
+    ):
+        self._entry(db_session, test_admin_user.id, event_metadata={"method": "sso"})
+
+        response = admin_client.get("/api/v1/admin/activity-log")
+
+        assert "details" not in response.json()["items"][0]
+
+    def test_missing_entry_is_404(self, admin_client):
+        response = admin_client.get("/api/v1/admin/activity-log/999999")
+        assert response.status_code == 404
+
+    @pytest.mark.parametrize(
+        "entry_id", ["0", "-1", "abc", "1.5", "99999999999999999999", "1 OR 1=1"]
+    )
+    def test_hostile_ids_are_refused(self, admin_client, entry_id):
+        response = admin_client.get(f"/api/v1/admin/activity-log/{entry_id}")
+        assert response.status_code == 422
+
+    def test_non_admin_gets_403(
+        self, authenticated_client, db_session, test_admin_user
+    ):
+        entry = self._entry(db_session, test_admin_user.id)
+
+        response = authenticated_client.get(f"/api/v1/admin/activity-log/{entry.id}")
+
+        assert response.status_code == 403
+
+    def test_unauthenticated_gets_401(self, client):
+        response = client.get("/api/v1/admin/activity-log/1")
         assert response.status_code == 401

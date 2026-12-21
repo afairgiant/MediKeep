@@ -267,6 +267,7 @@ class EntityType:
             cls.SYMPTOM,
             cls.INJURY,
             cls.INJURY_TYPE,
+            cls.MEDICAL_EQUIPMENT,
             cls.BLOOD_DONATION,
             cls.IMAGING_STUDY,
             cls.TAG,

@@ -103,7 +103,39 @@
     },
     "unknownUser": "Okänd användare",
     "viewRecord": "Visa {{type}}-post",
-    "viewRecordAriaLabel": "Visa {{type}} #{{id}}"
+    "viewRecordAriaLabel": "Visa {{type}} #{{id}}",
+    "dialog": {
+      "title": "Granskningspost",
+      "affectedRecord": "Berörd post",
+      "openRecord": "Öppna posten",
+      "message": "Meddelande",
+      "ipAddress": "IP-adress",
+      "details": "Detaljer",
+      "detailsError": "Det gick inte att läsa in detaljerna.",
+      "tool": "Verktyg",
+      "returned": "Returnerade poster",
+      "tokenPrefix": "Tokenprefix",
+      "signInMethod": "Inloggningsmetod",
+      "lockoutEnded": "Spärren upphörde",
+      "tagChange": "Taggändring",
+      "recordsChanged": "Ändrade poster",
+      "entriesDeleted": "Raderade loggposter",
+      "cutoff": "Tog bort loggposter äldre än",
+      "reopenError": "Det gick inte att öppna granskningsposten igen.",
+      "tokensRevoked": "Återkallade AI-åtkomsttokens"
+    },
+    "signInMethods": {
+      "password": "Lösenord",
+      "sso": "Enkel inloggning",
+      "totp": "Autentiseringskod",
+      "backup_code": "Reservkod",
+      "trusted_device": "Betrodd enhet"
+    },
+    "tagOperations": {
+      "rename": "Bytte namn",
+      "delete": "Raderad",
+      "replace": "Ersatt"
+    }
   },
   "backup": {
     "existingBackups": {
