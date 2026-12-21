@@ -13,9 +13,10 @@ from app.crud import imaging_study as imaging_study_crud
 from app.models.associations import (
     EncounterImagingStudy,
     ImagingStudyCondition,
+    ImagingStudyLabResult,
     ImagingStudyProcedure,
 )
-from app.models.clinical import Condition, Encounter
+from app.models.clinical import Condition, Encounter, Medication
 from app.models.imaging import ImagingStudy
 from app.models.labs import LabResult
 from app.models.models import EntityFile
@@ -79,6 +80,9 @@ def _record(db, kind, patient_id):
         ),
         "lab-result": lambda: LabResult(
             patient_id=patient_id, test_name="Panel", status="completed"
+        ),
+        "medication": lambda: Medication(
+            patient_id=patient_id, medication_name="Contrast"
         ),
     }[kind]
     record = build()
@@ -147,6 +151,7 @@ class TestConvert:
             ("visit", "visit", EncounterImagingStudy, "encounter_id"),
             ("visit", "encounter", EncounterImagingStudy, "encounter_id"),
             ("condition", "condition", ImagingStudyCondition, "condition_id"),
+            ("lab-result", "lab-result", ImagingStudyLabResult, "lab_result_id"),
         ],
     )
     def test_study_is_linked_to_the_attachments_record(
@@ -187,8 +192,8 @@ class TestConvert:
     def test_other_record_types_are_converted_without_a_link(
         self, client, db_session, patient, authenticated_headers
     ):
-        record = _record(db_session, "lab-result", patient.id)
-        attachment = _attachment(db_session, record, "lab-result", dicom_bytes())
+        record = _record(db_session, "medication", patient.id)
+        attachment = _attachment(db_session, record, "medication", dicom_bytes())
 
         job = _convert(client, authenticated_headers, attachment.id).json()
 

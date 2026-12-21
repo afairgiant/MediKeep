@@ -799,7 +799,7 @@ class LabResultProcedure(Base):
 
 
 # =============================================================================
-# Imaging Study - Procedure / Condition Link Tables
+# Imaging Study - Procedure / Condition / Lab Result Link Tables
 # =============================================================================
 
 
@@ -868,5 +868,30 @@ class ImagingStudyCondition(ImagingStudyLinkMixin, Base):
         Index("idx_imaging_study_condition_condition_id", "condition_id"),
         UniqueConstraint(
             "imaging_study_id", "condition_id", name="uq_imaging_study_condition"
+        ),
+    )
+
+
+class ImagingStudyLabResult(ImagingStudyLinkMixin, Base):
+    """Junction table linking imaging studies to lab results."""
+
+    __tablename__ = "imaging_study_lab_results"
+
+    lab_result_id = Column(
+        Integer, ForeignKey("lab_results.id", ondelete="CASCADE"), nullable=False
+    )
+
+    imaging_study = orm_relationship(
+        "ImagingStudy", back_populates="lab_result_relationships"
+    )
+    lab_result = orm_relationship(
+        "LabResult", back_populates="imaging_study_relationships"
+    )
+
+    __table_args__ = (
+        Index("idx_imaging_study_lab_result_imaging_study_id", "imaging_study_id"),
+        Index("idx_imaging_study_lab_result_lab_result_id", "lab_result_id"),
+        UniqueConstraint(
+            "imaging_study_id", "lab_result_id", name="uq_imaging_study_lab_result"
         ),
     )

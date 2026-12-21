@@ -180,7 +180,7 @@
   "scan": {
     "button": "In Anhängen suchen",
     "title": "Bildgebung in Anhängen suchen",
-    "intro": "Diese Anhänge sehen nach Bilddateien aus. Die Bilder der ausgewählten werden zu den Bildgebungsuntersuchungen hinzugefügt und mit ihrem Eintrag verknüpft, wenn es sich um einen Eingriff, einen Besuch oder eine Erkrankung handelt.",
+    "intro": "Diese Anhänge sehen nach Bilddateien aus. Die Bilder der ausgewählten werden zu den Bildgebungsuntersuchungen hinzugefügt und mit ihrem Eintrag verknüpft, wenn es sich um einen Eingriff, einen Besuch, eine Erkrankung oder ein Laborergebnis handelt.",
     "loading": "Anhänge werden durchsucht...",
     "loadError": "Die Anhänge konnten nicht geprüft werden. Versuchen Sie es gleich noch einmal.",
     "retry": "Erneut versuchen",

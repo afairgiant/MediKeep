@@ -180,7 +180,7 @@
   "scan": {
     "button": "Chercher dans les pièces jointes",
     "title": "Chercher de l'imagerie dans les pièces jointes",
-    "intro": "Ces pièces jointes ressemblent à des fichiers d'imagerie. Les images de celles que vous choisissez sont ajoutées aux examens d'imagerie, et liées à leur enregistrement lorsqu'il s'agit d'une intervention, d'une visite ou d'une affection.",
+    "intro": "Ces pièces jointes ressemblent à des fichiers d'imagerie. Les images de celles que vous choisissez sont ajoutées aux examens d'imagerie, et liées à leur enregistrement lorsqu'il s'agit d'une intervention, d'une visite, d'une affection ou d'un résultat de laboratoire.",
     "loading": "Examen des pièces jointes...",
     "loadError": "Les pièces jointes n'ont pas pu être vérifiées. Réessayez dans un instant.",
     "retry": "Réessayer",

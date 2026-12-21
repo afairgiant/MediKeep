@@ -130,6 +130,7 @@ vi.mock('../../../services/api', () => ({
     getPatientTreatments: vi.fn(() => Promise.resolve([])),
     getLabResultTreatments: vi.fn(() => Promise.resolve([])),
     createLabResultTreatment: vi.fn(() => Promise.resolve({})),
+    createRecordImagingStudyLinksBulk: vi.fn(() => Promise.resolve([])),
   },
 }));
 vi.mock('../../../services/logger', () => ({
@@ -730,6 +731,60 @@ describe('Lab Results Page Integration Tests', () => {
           lab_result_id: 55,
           medication_id: 41,
           relevance_note: 'm',
+        });
+      } finally {
+        pendingLinks.current = null;
+        localStorage.getItem.mockReset();
+      }
+    });
+
+    test('links the imaging studies chosen in the Add form, grouped by note (#1439)', async () => {
+      const { apiService } = await import('../../../services/api');
+      apiService.createRecordImagingStudyLinksBulk.mockClear();
+      pendingLinks.current = {
+        conditions: [],
+        encounters: [],
+        medications: [],
+        procedures: [],
+        treatments: [],
+        imagingStudies: [
+          { entityId: 61, relevanceNote: 'follow-up', purpose: null },
+          { entityId: 62, relevanceNote: 'follow-up', purpose: null },
+          { entityId: 63, relevanceNote: null, purpose: null },
+        ],
+      };
+      localStorage.getItem.mockImplementation(key =>
+        key === 'medikeep_labresults_advanced_create' ? 'true' : null
+      );
+      try {
+        useMedicalData.mockReturnValue({
+          ...defaultMedicalData,
+          createItem: vi.fn().mockResolvedValue({ id: 56 }),
+        });
+        renderWithPatient(<LabResults />);
+        await userEvent.click(screen.getByTestId('add-button'));
+        const form = await screen.findByTestId('form-modal');
+        fireEvent.change(within(form).getByLabelText('Test Name *'), {
+          target: { value: 'CBC', name: 'test_name' },
+        });
+        fireEvent.click(within(form).getByText('Submit'));
+
+        await waitFor(() => {
+          expect(
+            apiService.createRecordImagingStudyLinksBulk
+          ).toHaveBeenCalledTimes(2);
+        });
+        expect(
+          apiService.createRecordImagingStudyLinksBulk
+        ).toHaveBeenCalledWith('lab-results', 56, {
+          imaging_study_ids: [61, 62],
+          relevance_note: 'follow-up',
+        });
+        expect(
+          apiService.createRecordImagingStudyLinksBulk
+        ).toHaveBeenCalledWith('lab-results', 56, {
+          imaging_study_ids: [63],
+          relevance_note: null,
         });
       } finally {
         pendingLinks.current = null;

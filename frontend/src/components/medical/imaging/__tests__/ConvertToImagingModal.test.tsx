@@ -157,18 +157,21 @@ describe('ConvertToImagingModal', () => {
     getRecordEncounterLinks.mockResolvedValue([]);
   });
 
-  it('says the study is linked to records that take links', () => {
-    renderModal('visit');
+  it.each(['visit', 'lab-result'])(
+    'says the study is linked to a %s, which takes links',
+    entityType => {
+      renderModal(entityType);
 
-    expect(
-      screen.getByText(
-        'The images in cd.zip will be added to Imaging Studies and linked to this record.'
-      )
-    ).toBeInTheDocument();
-  });
+      expect(
+        screen.getByText(
+          'The images in cd.zip will be added to Imaging Studies and linked to this record.'
+        )
+      ).toBeInTheDocument();
+    }
+  );
 
   it('does not promise a link for other records', () => {
-    renderModal('lab-result');
+    renderModal('medication');
 
     expect(
       screen.getByText('The images in cd.zip will be added to Imaging Studies.')

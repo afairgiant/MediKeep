@@ -2,12 +2,14 @@ import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { Tabs } from '@mantine/core';
 import {
+  IconBodyScan,
   IconClipboardHeart,
   IconHeartbeat,
   IconPill,
   IconScissors,
   IconStethoscope,
 } from '@tabler/icons-react';
+import { useRecordLinkCounts } from '../../../hooks/useRecordLinkCounts';
 import { useTabLabel } from '../../../hooks/useTabLabel';
 import RecordVisitsTabButton, {
   useRecordVisitsCount,
@@ -15,7 +17,8 @@ import RecordVisitsTabButton, {
 import { LinkTabMenu, useLinkTabVisibility } from '../../shared/LinkTabMenu';
 
 // One tab per kind of record a lab result links to. The Visits tab is rendered separately
-// (it keeps its own count); the others take theirs from `counts`.
+// (it keeps its own count); the others take theirs from `counts`, except Imaging Studies,
+// whose count these buttons load.
 export const LAB_LINK_TABS = [
   {
     value: 'rel-conditions',
@@ -37,6 +40,12 @@ export const LAB_LINK_TABS = [
     Icon: IconScissors,
   },
   {
+    value: 'rel-imaging-studies',
+    countKey: 'imagingStudies',
+    labelKey: 'shared:categories.imaging_studies',
+    Icon: IconBodyScan,
+  },
+  {
     value: 'rel-treatments',
     countKey: 'treatments',
     labelKey: 'shared:categories.treatments',
@@ -54,6 +63,7 @@ export const LAB_LINK_TABS = [
  * - counts: { conditions, medications, procedures, treatments }, each { count, loading }
  *   (see listCountState); for an unsaved lab result these are the pending links
  * - pendingVisitLinks: visits chosen in the Add form
+ * - pendingImagingStudyLinks: imaging studies chosen in the Add form
  * - isViewMode: the read-only dialog
  * - activeTab: the open tab; a type opened from the "Link" menu stays while it is open
  *   (required unless isViewMode)
@@ -64,6 +74,7 @@ const LabResultLinkTabButtons = ({
   labResultId,
   counts = {},
   pendingVisitLinks,
+  pendingImagingStudyLinks,
   isViewMode = false,
   activeTab,
   onSelectTab,
@@ -75,14 +86,18 @@ const LabResultLinkTabButtons = ({
     labResultId,
     pendingVisitLinks
   );
+  const { imagingStudies } = useRecordLinkCounts('lab-results', labResultId, {
+    imagingStudies: pendingImagingStudyLinks,
+  });
+  const allCounts = { ...counts, imagingStudies };
 
   const { isShown, hidden } = useLinkTabVisibility(
     LAB_LINK_TABS.map(({ value, countKey, labelKey, Icon }) => ({
       key: value,
       label: countKey ? t(labelKey) : t('shared:tabs.visits', 'Visits'),
       icon: Icon ?? IconStethoscope,
-      count: countKey ? counts[countKey]?.count : visitsCount.count,
-      loading: countKey ? counts[countKey]?.loading : visitsCount.loading,
+      count: countKey ? allCounts[countKey]?.count : visitsCount.count,
+      loading: countKey ? allCounts[countKey]?.loading : visitsCount.loading,
     })),
     activeTab
   );
@@ -93,7 +108,7 @@ const LabResultLinkTabButtons = ({
         if (!isShown(value)) return null;
         return countKey ? (
           <Tabs.Tab key={value} value={value} leftSection={<Icon size={16} />}>
-            {tabLabel(t(labelKey), counts[countKey]?.count)}
+            {tabLabel(t(labelKey), allCounts[countKey]?.count)}
           </Tabs.Tab>
         ) : (
           <RecordVisitsTabButton
@@ -134,6 +149,7 @@ LabResultLinkTabButtons.propTypes = {
     treatments: countStateShape,
   }),
   pendingVisitLinks: PropTypes.array,
+  pendingImagingStudyLinks: PropTypes.array,
   isViewMode: PropTypes.bool,
   activeTab: requiredUnlessViewMode(PropTypes.string),
   onSelectTab: requiredUnlessViewMode(PropTypes.func),

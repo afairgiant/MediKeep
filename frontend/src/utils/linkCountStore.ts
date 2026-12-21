@@ -21,6 +21,10 @@ interface KeyLoad {
   holders: number;
   /** The load in flight, shared by every holder */
   controller?: AbortController;
+  /** The latest holder's loader, for a reload */
+  load?: (_signal: AbortSignal) => Promise<number>;
+  /** The count is kept but out of date until a reload settles */
+  stale?: boolean;
   /** Set while no holder is left, until the count is dropped */
   releaseTimer?: ReturnType<typeof setTimeout>;
 }
@@ -140,10 +144,12 @@ export interface LinkCountLoader {
 const startLoad = (
   key: string,
   state: KeyLoad,
-  load: LinkCountLoader['load']
+  load: LinkCountLoader['load'],
+  keepCount = false
 ) => {
   // Forget a failed attempt, so the key reads as loading again
-  clearLinkCount(key);
+  if (!keepCount) clearLinkCount(key);
+  state.stale = keepCount;
   const controller = new AbortController();
   state.controller = controller;
   const reportsAtStart = reports.get(key) ?? 0;
@@ -153,11 +159,13 @@ const startLoad = (
     .then(count => {
       if (controller.signal.aborted) return;
       state.controller = undefined;
+      state.stale = false;
       if (!superseded()) publishCount(key, count);
     })
     .catch(err => {
       if (controller.signal.aborted) return;
       state.controller = undefined;
+      state.stale = false;
       if (superseded()) return;
       markLinkCountFailed(key);
       logger.error('link_count_load_failed', {
@@ -187,7 +195,14 @@ const acquireKey = (key: string, load: LinkCountLoader['load']) => {
     state.releaseTimer = undefined;
   }
   state.holders += 1;
-  if (counts.has(key) || state.controller) return;
+  state.load = load;
+  if (state.controller) return;
+  // A reload cut short when the last holder left still owes a fresh count
+  if (state.stale) {
+    startLoad(key, state, load, true);
+    return;
+  }
+  if (counts.has(key)) return;
   startLoad(key, state, load);
 };
 
@@ -229,6 +244,18 @@ export const useLoadLinkCounts = (
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature, enabled]);
+};
+
+/**
+ * Loads every held count again, after links were made outside the link tabs. A known
+ * count stays shown until its new one arrives, so no tab disappears meanwhile.
+ */
+export const reloadLinkCounts = () => {
+  loads.forEach((state, key) => {
+    if (state.holders === 0 || !state.load) return;
+    state.controller?.abort();
+    startLoad(key, state, state.load, true);
+  });
 };
 
 /** For tests: forgets every count, load and pending timer. */

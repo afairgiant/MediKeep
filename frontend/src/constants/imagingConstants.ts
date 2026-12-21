@@ -80,6 +80,7 @@ export const IMAGING_LINKED_RECORD_TYPES = [
   'visit',
   'encounter',
   'condition',
+  'lab-result',
 ];
 
 /** Standard CT window presets in Hounsfield units. */
