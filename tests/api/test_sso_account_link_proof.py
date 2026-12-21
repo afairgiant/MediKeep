@@ -20,6 +20,7 @@ from app.crud.user import user as user_crud
 from app.events.security_events import BackupCodeUsedEvent, TwoFactorFailuresEvent
 from app.models.activity_log import ActionType, ActivityLog, LoginFailureReason
 from app.models.models import User
+from app.schemas.user import UserCreate
 from app.services.login_throttle import login_throttle
 from app.services.sso_service import SSOService, _state_storage, _store_state_entry
 from app.services import two_factor_service
@@ -139,13 +140,13 @@ class TestConflictLinkNeedsThePassword:
 
         assert_unlinked(db_session, local_user)
 
-    def test_conflict_token_names_the_account_for_the_throttle(
+    def test_conflict_token_names_the_account_by_id(
         self, service, db_session, local_user
     ):
         token = open_conflict(service, db_session, local_user)
 
-        assert service.conflict_username(token) == local_user.username
-        assert service.conflict_username("never-issued") is None
+        assert service.conflict_account_id(token) == local_user.id
+        assert service.conflict_account_id("never-issued") is None
 
 
 class TestConflictLinkWithTwoFactor:
@@ -222,6 +223,30 @@ class TestConflictLinkWithTwoFactor:
         )
         assert f"sso_conflict_{token}" in _state_storage
 
+    def test_token_is_held_while_the_link_runs_and_a_sweep_cannot_fail_it(
+        self, service, db_session, local_user
+    ):
+        token = open_conflict(service, db_session, local_user)
+        key = f"sso_conflict_{token}"
+        real_link = service._link_existing_user
+        seen = []
+
+        def link_during_a_sweep(*args):
+            seen.append(key in _state_storage)
+            _state_storage.pop(key, None)
+            return real_link(*args)
+
+        with patch.object(
+            service, "_link_existing_user", side_effect=link_during_a_sweep
+        ):
+            result = service.resolve_account_conflict(
+                token, "link", "auto_link", db_session, password=LOCAL_PASSWORD
+            )
+
+        assert seen == [False]
+        assert result["user"].id == local_user.id
+        assert key not in _state_storage
+
     def test_deactivated_account_is_refused_before_the_code(
         self, service, db_session, local_user
     ):
@@ -263,7 +288,7 @@ class TestConflictLinkWithTwoFactor:
 
 
 class TestProviderSwitchKeepsTheOldLink:
-    """A changed SSO_PROVIDER_TYPE resets every old link before the prompt is chosen."""
+    """A changed SSO_PROVIDER_TYPE leaves old links in place until a new one is allowed."""
 
     @pytest.fixture(autouse=True)
     def switched_provider(self, monkeypatch):
@@ -287,6 +312,21 @@ class TestProviderSwitchKeepsTheOldLink:
         monkeypatch.setattr(settings, "SSO_PROVIDER_TYPE", "google")
         back = SSOUserInfo(sub="external-ssoonly", email=user.email, name="Owner")
         assert service._find_or_create_user(back, db_session)["user"].id == user.id
+
+    def test_verified_email_moves_an_sso_only_account_to_the_new_provider(
+        self, service, db_session, make_sso_user
+    ):
+        user = make_sso_user(username="ssomoved", auth_method="sso")
+
+        result = service._find_or_create_user(
+            login_claiming(user, email_verified=True), db_session
+        )
+
+        assert result["user"].id == user.id
+        db_session.refresh(user)
+        assert (user.external_id, user.sso_provider) == (ATTACKER_SUB, "oidc")
+        assert user.auth_method == "sso"
+        assert user.account_linked_at is not None
 
     def test_hybrid_account_keeps_its_link_until_the_password_proves_a_new_one(
         self, service, db_session, make_sso_user
@@ -443,6 +483,73 @@ class TestAdvisoryReproduction:
         assert second.status_code == 429
         assert_unlinked(db_session, local_user)
 
+    def test_wrong_password_after_a_rename_charges_the_renamed_account(
+        self,
+        client,
+        db_session,
+        local_user,
+        attacker_at_the_provider,
+        limiter_ceiling,
+    ):
+        limiter_ceiling(login_throttle.by_username, 1)
+        token = self.conflict_token(client)
+        local_user.username = "victim2"
+        db_session.commit()
+        # Someone else now holds the name the token was issued under
+        newcomer = user_crud.create(
+            db_session,
+            obj_in=UserCreate(
+                username="victim",
+                email="newcomer@example.com",
+                password=LOCAL_PASSWORD,
+                full_name="Newcomer",
+                role="user",
+            ),
+        )
+
+        response = client.post(
+            RESOLVE_URL,
+            json={
+                "temp_token": token,
+                "action": "link",
+                "preference": "auto_link",
+                "password": "guess",
+            },
+        )
+
+        assert response.status_code == 400
+        assert {row.user_id for row in failed_sign_ins(db_session)} == {local_user.id}
+        client.cookies.clear()
+        newcomer_login = client.post(
+            "/api/v1/auth/login",
+            data={"username": newcomer.username, "password": LOCAL_PASSWORD},
+        )
+        assert newcomer_login.status_code == 200
+
+    def test_wrong_code_is_recorded_on_the_account_after_a_rename(
+        self, client, db_session, local_user, attacker_at_the_provider
+    ):
+        enroll(db_session, local_user)
+        token = self.conflict_token(client)
+        local_user.username = "renamed"
+        db_session.commit()
+
+        response = client.post(
+            RESOLVE_URL,
+            json={
+                "temp_token": token,
+                "action": "link",
+                "preference": "auto_link",
+                "password": LOCAL_PASSWORD,
+                "code": "000000",
+            },
+        )
+
+        assert response.status_code == 400
+        assert response.headers["X-Error-Code"] == AuthErrorCode.MFA_CODE_INVALID
+        [row] = failed_sign_ins(db_session)
+        assert row.user_id == local_user.id
+
     def test_wrong_codes_are_recorded_and_a_lock_alerts_the_owner(
         self,
         client,
@@ -544,8 +651,10 @@ class TestProvidersReportEmailVerification:
 
         assert info.email_verified is True
 
-    @pytest.mark.asyncio
-    async def test_github_skips_an_unverified_primary_address(self, monkeypatch):
+    @staticmethod
+    async def github_email_for(monkeypatch, emails) -> str:
+        """The email GitHubProvider picks when /user/emails returns emails."""
+
         class Response:
             def __init__(self, payload):
                 self.status_code = 200
@@ -569,18 +678,52 @@ class TestProvidersReportEmailVerification:
 
             async def get(self, url, headers=None):
                 if url.endswith("/user/emails"):
-                    return Response(
-                        [
-                            {"email": "taken@example.com", "primary": True},
-                            {"email": "mine@example.com", "verified": True},
-                        ]
-                    )
+                    return Response(emails)
                 return Response({"id": 1, "login": "octo", "email": None})
 
         monkeypatch.setattr("httpx.AsyncClient", Client)
-
         info = await GitHubProvider("id", "secret", "https://app/cb").get_user_info(
             "token"
         )
+        return info.email
 
-        assert info.email == "mine@example.com"
+    @pytest.mark.asyncio
+    async def test_github_skips_an_unverified_primary_address(self, monkeypatch):
+        email = await self.github_email_for(
+            monkeypatch,
+            [
+                {"email": "taken@example.com", "primary": True},
+                {"email": "mine@example.com", "verified": True},
+            ],
+        )
+
+        assert email == "mine@example.com"
+
+    @pytest.mark.asyncio
+    async def test_github_prefers_the_verified_primary(self, monkeypatch):
+        email = await self.github_email_for(
+            monkeypatch,
+            [
+                {"email": "other@example.com", "verified": True},
+                {"email": "main@example.com", "verified": True, "primary": True},
+            ],
+        )
+
+        assert email == "main@example.com"
+
+    @pytest.mark.asyncio
+    async def test_github_picks_a_verified_address_the_allowlist_accepts(
+        self, monkeypatch
+    ):
+        monkeypatch.setattr(settings, "SSO_ALLOWED_DOMAINS", ["Allowed.org"])
+
+        email = await self.github_email_for(
+            monkeypatch,
+            [
+                {"email": "unverified@allowed.org", "primary": True},
+                {"email": "elsewhere@other.com", "verified": True},
+                {"email": "work@allowed.org", "verified": True},
+            ],
+        )
+
+        assert email == "work@allowed.org"

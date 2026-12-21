@@ -8,6 +8,15 @@ from app.core.logging.config import get_logger
 
 logger = get_logger(__name__, "sso")
 
+
+def email_domain_allowed(email: str) -> bool:
+    """Whether email's domain passes SSO_ALLOWED_DOMAINS; any does when it is empty."""
+    if not settings.SSO_ALLOWED_DOMAINS:
+        return True
+    domain = email.rsplit("@", 1)[-1].lower()
+    return domain in {d.lower() for d in settings.SSO_ALLOWED_DOMAINS}
+
+
 # Email validation regex
 EMAIL_REGEX = re.compile(r"^[^@]+@[^@]+\.[^@]+$")
 
@@ -100,28 +109,23 @@ class GitHubProvider(SSOProvider):
                     },
                 )
                 if emails_response.status_code == 200:
-                    emails = emails_response.json()
-                    # Find primary email first
-                    primary_email = None
-                    verified_email = None
-
-                    for email_obj in emails:
-                        # GitHub allows an unverified primary address
-                        if email_obj.get("verified") is not True:
-                            continue
-                        if email_obj.get("primary"):
-                            primary_email = email_obj["email"]
-                            break  # Primary found, stop searching
-                        if not verified_email:
-                            verified_email = email_obj[
-                                "email"
-                            ]  # Keep first verified as fallback
-
-                    # Use primary if found, otherwise use first verified
-                    if primary_email:
-                        user_data["email"] = primary_email
-                    elif verified_email:
-                        user_data["email"] = verified_email
+                    # GitHub allows an unverified primary address
+                    verified = [
+                        email_obj
+                        for email_obj in emails_response.json()
+                        if email_obj.get("verified") is True and email_obj.get("email")
+                    ]
+                    if verified:
+                        # An allowed domain first, so the allowlist cannot refuse a
+                        # user who has a usable address; then the primary
+                        best = min(
+                            verified,
+                            key=lambda e: (
+                                not email_domain_allowed(e["email"]),
+                                not e.get("primary"),
+                            ),
+                        )
+                        user_data["email"] = best["email"]
 
             # If we still don't have an email, that's OK - we'll do manual linking
             return self.format_user_info(user_data)

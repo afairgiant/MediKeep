@@ -259,6 +259,28 @@ class TestTwoFactorAccount:
         assert "access_token" not in response.json()
         assert settings.AUTH_COOKIE_NAME not in response.cookies
 
+    def test_a_saved_link_is_not_failed_by_a_read_after_the_commit(
+        self, service, db_session, local_user
+    ):
+        key = store_link_token()
+        real_link = service._link_existing_user
+
+        def link_then_lose_the_row(user, user_info, db):
+            result = real_link(user, user_info, db)
+            # Any refresh of the account after the commit now raises
+            db.expire(user)
+            db.expunge(user)
+            return result
+
+        with patch.object(
+            service, "_link_existing_user", side_effect=link_then_lose_the_row
+        ):
+            service.resolve_github_manual_link(
+                TEMP_TOKEN, "githublinker", PASSWORD, db_session
+            )
+
+        assert key not in _state_storage
+
     def test_endpoint_with_a_code_signs_in(self, client, db_session, local_user):
         secret, _ = enroll(db_session, local_user)
         store_link_token()

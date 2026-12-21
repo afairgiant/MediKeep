@@ -95,13 +95,15 @@ def _throttled_link(req: Request, db: Session, username: str, attempt: Callable)
             record_password_failure(db, req, username, method="sso")
             raise
         login_throttle.release(req, username)
-        # Both refusals come after the password matched, so the account exists
-        if error_code == AuthErrorCode.ACCOUNT_DEACTIVATED:
-            user = user_crud.get_by_username(db, username=username)
-            require_active(db, req, user, "sso_link_rejected_inactive", method="sso")
-        if isinstance(e.__cause__, CodeRejected):
-            user = user_crud.get_by_username(db, username=username)
-            record_code_failure(db, req, user, e.__cause__, method="sso")
+        if isinstance(e, SSOAccountProofError):
+            # By id: the username may have changed since the token was issued
+            user = user_crud.get(db, id=e.user_id)
+            if user is not None and error_code == AuthErrorCode.ACCOUNT_DEACTIVATED:
+                require_active(
+                    db, req, user, "sso_link_rejected_inactive", method="sso"
+                )
+            if user is not None and isinstance(e.__cause__, CodeRejected):
+                record_code_failure(db, req, user, e.__cause__, method="sso")
         raise
     login_throttle.release(req, username)
     if result.get("backup_codes_remaining") is not None:
@@ -363,9 +365,11 @@ def resolve_account_conflict(
                 code=request.code,
             )
 
-        username = sso_service.conflict_username(request.temp_token)
-        if request.action == "link" and username is not None:
-            result = _throttled_link(req, db, username, attempt)
+        # The current username: the account may have been renamed since the prompt
+        account_id = sso_service.conflict_account_id(request.temp_token)
+        account = user_crud.get(db, id=account_id) if account_id is not None else None
+        if request.action == "link" and account is not None:
+            result = _throttled_link(req, db, account.username, attempt)
         else:
             result = attempt()
 

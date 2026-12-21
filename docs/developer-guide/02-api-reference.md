@@ -566,7 +566,8 @@ The callback returns `400` `sso_link_needs_admin` instead of a conflict when the
 account has no usable password (`auth_method: "sso"`) and the email is not verified: nobody
 can prove ownership, so an administrator must set a password first. An account linked under
 a previous `SSO_PROVIDER_TYPE` keeps that link until a new one is made, so switching the
-provider back restores sign-in.
+provider back restores sign-in. A verified email moves that link, or any link to another
+subject, to the new identity without a prompt.
 
 ### GitHub Manual Linking
 
