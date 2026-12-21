@@ -9,6 +9,7 @@ from app.api import deps
 from app.core.http.auth_codes import AuthErrorCode
 from app.auth.sso.exceptions import *
 from app.core.config import settings
+from app.core.events import publish_from_thread
 from app.core.http.error_handling import MedicalRecordsAPIException
 from app.core.logging.config import get_logger
 from app.core.logging.helpers import (
@@ -20,6 +21,7 @@ from app.core.utils.client_ip import get_client_ip
 from app.core.utils.rate_limit import SlidingWindowRateLimiter
 from app.core.utils.return_url import is_safe_return_url
 from app.crud.user import user as user_crud
+from app.events.security_events import BackupCodeUsedEvent
 from app.models.models import User
 from app.services.auth_session import (
     complete_login,
@@ -80,23 +82,35 @@ class GitHubLinkRequest(BaseModel):
 def _throttled_link(req: Request, db: Session, username: str, attempt: Callable):
     """Run a password-checked link attempt under the login throttle for username.
 
-    Only a wrong password keeps its throttle slot. A wrong password or a refused
-    two-factor code is recorded as a failed login, as at sign-in.
+    Only a wrong password keeps its throttle slot. Refusals are recorded as at
+    sign-in, and a deactivated account is refused with 401. Call from a sync
+    endpoint: the alerts are published from its worker thread.
     """
     login_throttle.reserve(req, username)
     try:
         result = attempt()
     except Exception as e:
-        if getattr(e, "error_code", None) == AuthErrorCode.INVALID_CREDENTIALS:
+        error_code = getattr(e, "error_code", None)
+        if error_code == AuthErrorCode.INVALID_CREDENTIALS:
             record_password_failure(db, req, username, method="sso")
             raise
         login_throttle.release(req, username)
+        # Both refusals come after the password matched, so the account exists
+        if error_code == AuthErrorCode.ACCOUNT_DEACTIVATED:
+            user = user_crud.get_by_username(db, username=username)
+            require_active(db, req, user, "sso_link_rejected_inactive", method="sso")
         if isinstance(e.__cause__, CodeRejected):
             user = user_crud.get_by_username(db, username=username)
-            if user is not None:
-                record_code_failure(db, req, user, e.__cause__, method="sso")
+            record_code_failure(db, req, user, e.__cause__, method="sso")
         raise
     login_throttle.release(req, username)
+    if result.get("backup_codes_remaining") is not None:
+        publish_from_thread(
+            BackupCodeUsedEvent(
+                user_id=result["user"].id,
+                codes_remaining=result["backup_codes_remaining"],
+            )
+        )
     return result
 
 
@@ -333,7 +347,7 @@ async def sso_callback(
 
 
 @router.post("/resolve-conflict")
-async def resolve_account_conflict(
+def resolve_account_conflict(
     req: Request, request: SSOConflictRequest, db: Session = Depends(deps.get_db)
 ):
     """Resolve SSO account conflict based on user's choice"""
@@ -401,7 +415,7 @@ async def resolve_account_conflict(
 
 
 @router.post("/resolve-github-link")
-async def resolve_github_manual_link(
+def resolve_github_manual_link(
     req: Request, request: GitHubLinkRequest, db: Session = Depends(deps.get_db)
 ):
     """Resolve GitHub manual linking by verifying user credentials

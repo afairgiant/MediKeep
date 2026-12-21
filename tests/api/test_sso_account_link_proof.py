@@ -17,11 +17,12 @@ from app.auth.sso.providers import GitHubProvider, GoogleProvider, OIDCProvider
 from app.core.config import settings
 from app.core.http.auth_codes import AuthErrorCode
 from app.crud.user import user as user_crud
-from app.events.security_events import TwoFactorFailuresEvent
+from app.events.security_events import BackupCodeUsedEvent, TwoFactorFailuresEvent
 from app.models.activity_log import ActionType, ActivityLog, LoginFailureReason
 from app.models.models import User
 from app.services.login_throttle import login_throttle
 from app.services.sso_service import SSOService, _state_storage, _store_state_entry
+from app.services import two_factor_service
 from app.services.two_factor_service import mfa_verify_limiter
 from tests.api.conftest import LOCAL_PASSWORD
 from tests.utils.two_factor import code_at, enroll
@@ -33,6 +34,9 @@ CALLBACK_URL = "/api/v1/auth/sso/callback"
 
 
 pytestmark = pytest.mark.usefixtures("clean_sso_state")
+
+# Reached only when publish_from_thread runs in a worker thread of the app's loop
+PUBLISHED = "app.core.events.bus._spawn_publish"
 
 
 @pytest.fixture
@@ -192,6 +196,58 @@ class TestConflictLinkWithTwoFactor:
         assert mfa_verify_limiter.get_remaining_requests(local_user.id) == before - 1
         assert_unlinked(db_session, local_user)
 
+    def test_backup_code_is_not_spent_when_the_link_write_fails(
+        self, service, db_session, local_user
+    ):
+        _, backup_codes = enroll(db_session, local_user)
+        token = open_conflict(service, db_session, local_user)
+        before = two_factor_service.backup_codes_remaining(db_session, local_user)
+
+        with patch.object(
+            service, "_link_existing_user", side_effect=RuntimeError("write failed")
+        ):
+            with pytest.raises(RuntimeError):
+                service.resolve_account_conflict(
+                    token,
+                    "link",
+                    "auto_link",
+                    db_session,
+                    password=LOCAL_PASSWORD,
+                    code=backup_codes[0],
+                )
+        db_session.rollback()
+
+        assert (
+            two_factor_service.backup_codes_remaining(db_session, local_user) == before
+        )
+        assert f"sso_conflict_{token}" in _state_storage
+
+    def test_deactivated_account_is_refused_before_the_code(
+        self, service, db_session, local_user
+    ):
+        _, backup_codes = enroll(db_session, local_user)
+        token = open_conflict(service, db_session, local_user)
+        local_user.is_active = False
+        db_session.commit()
+        before = two_factor_service.backup_codes_remaining(db_session, local_user)
+
+        with pytest.raises(SSOAuthenticationError) as raised:
+            service.resolve_account_conflict(
+                token,
+                "link",
+                "auto_link",
+                db_session,
+                password=LOCAL_PASSWORD,
+                code=backup_codes[0],
+            )
+
+        assert raised.value.error_code == AuthErrorCode.ACCOUNT_DEACTIVATED
+        assert (
+            two_factor_service.backup_codes_remaining(db_session, local_user) == before
+        )
+        db_session.refresh(local_user)
+        assert local_user.external_id is None
+
     def test_wrong_password_does_not_reveal_two_factor(
         self, service, db_session, local_user
     ):
@@ -206,7 +262,7 @@ class TestConflictLinkWithTwoFactor:
         assert raised.value.error_code == AuthErrorCode.INVALID_CREDENTIALS
 
 
-class TestProviderSwitchKeepsThePasswordStatus:
+class TestProviderSwitchKeepsTheOldLink:
     """A changed SSO_PROVIDER_TYPE resets every old link before the prompt is chosen."""
 
     @pytest.fixture(autouse=True)
@@ -214,31 +270,42 @@ class TestProviderSwitchKeepsThePasswordStatus:
         # make_sso_user links its accounts to "google"
         monkeypatch.setattr(settings, "SSO_PROVIDER_TYPE", "oidc")
 
-    def test_sso_only_account_still_needs_an_admin(
-        self, service, db_session, make_sso_user
+    def test_sso_only_account_needs_an_admin_and_keeps_its_link(
+        self, service, db_session, make_sso_user, monkeypatch
     ):
         user = make_sso_user(username="ssoonly", auth_method="sso")
 
-        # The second login meets the already-reset row
-        for _ in range(2):
-            with pytest.raises(SSOAuthenticationError) as raised:
-                service._find_or_create_user(login_claiming(user), db_session)
-            assert raised.value.error_code == AuthErrorCode.SSO_LINK_NEEDS_ADMIN
+        with pytest.raises(SSOAuthenticationError) as raised:
+            service._find_or_create_user(login_claiming(user), db_session)
 
+        assert raised.value.error_code == AuthErrorCode.SSO_LINK_NEEDS_ADMIN
         db_session.refresh(user)
+        assert (user.external_id, user.sso_provider) == ("external-ssoonly", "google")
         assert user.auth_method == "sso"
-        assert user.external_id is None
 
-    def test_hybrid_account_falls_back_to_its_password(
+        # Switching the provider back restores sign-in by subject
+        monkeypatch.setattr(settings, "SSO_PROVIDER_TYPE", "google")
+        back = SSOUserInfo(sub="external-ssoonly", email=user.email, name="Owner")
+        assert service._find_or_create_user(back, db_session)["user"].id == user.id
+
+    def test_hybrid_account_keeps_its_link_until_the_password_proves_a_new_one(
         self, service, db_session, make_sso_user
     ):
         user = make_sso_user(username="hybridswitch", auth_method="hybrid")
+        before = user.account_linked_at
 
-        result = service._find_or_create_user(login_claiming(user), db_session)
-
-        assert result["conflict"] is True
+        token = open_conflict(service, db_session, user)
         db_session.refresh(user)
-        assert user.auth_method == "local"
+        assert user.external_id == "external-hybridswitch"
+
+        service.resolve_account_conflict(
+            token, "link", "always_ask", db_session, password=LOCAL_PASSWORD
+        )
+        db_session.refresh(user)
+        assert (user.external_id, user.sso_provider) == (ATTACKER_SUB, "oidc")
+        assert user.auth_method == "hybrid"
+        assert user.account_linked_at is not None
+        assert user.account_linked_at != before
 
 
 class TestAutoLinkNeedsAVerifiedEmail:
@@ -395,7 +462,7 @@ class TestAdvisoryReproduction:
             "code": "000000",
         }
 
-        with patch("app.services.auth_session.publish_from_thread") as publish:
+        with patch(PUBLISHED) as publish:
             for _ in range(2):
                 assert client.post(RESOLVE_URL, json=body).status_code == 400
 
@@ -411,6 +478,30 @@ class TestAdvisoryReproduction:
         assert isinstance(alert, TwoFactorFailuresEvent)
         assert alert.user_id == local_user.id
         assert_unlinked(db_session, local_user)
+
+    def test_linking_with_a_backup_code_alerts_the_owner(
+        self, client, db_session, local_user, attacker_at_the_provider
+    ):
+        _, backup_codes = enroll(db_session, local_user)
+        token = self.conflict_token(client)
+
+        with patch(PUBLISHED) as publish:
+            response = client.post(
+                RESOLVE_URL,
+                json={
+                    "temp_token": token,
+                    "action": "link",
+                    "preference": "auto_link",
+                    "password": LOCAL_PASSWORD,
+                    "code": backup_codes[0],
+                },
+            )
+
+        assert response.status_code == 200
+        [event] = [call.args[0] for call in publish.call_args_list]
+        assert isinstance(event, BackupCodeUsedEvent)
+        assert event.user_id == local_user.id
+        assert event.codes_remaining == len(backup_codes) - 1
 
 
 class TestProvidersReportEmailVerification:

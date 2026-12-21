@@ -284,7 +284,7 @@ class TestTwoFactorAccount:
         store_link_token()
         client.cookies.clear()
 
-        with patch("app.services.auth_session.publish_from_thread") as publish:
+        with patch("app.core.events.bus._spawn_publish") as publish:
             response = client.post(
                 "/api/v1/auth/sso/resolve-github-link",
                 json={
@@ -305,6 +305,39 @@ class TestTwoFactorAccount:
         assert row.failure_reason == LoginFailureReason.WRONG_CODE
         assert row.user_id == local_user.id
         publish.assert_not_called()
+
+    def test_endpoint_refuses_a_deactivated_account_without_linking(
+        self, client, db_session, local_user
+    ):
+        secret, _ = enroll(db_session, local_user)
+        local_user.is_active = False
+        db_session.commit()
+        key = store_link_token()
+        client.cookies.clear()
+
+        response = client.post(
+            "/api/v1/auth/sso/resolve-github-link",
+            json={
+                "temp_token": TEMP_TOKEN,
+                "username": "githublinker",
+                "password": PASSWORD,
+                "code": code_at(secret),
+            },
+        )
+
+        assert response.status_code == 401
+        assert response.json()["error_code"] == AuthErrorCode.ACCOUNT_DEACTIVATED
+        assert settings.AUTH_COOKIE_NAME not in response.cookies
+        db_session.refresh(local_user)
+        assert local_user.external_id is None
+        assert key in _state_storage
+        db_session.expire_all()
+        [row] = (
+            db_session.query(ActivityLog)
+            .filter(ActivityLog.action == ActionType.LOGIN_FAILED)
+            .all()
+        )
+        assert row.failure_reason == LoginFailureReason.DEACTIVATED
 
 
 class TestTokenExpiry:

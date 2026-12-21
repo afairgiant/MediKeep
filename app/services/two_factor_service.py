@@ -227,11 +227,17 @@ def confirm_enrollment(
 
 
 def verify_totp(
-    db: Session, user: User, code: str, now: Optional[float] = None
+    db: Session,
+    user: User,
+    code: str,
+    now: Optional[float] = None,
+    *,
+    commit: bool = True,
 ) -> None:
     """Accept a current authenticator code once.
 
-    Raises CodeRejected (wrong or reused) or TotpSecretUnavailable.
+    Raises CodeRejected (wrong or reused) or TotpSecretUnavailable. commit=False
+    leaves the claim in the caller's transaction, which must commit it.
     """
     totp = _get_totp(db, user)
     if totp is None or totp.enabled_at is None:
@@ -250,13 +256,19 @@ def verify_totp(
         )
         .update({UserTotp.last_used_step: step}, synchronize_session=False)
     )
-    db.commit()
+    if commit:
+        db.commit()
     if claimed != 1:
         raise CodeRejected(replayed=True, method=METHOD_TOTP)
 
 
-def verify_backup_code(db: Session, user: User, code: str) -> int:
-    """Use up one backup code. Returns how many are left; raises CodeRejected."""
+def verify_backup_code(
+    db: Session, user: User, code: str, *, commit: bool = True
+) -> int:
+    """Use up one backup code. Returns how many are left; raises CodeRejected.
+
+    commit=False leaves the claim in the caller's transaction, which must commit it.
+    """
     normalized = normalize_backup_code(code)
     if len(normalized) != BACKUP_CODE_GROUP * 2:
         raise CodeRejected()
@@ -273,7 +285,8 @@ def verify_backup_code(db: Session, user: User, code: str) -> int:
             .filter(UserBackupCode.id == candidate.id, UserBackupCode.used_at.is_(None))
             .update({UserBackupCode.used_at: get_utc_now()}, synchronize_session=False)
         )
-        db.commit()
+        if commit:
+            db.commit()
         if claimed != 1:
             raise CodeRejected(replayed=True, method=METHOD_BACKUP_CODE)
         return backup_codes_remaining(db, user)
@@ -281,15 +294,21 @@ def verify_backup_code(db: Session, user: User, code: str) -> int:
     raise CodeRejected()
 
 
-def verify_any_code(db: Session, user: User, code: str) -> None:
-    """Accept either an authenticator code or a backup code; raises CodeRejected."""
+def verify_any_code(
+    db: Session, user: User, code: str, *, commit: bool = True
+) -> Optional[int]:
+    """Accept either an authenticator code or a backup code; raises CodeRejected.
+
+    Returns the backup codes left after a backup code, else None. commit=False
+    leaves the claim in the caller's transaction, which must commit it.
+    """
     if _totp_digits(code) is None:
-        verify_backup_code(db, user, code)
-        return
+        return verify_backup_code(db, user, code, commit=commit)
     try:
-        verify_totp(db, user, code)
+        verify_totp(db, user, code, commit=commit)
     except TotpSecretUnavailable as e:
         raise CodeRejected() from e
+    return None
 
 
 def sign_in_code_limits(user_id: int) -> list[LimitedKey]:
@@ -297,10 +316,14 @@ def sign_in_code_limits(user_id: int) -> list[LimitedKey]:
     return [(mfa_verify_limiter, user_id), (mfa_daily_limiter, user_id)]
 
 
-def verify_code_within_sign_in_limits(db: Session, user: User, code: str) -> None:
+def verify_code_within_sign_in_limits(
+    db: Session, user: User, code: str
+) -> Optional[int]:
     """verify_any_code, with a failure counted against the user's sign-in code limits.
 
-    Raises HTTPException 429 while those limits are spent, else CodeRejected.
+    Returns the backup codes left after a backup code, else None. Leaves the claim
+    uncommitted: the caller commits it with the change the code authorizes. Raises
+    HTTPException 429 while those limits are spent, else CodeRejected.
     """
     limits = sign_in_code_limits(user.id)
     full = reserve_all(limits)
@@ -310,7 +333,7 @@ def verify_code_within_sign_in_limits(db: Session, user: User, code: str) -> Non
             key, "Too many incorrect codes.", AuthErrorCode.MFA_RATE_LIMITED
         )
     with failure_slots(limits, counted=(CodeRejected,)):
-        verify_any_code(db, user, code)
+        return verify_any_code(db, user, code, commit=False)
 
 
 def regenerate_backup_codes(db: Session, user: User) -> List[str]:

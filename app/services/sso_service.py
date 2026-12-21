@@ -416,23 +416,6 @@ class SSOService:
 
         return True
 
-    def _reset_corrupted_sso_data(self, existing_user, db: Session):
-        """Reset corrupted SSO data to clean state"""
-        logger.info(
-            f"Resetting corrupted SSO data for user {existing_user.id}",
-            extra={"category": "sso_recovery", "user_id": existing_user.id},
-        )
-
-        existing_user.external_id = None
-        existing_user.sso_provider = None
-        existing_user.sso_metadata = None
-        existing_user.last_sso_login = None
-        existing_user.account_linked_at = None
-        # An SSO-only account has no password to fall back to, so it stays SSO-only
-        if existing_user.auth_method == "hybrid":
-            existing_user.auth_method = "local"
-        db.commit()
-
     def _find_or_create_user(self, user_info, db: Session) -> Dict:
         """Resolve an SSO identity to a user: by provider subject, then by email, else create.
 
@@ -463,14 +446,14 @@ class SSOService:
         existing_user = user_crud.get_by_email(db, email=user_info.email)
 
         if existing_user:
-            # STEP 1: Check for SSO data corruption
-            if not self._validate_sso_linking(existing_user, user_info):
-                # Reset corrupted data and proceed as unlinked account
-                self._reset_corrupted_sso_data(existing_user, db)
-                # Continue to preference logic below
-
-            # STEP 2: Check if account is already cleanly linked
-            elif existing_user.external_id and existing_user.sso_provider:
+            # A stale or broken link is not trusted, but it stays in place until a
+            # replacement is authorized, so switching the provider back restores it
+            linked_cleanly = (
+                self._validate_sso_linking(existing_user, user_info)
+                and existing_user.external_id
+                and existing_user.sso_provider
+            )
+            if linked_cleanly:
                 if existing_user.external_id == user_info.sub:
                     return self._link_existing_user(existing_user, user_info, db)
                 # Re-pointing without a verified email would hand the account to
@@ -562,7 +545,13 @@ class SSOService:
 
     def _link_existing_user(self, existing_user, user_info, db: Session) -> Dict:
         """Link SSO to existing user account"""
-        # Update SSO info for existing user
+        # A new identity is a new link, which administrators audit by account_linked_at
+        if (existing_user.external_id, existing_user.sso_provider) != (
+            user_info.sub,
+            settings.SSO_PROVIDER_TYPE,
+        ):
+            existing_user.account_linked_at = datetime.utcnow()
+            existing_user.sso_metadata = None
         existing_user.external_id = user_info.sub
         existing_user.sso_provider = settings.SSO_PROVIDER_TYPE
         existing_user.last_sso_login = datetime.utcnow()
@@ -570,7 +559,6 @@ class SSOService:
         # Link account if it was previously local-only
         if existing_user.auth_method == "local":
             existing_user.auth_method = "hybrid"
-            existing_user.account_linked_at = datetime.utcnow()
 
         db.commit()
 
@@ -666,21 +654,29 @@ class SSOService:
 
     def _prove_account_ownership(
         self, db: Session, user, password: Optional[str], code: Optional[str]
-    ) -> None:
-        """Raise unless password is the account's and, when it has two-factor enrolled,
-        code is a valid authenticator or backup code.
+    ) -> Optional[int]:
+        """Raise unless password is the account's, the account is active and, when it
+        has two-factor enrolled, code is a valid authenticator or backup code.
 
-        Raises SSOAuthenticationError, or HTTPException 429 while the account's
-        sign-in code limits are spent.
+        Returns the backup codes left after a backup code, else None. The code's
+        claim is left uncommitted, for the link write to commit with it. Raises
+        SSOAuthenticationError, or HTTPException 429 while the account's sign-in
+        code limits are spent.
         """
         if not password or not verify_password(password, str(user.password_hash)):
             raise SSOAuthenticationError(
                 "Invalid username or password",
                 error_code=AuthErrorCode.INVALID_CREDENTIALS,
             )
+        # A link is a lasting sign-in route, so a deactivated account gets none
+        if not user.is_active:
+            raise SSOAuthenticationError(
+                "This account has been deactivated. Please contact an administrator.",
+                error_code=AuthErrorCode.ACCOUNT_DEACTIVATED,
+            )
         # Enrollment, not the operator's switch: a link outlives a switched-off period
         if not two_factor_service.is_totp_enabled(db, user):
-            return
+            return None
         if not code:
             raise SSOAuthenticationError(
                 "Enter the code from your authenticator app, or a backup code, "
@@ -688,7 +684,7 @@ class SSOService:
                 error_code=AuthErrorCode.SSO_LINK_CODE_REQUIRED,
             )
         try:
-            two_factor_service.verify_code_within_sign_in_limits(db, user, code)
+            return two_factor_service.verify_code_within_sign_in_limits(db, user, code)
         except two_factor_service.CodeRejected as rejected:
             logger.warning(
                 "Second-factor code rejected while linking an SSO identity",
@@ -744,7 +740,7 @@ class SSOService:
 
         # Execute user's choice
         if action == "link":
-            self._prove_account_ownership(db, existing_user, password, code)
+            remaining = self._prove_account_ownership(db, existing_user, password, code)
             existing_user.sso_linking_preference = preference
 
             sso_info = conflict_data["sso_user_info"]
@@ -758,6 +754,7 @@ class SSOService:
 
             user_info = UserInfo(sso_info)
             result = self._link_existing_user(existing_user, user_info, db)
+            result["backup_codes_remaining"] = remaining
 
             # Clean up temporary data
             del _state_storage[conflict_key]
@@ -824,7 +821,7 @@ class SSOService:
 
         # A link is a lasting sign-in route that never asks for the second factor,
         # so creating one takes everything a sign-in would
-        self._prove_account_ownership(db, existing_user, password, code)
+        remaining = self._prove_account_ownership(db, existing_user, password, code)
 
         # Link the GitHub account to the existing user
         sso_info = github_data["sso_user_info"]
@@ -838,6 +835,7 @@ class SSOService:
 
         user_info = UserInfo(sso_info)
         result = self._link_existing_user(existing_user, user_info, db)
+        result["backup_codes_remaining"] = remaining
 
         # Clean up temporary data
         del _state_storage[github_key]

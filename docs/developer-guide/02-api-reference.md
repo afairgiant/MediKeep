@@ -554,12 +554,19 @@ Base path: `/api/v1/auth/sso`
     enrolled; send it again with `code`
   - `400` `mfa_code_invalid`, `mfa_code_reused`, `mfa_backup_code_reused`
   - `400` `sso_conflict_token_invalid`, `sso_conflict_token_expired`
+  - `401` `account_deactivated`: the password was right but the account is deactivated.
+    Nothing is linked
   - `429` `login_rate_limited` (wrong passwords), `mfa_rate_limited` (wrong codes, counted
     with the two-factor sign-in step)
+- Wrong passwords and codes are recorded as failed sign-ins, with the same lockout alert
+  as the two-factor sign-in step. A link made with a backup code sends the owner the
+  backup-code-used notification
 
 The callback returns `400` `sso_link_needs_admin` instead of a conflict when the matched
 account has no usable password (`auth_method: "sso"`) and the email is not verified: nobody
-can prove ownership, so an administrator must set a password first.
+can prove ownership, so an administrator must set a password first. An account linked under
+a previous `SSO_PROVIDER_TYPE` keeps that link until a new one is made, so switching the
+provider back restores sign-in.
 
 ### GitHub Manual Linking
 
@@ -585,6 +592,8 @@ can prove ownership, so an administrator must set a password first.
     `TWO_FACTOR_ENABLED=false`). A linked GitHub account signs in without the code, so
     creating the link needs one; send it again with `code`. Nothing is linked
   - `400` `mfa_code_invalid`, `mfa_code_reused`, `mfa_backup_code_reused`
+  - `401` `account_deactivated`: the password was right but the account is deactivated.
+    Nothing is linked
   - `429` `login_rate_limited`, `mfa_rate_limited`
 
 ### Test SSO Connection
