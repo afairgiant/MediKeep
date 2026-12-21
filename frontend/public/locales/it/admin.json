@@ -126,7 +126,7 @@
     },
     "signInMethods": {
       "password": "Password",
-      "sso": "Single sign-on",
+      "sso": "Single Sign-On (SSO)",
       "totp": "Codice dell'autenticatore",
       "backup_code": "Codice di backup",
       "trusted_device": "Dispositivo attendibile"

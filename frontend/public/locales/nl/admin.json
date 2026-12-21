@@ -126,7 +126,7 @@
     },
     "signInMethods": {
       "password": "Wachtwoord",
-      "sso": "Single sign-on",
+      "sso": "Eenmalige aanmelding (SSO)",
       "totp": "Authenticatorcode",
       "backup_code": "Back-upcode",
       "trusted_device": "Vertrouwd apparaat"
