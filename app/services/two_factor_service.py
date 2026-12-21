@@ -12,8 +12,14 @@ import pyotp
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.http.auth_codes import AuthErrorCode
 from app.core.utils.ephemeral_store import EphemeralStore, StoredEntry
-from app.core.utils.rate_limit import SlidingWindowRateLimiter
+from app.core.utils.rate_limit import (
+    LimitedKey,
+    SlidingWindowRateLimiter,
+    failure_slots,
+    reserve_all,
+)
 from app.core.utils.security import verify_password
 from app.crud.user import user as user_crud
 from app.models.base import get_utc_now
@@ -66,6 +72,26 @@ class CodeRejected(Exception):
         super().__init__("code rejected")
         self.replayed = replayed
         self.method = method
+
+
+CODE_REJECTED_MESSAGE = "That code is incorrect."
+_CODE_REUSED = {
+    METHOD_TOTP: (
+        "That code was already used. Wait for your authenticator app to show a new one.",
+        AuthErrorCode.MFA_CODE_REUSED,
+    ),
+    METHOD_BACKUP_CODE: (
+        "That backup code was already used. Use a different one.",
+        AuthErrorCode.MFA_BACKUP_CODE_REUSED,
+    ),
+}
+
+
+def code_refusal(rejected: CodeRejected) -> tuple[str, str]:
+    """(message, error_code) for a rejected code, telling a reused one from a wrong one."""
+    if rejected.replayed and rejected.method in _CODE_REUSED:
+        return _CODE_REUSED[rejected.method]
+    return CODE_REJECTED_MESSAGE, AuthErrorCode.MFA_CODE_INVALID
 
 
 @dataclass
@@ -264,6 +290,27 @@ def verify_any_code(db: Session, user: User, code: str) -> None:
         verify_totp(db, user, code)
     except TotpSecretUnavailable as e:
         raise CodeRejected() from e
+
+
+def sign_in_code_limits(user_id: int) -> list[LimitedKey]:
+    """The limits every sign-in code check for user_id counts against."""
+    return [(mfa_verify_limiter, user_id), (mfa_daily_limiter, user_id)]
+
+
+def verify_code_within_sign_in_limits(db: Session, user: User, code: str) -> None:
+    """verify_any_code, with a failure counted against the user's sign-in code limits.
+
+    Raises HTTPException 429 while those limits are spent, else CodeRejected.
+    """
+    limits = sign_in_code_limits(user.id)
+    full = reserve_all(limits)
+    if full is not None:
+        limiter, key = full
+        raise limiter.too_many_requests(
+            key, "Too many incorrect codes.", AuthErrorCode.MFA_RATE_LIMITED
+        )
+    with failure_slots(limits, counted=(CodeRejected,)):
+        verify_any_code(db, user, code)
 
 
 def regenerate_backup_codes(db: Session, user: User) -> List[str]:

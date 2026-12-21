@@ -1,0 +1,495 @@
+"""Linking an SSO identity to an existing account needs proof of that account.
+
+Regression coverage for GHSA-wg5v-5jh3-xj22 / GHSA-2c29-mf49-vq87: an identity
+provider user who could set an unverified email equal to a local account's email
+got a conflict token, and resolve-conflict with action=link signed them in to that
+account with no password and no second factor. These tests drive the real service
+and endpoints against real User rows; only the provider's network calls are stubbed.
+"""
+
+from unittest.mock import patch
+
+import pytest
+
+from app.auth.sso.base_provider import SSOUserInfo
+from app.auth.sso.exceptions import SSOAuthenticationError
+from app.auth.sso.providers import GitHubProvider, GoogleProvider, OIDCProvider
+from app.core.config import settings
+from app.core.http.auth_codes import AuthErrorCode
+from app.crud.user import user as user_crud
+from app.events.security_events import TwoFactorFailuresEvent
+from app.models.activity_log import ActionType, ActivityLog, LoginFailureReason
+from app.models.models import User
+from app.services.login_throttle import login_throttle
+from app.services.sso_service import SSOService, _state_storage, _store_state_entry
+from app.services.two_factor_service import mfa_verify_limiter
+from tests.api.conftest import LOCAL_PASSWORD
+from tests.utils.two_factor import code_at, enroll
+
+ATTACKER_SUB = "idp-attacker-sub"
+STATE = "state-link-proof"
+RESOLVE_URL = "/api/v1/auth/sso/resolve-conflict"
+CALLBACK_URL = "/api/v1/auth/sso/callback"
+
+
+pytestmark = pytest.mark.usefixtures("clean_sso_state")
+
+
+@pytest.fixture
+def service():
+    return SSOService()
+
+
+@pytest.fixture
+def local_user(make_sso_user) -> User:
+    """A password account no provider identity has been linked to yet."""
+    return make_sso_user(
+        username="victim", auth_method="local", link_sso_identity=False
+    )
+
+
+def login_claiming(user: User, *, email_verified=False) -> SSOUserInfo:
+    """A provider login by someone else that presents user's email."""
+    return SSOUserInfo(
+        sub=ATTACKER_SUB,
+        email=user.email,
+        name="Someone Else",
+        email_verified=email_verified,
+    )
+
+
+def open_conflict(service, db_session, user: User, **kwargs) -> str:
+    result = service._find_or_create_user(login_claiming(user, **kwargs), db_session)
+    assert result["conflict"] is True
+    return result["temp_token"]
+
+
+def failed_sign_ins(db_session) -> list[ActivityLog]:
+    db_session.expire_all()
+    return (
+        db_session.query(ActivityLog)
+        .filter(ActivityLog.action == ActionType.LOGIN_FAILED)
+        .order_by(ActivityLog.id)
+        .all()
+    )
+
+
+def assert_unlinked(db_session, user: User) -> None:
+    db_session.refresh(user)
+    assert user.external_id is None
+    assert user.auth_method == "local"
+    assert user.sso_linking_preference in (None, "always_ask")
+
+
+class TestConflictLinkNeedsThePassword:
+    def test_link_without_a_password_is_refused(self, service, db_session, local_user):
+        token = open_conflict(service, db_session, local_user)
+
+        with pytest.raises(SSOAuthenticationError) as raised:
+            service.resolve_account_conflict(token, "link", "auto_link", db_session)
+
+        assert raised.value.error_code == AuthErrorCode.INVALID_CREDENTIALS
+        assert_unlinked(db_session, local_user)
+
+    def test_wrong_password_is_refused_and_keeps_the_token(
+        self, service, db_session, local_user
+    ):
+        token = open_conflict(service, db_session, local_user)
+
+        with pytest.raises(SSOAuthenticationError) as raised:
+            service.resolve_account_conflict(
+                token, "link", "auto_link", db_session, password="not-the-password"
+            )
+
+        assert raised.value.error_code == AuthErrorCode.INVALID_CREDENTIALS
+        assert f"sso_conflict_{token}" in _state_storage
+        assert_unlinked(db_session, local_user)
+
+    def test_correct_password_links_and_saves_the_preference(
+        self, service, db_session, local_user
+    ):
+        token = open_conflict(service, db_session, local_user)
+
+        result = service.resolve_account_conflict(
+            token, "link", "auto_link", db_session, password=LOCAL_PASSWORD
+        )
+        db_session.refresh(local_user)
+
+        assert result["user"].id == local_user.id
+        assert local_user.external_id == ATTACKER_SUB
+        assert local_user.auth_method == "hybrid"
+        assert local_user.sso_linking_preference == "auto_link"
+        assert f"sso_conflict_{token}" not in _state_storage
+
+    def test_create_separate_does_not_touch_the_existing_account(
+        self, service, db_session, local_user
+    ):
+        token = open_conflict(service, db_session, local_user)
+
+        with patch.object(
+            service, "_create_new_separate_user", return_value={"user": None}
+        ):
+            service.resolve_account_conflict(
+                token, "create_separate", "create_separate", db_session
+            )
+
+        assert_unlinked(db_session, local_user)
+
+    def test_conflict_token_names_the_account_for_the_throttle(
+        self, service, db_session, local_user
+    ):
+        token = open_conflict(service, db_session, local_user)
+
+        assert service.conflict_username(token) == local_user.username
+        assert service.conflict_username("never-issued") is None
+
+
+class TestConflictLinkWithTwoFactor:
+    def test_password_alone_asks_for_the_code(self, service, db_session, local_user):
+        enroll(db_session, local_user)
+        token = open_conflict(service, db_session, local_user)
+
+        with pytest.raises(SSOAuthenticationError) as raised:
+            service.resolve_account_conflict(
+                token, "link", "auto_link", db_session, password=LOCAL_PASSWORD
+            )
+
+        assert raised.value.error_code == AuthErrorCode.SSO_LINK_CODE_REQUIRED
+        assert f"sso_conflict_{token}" in _state_storage
+        assert_unlinked(db_session, local_user)
+
+    def test_password_and_code_link_the_account(self, service, db_session, local_user):
+        secret, _ = enroll(db_session, local_user)
+        token = open_conflict(service, db_session, local_user)
+
+        result = service.resolve_account_conflict(
+            token,
+            "link",
+            "auto_link",
+            db_session,
+            password=LOCAL_PASSWORD,
+            code=code_at(secret),
+        )
+
+        assert result["user"].id == local_user.id
+
+    def test_wrong_code_is_refused_and_counted(self, service, db_session, local_user):
+        enroll(db_session, local_user)
+        token = open_conflict(service, db_session, local_user)
+        before = mfa_verify_limiter.get_remaining_requests(local_user.id)
+
+        with pytest.raises(SSOAuthenticationError) as raised:
+            service.resolve_account_conflict(
+                token,
+                "link",
+                "auto_link",
+                db_session,
+                password=LOCAL_PASSWORD,
+                code="000000",
+            )
+
+        assert raised.value.error_code == AuthErrorCode.MFA_CODE_INVALID
+        assert mfa_verify_limiter.get_remaining_requests(local_user.id) == before - 1
+        assert_unlinked(db_session, local_user)
+
+    def test_wrong_password_does_not_reveal_two_factor(
+        self, service, db_session, local_user
+    ):
+        enroll(db_session, local_user)
+        token = open_conflict(service, db_session, local_user)
+
+        with pytest.raises(SSOAuthenticationError) as raised:
+            service.resolve_account_conflict(
+                token, "link", "auto_link", db_session, password="wrong"
+            )
+
+        assert raised.value.error_code == AuthErrorCode.INVALID_CREDENTIALS
+
+
+class TestProviderSwitchKeepsThePasswordStatus:
+    """A changed SSO_PROVIDER_TYPE resets every old link before the prompt is chosen."""
+
+    @pytest.fixture(autouse=True)
+    def switched_provider(self, monkeypatch):
+        # make_sso_user links its accounts to "google"
+        monkeypatch.setattr(settings, "SSO_PROVIDER_TYPE", "oidc")
+
+    def test_sso_only_account_still_needs_an_admin(
+        self, service, db_session, make_sso_user
+    ):
+        user = make_sso_user(username="ssoonly", auth_method="sso")
+
+        # The second login meets the already-reset row
+        for _ in range(2):
+            with pytest.raises(SSOAuthenticationError) as raised:
+                service._find_or_create_user(login_claiming(user), db_session)
+            assert raised.value.error_code == AuthErrorCode.SSO_LINK_NEEDS_ADMIN
+
+        db_session.refresh(user)
+        assert user.auth_method == "sso"
+        assert user.external_id is None
+
+    def test_hybrid_account_falls_back_to_its_password(
+        self, service, db_session, make_sso_user
+    ):
+        user = make_sso_user(username="hybridswitch", auth_method="hybrid")
+
+        result = service._find_or_create_user(login_claiming(user), db_session)
+
+        assert result["conflict"] is True
+        db_session.refresh(user)
+        assert user.auth_method == "local"
+
+
+class TestAutoLinkNeedsAVerifiedEmail:
+    @pytest.fixture
+    def auto_link_user(self, db_session, local_user) -> User:
+        local_user.sso_linking_preference = "auto_link"
+        db_session.commit()
+        return local_user
+
+    def test_verified_email_links_without_a_prompt(
+        self, service, db_session, auto_link_user
+    ):
+        result = service._find_or_create_user(
+            login_claiming(auto_link_user, email_verified=True), db_session
+        )
+
+        assert result["user"].id == auto_link_user.id
+
+    @pytest.mark.parametrize("email_verified", [False, None])
+    def test_unverified_email_gets_the_password_prompt(
+        self, service, db_session, auto_link_user, email_verified
+    ):
+        result = service._find_or_create_user(
+            login_claiming(auto_link_user, email_verified=email_verified), db_session
+        )
+        db_session.refresh(auto_link_user)
+
+        assert result["conflict"] is True
+        assert auto_link_user.external_id is None
+
+
+class TestAdvisoryReproduction:
+    """GHSA-wg5v attack A end to end: callback, then resolve-conflict, over HTTP."""
+
+    @pytest.fixture
+    def attacker_at_the_provider(self, monkeypatch, local_user):
+        claimed = login_claiming(local_user)
+
+        class StubProvider:
+            async def exchange_code_for_token(self, code):
+                return {"access_token": "stub-access-token"}
+
+            async def get_user_info(self, access_token):
+                return claimed
+
+        monkeypatch.setattr(
+            "app.services.sso_service.create_sso_provider", lambda: StubProvider()
+        )
+        monkeypatch.setattr(settings, "SSO_ENABLED", True)
+        _store_state_entry(STATE, {"return_url": None})
+
+    def conflict_token(self, client) -> str:
+        client.cookies.clear()
+        response = client.post(CALLBACK_URL, json={"code": "any", "state": STATE})
+        assert response.status_code == 200
+        assert response.json()["conflict"] is True
+        return response.json()["temp_token"]
+
+    def test_link_without_the_password_gets_no_session(
+        self, client, db_session, local_user, attacker_at_the_provider
+    ):
+        token = self.conflict_token(client)
+
+        response = client.post(
+            RESOLVE_URL,
+            json={"temp_token": token, "action": "link", "preference": "auto_link"},
+        )
+
+        assert response.status_code == 400
+        assert response.headers["X-Error-Code"] == AuthErrorCode.INVALID_CREDENTIALS
+        assert "access_token" not in response.json()
+        assert settings.AUTH_COOKIE_NAME not in response.cookies
+        assert_unlinked(db_session, local_user)
+
+    def test_two_factor_account_without_a_code_gets_no_session(
+        self, client, db_session, local_user, attacker_at_the_provider
+    ):
+        enroll(db_session, local_user)
+        token = self.conflict_token(client)
+
+        response = client.post(
+            RESOLVE_URL,
+            json={
+                "temp_token": token,
+                "action": "link",
+                "preference": "auto_link",
+                "password": LOCAL_PASSWORD,
+            },
+        )
+
+        assert response.status_code == 400
+        assert response.headers["X-Error-Code"] == AuthErrorCode.SSO_LINK_CODE_REQUIRED
+        assert settings.AUTH_COOKIE_NAME not in response.cookies
+        assert_unlinked(db_session, local_user)
+
+    def test_the_owner_with_the_password_signs_in(
+        self, client, db_session, local_user, attacker_at_the_provider
+    ):
+        token = self.conflict_token(client)
+
+        response = client.post(
+            RESOLVE_URL,
+            json={
+                "temp_token": token,
+                "action": "link",
+                "preference": "auto_link",
+                "password": LOCAL_PASSWORD,
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.json()["user"]["id"] == local_user.id
+
+    def test_wrong_passwords_are_throttled(
+        self,
+        client,
+        db_session,
+        local_user,
+        attacker_at_the_provider,
+        limiter_ceiling,
+    ):
+        limiter_ceiling(login_throttle.by_username, 1)
+        token = self.conflict_token(client)
+        body = {
+            "temp_token": token,
+            "action": "link",
+            "preference": "auto_link",
+            "password": "guess-one",
+        }
+
+        first = client.post(RESOLVE_URL, json=body)
+        second = client.post(RESOLVE_URL, json={**body, "password": LOCAL_PASSWORD})
+
+        assert first.status_code == 400
+        assert second.status_code == 429
+        assert_unlinked(db_session, local_user)
+
+    def test_wrong_codes_are_recorded_and_a_lock_alerts_the_owner(
+        self,
+        client,
+        db_session,
+        local_user,
+        attacker_at_the_provider,
+        limiter_ceiling,
+    ):
+        enroll(db_session, local_user)
+        limiter_ceiling(mfa_verify_limiter, 2)
+        token = self.conflict_token(client)
+        body = {
+            "temp_token": token,
+            "action": "link",
+            "preference": "auto_link",
+            "password": LOCAL_PASSWORD,
+            "code": "000000",
+        }
+
+        with patch("app.services.auth_session.publish_from_thread") as publish:
+            for _ in range(2):
+                assert client.post(RESOLVE_URL, json=body).status_code == 400
+
+        rows = failed_sign_ins(db_session)
+        assert [row.failure_reason for row in rows] == [
+            LoginFailureReason.WRONG_CODE,
+            LoginFailureReason.WRONG_CODE,
+            LoginFailureReason.LOCKED,
+        ]
+        assert {row.user_id for row in rows} == {local_user.id}
+        assert rows[0].event_metadata["method"] == "sso"
+        [alert] = [call.args[0] for call in publish.call_args_list]
+        assert isinstance(alert, TwoFactorFailuresEvent)
+        assert alert.user_id == local_user.id
+        assert_unlinked(db_session, local_user)
+
+
+class TestProvidersReportEmailVerification:
+    @pytest.fixture
+    def oidc(self, monkeypatch):
+        monkeypatch.setattr(OIDCProvider, "_discover_endpoints", lambda self: None)
+        return OIDCProvider("id", "secret", "https://app/cb", "https://idp.example")
+
+    @pytest.mark.parametrize(
+        "claim,expected",
+        [(True, True), ("true", True), (False, False), ("false", False), (None, False)],
+    )
+    def test_oidc_reads_email_verified(self, oidc, claim, expected):
+        raw = {"sub": "s", "email": "a@example.com"}
+        if claim is not None:
+            raw["email_verified"] = claim
+
+        assert oidc.format_user_info(raw).email_verified is expected
+
+    def test_oidc_claim_does_not_vouch_for_a_fallback_field(self, oidc):
+        info = oidc.format_user_info(
+            {"sub": "s", "upn": "a@example.com", "email_verified": True}
+        )
+
+        assert info.email == "a@example.com"
+        assert info.email_verified is False
+
+    @pytest.mark.parametrize("claim,expected", [(True, True), (False, False)])
+    def test_google_reads_verified_email(self, claim, expected):
+        info = GoogleProvider("id", "secret", "https://app/cb").format_user_info(
+            {"id": "1", "email": "a@example.com", "verified_email": claim}
+        )
+
+        assert info.email_verified is expected
+
+    def test_github_email_counts_as_verified(self):
+        info = GitHubProvider("id", "secret", "https://app/cb").format_user_info(
+            {"id": 1, "login": "octo", "email": "octo@example.com"}
+        )
+
+        assert info.email_verified is True
+
+    @pytest.mark.asyncio
+    async def test_github_skips_an_unverified_primary_address(self, monkeypatch):
+        class Response:
+            def __init__(self, payload):
+                self.status_code = 200
+                self._payload = payload
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return self._payload
+
+        class Client:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *exc):
+                return False
+
+            async def get(self, url, headers=None):
+                if url.endswith("/user/emails"):
+                    return Response(
+                        [
+                            {"email": "taken@example.com", "primary": True},
+                            {"email": "mine@example.com", "verified": True},
+                        ]
+                    )
+                return Response({"id": 1, "login": "octo", "email": None})
+
+        monkeypatch.setattr("httpx.AsyncClient", Client)
+
+        info = await GitHubProvider("id", "secret", "https://app/cb").get_user_info(
+            "token"
+        )
+
+        assert info.email == "mine@example.com"

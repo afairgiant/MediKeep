@@ -11,6 +11,7 @@ from app.auth.sso.exceptions import *
 from app.auth.sso.providers import create_sso_provider
 from app.core.config import settings
 from app.core.logging.config import get_logger
+from app.core.utils.security import verify_password
 from app.crud.user import user as user_crud
 from app.services import two_factor_service
 
@@ -427,7 +428,9 @@ class SSOService:
         existing_user.sso_metadata = None
         existing_user.last_sso_login = None
         existing_user.account_linked_at = None
-        existing_user.auth_method = "local"  # Reset to local auth only
+        # An SSO-only account has no password to fall back to, so it stays SSO-only
+        if existing_user.auth_method == "hybrid":
+            existing_user.auth_method = "local"
         db.commit()
 
     def _find_or_create_user(self, user_info, db: Session) -> Dict:
@@ -468,7 +471,11 @@ class SSOService:
 
             # STEP 2: Check if account is already cleanly linked
             elif existing_user.external_id and existing_user.sso_provider:
-                if existing_user.external_id != user_info.sub:
+                if existing_user.external_id == user_info.sub:
+                    return self._link_existing_user(existing_user, user_info, db)
+                # Re-pointing without a verified email would hand the account to
+                # whoever can set that address at the provider
+                if user_info.email_verified is True:
                     logger.warning(
                         "SSO subject replaced on an already linked account",
                         extra={
@@ -477,18 +484,26 @@ class SSOService:
                             "user_id": existing_user.id,
                         },
                     )
-                return self._link_existing_user(existing_user, user_info, db)
+                    return self._link_existing_user(existing_user, user_info, db)
+                logger.warning(
+                    "Unverified email matched an account linked to another SSO subject",
+                    extra={
+                        "category": "security",
+                        "event": "sso_subject_replace_needs_proof",
+                        "user_id": existing_user.id,
+                    },
+                )
+                return self._prompt_for_link(existing_user, user_info)
 
             # STEP 3: Account not linked - check user preference
             preference = existing_user.sso_linking_preference or "always_ask"
 
-            if preference == "auto_link":
+            if preference == "auto_link" and user_info.email_verified is True:
                 return self._link_existing_user(existing_user, user_info, db)
             if preference == "create_separate":
                 # User preference is to always create separate accounts
                 return self._create_new_separate_user(user_info, db)
-            # always_ask or any other value
-            return self._return_account_conflict(existing_user, user_info)
+            return self._prompt_for_link(existing_user, user_info)
         # Check if registration is allowed (integration with existing system)
         if not settings.ALLOW_USER_REGISTRATION:
             logger.warning(
@@ -561,6 +576,28 @@ class SSOService:
 
         return {"user": existing_user, "is_new_user": False, "auth_method": "sso"}
 
+    def _prompt_for_link(self, existing_user, user_info) -> Dict:
+        """The conflict prompt, whose link needs the account's password.
+
+        Raises SSOAuthenticationError for an account with no usable password, which
+        nobody can prove they own here; an administrator must set a password first.
+        """
+        if not existing_user.has_usable_password:
+            logger.warning(
+                "SSO email matched an account that has no password to prove ownership",
+                extra={
+                    "category": "security",
+                    "event": "sso_link_needs_admin",
+                    "user_id": existing_user.id,
+                },
+            )
+            raise SSOAuthenticationError(
+                "This account cannot be linked here because it has no password. "
+                "Ask an administrator to set a password on it, then sign in again.",
+                error_code=AuthErrorCode.SSO_LINK_NEEDS_ADMIN,
+            )
+        return self._return_account_conflict(existing_user, user_info)
+
     def _return_account_conflict(self, existing_user, user_info) -> Dict:
         """Return account conflict data for frontend to handle"""
         # Create a temporary token for the conflict resolution process
@@ -572,6 +609,7 @@ class SSOService:
             conflict_key,
             {
                 "existing_user_id": existing_user.id,
+                "existing_username": existing_user.username,
                 "sso_user_info": _serialize_user_info(user_info),
             },
         )
@@ -619,10 +657,65 @@ class SSOService:
             "temp_token": temp_token,
         }
 
+    def conflict_username(self, temp_token: str) -> Optional[str]:
+        """Username of the account a live conflict token points at, else None."""
+        conflict_data = _state_storage.get(f"sso_conflict_{temp_token}")
+        if conflict_data is None:
+            return None
+        return conflict_data.get("existing_username")
+
+    def _prove_account_ownership(
+        self, db: Session, user, password: Optional[str], code: Optional[str]
+    ) -> None:
+        """Raise unless password is the account's and, when it has two-factor enrolled,
+        code is a valid authenticator or backup code.
+
+        Raises SSOAuthenticationError, or HTTPException 429 while the account's
+        sign-in code limits are spent.
+        """
+        if not password or not verify_password(password, str(user.password_hash)):
+            raise SSOAuthenticationError(
+                "Invalid username or password",
+                error_code=AuthErrorCode.INVALID_CREDENTIALS,
+            )
+        # Enrollment, not the operator's switch: a link outlives a switched-off period
+        if not two_factor_service.is_totp_enabled(db, user):
+            return
+        if not code:
+            raise SSOAuthenticationError(
+                "Enter the code from your authenticator app, or a backup code, "
+                "to link this account.",
+                error_code=AuthErrorCode.SSO_LINK_CODE_REQUIRED,
+            )
+        try:
+            two_factor_service.verify_code_within_sign_in_limits(db, user, code)
+        except two_factor_service.CodeRejected as rejected:
+            logger.warning(
+                "Second-factor code rejected while linking an SSO identity",
+                extra={
+                    "category": "security",
+                    "event": "sso_link_code_rejected",
+                    "user_id": user.id,
+                },
+            )
+            message, error_code = two_factor_service.code_refusal(rejected)
+            raise SSOAuthenticationError(message, error_code=error_code) from rejected
+
     def resolve_account_conflict(
-        self, temp_token: str, action: str, preference: str, db: Session
+        self,
+        temp_token: str,
+        action: str,
+        preference: str,
+        db: Session,
+        password: Optional[str] = None,
+        code: Optional[str] = None,
     ) -> Dict:
-        """Resolve account conflict based on user's choice"""
+        """Resolve account conflict based on user's choice.
+
+        A link needs the account's password, and a code when it has two-factor enrolled.
+        The preference is saved only after a successful link, and the token survives
+        a failed attempt.
+        """
         # Retrieve conflict data
         conflict_key = f"sso_conflict_{temp_token}"
         if conflict_key not in _state_storage:
@@ -649,13 +742,11 @@ class SSOService:
                 error_code=AuthErrorCode.SSO_CONFLICT_USER_NOT_FOUND,
             )
 
-        # Save user's preference for future logins
-        existing_user.sso_linking_preference = preference
-        db.commit()
-
         # Execute user's choice
         if action == "link":
-            # Link accounts
+            self._prove_account_ownership(db, existing_user, password, code)
+            existing_user.sso_linking_preference = preference
+
             sso_info = conflict_data["sso_user_info"]
 
             # Reconstruct user_info object for linking
@@ -696,11 +787,15 @@ class SSOService:
         )
 
     def resolve_github_manual_link(
-        self, temp_token: str, username: str, password: str, db: Session
+        self,
+        temp_token: str,
+        username: str,
+        password: str,
+        db: Session,
+        code: Optional[str] = None,
     ) -> Dict:
-        """Resolve GitHub manual linking by verifying user credentials"""
-        from app.core.utils.security import verify_password
-
+        """Link the GitHub identity to username's account, proven by its password and,
+        when it has two-factor enrolled, a second-factor code."""
         # Retrieve GitHub linking data
         github_key = f"github_manual_link_{temp_token}"
         if github_key not in _state_storage:
@@ -727,21 +822,9 @@ class SSOService:
                 error_code=AuthErrorCode.INVALID_CREDENTIALS,
             )
 
-        # Verify password. The column is password_hash - User has no `password`
-        # attribute, and reading one raised AttributeError on every manual link.
-        if not verify_password(password, str(existing_user.password_hash)):
-            raise SSOAuthenticationError(
-                "Invalid username or password",
-                error_code=AuthErrorCode.INVALID_CREDENTIALS,
-            )
-
-        # A link is a lasting sign-in route that never asks for the second factor
-        if two_factor_service.is_totp_enabled(db, existing_user):
-            raise SSOAuthenticationError(
-                "Two-factor authentication is on for this account, so GitHub cannot "
-                "be linked with a password. Sign in with your password and code instead.",
-                error_code=AuthErrorCode.SSO_GITHUB_LINK_TWO_FACTOR,
-            )
+        # A link is a lasting sign-in route that never asks for the second factor,
+        # so creating one takes everything a sign-in would
+        self._prove_account_ownership(db, existing_user, password, code)
 
         # Link the GitHub account to the existing user
         sso_info = github_data["sso_user_info"]

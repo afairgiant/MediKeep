@@ -12,6 +12,11 @@ logger = get_logger(__name__, "sso")
 EMAIL_REGEX = re.compile(r"^[^@]+@[^@]+\.[^@]+$")
 
 
+def _claim_is_true(value) -> bool:
+    """Some providers send boolean claims as the strings "true"/"false"."""
+    return value is True or (isinstance(value, str) and value.lower() == "true")
+
+
 class GoogleProvider(SSOProvider):
     def get_auth_url(self, state: str) -> str:
         params = {
@@ -31,7 +36,10 @@ class GoogleProvider(SSOProvider):
 
     def format_user_info(self, raw_data: Dict) -> SSOUserInfo:
         return SSOUserInfo(
-            sub=raw_data["id"], email=raw_data["email"], name=raw_data.get("name")
+            sub=raw_data["id"],
+            email=raw_data["email"],
+            name=raw_data.get("name"),
+            email_verified=raw_data.get("verified_email") is True,
         )
 
 
@@ -54,11 +62,15 @@ class GitHubProvider(SSOProvider):
     def format_user_info(self, raw_data: Dict) -> SSOUserInfo:
         # Try multiple fields for name: name, login (username)
         name = raw_data.get("name") or raw_data.get("login")
+        email = raw_data.get("email")
         return SSOUserInfo(
             sub=str(raw_data["id"]),  # GitHub uses numeric IDs
-            email=raw_data.get("email"),
+            email=email,
             username=raw_data.get("login"),
             name=name,
+            # GitHub only lets a verified address be public; get_user_info keeps the
+            # /user/emails fallback to verified addresses too
+            email_verified=True if email else None,
         )
 
     async def get_user_info(self, access_token: str) -> SSOUserInfo:
@@ -94,10 +106,13 @@ class GitHubProvider(SSOProvider):
                     verified_email = None
 
                     for email_obj in emails:
+                        # GitHub allows an unverified primary address
+                        if email_obj.get("verified") is not True:
+                            continue
                         if email_obj.get("primary"):
                             primary_email = email_obj["email"]
                             break  # Primary found, stop searching
-                        elif email_obj.get("verified") and not verified_email:
+                        if not verified_email:
                             verified_email = email_obj[
                                 "email"
                             ]  # Keep first verified as fallback
@@ -488,6 +503,13 @@ class OIDCProvider(SSOProvider):
                 email = potential_email.lower()  # Normalize to lowercase
                 break
 
+        # The claim speaks only for the `email` field, never for mail/upn fallbacks
+        email_verified = (
+            email is not None
+            and email == (raw_data.get("email") or "").lower()
+            and _claim_is_true(raw_data.get("email_verified"))
+        )
+
         # Build name from various possible fields
         name = None
         if raw_data:
@@ -504,7 +526,9 @@ class OIDCProvider(SSOProvider):
                 family = raw_data.get("family_name", "")
                 name = f"{given} {family}".strip()
 
-        return SSOUserInfo(sub=sub, email=email, name=name)
+        return SSOUserInfo(
+            sub=sub, email=email, name=name, email_verified=email_verified
+        )
 
 
 # Allowed SSO provider types for security

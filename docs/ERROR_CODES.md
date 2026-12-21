@@ -75,7 +75,7 @@ user is a 400. Only the sign-in endpoints (login, two-factor verify) refuse with
 
 | Code | HTTP Status | Raised by |
 |------|-------------|-----------|
-| `invalid_credentials` | 401 | Wrong username or password; also a failed GitHub manual link |
+| `invalid_credentials` | 401 / 400 | Wrong username or password; 400 from a failed SSO conflict or GitHub link |
 | `account_deactivated` | 401 | `is_active` is false |
 | `account_incomplete` | 400 | User row is missing its id |
 | `registration_disabled` | 401 / 403 | `ALLOW_USER_REGISTRATION=false`, on register and on SSO provisioning |
@@ -107,6 +107,8 @@ user is a 400. Only the sign-in endpoints (login, two-factor verify) refuse with
 | `sso_conflict_user_not_found` | 400 | Existing account vanished mid-flow |
 | `sso_conflict_invalid_action` | 400 | Action was not `link` or `create_separate` |
 | `sso_conflict_resolution_failed` | 500 | Unclassified conflict failure |
+| `sso_link_code_required` | 400 | Link to an account with two-factor enrolled, sent without `code` |
+| `sso_link_needs_admin` | 400 | Email matched an account with no usable password; an admin must set one |
 | `sso_github_token_invalid` | 400 | GitHub link token unknown |
 | `sso_github_token_expired` | 400 | GitHub link token past its TTL |
 | `sso_github_link_failed` | 500 | Unclassified GitHub link failure |
