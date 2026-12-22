@@ -2,7 +2,7 @@
 
 import hashlib
 from types import SimpleNamespace
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 import pytest
 
@@ -110,7 +110,10 @@ def _nonmatching_page(index, count):
 def _decoded_filename_star(disposition: str) -> str:
     marker = "filename*=UTF-8''"
     assert marker in disposition
-    return unquote(disposition.split(marker, 1)[1])
+    encoded = disposition.split(marker, 1)[1]
+    assert encoded.isascii()
+    assert encoded.startswith(quote("ავერსი", safe=""))
+    return unquote(encoded)
 
 
 def _file_content_disposition(body: str) -> str:
