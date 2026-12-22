@@ -51,7 +51,7 @@ import {
   labTestComponentApi,
 } from '../../../services/api/labTestComponentApi';
 import { apiService } from '../../../services/api';
-import { searchTests } from '../../../constants/testLibrary';
+import { findExactTestMatch } from '../../../constants/testLibrary';
 import {
   ComponentCategory,
   ComponentStatus,
@@ -993,10 +993,9 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
   const enrichWithStandardizedTests = useCallback(
     (components: ParsedTestComponent[]): ParsedTestComponent[] => {
       return components.map(component => {
-        // Match against testLibrary.ts using fuzzy search (synchronous, no API call)
-        // searchTests() checks test_name, abbreviation, AND common_names
-        const matches = searchTests(component.test_name, 1);
-        const standardizedTest = matches.length > 0 ? matches[0] : null;
+        // Link only on an exact library name, abbreviation, or alias.
+        // searchTests() stays fuzzy for autocomplete suggestions.
+        const standardizedTest = findExactTestMatch(component.test_name) ?? null;
 
         if (standardizedTest) {
           // IMPORTANT: Keep original test_name (what the lab PDF said)

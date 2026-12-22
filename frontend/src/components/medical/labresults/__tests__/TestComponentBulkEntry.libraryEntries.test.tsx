@@ -9,9 +9,9 @@ import {
   QUALITATIVE_PATTERN,
   TEXTUAL_PATTERN,
 } from '../TestComponentBulkEntry';
-import { searchTests } from '../../../../constants/testLibrary';
+import { findExactTestMatch } from '../../../../constants/testLibrary';
 
-const firstMatch = (name: string) => searchTests(name, 1)[0];
+const firstMatch = (name: string) => findExactTestMatch(name);
 
 describe('HBsAg and parietal cell library matching', () => {
   it.each([
@@ -137,6 +137,9 @@ describe('2-hour insulin, PT%, urine clarity, hsCRP, anion gap and H. pylori lib
     'Quick Test',
     'H. pylori Antigen',
     'Helicobacter pylori Stool Antigen',
+    'H. pylori',
+    'Postprandial Insulin',
+    'Temps de Quick',
   ])('does not link the generic name "%s"', name => {
     expect(firstMatch(name)).toBeUndefined();
   });
