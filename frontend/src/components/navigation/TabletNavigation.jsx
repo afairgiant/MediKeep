@@ -35,8 +35,6 @@ const TabletNavigation = ({ user: _user, isAdmin, onLogout }) => {
     <div className="tablet-navigation">
       <div className="tablet-nav-content">
         {Object.entries(navigationSections).map(([key, section]) => {
-          if (key === 'admin') return null;
-
           return (
             <Menu key={key} position="bottom-start" offset={8}>
               <Menu.Target>
