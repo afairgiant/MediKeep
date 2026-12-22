@@ -66,6 +66,22 @@ def test_upgrade_survives_extreme_height():
     assert _bmi_by_id(engine) == {1: None, 2: None}
 
 
+def test_upgrade_skips_a_reading_edited_after_it_was_read():
+    engine = sa.create_engine("sqlite://")
+    metadata.create_all(engine)
+    with engine.begin() as conn:
+        conn.execute(vitals.insert(), ROWS[:2])
+
+    @sa.event.listens_for(engine, "before_cursor_execute")
+    def edit_before_backfill_write(_conn, cursor, statement, *_args):
+        if statement.startswith("UPDATE vitals SET bmi"):
+            cursor.execute("UPDATE vitals SET weight = 180.0, bmi = 23.1 WHERE id = 1")
+
+    run_migration(engine, MIGRATION, "upgrade")
+
+    assert _bmi_by_id(engine) == {1: 23.1, 2: 22.8}
+
+
 def test_downgrade_clears_derived_bmi_and_keeps_legacy_values():
     engine = sa.create_engine("sqlite://")
     metadata.create_all(engine)

@@ -38,10 +38,23 @@ def upgrade() -> None:
         )
     ).fetchall()
     updates = [
-        {"id": row.id, "bmi": _derive_bmi(row.weight, row.height)} for row in rows
+        {
+            "id": row.id,
+            "weight": row.weight,
+            "height": row.height,
+            "bmi": _derive_bmi(row.weight, row.height),
+        }
+        for row in rows
     ]
     if updates:
-        bind.execute(sa.text("UPDATE vitals SET bmi = :bmi WHERE id = :id"), updates)
+        # A reading edited since the SELECT must not get a BMI from its old values
+        bind.execute(
+            sa.text(
+                "UPDATE vitals SET bmi = :bmi "
+                "WHERE id = :id AND weight = :weight AND height = :height"
+            ),
+            updates,
+        )
 
 
 def downgrade() -> None:

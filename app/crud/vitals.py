@@ -290,22 +290,20 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
             .scalar()
         )
 
-        latest_weight_reading = (
-            db.query(self.model)
-            .filter(Vitals.patient_id == patient_id, Vitals.weight.isnot(None))
-            .order_by(desc(Vitals.recorded_date))
-            .first()
-        )
-        current_weight = latest_weight_reading.weight if latest_weight_reading else None
+        def latest_value(column):
+            return (
+                db.query(column)
+                .filter(Vitals.patient_id == patient_id, column.isnot(None))
+                .order_by(desc(Vitals.recorded_date))
+                .limit(1)
+                .scalar_subquery()
+            )
 
+        # One statement, so an edit cannot land between reading weight and height
+        current_weight, latest_height = db.query(
+            latest_value(Vitals.weight), latest_value(Vitals.height)
+        ).one()
         # The latest height may predate the latest weight, so derive rather than read
-        latest_height = (
-            db.query(Vitals.height)
-            .filter(Vitals.patient_id == patient_id, Vitals.height.isnot(None))
-            .order_by(desc(Vitals.recorded_date))
-            .limit(1)
-            .scalar()
-        )
         current_bmi = derive_bmi(current_weight, latest_height)
 
         # Get latest temperature (from latest reading with temperature data)
