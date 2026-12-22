@@ -44,7 +44,7 @@ def test_upgrade_derives_bmi_from_weight_and_height():
         2: 22.8,
         3: None,
         4: None,
-        5: None,
+        5: 22.0,
         6: None,
     }
 

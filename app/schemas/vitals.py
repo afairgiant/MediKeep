@@ -232,7 +232,6 @@ class VitalsUpdate(BaseModel):
     blood_glucose: Optional[float] = None
     a1c: Optional[float] = None
     glucose_context: Optional[str] = None
-    bmi: Optional[float] = None
     pain_scale: Optional[int] = None
     notes: Optional[str] = None
     location: Optional[str] = None

@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from typing import List, Optional, Set, Tuple
 
-from sqlalchemy import asc, desc, func
+from sqlalchemy import asc, desc, func, inspect
 from sqlalchemy.orm import Query, Session, joinedload
 
 from app.core.http.error_handling import ConflictException
@@ -74,7 +74,10 @@ def derive_bmi(
         return None
     if weight_lbs <= 0 or height_inches <= 0:
         return None
-    bmi = round((weight_lbs / (height_inches**2)) * 703, 1)
+    try:
+        bmi = round((weight_lbs / (height_inches**2)) * 703, 1)
+    except (ZeroDivisionError, OverflowError):
+        return None
     return bmi if BMI_MIN <= bmi <= BMI_MAX else None
 
 
@@ -110,13 +113,27 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
         super().__init__(Vitals, timezone_fields=["recorded_date"])
 
     def update(self, db: Session, *, db_obj: Vitals, obj_in) -> Vitals:
-        """Update a reading, unless it belongs to a blood donation."""
+        """Update a reading, unless it belongs to a blood donation.
+
+        Any ``bmi`` in ``obj_in`` is ignored.
+        """
+        # Concurrent edits to different measurements must not leave BMI stale
+        db.refresh(db_obj, with_for_update=True)
         ensure_not_donation_reading(db_obj)
+        if isinstance(obj_in, dict):
+            obj_in = {key: value for key, value in obj_in.items() if key != "bmi"}
         return super().update(db, db_obj=db_obj, obj_in=obj_in)
 
     def _before_commit(self, db: Session, db_obj: Vitals) -> None:
-        # BMI is server-derived; any value a client sent is overwritten
-        db_obj.bmi = derive_bmi(db_obj.weight, db_obj.height)
+        state = inspect(db_obj)
+        measurements_changed = any(
+            state.attrs[field].history.has_changes() for field in ("weight", "height")
+        )
+        # A legacy BMI saved without both measurements is kept until they change
+        if measurements_changed or (
+            db_obj.weight is not None and db_obj.height is not None
+        ):
+            db_obj.bmi = derive_bmi(db_obj.weight, db_obj.height)
 
     def delete(self, db: Session, *, id: int, commit: bool = True) -> Vitals:
         """Delete a reading, unless it belongs to a blood donation."""

@@ -107,6 +107,44 @@ class TestVitalsCRUD:
         assert updated.bmi == expected
 
     @pytest.mark.parametrize(
+        "change, expected",
+        [
+            ({"notes": "rechecked"}, 31.0),
+            ({"heart_rate": 70}, 31.0),
+            ({"weight": 150.0}, None),
+            ({"height": 68.0}, None),
+        ],
+    )
+    def test_legacy_bmi_kept_until_measurements_change(
+        self, db_session: Session, test_patient, change, expected
+    ):
+        legacy = Vitals(
+            patient_id=test_patient.id,
+            recorded_date=datetime(2024, 1, 1, 10, 0, 0),
+            bmi=31.0,
+        )
+        db_session.add(legacy)
+        db_session.commit()
+
+        updated = vitals_crud.update(
+            db_session, db_obj=legacy, obj_in=VitalsUpdate(**change)
+        )
+
+        assert updated.bmi == expected
+
+    def test_update_ignores_bmi_in_dict_input(self, db_session: Session, test_patient):
+        reading = vitals_crud.create(
+            db_session,
+            obj_in=self._reading(test_patient.id, weight=150.0, height=68.0),
+        )
+
+        updated = vitals_crud.update(
+            db_session, db_obj=reading, obj_in={"bmi": 40.0, "notes": "x"}
+        )
+
+        assert updated.bmi == 22.8
+
+    @pytest.mark.parametrize(
         "weight, height, expected",
         [
             (150.0, 68.0, 22.8),
@@ -120,6 +158,8 @@ class TestVitalsCRUD:
             (150.0, -68.0, None),
             (1.0, 12.0, None),
             (992.0, 30.0, None),
+            (150.0, 1e-200, None),
+            (150.0, 1e200, None),
         ],
     )
     def test_derive_bmi(self, weight, height, expected):
@@ -289,6 +329,22 @@ class TestVitalsCRUD:
         stats = vitals_crud.get_vitals_stats(db_session, patient_id=test_patient.id)
 
         assert stats["current_bmi"] == 27.4
+
+    def test_stats_survive_unusable_height(self, db_session: Session, test_patient):
+        vitals_crud.create(
+            db_session, obj_in=self._reading(test_patient.id, day=1, weight=180.0)
+        )
+        reading = vitals_crud.create(
+            db_session, obj_in=self._reading(test_patient.id, day=2, heart_rate=70)
+        )
+        vitals_crud.update(
+            db_session, db_obj=reading, obj_in=VitalsUpdate(height=1e-200)
+        )
+
+        stats = vitals_crud.get_vitals_stats(db_session, patient_id=test_patient.id)
+
+        assert stats["current_bmi"] is None
+        assert stats["current_weight"] == 180.0
 
     def test_stats_bmi_none_without_height(self, db_session: Session, test_patient):
         vitals_crud.create(
