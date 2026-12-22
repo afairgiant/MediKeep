@@ -2,6 +2,7 @@
 
 import hashlib
 from types import SimpleNamespace
+from urllib.parse import unquote
 
 import pytest
 
@@ -12,6 +13,7 @@ from app.services.papra_client import (
     PapraClient,
     PapraDuplicateDocumentError,
     PapraUploadError,
+    _PAPRA_DUPLICATE_SCAN_MAX_PAGES,
     build_papra_upload_payload,
     utf8_file_content_disposition,
 )
@@ -62,6 +64,24 @@ class _FakeSession:
         return None
 
 
+class _PagedSession(_FakeSession):
+    """Return list pages by search query and page index."""
+
+    def __init__(self, post_response, pages_by_query):
+        super().__init__(post_response)
+        self._pages_by_query = pages_by_query
+
+    def get(self, *args, **kwargs):
+        params = kwargs.get("params") or {}
+        self.get_calls.append(params)
+        query = params.get("searchQuery") or ""
+        page = params.get("pageIndex", 0)
+        pages = self._pages_by_query.get(query) or []
+        if page >= len(pages):
+            raise AssertionError(f"unexpected Papra list page {page} for {query!r}")
+        return pages[page]
+
+
 def _client(session) -> PapraClient:
     client = PapraClient(
         SimpleNamespace(url="http://papra.test", organization_id="org_1")
@@ -78,6 +98,26 @@ def _list_page(documents, count=None):
             "documentsCount": count if count is not None else len(documents),
         },
     )
+
+
+def _nonmatching_page(index, count):
+    return _list_page(
+        [{"id": f"doc_other_{index}", "originalSha256Hash": "1" * 64}],
+        count=count,
+    )
+
+
+def _decoded_filename_star(disposition: str) -> str:
+    marker = "filename*=UTF-8''"
+    assert marker in disposition
+    return unquote(disposition.split(marker, 1)[1])
+
+
+def _file_content_disposition(body: str) -> str:
+    for line in body.splitlines():
+        if line.lower().startswith("content-disposition:") and 'name="file"' in line:
+            return line.split(":", 1)[1].strip()
+    raise AssertionError("file Content-Disposition missing")
 
 
 @pytest.mark.asyncio
@@ -152,7 +192,7 @@ async def test_duplicate_upload_pages_until_the_hash_is_found():
 
 
 @pytest.mark.asyncio
-async def test_duplicate_filename_search_falls_back_to_a_capped_scan():
+async def test_duplicate_filename_search_falls_back_when_the_hash_is_on_another_name():
     session = _FakeSession(
         _FakeResponse(409, body=ALREADY_EXISTS),
         get_responses=[
@@ -176,6 +216,41 @@ async def test_duplicate_filename_search_falls_back_to_a_capped_scan():
     assert result["document_id"] == "doc_existing"
     assert session.get_calls[0]["searchQuery"] == "scan.pdf"
     assert "searchQuery" not in session.get_calls[1]
+
+
+@pytest.mark.asyncio
+async def test_duplicate_filename_search_falls_back_to_a_capped_scan():
+    remaining = _PAPRA_DUPLICATE_SCAN_MAX_PAGES + 1
+    late_match = _list_page(
+        [{"id": "doc_existing", "originalSha256Hash": DIGEST}],
+        count=remaining,
+    )
+    filename_pages = [
+        _nonmatching_page(index, remaining)
+        for index in range(_PAPRA_DUPLICATE_SCAN_MAX_PAGES)
+    ] + [late_match]
+    fallback_pages = [
+        _nonmatching_page(index + 10, remaining)
+        for index in range(_PAPRA_DUPLICATE_SCAN_MAX_PAGES)
+    ] + [late_match]
+    session = _PagedSession(
+        _FakeResponse(409, body=ALREADY_EXISTS),
+        {"scan.pdf": filename_pages, "": fallback_pages},
+    )
+
+    with pytest.raises(PapraDuplicateDocumentError) as raised:
+        await _client(session).upload_document(CONTENT, "scan.pdf")
+
+    assert raised.value.integration_code == IntegrationErrorCode.DUPLICATE_DOCUMENT
+    assert raised.value.integration_message == PAPRA_DUPLICATE_UNRESOLVED_MESSAGE
+    assert len(session.get_calls) == _PAPRA_DUPLICATE_SCAN_MAX_PAGES * 2
+    assert [call.get("searchQuery") for call in session.get_calls] == (
+        ["scan.pdf"] * _PAPRA_DUPLICATE_SCAN_MAX_PAGES
+        + [None] * _PAPRA_DUPLICATE_SCAN_MAX_PAGES
+    )
+    assert [call["pageIndex"] for call in session.get_calls] == list(
+        range(_PAPRA_DUPLICATE_SCAN_MAX_PAGES)
+    ) * 2
 
 
 @pytest.mark.asyncio
@@ -210,9 +285,8 @@ def test_utf8_filename_uses_rfc5987_filename_star():
     disposition = utf8_file_content_disposition(GEORGIAN_NAME)
 
     assert 'filename="' in disposition
-    assert "filename*=UTF-8''" in disposition
-    assert "%E1%83%90" in disposition
     assert GEORGIAN_NAME not in disposition.split("filename*=", 1)[0]
+    assert _decoded_filename_star(disposition) == GEORGIAN_NAME
 
 
 @pytest.mark.asyncio
@@ -231,9 +305,9 @@ async def test_upload_payload_keeps_the_unicode_filename():
     writer = _Writer()
     await payload.write(writer)
     body = bytes(writer.buf).decode("utf-8")
+    disposition = _file_content_disposition(body)
 
-    assert "filename*=UTF-8''" in body
-    assert "%E1%83%90%E1%83%95%E1%83%94%E1%83%A0%E1%83%A1%E1%83%98" in body
+    assert _decoded_filename_star(disposition) == GEORGIAN_NAME
     # aiohttp's default quoting must not be what Papra stores as the document name.
     assert 'filename="%E1%83%90' not in body
 
