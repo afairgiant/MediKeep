@@ -641,7 +641,7 @@ const FamilyHistory = () => {
       });
       setFormError(
         getUserFriendlyError(
-          error.message ||
+          (error.message && error) ||
             t(
               'familyHistory.errors.failedToSaveCondition',
               'Failed to save condition'

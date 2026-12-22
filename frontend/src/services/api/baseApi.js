@@ -173,7 +173,9 @@ class BaseApiService {
 
       // Use extractErrorMessage for consistent error handling
       const errorMsg = extractErrorMessage(error, response.status);
-      throw new Error(errorMsg);
+      const err = new Error(errorMsg);
+      err.errorCode = error.error_code || null;
+      throw err;
     }
 
     // Handle 204 No Content responses (common for DELETE operations)
