@@ -73,6 +73,23 @@ describe('useMedicalData formError', () => {
     }
   );
 
+  it.each(saves)(
+    'shows why the server refused a %s when the reason names no field (#1410)',
+    async (method, save) => {
+      const reason = 'End date cannot be before onset date';
+      const { api, result } = renderMedicalData();
+      api[method].mockRejectedValue(
+        Object.assign(new Error(reason), { errorCode: 'VAL-422' })
+      );
+
+      await act(async () => {
+        await save(result.current);
+      });
+
+      expect(result.current.formError).toBe(`${reason} (Error: VAL-422)`);
+    }
+  );
+
   it.each(saves)('clears formError when the next %s starts', async (method, save) => {
     const { api, result } = renderMedicalData();
     api[method].mockRejectedValueOnce(new Error(BACKEND_MESSAGE));
