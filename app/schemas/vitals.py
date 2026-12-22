@@ -19,6 +19,9 @@ def serialize_datetime_utc(value: Optional[datetime]) -> Optional[str]:
 
 VALID_GLUCOSE_CONTEXTS = {"fasting", "before_meal", "after_meal", "random"}
 
+BMI_MIN = 10.0
+BMI_MAX = 100.0
+
 
 def _validate_glucose_context_strict(v):
     """Shared strict validator for glucose context on write operations."""
@@ -160,8 +163,8 @@ class VitalsBase(BaseModel):
     def validate_bmi(cls, v):
         """Validate BMI"""
         if v is not None:
-            if v < 10.0 or v > 100.0:
-                raise ValueError("BMI must be between 10-100")
+            if v < BMI_MIN or v > BMI_MAX:
+                raise ValueError(f"BMI must be between {BMI_MIN:g}-{BMI_MAX:g}")
         return v
 
     @field_validator("pain_scale")

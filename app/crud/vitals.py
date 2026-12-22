@@ -12,7 +12,7 @@ from app.core.utils.datetime_utils import (
 )
 from app.crud.base import CRUDBase
 from app.models.models import Vitals
-from app.schemas.vitals import VitalsCreate, VitalsUpdate
+from app.schemas.vitals import BMI_MAX, BMI_MIN, VitalsCreate, VitalsUpdate
 
 # Valid vital types for filtering
 VALID_VITAL_TYPES = {
@@ -62,6 +62,22 @@ def _apply_vital_type_filter(query: Query, vital_type: str) -> Query:
     return query
 
 
+def derive_bmi(
+    weight_lbs: Optional[float], height_inches: Optional[float]
+) -> Optional[float]:
+    """BMI from weight in pounds and height in inches, rounded to one decimal.
+
+    Returns None when either value is missing or not positive, or when the
+    result falls outside the BMI range the vitals schema accepts.
+    """
+    if weight_lbs is None or height_inches is None:
+        return None
+    if weight_lbs <= 0 or height_inches <= 0:
+        return None
+    bmi = round((weight_lbs / (height_inches**2)) * 703, 1)
+    return bmi if BMI_MIN <= bmi <= BMI_MAX else None
+
+
 def ensure_not_donation_reading(reading: Vitals) -> None:
     """Refuse a change to a reading that belongs to a blood donation.
 
@@ -97,6 +113,10 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
         """Update a reading, unless it belongs to a blood donation."""
         ensure_not_donation_reading(db_obj)
         return super().update(db, db_obj=db_obj, obj_in=obj_in)
+
+    def _before_commit(self, db: Session, db_obj: Vitals) -> None:
+        # BMI is server-derived; any value a client sent is overwritten
+        db_obj.bmi = derive_bmi(db_obj.weight, db_obj.height)
 
     def delete(self, db: Session, *, id: int, commit: bool = True) -> Vitals:
         """Delete a reading, unless it belongs to a blood donation."""
@@ -253,7 +273,6 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
             .scalar()
         )
 
-        # Get current weight and BMI (from latest reading with weight data)
         latest_weight_reading = (
             db.query(self.model)
             .filter(Vitals.patient_id == patient_id, Vitals.weight.isnot(None))
@@ -262,40 +281,15 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
         )
         current_weight = latest_weight_reading.weight if latest_weight_reading else None
 
-        # Get latest BMI (from latest reading with BMI data, or calculate from weight/height)
-        latest_bmi_reading = (
-            db.query(self.model)
-            .filter(Vitals.patient_id == patient_id, Vitals.bmi.isnot(None))
+        # The latest height may predate the latest weight, so derive rather than read
+        latest_height = (
+            db.query(Vitals.height)
+            .filter(Vitals.patient_id == patient_id, Vitals.height.isnot(None))
             .order_by(desc(Vitals.recorded_date))
-            .first()
+            .limit(1)
+            .scalar()
         )
-        current_bmi = latest_bmi_reading.bmi if latest_bmi_reading else None
-
-        # If no stored BMI, try to calculate from latest weight and height
-        if (
-            current_bmi is None
-            and latest_weight_reading
-            and latest_weight_reading.weight
-        ):
-            latest_height_reading = (
-                db.query(self.model)
-                .filter(Vitals.patient_id == patient_id, Vitals.height.isnot(None))
-                .order_by(desc(Vitals.recorded_date))
-                .first()
-            )
-            if latest_height_reading and latest_height_reading.height:
-                try:
-                    # Validate reasonable medical ranges before calculation
-                    weight = latest_weight_reading.weight
-                    height = latest_height_reading.height
-
-                    # Reasonable medical ranges: weight 50-1000 lbs, height 24-96 inches
-                    if 50 <= weight <= 1000 and 24 <= height <= 96:
-                        current_bmi = self.calculate_bmi(weight, height)
-                    else:
-                        current_bmi = None
-                except (ValueError, TypeError, ZeroDivisionError):
-                    current_bmi = None
+        current_bmi = derive_bmi(current_weight, latest_height)
 
         # Get latest temperature (from latest reading with temperature data)
         latest_temperature_reading = (
@@ -416,17 +410,6 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
             .limit(limit)
             .all()
         )
-
-    def calculate_bmi(self, weight_lbs: float, height_inches: float) -> float:
-        """
-        Calculate BMI from weight in pounds and height in inches
-        Formula: BMI = (weight_lbs / height_inches^2) * 703
-        """
-        if weight_lbs <= 0 or height_inches <= 0:
-            raise ValueError("Weight and height must be positive values")
-
-        bmi = (weight_lbs / (height_inches**2)) * 703
-        return round(bmi, 1)
 
     def find_duplicates(
         self,
@@ -556,20 +539,6 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
         )
         db.commit()
         return count
-
-    def create_with_bmi(self, db: Session, *, obj_in: VitalsCreate) -> Vitals:
-        """Create vitals record with automatic BMI calculation"""
-        obj_data = obj_in.model_dump()
-
-        # Calculate BMI if weight and height are provided
-        if obj_data.get("weight") and obj_data.get("height"):
-            obj_data["bmi"] = self.calculate_bmi(obj_data["weight"], obj_data["height"])
-
-        db_obj = Vitals(**obj_data)
-        db.add(db_obj)
-        db.commit()
-        db.refresh(db_obj)
-        return db_obj
 
 
 # Create instance of the CRUD class

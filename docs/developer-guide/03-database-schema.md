@@ -658,7 +658,7 @@ JUNCTION TABLES (Many-to-Many)
 
 **Business Rules**:
 - At least one vital measurement required
-- BMI auto-calculated from height and weight when available
+- BMI derived by the server from the row's weight and height on every create and update (client values ignored); null when either is missing or the result is outside 10-100
 - recorded_date tracks when measurement was taken
 - A reading with `blood_donation_id` set is changed only through its blood donation; updating or
   deleting it through `/vitals` is refused (409)

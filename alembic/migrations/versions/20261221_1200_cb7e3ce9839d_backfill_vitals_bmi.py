@@ -1,0 +1,46 @@
+"""backfill vitals bmi
+
+Revision ID: cb7e3ce9839d
+Revises: 7c2e9a4f1b53
+Create Date: 2026-12-21 12:00:00.000000
+
+"""
+
+import sqlalchemy as sa
+from alembic import op
+
+revision = "cb7e3ce9839d"
+down_revision = "7c2e9a4f1b53"
+branch_labels = None
+depends_on = None
+
+# Kept local so this migration does not change if app code does
+BMI_MIN = 10.0
+BMI_MAX = 100.0
+
+
+def _derive_bmi(weight_lbs, height_inches):
+    if not weight_lbs or not height_inches or weight_lbs <= 0 or height_inches <= 0:
+        return None
+    bmi = round((weight_lbs / (height_inches**2)) * 703, 1)
+    return bmi if BMI_MIN <= bmi <= BMI_MAX else None
+
+
+def upgrade() -> None:
+    bind = op.get_bind()
+    rows = bind.execute(
+        sa.text(
+            "SELECT id, weight, height FROM vitals "
+            "WHERE weight IS NOT NULL AND height IS NOT NULL"
+        )
+    ).fetchall()
+    updates = [
+        {"id": row.id, "bmi": _derive_bmi(row.weight, row.height)} for row in rows
+    ]
+    if updates:
+        bind.execute(sa.text("UPDATE vitals SET bmi = :bmi WHERE id = :id"), updates)
+
+
+def downgrade() -> None:
+    # Data-only: the values written cannot be told apart from ones saved later
+    pass
