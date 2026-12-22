@@ -42,3 +42,19 @@ class TestVitalsAdmin:
         assert 400 <= response.status_code < 500
         db_session.refresh(reading)
         assert reading.weight == 150.0
+
+    def test_update_keeps_legacy_glucose_context(
+        self, admin_client, db_session, reading
+    ):
+        reading.glucose_context = "Post-Lunch"
+        db_session.commit()
+
+        response = admin_client.put(
+            f"{BASE}/{reading.id}",
+            json={"weight": "180", "glucose_context": "Post-Lunch"},
+        )
+
+        assert response.status_code == 200
+        db_session.refresh(reading)
+        assert reading.weight == 180.0
+        assert reading.glucose_context == "Post-Lunch"

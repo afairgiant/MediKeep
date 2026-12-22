@@ -49,13 +49,37 @@ def test_upgrade_derives_bmi_from_weight_and_height():
     }
 
 
-def test_upgrade_on_empty_table_and_downgrade_leave_data_alone():
+def test_upgrade_survives_extreme_height():
     engine = sa.create_engine("sqlite://")
     metadata.create_all(engine)
+    with engine.begin() as conn:
+        conn.execute(
+            vitals.insert(),
+            [
+                {"id": 1, "weight": 150.0, "height": 1e-200, "bmi": None},
+                {"id": 2, "weight": 150.0, "height": 1e200, "bmi": None},
+            ],
+        )
 
     run_migration(engine, MIGRATION, "upgrade")
+
+    assert _bmi_by_id(engine) == {1: None, 2: None}
+
+
+def test_downgrade_clears_derived_bmi_and_keeps_legacy_values():
+    engine = sa.create_engine("sqlite://")
+    metadata.create_all(engine)
     with engine.begin() as conn:
-        conn.execute(vitals.insert(), ROWS[:1])
+        conn.execute(vitals.insert(), ROWS)
+
+    run_migration(engine, MIGRATION, "upgrade")
     run_migration(engine, MIGRATION, "downgrade")
 
-    assert _bmi_by_id(engine) == {1: None}
+    assert _bmi_by_id(engine) == {
+        1: None,
+        2: None,
+        3: None,
+        4: None,
+        5: 22.0,
+        6: None,
+    }

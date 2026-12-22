@@ -22,7 +22,10 @@ BMI_MAX = 100.0
 def _derive_bmi(weight_lbs, height_inches):
     if not weight_lbs or not height_inches or weight_lbs <= 0 or height_inches <= 0:
         return None
-    bmi = round((weight_lbs / (height_inches**2)) * 703, 1)
+    try:
+        bmi = round((weight_lbs / (height_inches**2)) * 703, 1)
+    except (ZeroDivisionError, OverflowError):
+        return None
     return bmi if BMI_MIN <= bmi <= BMI_MAX else None
 
 
@@ -42,5 +45,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Data-only: the values written cannot be told apart from ones saved later
-    pass
+    # Earlier code prefers a stored BMI, which its edits would leave stale
+    op.get_bind().execute(
+        sa.text(
+            "UPDATE vitals SET bmi = NULL "
+            "WHERE weight IS NOT NULL AND height IS NOT NULL"
+        )
+    )

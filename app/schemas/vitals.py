@@ -245,6 +245,16 @@ class VitalsUpdate(BaseModel):
         return _validate_glucose_context_strict(v)
 
 
+class VitalsAdminUpdate(VitalsUpdate):
+    """Admin edits, which resend every field, including a stored legacy glucose context."""
+
+    @field_validator("glucose_context")
+    @classmethod
+    def validate_glucose_context(cls, v):
+        """Pass the stored value through unchecked."""
+        return v
+
+
 class VitalsResponse(read_model(VitalsBase)):
     """Schema for vitals response"""
 
