@@ -400,6 +400,8 @@ describe('TEXTUAL_PATTERN: semi-quantitative results', () => {
     ['Glucose, UA: 3+', 'Glucose, UA', '3+'],
     ['Urine Clarity: Clear', 'Urine Clarity', 'Clear'],
     ['Urine Clarity: Slightly Cloudy', 'Urine Clarity', 'Slightly Cloudy'],
+    ['Urine Clarity: Sl Cloudy', 'Urine Clarity', 'Sl Cloudy'],
+    ['Urine Clarity: Sl. Hazy', 'Urine Clarity', 'Sl. Hazy'],
   ];
 
   it.each(cases)('parses "%s"', (line, expectedName, expectedValue) => {

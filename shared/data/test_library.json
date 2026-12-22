@@ -2773,8 +2773,6 @@
         "Insulin, 2 Hour Post Glucose Tolerance",
         "2-Hour OGTT Insulin",
         "OGTT Insulin 2h",
-        "Insulin Post Glucose Load",
-        "Insulin After Glucose Load",
         "Insulin Post-Challenge 2h",
         "Post-Glucose Insulin 2h",
         "Serum Insulin 2h",
@@ -2795,7 +2793,6 @@
       "category": "endocrinology",
       "common_names": [
         "Insulin, 2-Hour Postprandial",
-        "Postprandial Insulin",
         "Postprandial Insulin 2h",
         "2-Hour Postprandial Insulin",
         "2 Hour Postprandial Insulin",
@@ -2808,10 +2805,7 @@
         "2-Hour Post-Meal Insulin",
         "Insulin After Meal 2h",
         "Insulin 2h After Eating",
-        "Post-Meal Insulin",
-        "PP Insulin",
         "Insulin PP 2h",
-        "Serum Insulin Postprandial",
         "Insulin, Serum 2h Postprandial"
       ],
       "is_common": false,
@@ -2841,12 +2835,9 @@
         "Quick Value",
         "Quick's Time %",
         "Quick-Wert",
-        "Temps de Quick",
         "Temps de Quick (%)",
         "Taux de Prothrombine",
-        "TP %",
-        "Coagulation Activity %",
-        "Prothrombin Ratio %"
+        "TP %"
       ],
       "is_common": false,
       "result_type": "quantitative",
@@ -2921,15 +2912,12 @@
       "display_order": 192
     },
     {
-      "test_name": "Helicobacter pylori",
-      "abbreviation": "H. pylori",
+      "test_name": "Helicobacter pylori IgG",
+      "abbreviation": "H. pylori IgG",
       "test_code": "5176-3",
       "default_unit": "",
       "category": "immunology",
       "common_names": [
-        "H. pylori",
-        "H pylori",
-        "Helicobacter pylori",
         "H. pylori Antibody",
         "Helicobacter pylori Antibody",
         "H. pylori IgG",

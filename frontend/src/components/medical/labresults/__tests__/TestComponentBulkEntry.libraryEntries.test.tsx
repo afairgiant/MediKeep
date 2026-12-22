@@ -48,11 +48,12 @@ describe('2-hour insulin, PT%, urine clarity, hsCRP, anion gap and H. pylori lib
     ['Insulin 2h', 'Insulin, 2-Hour Post-Glucose'],
     ['2-Hour OGTT Insulin', 'Insulin, 2-Hour Post-Glucose'],
     ['Insulin, 2 Hours Post 75g Glucose', 'Insulin, 2-Hour Post-Glucose'],
-    ['Postprandial Insulin', 'Insulin, 2-Hour Postprandial'],
+    ['Postprandial Insulin 2h', 'Insulin, 2-Hour Postprandial'],
     ['Insulin, 2 Hours Post Meal', 'Insulin, 2-Hour Postprandial'],
     ['PT%', 'Prothrombin Activity'],
     ['Quick %', 'Prothrombin Activity'],
     ['Quick-Wert', 'Prothrombin Activity'],
+    ['Temps de Quick (%)', 'Prothrombin Activity'],
     ['Urine Clarity', 'Urine Clarity'],
     ['Clarity of Urine', 'Urine Clarity'],
     ['hsCRP', 'High-Sensitivity C-Reactive Protein'],
@@ -63,10 +64,9 @@ describe('2-hour insulin, PT%, urine clarity, hsCRP, anion gap and H. pylori lib
     ['AG', 'Anion Gap'],
     ['AnGAP', 'Anion Gap'],
     ['Serum Anion Gap', 'Anion Gap'],
-    ['H. pylori', 'Helicobacter pylori'],
-    ['H pylori', 'Helicobacter pylori'],
-    ['H. pylori Antibody', 'Helicobacter pylori'],
-    ['H. pylori IgG', 'Helicobacter pylori'],
+    ['H. pylori Antibody', 'Helicobacter pylori IgG'],
+    ['H. pylori IgG', 'Helicobacter pylori IgG'],
+    ['Helicobacter pylori IgG', 'Helicobacter pylori IgG'],
   ])('links "%s" to %s', (name, canonical) => {
     expect(firstMatch(name)?.test_name).toBe(canonical);
   });
@@ -101,7 +101,7 @@ describe('2-hour insulin, PT%, urine clarity, hsCRP, anion gap and H. pylori lib
     const anionGap = 'Anion Gap: 10 mmol/L'.match(REGEX_PATTERNS.FULL_PATTERN);
     expect(anionGap![2]).toBe('10');
     expect(anionGap![3]).toBe('mmol/L');
-    expect(firstMatch('H. pylori')?.result_type).toBe('quantitative');
+    expect(firstMatch('H. pylori IgG')?.result_type).toBe('quantitative');
     const hpylori = 'H. pylori IgG: 1.4 Index'.match(REGEX_PATTERNS.FULL_PATTERN);
     expect(hpylori![2]).toBe('1.4');
     expect(hpylori![3]).toBe('Index');
@@ -122,6 +122,9 @@ describe('2-hour insulin, PT%, urine clarity, hsCRP, anion gap and H. pylori lib
     ['Urine Clarity: Cloudy', 'Urine Clarity', 'Cloudy'],
     ['Urine Turbidity: Hazy', 'Urine Turbidity', 'Hazy'],
     ['Urine Clarity: Turbid', 'Urine Clarity', 'Turbid'],
+    ['Urine Clarity: Sl Cloudy', 'Urine Clarity', 'Sl Cloudy'],
+    ['Urine Clarity: Sl. Hazy', 'Urine Clarity', 'Sl. Hazy'],
+    ['Urine Turbidity: Sl Turbid', 'Urine Turbidity', 'Sl Turbid'],
   ])('keeps "%s" as written instead of forcing pos/neg', (line, name, value) => {
     const match = line.match(TEXTUAL_PATTERN);
     expect(match).not.toBeNull();

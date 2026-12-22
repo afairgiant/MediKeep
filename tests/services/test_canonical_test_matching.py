@@ -568,15 +568,15 @@ class TestOgttInsulinProthrombinActivityUrineClarityHsCrpAnionGapAndHPylori:
             ("Insulin, 2 Hours Post 75g Glucose", "Insulin, 2-Hour Post-Glucose"),
             ("Insulin (2h) Post-OGTT", "Insulin, 2-Hour Post-Glucose"),
             ("INS-2H-PP", "Insulin, 2-Hour Postprandial"),
-            ("Postprandial Insulin", "Insulin, 2-Hour Postprandial"),
             ("2-Hour Postprandial Insulin", "Insulin, 2-Hour Postprandial"),
             ("Insulin, 2 Hours Post Meal", "Insulin, 2-Hour Postprandial"),
-            ("PP Insulin", "Insulin, 2-Hour Postprandial"),
+            ("Postprandial Insulin 2h", "Insulin, 2-Hour Postprandial"),
             ("PT%", "Prothrombin Activity"),
             ("PT %", "Prothrombin Activity"),
             ("Prothrombin Time %", "Prothrombin Activity"),
             ("Quick %", "Prothrombin Activity"),
             ("Quick-Wert", "Prothrombin Activity"),
+            ("Temps de Quick (%)", "Prothrombin Activity"),
             ("Taux de Prothrombine", "Prothrombin Activity"),
             ("TP %", "Prothrombin Activity"),
             ("Clarity Ur", "Urine Clarity"),
@@ -594,13 +594,11 @@ class TestOgttInsulinProthrombinActivityUrineClarityHsCrpAnionGapAndHPylori:
             ("AG", "Anion Gap"),
             ("AnGAP", "Anion Gap"),
             ("Serum Anion Gap", "Anion Gap"),
-            ("H. pylori", "Helicobacter pylori"),
-            ("H pylori", "Helicobacter pylori"),
-            ("Helicobacter pylori", "Helicobacter pylori"),
-            ("H. pylori Antibody", "Helicobacter pylori"),
-            ("Helicobacter pylori Antibody", "Helicobacter pylori"),
-            ("H. pylori IgG", "Helicobacter pylori"),
-            ("Helicobacter pylori IgG Antibody", "Helicobacter pylori"),
+            ("H. pylori Antibody", "Helicobacter pylori IgG"),
+            ("Helicobacter pylori Antibody", "Helicobacter pylori IgG"),
+            ("H. pylori IgG", "Helicobacter pylori IgG"),
+            ("Helicobacter pylori IgG", "Helicobacter pylori IgG"),
+            ("Helicobacter pylori IgG Antibody", "Helicobacter pylori IgG"),
         ],
     )
     def test_lab_names_resolve_to_their_entry(self, lab_name, canonical):
@@ -668,7 +666,7 @@ class TestOgttInsulinProthrombinActivityUrineClarityHsCrpAnionGapAndHPylori:
             == "30522-7"
         )
         assert (
-            canonical_test_matching.get_test_info("Helicobacter pylori")["test_code"]
+            canonical_test_matching.get_test_info("Helicobacter pylori IgG")["test_code"]
             == "5176-3"
         )
 
@@ -712,6 +710,23 @@ class TestOgttInsulinProthrombinActivityUrineClarityHsCrpAnionGapAndHPylori:
             "Factor II",
             # Generic Quick/order names are too broad for this percent entry.
             "Quick Test",
+            # Temps de Quick is prothrombin time in seconds, not the percent result.
+            "Temps de Quick",
+            # Prothrombin ratio is patient time over normal time, not activity %.
+            "Prothrombin Ratio %",
+            # Coagulation activity % fits any clotting-factor activity test.
+            "Coagulation Activity %",
+            # Untimed insulin labels mix 30/60/120-minute readings into the 2-hour trend.
+            "Insulin Post Glucose Load",
+            "Insulin After Glucose Load",
+            "Postprandial Insulin",
+            "Post-Meal Insulin",
+            "PP Insulin",
+            "Serum Insulin Postprandial",
+            # Bare H. pylori lines are often breath or stool tests, not serum IgG.
+            "H. pylori",
+            "H pylori",
+            "Helicobacter pylori",
             # Stool antigen is a different assay from serum IgG (LOINC 17780-8).
             "H. pylori Antigen",
             "Helicobacter pylori Stool Antigen",
@@ -735,7 +750,7 @@ class TestOgttInsulinProthrombinActivityUrineClarityHsCrpAnionGapAndHPylori:
                 "cardiology",
             ),
             ("Anion Gap", "mmol/L", "quantitative", "chemistry"),
-            ("Helicobacter pylori", "", "quantitative", "immunology"),
+            ("Helicobacter pylori IgG", "", "quantitative", "immunology"),
         ],
     )
     def test_entries_keep_the_expected_unit_and_result_type(
