@@ -5355,7 +5355,7 @@ Before deleting any other Paperless document, MediKeep reads it through the call
 - **Allowed Extensions**: PDF, images, documents, medical imaging (DICOM, NIfTI), video, audio, archives
 - **Permission**: `edit` on the owning patient
 - **Success Response** (200): Created entity file object
-- **Papra duplicates**: Papra keeps one copy of each file's SHA-256 in an organisation and answers a re-upload with HTTP 409 (`document.already_exists`). MediKeep then finds that existing document by hash and attaches it to the record. If the same Papra document is already on this record, the existing entity file is returned. If the existing document cannot be listed, the response is `integration_duplicate_document`
+- **Papra duplicates**: Papra keeps one copy of each file's SHA-256 in an organisation and answers a re-upload with HTTP 409 (`document.already_exists`). MediKeep searches by the upload filename, confirms the match by hash, and falls back to at most 5 unfiltered pages of 100 documents. A reused document is stored as a linked attachment (`papra://document/{id}`), so deleting it only unlinks it from MediKeep. If the same Papra document is already on this record, the existing entity file is returned; a non-empty `description` or `category` from the new request is applied, and `sync_status` is refreshed to `synced`. If the existing document cannot be listed, the response is `integration_duplicate_document`
 
 ### Get File Metadata
 
