@@ -327,7 +327,7 @@ class TestVitalsAPI:
             "recorded_date": "2024-01-15T10:30:00",
             "weight": 180.0,  # pounds
             "height": 70.0,  # inches
-            "bmi": 40.0,
+            "bmi": 150.0,
         }
 
         response = authenticated_client.post("/api/v1/vitals/", json=vitals_data)

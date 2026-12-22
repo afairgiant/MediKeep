@@ -204,6 +204,12 @@ class VitalsBase(BaseModel):
 class VitalsCreate(VitalsBase):
     """Schema for creating new vitals"""
 
+    @field_validator("bmi", mode="before")
+    @classmethod
+    def discard_bmi(cls, v):
+        """Drop a sent BMI; the server derives it from weight and height."""
+        return None
+
     @field_validator("glucose_context")
     @classmethod
     def validate_glucose_context(cls, v):

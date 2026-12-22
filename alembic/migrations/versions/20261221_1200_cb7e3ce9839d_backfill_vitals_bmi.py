@@ -31,7 +31,7 @@ def upgrade() -> None:
     rows = bind.execute(
         sa.text(
             "SELECT id, weight, height FROM vitals "
-            "WHERE weight IS NOT NULL AND height IS NOT NULL"
+            "WHERE (weight IS NOT NULL AND height IS NOT NULL) OR bmi IS NOT NULL"
         )
     ).fetchall()
     updates = [
