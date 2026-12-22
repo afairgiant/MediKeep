@@ -34,12 +34,12 @@ export const useApi = () => {
 
       return result;
     } catch (err) {
-      // Use actual error message (already processed by extractErrorMessage in baseApi)
-      // Fall back to options.errorMessage only if err.message is empty,
-      // then apply getUserFriendlyError to format with error codes
+      // Pass the error itself, whose errorCode says whether its message is a
+      // reason to show as written. Fall back to options.errorMessage only if
+      // err.message is empty.
       const formatError = () =>
         getUserFriendlyError(
-          err.message || options.errorMessage || 'An error occurred',
+          err.message ? err : options.errorMessage || 'An error occurred',
           options.operation || 'save'
         );
 
