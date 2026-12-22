@@ -123,6 +123,7 @@ async def test_duplicate_upload_reuses_the_document_with_the_same_hash():
         },
         "reused": True,
     }
+    assert session.get_calls[0]["searchQuery"] == "scan.pdf"
 
 
 @pytest.mark.asyncio
@@ -130,6 +131,7 @@ async def test_duplicate_upload_pages_until_the_hash_is_found():
     session = _FakeSession(
         _FakeResponse(409, body=ALREADY_EXISTS),
         get_responses=[
+            _list_page([]),
             _list_page(
                 [{"id": "doc_other", "originalSha256Hash": "1" * 64}],
                 count=2,
@@ -144,14 +146,43 @@ async def test_duplicate_upload_pages_until_the_hash_is_found():
     result = await _client(session).upload_document(CONTENT, "scan.pdf")
 
     assert result["document_id"] == "doc_existing"
-    assert [call["pageIndex"] for call in session.get_calls] == [0, 1]
+    assert session.get_calls[0]["searchQuery"] == "scan.pdf"
+    assert [call.get("searchQuery") for call in session.get_calls[1:]] == [None, None]
+    assert [call["pageIndex"] for call in session.get_calls] == [0, 0, 1]
+
+
+@pytest.mark.asyncio
+async def test_duplicate_filename_search_falls_back_to_a_capped_scan():
+    session = _FakeSession(
+        _FakeResponse(409, body=ALREADY_EXISTS),
+        get_responses=[
+            _list_page(
+                [{"id": "doc_other", "originalSha256Hash": "1" * 64, "name": "scan.pdf"}]
+            ),
+            _list_page(
+                [
+                    {
+                        "id": "doc_existing",
+                        "originalSha256Hash": DIGEST,
+                        "name": "other.pdf",
+                    }
+                ]
+            ),
+        ],
+    )
+
+    result = await _client(session).upload_document(CONTENT, "scan.pdf")
+
+    assert result["document_id"] == "doc_existing"
+    assert session.get_calls[0]["searchQuery"] == "scan.pdf"
+    assert "searchQuery" not in session.get_calls[1]
 
 
 @pytest.mark.asyncio
 async def test_duplicate_without_a_match_is_a_coded_error():
     session = _FakeSession(
         _FakeResponse(409, body=ALREADY_EXISTS),
-        get_responses=[_list_page([])],
+        get_responses=[_list_page([]), _list_page([])],
     )
 
     with pytest.raises(PapraDuplicateDocumentError) as raised:
@@ -221,3 +252,18 @@ async def test_other_conflict_status_is_still_an_upload_error():
 
     assert not isinstance(raised.value, PapraDuplicateDocumentError)
     assert raised.value.upstream_status == 409
+    assert session.get_calls == []
+
+
+@pytest.mark.asyncio
+async def test_conflict_without_a_papra_code_is_not_treated_as_duplicate():
+    session = _FakeSession(
+        _FakeResponse(409, body="<html>conflict</html>"),
+    )
+
+    with pytest.raises(PapraUploadError) as raised:
+        await _client(session).upload_document(CONTENT, "scan.pdf")
+
+    assert not isinstance(raised.value, PapraDuplicateDocumentError)
+    assert raised.value.upstream_status == 409
+    assert session.get_calls == []

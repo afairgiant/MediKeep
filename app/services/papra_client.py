@@ -19,6 +19,7 @@ from app.core.http.integration_errors import (
     IntegrationFailureInfo,
 )
 from app.core.logging.config import get_logger
+from app.core.logging.constants import LogFields
 from app.services.papra_auth import PapraAuth
 
 logger = get_logger(__name__)
@@ -46,8 +47,8 @@ class PapraClientAuthError(PapraClientError):
 PAPRA_DOCUMENT_ALREADY_EXISTS_CODE = "document.already_exists"
 # Papra lists at most this many documents per page.
 _PAPRA_LIST_PAGE_SIZE = 100
-# A hard stop so a broken documentsCount cannot page forever.
-_PAPRA_LIST_MAX_PAGES = 1000
+# Duplicate lookup stays inside the upload request, so each pass is capped.
+_PAPRA_DUPLICATE_SCAN_MAX_PAGES = 5
 
 PAPRA_DUPLICATE_UNRESOLVED_MESSAGE = (
     "This file is already in Papra, but MediKeep could not find the existing "
@@ -105,20 +106,14 @@ def _papra_error_code(error_text: str) -> Optional[str]:
 
 
 def _is_document_already_exists(status: int, error_text: str) -> bool:
-    """Papra rejects a re-upload of identical bytes with HTTP 409."""
+    """Return True when Papra rejected the upload as an existing document."""
     if status != 409:
         return False
-    code = _papra_error_code(error_text)
-    # Older or proxied responses may omit the code; 409 on this endpoint is the duplicate.
-    return code in (None, PAPRA_DOCUMENT_ALREADY_EXISTS_CODE)
+    return _papra_error_code(error_text) == PAPRA_DOCUMENT_ALREADY_EXISTS_CODE
 
 
 def utf8_file_content_disposition(filename: str) -> str:
-    """Content-Disposition that keeps Unicode names through Papra's multipart parser.
-
-    aiohttp percent-encodes non-ASCII ``filename`` values. Papra then stores that
-    encoded string. RFC 5987 ``filename*`` is ASCII-only and busboy prefers it.
-    """
+    """Return a Content-Disposition value that preserves a UTF-8 upload filename."""
     fallback = []
     for char in filename:
         if char in {'"', "\\"} or not (32 <= ord(char) < 127):
@@ -291,38 +286,42 @@ class PapraClient:
             raise PapraUploadError(f"Upload error: {e}")
 
     async def _reuse_existing_document(self, file_data: bytes, filename: str) -> dict:
-        """Attach the Papra document that already holds these bytes.
-
-        Papra stores one copy of each SHA-256 in an organisation and answers a
-        re-upload with HTTP 409. MediKeep still needs the existing document ID
-        so the file can be attached to the record.
-        """
+        """Return the Papra document that already holds these bytes."""
         sha256 = hashlib.sha256(file_data).hexdigest()
         try:
-            existing = await self.find_document_by_sha256(sha256)
+            existing = await self.find_document_by_sha256(sha256, filename=filename)
         except PapraClientAuthError:
             logger.warning(
-                "Papra already has '%s' but the API key cannot list documents",
-                filename,
+                "Papra duplicate lookup was refused because the API key cannot list documents",
+                extra={
+                    LogFields.CATEGORY: "app",
+                    LogFields.EVENT: "papra_duplicate_lookup_forbidden",
+                },
             )
             raise PapraDuplicateDocumentError(
-                f"Document already exists in Papra and could not be listed: {filename}",
+                "Document already exists in Papra and could not be listed",
                 integration_message=PAPRA_DUPLICATE_READ_PERMISSION_MESSAGE,
             )
         except PapraClientError as lookup_error:
             logger.warning(
-                "Papra already has '%s' but the existing document could not be found: %s",
-                filename,
-                lookup_error,
+                "Papra duplicate lookup failed",
+                extra={
+                    LogFields.CATEGORY: "app",
+                    LogFields.EVENT: "papra_duplicate_lookup_failed",
+                    LogFields.ERROR: str(lookup_error),
+                },
             )
             existing = None
 
         doc_id = existing.get("id") if isinstance(existing, dict) else None
         if doc_id:
             logger.info(
-                "Reusing Papra document %s for duplicate upload of '%s'",
-                doc_id,
-                filename,
+                "Reusing existing Papra document",
+                extra={
+                    LogFields.CATEGORY: "app",
+                    LogFields.EVENT: "papra_document_reused",
+                    "papra_document_id": str(doc_id),
+                },
             )
             return {
                 "document_id": str(doc_id),
@@ -330,18 +329,32 @@ class PapraClient:
                 "reused": True,
             }
 
-        raise PapraDuplicateDocumentError(
-            f"Document already exists in Papra: {filename}"
-        )
+        raise PapraDuplicateDocumentError("Document already exists in Papra")
 
-    async def find_document_by_sha256(self, sha256: str) -> Optional[dict]:
+    async def find_document_by_sha256(
+        self, sha256: str, filename: Optional[str] = None
+    ) -> Optional[dict]:
         """Find the organisation document whose content hash is ``sha256``."""
         wanted = sha256.strip().lower()
+        if filename:
+            matched = await self._scan_documents_for_hash(
+                wanted, query=filename, max_pages=_PAPRA_DUPLICATE_SCAN_MAX_PAGES
+            )
+            if matched:
+                return matched
+        return await self._scan_documents_for_hash(
+            wanted, query="", max_pages=_PAPRA_DUPLICATE_SCAN_MAX_PAGES
+        )
+
+    async def _scan_documents_for_hash(
+        self, wanted: str, query: str, max_pages: int
+    ) -> Optional[dict]:
+        """Page Papra documents and return the first hash match."""
         page = 0
         seen = 0
-        while page < _PAPRA_LIST_MAX_PAGES:
+        while page < max_pages:
             result = await self.search_documents(
-                query="", page=page, page_size=_PAPRA_LIST_PAGE_SIZE
+                query=query, page=page, page_size=_PAPRA_LIST_PAGE_SIZE
             )
             documents = result.get("documents") or []
             for item in documents:
@@ -359,9 +372,12 @@ class PapraClient:
                 return None
             page += 1
         logger.warning(
-            "Stopped looking for Papra document with hash %s after %s pages",
-            wanted,
-            _PAPRA_LIST_MAX_PAGES,
+            "Stopped looking for Papra document after the duplicate scan page limit",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "papra_duplicate_scan_capped",
+                LogFields.COUNT: max_pages,
+            },
         )
         return None
 
