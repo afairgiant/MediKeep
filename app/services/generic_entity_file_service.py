@@ -1657,17 +1657,31 @@ class GenericEntityFileService:
                 .first()
             )
             if existing_file:
-                logger.info(
+                if description:
+                    existing_file.description = description
+                if category:
+                    existing_file.category = category
+                existing_file.sync_status = "synced"
+                existing_file.last_sync_at = get_utc_now()
+                db.commit()
+                db.refresh(existing_file)
+                _log_file_event(
+                    logging.INFO,
+                    "papra_document_already_attached",
                     f"Papra document {document_id} is already attached to "
-                    f"{entity_type} {entity_id} as file {existing_file.id}"
+                    f"{entity_type} {entity_id}",
+                    existing_file,
                 )
                 return EntityFileResponse.model_validate(existing_file)
 
+            reused = bool(upload_result.get("reused"))
             file_create = EntityFileCreate(
                 entity_type=entity_type,
                 entity_id=entity_id,
                 file_name=file.filename,
-                file_path="papra://",
+                file_path=(
+                    f"papra://document/{document_id}" if reused else "papra://"
+                ),
                 file_type=file.content_type,
                 file_size=file_size,
                 description=description,
@@ -1686,11 +1700,21 @@ class GenericEntityFileService:
             db.commit()
             db.refresh(entity_file)
 
-            reused = bool(upload_result.get("reused"))
-            logger.info(
-                f"File {'attached from existing Papra document' if reused else 'uploaded to Papra'}: "
-                f"{file.filename} for {entity_type} {entity_id} "
-                f"(document_id: {document_id})"
+            _log_file_event(
+                logging.INFO,
+                (
+                    "papra_document_reused"
+                    if reused
+                    else "papra_document_uploaded"
+                ),
+                (
+                    f"Attached existing Papra document {document_id} to "
+                    f"{entity_type} {entity_id}"
+                    if reused
+                    else f"Uploaded Papra document {document_id} for "
+                    f"{entity_type} {entity_id}"
+                ),
+                entity_file,
             )
 
             return EntityFileResponse.model_validate(entity_file)
