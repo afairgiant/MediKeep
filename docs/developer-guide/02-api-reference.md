@@ -1440,6 +1440,7 @@ Base path: `/api/v1/allergies`
 ```
 
 - **Severity values**: `none`, `mild`, `moderate`, `severe`, `life-threatening`
+- `reaction` is optional. Omitted or `null` on create, or `null` on update, is stored as an empty string.
 
 #### List Allergies
 
