@@ -1914,7 +1914,6 @@ Base path: `/api/v1/vitals`
   "respiratory_rate": 16,
   "blood_glucose": 95,
   "glucose_context": "fasting",
-  "bmi": 24.5,
   "pain_scale": 0,
   "notes": "Routine checkup",
   "location": "Doctor's office",
@@ -1924,6 +1923,7 @@ Base path: `/api/v1/vitals`
 ```
 
 - **Note**: Temperature stored in Fahrenheit, weight in pounds, height in inches
+- **Note**: `bmi` is derived by the server from `weight` and `height` on every create and update; a sent `bmi` is accepted but ignored. It is null when either is missing or the result is outside 10-100.
 - **Validation**:
   - Systolic BP: 60-250 mmHg
   - Diastolic BP: 30-150 mmHg

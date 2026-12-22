@@ -268,7 +268,8 @@ class TestVitalsAPI:
             "diastolic_bp": 80,
             "heart_rate": 72,
             "temperature": 98.6,
-            "bmi": 25.8,
+            "weight": 180.0,
+            "height": 70.0,
         }
 
         response = authenticated_client.post("/api/v1/vitals/", json=vitals_data)
@@ -315,7 +316,7 @@ class TestVitalsAPI:
     def test_bmi_calculation(
         self, authenticated_client: TestClient, test_patient_with_practitioner
     ):
-        """Test BMI calculation in vitals."""
+        """The server derives BMI, overriding any sent value, and keeps it current."""
         patient = test_patient_with_practitioner["patient"]
         practitioner = test_patient_with_practitioner["practitioner"]
 
@@ -326,7 +327,7 @@ class TestVitalsAPI:
             "recorded_date": "2024-01-15T10:30:00",
             "weight": 180.0,  # pounds
             "height": 70.0,  # inches
-            "bmi": 25.8,  # Should match calculated BMI
+            "bmi": 150.0,
         }
 
         response = authenticated_client.post("/api/v1/vitals/", json=vitals_data)
@@ -336,6 +337,12 @@ class TestVitalsAPI:
         assert data["weight"] == 180.0
         assert data["height"] == 70.0
         assert data["bmi"] == 25.8
+
+        response = authenticated_client.put(
+            f"/api/v1/vitals/{data['id']}", json={"weight": 200.0}
+        )
+        assert response.status_code == 200
+        assert response.json()["bmi"] == 28.7
 
     def test_vitals_search_and_filtering(
         self, authenticated_client: TestClient, test_patient_with_practitioner
