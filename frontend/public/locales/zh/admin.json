@@ -103,7 +103,39 @@
     },
     "unknownUser": "未知用户",
     "viewRecord": "查看{{type}}记录",
-    "viewRecordAriaLabel": "查看{{type}} #{{id}}"
+    "viewRecordAriaLabel": "查看{{type}} #{{id}}",
+    "dialog": {
+      "title": "审计记录",
+      "affectedRecord": "受影响的记录",
+      "openRecord": "打开记录",
+      "message": "消息",
+      "ipAddress": "IP 地址",
+      "details": "详细信息",
+      "detailsError": "无法加载详细信息。",
+      "tool": "工具",
+      "returned": "返回的记录数",
+      "tokenPrefix": "令牌前缀",
+      "signInMethod": "登录方式",
+      "lockoutEnded": "锁定结束时间",
+      "tagChange": "标签更改",
+      "recordsChanged": "更改的记录",
+      "entriesDeleted": "删除的条目数",
+      "cutoff": "已删除早于此时间的条目",
+      "reopenError": "无法重新打开审计记录。",
+      "tokensRevoked": "已撤销的 AI 访问令牌数"
+    },
+    "signInMethods": {
+      "password": "密码",
+      "sso": "单点登录",
+      "totp": "身份验证器验证码",
+      "backup_code": "备用验证码",
+      "trusted_device": "受信任的设备"
+    },
+    "tagOperations": {
+      "rename": "重命名",
+      "delete": "删除",
+      "replace": "替换"
+    }
   },
   "backup": {
     "existingBackups": {

@@ -180,7 +180,7 @@
   "scan": {
     "button": "Sök i bilagor",
     "title": "Sök bilddiagnostik i bilagor",
-    "intro": "De här bilagorna ser ut som bildfiler. Bilderna i dem du väljer läggs till i Bildundersökningar och kopplas till sin post när det är ett ingrepp, ett besök eller ett tillstånd.",
+    "intro": "De här bilagorna ser ut som bildfiler. Bilderna i dem du väljer läggs till i Bildundersökningar och kopplas till sin post när det är ett ingrepp, ett besök, ett tillstånd eller ett labbresultat.",
     "loading": "Söker igenom bilagorna...",
     "loadError": "Bilagorna kunde inte kontrolleras. Försök igen om en stund.",
     "retry": "Försök igen",

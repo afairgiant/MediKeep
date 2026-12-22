@@ -599,6 +599,7 @@ export const ResponsiveTable = memo(
                 'completed',
                 'cancelled',
                 'on-hold',
+                'on_hold',
               ].includes(row.status?.toLowerCase());
 
             return (
@@ -709,6 +710,7 @@ export const ResponsiveTable = memo(
                 'completed',
                 'cancelled',
                 'on-hold',
+                'on_hold',
               ].includes(row.status?.toLowerCase());
 
             return (
@@ -1026,6 +1028,7 @@ export const ResponsiveTable = memo(
                 'completed',
                 'cancelled',
                 'on-hold',
+                'on_hold',
               ].includes(row.status?.toLowerCase());
 
             return (

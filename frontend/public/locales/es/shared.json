@@ -94,7 +94,9 @@
     "treatmentName": "Nombre del tratamiento",
     "treatmentReceived": "Tratamiento recibido",
     "treatmentType": "Tipo de tratamiento",
-    "vaccineName": "Nombre de la vacuna"
+    "vaccineName": "Nombre de la vacuna",
+    "careSetting": "Ámbito asistencial",
+    "expectedOutcome": "Resultado esperado"
   },
   "labels": {
     "acrossCountFiles": "en {{count}} archivos",
@@ -316,6 +318,10 @@
     "zip": "ZIP"
   },
   "linkPurposes": {
+    "relationshipType": "Relación",
+    "relatedTo": "Relacionado",
+    "sideEffect": "Efecto secundario",
+    "helpedByMedication": "Aliviado por el medicamento",
     "baseline": "Valor inicial",
     "followUpFor": "Seguimiento de resultados",
     "monitoring": "Control",
@@ -333,6 +339,7 @@
     "addFiles": "Agregar archivos",
     "administration": "Administración",
     "basicInfo": "Información básica",
+    "careAndRecovery": "Atención y recuperación",
     "clinicalDetails": "Detalles clínicos",
     "details": "Detalles",
     "documents": "Documentos",

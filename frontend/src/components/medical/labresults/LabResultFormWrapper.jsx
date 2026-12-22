@@ -43,6 +43,7 @@ import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgres
 import PractitionerSelectWithCreate from '../practitioners/PractitionerSelectWithCreate';
 import TagsField from '../../shared/TagsField';
 import RecordVisitsCard from '../../shared/RecordVisitsCard';
+import RecordLinkCard from '../../shared/RecordLinkCard';
 import LabResultLinkTabButtons from './LabResultLinkTabs';
 import LabResultRecordLinksCard from './LabResultRecordLinksCard';
 import TestComponentsTab from './TestComponentsTab';
@@ -56,6 +57,7 @@ import {
 } from '../../../constants/labResultRecordLinks';
 import logger from '../../../services/logger';
 import { getRememberedEditTab } from '../../../utils/editTabHandoff';
+import { listCountState } from '../../../utils/linkCountStore';
 import NotesField from '../../shared/NotesField';
 import FormErrorPopup from '../../shared/FormErrorPopup';
 import RecordForm from '../../shared/RecordForm';
@@ -111,7 +113,11 @@ const LabResultFormWrapper = ({
   const [pendingMedications, setPendingMedications] = useState([]);
   const [pendingProcedures, setPendingProcedures] = useState([]);
   const [pendingTreatments, setPendingTreatments] = useState([]);
+  const [pendingImagingStudies, setPendingImagingStudies] = useState([]);
   const [savedLinkCounts, setSavedLinkCounts] = useState({});
+  // For each kind of link, the lab result whose saved links the page has finished loading
+  // for this dialog
+  const [loadedLinksFor, setLoadedLinksFor] = useState({});
 
   // Notes and create-mode relationship linking are only shown once the record exists
   // (edit mode) or when the user has opted into the advanced create form.
@@ -262,7 +268,9 @@ const LabResultFormWrapper = ({
       setPendingMedications([]);
       setPendingProcedures([]);
       setPendingTreatments([]);
+      setPendingImagingStudies([]);
       setSavedLinkCounts({});
+      setLoadedLinksFor({});
       // Links changed in the link cards are not known to the page's lists
       if (linkedLabResultIdRef.current) {
         const id = linkedLabResultIdRef.current;
@@ -284,6 +292,7 @@ const LabResultFormWrapper = ({
     pendingMedications,
     pendingProcedures,
     pendingTreatments,
+    pendingImagingStudies,
   });
   pendingRelationshipsRef.current = {
     pendingConditions,
@@ -291,6 +300,7 @@ const LabResultFormWrapper = ({
     pendingMedications,
     pendingProcedures,
     pendingTreatments,
+    pendingImagingStudies,
   };
 
   // Expose pending relationships ref to parent (same pattern as onDocumentManagerRef).
@@ -303,13 +313,15 @@ const LabResultFormWrapper = ({
           pendingRelationshipsRef.current.pendingEncounters.length > 0 ||
           pendingRelationshipsRef.current.pendingMedications.length > 0 ||
           pendingRelationshipsRef.current.pendingProcedures.length > 0 ||
-          pendingRelationshipsRef.current.pendingTreatments.length > 0,
+          pendingRelationshipsRef.current.pendingTreatments.length > 0 ||
+          pendingRelationshipsRef.current.pendingImagingStudies.length > 0,
         getPendingRelationships: () => ({
           conditions: pendingRelationshipsRef.current.pendingConditions,
           encounters: pendingRelationshipsRef.current.pendingEncounters,
           medications: pendingRelationshipsRef.current.pendingMedications,
           procedures: pendingRelationshipsRef.current.pendingProcedures,
           treatments: pendingRelationshipsRef.current.pendingTreatments,
+          imagingStudies: pendingRelationshipsRef.current.pendingImagingStudies,
         }),
       });
     }
@@ -379,42 +391,51 @@ const LabResultFormWrapper = ({
   // Numbers shown on the linked-record tabs: the saved links of an existing lab result,
   // or the links chosen so far in the Add form
   const savedLabResultId = editingItem?.id;
-  const linkCounts = savedLabResultId
+  // A link card reports the newest count; until one has, the page's list gives it, once
+  // the page has loaded it for this dialog (a list kept from an earlier visit may be
+  // out of date, and must not hide a tab)
+  const savedCountState = (kind, lists) => {
+    if (savedLinkCounts[kind] !== undefined) {
+      return { count: savedLinkCounts[kind], loading: false };
+    }
+    return loadedLinksFor[kind] === savedLabResultId
+      ? listCountState(lists[savedLabResultId])
+      : { count: undefined, loading: true };
+  };
+  const linkCountStates = savedLabResultId
     ? {
-        conditions:
-          savedLinkCounts.conditions ??
-          labResultConditions[savedLabResultId]?.length,
-        medications:
-          savedLinkCounts.medications ??
-          labResultMedications[savedLabResultId]?.length,
-        procedures:
-          savedLinkCounts.procedures ??
-          labResultProcedures[savedLabResultId]?.length,
-        treatments:
-          savedLinkCounts.treatments ??
-          labResultTreatments[savedLabResultId]?.length,
+        conditions: savedCountState('conditions', labResultConditions),
+        medications: savedCountState('medications', labResultMedications),
+        procedures: savedCountState('procedures', labResultProcedures),
+        treatments: savedCountState('treatments', labResultTreatments),
       }
     : {
-        conditions: pendingConditions.length,
-        medications: pendingMedications.length,
-        procedures: pendingProcedures.length,
-        treatments: pendingTreatments.length,
+        conditions: listCountState(pendingConditions),
+        medications: listCountState(pendingMedications),
+        procedures: listCountState(pendingProcedures),
+        treatments: listCountState(pendingTreatments),
       };
-  // Every type is shown while editing, so only the numbers matter here
-  const linkCountStates = Object.fromEntries(
-    Object.entries(linkCounts).map(([kind, count]) => [
-      kind,
-      { count, loading: false },
-    ])
-  );
 
   // The saved links are loaded when the dialog opens so the tabs can show their numbers
   useEffect(() => {
-    if (!isOpen || !savedLabResultId) return;
-    fetchLabResultConditions?.(savedLabResultId);
-    fetchLabResultMedications?.(savedLabResultId);
-    fetchLabResultProcedures?.(savedLabResultId);
-    fetchLabResultTreatments?.(savedLabResultId);
+    if (!isOpen || !savedLabResultId) return undefined;
+    let cancelled = false;
+    // Each kind counts as soon as its own list has been loaded
+    Object.entries({
+      conditions: fetchLabResultConditions,
+      medications: fetchLabResultMedications,
+      procedures: fetchLabResultProcedures,
+      treatments: fetchLabResultTreatments,
+    }).forEach(([kind, fetchLinks]) => {
+      Promise.resolve(fetchLinks?.(savedLabResultId)).then(() => {
+        if (!cancelled) {
+          setLoadedLinksFor(prev => ({ ...prev, [kind]: savedLabResultId }));
+        }
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
     // The fetch functions are recreated on every render of the page; only opening, or a
     // different lab result, should load the links again
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -499,6 +520,7 @@ const LabResultFormWrapper = ({
   const renderLinksCard = linkKey => (
     <LabResultRecordLinksCard
       linkKey={linkKey}
+      parentForm={formData}
       labResultId={editingItem?.id}
       description={linkPanelDescription(linkKey, 'labResult')}
       patientId={patientId}
@@ -546,6 +568,7 @@ const LabResultFormWrapper = ({
                   labResultId={savedLabResultId}
                   counts={linkCountStates}
                   pendingVisitLinks={pendingVisitLinks}
+                  pendingImagingStudyLinks={pendingImagingStudies}
                   activeTab={activeTab}
                   onSelectTab={setActiveTab}
                 />
@@ -1056,6 +1079,7 @@ const LabResultFormWrapper = ({
                     {activeTab === 'rel-visits' && (
                       <RecordVisitsCard
                         recordType="labResults"
+                        parentForm={formData}
                         recordId={editingItem?.id}
                         description={linkPanelDescription('visits', 'labResult')}
                         patientId={patientId}
@@ -1076,6 +1100,25 @@ const LabResultFormWrapper = ({
                   <Box mt="md">
                     {activeTab === 'rel-procedures' &&
                       renderLinksCard('procedures')}
+                  </Box>
+                </Tabs.Panel>
+                <Tabs.Panel value="rel-imaging-studies">
+                  <Box mt="md">
+                    {activeTab === 'rel-imaging-studies' && (
+                      <RecordLinkCard
+                        kind="imagingStudies"
+                        recordPath="lab-results"
+                        recordId={editingItem?.id}
+                        description={linkPanelDescription(
+                          'imagingStudies',
+                          'labResult'
+                        )}
+                        patientId={patientId}
+                        pendingLinks={pendingImagingStudies}
+                        onPendingChange={setPendingImagingStudies}
+                        navigate={navigate}
+                      />
+                    )}
                   </Box>
                 </Tabs.Panel>
                 <Tabs.Panel value="rel-treatments">

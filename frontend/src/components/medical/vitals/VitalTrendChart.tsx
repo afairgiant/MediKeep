@@ -32,6 +32,10 @@ import {
 } from './types';
 import { convertToChartData } from '../../../utils/vitalDataAggregation';
 import { generateYAxisConfig } from '../../../utils/chartAxisUtils';
+import { formatAverage, formatReading } from './formatVitalValue';
+import { timezoneService } from '../../../services/timezoneService';
+import { parseDateInput } from '../../../utils/dateUtils';
+import { useTimezoneReady } from '../../../hooks/useTimezoneReady';
 
 // Static dot renderers (no component state dependencies, stable references for Recharts)
 const getGlucoseDotColor = (context: string | null | undefined): string =>
@@ -88,6 +92,7 @@ const VitalTrendChart: React.FC<VitalTrendChartProps> = ({
   glucoseContextFilter,
 }) => {
   const { t } = useTranslation(['common', 'shared']);
+  const timezoneReady = useTimezoneReady();
 
   // Determine if we're displaying aggregated data
   const isAggregated =
@@ -117,7 +122,7 @@ const VitalTrendChart: React.FC<VitalTrendChartProps> = ({
     // Use raw data points
     return trendData.data_points
       .map((point: VitalDataPoint) => {
-        const dateStr = point.recorded_date.split('T')[0];
+        const dateStr = timezoneService.getDateKey(point.recorded_date);
 
         return {
           date: dateStr,
@@ -129,7 +134,8 @@ const VitalTrendChart: React.FC<VitalTrendChartProps> = ({
         };
       })
       .reverse(); // Reverse to show oldest first (left to right)
-  }, [trendData.data_points, aggregatedDataPoints, isAggregated]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- timezoneReady is not read here: timezoneService is, and this redoes the result once its zone loads
+  }, [trendData.data_points, aggregatedDataPoints, isAggregated, timezoneReady]);
 
   // Calculate Y-axis configuration with nice, rounded tick values
   const yAxisConfig = useMemo(() => {
@@ -225,7 +231,9 @@ const VitalTrendChart: React.FC<VitalTrendChartProps> = ({
                   {getPrimaryLabel()}:
                 </Text>
                 <Text size="lg" fw={700} c="blue">
-                  {isAggregated ? Math.round(data.value) : data.value}
+                  {isAggregated
+                    ? formatAverage(data.value, trendData.vital_type)
+                    : data.value}
                 </Text>
                 <Text size="sm" c="dimmed">
                   {trendData.unit}
@@ -235,8 +243,8 @@ const VitalTrendChart: React.FC<VitalTrendChartProps> = ({
                 data.min !== undefined &&
                 data.max !== undefined && (
                   <Text size="xs" c="dimmed">
-                    {t('vitals:trends.range', 'Range')}: {Math.round(data.min)}{' '}
-                    - {Math.round(data.max)}
+                    {t('vitals:trends.range', 'Range')}:{' '}
+                    {formatReading(data.min)} - {formatReading(data.max)}
                   </Text>
                 )}
               {data.secondaryValue !== null &&
@@ -248,7 +256,10 @@ const VitalTrendChart: React.FC<VitalTrendChartProps> = ({
                       </Text>
                       <Text size="lg" fw={700} c="red">
                         {isAggregated
-                          ? Math.round(data.secondaryValue)
+                          ? formatAverage(
+                              data.secondaryValue,
+                              trendData.vital_type
+                            )
                           : data.secondaryValue}
                       </Text>
                       <Text size="sm" c="dimmed">
@@ -260,8 +271,8 @@ const VitalTrendChart: React.FC<VitalTrendChartProps> = ({
                       data.secondaryMax !== undefined && (
                         <Text size="xs" c="dimmed">
                           {t('vitals:trends.range', 'Range')}:{' '}
-                          {Math.round(data.secondaryMin)} -{' '}
-                          {Math.round(data.secondaryMax)}
+                          {formatReading(data.secondaryMin)} -{' '}
+                          {formatReading(data.secondaryMax)}
                         </Text>
                       )}
                   </>
@@ -271,7 +282,9 @@ const VitalTrendChart: React.FC<VitalTrendChartProps> = ({
             <>
               <Group gap="xs" align="baseline">
                 <Text size="lg" fw={700} c="blue">
-                  {isAggregated ? Math.round(data.value) : data.value}
+                  {isAggregated
+                    ? formatAverage(data.value, trendData.vital_type)
+                    : data.value}
                 </Text>
                 <Text size="sm" c="dimmed">
                   {trendData.unit}
@@ -281,8 +294,8 @@ const VitalTrendChart: React.FC<VitalTrendChartProps> = ({
                 data.min !== undefined &&
                 data.max !== undefined && (
                   <Text size="xs" c="dimmed">
-                    {t('vitals:trends.range', 'Range')}: {Math.round(data.min)}{' '}
-                    - {Math.round(data.max)}
+                    {t('vitals:trends.range', 'Range')}:{' '}
+                    {formatReading(data.min)} - {formatReading(data.max)}
                   </Text>
                 )}
               {isBloodGlucose && data.glucose_context && (
@@ -354,11 +367,13 @@ const VitalTrendChart: React.FC<VitalTrendChartProps> = ({
             tickFormatter={(ts: number) =>
               isAggregated && periodLabelMap.has(ts)
                 ? periodLabelMap.get(ts)!
-                : new Date(ts).toLocaleDateString(undefined, {
+                : parseDateInput(
+                    timezoneService.getDateKey(new Date(ts))
+                  )?.toLocaleDateString(undefined, {
                     month: 'short',
                     day: 'numeric',
                     year: '2-digit',
-                  })
+                  }) ?? ''
             }
           />
 

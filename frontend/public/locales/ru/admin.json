@@ -103,7 +103,39 @@
     },
     "unknownUser": "Неизвестный пользователь",
     "viewRecord": "Просмотр записи {{type}}",
-    "viewRecordAriaLabel": "Просмотр {{type}} #{{id}}"
+    "viewRecordAriaLabel": "Просмотр {{type}} #{{id}}",
+    "dialog": {
+      "title": "Запись аудита",
+      "affectedRecord": "Затронутая запись",
+      "openRecord": "Открыть запись",
+      "message": "Сообщение",
+      "ipAddress": "IP-адрес",
+      "details": "Подробности",
+      "detailsError": "Не удалось загрузить подробности.",
+      "tool": "Инструмент",
+      "returned": "Возвращено записей",
+      "tokenPrefix": "Префикс токена",
+      "signInMethod": "Способ входа",
+      "lockoutEnded": "Окончание блокировки",
+      "tagChange": "Изменение тега",
+      "recordsChanged": "Изменённые записи",
+      "entriesDeleted": "Удалено записей журнала",
+      "cutoff": "Удалены записи старше",
+      "reopenError": "Не удалось снова открыть запись аудита.",
+      "tokensRevoked": "Отозвано токенов доступа ИИ"
+    },
+    "signInMethods": {
+      "password": "Пароль",
+      "sso": "Единый вход",
+      "totp": "Код из приложения-аутентификатора",
+      "backup_code": "Резервный код",
+      "trusted_device": "Доверенное устройство"
+    },
+    "tagOperations": {
+      "rename": "Переименован",
+      "delete": "Удалён",
+      "replace": "Заменён"
+    }
   },
   "backup": {
     "existingBackups": {

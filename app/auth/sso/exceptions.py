@@ -20,5 +20,13 @@ class SSOAuthenticationError(SSOError):
     """SSO authentication failed"""
 
 
+class SSOAccountProofError(SSOAuthenticationError):
+    """A link refused after the account's password matched; user_id is that account."""
+
+    def __init__(self, message: str, error_code: str, user_id: int):
+        super().__init__(message, error_code)
+        self.user_id = user_id
+
+
 class SSORegistrationBlockedError(SSOError):
     """New user registration blocked"""

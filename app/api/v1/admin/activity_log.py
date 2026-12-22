@@ -6,14 +6,15 @@ the system activity log for compliance and auditing purposes.
 """
 
 from datetime import datetime
-from typing import List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, joinedload
 
 from app.api import deps
 from app.api.v1.admin.csv_utils import stream_csv
+from app.core.http.error_handling import NotFoundException
 from app.core.logging.config import get_logger
 from app.core.logging.helpers import log_endpoint_access, log_endpoint_error
 from app.models.activity_log import ActionType, ActivityLog, ActorType, EntityType
@@ -57,6 +58,9 @@ ENTITY_TYPE_DISPLAY = {
 }
 
 
+# Largest id the column can hold, so a longer number is refused, not looked up
+MAX_ENTRY_ID = 2**31 - 1
+
 # Who acted, when it was not the person themselves (ActorType.MCP)
 ActorFilter = Literal["mcp"]
 
@@ -90,6 +94,13 @@ class ActivityLogEntry(BaseModel):
     agent_client: Optional[str] = None
 
     model_config = {"from_attributes": True}
+
+
+class ActivityLogDetail(ActivityLogEntry):
+    """One entry in full, with the extra details stored with it."""
+
+    # The entry's event_metadata; its keys differ by what wrote the entry
+    details: Optional[Dict[str, Any]] = None
 
 
 class ActivityLogListResponse(BaseModel):
@@ -347,13 +358,16 @@ def get_activity_log_filters(
             for a in ActionType.get_all_actions()
         ]
 
-        entity_types = [
-            FilterOption(
-                value=et,
-                label=ENTITY_TYPE_DISPLAY.get(et, et.replace("_", " ").title()),
-            )
-            for et in EntityType.get_all_types()
-        ]
+        entity_types = sorted(
+            (
+                FilterOption(
+                    value=et,
+                    label=ENTITY_TYPE_DISPLAY.get(et, et.replace("_", " ").title()),
+                )
+                for et in EntityType.get_all_types()
+            ),
+            key=lambda option: option.label.casefold(),
+        )
 
         # Get distinct users who have activity log entries
         user_rows = (
@@ -377,3 +391,35 @@ def get_activity_log_filters(
     except Exception as e:
         log_endpoint_error(logger, request, "Error fetching activity log filters", e)
         raise
+
+
+# Declared last, so that "/export" and "/filters" are not read as an entry id
+@router.get("/{entry_id}", response_model=ActivityLogDetail)
+def get_activity_log_entry(
+    request: Request,
+    entry_id: int = Path(..., ge=1, le=MAX_ENTRY_ID),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_admin_user),
+):
+    """Get one activity log entry with its stored details."""
+    log_endpoint_access(logger, request, current_user.id, "activity_log_entry_accessed")
+
+    try:
+        log = (
+            db.query(ActivityLog)
+            .options(joinedload(ActivityLog.user))
+            .filter(ActivityLog.id == entry_id)
+            .first()
+        )
+    except Exception as e:
+        log_endpoint_error(logger, request, "Error fetching activity log entry", e)
+        raise
+
+    if log is None:
+        raise NotFoundException(message="Activity log entry not found", request=request)
+
+    details = log.event_metadata
+    return ActivityLogDetail(
+        **_log_to_entry(log).model_dump(),
+        details=details if isinstance(details, dict) else None,
+    )

@@ -11,6 +11,9 @@ import logger from '../services/logger';
 const counts = new Map<string, number>();
 // Keys whose last load failed: the count stays unknown, but it is no longer "loading"
 const failed = new Set<string>();
+// How many times a panel has reported each key. A load that started before the latest
+// report is out of date, and must not overwrite it
+const reports = new Map<string, number>();
 const listeners = new Set<() => void>();
 
 interface KeyLoad {
@@ -18,6 +21,10 @@ interface KeyLoad {
   holders: number;
   /** The load in flight, shared by every holder */
   controller?: AbortController;
+  /** The latest holder's loader, for a reload */
+  load?: (_signal: AbortSignal) => Promise<number>;
+  /** The count is kept but out of date until a reload settles */
+  stale?: boolean;
   /** Set while no holder is left, until the count is dropped */
   releaseTimer?: ReturnType<typeof setTimeout>;
 }
@@ -39,11 +46,17 @@ export const linkCountKey = (
   type: string
 ) => `${owner}:${ownerId ?? 'new'}:${type}`;
 
-export const setLinkCount = (key: string, count: number) => {
+const publishCount = (key: string, count: number) => {
   const recovered = failed.delete(key);
   if (counts.get(key) === count && !recovered) return;
   counts.set(key, count);
   notify();
+};
+
+/** The panel of a tab reports its count, which is newer than any load already started. */
+export const setLinkCount = (key: string, count: number) => {
+  reports.set(key, (reports.get(key) ?? 0) + 1);
+  publishCount(key, count);
 };
 
 const clearLinkCount = (key: string) => {
@@ -128,20 +141,32 @@ export interface LinkCountLoader {
   load: (_signal: AbortSignal) => Promise<number>;
 }
 
-const startLoad = (key: string, state: KeyLoad, load: LinkCountLoader['load']) => {
+const startLoad = (
+  key: string,
+  state: KeyLoad,
+  load: LinkCountLoader['load'],
+  keepCount = false
+) => {
   // Forget a failed attempt, so the key reads as loading again
-  clearLinkCount(key);
+  if (!keepCount) clearLinkCount(key);
+  state.stale = keepCount;
   const controller = new AbortController();
   state.controller = controller;
+  const reportsAtStart = reports.get(key) ?? 0;
+  // A panel has reported since: its count is newer than this load's answer, success or not
+  const superseded = () => (reports.get(key) ?? 0) !== reportsAtStart;
   load(controller.signal)
     .then(count => {
       if (controller.signal.aborted) return;
       state.controller = undefined;
-      setLinkCount(key, count);
+      state.stale = false;
+      if (!superseded()) publishCount(key, count);
     })
     .catch(err => {
       if (controller.signal.aborted) return;
       state.controller = undefined;
+      state.stale = false;
+      if (superseded()) return;
       markLinkCountFailed(key);
       logger.error('link_count_load_failed', {
         message: 'Failed to load a link count',
@@ -170,7 +195,14 @@ const acquireKey = (key: string, load: LinkCountLoader['load']) => {
     state.releaseTimer = undefined;
   }
   state.holders += 1;
-  if (counts.has(key) || state.controller) return;
+  state.load = load;
+  if (state.controller) return;
+  // A reload cut short when the last holder left still owes a fresh count
+  if (state.stale) {
+    startLoad(key, state, load, true);
+    return;
+  }
+  if (counts.has(key)) return;
   startLoad(key, state, load);
 };
 
@@ -184,6 +216,7 @@ const releaseKey = (key: string) => {
   state.releaseTimer = setTimeout(() => {
     if (loads.get(key) !== state) return;
     loads.delete(key);
+    reports.delete(key);
     clearLinkCount(key);
   }, LINK_COUNT_GRACE_MS);
 };
@@ -213,6 +246,18 @@ export const useLoadLinkCounts = (
   }, [signature, enabled]);
 };
 
+/**
+ * Loads every held count again, after links were made outside the link tabs. A known
+ * count stays shown until its new one arrives, so no tab disappears meanwhile.
+ */
+export const reloadLinkCounts = () => {
+  loads.forEach((state, key) => {
+    if (state.holders === 0 || !state.load) return;
+    state.controller?.abort();
+    startLoad(key, state, state.load, true);
+  });
+};
+
 /** For tests: forgets every count, load and pending timer. */
 export const resetLinkCountStore = () => {
   loads.forEach(state => {
@@ -222,5 +267,6 @@ export const resetLinkCountStore = () => {
   loads.clear();
   counts.clear();
   failed.clear();
+  reports.clear();
   notify();
 };

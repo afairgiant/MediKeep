@@ -3,7 +3,6 @@ from typing import Any, Dict, Optional
 from sqlalchemy import (
     JSON,
     Column,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -14,6 +13,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship as orm_relationship
 
 from app.models.base import Base, get_utc_now
+from app.models.types import UtcDateTime
 
 
 class ActivityLog(Base):
@@ -46,7 +46,7 @@ class ActivityLog(Base):
         JSON, nullable=True
     )  # Store additional context like IP, changes made, etc.
     # Timestamps
-    timestamp = Column(DateTime, default=get_utc_now, nullable=False)
+    timestamp = Column(UtcDateTime, default=get_utc_now, nullable=False)
 
     # Client information
     ip_address = Column(String, nullable=True)
@@ -75,17 +75,23 @@ class ActivityLog(Base):
     patient = orm_relationship("Patient", foreign_keys=[patient_id])
 
     @property
+    def _metadata_object(self) -> Dict[str, Any]:
+        """event_metadata if it is an object, else empty: the column takes any JSON."""
+        stored = self.event_metadata
+        return stored if isinstance(stored, dict) else {}
+
+    @property
     def failure_reason(self) -> Optional[str]:
         """The LoginFailureReason of a login_failed entry, else None."""
         if self.action != ActionType.LOGIN_FAILED:
             return None
-        return (self.event_metadata or {}).get("reason")
+        return self._metadata_object.get("reason")
 
     def _agent_detail(self, key: str) -> Optional[str]:
         """One copied detail of an agent entry; None for a person's entry."""
         if self.actor_type != ActorType.MCP:
             return None
-        return (self.event_metadata or {}).get(key) or None
+        return self._metadata_object.get(key) or None
 
     @classmethod
     def excluding_agent_reads(cls):
@@ -117,7 +123,7 @@ class ActivityLog(Base):
         if self.action != ActionType.SIGN_IN_LOCKOUT_CLEARED:
             return None
         # Entries without one are older than the other causes: an administrator's
-        return (self.event_metadata or {}).get("cause", "admin")
+        return self._metadata_object.get("cause", "admin")
 
     @property
     def lockout_username(self) -> Optional[str]:
@@ -267,6 +273,7 @@ class EntityType:
             cls.SYMPTOM,
             cls.INJURY,
             cls.INJURY_TYPE,
+            cls.MEDICAL_EQUIPMENT,
             cls.BLOOD_DONATION,
             cls.IMAGING_STUDY,
             cls.TAG,

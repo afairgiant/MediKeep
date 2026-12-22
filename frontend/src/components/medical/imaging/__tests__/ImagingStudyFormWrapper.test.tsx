@@ -163,7 +163,7 @@ describe('ImagingStudyFormWrapper', () => {
     ).toBeInTheDocument();
   });
 
-  it("offers the study's visits, procedures and conditions as link tabs, with their counts", async () => {
+  it("shows the study's linked types as tabs with their counts, and offers the rest under Link", async () => {
     renderForm();
 
     expect(
@@ -173,7 +173,16 @@ describe('ImagingStudyFormWrapper', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Visits (1)' })).toBeInTheDocument();
     expect(
-      screen.getByRole('tab', { name: 'shared:categories.conditions (0)' })
+      screen.queryByRole('tab', { name: /shared:categories\.conditions/ })
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'common:buttons.link' })
+    );
+    expect(
+      await screen.findByRole('menuitem', {
+        name: 'shared:categories.conditions',
+        hidden: true,
+      })
     ).toBeInTheDocument();
     expect(api.getRecordEncounterLinks).toHaveBeenCalledWith(
       'imaging-studies',

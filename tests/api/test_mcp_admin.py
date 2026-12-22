@@ -462,6 +462,23 @@ class TestRevokeByAdmin:
             .first()
         )
         assert "MCP tokens revoked by an administrator" in entry.description
+        # The dialog picks the entries that hold a count by these two values
+        assert (entry.action, entry.entity_type) == ("updated", "user")
+        # The number, not "[REDACTED]"
+        assert entry.event_metadata == {"revoked_count": "1"}
+
+    def test_allowing_a_user_records_no_revoked_count(
+        self, admin_client, db_session, test_user
+    ):
+        admin_client.put(f"{USERS_URL}/{test_user.id}/allowed", json={"allowed": True})
+
+        db_session.expire_all()
+        entry = (
+            db_session.query(ActivityLog)
+            .filter(ActivityLog.description.like("AI access (MCP) allowed%"))
+            .one()
+        )
+        assert entry.event_metadata is None
 
 
 @pytest.mark.usefixtures("mcp_running")

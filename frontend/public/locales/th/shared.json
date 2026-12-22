@@ -89,7 +89,9 @@
     "treatmentReceived": "การรักษาที่ได้รับ",
     "treatmentType": "ประเภทการรักษา",
     "vaccineName": "ชื่อวัคซีน",
-    "reset": "รีเซ็ต"
+    "reset": "รีเซ็ต",
+    "careSetting": "รูปแบบการดูแล",
+    "expectedOutcome": "ผลลัพธ์ที่คาดหวัง"
   },
   "labels": {
     "acrossCountFiles": "จาก {{count}} ไฟล์",
@@ -311,6 +313,10 @@
     "zip": "รหัสไปรษณีย์"
   },
   "linkPurposes": {
+    "relationshipType": "ความสัมพันธ์",
+    "relatedTo": "เกี่ยวข้อง",
+    "sideEffect": "ผลข้างเคียง",
+    "helpedByMedication": "ยาช่วยบรรเทา",
     "baseline": "ค่าพื้นฐาน",
     "followUpFor": "ติดตามผลการตรวจ",
     "monitoring": "การติดตาม",
@@ -328,6 +334,7 @@
     "addFiles": "เพิ่มไฟล์",
     "administration": "การบริหารจัดการ",
     "basicInfo": "ข้อมูลพื้นฐาน",
+    "careAndRecovery": "การดูแลและการฟื้นตัว",
     "clinicalDetails": "รายละเอียดทางคลินิก",
     "details": "รายละเอียด",
     "documents": "เอกสาร",

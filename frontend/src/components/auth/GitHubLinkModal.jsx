@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { authErrorCopy } from '../../utils/authErrorCopy';
 import Modal from '../adapters/Modal';
 import Button from '../adapters/Button';
 import FormInput from '../adapters/FormInput';
+import { SSO_LINK_CODE_REQUIRED, isRetryableLinkError } from './ssoLinkErrors';
 
 const GitHubLinkModal = ({
   isOpen,
@@ -17,9 +19,11 @@ const GitHubLinkModal = ({
   const [formData, setFormData] = useState({
     username: '',
     password: '',
+    code: '',
   });
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState({});
+  const [codeRequired, setCodeRequired] = useState(false);
 
   const handleSubmit = async e => {
     e.preventDefault();
@@ -29,6 +33,11 @@ const GitHubLinkModal = ({
     // Basic validation
     if (!formData.username || !formData.password) {
       setErrors({ general: t('github.validationError') });
+      setIsLoading(false);
+      return;
+    }
+    if (codeRequired && !formData.code) {
+      setErrors({ general: t(`errors.${SSO_LINK_CODE_REQUIRED}`) });
       setIsLoading(false);
       return;
     }
@@ -43,6 +52,7 @@ const GitHubLinkModal = ({
           temp_token: tempToken,
           username: formData.username,
           password: formData.password,
+          code: codeRequired ? formData.code : undefined,
         }),
       });
 
@@ -59,7 +69,12 @@ const GitHubLinkModal = ({
       onLinkComplete(data);
     } catch (error) {
       setErrors({ general: error.message, code: error.errorCode || null });
-      onError(error);
+      if (error.errorCode === SSO_LINK_CODE_REQUIRED) {
+        setCodeRequired(true);
+      }
+      if (!isRetryableLinkError(error.errorCode)) {
+        onError(error);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -142,6 +157,19 @@ const GitHubLinkModal = ({
               disabled={isLoading}
               error={errors.password}
             />
+
+            {codeRequired && (
+              <FormInput
+                label={t('sso.linkCodeLabel')}
+                name="code"
+                type="text"
+                value={formData.code}
+                onChange={handleInputChange}
+                autoComplete="one-time-code"
+                required
+                disabled={isLoading}
+              />
+            )}
 
             {errors.general && (
               <div
@@ -255,6 +283,20 @@ const GitHubLinkModal = ({
       `}</style>
     </Modal>
   );
+};
+
+GitHubLinkModal.propTypes = {
+  isOpen: PropTypes.bool.isRequired,
+  onClose: PropTypes.func.isRequired,
+  githubUserInfo: PropTypes.shape({
+    github_username: PropTypes.string,
+    github_id: PropTypes.string,
+    name: PropTypes.string,
+  }),
+  tempToken: PropTypes.string,
+  onLinkComplete: PropTypes.func.isRequired,
+  // Not called for a refusal the user can fix in the dialog
+  onError: PropTypes.func.isRequired,
 };
 
 export default GitHubLinkModal;

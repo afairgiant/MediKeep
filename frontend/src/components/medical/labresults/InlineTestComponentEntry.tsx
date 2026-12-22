@@ -54,6 +54,7 @@ import {
   pickPreviousReferenceRange,
   normalizeUnit,
   ComponentRowData,
+  MAX_TEXTUAL_VALUE_LENGTH,
 } from '../../../utils/labTestComponentUtils';
 import { labTestComponentApi } from '../../../services/api/labTestComponentApi';
 import { useCurrentPatient } from '../../../hooks/useGlobalData';
@@ -533,7 +534,7 @@ function InlineTestComponentEntry({
                         minRows={2}
                         autosize
                         maxRows={5}
-                        maxLength={5000}
+                        maxLength={MAX_TEXTUAL_VALUE_LENGTH}
                         disabled={disabled}
                       />
                     </Grid.Col>

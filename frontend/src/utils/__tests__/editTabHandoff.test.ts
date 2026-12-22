@@ -4,7 +4,12 @@ import {
   EDIT_TAB_TTL_MS,
   getRememberedEditTab,
   rememberEditTab,
+  type EditTabEntity,
 } from '../editTabHandoff';
+import {
+  OWNER_LINK_KINDS,
+  RECORD_OWNER_KINDS,
+} from '../../constants/injurySymptomLinks';
 
 describe('editTabHandoff', () => {
   beforeEach(() => {
@@ -29,6 +34,20 @@ describe('editTabHandoff', () => {
     expect(getRememberedEditTab('visits', 'info')).toBe('info');
   });
 
+  it('keeps every injury and symptom link tab, from either side', () => {
+    const dialogs = [
+      ...Object.entries(OWNER_LINK_KINDS),
+      ...Object.entries(RECORD_OWNER_KINDS),
+    ] as [EditTabEntity, string[]][];
+
+    for (const [entity, tabs] of dialogs) {
+      for (const tab of tabs) {
+        rememberEditTab(entity, tab);
+        expect(getRememberedEditTab(entity, 'basic')).toBe(tab);
+      }
+    }
+  });
+
   it('keeps tabs that have the same name in both dialogs', () => {
     rememberEditTab('procedures', 'clinical');
     expect(getRememberedEditTab('procedures', 'basic')).toBe('clinical');
@@ -50,6 +69,14 @@ describe('editTabHandoff', () => {
     expect(getRememberedEditTab('visits', 'info')).toBe('link-labResults');
     rememberEditTab('labResults', 'rel-visits');
     expect(getRememberedEditTab('labResults', 'basic')).toBe('rel-visits');
+    rememberEditTab('labResults', 'rel-imaging-studies');
+    expect(getRememberedEditTab('labResults', 'basic')).toBe(
+      'rel-imaging-studies'
+    );
+    rememberEditTab('imagingStudies', 'labResults');
+    expect(getRememberedEditTab('imagingStudies', 'details')).toBe(
+      'labResults'
+    );
     rememberEditTab('treatments', 'labs');
     expect(getRememberedEditTab('treatments', 'basic')).toBe('labs');
   });

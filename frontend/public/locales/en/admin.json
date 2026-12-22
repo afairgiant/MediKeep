@@ -103,7 +103,39 @@
     },
     "unknownUser": "Unknown user",
     "viewRecord": "View {{type}} record",
-    "viewRecordAriaLabel": "View {{type}} #{{id}}"
+    "viewRecordAriaLabel": "View {{type}} #{{id}}",
+    "dialog": {
+      "title": "Audit record",
+      "affectedRecord": "Affected record",
+      "openRecord": "Open record",
+      "message": "Message",
+      "ipAddress": "IP address",
+      "details": "Details",
+      "detailsError": "The details could not be loaded.",
+      "tool": "Tool",
+      "returned": "Records returned",
+      "tokenPrefix": "Token prefix",
+      "signInMethod": "Sign-in method",
+      "lockoutEnded": "Lockout ended",
+      "tagChange": "Tag change",
+      "recordsChanged": "Records changed",
+      "entriesDeleted": "Entries deleted",
+      "cutoff": "Removed entries older than",
+      "reopenError": "The audit record could not be reopened.",
+      "tokensRevoked": "AI access tokens revoked"
+    },
+    "signInMethods": {
+      "password": "Password",
+      "sso": "Single sign-on",
+      "totp": "Authenticator code",
+      "backup_code": "Backup code",
+      "trusted_device": "Trusted device"
+    },
+    "tagOperations": {
+      "rename": "Renamed",
+      "delete": "Deleted",
+      "replace": "Replaced"
+    }
   },
   "backup": {
     "existingBackups": {

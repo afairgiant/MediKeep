@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.crud.patient import patient as patient_crud
+from app.models.models import Allergy
 from app.schemas.patient import PatientCreate
 from tests.utils.user import create_random_user, create_user_token_headers
 
@@ -641,3 +642,67 @@ class TestAllergiesAPI:
         assert len(test_allergies) == 3
         severities = {allergy["severity"] for allergy in test_allergies}
         assert severities == {"mild", "severe", "life-threatening"}
+
+    @pytest.mark.parametrize(
+        "reaction_field", [{}, {"reaction": None}, {"reaction": ""}]
+    )
+    def test_create_allergy_without_reaction_stores_blank(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+        reaction_field,
+    ):
+        """Test that an omitted, null or blank reaction is stored as blank."""
+        response = client.post(
+            "/api/v1/allergies/",
+            json={
+                "allergen": "Peanut",
+                "severity": "mild",
+                "patient_id": user_with_patient["patient"].id,
+                **reaction_field,
+            },
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 200
+        assert response.json()["reaction"] == ""
+        assert db_session.get(Allergy, response.json()["id"]).reaction == ""
+
+    @pytest.mark.parametrize(
+        "update_data, expected",
+        [({"reaction": None}, ""), ({"notes": "Seen in clinic"}, "Hives")],
+    )
+    def test_update_allergy_reaction_null_clears_and_omitted_keeps(
+        self,
+        client: TestClient,
+        db_session: Session,
+        user_with_patient,
+        authenticated_headers,
+        update_data,
+        expected,
+    ):
+        """Test that a null reaction clears the stored one and omitting it does not."""
+        created = client.post(
+            "/api/v1/allergies/",
+            json={
+                "allergen": "Peanut",
+                "severity": "mild",
+                "reaction": "Hives",
+                "patient_id": user_with_patient["patient"].id,
+            },
+            headers=authenticated_headers,
+        )
+        allergy_id = created.json()["id"]
+
+        response = client.put(
+            f"/api/v1/allergies/{allergy_id}",
+            json=update_data,
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 200
+        assert response.json()["reaction"] == expected
+        db_session.expire_all()
+        assert db_session.get(Allergy, allergy_id).reaction == expected

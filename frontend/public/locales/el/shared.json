@@ -94,7 +94,9 @@
     "treatmentName": "Όνομα Θεραπείας",
     "treatmentReceived": "Θεραπεία που Λήφθηκε",
     "treatmentType": "Τύπος Θεραπείας",
-    "vaccineName": "Όνομα Εμβολίου"
+    "vaccineName": "Όνομα Εμβολίου",
+    "careSetting": "Πλαίσιο φροντίδας",
+    "expectedOutcome": "Αναμενόμενη έκβαση"
   },
   "labels": {
     "acrossCountFiles": "σε {{count}} αρχεία",
@@ -316,6 +318,10 @@
     "zip": "Τ.Κ."
   },
   "linkPurposes": {
+    "relationshipType": "Σχέση",
+    "relatedTo": "Σχετίζεται",
+    "sideEffect": "Παρενέργεια",
+    "helpedByMedication": "Ανακουφίζεται από το φάρμακο",
     "baseline": "Αρχική τιμή",
     "followUpFor": "Παρακολούθηση αποτελεσμάτων",
     "monitoring": "Παρακολούθηση",
@@ -333,6 +339,7 @@
     "addFiles": "Προσθήκη Αρχείων",
     "administration": "Διαχείριση",
     "basicInfo": "Βασικές Πληροφορίες",
+    "careAndRecovery": "Φροντίδα και ανάρρωση",
     "clinicalDetails": "Κλινικές Λεπτομέρειες",
     "details": "Λεπτομέρειες",
     "documents": "Έγγραφα",

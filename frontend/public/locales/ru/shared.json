@@ -94,7 +94,9 @@
     "treatmentName": "Название лечения",
     "treatmentReceived": "Полученное лечение",
     "treatmentType": "Тип лечения",
-    "vaccineName": "Название вакцины"
+    "vaccineName": "Название вакцины",
+    "careSetting": "Условия оказания помощи",
+    "expectedOutcome": "Ожидаемый результат"
   },
   "labels": {
     "acrossCountFiles": "в {{count}} файлах",
@@ -317,6 +319,10 @@
     "zip": "ZIP"
   },
   "linkPurposes": {
+    "relationshipType": "Связь",
+    "relatedTo": "Связано",
+    "sideEffect": "Побочный эффект",
+    "helpedByMedication": "Облегчается лекарством",
     "baseline": "Исходный уровень",
     "followUpFor": "Контроль результатов",
     "monitoring": "Мониторинг",
@@ -334,6 +340,7 @@
     "addFiles": "Добавить файлы",
     "administration": "Администрирование",
     "basicInfo": "Основная информация",
+    "careAndRecovery": "Уход и восстановление",
     "clinicalDetails": "Клинические данные",
     "details": "Подробности",
     "documents": "Документы",

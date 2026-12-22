@@ -5,13 +5,18 @@ Thin adapter that wraps existing CRUD functions to fetch vital sign
 and lab test trend data for chart generation in custom reports.
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.logging.config import get_logger
+from app.core.utils.datetime_utils import (
+    facility_day_start_utc,
+    facility_next_day_start_utc,
+    to_local,
+)
 from app.crud.lab_test_component import (
     _component_sort_date,
     _normalized_test_name,
@@ -65,6 +70,25 @@ VITAL_REFERENCE_RANGES: Dict[str, Tuple[float, float]] = {
 }
 
 
+def _within_reading_days(query, date_from: Optional[date], date_to: Optional[date]):
+    """Readings taken from date_from to date_to, as facility timezone dates."""
+    if date_from:
+        query = query.filter(Vitals.recorded_date >= facility_day_start_utc(date_from))
+    if date_to:
+        query = query.filter(
+            Vitals.recorded_date < facility_next_day_start_utc(date_to)
+        )
+    return query
+
+
+def _facility_wall_time(value: datetime) -> datetime:
+    """A stored instant as naive facility time, which the charts plot as it is.
+
+    matplotlib would put an aware value on its axis in UTC.
+    """
+    return to_local(value).replace(tzinfo=None)
+
+
 class TrendDataFetcher:
     """Fetches trend data for vital signs and lab tests."""
 
@@ -101,14 +125,10 @@ class TrendDataFetcher:
             .order_by(Vitals.recorded_date.asc())
         )
 
-        if date_from:
-            query = query.filter(func.date(Vitals.recorded_date) >= date_from)
-        if date_to:
-            query = query.filter(func.date(Vitals.recorded_date) <= date_to)
-
+        query = _within_reading_days(query, date_from, date_to)
         rows = query.all()
 
-        dates = [row[0] for row in rows]
+        dates = [_facility_wall_time(row[0]) for row in rows]
         values = [float(row[1]) for row in rows]
 
         statistics = _compute_vital_statistics(values) if values else {}
@@ -149,14 +169,10 @@ class TrendDataFetcher:
             .order_by(Vitals.recorded_date.asc())
         )
 
-        if date_from:
-            query = query.filter(func.date(Vitals.recorded_date) >= date_from)
-        if date_to:
-            query = query.filter(func.date(Vitals.recorded_date) <= date_to)
-
+        query = _within_reading_days(query, date_from, date_to)
         rows = query.all()
 
-        dates = [row[0] for row in rows]
+        dates = [_facility_wall_time(row[0]) for row in rows]
         systolic = [float(row[1]) for row in rows]
         diastolic = [float(row[2]) for row in rows]
 
@@ -411,10 +427,7 @@ class TrendDataFetcher:
         if vital_type not in SUPPORTED_VITAL_TYPES:
             return 0
         query = self._vital_count_query(patient_id, vital_type)
-        if date_from:
-            query = query.filter(func.date(Vitals.recorded_date) >= date_from)
-        if date_to:
-            query = query.filter(func.date(Vitals.recorded_date) <= date_to)
+        query = _within_reading_days(query, date_from, date_to)
         return query.scalar() or 0
 
     def count_lab_test_records(

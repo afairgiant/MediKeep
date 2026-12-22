@@ -4,7 +4,13 @@
  * Shows chart, statistics, and historical data table
  */
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react';
 import {
   Drawer,
   Stack,
@@ -35,8 +41,14 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useTranslation } from 'react-i18next';
 import logger from '../../../services/logger';
+import { timezoneService } from '../../../services/timezoneService';
+import {
+  formatDateInputChange,
+  parseDateInput,
+} from '../../../utils/dateUtils';
 import VitalTrendChart from './VitalTrendChart';
 import VitalTrendTable from './VitalTrendTable';
+import { formatAverage, formatReading } from './formatVitalValue';
 import {
   VitalType,
   VitalTrendResponse,
@@ -47,6 +59,7 @@ import {
 import { vitalsService } from '../../../services/medical/vitalsService';
 import { useUserPreferences } from '../../../contexts/UserPreferencesContext';
 import { useDateFormat } from '../../../hooks/useDateFormat';
+import { useTimezoneReady } from '../../../hooks/useTimezoneReady';
 import { convertForDisplay, unitLabels } from '../../../utils/unitConversion';
 import {
   smartAggregateVitalData,
@@ -96,6 +109,10 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
   // Store raw data in imperial units - conversion happens in useMemo
   const [rawTrendData, setRawTrendData] = useState<RawTrendData | null>(null);
   const [loading, setLoading] = useState(false);
+  // Days come from the server timezone: load and group again once it is known
+  const timezoneReady = useTimezoneReady();
+  // Counts loads, so one that has been replaced (or closed) changes nothing when it ends
+  const loadGeneration = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>('chart');
   const [timeRange, setTimeRange] = useState<string>('all');
@@ -111,8 +128,8 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
   const getDateRangeFromSelection = (
     range: string
   ): { startDate?: string; endDate?: string } => {
-    const today = new Date();
-    const formatDate = (date: Date) => date.toISOString().split('T')[0];
+    const today = parseDateInput(timezoneService.getTodayKey()) as Date;
+    const formatDate = (date: Date) => formatDateInputChange(date);
 
     if (range === 'all') {
       return {};
@@ -229,6 +246,9 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
   const loadTrendData = useCallback(async () => {
     if (!vitalType || !patientId) return;
 
+    const generation = ++loadGeneration.current;
+    const isCurrent = () => generation === loadGeneration.current;
+
     // For BMI, we need patient height
     if (vitalType === 'bmi' && !patientHeight) {
       setError(
@@ -256,6 +276,7 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
         vitalType,
         dateRange
       );
+      if (!isCurrent()) return;
 
       // Helper function to calculate BMI from weight (lbs) and height (inches)
       const calculateBMI = (
@@ -339,6 +360,7 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
         component: 'VitalTrendsPanel',
       });
     } catch (err: any) {
+      if (!isCurrent()) return;
       const errorMessage = err?.message || 'Failed to load trend data';
       setError(errorMessage);
 
@@ -357,8 +379,9 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
         autoClose: 5000,
       });
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- timezoneReady is not read here: timezoneService is, and this redoes the result once its zone loads
   }, [
     vitalType,
     patientId,
@@ -366,6 +389,7 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
     patientHeight,
     t,
     fetchAllVitalsForType,
+    timezoneReady,
   ]);
 
   useEffect(() => {
@@ -381,6 +405,8 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
   // Reset state when panel closes
   useEffect(() => {
     if (!opened) {
+      loadGeneration.current += 1;
+      setLoading(false);
       setRawTrendData(null);
       setError(null);
       setActiveTab('chart');
@@ -529,7 +555,7 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
     try {
       const headers = ['Date', 'Value', 'Unit'];
       const rows = trendData.data_points.map(point => {
-        const date = point.recorded_date.split('T')[0];
+        const date = timezoneService.getDateKey(point.recorded_date);
         const valueStr =
           point.secondary_value !== null && point.secondary_value !== undefined
             ? `${point.value}/${point.secondary_value}`
@@ -563,7 +589,7 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
       link.setAttribute('href', url);
       link.setAttribute(
         'download',
-        `vitals_trend_${trendData.vital_type}_${new Date().toISOString().split('T')[0]}.csv`
+        `vitals_trend_${trendData.vital_type}_${timezoneService.getTodayKey()}.csv`
       );
       link.style.visibility = 'hidden';
 
@@ -805,10 +831,13 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
                   </Text>
                   <Group gap="xs" align="baseline">
                     <Text fw={700} size="xl">
-                      {trendData.statistics.latest?.toFixed(0) ?? 'N/A'}
+                      {trendData.statistics.latest != null
+                        ? formatReading(trendData.statistics.latest)
+                        : 'N/A'}
                       {trendData.statistics.secondary_latest != null && (
                         <Text span c="dimmed">
-                          /{trendData.statistics.secondary_latest.toFixed(0)}
+                          /
+                          {formatReading(trendData.statistics.secondary_latest)}
                         </Text>
                       )}
                     </Text>
@@ -824,10 +853,19 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
                   </Text>
                   <Group gap="xs" align="baseline">
                     <Text fw={600} size="lg">
-                      {trendData.statistics.average?.toFixed(0) ?? 'N/A'}
+                      {trendData.statistics.average != null
+                        ? formatAverage(
+                            trendData.statistics.average,
+                            trendData.vital_type
+                          )
+                        : 'N/A'}
                       {trendData.statistics.secondary_average != null && (
                         <Text span c="dimmed">
-                          /{trendData.statistics.secondary_average.toFixed(0)}
+                          /
+                          {formatAverage(
+                            trendData.statistics.secondary_average,
+                            trendData.vital_type
+                          )}
                         </Text>
                       )}
                     </Text>
@@ -846,17 +884,23 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
                     trendData.statistics.max != null ? (
                       <>
                         <Text fw={600} size="sm">
-                          {trendData.statistics.min.toFixed(0)}
+                          {formatReading(trendData.statistics.min)}
                           {trendData.statistics.secondary_min != null && (
                             <Text span c="dimmed">
-                              /{trendData.statistics.secondary_min.toFixed(0)}
+                              /
+                              {formatReading(
+                                trendData.statistics.secondary_min
+                              )}
                             </Text>
                           )}
                           {' - '}
-                          {trendData.statistics.max.toFixed(0)}
+                          {formatReading(trendData.statistics.max)}
                           {trendData.statistics.secondary_max != null && (
                             <Text span c="dimmed">
-                              /{trendData.statistics.secondary_max.toFixed(0)}
+                              /
+                              {formatReading(
+                                trendData.statistics.secondary_max
+                              )}
                             </Text>
                           )}
                         </Text>

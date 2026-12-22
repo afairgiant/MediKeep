@@ -14,6 +14,8 @@ class SSOUserInfo(BaseModel):
     )
     username: Optional[str] = None  # Provider username (e.g., GitHub login)
     name: Optional[str] = None
+    # True only when the provider vouches for the email; None means it did not say
+    email_verified: Optional[bool] = None
 
 
 class SSOProvider(ABC):

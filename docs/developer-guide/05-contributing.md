@@ -216,6 +216,55 @@ logger.info('user_loaded', 'User data loaded', {
 - ✅ Include type hints in Python code
 - ✅ Use proper error handling
 
+### Dates and Times
+
+Getting a time wrong is easy to miss: SQLite keeps whatever it is given, so tests pass, while
+PostgreSQL converts aware values using its session zone. Decide first which of three things you
+hold, then use the matching tool. How values are stored is in
+[Timezone Handling](03-database-schema.md#timezone-handling).
+
+| You hold                                      | Store it as                  | Zone rule                                                    |
+| --------------------------------------------- | ---------------------------- | ------------------------------------------------------------ |
+| An instant (a reading, an expiry, a log time) | `UtcDateTime` column         | UTC in the database, sent with a zone, shown in the `TZ` zone (admin and audit screens: the viewer's zone) |
+| A calendar date (birth date, onset)           | `Date` column                | No zone; never turn it into a date-time                      |
+| A time from a file or device with no zone     | Convert on the way in        | Read it in the facility zone (`TZ`) with `to_utc()`          |
+
+**Backend**
+
+- Declare date-time columns as `UtcDateTime` (`app/models/types.py`), never `DateTime`. A test fails
+  on a plain one, because the API would send its values without a zone.
+- Get the current time with `get_utc_now()`. Do not use `datetime.now()` or `datetime.utcnow()`:
+  they are naive, and comparing a naive value with a stored (aware) one raises `TypeError`. Do not
+  strip the zone with `.replace(tzinfo=None)` to make a comparison work.
+- Take the calendar date of an instant with `facility_date()`, today with `get_facility_today()`, and
+  bound a query on one day with `facility_day_start_utc()`. Do not use `.date()` on a stored value,
+  `func.date(column)` or `datetime.combine(day, time.min)`: each uses the UTC day.
+- When a hand-built dict or a log carries a time, use `utc_isoformat()` or `get_utc_now().isoformat()`.
+  Do not add `"Z"` to a value yourself.
+- Do not rely on `now()` or other server defaults for a date-time. Use `default=get_utc_now`.
+
+**Web app**
+
+- Take the date of a stored instant with `timezoneService.getDateKey(value)` and today with
+  `timezoneService.getTodayKey()`. Do not use `.split('T')[0]`, `.slice(0, 10)` or `toISOString()`
+  for a date: they give the UTC date.
+- Turn a `Date` from a picker into `YYYY-MM-DD` with `formatDateInputChange`, and read a date-only
+  string with `parseDateInput`. `new Date('2026-12-01')` is midnight UTC, which is the day before
+  in the Americas. Mantine v8 date pickers return strings, not `Date` objects.
+- Show dates and times through `useDateFormat`, which dates an instant in the `TZ` zone.
+- On admin and audit screens use `formatViewerDateTime` instead. It shows when something happened in
+  the viewer's own zone and names the zone (for example `11:00 AM EST`), so an administrator never
+  has to guess which zone a log time is in. Never show a log time with no zone named.
+
+**Tests**
+
+- Give fixtures realistic values: an instant carries a zone, as the API sends it.
+- Run date tests under a zone on each side of UTC, for example
+  `TZ=Pacific/Auckland` and `TZ=America/Los_Angeles`, and set `FACILITY_TIMEZONE` or
+  `timezoneService.timezone` where `TZ` matters.
+- Changes to what the database does with times need PostgreSQL. Set
+  `MEDIKEEP_TEST_POSTGRES_URL` to run `tests/migrations/test_utc_backfill.py`.
+
 ---
 
 ## Testing
@@ -430,13 +479,15 @@ npm run test:run       # Tests pass (Vitest)
 
    ```python
    # app/models/models.py
+   from app.models.types import UtcDateTime  # never a plain DateTime
+
    class Reminder(Base):
        __tablename__ = "reminders"
 
        id = Column(Integer, primary_key=True)
        medication_id = Column(Integer, ForeignKey("medications.id"))
        time = Column(Time)
-       created_at = Column(DateTime, default=get_utc_now)
+       created_at = Column(UtcDateTime, default=get_utc_now)
    ```
 
 2. **Create migration:**

@@ -38,7 +38,10 @@ vi.mock('../../hooks/useResponsive', () => ({
 }));
 
 vi.mock('../../hooks/useDateFormat', () => ({
-  useDateFormat: () => ({ formatDateTime: value => value }),
+  useDateFormat: () => ({
+    formatDateTime: value => value,
+    formatViewerDateTime: value => value,
+  }),
 }));
 
 vi.mock('../../hooks/useFeatureFlags', () => ({

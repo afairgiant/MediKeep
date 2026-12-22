@@ -103,7 +103,39 @@
     },
     "unknownUser": "ผู้ใช้ที่ไม่รู้จัก",
     "viewRecord": "ดูเวชระเบียน {{type}}",
-    "viewRecordAriaLabel": "ดู {{type}} #{{id}}"
+    "viewRecordAriaLabel": "ดู {{type}} #{{id}}",
+    "dialog": {
+      "title": "บันทึกการตรวจสอบ",
+      "affectedRecord": "ระเบียนที่ได้รับผลกระทบ",
+      "openRecord": "เปิดระเบียน",
+      "message": "ข้อความ",
+      "ipAddress": "ที่อยู่ IP",
+      "details": "รายละเอียด",
+      "detailsError": "ไม่สามารถโหลดรายละเอียดได้",
+      "tool": "เครื่องมือ",
+      "returned": "จำนวนระเบียนที่ส่งกลับ",
+      "tokenPrefix": "คำนำหน้าโทเค็น",
+      "signInMethod": "วิธีลงชื่อเข้าใช้",
+      "lockoutEnded": "สิ้นสุดการล็อก",
+      "tagChange": "การเปลี่ยนแท็ก",
+      "recordsChanged": "ระเบียนที่เปลี่ยนแปลง",
+      "entriesDeleted": "จำนวนรายการที่ลบ",
+      "cutoff": "ลบรายการที่เก่ากว่า",
+      "reopenError": "ไม่สามารถเปิดบันทึกการตรวจสอบอีกครั้งได้",
+      "tokensRevoked": "โทเค็นการเข้าถึง AI ที่ถูกเพิกถอน"
+    },
+    "signInMethods": {
+      "password": "รหัสผ่าน",
+      "sso": "การลงชื่อเข้าใช้ครั้งเดียว",
+      "totp": "รหัสจากแอปยืนยันตัวตน",
+      "backup_code": "รหัสสำรอง",
+      "trusted_device": "อุปกรณ์ที่เชื่อถือได้"
+    },
+    "tagOperations": {
+      "rename": "เปลี่ยนชื่อ",
+      "delete": "ลบ",
+      "replace": "แทนที่"
+    }
   },
   "backup": {
     "existingBackups": {

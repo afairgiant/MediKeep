@@ -133,8 +133,8 @@ tab (imaging studies only in Edit and View: they are added by import, not a form
 
 - **Medications** get a Visits tab next to the existing Conditions tab.
 - **Lab results** (Advanced Add, Edit and View; the quick Simple Add dialog creates the result
-  and hands off to the Edit form) have five tabs: Conditions, Visits, Medications, Procedures
-  and Treatments (`labresults/LabResultLinkTabs.jsx`). The Visits tab is
+  and hands off to the Edit form) have five kinds of link tab: Conditions, Visits, Medications,
+  Procedures and Treatments (`labresults/LabResultLinkTabs.jsx`). The Visits tab is
   `RecordVisitsCard recordType="labResults"`; it uses the lab result's own routes and edits the
   link `purpose`. The other four tabs hold the existing sections unchanged. In Advanced Add the
   pending visits stay in the form's `pendingEncounters` (API field names) and are saved by the
@@ -183,6 +183,18 @@ How it works, and why:
   at link or upload shows a warning and keeps the record.
 - **Parent not saved yet.** The record is created immediately, but its link is held as a pending
   link and saved with the parent. If the parent is then cancelled, the record stays.
+- **Copied from the parent.** A new record starts with the parent's practitioner and tags, and, for
+  the same-event pairs only (visit and procedure, visit and lab result `ordered_date`), its date.
+  Between a visit and a treatment the visit's treatment plan and the treatment's description are
+  copied to each other. Other dates are not copied: a condition's onset or an injury's date is rarely
+  the visit's date, and a copied required date would pass the "date is required" check unnoticed. It
+  is a one-time copy, not a live link, read from the parent form's current values when "Add" is
+  clicked (so unsaved edits count). `utils/inlineCreatePrefill.ts` holds the one table of field names
+  and pairs (`prefillFromParent`, `applyPrefill`); the request carries it as `prefill`, and each
+  create dialog applies it to its initial data. Every parent form passes its current form values to
+  its link cards as `parentForm` (`VisitLinkTabPanels` takes `visitForm`; `useTreatmentInlineCreate`
+  takes `parentForm`); a new form that offers "Add" must do the same. Imaging studies copy nothing
+  (`isInlineCreateType`).
 - **No drift between page and dialog.** Each type's initial data, validation and API body live in
   `utils/<type>FormUtils.ts`, used by both the page and the create dialog. The bodies list their
   fields explicitly, so form-only state such as pending links is never sent to the API.
@@ -190,58 +202,69 @@ How it works, and why:
 Adding a type: write `utils/<type>FormUtils.ts`, a thin `components/inlineCreate/<Type>CreateDialog.tsx`
 using `useInlineCreateFlow`, one line in the registry in `InlineCreateContext.tsx`, an
 `ADD_LABEL_KEYS` entry in `LinkedRecordsSection.tsx`, `createType` on the link config, `useSubDialog()`
-in the form (hide link tabs, use `zIndex`), and the `inlineCreate.add.<type>` string in all locales.
+in the form (hide link tabs, use `zIndex`), the `inlineCreate.add.<type>` string in all locales, and
+`applyPrefill(type, initialData, props.prefill)` in the dialog (add the type to the table in
+`utils/inlineCreatePrefill.ts` if it has a practitioner or a same-event date).
 
 ## Counts on link tabs
 
 Every link tab shows its count, like the Symptoms "Episodes (n)" tab: "Procedures (3)" on a
 visit, "Visits (2)" on a record, and Conditions / Medications / Procedures / Treatments / Visits on
-a lab result. A tab with nothing linked shows "(0)". A count that is not known yet (still loading,
-or the load failed) shows the name alone.
+a lab result. A count that is not known yet (still loading, or the load failed) shows the name
+alone.
 
 - **Saved record:** the counts are loaded when the dialog opens, in parallel, one list request per
   type (7 for a visit, 1 for a record), so they are there before any tab is opened. The tab's panel
   keeps its count current when you add, remove or create links.
 - **Unsaved record (Add form):** the count is the number of links chosen so far.
-- **Read-only dialog:** shows only the types that have links. No link tab is shown until every
-  count has loaded, so the tab bar changes once instead of tabs appearing and vanishing. The open
-  tab is always shown, a count whose load failed keeps its tab (without a number), and a count that
-  has still not arrived after 3 seconds (`LINK_TAB_LOADING_DEADLINE_MS`) is treated the same way, so
-  a request that never returns cannot hide links that exist. The editable dialogs never wait.
+- **Which tabs are shown:** the same rule in the View, Edit and Add dialogs
+  (`useLinkTabVisibility` in `components/shared/LinkTabMenu.tsx`): only the types that have links,
+  plus the open tab (which shows "(0)" when it has none). The Edit and Add dialogs also have a
+  "+ Link" menu with the other types; one picked there goes back into the menu if it is left with
+  nothing linked. No other link tab, and no menu, is shown until every count has loaded, so the tab
+  bar changes once instead of tabs appearing and vanishing. A count whose load failed keeps its tab
+  (without a number), and a count that has still not arrived after 3 seconds
+  (`LINK_TAB_LOADING_DEADLINE_MS`) is treated the same way, so a request that never returns cannot
+  hide links that exist.
 - **Shared loads:** a count is loaded once however many dialogs of the record are open. A record's
   view dialog and its edit form share it, and it is kept for 2 seconds (`LINK_COUNT_GRACE_MS`) after
   the last of them closes, so the edit form opened from a view dialog needs no new requests.
 - **Where:** `utils/linkCountStore.ts` (a small store shared by a tab button and its panel, numbers
   only), `hooks/useTabLabel.ts`, `VisitLinkTabButtons` (visits), `RecordVisitsTabButton` (records),
   `LabResultLinkTabButtons` (lab results; the four older sections take their numbers from the page's
-  per-lab-result link maps, which the dialog loads when it opens: absent while loading, `null` when
-  the load failed), `useTreatmentLinkCounts` (treatments; the relationship panels report their lists
+  per-lab-result link maps, which the dialog loads when it opens and does not use, for each kind, until
+  that kind's load has finished, as a map kept from an earlier visit may be out of date: absent while loading, `null`
+  when the load failed; the Imaging Studies tab loads its own count with `useRecordLinkCounts`), `useTreatmentLinkCounts` (treatments; the relationship panels report their lists
   to the same store).
 - **Not covered:** the Condition dialog's older Medications / Lab Results tabs.
 
 ## Imaging study links
 
-Besides its visits, an imaging study links to procedures and conditions. These links work
-like visit links, with the study as the owner: `imaging_study_procedures` and
-`imaging_study_conditions` (`ImagingStudyLinkMixin` in `app/models/associations.py`, migration
-`16d3c7fd61b7`).
+Besides its visits, an imaging study links to procedures, conditions and lab results. These
+links work like visit links, with the study as the owner: `imaging_study_procedures`,
+`imaging_study_conditions` and `imaging_study_lab_results` (`ImagingStudyLinkMixin` in
+`app/models/associations.py`, migrations `16d3c7fd61b7` and `7c2e9a4f1b53`). Lab result links
+have no purpose, unlike a lab result's other links.
 
 - Routes: `app/api/v1/endpoints/imaging_study_links.py`, the same factory shape as
   `encounter_links.py` (`IMAGING_STUDY_LINK_CONFIGS`): study side
-  `/imaging-studies/{id}/{procedures|conditions}`, record side
-  `/{procedures|conditions}/{id}/imaging-studies`, each with list, create, bulk, update and
+  `/imaging-studies/{id}/{procedures|conditions|lab-results}`, record side
+  `/{procedures|conditions|lab-results}/{id}/imaging-studies`, each with list, create, bulk, update and
   delete. Responses carry `entity_*` for the record and `imaging_study_name` /
   `imaging_study_date` for the study.
 - CRUD: `CRUDImagingStudyLink` in `app/crud/imaging_study.py`; schemas `ImagingStudyLink*` and
   `RecordImagingStudyLink*` in `app/schemas/imaging_study.py`.
-- Tests: `tests/api/test_imaging_study_links.py` and
-  `tests/api/test_imaging_study_links_migration.py`; visit links to studies run with the other
+- Tests: `tests/api/test_imaging_study_links.py`,
+  `tests/api/test_imaging_study_links_migration.py` and
+  `tests/api/test_imaging_study_lab_results_migration.py`; visit links to studies run with the other
   types in `tests/api/test_encounter_links.py`.
 - Frontend: procedures and conditions have an `imagingStudies` link kind in
   `constants/recordLinkKinds.ts`; the study's own dialog uses `recordPath="imaging-studies"` with
-  the `visits`, `procedures` and `conditions` kinds. Sources are in
+  the `visits`, `procedures`, `conditions` and `labResults` kinds. A lab result's dialog keeps its
+  own tabs (`LabResultLinkTabButtons`) but shows its studies with `RecordLinkCard` and
+  `recordPath="lab-results"`, the only kind of that path. Sources are in
   `constants/imagingStudyLinks.ts`; `utils/recordImagingStudyLinks.ts` saves the studies picked in
-  a procedure's or condition's Add form.
+  a procedure's, condition's or lab result's Add form.
 - Moving a study to another patient removes all of its links.
 - Every route that creates a link to a study, visit links included (`EncounterLinkConfig.lock`),
   locks the study's row first, as a move does, so a link is never checked against a patient

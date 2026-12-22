@@ -8,7 +8,7 @@ in various formats including JSON, CSV, and PDF.
 import csv
 import io
 import json
-from datetime import date, datetime
+from datetime import date
 from typing import Any, Dict, List, Optional, Union
 
 from reportlab.lib import colors
@@ -19,7 +19,11 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.logging.config import get_logger
-from app.core.utils.datetime_utils import get_facility_today, is_future_date
+from app.core.utils.datetime_utils import (
+    get_facility_today,
+    get_utc_now,
+    is_future_date,
+)
 from app.models.models import (
     Allergy,
     BloodDonation,
@@ -44,6 +48,7 @@ from app.models.models import (
 from app.models.associations import (
     EncounterImagingStudy,
     ImagingStudyCondition,
+    ImagingStudyLabResult,
     ImagingStudyProcedure,
 )
 from app.models.imaging import ImagingStudy
@@ -231,7 +236,7 @@ class ExportService:
 
             export_data = {
                 "export_metadata": {
-                    "generated_at": datetime.now().isoformat(),
+                    "generated_at": get_utc_now().isoformat(),
                     "format": format,
                     "scope": scope,
                     "include_files": attachments is not None,
@@ -1555,6 +1560,9 @@ class ExportService:
                 selectinload(ImagingStudy.condition_relationships).joinedload(
                     ImagingStudyCondition.condition
                 ),
+                selectinload(ImagingStudy.lab_result_relationships).joinedload(
+                    ImagingStudyLabResult.lab_result
+                ),
             )
             .filter(ImagingStudy.patient_id == patient.id)
         )
@@ -1594,6 +1602,11 @@ class ExportService:
                     rel.condition.display_name
                     for rel in study.condition_relationships
                     if rel.condition is not None
+                ),
+                "linked_lab_results": sorted(
+                    rel.lab_result.test_name
+                    for rel in study.lab_result_relationships
+                    if rel.lab_result is not None
                 ),
                 "notes": study.notes,
                 "tags": study.tags,
@@ -2681,6 +2694,7 @@ class ExportService:
                     "linked_visits",
                     "linked_procedures",
                     "linked_conditions",
+                    "linked_lab_results",
                     "report",
                     "notes",
                     "tags",

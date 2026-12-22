@@ -14,6 +14,7 @@ import pytest
 from app.auth.sso.base_provider import SSOUserInfo
 from app.auth.sso.exceptions import SSOAuthenticationError
 from app.core.config import settings
+from app.core.http.auth_codes import AuthErrorCode
 from app.crud.user import user as user_crud
 from app.models.models import User
 from app.services.sso_service import SSOService, _state_storage, _store_state_entry
@@ -119,9 +120,13 @@ def subject_replaced_records(caplog):
 
 
 def authentik_login(
-    sub: str = AUTHENTIK_SUB, email: str = "alice@example.com"
+    sub: str = AUTHENTIK_SUB,
+    email: str = "alice@example.com",
+    email_verified: Optional[bool] = None,
 ) -> SSOUserInfo:
-    return SSOUserInfo(sub=sub, email=email, name="Alice Example")
+    return SSOUserInfo(
+        sub=sub, email=email, name="Alice Example", email_verified=email_verified
+    )
 
 
 def link_identity(db_session, user: User, *, sso_provider: str, external_id=GITHUB_ID):
@@ -308,14 +313,15 @@ class TestReturningUserWithChangedEmail:
 
 
 class TestSubjectReplacedOnALinkedAccount:
-    """An email match that re-points a linked account must not happen silently."""
+    """An email match re-points a linked account only on a verified email, and loudly."""
 
-    def test_a_different_subject_with_the_same_email_is_logged(
+    def test_a_different_subject_with_a_verified_email_is_logged(
         self, service, db_session, authentik_user, caplog
     ):
         with caplog.at_level(logging.WARNING, logger=sso_logger.name):
             result = service._find_or_create_user(
-                authentik_login(sub="authentik-sub-rebuilt"), db_session
+                authentik_login(sub="authentik-sub-rebuilt", email_verified=True),
+                db_session,
             )
         db_session.refresh(authentik_user)
 
@@ -325,6 +331,39 @@ class TestSubjectReplacedOnALinkedAccount:
         assert len(replaced) == 1
         assert replaced[0].user_id == authentik_user.id
         assert replaced[0].category == "security"
+
+    @pytest.mark.parametrize("email_verified", [False, None])
+    def test_unverified_email_cannot_re_point_an_sso_only_account(
+        self, service, db_session, authentik_user, email_verified
+    ):
+        """GHSA-wg5v related note: an IdP user who sets the email takes nothing."""
+        with pytest.raises(SSOAuthenticationError) as raised:
+            service._find_or_create_user(
+                authentik_login(
+                    sub="authentik-sub-attacker", email_verified=email_verified
+                ),
+                db_session,
+            )
+        db_session.refresh(authentik_user)
+
+        assert raised.value.error_code == AuthErrorCode.SSO_LINK_NEEDS_ADMIN
+        assert authentik_user.external_id == AUTHENTIK_SUB
+
+    def test_unverified_email_on_a_hybrid_account_asks_for_its_password(
+        self, service, db_session, authentik_user
+    ):
+        authentik_user.auth_method = "hybrid"
+        db_session.commit()
+
+        result = service._find_or_create_user(
+            authentik_login(sub="authentik-sub-rebuilt", email_verified=False),
+            db_session,
+        )
+        db_session.refresh(authentik_user)
+
+        assert result["conflict"] is True
+        assert result["existing_user_info"]["username"] == authentik_user.username
+        assert authentik_user.external_id == AUTHENTIK_SUB
 
     def test_the_same_subject_is_not_logged_as_a_replacement(
         self, service, db_session, authentik_user, caplog

@@ -94,7 +94,9 @@
     "treatmentName": "Behandlung",
     "treatmentReceived": "Erhaltene Behandlung",
     "treatmentType": "Behandlungsart",
-    "vaccineName": "Impfstoff"
+    "vaccineName": "Impfstoff",
+    "careSetting": "Versorgungsart",
+    "expectedOutcome": "Erwartetes Ergebnis"
   },
   "labels": {
     "acrossCountFiles": "über {{count}} Dateien verteilt",
@@ -316,6 +318,10 @@
     "zip": "ZIP"
   },
   "linkPurposes": {
+    "relationshipType": "Beziehung",
+    "relatedTo": "Zusammenhängend",
+    "sideEffect": "Nebenwirkung",
+    "helpedByMedication": "Durch Medikament gelindert",
     "baseline": "Ausgangswert",
     "followUpFor": "Nachsorge zu Ergebnissen",
     "monitoring": "Überwachung",
@@ -333,6 +339,7 @@
     "addFiles": "Dateien hinzufügen",
     "administration": "Verwaltung",
     "basicInfo": "Grundinformationen",
+    "careAndRecovery": "Versorgung und Genesung",
     "clinicalDetails": "Klinische Details",
     "details": "Details",
     "documents": "Dokumente",

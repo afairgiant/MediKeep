@@ -39,6 +39,12 @@ import RecordVisitsTab from '../shared/RecordVisitsTab';
 import { getRememberedEditTab } from '../../utils/editTabHandoff';
 import { useSubDialog } from '../../contexts/SubDialogContext';
 import RecordLinkTabButtons from '../shared/RecordLinkTabButtons';
+import RecordLinkPanels from '../shared/RecordLinkPanels';
+import { OWNER_LINK_KINDS } from '../../constants/injurySymptomLinks';
+import {
+  PENDING_LINK_FIELDS,
+  pendingByKind,
+} from '../../utils/pendingRecordLinks';
 import NotesField from '../shared/NotesField';
 import FormErrorPopup from '../shared/FormErrorPopup';
 import RecordForm from '../shared/RecordForm';
@@ -200,7 +206,10 @@ const MantineSymptomForm = ({
                 <RecordLinkTabButtons
                   recordPath="symptoms"
                   recordId={editingSymptom?.id}
-                  pendingLinks={{ visits: formData.pending_visit_links }}
+                  pendingLinks={{
+                    visits: formData.pending_visit_links,
+                    ...pendingByKind(formData, OWNER_LINK_KINDS.symptoms),
+                  }}
                   activeTab={activeTab}
                   onSelectTab={setActiveTab}
                 />
@@ -389,6 +398,29 @@ const MantineSymptomForm = ({
               </Box>
             </Tabs.Panel>
 
+            {/* Linked record tabs (not offered in a sub-dialog, like Visits below) */}
+            {!subDialog && (
+              <RecordLinkPanels
+                parentForm={formData}
+                kinds={OWNER_LINK_KINDS.symptoms}
+                recordPath="symptoms"
+                record="symptom"
+                recordId={editingSymptom?.id}
+                activeTab={activeTab}
+                patientId={patientId}
+                pendingLinks={pendingByKind(
+                  formData,
+                  OWNER_LINK_KINDS.symptoms
+                )}
+                onPendingChange={(kind, next) =>
+                  onInputChange({
+                    target: { name: PENDING_LINK_FIELDS[kind], value: next },
+                  })
+                }
+                navigate={navigate}
+              />
+            )}
+
             {/* Visits Tab (not offered in a sub-dialog: nesting stays one level deep) */}
             {!subDialog && (
               <Tabs.Panel value="visits">
@@ -396,6 +428,7 @@ const MantineSymptomForm = ({
                   {activeTab === 'visits' && (
                     <RecordVisitsTab
                       recordType="symptoms"
+                      parentForm={formData}
                       recordId={editingSymptom?.id}
                       description={linkPanelDescription('visits', 'symptom')}
                       patientId={patientId}

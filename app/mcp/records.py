@@ -18,6 +18,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import ColumnElement
 
+from app.core.utils.datetime_utils import utc_isoformat
 from app.mcp.ids import decode_cursor, decode_id, encode_cursor, encode_id
 from app.mcp.principal import McpPrincipal
 from app.mcp.record_args import (
@@ -43,8 +44,6 @@ from app.models.activity_log import EntityType
 from app.models.patient import Patient
 from app.services.export_attachments import ATTACHMENT_SOURCES, SOURCE_BY_ENTITY_TYPE
 
-# Stored in UTC without a zone: say so, so an agent does not read them as local time
-_UTC_STAMPS = frozenset({"created_at", "updated_at", "uploaded_at", "recorded_date"})
 # List fields that can be empty in the database: an agent still gets a list
 _LISTS = frozenset(
     {
@@ -74,8 +73,7 @@ def _value(name: str, value: Any) -> Any:
     if value is None:
         return [] if name in _LISTS else None
     if isinstance(value, datetime):
-        text = value.isoformat()
-        return text + "Z" if name in _UTC_STAMPS and value.tzinfo is None else text
+        return utc_isoformat(value)
     if isinstance(value, (date, time)):
         return value.isoformat()
     if isinstance(value, Decimal):

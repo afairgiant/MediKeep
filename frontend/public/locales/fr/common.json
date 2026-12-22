@@ -973,7 +973,8 @@
   "recordRelationships": {
     "linkFailed": "L'entrée a été créée, mais certains liens de visite n'ont pas pu être sauvegardés. Vous pouvez les ajouter en éditant l'entrée.",
     "labResultLinkFailed": "L'entrée a été créée, mais certains liens vers des résultats d'analyse n'ont pas pu être sauvegardés. Vous pouvez les ajouter en éditant l'entrée.",
-    "imagingStudyLinkFailed": "L'entrée a été créée, mais certains liens vers des examens d'imagerie n'ont pas pu être sauvegardés. Vous pouvez les ajouter en éditant l'entrée."
+    "imagingStudyLinkFailed": "L'entrée a été créée, mais certains liens vers des examens d'imagerie n'ont pas pu être sauvegardés. Vous pouvez les ajouter en éditant l'entrée.",
+    "recordLinkFailed": "L'entrée a été créée, mais certains liens n'ont pas pu être sauvegardés. Vous pouvez les ajouter en éditant l'entrée."
   },
   "search": {
     "activeFilterCount": "{{count}} filtre(s) actif(s)",
@@ -1278,6 +1279,8 @@
     "conditionsLoadingError": "Erreur de chargement des conditions",
     "createNew": "Créer nouveau",
     "form": {
+      "careSettingDesc": "Type de prise en charge, par exemple hospitalisation ou consultation externe",
+      "careSettingPlaceholder": "ex : consultation externe, hospitalisation",
       "createTreatment": "Créer un traitement",
       "creatingWithLinks": "Création du traitement et connexion des objets...",
       "descriptionDesc": "Brève description du traitement",
@@ -1287,10 +1290,12 @@
       "dosagePlaceholder": "ex : 10mg, 1 session",
       "endDateDesc": "Quand se termine le traitement (si applicable)",
       "enterTreatmentName": "Saisissez le nom du traitement",
+      "expectedOutcomeDesc": "Ce que le traitement doit permettre d'obtenir",
       "frequencyDesc": "Fréquence d'administration du traitement",
       "frequencyPlaceholder": "ex : Une fois par jour, deux fois par semaine",
       "linkingPartialFailure": "Certains objets n'ont pas pu être connectés",
       "linkingPartialFailureMessage": "Le traitement a été créé, mais certains objets n'ont pas pu être connectés. Vous pouvez les connecter manuellement en éditant le traitement.",
+      "locationDesc": "Où le traitement est administré",
       "notesDesc": "Informations supplémentaires sur ce traitement",
       "notesPlaceholder": "Saisissez les notes, observations ou autres détails supplémentaires sur le traitement",
       "practitionerDesc": "Professionel de santé administrant le traitement",
@@ -1406,6 +1411,8 @@
       "label": "Mode de traitement",
       "simple": "Simple",
       "simpleBlockedByMedications": "Un plan de traitement enregistré ne peut pas passer en mode Simple tant que des médicaments y sont liés. Supprimez d'abord les liens dans l'onglet Médicaments.",
+      "simpleBlockedUnchecked": "Impossible de vérifier si des médicaments sont liés à ce plan de traitement ; il reste donc un plan de traitement. Fermez-le et rouvrez-le pour réessayer.",
+      "simpleBlockedWhileChecking": "Vérification en cours des médicaments liés à ce plan de traitement. Réessayez dans un instant.",
       "simpleDescription": "Suivi simple avec horaires et dosages"
     },
     "noEquipmentLinkedDescription": "Cherchez et connectez de l'équipement médical utilisé dans le cadre de ce traitement.",

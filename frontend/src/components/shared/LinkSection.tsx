@@ -126,6 +126,9 @@ const LinkSection = ({
   const [expectedFrequency, setExpectedFrequency] = useState('');
   const [editing, setEditing] = useState<EditState | null>(null);
 
+  const purposeFieldLabel = t(
+    purposeConfig.fieldLabelKey ?? 'common:visits.relationships.purpose'
+  );
   const purposeOptions = translateOptions(purposeConfig.options, key =>
     t(key, { defaultValue: key })
   );
@@ -223,7 +226,7 @@ const LinkSection = ({
         <Stack gap="xs">
           {supportsPurpose && (
             <Select
-              label={t('common:visits.relationships.purpose')}
+              label={purposeFieldLabel}
               data={purposeOptions}
               value={editing.purpose}
               onChange={value => setEditing({ ...editing, purpose: value })}
@@ -477,7 +480,7 @@ const LinkSection = ({
           />
           {supportsPurpose && (
             <Select
-              label={t('common:visits.relationships.purpose')}
+              label={purposeFieldLabel}
               data={purposeOptions}
               value={purpose}
               onChange={setPurpose}

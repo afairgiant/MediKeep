@@ -117,6 +117,10 @@ class TestResolveConflict:
             sso_endpoint.sso_service,
             "resolve_account_conflict",
             return_value=sso_result,
+        ), patch.object(
+            sso_endpoint.sso_service,
+            "conflict_account_id",
+            return_value=sso_result["user"].id,
         ):
             response = client.post(
                 RESOLVE_CONFLICT_URL,

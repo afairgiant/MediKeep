@@ -50,7 +50,7 @@ class TestValueTranslator:
     def test_english_display_values(self):
         t = ReportTranslator("en")
         assert t.value("otc") == "OTC"
-        assert t.value("on-hold") == "On Hold"
+        assert t.value("on-hold") == "On-Hold"
         assert t.value("IN_PROGRESS") == "In Progress"
         assert t.value("blood work") == "Blood Work"
         assert t.value("life-threatening") == "Life-Threatening"
@@ -221,4 +221,4 @@ class TestLocalizedFormatters:
             "status": "on-hold",
         }])
         text = _text(story)
-        assert "OTC" in text and "On Hold" in text
+        assert "OTC" in text and "On-Hold" in text

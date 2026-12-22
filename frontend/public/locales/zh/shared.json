@@ -94,7 +94,9 @@
     "treatmentName": "治疗名称",
     "treatmentReceived": "接受治疗",
     "treatmentType": "治疗类型",
-    "vaccineName": "疫苗名称"
+    "vaccineName": "疫苗名称",
+    "careSetting": "就诊类别",
+    "expectedOutcome": "预期结果"
   },
   "labels": {
     "acrossCountFiles": "横跨 {{count}} 个文件",
@@ -316,6 +318,10 @@
     "zip": "ZIP"
   },
   "linkPurposes": {
+    "relationshipType": "关系",
+    "relatedTo": "相关",
+    "sideEffect": "副作用",
+    "helpedByMedication": "药物可缓解",
     "baseline": "基线",
     "followUpFor": "结果随访",
     "monitoring": "监测",
@@ -333,6 +339,7 @@
     "addFiles": "添加文件",
     "administration": "管理",
     "basicInfo": "基本信息",
+    "careAndRecovery": "护理与康复",
     "clinicalDetails": "临床详情",
     "details": "详情",
     "documents": "文档",

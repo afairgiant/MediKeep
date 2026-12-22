@@ -23,11 +23,12 @@ from app.core.config import settings
 from app.core.http.auth_codes import AuthErrorCode
 from app.core.utils.security import verify_password
 from app.crud.user import user as user_crud
+from app.models.activity_log import ActionType, ActivityLog, LoginFailureReason
 from app.models.models import User
 from app.schemas.user import UserCreate
 from app.services.sso_service import _STATE_TTL, SSOService, _state_storage
 from tests.utils.sso import store_github_link_token
-from tests.utils.two_factor import enroll
+from tests.utils.two_factor import code_at, enroll
 
 PASSWORD = "linkpassword123"
 TEMP_TOKEN = "github-temp-token"
@@ -151,22 +152,26 @@ class TestRejectedCredentials:
 
 
 class TestTwoFactorAccount:
+    """A link signs in without the second factor later, so creating one needs it."""
 
-    def test_correct_password_is_refused(self, service, db_session, local_user):
+    def test_correct_password_alone_asks_for_the_code(
+        self, service, db_session, local_user
+    ):
         enroll(db_session, local_user)
-        store_link_token()
+        key = store_link_token()
 
         with pytest.raises(SSOAuthenticationError) as raised:
             service.resolve_github_manual_link(
                 TEMP_TOKEN, "githublinker", PASSWORD, db_session
             )
 
-        assert raised.value.error_code == AuthErrorCode.SSO_GITHUB_LINK_TWO_FACTOR
+        assert raised.value.error_code == AuthErrorCode.SSO_LINK_CODE_REQUIRED
+        assert key in _state_storage
         db_session.refresh(local_user)
         assert local_user.external_id is None
         assert local_user.auth_method == "local"
 
-    def test_refused_while_the_kill_switch_is_off(
+    def test_code_is_asked_for_while_the_kill_switch_is_off(
         self, service, db_session, local_user
     ):
         enroll(db_session, local_user)
@@ -178,7 +183,47 @@ class TestTwoFactorAccount:
                     TEMP_TOKEN, "githublinker", PASSWORD, db_session
                 )
 
-        assert raised.value.error_code == AuthErrorCode.SSO_GITHUB_LINK_TWO_FACTOR
+        assert raised.value.error_code == AuthErrorCode.SSO_LINK_CODE_REQUIRED
+
+    def test_password_and_current_code_link_the_account(
+        self, service, db_session, local_user
+    ):
+        secret, _ = enroll(db_session, local_user)
+        store_link_token()
+
+        result = service.resolve_github_manual_link(
+            TEMP_TOKEN, "githublinker", PASSWORD, db_session, code=code_at(secret)
+        )
+
+        assert result["user"].id == local_user.id
+        db_session.refresh(local_user)
+        assert local_user.external_id == "github-12345"
+
+    def test_a_backup_code_links_the_account(self, service, db_session, local_user):
+        _, backup_codes = enroll(db_session, local_user)
+        store_link_token()
+
+        result = service.resolve_github_manual_link(
+            TEMP_TOKEN, "githublinker", PASSWORD, db_session, code=backup_codes[0]
+        )
+
+        assert result["user"].id == local_user.id
+
+    def test_wrong_code_is_refused_and_does_not_link(
+        self, service, db_session, local_user
+    ):
+        enroll(db_session, local_user)
+        key = store_link_token()
+
+        with pytest.raises(SSOAuthenticationError) as raised:
+            service.resolve_github_manual_link(
+                TEMP_TOKEN, "githublinker", PASSWORD, db_session, code="000000"
+            )
+
+        assert raised.value.error_code == AuthErrorCode.MFA_CODE_INVALID
+        assert key in _state_storage
+        db_session.refresh(local_user)
+        assert local_user.external_id is None
 
     def test_wrong_password_does_not_reveal_two_factor(
         self, service, db_session, local_user
@@ -193,7 +238,9 @@ class TestTwoFactorAccount:
 
         assert raised.value.error_code == AuthErrorCode.INVALID_CREDENTIALS
 
-    def test_endpoint_issues_no_session(self, client, db_session, local_user):
+    def test_endpoint_without_a_code_issues_no_session(
+        self, client, db_session, local_user
+    ):
         enroll(db_session, local_user)
         store_link_token()
         client.cookies.clear()
@@ -208,11 +255,111 @@ class TestTwoFactorAccount:
         )
 
         assert response.status_code == 400
-        assert (
-            response.headers["X-Error-Code"] == AuthErrorCode.SSO_GITHUB_LINK_TWO_FACTOR
-        )
+        assert response.headers["X-Error-Code"] == AuthErrorCode.SSO_LINK_CODE_REQUIRED
         assert "access_token" not in response.json()
         assert settings.AUTH_COOKIE_NAME not in response.cookies
+
+    def test_a_saved_link_is_not_failed_by_a_read_after_the_commit(
+        self, service, db_session, local_user
+    ):
+        key = store_link_token()
+        real_link = service._link_existing_user
+
+        def link_then_lose_the_row(user, user_info, db):
+            result = real_link(user, user_info, db)
+            # Any refresh of the account after the commit now raises
+            db.expire(user)
+            db.expunge(user)
+            return result
+
+        with patch.object(
+            service, "_link_existing_user", side_effect=link_then_lose_the_row
+        ):
+            service.resolve_github_manual_link(
+                TEMP_TOKEN, "githublinker", PASSWORD, db_session
+            )
+
+        assert key not in _state_storage
+
+    def test_endpoint_with_a_code_signs_in(self, client, db_session, local_user):
+        secret, _ = enroll(db_session, local_user)
+        store_link_token()
+        client.cookies.clear()
+
+        response = client.post(
+            "/api/v1/auth/sso/resolve-github-link",
+            json={
+                "temp_token": TEMP_TOKEN,
+                "username": "githublinker",
+                "password": PASSWORD,
+                "code": code_at(secret),
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.json()["user"]["id"] == local_user.id
+
+    def test_endpoint_records_a_wrong_code_as_a_failed_sign_in(
+        self, client, db_session, local_user
+    ):
+        enroll(db_session, local_user)
+        store_link_token()
+        client.cookies.clear()
+
+        with patch("app.core.events.bus._spawn_publish") as publish:
+            response = client.post(
+                "/api/v1/auth/sso/resolve-github-link",
+                json={
+                    "temp_token": TEMP_TOKEN,
+                    "username": "githublinker",
+                    "password": PASSWORD,
+                    "code": "000000",
+                },
+            )
+
+        assert response.headers["X-Error-Code"] == AuthErrorCode.MFA_CODE_INVALID
+        db_session.expire_all()
+        [row] = (
+            db_session.query(ActivityLog)
+            .filter(ActivityLog.action == ActionType.LOGIN_FAILED)
+            .all()
+        )
+        assert row.failure_reason == LoginFailureReason.WRONG_CODE
+        assert row.user_id == local_user.id
+        publish.assert_not_called()
+
+    def test_endpoint_refuses_a_deactivated_account_without_linking(
+        self, client, db_session, local_user
+    ):
+        secret, _ = enroll(db_session, local_user)
+        local_user.is_active = False
+        db_session.commit()
+        key = store_link_token()
+        client.cookies.clear()
+
+        response = client.post(
+            "/api/v1/auth/sso/resolve-github-link",
+            json={
+                "temp_token": TEMP_TOKEN,
+                "username": "githublinker",
+                "password": PASSWORD,
+                "code": code_at(secret),
+            },
+        )
+
+        assert response.status_code == 401
+        assert response.json()["error_code"] == AuthErrorCode.ACCOUNT_DEACTIVATED
+        assert settings.AUTH_COOKIE_NAME not in response.cookies
+        db_session.refresh(local_user)
+        assert local_user.external_id is None
+        assert key in _state_storage
+        db_session.expire_all()
+        [row] = (
+            db_session.query(ActivityLog)
+            .filter(ActivityLog.action == ActionType.LOGIN_FAILED)
+            .all()
+        )
+        assert row.failure_reason == LoginFailureReason.DEACTIVATED
 
 
 class TestTokenExpiry:
@@ -278,12 +425,10 @@ class TestCoverageIsHonest:
 
         def spy(plain, hashed):
             calls.append((plain, hashed))
-            # verify_password is imported into this module's namespace at import
-            # time, so this name still refers to the real function after the patch.
             return verify_password(plain, hashed)
 
         with pytest.MonkeyPatch.context() as mp:
-            mp.setattr("app.core.utils.security.verify_password", spy)
+            mp.setattr("app.services.sso_service.verify_password", spy)
             service.resolve_github_manual_link(
                 TEMP_TOKEN, "githublinker", PASSWORD, db_session
             )

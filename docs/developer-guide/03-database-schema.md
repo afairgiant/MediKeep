@@ -615,7 +615,7 @@ JUNCTION TABLES (Many-to-Many)
 - `idx_allergies_patient_id` on patient_id
 
 **Business Rules**:
-- Allergen and reaction are required
+- Allergen is required; a missing reaction is stored as an empty string
 - medication_id set when allergy is to a specific medication
 - Critical allergies should be flagged with severe/life-threatening severity
 
@@ -658,7 +658,7 @@ JUNCTION TABLES (Many-to-Many)
 
 **Business Rules**:
 - At least one vital measurement required
-- BMI auto-calculated from height and weight when available
+- BMI derived by the server from the row's weight and height (client values ignored); null when either is missing or the result is outside 10-100. A legacy BMI stored without both measurements is kept until weight or height changes
 - recorded_date tracks when measurement was taken
 - A reading with `blood_donation_id` set is changed only through its blood donation; updating or
   deleting it through `/vitals` is refused (409)
@@ -1032,25 +1032,26 @@ dots, at most 64 characters) before use. Header values are PHI and are never log
 **Relationships**:
 - `patient`: Many-to-one with Patient
 - `series`: One-to-many with ImagingSeries (cascade delete)
-- `encounter_relationships`, `procedure_relationships`, `condition_relationships`: links to
-  visits, procedures and conditions (see `imaging_study_procedures, imaging_study_conditions`
-  and the encounter link tables); migration `16d3c7fd61b7` moved the former single
-  `procedure_id` and `encounter_id` columns into them
+- `encounter_relationships`, `procedure_relationships`, `condition_relationships`,
+  `lab_result_relationships`: links to visits, procedures, conditions and lab results (see
+  `imaging_study_procedures, imaging_study_conditions, imaging_study_lab_results` and the
+  encounter link tables); migration `16d3c7fd61b7` moved the former single `procedure_id` and
+  `encounter_id` columns into them, and `7c2e9a4f1b53` added the lab result table
 
-### imaging_study_procedures, imaging_study_conditions
-**Purpose**: Many-to-many links from an imaging study to procedures and conditions. Both
-tables share one shape (`ImagingStudyLinkMixin` in `app/models/associations.py`).
+### imaging_study_procedures, imaging_study_conditions, imaging_study_lab_results
+**Purpose**: Many-to-many links from an imaging study to procedures, conditions and lab
+results. The tables share one shape (`ImagingStudyLinkMixin` in `app/models/associations.py`).
 
 | Column | Type | Constraints | Description |
 |--------|------|-------------|-------------|
 | id | Integer | PRIMARY KEY | Unique relationship ID |
 | imaging_study_id | Integer | FK(imaging_studies.id) ON DELETE CASCADE, NOT NULL | Associated study |
-| procedure_id / condition_id | Integer | FK(<record table>.id) ON DELETE CASCADE, NOT NULL | Associated record (one column per table) |
+| procedure_id / condition_id / lab_result_id | Integer | FK(<record table>.id) ON DELETE CASCADE, NOT NULL | Associated record (one column per table) |
 | relevance_note | String | | Optional note for this link (max 500 characters via the API) |
 | created_at | DateTime | NOT NULL | Relationship creation timestamp |
 | updated_at | DateTime | NOT NULL | Last modification timestamp |
 
-**Indexes and Constraints** (`<key>` is procedure or condition):
+**Indexes and Constraints** (`<key>` is procedure, condition or lab_result):
 - `idx_imaging_study_<key>_imaging_study_id`, `idx_imaging_study_<key>_<key>_id`
 - `uq_imaging_study_<key>` UNIQUE on (imaging_study_id, record column)
 
@@ -2608,7 +2609,17 @@ username `user_id` is null and the typed name is not stored.
 
 ### Timezone Handling
 
-- All DateTime fields use timezone-aware timestamps
+- Date-time columns use `UtcDateTime` (`app/models/types.py`), never plain `DateTime`. They are
+  `TIMESTAMP WITHOUT TIME ZONE` holding UTC, and are read back as aware UTC values, so API
+  responses carry a zone. An aware value is converted to UTC when written; a naive one is taken
+  to be UTC.
+- PostgreSQL sessions are set to `TimeZone=UTC`, so `now()` defaults and type casts agree with
+  the values the application writes.
+- A calendar date for a stored instant is taken in the facility time zone (`TZ`):
+  `facility_date()` and `facility_day_start_utc()` on the server, `timezoneService.getDateKey()`
+  and `getTodayKey()` in the web app. Date-only columns have no time zone.
+- Times read from device files (Dexcom CSV) have no zone and are read in the facility time zone.
+- Rules for writing code that handles times: [Dates and Times](05-contributing.md#dates-and-times)
 - Helper function: `get_utc_now()` returns current UTC time
 - Replaces deprecated `datetime.utcnow()`
 

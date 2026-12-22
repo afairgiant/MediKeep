@@ -2,7 +2,6 @@ from sqlalchemy import (
     JSON,
     Boolean,
     Column,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -13,6 +12,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class NotificationChannel(Base):
@@ -34,15 +34,15 @@ class NotificationChannel(Base):
 
     is_enabled = Column(Boolean, default=True, nullable=False)
     is_verified = Column(Boolean, default=False, nullable=False)
-    last_test_at = Column(DateTime, nullable=True)
+    last_test_at = Column(UtcDateTime, nullable=True)
     last_test_status = Column(String(20), nullable=True)
-    last_used_at = Column(DateTime, nullable=True)
+    last_used_at = Column(UtcDateTime, nullable=True)
     total_notifications_sent = Column(Integer, default=0, nullable=False)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
@@ -83,9 +83,9 @@ class NotificationPreference(Base):
     remind_before_minutes = Column(Integer, nullable=True)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Table Relationships
@@ -131,8 +131,8 @@ class NotificationHistory(Base):
     error_message = Column(Text, nullable=True)
 
     # Timestamps
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
-    sent_at = Column(DateTime, nullable=True)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
+    sent_at = Column(UtcDateTime, nullable=True)
 
     # Table Relationships
     user = orm_relationship("User")

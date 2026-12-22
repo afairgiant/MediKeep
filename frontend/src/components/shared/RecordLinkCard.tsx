@@ -10,10 +10,15 @@ import {
 } from '../../constants/recordLinkKinds';
 import { recordLabResultsHavePurpose } from '../../constants/recordLabResultLinks';
 import { recordLinkSource } from '../../constants/recordLinkSources';
+import { SYMPTOM_MEDICATION_TYPES } from '../../constants/symptomMedicationTypes';
 import { recordLinkCountKey } from '../../hooks/useRecordLinkCounts';
+import {
+  isInlineCreateType,
+  prefillFromParent,
+} from '../../utils/inlineCreatePrefill';
 import { setLinkCount } from '../../utils/linkCountStore';
 import LinkedRecordsSection from './LinkedRecordsSection';
-import type { PendingLink } from '../../types/encounterLinks';
+import type { PendingLink, PurposeConfig } from '../../types/encounterLinks';
 
 /** The kinds this card shows (visits have their own card, RecordVisitsCard). */
 export type RecordLinkCardKind = Exclude<RecordLinkKind, 'visits'>;
@@ -26,6 +31,8 @@ export interface RecordLinkCardProps {
   /** Saved record id; null/undefined while a new record is being created */
   recordId?: number | null;
   patientId?: number | null;
+  /** The record form's current values: what a record created from this card starts with */
+  parentForm?: object;
   isViewMode?: boolean;
   /** Short line under the card title saying what the panel is for */
   description?: string;
@@ -34,6 +41,22 @@ export interface RecordLinkCardProps {
   onPendingChange?: (_next: PendingLink[]) => void;
   navigate?: (_path: string) => void;
 }
+
+/** The purposes this kind of link has on this record's dialog, if it has any. */
+const recordLinkPurposes = (
+  kind: RecordLinkCardKind,
+  recordPath: RecordLinkPath
+): PurposeConfig | undefined => {
+  if (kind === 'labResults') {
+    return recordLabResultsHavePurpose(recordPath as 'medications')
+      ? LAB_RESULT_LINK_PURPOSES
+      : undefined;
+  }
+  const symptomMedication =
+    (kind === 'medications' && recordPath === 'symptoms') ||
+    (kind === 'symptoms' && recordPath === 'medications');
+  return symptomMedication ? SYMPTOM_MEDICATION_TYPES : undefined;
+};
 
 /**
  * The card of a record's Lab Results, Medications, Conditions, Procedures or Imaging
@@ -46,6 +69,7 @@ const RecordLinkCard = ({
   recordPath,
   recordId,
   patientId,
+  parentForm,
   isViewMode = false,
   description,
   pendingLinks,
@@ -55,9 +79,7 @@ const RecordLinkCard = ({
   const { t } = useTranslation(['shared']);
   const { icon, labelKey } = RECORD_LINK_KIND_CONFIG[kind];
   const linkType = ENCOUNTER_LINK_TYPE_BY_KEY[kind];
-  const hasPurpose =
-    kind === 'labResults' &&
-    recordLabResultsHavePurpose(recordPath as 'medications');
+  const purposeConfig = recordLinkPurposes(kind, recordPath);
 
   const source = useMemo(
     () => recordLinkSource(kind, recordPath, recordId ?? 0, patientId),
@@ -73,8 +95,8 @@ const RecordLinkCard = ({
       entityType={linkType.entityType}
       icon={icon}
       color={linkType.color}
-      supportsPurpose={hasPurpose}
-      purposeConfig={LAB_RESULT_LINK_PURPOSES}
+      supportsPurpose={Boolean(purposeConfig)}
+      purposeConfig={purposeConfig}
       isViewMode={isViewMode}
       hideWhenEmpty={false}
       navigate={navigate}
@@ -87,6 +109,11 @@ const RecordLinkCard = ({
       }}
       createType={linkType.createType}
       patientId={patientId}
+      prefill={
+        parentForm && linkType.createType && isInlineCreateType(recordPath)
+          ? prefillFromParent(recordPath, linkType.createType, parentForm)
+          : undefined
+      }
       candidateLabel={linkType.candidateLabel}
     />
   );

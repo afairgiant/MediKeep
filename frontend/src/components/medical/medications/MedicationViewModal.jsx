@@ -21,7 +21,10 @@ import {
 } from '@tabler/icons-react';
 import { navigateToEntity } from '../../../utils/linkNavigation';
 import { formatTimeToAmPm } from '../../../utils/dateUtils';
-import { getReminderBlockerDescriptors, REMINDER_BLOCKERS } from '../../../utils/medicationReminders';
+import {
+  getReminderBlockerDescriptors,
+  REMINDER_BLOCKERS,
+} from '../../../utils/medicationReminders';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import { useTagColors } from '../../../hooks/useTagColors';
 import StatusBadge from '../StatusBadge';
@@ -29,6 +32,8 @@ import { ClickableTagBadge } from '../../common/ClickableTagBadge';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
 import MedicationTreatmentsList from './MedicationTreatmentsList';
 import RecordLinkCard from '../../shared/RecordLinkCard';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { RECORD_OWNER_KINDS } from '../../../constants/injurySymptomLinks';
 import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
 import logger from '../../../services/logger';
 import RecordVisitsTab from '../../shared/RecordVisitsTab';
@@ -522,7 +527,15 @@ const MedicationViewModal = ({
                             <Badge key={day} variant="outline" color="blue">
                               {t(
                                 `medical:medications.reminders.days.${['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'][day]}`,
-                                ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day]
+                                [
+                                  'Mon',
+                                  'Tue',
+                                  'Wed',
+                                  'Thu',
+                                  'Fri',
+                                  'Sat',
+                                  'Sun',
+                                ][day]
                               )}
                             </Badge>
                           ))}
@@ -595,6 +608,17 @@ const MedicationViewModal = ({
               )}
             </Box>
           </Tabs.Panel>
+
+          {/* Injuries and Symptoms Tabs */}
+          <RecordLinkPanels
+            kinds={RECORD_OWNER_KINDS.medications}
+            recordPath="medications"
+            record="medication"
+            recordId={medication.id}
+            activeTab={activeTab}
+            isViewMode
+            navigate={navigate}
+          />
 
           {/* Notes Tab */}
           <Tabs.Panel value="notes">

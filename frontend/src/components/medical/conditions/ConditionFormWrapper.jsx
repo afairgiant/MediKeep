@@ -27,6 +27,12 @@ import { parseDateInput, getTodayEndOfDay } from '../../../utils/dateUtils';
 import DocumentManagerWithProgress from '../../shared/DocumentManagerWithProgress';
 import TagsField from '../../shared/TagsField';
 import RecordLinkCard from '../../shared/RecordLinkCard';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { RECORD_OWNER_KINDS } from '../../../constants/injurySymptomLinks';
+import {
+  PENDING_LINK_FIELDS,
+  pendingByKind,
+} from '../../../utils/pendingRecordLinks';
 import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
 import logger from '../../../services/logger';
 import PractitionerSelectWithCreate from '../practitioners/PractitionerSelectWithCreate';
@@ -184,6 +190,7 @@ const ConditionFormWrapper = ({
                     labResults: formData.pending_lab_result_links,
                     imagingStudies: formData.pending_imaging_study_links,
                     medications: formData.pending_medication_links,
+                    ...pendingByKind(formData, RECORD_OWNER_KINDS.conditions),
                   }}
                   activeTab={activeTab}
                   onSelectTab={setActiveTab}
@@ -459,6 +466,7 @@ const ConditionFormWrapper = ({
                   {activeTab === 'medications' && (
                     <RecordLinkCard
                       kind="medications"
+                      parentForm={formData}
                       recordPath="conditions"
                       recordId={editingCondition?.id}
                       description={linkPanelDescription(
@@ -489,6 +497,7 @@ const ConditionFormWrapper = ({
                   {activeTab === 'labResults' && (
                     <RecordLinkCard
                       kind="labResults"
+                      parentForm={formData}
                       recordPath="conditions"
                       recordId={editingCondition?.id}
                       description={linkPanelDescription(
@@ -519,6 +528,7 @@ const ConditionFormWrapper = ({
                   {activeTab === 'visits' && (
                     <RecordVisitsTab
                       recordType="conditions"
+                      parentForm={formData}
                       recordId={editingCondition?.id}
                       description={linkPanelDescription('visits', 'condition')}
                       patientId={patientId}
@@ -563,6 +573,29 @@ const ConditionFormWrapper = ({
                   )}
                 </Box>
               </Tabs.Panel>
+            )}
+
+            {/* Injuries and Symptoms Tabs (not offered in a sub-dialog: nesting stays one level deep) */}
+            {!subDialog && (
+              <RecordLinkPanels
+                parentForm={formData}
+                kinds={RECORD_OWNER_KINDS.conditions}
+                recordPath="conditions"
+                record="condition"
+                recordId={editingCondition?.id}
+                activeTab={activeTab}
+                patientId={patientId}
+                pendingLinks={pendingByKind(
+                  formData,
+                  RECORD_OWNER_KINDS.conditions
+                )}
+                onPendingChange={(kind, next) =>
+                  onInputChange({
+                    target: { name: PENDING_LINK_FIELDS[kind], value: next },
+                  })
+                }
+                navigate={navigate}
+              />
             )}
 
             {/* Notes Tab */}

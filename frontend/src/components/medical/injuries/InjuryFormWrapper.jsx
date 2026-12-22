@@ -33,6 +33,12 @@ import logger from '../../../services/logger';
 import RecordVisitsTab from '../../shared/RecordVisitsTab';
 import { getRememberedEditTab } from '../../../utils/editTabHandoff';
 import { useSubDialog } from '../../../contexts/SubDialogContext';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { OWNER_LINK_KINDS } from '../../../constants/injurySymptomLinks';
+import {
+  PENDING_LINK_FIELDS,
+  pendingByKind,
+} from '../../../utils/pendingRecordLinks';
 import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
 import NotesField from '../../shared/NotesField';
 import FormErrorPopup from '../../shared/FormErrorPopup';
@@ -185,13 +191,16 @@ const InjuryFormWrapper = ({
                 value="treatment"
                 leftSection={<IconBandage size={16} />}
               >
-                {t('shared:labels.treatment', 'Treatment')}
+                {t('shared:tabs.careAndRecovery', 'Care and Recovery')}
               </Tabs.Tab>
               {!subDialog && (
                 <RecordLinkTabButtons
                   recordPath="injuries"
                   recordId={editingInjury?.id}
-                  pendingLinks={{ visits: formData.pending_visit_links }}
+                  pendingLinks={{
+                    visits: formData.pending_visit_links,
+                    ...pendingByKind(formData, OWNER_LINK_KINDS.injuries),
+                  }}
                   activeTab={activeTab}
                   onSelectTab={setActiveTab}
                 />
@@ -550,6 +559,29 @@ const InjuryFormWrapper = ({
               </Box>
             </Tabs.Panel>
 
+            {/* Linked record tabs (not offered in a sub-dialog, like Visits below) */}
+            {!subDialog && (
+              <RecordLinkPanels
+                parentForm={formData}
+                kinds={OWNER_LINK_KINDS.injuries}
+                recordPath="injuries"
+                record="injury"
+                recordId={editingInjury?.id}
+                activeTab={activeTab}
+                patientId={patientId}
+                pendingLinks={pendingByKind(
+                  formData,
+                  OWNER_LINK_KINDS.injuries
+                )}
+                onPendingChange={(kind, next) =>
+                  onInputChange({
+                    target: { name: PENDING_LINK_FIELDS[kind], value: next },
+                  })
+                }
+                navigate={navigate}
+              />
+            )}
+
             {/* Visits Tab (not offered in a sub-dialog: nesting stays one level deep) */}
             {!subDialog && (
               <Tabs.Panel value="visits">
@@ -557,6 +589,7 @@ const InjuryFormWrapper = ({
                   {activeTab === 'visits' && (
                     <RecordVisitsTab
                       recordType="injuries"
+                      parentForm={formData}
                       recordId={editingInjury?.id}
                       description={linkPanelDescription('visits', 'injury')}
                       patientId={patientId}

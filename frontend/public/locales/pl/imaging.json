@@ -180,7 +180,7 @@
   "scan": {
     "button": "Szukaj w załącznikach",
     "title": "Szukaj obrazowania w załącznikach",
-    "intro": "Te załączniki wyglądają na pliki obrazowe. Obrazy z wybranych zostaną dodane do Badań obrazowych i powiązane z ich rekordem, jeśli jest to zabieg, wizyta lub schorzenie.",
+    "intro": "Te załączniki wyglądają na pliki obrazowe. Obrazy z wybranych zostaną dodane do Badań obrazowych i powiązane z ich rekordem, jeśli jest to zabieg, wizyta, schorzenie lub wynik badania laboratoryjnego.",
     "loading": "Przeglądanie załączników...",
     "loadError": "Nie udało się sprawdzić załączników. Spróbuj ponownie za chwilę.",
     "retry": "Spróbuj ponownie",

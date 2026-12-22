@@ -55,6 +55,7 @@
     "noMatch": "Geen standaardovereenkomst",
     "noParsedComponents": "Geen verwerkte componenten",
     "noParsedDescription": "Ga naar het tabblad Tekstinvoer en plak labresultaten om te beginnen",
+    "noRangeDetected": "Niet gedetecteerd",
     "ocrExtraction": "OCR-extractie",
     "parseMode": "Verwerkingsmodus",
     "parseResults": "Verwerkingsresultaten",

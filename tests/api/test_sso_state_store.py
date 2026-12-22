@@ -9,6 +9,7 @@ against a store holding all three.
 """
 
 import logging
+import threading
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
@@ -365,3 +366,40 @@ class TestNormalizedWritesStillExpireCorrectly:
             SSOService().resolve_github_manual_link(
                 "live", "nosuchuser", "somepassword", db_session
             )
+
+
+class TestStoreLock:
+    """Link endpoints touch the store from worker threads while callbacks sweep it."""
+
+    @staticmethod
+    def finishes_only_after_the_lock_is_released(work) -> bool:
+        done = threading.Event()
+
+        def run():
+            work()
+            done.set()
+
+        with sso_module._state_lock:
+            worker = threading.Thread(target=run)
+            worker.start()
+            finished_while_held = done.wait(0.2)
+        worker.join(5)
+        return not finished_while_held and done.is_set()
+
+    def test_sweep_waits_for_the_lock(self):
+        put_state("old", age=_STATE_TTL * 2)
+
+        assert self.finishes_only_after_the_lock_is_released(_sweep_expired_states)
+        assert "old" not in _state_storage
+
+    def test_claiming_a_token_waits_for_the_lock(self):
+        put_state("sso_conflict_t")
+
+        def claim():
+            with sso_module._claimed_state_entry(
+                "sso_conflict_t", invalid=("x", "x"), expired=("y", "y")
+            ):
+                pass
+
+        assert self.finishes_only_after_the_lock_is_released(claim)
+        assert "sso_conflict_t" not in _state_storage

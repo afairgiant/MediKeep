@@ -33,6 +33,9 @@ import TreatmentLabResultRelationships from './TreatmentLabResultRelationships';
 import TreatmentEquipmentRelationships from './TreatmentEquipmentRelationships';
 import { rememberEditTab } from '../../../utils/editTabHandoff';
 import { useTreatmentLinkCounts } from '../../../hooks/useTreatmentLinkCounts';
+import RecordLinkPanels from '../../shared/RecordLinkPanels';
+import { RECORD_OWNER_KINDS } from '../../../constants/injurySymptomLinks';
+import { useTreatmentInjurySymptomTabs } from '../../../hooks/useTreatmentInjurySymptomTabs';
 import CollapsibleLinkTabs from '../../shared/CollapsibleLinkTabs';
 import ViewModalFooter from '../../shared/ViewModalFooter';
 import NotesView from '../../shared/NotesView';
@@ -49,6 +52,7 @@ const TreatmentViewModal = ({
   onEncounterClick,
   onLabResultClick,
   onEquipmentClick,
+  navigate,
   disableEdit = false,
   disableEditTooltip,
 }) => {
@@ -57,6 +61,9 @@ const TreatmentViewModal = ({
   const { getTagColor } = useTagColors();
   const [activeTab, setActiveTab] = useState('overview');
   const counts = useTreatmentLinkCounts(treatment?.id, isOpen);
+  const injurySymptomTabs = useTreatmentInjurySymptomTabs(
+    isOpen ? treatment?.id : null
+  );
 
   // Reset tab when modal opens or treatment changes
   useEffect(() => {
@@ -151,6 +158,7 @@ const TreatmentViewModal = ({
       count: counts.equipment.count,
       loading: counts.equipment.loading,
     },
+    ...injurySymptomTabs,
   ];
   const visitsPanel = (
     <Tabs.Panel value="visits">
@@ -244,7 +252,7 @@ const TreatmentViewModal = ({
                 {t('treatments.viewModal.tabs.schedule', 'Schedule & Dosage')}
               </Tabs.Tab>
             )}
-            <CollapsibleLinkTabs items={linkTabItems} mode="view" />
+            <CollapsibleLinkTabs items={linkTabItems} isViewMode />
             <Tabs.Tab
               value="documents"
               leftSection={<IconFileText size={16} />}
@@ -314,6 +322,42 @@ const TreatmentViewModal = ({
                         {treatment.end_date
                           ? formatDate(treatment.end_date)
                           : t('shared:labels.ongoing', 'Ongoing')}
+                      </Text>
+                    </Stack>
+                    <Stack gap="xs">
+                      <Text fw={500} size="sm" c="dimmed">
+                        {t('shared:fields.careSetting', 'Care Setting')}
+                      </Text>
+                      <Text
+                        size="sm"
+                        c={treatment.treatment_category ? 'inherit' : 'dimmed'}
+                      >
+                        {treatment.treatment_category ||
+                          t('shared:labels.notSpecified', 'Not specified')}
+                      </Text>
+                    </Stack>
+                    <Stack gap="xs">
+                      <Text fw={500} size="sm" c="dimmed">
+                        {t('shared:labels.location', 'Location')}
+                      </Text>
+                      <Text
+                        size="sm"
+                        c={treatment.location ? 'inherit' : 'dimmed'}
+                      >
+                        {treatment.location ||
+                          t('shared:labels.notSpecified', 'Not specified')}
+                      </Text>
+                    </Stack>
+                    <Stack gap="xs">
+                      <Text fw={500} size="sm" c="dimmed">
+                        {t('shared:fields.expectedOutcome', 'Expected Outcome')}
+                      </Text>
+                      <Text
+                        size="sm"
+                        c={treatment.outcome ? 'inherit' : 'dimmed'}
+                      >
+                        {treatment.outcome ||
+                          t('shared:labels.notSpecified', 'Not specified')}
                       </Text>
                     </Stack>
                     <Stack gap="xs" style={{ gridColumn: '1 / -1' }}>
@@ -626,6 +670,17 @@ const TreatmentViewModal = ({
               </Stack>
             </Box>
           </Tabs.Panel>
+
+          {/* Injuries and Symptoms Tabs */}
+          <RecordLinkPanels
+            kinds={RECORD_OWNER_KINDS.treatments}
+            recordPath="treatments"
+            record="treatment"
+            recordId={treatment.id}
+            activeTab={activeTab}
+            isViewMode
+            navigate={navigate}
+          />
 
           {/* Documents Tab */}
           <Tabs.Panel value="documents">

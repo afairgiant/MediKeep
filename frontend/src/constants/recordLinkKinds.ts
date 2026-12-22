@@ -1,9 +1,12 @@
 import {
+  IconBandage,
   IconBodyScan,
   IconFlask,
+  IconHeartbeat,
   IconPill,
   IconScissors,
   IconStethoscope,
+  IconThermometer,
   type TablerIcon,
 } from '@tabler/icons-react';
 
@@ -14,7 +17,9 @@ export type RecordLinkPath =
   | 'procedures'
   | 'injuries'
   | 'symptoms'
-  | 'imaging-studies';
+  | 'treatments'
+  | 'imaging-studies'
+  | 'lab-results';
 
 /** The kinds of record a record's dialog links to. */
 export type RecordLinkKind =
@@ -23,16 +28,30 @@ export type RecordLinkKind =
   | 'medications'
   | 'conditions'
   | 'procedures'
+  | 'treatments'
+  | 'injuries'
+  | 'symptoms'
   | 'imagingStudies';
 
 /** Which link kinds each record has, in tab order. */
 export const RECORD_LINK_KINDS: Record<RecordLinkPath, RecordLinkKind[]> = {
-  conditions: ['medications', 'labResults', 'visits', 'imagingStudies'],
-  medications: ['conditions', 'labResults', 'visits'],
-  procedures: ['visits', 'labResults', 'imagingStudies'],
-  injuries: ['visits'],
-  symptoms: ['visits'],
-  'imaging-studies': ['visits', 'procedures', 'conditions'],
+  conditions: [
+    'medications',
+    'labResults',
+    'visits',
+    'imagingStudies',
+    'injuries',
+    'symptoms',
+  ],
+  medications: ['conditions', 'labResults', 'visits', 'injuries', 'symptoms'],
+  procedures: ['visits', 'labResults', 'imagingStudies', 'injuries'],
+  injuries: ['conditions', 'medications', 'procedures', 'treatments', 'visits'],
+  symptoms: ['conditions', 'medications', 'treatments', 'visits'],
+  // A treatment's other links are on its own relationship tabs
+  treatments: ['injuries', 'symptoms'],
+  'imaging-studies': ['visits', 'procedures', 'conditions', 'labResults'],
+  // A lab result's other links are on its own tabs (LabResultLinkTabs)
+  'lab-results': ['imagingStudies'],
 };
 
 export interface RecordLinkKindConfig {
@@ -44,6 +63,9 @@ export interface RecordLinkKindConfig {
     | 'shared:categories.medications'
     | 'shared:categories.conditions'
     | 'shared:categories.procedures'
+    | 'shared:categories.treatments'
+    | 'shared:categories.injuries'
+    | 'shared:categories.symptoms'
     | 'shared:categories.imaging_studies';
   /** Shown when the translation is missing */
   defaultLabel?: string;
@@ -73,6 +95,18 @@ export const RECORD_LINK_KIND_CONFIG: Record<
   procedures: {
     icon: IconScissors,
     labelKey: 'shared:categories.procedures',
+  },
+  treatments: {
+    icon: IconHeartbeat,
+    labelKey: 'shared:categories.treatments',
+  },
+  injuries: {
+    icon: IconBandage,
+    labelKey: 'shared:categories.injuries',
+  },
+  symptoms: {
+    icon: IconThermometer,
+    labelKey: 'shared:categories.symptoms',
   },
   imagingStudies: {
     icon: IconBodyScan,

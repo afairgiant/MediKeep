@@ -3,8 +3,10 @@
 from datetime import date
 from types import SimpleNamespace
 
+from app.services.vaccine_library_loader import get_vaccine_entries
 from app.services.vaccine_resolver import (
     build_library_index,
+    index_names,
     resolve_components,
 )
 
@@ -44,6 +46,9 @@ def _stub_db(vaccines):
     """Minimal stand-in for a SQLAlchemy Session that satisfies build_library_index."""
 
     class StubQuery:
+        def order_by(self, *_args):
+            return self
+
         def all(self):
             return vaccines
 
@@ -62,7 +67,7 @@ def test_fk_present_returns_disease_keys_for_combined():
         components=["Diphtheria toxoid", "Tetanus toxoid", "Pertussis (acellular)"],
         disease_keys=["Diphtheria", "Tetanus", "Pertussis"],
     )
-    index = {"by_id": {10: dtap}, "by_name": {"dtap": dtap}}
+    index = {"ambiguous": {}, "by_id": {10: dtap}, "by_name": {"dtap": dtap}}
     imm = make_immunization("anything", standardized_vaccine_id=10)
     components, matched, _ = resolve_components(imm, index)
     # Resolver returns canonical disease keys, NOT raw antigen labels.
@@ -79,6 +84,7 @@ def test_fk_present_returns_disease_keys_for_single_vaccine():
         disease_keys=["Polio"],
     )
     index = {
+        "ambiguous": {},
         "by_id": {11: ipv},
         "by_name": {"polio vaccine - inactivated (ipv)": ipv},
     }
@@ -97,7 +103,7 @@ def test_fk_missing_falls_back_to_exact_name_match():
         is_combined=True,
         disease_keys=["Measles", "Mumps", "Rubella"],
     )
-    index = {"by_id": {12: mmr}, "by_name": {"mmr": mmr}}
+    index = {"ambiguous": {}, "by_id": {12: mmr}, "by_name": {"mmr": mmr}}
     imm = make_immunization("MMR")
     components, matched, _ = resolve_components(imm, index)
     assert components == ["Measles", "Mumps", "Rubella"]
@@ -106,7 +112,7 @@ def test_fk_missing_falls_back_to_exact_name_match():
 
 def test_name_match_is_case_insensitive():
     flu = make_library_entry(13, "Influenza", disease_keys=["Influenza"])
-    index = {"by_id": {13: flu}, "by_name": {"influenza": flu}}
+    index = {"ambiguous": {}, "by_id": {13: flu}, "by_name": {"influenza": flu}}
     imm = make_immunization("INFLUENZA")
     components, matched, _ = resolve_components(imm, index)
     assert components == ["Influenza"]
@@ -121,6 +127,7 @@ def test_common_name_match():
         disease_keys=["Shingles"],
     )
     index = {
+        "ambiguous": {},
         "by_id": {14: shingrix},
         "by_name": {
             "recombinant zoster vaccine": shingrix,
@@ -254,7 +261,7 @@ def test_short_name_does_not_overwrite_common_name_alias():
 
 
 def test_no_match_returns_empty():
-    index = {"by_id": {}, "by_name": {}}
+    index = {"ambiguous": {}, "by_id": {}, "by_name": {}}
     imm = make_immunization("Bigfoot Vaccine")
     components, matched, _ = resolve_components(imm, index)
     assert components == []
@@ -268,7 +275,7 @@ def test_fk_pointing_to_missing_entry_falls_back_to_name():
         is_combined=True,
         disease_keys=["Measles", "Mumps", "Rubella"],
     )
-    index = {"by_id": {12: mmr}, "by_name": {"mmr": mmr}}
+    index = {"ambiguous": {}, "by_id": {12: mmr}, "by_name": {"mmr": mmr}}
     imm = make_immunization("MMR", standardized_vaccine_id=999)
     components, matched, _ = resolve_components(imm, index)
     assert components == ["Measles", "Mumps", "Rubella"]
@@ -285,7 +292,11 @@ def test_matched_vaccine_with_missing_disease_keys_reports_unmatched():
         is_combined=True,
         disease_keys=None,
     )
-    index = {"by_id": {15: incomplete}, "by_name": {"exoticvaccine": incomplete}}
+    index = {
+        "ambiguous": {},
+        "by_id": {15: incomplete},
+        "by_name": {"exoticvaccine": incomplete},
+    }
     imm = make_immunization("ExoticVaccine", standardized_vaccine_id=15)
     components, matched, vaccine = resolve_components(imm, index)
     assert components == []
@@ -302,7 +313,7 @@ def test_resolve_returns_matched_vaccine_object():
         is_combined=True,
         disease_keys=["Diphtheria", "Tetanus", "Pertussis"],
     )
-    index = {"by_id": {10: dtap}, "by_name": {"dtap": dtap}}
+    index = {"ambiguous": {}, "by_id": {10: dtap}, "by_name": {"dtap": dtap}}
     imm = make_immunization("anything", standardized_vaccine_id=10)
 
     _components, _matched, vaccine = resolve_components(imm, index)
@@ -311,7 +322,7 @@ def test_resolve_returns_matched_vaccine_object():
 
 
 def test_resolve_returns_none_vaccine_when_unmatched():
-    index = {"by_id": {}, "by_name": {}}
+    index = {"ambiguous": {}, "by_id": {}, "by_name": {}}
     imm = make_immunization("Unknown")
 
     _, matched, vaccine = resolve_components(imm, index)
@@ -365,3 +376,155 @@ def test_empty_canonical_name_is_skipped():
     index = build_library_index(_stub_db([bad]))
     assert "" not in index["by_name"]
     assert 99 in index["by_id"]  # id index still populated
+
+
+def test_alias_shared_by_several_entries_is_ambiguous_in_any_order():
+    quad = make_library_entry(
+        1, "Influenza (Quadrivalent)", common_names=["Flu"], disease_keys=["Influenza"]
+    )
+    tri = make_library_entry(
+        2, "Influenza (Trivalent)", common_names=["Flu"], disease_keys=["Influenza"]
+    )
+
+    for order in ([quad, tri], [tri, quad]):
+        by_name, ambiguous = index_names(order)
+        assert "flu" not in by_name
+        assert {v.id for v in ambiguous["flu"]} == {1, 2}
+
+
+def test_alias_listed_twice_on_one_entry_is_not_ambiguous():
+    a = make_library_entry(1, "Alpha", common_names=["A", "a"], short_name="A")
+    by_name, ambiguous = index_names([a])
+    assert by_name["a"] is a
+    assert ambiguous == {}
+
+
+def test_full_name_beats_alias_shared_with_another_entry():
+    full = make_library_entry(1, "Hepatitis B", common_names=["Hep B"])
+    paed = make_library_entry(
+        2, "Hepatitis B (Paediatric)", common_names=["Hepatitis B", "Hep B"]
+    )
+
+    for order in ([full, paed], [paed, full]):
+        by_name, ambiguous = index_names(order)
+        assert by_name["hepatitis b"] is full
+        assert "hep b" in ambiguous
+
+
+def test_ambiguous_name_with_shared_diseases_groups_without_vaccine():
+    a = make_library_entry(
+        1, "HPV (Bivalent)", common_names=["HPV"], disease_keys=["HPV"]
+    )
+    b = make_library_entry(
+        2, "HPV (Ninevalent)", common_names=["HPV"], disease_keys=["HPV"]
+    )
+    index = build_library_index(_stub_db([a, b]))
+
+    components, matched, vaccine = resolve_components(make_immunization("HPV"), index)
+
+    assert components == ["HPV"]
+    assert matched is True
+    assert vaccine is None
+
+
+def test_ambiguous_name_with_different_diseases_is_unmatched():
+    a = make_library_entry(
+        1, "Alpha", common_names=["Shared"], disease_keys=["Measles"]
+    )
+    b = make_library_entry(2, "Beta", common_names=["Shared"], disease_keys=["Mumps"])
+    index = build_library_index(_stub_db([a, b]))
+
+    assert resolve_components(make_immunization("Shared"), index) == ([], False, None)
+
+
+def test_ambiguous_name_groups_when_disease_order_differs():
+    a = make_library_entry(
+        1, "Alpha", short_name="DT", disease_keys=["Diphtheria", "Tetanus"]
+    )
+    b = make_library_entry(
+        2, "Beta", short_name="DT", disease_keys=["Tetanus", "Diphtheria"]
+    )
+    index = build_library_index(_stub_db([a, b]))
+
+    components, matched, vaccine = resolve_components(make_immunization("DT"), index)
+
+    assert sorted(components) == ["Diphtheria", "Tetanus"]
+    assert matched is True
+    assert vaccine is None
+
+
+def test_name_lookup_ignores_surrounding_whitespace():
+    flu = make_library_entry(13, "Influenza", disease_keys=["Influenza"])
+    a = make_library_entry(
+        1, "HPV (Bivalent)", common_names=["HPV"], disease_keys=["HPV"]
+    )
+    b = make_library_entry(
+        2, "HPV (Ninevalent)", common_names=["HPV"], disease_keys=["HPV"]
+    )
+    index = build_library_index(_stub_db([flu, a, b]))
+
+    assert resolve_components(make_immunization(" Influenza "), index)[2] is flu
+    assert resolve_components(make_immunization("HPV "), index)[:2] == (["HPV"], True)
+
+
+def test_fk_wins_over_ambiguous_name():
+    a = make_library_entry(
+        1, "Alpha", common_names=["Shared"], disease_keys=["Measles"]
+    )
+    b = make_library_entry(2, "Beta", common_names=["Shared"], disease_keys=["Mumps"])
+    index = build_library_index(_stub_db([a, b]))
+
+    imm = make_immunization("Shared", standardized_vaccine_id=2)
+    assert resolve_components(imm, index) == (["Mumps"], True, b)
+
+
+# Kept identical to SHARED_LIBRARY_NAMES in frontend vaccineLibrary.test.ts so
+# the save path, history view and web form agree on the shipped library.
+SHARED_LIBRARY_NAMES = {
+    "ebola",
+    "flu",
+    "flublok",
+    "fsme-immun",
+    "hep a",
+    "hep b",
+    "hepatitis a",
+    "hpv",
+    "influenza",
+    "japanese encephalitis",
+    "je",
+    "mena",
+    "rota",
+    "shingles",
+    "tbe",
+    "tick-borne encephalitis",
+    "tick-borne encephalitis vaccine",
+}
+
+
+def _real_library():
+    return [
+        SimpleNamespace(id=i, **entry) for i, entry in enumerate(get_vaccine_entries())
+    ]
+
+
+def test_real_library_shared_names():
+    by_name, ambiguous = index_names(_real_library())
+    assert set(ambiguous) == SHARED_LIBRARY_NAMES
+    assert by_name["hepatitis b"].vaccine_name == "Hepatitis B"
+
+
+def test_real_library_resolution_does_not_depend_on_row_order():
+    library = _real_library()
+    forward, _ = index_names(library)
+    backward, _ = index_names(library[::-1])
+    assert {k: v.id for k, v in forward.items()} == {
+        k: v.id for k, v in backward.items()
+    }
+
+
+def test_real_library_shared_names_cover_one_disease_set():
+    """Shared names stay grouped by disease in the history view."""
+    _, ambiguous = index_names(_real_library())
+    for name, candidates in ambiguous.items():
+        key_sets = {tuple(v.disease_keys or []) for v in candidates}
+        assert len(key_sets) == 1 and key_sets != {()}, name

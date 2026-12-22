@@ -70,6 +70,7 @@ const INITIAL_NEW_EQUIPMENT_STATE = {
 function TreatmentEquipmentRelationships({
   treatmentId,
   patientId,
+  parentForm,
   equipment,
   practitioners: _practitioners,
   isViewMode = false,
@@ -164,6 +165,7 @@ function TreatmentEquipmentRelationships({
     createType: 'equipment',
     patientId,
     isViewMode,
+    parentForm,
     onCreated: async record => {
       // Known to the list first: if linking fails, it is still offered in "Link"
       onEquipmentCreated?.(record);
@@ -995,6 +997,7 @@ function TreatmentEquipmentRelationships({
 TreatmentEquipmentRelationships.propTypes = {
   treatmentId: PropTypes.number,
   patientId: PropTypes.number,
+  parentForm: PropTypes.object,
   equipment: PropTypes.array,
   practitioners: PropTypes.array,
   isViewMode: PropTypes.bool,

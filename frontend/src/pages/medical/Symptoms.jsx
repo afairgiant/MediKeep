@@ -1,6 +1,11 @@
 import logger from '../../services/logger';
 import { getTodayString } from '../../utils/dateUtils';
 import { linkPendingVisitsOrWarn } from '../../utils/recordVisitLinks';
+import {
+  linkPendingRecordLinksOrWarn,
+  pendingByKind,
+} from '../../utils/pendingRecordLinks';
+import { OWNER_LINK_KINDS } from '../../constants/injurySymptomLinks';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -90,6 +95,9 @@ const Symptoms = () => {
   const [symptomFormData, setSymptomFormData] = useState({
     ...createInitialSymptomFormData(),
     pending_visit_links: [],
+    pending_condition_links: [],
+    pending_medication_links: [],
+    pending_treatment_links: [],
   });
 
   // Default occurrence form state - used for both initial state and reset
@@ -234,6 +242,9 @@ const Symptoms = () => {
     setSymptomFormData({
       ...createInitialSymptomFormData(),
       pending_visit_links: [],
+      pending_condition_links: [],
+      pending_medication_links: [],
+      pending_treatment_links: [],
     });
     setEditingSymptom(null);
     setShowSymptomForm(true);
@@ -278,7 +289,7 @@ const Symptoms = () => {
     startSubmission();
 
     try {
-      // pending_visit_links is form-only state and is saved separately below
+      // pending_*_links are form-only state and are saved separately below
       const pendingVisitLinks = symptomFormData.pending_visit_links;
       const submitData = buildSymptomPayload(
         symptomFormData,
@@ -303,9 +314,16 @@ const Symptoms = () => {
         }
       }
 
-      // Link visits chosen in the Add form now that the record exists
+      // Link what was chosen in the Add form now that the record exists
       if (success && resultId && !editingSymptom) {
-        await linkPendingVisitsOrWarn('symptoms', resultId, pendingVisitLinks);
+        await Promise.allSettled([
+          linkPendingVisitsOrWarn('symptoms', resultId, pendingVisitLinks),
+          linkPendingRecordLinksOrWarn(
+            'symptoms',
+            resultId,
+            pendingByKind(symptomFormData, OWNER_LINK_KINDS.symptoms)
+          ),
+        ]);
       }
 
       completeFormSubmission(success, resultId);
@@ -512,7 +530,7 @@ const Symptoms = () => {
       });
       setFormError(
         getUserFriendlyError(
-          err.message ||
+          (err.message && err) ||
             t(
               'errors:form.submissionFailed',
               'Failed to save form. Please check your input and try again.'

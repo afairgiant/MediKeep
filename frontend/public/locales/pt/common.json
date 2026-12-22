@@ -973,7 +973,8 @@
   "recordRelationships": {
     "linkFailed": "O registo foi criado, mas alguns vínculos com consultas não puderam ser guardados. Pode adicioná-los editando o registo.",
     "labResultLinkFailed": "O registo foi criado, mas alguns vínculos com resultados de laboratório não puderam ser guardados. Pode adicioná-los editando o registo.",
-    "imagingStudyLinkFailed": "O registo foi criado, mas alguns vínculos com exames de imagem não puderam ser guardados. Pode adicioná-los editando o registo."
+    "imagingStudyLinkFailed": "O registo foi criado, mas alguns vínculos com exames de imagem não puderam ser guardados. Pode adicioná-los editando o registo.",
+    "recordLinkFailed": "O registo foi criado, mas alguns vínculos não puderam ser guardados. Pode adicioná-los editando o registo."
   },
   "search": {
     "activeFilterCount": "{{count}} filtro ativo",
@@ -1278,6 +1279,8 @@
     "conditionsLoadingError": "Erro ao Carregar Condições",
     "createNew": "Criar Novo",
     "form": {
+      "careSettingDesc": "Tipo de atendimento, como internação ou ambulatorial",
+      "careSettingPlaceholder": "por exemplo, Internação, Ambulatorial",
       "createTreatment": "Criar Tratamento",
       "creatingWithLinks": "Criando tratamento e vinculando itens...",
       "descriptionDesc": "Breve descrição do tratamento",
@@ -1287,10 +1290,12 @@
       "dosagePlaceholder": "por exemplo, 10mg, 1 sessão",
       "endDateDesc": "Quando o tratamento termina (se aplicável)",
       "enterTreatmentName": "Digite o nome do tratamento",
+      "expectedOutcomeDesc": "O que se espera alcançar com o tratamento",
       "frequencyDesc": "Com que frequência o tratamento é administrado",
       "frequencyPlaceholder": "por exemplo, Diariamente, Duas vezes por semana",
       "linkingPartialFailure": "Alguns itens não puderam ser vinculados",
       "linkingPartialFailureMessage": "O tratamento foi criado, mas alguns itens não puderam ser vinculados. Você pode vinculá-los manualmente editando o tratamento.",
+      "locationDesc": "Onde o tratamento é realizado",
       "notesDesc": "Informações adicionais sobre este tratamento",
       "notesPlaceholder": "Digite notas, observações ou detalhes adicionais do tratamento",
       "practitionerDesc": "Profissional de saúde que administra o tratamento",
@@ -1406,6 +1411,8 @@
       "label": "Modo de Tratamento",
       "simple": "Simples",
       "simpleBlockedByMedications": "Um plano de tratamento guardado não pode mudar para o modo Simples enquanto tiver medicamentos vinculados. Remova primeiro os vínculos no separador Medicamentos.",
+      "simpleBlockedUnchecked": "Não foi possível verificar se este plano de tratamento tem medicamentos vinculados, por isso continua a ser um plano de tratamento. Feche-o e volte a abri-lo para tentar novamente.",
+      "simpleBlockedWhileChecking": "Ainda a verificar se este plano de tratamento tem medicamentos vinculados. Tente novamente dentro de momentos.",
       "simpleDescription": "Rastreamento básico com cronograma e dosagem"
     },
     "noEquipmentLinkedDescription": "Pesquise e vincule equipamentos médicos usados neste tratamento.",

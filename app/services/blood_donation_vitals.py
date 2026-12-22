@@ -13,6 +13,10 @@ from sqlalchemy.orm import Query, Session
 
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
+from app.core.utils.datetime_utils import (
+    facility_day_start_utc,
+    get_facility_timezone,
+)
 from app.models.models import BloodDonation, Vitals
 
 logger = get_logger(__name__, "app")
@@ -23,13 +27,13 @@ SYSTOLIC_RANGE = (60, 250)
 DIASTOLIC_RANGE = (30, 150)
 TEMPERATURE_RANGE = (80.0, 115.0)
 
-# A donation has a date but no time of day. Noon UTC is on that day in most zones.
-READING_TIME_UTC = time(12, 0)
+# A donation has a date but no time of day. Noon is on that day in every zone.
+READING_TIME = time(12, 0)
 
 
 def reading_time(donation_date: date) -> datetime:
-    """When a donation's reading is recorded: noon UTC on the donation's date."""
-    return datetime.combine(donation_date, READING_TIME_UTC)
+    """When a donation's reading is recorded: noon on its date in the facility zone."""
+    return datetime.combine(donation_date, READING_TIME, tzinfo=get_facility_timezone())
 
 
 def _within(value: Optional[float], limits: Tuple[float, float]) -> Optional[float]:
@@ -40,13 +44,12 @@ def _within(value: Optional[float], limits: Tuple[float, float]) -> Optional[flo
 
 
 def _hand_entered_that_day(db: Session, patient_id: int, day: date) -> Query:
-    """Readings of the patient that are not linked to a donation, on a UTC day."""
-    start = datetime.combine(day, time.min)
+    """Readings of the patient that are not linked to a donation, on a facility day."""
     return db.query(Vitals.id).filter(
         Vitals.patient_id == patient_id,
         Vitals.blood_donation_id.is_(None),
-        Vitals.recorded_date >= start,
-        Vitals.recorded_date < start + timedelta(days=1),
+        Vitals.recorded_date >= facility_day_start_utc(day),
+        Vitals.recorded_date < facility_day_start_utc(day + timedelta(days=1)),
     )
 
 

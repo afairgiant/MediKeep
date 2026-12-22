@@ -1,0 +1,77 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+# Anything not set here still comes from the CodeRabbit dashboard
+inheritance: true
+
+reviews:
+  profile: chill
+
+  auto_review:
+    enabled: true
+    drafts: false
+    # Re-review pushes, but stop before it drags on; "@coderabbitai review" asks for more
+    auto_incremental_review: true
+    auto_pause_after_reviewed_commits: 3
+
+  security_risk_instructions: |
+    MediKeep is self-hosted software for a household or family group. The person
+    running it is the operator, the administrator and the support channel. Some
+    instances are reachable from the internet, so authentication and access checks
+    matter.
+    High risk: reading or changing another patient's records without a share, health
+    data in logs or error messages, authentication bypass, and any change that can
+    lock the only administrator out with no recovery path.
+    Low risk: problems that need two application versions running against one
+    database, several application instances, or direct database access.
+    Practices, pharmacies, practitioners, specialties and injury types are shared by
+    every user of an instance on purpose.
+
+  path_instructions:
+    - path: "**"
+      instructions: |
+        Report everything you find in the first review, and report one root cause once
+        even when it shows up in several places.
+        For each finding, say what a user would do to hit it and what they would see.
+        Rate it by how likely that is in the setup described here as well as by impact.
+        Do not raise a finding again after a maintainer has declined it with a reason,
+        unless the code behind it has changed.
+
+    - path: "app/**"
+      instructions: |
+        The standard deployment is one container with one uvicorn worker and
+        PostgreSQL. Requests still run concurrently, so lost updates and stale derived
+        values on PostgreSQL are worth reporting. Problems that need several workers or
+        instances are not.
+        SQLite is used by the tests and by a Windows build that is not currently
+        shipped. Do not report concurrency problems that only happen on SQLite.
+        Practices, pharmacies, practitioners, specialties and injury types are shared
+        by every user of an instance on purpose; do not suggest per-user scoping.
+        Always report missing patient access checks and health data in logs.
+
+    - path: "alembic/migrations/versions/**"
+      instructions: |
+        The container runs migrations before the application starts, so the old version
+        is not normally writing during an upgrade. Treat overlap with an old version as
+        minor.
+        A migration already on main must never be edited. One added in the same pull
+        request may be.
+        Report data a user entered being lost, a missing or failing downgrade, and
+        existing rows that would make the upgrade fail. A downgrade does not have to
+        restore a value the server calculates.
+
+    - path: "tests/**"
+      instructions: |
+        Report tests that would still pass if the behavior they name were broken.
+        Do not ask for more coverage of cases that are already tested.
+
+    - path: "frontend/src/**"
+      instructions: |
+        Report state that goes stale after a change made in another component, and
+        visible text that does not go through t().
+        In tests, report assertions that something is absent when they run before
+        loading has finished.
+
+    - path: "frontend/public/locales/**"
+      instructions: |
+        Check that wording and capitalization match neighboring keys and that
+        placeholders match the English file.

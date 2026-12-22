@@ -94,7 +94,9 @@
     "treatmentName": "Behandelingsnaam",
     "treatmentReceived": "Ontvangen behandeling",
     "treatmentType": "Behandelingstype",
-    "vaccineName": "Vaccinnaam"
+    "vaccineName": "Vaccinnaam",
+    "careSetting": "Zorgsetting",
+    "expectedOutcome": "Verwachte uitkomst"
   },
   "labels": {
     "acrossCountFiles": "verdeeld over {{count}} bestanden",
@@ -316,6 +318,10 @@
     "zip": "ZIP"
   },
   "linkPurposes": {
+    "relationshipType": "Relatie",
+    "relatedTo": "Gerelateerd",
+    "sideEffect": "Bijwerking",
+    "helpedByMedication": "Verlicht door medicijn",
     "baseline": "Uitgangswaarde",
     "followUpFor": "Opvolging van resultaten",
     "monitoring": "Controle",
@@ -333,6 +339,7 @@
     "addFiles": "Bestanden toevoegen",
     "administration": "Toediening",
     "basicInfo": "Basisgegevens",
+    "careAndRecovery": "Zorg en herstel",
     "clinicalDetails": "Klinische details",
     "details": "Details",
     "documents": "Documenten",

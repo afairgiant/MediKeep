@@ -972,7 +972,8 @@
   "recordRelationships": {
     "linkFailed": "记录已创建，但部分就诊关联未能保存。您可以通过编辑记录来添加。",
     "labResultLinkFailed": "记录已创建，但部分化验结果关联未能保存。您可以通过编辑记录来添加。",
-    "imagingStudyLinkFailed": "记录已创建，但部分影像检查关联未能保存。您可以通过编辑记录来添加。"
+    "imagingStudyLinkFailed": "记录已创建，但部分影像检查关联未能保存。您可以通过编辑记录来添加。",
+    "recordLinkFailed": "记录已创建，但部分关联未能保存。您可以通过编辑记录来添加。"
   },
   "search": {
     "activeFilterCount": "{{count}}个激活筛选",
@@ -1277,6 +1278,8 @@
     "conditionsLoadingError": "疾病加载错误",
     "createNew": "创建新项",
     "form": {
+      "careSettingDesc": "医疗服务类型，例如住院或门诊",
+      "careSettingPlaceholder": "例如：住院、门诊",
       "createTreatment": "创建治疗",
       "creatingWithLinks": "正在创建治疗并关联项目...",
       "descriptionDesc": "治疗简要描述",
@@ -1286,10 +1289,12 @@
       "dosagePlaceholder": "例如：10mg，1次疗程",
       "endDateDesc": "治疗结束时间（如适用）",
       "enterTreatmentName": "输入治疗名称",
+      "expectedOutcomeDesc": "预期通过治疗达到的效果",
       "frequencyDesc": "治疗频率",
       "frequencyPlaceholder": "例如：每日，每周两次",
       "linkingPartialFailure": "部分项目无法关联",
       "linkingPartialFailureMessage": "治疗已创建，但部分项目无法关联。您可以通过编辑治疗手动关联它们。",
+      "locationDesc": "治疗地点",
       "notesDesc": "关于此治疗的附加信息",
       "notesPlaceholder": "输入治疗备注、观察结果或其他详情",
       "practitionerDesc": "执行治疗的医疗服务提供者",
@@ -1405,6 +1410,8 @@
       "label": "治疗模式",
       "simple": "简单",
       "simpleBlockedByMedications": "已保存的治疗方案在仍有关联药物时无法切换到简单模式。请先在“药物”标签页中取消关联。",
+      "simpleBlockedUnchecked": "无法检查此治疗方案是否有关联药物，因此它仍为治疗方案。请关闭后重新打开以重试。",
+      "simpleBlockedWhileChecking": "仍在检查此治疗方案是否有关联药物，请稍后再试。",
       "simpleDescription": "基本跟踪，包含时间安排和剂量"
     },
     "noEquipmentLinkedDescription": "搜索并关联此治疗中使用的医疗设备。",
