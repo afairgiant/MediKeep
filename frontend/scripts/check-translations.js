@@ -185,9 +185,10 @@ const report = {
 // Runs before the comparison because --fix rewrites files from parsed data,
 // which silently drops the earlier copy. English is always included.
 for (const locale of new Set(['en', ...localesToCheck])) {
-  for (const namespace of listNamespaces(locale)) {
-    if (filterNamespace && namespace !== filterNamespace) continue;
+  // Files with no English counterpart are reported as such below, unparsed.
+  for (const namespace of namespacesToCheck) {
     const filePath = path.join(LOCALES_DIR, locale, `${namespace}.json`);
+    if (!fs.existsSync(filePath)) continue;
     const keys = findDuplicateKeys(fs.readFileSync(filePath, 'utf8'));
     if (keys.length === 0) continue;
     report.duplicates[`${locale}/${namespace}.json`] = keys;
@@ -327,7 +328,10 @@ for (const [locale, localeReport] of Object.entries(report.locales)) {
         identical.length ===
       0;
     if (ok) {
-      console.log(`  OK   ${label}`);
+      // A file with repeated keys was already listed as FAIL above.
+      if (!report.duplicates[`${locale}/${namespace}.json`]) {
+        console.log(`  OK   ${label}`);
+      }
       continue;
     }
     console.log(`  FAIL ${label}`);
