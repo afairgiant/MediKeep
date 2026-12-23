@@ -28,6 +28,8 @@ export const encodeLabChartValue = (
 ): string =>
   `${testName}${LAB_CHART_KEY_SEP}${unit == null ? '' : String(unit).trim()}`;
 
+/** An empty unit part means "readings with no unit" and stays ''. null, which the
+ *  backend reads as "merge every unit", is only for a value with no separator. */
 export const decodeLabChartValue = (
   value: string
 ): { testName: string; unit: string | null } => {
@@ -37,7 +39,7 @@ export const decodeLabChartValue = (
   }
   const testName = value.slice(0, idx);
   const rawUnit = value.slice(idx + LAB_CHART_KEY_SEP.length);
-  return { testName, unit: rawUnit === '' ? null : rawUnit };
+  return { testName, unit: rawUnit };
 };
 
 /** Predicate used by the chart-action hooks to locate an existing chart. */
