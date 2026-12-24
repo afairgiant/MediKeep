@@ -305,7 +305,7 @@
     }
   },
   "dashboard": {
-    "loading": "Laddar omfattande instrumentpanel...",
+    "loading": "Laddar administratörspanelen...",
     "quickActions": {
       "auditLogDesc": "Visa systemaktivitetslogg",
       "backups": "Säkerhetskopior",
@@ -334,7 +334,7 @@
       "activePatients": "Aktiva patienter",
       "totalUsers": "Totalt antal användare"
     },
-    "subtitle": "Omfattande systemöversikt och hantering",
+    "subtitle": "Systemöversikt och hantering",
     "systemHealth": {
       "databaseStatus": "Databasstatus",
       "errorLoading": "Fel vid laddning av systemhälsa",
