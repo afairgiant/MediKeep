@@ -12,7 +12,9 @@ import {
   fireEvent,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { notifications } from '@mantine/notifications';
 import { renderWithPatient } from '../../../test-utils/render';
+import { labTestComponentApi } from '../../../services/api/labTestComponentApi';
 import LabResults from '../LabResults';
 
 // --- Hoisted mock functions ---
@@ -137,6 +139,13 @@ vi.mock('../../../services/logger', () => ({
   default: { info: vi.fn(), error: vi.fn(), debug: vi.fn(), warn: vi.fn() },
 }));
 
+vi.mock('../../../services/api/labTestComponentApi', () => ({
+  labTestComponentApi: {
+    getAllForPatient: vi.fn(() => Promise.resolve([])),
+    update: vi.fn(),
+  },
+}));
+
 // --- Utility mocks ---
 vi.mock('../../../utils/medicalPageConfigs', () => ({
   getMedicalPageConfig: () => ({
@@ -174,8 +183,10 @@ vi.mock('../../../components/shared/MedicalPageActions', () => ({
     secondaryActions,
     viewMode: _viewMode,
     onViewModeChange,
+    rightChildren,
   }) => (
     <div data-testid="page-actions">
+      {rightChildren}
       {primaryAction && (
         <button onClick={primaryAction.onClick} data-testid="add-button">
           {primaryAction.label}
@@ -1285,6 +1296,55 @@ describe('Lab Results Page Integration Tests', () => {
       await waitFor(() => {
         expect(mockUpdateItem).toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('Editing a test result from the Table layout (#1470)', () => {
+    test('shows why the server refused the change and keeps the entered values', async () => {
+      usePersistedViewMode.mockReturnValue(['components', vi.fn()]);
+      labTestComponentApi.getAllForPatient.mockResolvedValue([
+        {
+          id: 5,
+          lab_result_id: 1,
+          test_name: 'Glucose',
+          value: 110,
+          unit: 'mg/dL',
+          ref_range_min: 70,
+          ref_range_max: 99,
+          status: 'high',
+          category: 'chemistry',
+          result_type: 'quantitative',
+        },
+      ]);
+      const reason = 'A result of this type cannot hold a number';
+      labTestComponentApi.update.mockRejectedValue(
+        Object.assign(new Error(reason), { errorCode: 'VAL-422' })
+      );
+      const show = vi.spyOn(notifications, 'show');
+
+      renderWithPatient(<LabResults />);
+      await userEvent.click(screen.getByRole('button', { name: 'Table' }));
+      await userEvent.click(await screen.findByTestId(/^expand-btn-/));
+      await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.change(within(dialog).getByLabelText(/minimum/i), {
+        target: { value: '100' },
+      });
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: /save changes/i })
+      );
+
+      await waitFor(() =>
+        expect(show).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: expect.stringContaining(reason),
+            color: 'red',
+          })
+        )
+      );
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(within(dialog).getByLabelText(/minimum/i)).toHaveValue('100');
+      show.mockRestore();
     });
   });
 });
