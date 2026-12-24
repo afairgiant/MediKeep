@@ -33,7 +33,9 @@ describe('TestComponentsTab refused edit', () => {
       data: [],
     } as never);
     const reason = 'Body: Reference range maximum must be greater than minimum';
-    vi.mocked(labTestComponentApi.update).mockRejectedValue(new Error(reason));
+    vi.mocked(labTestComponentApi.update).mockRejectedValue(
+      Object.assign(new Error(reason), { errorCode: 'VAL-422' })
+    );
     const show = vi.spyOn(notifications, 'show');
 
     render(<TestComponentsTab labResultId={1} />);
