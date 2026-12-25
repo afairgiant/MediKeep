@@ -19,6 +19,7 @@ import logger from '../../../services/logger';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import ViewModalFooter from '../../shared/ViewModalFooter';
 import NotesView from '../../shared/NotesView';
+import FieldLabel from '../../shared/FieldLabel';
 
 // Style constants matching the main component
 const CARD_STYLES = {
@@ -263,58 +264,60 @@ const FamilyHistoryViewModal = ({
 
             <Stack gap="xs">
               {member.gender && (
-                <Text size="sm">
-                  <strong>{t('shared:fields.gender', 'Gender')}:</strong>{' '}
-                  {member.gender}
-                </Text>
+                <Stack gap={2}>
+                  <FieldLabel>{t('shared:fields.gender', 'Gender')}</FieldLabel>
+                  <Text size="sm">{member.gender}</Text>
+                </Stack>
               )}
               {member.birth_year && (
-                <Text size="sm">
-                  <strong>
-                    {t('familyHistory.card.birthYear', 'Birth Year')}:
-                  </strong>{' '}
-                  {member.birth_year}
-                  {age && ` (${t('familyHistory.card.age', 'Age')} ${age})`}
-                </Text>
+                <Stack gap={2}>
+                  <FieldLabel>
+                    {t('familyHistory.card.birthYear', 'Birth Year')}
+                  </FieldLabel>
+                  <Text size="sm">
+                    {member.birth_year}
+                    {age && ` (${t('familyHistory.card.age', 'Age')} ${age})`}
+                  </Text>
+                </Stack>
               )}
               {member.is_deceased && member.death_year && (
-                <Text size="sm">
-                  <strong>
-                    {t('familyHistory.card.deathYear', 'Death Year')}:
-                  </strong>{' '}
-                  {member.death_year}
-                </Text>
+                <Stack gap={2}>
+                  <FieldLabel>
+                    {t('familyHistory.card.deathYear', 'Death Year')}
+                  </FieldLabel>
+                  <Text size="sm">{member.death_year}</Text>
+                </Stack>
               )}
               {member.is_shared && member.shared_by && (
-                <Text size="sm">
-                  <strong>
-                    {t('familyHistory.card.sharedBy', 'Shared By')}:
-                  </strong>{' '}
-                  {member.shared_by.name ||
-                    t('shared:labels.unknown', 'Unknown')}
-                </Text>
+                <Stack gap={2}>
+                  <FieldLabel>
+                    {t('familyHistory.card.sharedBy', 'Shared By')}
+                  </FieldLabel>
+                  <Text size="sm">
+                    {member.shared_by.name ||
+                      t('shared:labels.unknown', 'Unknown')}
+                  </Text>
+                </Stack>
               )}
               {member.is_shared && member.shared_at && (
-                <Text size="sm">
-                  <strong>
-                    {t('familyHistory.viewModal.sharedAt', 'Shared At')}:
-                  </strong>{' '}
-                  {formatDate(member.shared_at)}
-                </Text>
+                <Stack gap={2}>
+                  <FieldLabel>
+                    {t('familyHistory.viewModal.sharedAt', 'Shared At')}
+                  </FieldLabel>
+                  <Text size="sm">{formatDate(member.shared_at)}</Text>
+                </Stack>
               )}
               {member.is_shared && member.sharing_note && (
-                <Text size="sm">
-                  <strong>
-                    {t('familyHistory.viewModal.sharingNote', 'Sharing Note')}:
-                  </strong>{' '}
-                  {member.sharing_note}
-                </Text>
+                <Stack gap={2}>
+                  <FieldLabel>
+                    {t('familyHistory.viewModal.sharingNote', 'Sharing Note')}
+                  </FieldLabel>
+                  <Text size="sm">{member.sharing_note}</Text>
+                </Stack>
               )}
               {member.notes && (
                 <div>
-                  <Text size="sm" fw={700}>
-                    {t('shared:tabs.notes', 'Notes')}:
-                  </Text>
+                  <FieldLabel>{t('shared:tabs.notes', 'Notes')}</FieldLabel>
                   <NotesView value={member.notes} />
                 </div>
               )}
@@ -486,10 +489,13 @@ const FamilyHistoryViewModal = ({
                     )}
 
                     {condition.icd10_code && (
-                      <Text size="sm" c="dimmed" mb="xs">
-                        {/* eslint-disable-next-line i18next/no-literal-string -- medical coding standard name */}
-                        <strong>{'ICD-10:'}</strong> {condition.icd10_code}
-                      </Text>
+                      <Stack gap={2} mb="xs">
+                        <FieldLabel>
+                          {/* eslint-disable-next-line i18next/no-literal-string -- medical coding standard name */}
+                          {'ICD-10'}
+                        </FieldLabel>
+                        <Text size="sm">{condition.icd10_code}</Text>
+                      </Stack>
                     )}
 
                     {condition.notes && (

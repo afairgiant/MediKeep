@@ -29,6 +29,7 @@ import { OWNER_LINK_KINDS } from '../../../constants/injurySymptomLinks';
 import RecordLinkTabButtons from '../../shared/RecordLinkTabButtons';
 import ViewModalFooter from '../../shared/ViewModalFooter';
 import NotesView from '../../shared/NotesView';
+import FieldLabel from '../../shared/FieldLabel';
 
 const InjuryViewModal = ({
   isOpen,
@@ -125,9 +126,7 @@ const InjuryViewModal = ({
   // Field display component
   const FieldDisplay = ({ label, value, markdown, children }) => (
     <Box mb="sm">
-      <Text size="xs" c="dimmed" mb={2}>
-        {label}
-      </Text>
+      <FieldLabel mb={2}>{label}</FieldLabel>
       {children ||
         (markdown ? (
           <NotesView
@@ -281,9 +280,9 @@ const InjuryViewModal = ({
                     {/* Tags */}
                     {injury.tags && injury.tags.length > 0 && (
                       <Box mt="sm">
-                        <Text size="xs" c="dimmed" mb={4}>
+                        <FieldLabel mb={4}>
                           {t('shared:labels.tags', 'Tags')}
-                        </Text>
+                        </FieldLabel>
                         <Group gap="xs">
                           {injury.tags.map((tag, index) => (
                             <Badge key={index} variant="outline" size="sm">

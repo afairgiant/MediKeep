@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import apiService from '../../../services/api';
 import logger from '../../../services/logger';
 import PracticeEditModal from './PracticeEditModal';
+import FieldLabel from '../../shared/FieldLabel';
 import ViewModalFooter from '../../shared/ViewModalFooter';
 import NotesView from '../../shared/NotesView';
 
@@ -154,19 +155,19 @@ const PractitionerViewModal = ({
 
         <Card withBorder p="md">
           <Stack gap="sm">
-            <Text fw={600} size="sm" c="dimmed">
+            <Title order={4}>
               {t(
                 'practitioners.viewModal.practitionerContact',
                 'PRACTITIONER CONTACT'
               )}
-            </Text>
+            </Title>
             <Divider />
             <Grid>
               <Grid.Col span={{ base: 12, sm: 6 }}>
-                <Group>
-                  <Text size="sm" fw={500} w={80}>
-                    {t('shared:labels.practice', 'Practice')}:
-                  </Text>
+                <Stack gap={2}>
+                  <FieldLabel>
+                    {t('shared:labels.practice', 'Practice')}
+                  </FieldLabel>
                   <Text
                     size="sm"
                     c={
@@ -179,39 +180,35 @@ const PractitionerViewModal = ({
                       practitioner.practice ||
                       notSpecified}
                   </Text>
-                </Group>
+                </Stack>
               </Grid.Col>
               <Grid.Col span={{ base: 12, sm: 6 }}>
-                <Group>
-                  <Text size="sm" fw={500} w={80}>
-                    {t('shared:labels.specialty', 'Specialty')}:
-                  </Text>
+                <Stack gap={2}>
+                  <FieldLabel>
+                    {t('shared:labels.specialty', 'Specialty')}
+                  </FieldLabel>
                   <Text
                     size="sm"
                     c={practitioner.specialty ? 'inherit' : 'dimmed'}
                   >
                     {practitioner.specialty || notSpecified}
                   </Text>
-                </Group>
+                </Stack>
               </Grid.Col>
               <Grid.Col span={{ base: 12, sm: 6 }}>
-                <Group>
-                  <Text size="sm" fw={500} w={80}>
-                    {t('shared:labels.phone', 'Phone')}:
-                  </Text>
+                <Stack gap={2}>
+                  <FieldLabel>{t('shared:labels.phone', 'Phone')}</FieldLabel>
                   <Text
                     size="sm"
                     c={practitioner.phone_number ? 'inherit' : 'dimmed'}
                   >
                     {practitioner.phone_number || notSpecified}
                   </Text>
-                </Group>
+                </Stack>
               </Grid.Col>
               <Grid.Col span={{ base: 12, sm: 6 }}>
-                <Group>
-                  <Text size="sm" fw={500} w={80}>
-                    {t('shared:labels.email', 'Email')}:
-                  </Text>
+                <Stack gap={2}>
+                  <FieldLabel>{t('shared:labels.email', 'Email')}</FieldLabel>
                   <Text size="sm" c={practitioner.email ? 'inherit' : 'dimmed'}>
                     {practitioner.email ? (
                       <Anchor
@@ -225,13 +222,13 @@ const PractitionerViewModal = ({
                       notSpecified
                     )}
                   </Text>
-                </Group>
+                </Stack>
               </Grid.Col>
               <Grid.Col span={{ base: 12, sm: 6 }}>
-                <Group>
-                  <Text size="sm" fw={500} w={80}>
-                    {t('shared:labels.website', 'Website')}:
-                  </Text>
+                <Stack gap={2}>
+                  <FieldLabel>
+                    {t('shared:labels.website', 'Website')}
+                  </FieldLabel>
                   <Text
                     size="sm"
                     c={practitioner.website ? 'inherit' : 'dimmed'}
@@ -250,13 +247,11 @@ const PractitionerViewModal = ({
                       notSpecified
                     )}
                   </Text>
-                </Group>
+                </Stack>
               </Grid.Col>
               <Grid.Col span={{ base: 12, sm: 6 }}>
-                <Group>
-                  <Text size="sm" fw={500} w={80}>
-                    {t('shared:labels.rating', 'Rating')}:
-                  </Text>
+                <Stack gap={2}>
+                  <FieldLabel>{t('shared:labels.rating', 'Rating')}</FieldLabel>
                   <Text
                     size="sm"
                     c={
@@ -282,7 +277,7 @@ const PractitionerViewModal = ({
                       notSpecified
                     )}
                   </Text>
-                </Group>
+                </Stack>
               </Grid.Col>
             </Grid>
           </Stack>
@@ -295,12 +290,12 @@ const PractitionerViewModal = ({
               <Group justify="space-between" align="center">
                 <Group gap="xs">
                   <IconBuilding size={16} color="var(--mantine-color-dimmed)" />
-                  <Text fw={600} size="sm" c="dimmed">
+                  <Title order={4}>
                     {t(
                       'practitioners.viewModal.practiceDetails',
                       'PRACTICE DETAILS'
                     )}
-                  </Text>
+                  </Title>
                 </Group>
                 {practiceDetails && (
                   <Button
@@ -326,10 +321,10 @@ const PractitionerViewModal = ({
                   {/* Phone & Fax row */}
                   <Grid>
                     <Grid.Col span={{ base: 12, sm: 6 }}>
-                      <Group>
-                        <Text size="sm" fw={500} w={100}>
-                          {t('shared:labels.phone', 'Phone')}:
-                        </Text>
+                      <Stack gap={2}>
+                        <FieldLabel>
+                          {t('shared:labels.phone', 'Phone')}
+                        </FieldLabel>
                         <Text
                           size="sm"
                           c={
@@ -338,30 +333,30 @@ const PractitionerViewModal = ({
                         >
                           {practiceDetails.phone_number || notSpecified}
                         </Text>
-                      </Group>
+                      </Stack>
                     </Grid.Col>
                     <Grid.Col span={{ base: 12, sm: 6 }}>
-                      <Group>
-                        <Text size="sm" fw={500} w={100}>
-                          {t('practitioners.viewModal.practiceFax', 'Fax')}:
-                        </Text>
+                      <Stack gap={2}>
+                        <FieldLabel>
+                          {t('practitioners.viewModal.practiceFax', 'Fax')}
+                        </FieldLabel>
                         <Text
                           size="sm"
                           c={practiceDetails.fax_number ? 'inherit' : 'dimmed'}
                         >
                           {practiceDetails.fax_number || notSpecified}
                         </Text>
-                      </Group>
+                      </Stack>
                     </Grid.Col>
                   </Grid>
 
                   {/* Website & Portal row */}
                   <Grid>
                     <Grid.Col span={{ base: 12, sm: 6 }}>
-                      <Group>
-                        <Text size="sm" fw={500} w={100}>
-                          {t('shared:labels.website', 'Website')}:
-                        </Text>
+                      <Stack gap={2}>
+                        <FieldLabel>
+                          {t('shared:labels.website', 'Website')}
+                        </FieldLabel>
                         <Text
                           size="sm"
                           c={practiceDetails.website ? 'inherit' : 'dimmed'}
@@ -383,17 +378,16 @@ const PractitionerViewModal = ({
                             notSpecified
                           )}
                         </Text>
-                      </Group>
+                      </Stack>
                     </Grid.Col>
                     <Grid.Col span={{ base: 12, sm: 6 }}>
-                      <Group>
-                        <Text size="sm" fw={500} w={100}>
+                      <Stack gap={2}>
+                        <FieldLabel>
                           {t(
                             'practitioners.viewModal.practicePortal',
                             'Patient Portal'
                           )}
-                          :
-                        </Text>
+                        </FieldLabel>
                         <Text
                           size="sm"
                           c={
@@ -419,32 +413,29 @@ const PractitionerViewModal = ({
                             notSpecified
                           )}
                         </Text>
-                      </Group>
+                      </Stack>
                     </Grid.Col>
                   </Grid>
 
                   {/* Notes */}
-                  <Group>
-                    <Text size="sm" fw={500} w={100}>
-                      {t('shared:tabs.notes', 'Notes')}:
-                    </Text>
+                  <Stack gap={2}>
+                    <FieldLabel>{t('shared:tabs.notes', 'Notes')}</FieldLabel>
                     <NotesView
                       value={practiceDetails.notes}
                       emptyText={notSpecified}
                     />
-                  </Group>
+                  </Stack>
 
                   {/* Locations */}
                   {practiceDetails.locations &&
                     practiceDetails.locations.length > 0 && (
                       <div>
-                        <Text size="sm" fw={500} mb={4}>
+                        <FieldLabel mb={4}>
                           {t(
                             'practitioners.viewModal.practiceLocations',
                             'Locations'
                           )}
-                          :
-                        </Text>
+                        </FieldLabel>
                         <Stack gap={4}>
                           {practiceDetails.locations.map((loc, idx) => (
                             <Text key={idx} size="xs" c="dimmed">
