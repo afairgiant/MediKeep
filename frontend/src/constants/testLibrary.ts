@@ -136,6 +136,33 @@ export function getTestByName(testName: string): TestLibraryItem | undefined {
 }
 
 /**
+ * Exact library match for automatic result linking.
+ * Uses the same priority as backend canonical matching: test name, then
+ * abbreviation, then a common-name alias. Prefix and substring hits stay
+ * in searchTests so autocomplete can still suggest nearby names.
+ */
+export function findExactTestMatch(
+  query: string
+): TestLibraryItem | undefined {
+  const normalized = query.trim().toLowerCase().replace(/[,;:]+$/, '');
+  if (!normalized) return undefined;
+
+  const byName = TEST_LIBRARY.find(
+    test => test.test_name.toLowerCase() === normalized
+  );
+  if (byName) return byName;
+
+  const byAbbreviation = TEST_LIBRARY.find(
+    test => test.abbreviation?.toLowerCase() === normalized
+  );
+  if (byAbbreviation) return byAbbreviation;
+
+  return TEST_LIBRARY.find(test =>
+    test.common_names?.some(name => name.toLowerCase() === normalized)
+  );
+}
+
+/**
  * Get autocomplete options formatted for Mantine Autocomplete
  */
 export function getAutocompleteOptions(
