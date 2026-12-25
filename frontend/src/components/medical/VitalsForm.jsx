@@ -520,9 +520,9 @@ const VitalsForm = ({
         respiratory_rate: vitals.respiratory_rate || '',
         oxygen_saturation: vitals.oxygen_saturation || '',
         blood_glucose: vitals.blood_glucose || '',
-        a1c: vitals.a1c || '',
+        a1c: vitals.a1c ?? '',
         glucose_context: vitals.glucose_context || '',
-        pain_scale: vitals.pain_scale || '',
+        pain_scale: vitals.pain_scale ?? '',
         location: vitals.location || '',
         device_used: vitals.device_used || '',
         notes: vitals.notes || '',
@@ -756,9 +756,15 @@ const VitalsForm = ({
         blood_glucose: formData.blood_glucose
           ? parseFloat(formData.blood_glucose)
           : null,
-        a1c: formData.a1c ? parseFloat(formData.a1c) : null,
+        a1c:
+          formData.a1c !== '' && formData.a1c != null
+            ? parseFloat(formData.a1c)
+            : null,
         glucose_context: formData.glucose_context || null,
-        pain_scale: formData.pain_scale ? parseInt(formData.pain_scale) : null,
+        pain_scale:
+          formData.pain_scale !== '' && formData.pain_scale != null
+            ? parseInt(formData.pain_scale)
+            : null,
         // Text fields
         location: formData.location || null,
         device_used: formData.device_used || null,

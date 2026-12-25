@@ -615,7 +615,7 @@ JUNCTION TABLES (Many-to-Many)
 - `idx_allergies_patient_id` on patient_id
 
 **Business Rules**:
-- Allergen and reaction are required
+- Allergen is required; a missing reaction is stored as an empty string
 - medication_id set when allergy is to a specific medication
 - Critical allergies should be flagged with severe/life-threatening severity
 
