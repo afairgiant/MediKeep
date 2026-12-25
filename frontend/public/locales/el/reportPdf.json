@@ -388,6 +388,7 @@
     "unknownCondition": "Άγνωστη πάθηση",
     "unknownMedication": "Άγνωστο φάρμακο",
     "ageValue": "ηλικία {{age}}",
+    "diagnosedAtAge": "Διαγνώστηκε σε ηλικία {{age}}",
     "occurrencesRecorded": "Καταγράφηκαν {{count}} εμφανίσεις",
     "recordsTruncated": "Σημείωση: Εμφανίζονται οι πρώτες {{shown}} από {{total}} εγγραφές. Για πλήρη δεδομένα, χρησιμοποιήστε την εξαγωγή CSV.",
     "attachmentsIncluded": "Συνημμένα αρχεία: Περιλαμβάνονται (αναφέρονται σε κάθε εγγραφή· τα αρχεία βρίσκονται στο ZIP)",

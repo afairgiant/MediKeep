@@ -131,6 +131,20 @@ class TestCategoryTables:
         text = " ".join(story_texts(story))
         assert "MI" in text and "HTN" in text and "Diagnosed at age 55" in text
 
+    def test_family_history_diagnosis_age_zero_is_localized(self, gen):
+        gen.translator = get_translator("de")
+        story = gen._format_family_history(
+            [
+                {
+                    "name": "Dad",
+                    "conditions": [{"condition_name": "MI", "diagnosis_age": 0}],
+                }
+            ]
+        )
+        text = " ".join(story_texts(story))
+        assert gen.translator.text("diagnosed_at_age", age=0) in text
+        assert "Diagnosed at age" not in text
+
 
 class TestHeadings:
     def test_group_header_is_a_tracked_header_style(self, gen):

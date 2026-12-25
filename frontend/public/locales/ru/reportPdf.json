@@ -388,6 +388,7 @@
     "unknownCondition": "Неизвестное заболевание",
     "unknownMedication": "Неизвестный препарат",
     "ageValue": "возраст {{age}}",
+    "diagnosedAtAge": "Диагностировано в возрасте {{age}} лет",
     "occurrencesRecorded": "Записано эпизодов: {{count}}",
     "recordsTruncated": "Примечание: показаны первые {{shown}} из {{total}} записей. Для получения полных данных используйте экспорт в CSV.",
     "attachmentsIncluded": "Вложения: включены (указаны для каждой записи; файлы находятся в ZIP)",
