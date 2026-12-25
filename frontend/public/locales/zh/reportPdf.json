@@ -388,6 +388,7 @@
     "unknownCondition": "未知疾病",
     "unknownMedication": "未知药物",
     "ageValue": "年龄 {{age}}",
+    "diagnosedAtAge": "{{age}}岁时诊断",
     "occurrencesRecorded": "已记录 {{count}} 次发生",
     "recordsTruncated": "注意：仅显示 {{total}} 条记录中的前 {{shown}} 条。如需完整数据，请使用 CSV 导出。",
     "attachmentsIncluded": "附件：已包含（列在每条记录下；文件在 ZIP 中）",

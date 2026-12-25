@@ -216,9 +216,9 @@ const VitalViewModal = ({
           : []),
         {
           label: t('vitals:modal.a1c', 'A1C'),
-          value: vital.a1c || t('labels.notAvailable', 'N/A'),
+          value: vital.a1c ?? t('labels.notAvailable', 'N/A'),
           icon: IconDroplet,
-          unit: vital.a1c ? '%' : '',
+          unit: vital.a1c != null ? '%' : '',
         },
         {
           label: t('vitals:modal.painScale', 'Pain Scale'),

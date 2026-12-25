@@ -4,8 +4,10 @@ import { vi } from 'vitest';
  * Integration tests for FamilyHistory page sharing functionality
  */
 import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { renderWithPatient } from '../../../test-utils/render';
 import FamilyHistory from '../FamilyHistory';
+import { apiService } from '../../../services/api';
 
 // --- Hoisted mock functions ---
 const {
@@ -84,6 +86,7 @@ vi.mock('../../../services/api', () => ({
     createFamilyMember: vi.fn(() => Promise.resolve({})),
     updateFamilyMember: vi.fn(() => Promise.resolve({})),
     deleteFamilyMember: vi.fn(() => Promise.resolve()),
+    updateFamilyCondition: vi.fn(() => Promise.resolve({})),
   },
 }));
 vi.mock('../../../services/api/familyHistoryApi', () => ({
@@ -243,7 +246,14 @@ vi.mock('../../../components/medical/FamilyHistorySharingModal', () => ({
     ) : null,
 }));
 vi.mock('../../../components/medical/family-history', () => ({
-  FamilyHistoryCard: ({ member, onView, onEdit, onDelete, onShare }) => (
+  FamilyHistoryCard: ({
+    member,
+    onView,
+    onEdit,
+    onDelete,
+    onShare,
+    onEditCondition,
+  }) => (
     <div data-testid={`family-card-${member.id}`}>
       <span>{member.name}</span>
       <span>{member.relationship}</span>
@@ -252,6 +262,14 @@ vi.mock('../../../components/medical/family-history', () => ({
       <button onClick={() => onEdit && onEdit(member)}>Edit</button>
       <button onClick={() => onDelete && onDelete(member.id)}>Delete</button>
       {onShare && <button onClick={() => onShare(member)}>Share</button>}
+      {member.family_conditions?.map(condition => (
+        <button
+          key={condition.condition_name ?? condition.condition}
+          onClick={() => onEditCondition(member, condition)}
+        >
+          Edit {condition.condition_name ?? condition.condition}
+        </button>
+      ))}
     </div>
   ),
   FamilyHistoryViewModal: ({ isOpen, onClose, member }) => {
@@ -270,7 +288,24 @@ vi.mock('../../../components/medical/family-history', () => ({
     formData: _formData,
     onInputChange: _onInputChange,
     onSubmit,
+    conditionFormOpen,
+    conditionFormData,
+    onConditionInputChange,
+    onConditionSubmit,
   }) => {
+    if (conditionFormOpen) {
+      return (
+        <form onSubmit={onConditionSubmit}>
+          <input
+            aria-label="diagnosis age"
+            name="diagnosis_age"
+            value={conditionFormData.diagnosis_age}
+            onChange={onConditionInputChange}
+          />
+          <button type="submit">Save condition</button>
+        </form>
+      );
+    }
     if (!isOpen) return null;
     return (
       <div data-testid="form-modal" role="dialog">
@@ -539,6 +574,45 @@ describe('FamilyHistory Page - Sharing Integration Tests', () => {
       // Page renders stably with data
       expect(screen.getByTestId('page-header')).toBeInTheDocument();
       expect(screen.getByTestId('page-actions')).toBeInTheDocument();
+    });
+  });
+
+  describe('Condition diagnosis age', () => {
+    it.each([
+      ['keeps an age of 0', false, 0],
+      ['sends null for a cleared age', true, null],
+    ])('%s when editing a condition', async (_, clear, expected) => {
+      const user = userEvent.setup();
+      const member = {
+        ...mockFamilyMembers[0],
+        family_conditions: [
+          { id: 10, condition_name: 'Asthma', diagnosis_age: 0 },
+        ],
+      };
+      useMedicalData.mockReturnValue({
+        ...defaultMedicalData,
+        items: [member],
+      });
+      useDataManagement.mockReturnValue({
+        ...mockDataManagementReturn,
+        data: [member],
+        filteredData: [member],
+      });
+      renderWithPatient(<FamilyHistory />);
+
+      await user.click(screen.getByRole('button', { name: 'Edit Asthma' }));
+      const age = screen.getByLabelText('diagnosis age');
+      expect(age).toHaveValue('0');
+
+      if (clear) await user.clear(age);
+      await user.click(screen.getByRole('button', { name: 'Save condition' }));
+
+      await waitFor(() =>
+        expect(apiService.updateFamilyCondition).toHaveBeenCalled()
+      );
+      expect(apiService.updateFamilyCondition.mock.calls[0][2]).toMatchObject({
+        diagnosis_age: expected,
+      });
     });
   });
 });

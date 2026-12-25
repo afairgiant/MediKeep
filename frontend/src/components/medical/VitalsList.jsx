@@ -496,9 +496,9 @@ const VitalsList = ({
           },
           {
             label: 'A1C',
-            value: selectedVital.a1c || 'N/A',
+            value: selectedVital.a1c ?? 'N/A',
             icon: IconDroplet,
-            unit: selectedVital.a1c ? '%' : '',
+            unit: selectedVital.a1c != null ? '%' : '',
           },
           {
             label: 'Pain Scale',
