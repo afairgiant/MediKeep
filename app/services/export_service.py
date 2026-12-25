@@ -1844,7 +1844,7 @@ class ExportService:
                     name = cond.get("condition_name", "Unknown")
                     age = cond.get("diagnosis_age")
                     severity = cond.get("severity", "")
-                    if age:
+                    if age is not None:
                         if severity:
                             condition_strs.append(f"{name} (age {age}, {severity})")
                         else:
@@ -2387,7 +2387,7 @@ class ExportService:
                         )
                         age = cond.get("diagnosis_age")
                         severity = t.value(cond.get("severity"))
-                        if age:
+                        if age is not None:
                             age_text = t.text("age_value", age=age)
                             condition_strs.append(
                                 f"• {name} ({age_text}, {severity})"

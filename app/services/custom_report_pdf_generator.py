@@ -2697,7 +2697,7 @@ class CustomReportPDFGenerator:
             for condition in record.get("conditions", []) or []:
                 condition_name = condition.get("condition_name", "Unknown Condition")
                 condition_details = []
-                if condition.get("diagnosis_age"):
+                if condition.get("diagnosis_age") is not None:
                     condition_details.append(
                         f"Diagnosed at age {condition['diagnosis_age']}"
                     )

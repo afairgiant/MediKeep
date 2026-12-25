@@ -478,7 +478,7 @@ const FamilyHistoryViewModal = ({
                       </Group>
                     </Group>
 
-                    {condition.diagnosis_age && (
+                    {condition.diagnosis_age != null && (
                       <Text size="sm" c="dimmed" mb="xs">
                         {t(
                           'familyHistory.card.diagnosedAtAge',

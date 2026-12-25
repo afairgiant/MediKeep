@@ -149,3 +149,20 @@ describe('handleDateChange — full round-trip from user input', () => {
     });
   });
 });
+
+describe('useFormHandlers — handleNumberChange', () => {
+  it.each([
+    [0, 0],
+    ['', ''],
+    [null, ''],
+  ])('passes %j on as %j', (input, expected) => {
+    const onInputChange = vi.fn();
+    const { result } = renderHook(() => useFormHandlers(onInputChange));
+
+    act(() => result.current.handleNumberChange('age')(input));
+
+    expect(onInputChange).toHaveBeenCalledWith({
+      target: { name: 'age', value: expected },
+    });
+  });
+});

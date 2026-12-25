@@ -119,6 +119,16 @@ class TestCardLocalization:
         assert values["Verstorben:"] == "Nein"
         assert "Alter 50" in values["Erkrankungen:"]
 
+    def test_family_history_condition_keeps_diagnosis_age_zero(self):
+        rows = _card_rows(
+            "family_history",
+            {
+                "name": "Anna",
+                "conditions": [{"condition_name": "Asthma", "diagnosis_age": 0}],
+            },
+        )
+        assert "Alter 0" in dict(rows)["Erkrankungen:"]
+
     def test_insurance_detail_dicts_use_translated_labels(self):
         rows = _card_rows(
             "insurance",
