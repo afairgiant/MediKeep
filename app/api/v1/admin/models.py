@@ -121,7 +121,11 @@ from app.schemas.procedure import ProcedureCreate
 from app.schemas.symptom import SymptomCreate, SymptomOccurrenceCreate
 from app.schemas.treatment import TreatmentCreate
 from app.schemas.user import UserCreate
-from app.schemas.vitals import VALID_GLUCOSE_CONTEXTS, VitalsCreate
+from app.schemas.vitals import (
+    VALID_GLUCOSE_CONTEXTS,
+    VitalsAdminUpdate,
+    VitalsCreate,
+)
 from app.services.attachment_cleanup import (
     PendingAttachments,
     cleanup_attachments,
@@ -1118,6 +1122,7 @@ MODEL_REGISTRY = {
         "model": Vitals,
         "crud": vitals,
         "create_schema": VitalsCreate,
+        "update_schema": VitalsAdminUpdate,
     },
     "condition": {
         "model": Condition,

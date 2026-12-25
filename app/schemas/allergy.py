@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Optional
+from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -14,12 +14,16 @@ from app.schemas.read_model import read_model
 VALID_SEVERITY_LEVELS = get_all_severity_levels()
 
 
+def _blank_if_none(value: Any) -> Any:
+    return "" if value is None else value
+
+
 class AllergyBase(TaggedEntityMixin):
     allergen: str = Field(
         ..., min_length=2, max_length=200, description="Name of the allergen"
     )
     reaction: Optional[str] = Field(
-        None, max_length=500, description="Description of the allergic reaction"
+        "", max_length=500, description="Description of the allergic reaction"
     )
     severity: str = Field(..., description="Severity of the allergy")
     onset_date: Optional[date] = Field(
@@ -33,6 +37,12 @@ class AllergyBase(TaggedEntityMixin):
     medication_id: Optional[int] = Field(
         None, gt=0, description="ID of the medication causing this allergy"
     )
+
+    @field_validator("reaction", mode="before")
+    @classmethod
+    def blank_null_reaction(cls, v):
+        """Store a null reaction as blank; the column is NOT NULL."""
+        return _blank_if_none(v)
 
     @field_validator("severity")
     @classmethod
@@ -71,6 +81,12 @@ class AllergyUpdate(TaggedEntityUpdateMixin):
     notes: Optional[str] = Field(None, max_length=5000)
     status: Optional[str] = None
     medication_id: Optional[int] = Field(None, gt=0)
+
+    @field_validator("reaction", mode="before")
+    @classmethod
+    def blank_null_reaction(cls, v):
+        """Store a null reaction as blank; the column is NOT NULL."""
+        return _blank_if_none(v)
 
     @field_validator("severity")
     @classmethod

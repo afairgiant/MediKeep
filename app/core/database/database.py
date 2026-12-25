@@ -73,8 +73,11 @@ class DatabaseConfig:
 # Initialize database configuration
 db_config = DatabaseConfig()
 
-# Create engine
-engine = create_engine(db_config.database_url, **db_config.engine_kwargs)
+# Create engine. hide_parameters keeps the values being written, which can be
+# health data, out of the parameter list in SQLAlchemy's error text.
+engine = create_engine(
+    db_config.database_url, hide_parameters=True, **db_config.engine_kwargs
+)
 
 # For SQLite databases, set up WAL mode and other optimizations
 if db_config.database_url.startswith("sqlite"):

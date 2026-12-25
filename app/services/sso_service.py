@@ -1,5 +1,7 @@
 import heapq
 import secrets
+import threading
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from typing import Dict, Optional
 
@@ -8,10 +10,12 @@ from sqlalchemy.orm import Session
 
 from app.core.http.auth_codes import AuthErrorCode
 from app.auth.sso.exceptions import *
-from app.auth.sso.providers import create_sso_provider
+from app.auth.sso.providers import create_sso_provider, email_domain_allowed
 from app.core.config import settings
 from app.core.logging.config import get_logger
+from app.core.utils.security import verify_password
 from app.crud.user import user as user_crud
+from app.models.models import User
 from app.services import two_factor_service
 
 logger = get_logger(__name__, "sso")
@@ -43,17 +47,22 @@ _STATE_STORE_MAX_ENTRIES = 10000
 # Write through _store_state_entry, which stamps the timestamps every entry must
 # carry and keeps the store swept and bounded on every write path.
 _state_storage = {}
+# Every read and write of _state_storage holds this: the link endpoints run in
+# worker threads while callbacks sweep the store on the event loop. Re-entrant
+# because a write also sweeps and enforces the cap.
+_state_lock = threading.RLock()
 
 
 def _sweep_expired_states() -> int:
     """Drop expired entries of every kind. Returns the number reclaimed."""
     now = datetime.utcnow()
-    # Build the key list before deleting - mutating a dict during iteration raises.
-    expired = [
-        key for key, value in _state_storage.items() if value["expires_at"] <= now
-    ]
-    for key in expired:
-        del _state_storage[key]
+    with _state_lock:
+        expired = [
+            key for key, value in _state_storage.items() if value["expires_at"] <= now
+        ]
+        for key in expired:
+            del _state_storage[key]
+        remaining = len(_state_storage)
 
     if expired:
         # debug, not info: under SSO_AUTO_REDIRECT this runs on every unauthenticated
@@ -64,7 +73,7 @@ def _sweep_expired_states() -> int:
                 "category": "sso",
                 "event": "sso_state_store_swept",
                 "reclaimed": len(expired),
-                "remaining": len(_state_storage),
+                "remaining": remaining,
             },
         )
     return len(expired)
@@ -78,18 +87,19 @@ def _enforce_state_store_cap() -> int:
     fails its callback with the same "invalid or expired" error as a natural expiry,
     so a legitimate caught-in-the-crossfire user just retries.
     """
-    overflow = len(_state_storage) - _STATE_STORE_MAX_ENTRIES
-    if overflow <= 0:
-        return 0
+    with _state_lock:
+        overflow = len(_state_storage) - _STATE_STORE_MAX_ENTRIES
+        if overflow <= 0:
+            return 0
 
-    # nsmallest, not a full sort: the cap runs on every write, so overflow is 1 in
-    # practice and sorting all 10,000 entries to find one minimum would make the
-    # defense cost more than the memory it protects.
-    oldest = heapq.nsmallest(
-        overflow, _state_storage.items(), key=lambda item: item[1]["created_at"]
-    )
-    for key, _ in oldest:
-        del _state_storage[key]
+        # nsmallest, not a full sort: the cap runs on every write, so overflow is 1
+        # in practice and sorting all 10,000 entries to find one minimum would make
+        # the defense cost more than the memory it protects.
+        oldest = heapq.nsmallest(
+            overflow, _state_storage.items(), key=lambda item: item[1]["created_at"]
+        )
+        for key, _ in oldest:
+            del _state_storage[key]
 
     logger.warning(
         "SSO state store exceeded capacity - evicted oldest entries",
@@ -101,6 +111,41 @@ def _enforce_state_store_cap() -> int:
         },
     )
     return overflow
+
+
+@contextmanager
+def _claimed_state_entry(key: str, invalid: tuple[str, str], expired: tuple[str, str]):
+    """Take the entry for key out of the store while the block handles it.
+
+    invalid and expired are (message, error_code) for the SSOAuthenticationError
+    raised when the entry is missing or past its expiry. The entry is put back if
+    the block raises, so the user can retry; a sweep or a second request meanwhile
+    finds nothing to remove or reuse.
+    """
+    with _state_lock:
+        entry = _state_storage.pop(key, None)
+    if entry is None:
+        raise SSOAuthenticationError(invalid[0], error_code=invalid[1])
+    if datetime.utcnow() > entry["expires_at"]:
+        raise SSOAuthenticationError(expired[0], error_code=expired[1])
+    try:
+        yield entry
+    except BaseException:
+        with _state_lock:
+            _state_storage[key] = entry
+        raise
+
+
+def _locked_user(db: Session, *criteria) -> Optional[User]:
+    """The matching user, row-locked until the transaction ends.
+
+    A concurrent password reset or deactivation waits for the link, so the proof
+    still holds when the link is committed.
+    """
+    # populate_existing: an instance already in the session would keep stale values
+    return (
+        db.query(User).filter(*criteria).with_for_update().populate_existing().first()
+    )
 
 
 def _serialize_user_info(user_info) -> Dict:
@@ -122,16 +167,17 @@ def _store_state_entry(key: str, payload: Dict) -> None:
     the ceiling; the entry just written is the newest, so oldest-first eviction never
     discards it.
     """
-    _sweep_expired_states()
+    with _state_lock:
+        _sweep_expired_states()
 
-    now = datetime.utcnow()
-    _state_storage[key] = {
-        **payload,
-        "created_at": now,
-        "expires_at": now + _STATE_TTL,
-    }
+        now = datetime.utcnow()
+        _state_storage[key] = {
+            **payload,
+            "created_at": now,
+            "expires_at": now + _STATE_TTL,
+        }
 
-    _enforce_state_store_cap()
+        _enforce_state_store_cap()
 
 
 class SSOService:
@@ -307,20 +353,17 @@ class SSOService:
         Returns the consumed entry so callers can read the ``return_url`` that
         ``/auth/sso/initiate`` was given.
         """
-        if state not in _state_storage:
+        with _state_lock:
+            state_data = _state_storage.pop(state, None)
+        if state_data is None:
             raise SSOAuthenticationError(
                 "Invalid or expired state parameter",
                 error_code=AuthErrorCode.SSO_STATE_INVALID,
             )
-
-        state_data = _state_storage[state]
         if datetime.utcnow() > state_data["expires_at"]:
-            del _state_storage[state]
             raise SSOAuthenticationError(
                 "State parameter expired", error_code=AuthErrorCode.SSO_STATE_EXPIRED
             )
-
-        del _state_storage[state]
         return state_data
 
     @staticmethod
@@ -364,9 +407,7 @@ class SSOService:
         if not email:
             return False
 
-        domain = email.split("@")[1].lower()
-        allowed_domains = [d.lower() for d in settings.SSO_ALLOWED_DOMAINS]
-        return domain in allowed_domains
+        return email_domain_allowed(email)
 
     def _validate_sso_linking(self, existing_user, _sso_user_info) -> bool:
         """Detect corrupted SSO linking data"""
@@ -415,21 +456,6 @@ class SSOService:
 
         return True
 
-    def _reset_corrupted_sso_data(self, existing_user, db: Session):
-        """Reset corrupted SSO data to clean state"""
-        logger.info(
-            f"Resetting corrupted SSO data for user {existing_user.id}",
-            extra={"category": "sso_recovery", "user_id": existing_user.id},
-        )
-
-        existing_user.external_id = None
-        existing_user.sso_provider = None
-        existing_user.sso_metadata = None
-        existing_user.last_sso_login = None
-        existing_user.account_linked_at = None
-        existing_user.auth_method = "local"  # Reset to local auth only
-        db.commit()
-
     def _find_or_create_user(self, user_info, db: Session) -> Dict:
         """Resolve an SSO identity to a user: by provider subject, then by email, else create.
 
@@ -457,38 +483,17 @@ class SSOService:
         if settings.SSO_PROVIDER_TYPE == "github" and not user_info.email:
             return self._return_github_manual_linking(user_info)
 
-        existing_user = user_crud.get_by_email(db, email=user_info.email)
-
+        # One locked read, so the account still holds this email and its activity
+        # check is current when the link commits; lowercased as get_by_email does
+        email = (user_info.email or "").lower()
+        existing_user = _locked_user(db, User.email == email) if email else None
         if existing_user:
-            # STEP 1: Check for SSO data corruption
-            if not self._validate_sso_linking(existing_user, user_info):
-                # Reset corrupted data and proceed as unlinked account
-                self._reset_corrupted_sso_data(existing_user, db)
-                # Continue to preference logic below
-
-            # STEP 2: Check if account is already cleanly linked
-            elif existing_user.external_id and existing_user.sso_provider:
-                if existing_user.external_id != user_info.sub:
-                    logger.warning(
-                        "SSO subject replaced on an already linked account",
-                        extra={
-                            "category": "security",
-                            "event": "sso_subject_replaced",
-                            "user_id": existing_user.id,
-                        },
-                    )
-                return self._link_existing_user(existing_user, user_info, db)
-
-            # STEP 3: Account not linked - check user preference
-            preference = existing_user.sso_linking_preference or "always_ask"
-
-            if preference == "auto_link":
-                return self._link_existing_user(existing_user, user_info, db)
-            if preference == "create_separate":
-                # User preference is to always create separate accounts
-                return self._create_new_separate_user(user_info, db)
-            # always_ask or any other value
-            return self._return_account_conflict(existing_user, user_info)
+            try:
+                return self._resolve_email_match(existing_user, user_info, db)
+            finally:
+                # Prompts and refusals never commit; the callback runs on the event
+                # loop, so a held row lock would stall a second callback for it
+                db.rollback()
         # Check if registration is allowed (integration with existing system)
         if not settings.ALLOW_USER_REGISTRATION:
             logger.warning(
@@ -522,6 +527,58 @@ class SSOService:
 
         return {"user": new_user, "is_new_user": True, "auth_method": "sso"}
 
+    def _resolve_email_match(self, existing_user, user_info, db: Session) -> Dict:
+        """Link, prompt for or refuse an account matched by email; existing_user is
+        row-locked, and only a link commits."""
+        # A stale or broken link is not trusted, but it stays in place until a
+        # replacement is authorized, so switching the provider back restores it
+        linked_cleanly = (
+            self._validate_sso_linking(existing_user, user_info)
+            and existing_user.external_id
+            and existing_user.sso_provider
+        )
+        if linked_cleanly and existing_user.external_id == user_info.sub:
+            return self._link_existing_user(existing_user, user_info, db)
+        # Any complete link, including one left by another provider, moves only on
+        # a verified email; otherwise whoever can set that address would take it.
+        # A subject with no provider, or on a local-only account, is not a link,
+        # so it follows the preference.
+        has_link = bool(
+            existing_user.external_id
+            and existing_user.sso_provider
+            and existing_user.auth_method in ("hybrid", "sso")
+        )
+        if has_link and user_info.email_verified is True:
+            logger.warning(
+                "SSO subject replaced on an already linked account",
+                extra={
+                    "category": "security",
+                    "event": "sso_subject_replaced",
+                    "user_id": existing_user.id,
+                },
+            )
+            return self._link_existing_user(existing_user, user_info, db)
+        if linked_cleanly:
+            logger.warning(
+                "Unverified email matched an account linked to another SSO subject",
+                extra={
+                    "category": "security",
+                    "event": "sso_subject_replace_needs_proof",
+                    "user_id": existing_user.id,
+                },
+            )
+            return self._prompt_for_link(existing_user, user_info)
+
+        # STEP 3: Account not linked - check user preference
+        preference = existing_user.sso_linking_preference or "always_ask"
+
+        if preference == "auto_link" and user_info.email_verified is True:
+            return self._link_existing_user(existing_user, user_info, db)
+        if preference == "create_separate":
+            # User preference is to always create separate accounts
+            return self._create_new_separate_user(user_info, db)
+        return self._prompt_for_link(existing_user, user_info)
+
     def _create_new_separate_user(self, user_info, db: Session) -> Dict:
         """Create a new separate user account even when email matches existing user"""
         # Create new user from SSO (allowing duplicate email)
@@ -546,8 +603,22 @@ class SSOService:
         return {"user": new_user, "is_new_user": True, "auth_method": "sso"}
 
     def _link_existing_user(self, existing_user, user_info, db: Session) -> Dict:
-        """Link SSO to existing user account"""
-        # Update SSO info for existing user
+        """Link SSO to existing user account.
+
+        Leaves a deactivated account's link unchanged; the caller's activity check
+        then refuses the sign-in.
+        """
+        new_identity = (existing_user.external_id, existing_user.sso_provider) != (
+            user_info.sub,
+            settings.SSO_PROVIDER_TYPE,
+        )
+        # A refused sign-in must not leave a new sign-in route behind for reactivation
+        if new_identity and not existing_user.is_active:
+            return {"user": existing_user, "is_new_user": False, "auth_method": "sso"}
+        # A new identity is a new link, which administrators audit by account_linked_at
+        if new_identity:
+            existing_user.account_linked_at = datetime.utcnow()
+            existing_user.sso_metadata = None
         existing_user.external_id = user_info.sub
         existing_user.sso_provider = settings.SSO_PROVIDER_TYPE
         existing_user.last_sso_login = datetime.utcnow()
@@ -555,11 +626,32 @@ class SSOService:
         # Link account if it was previously local-only
         if existing_user.auth_method == "local":
             existing_user.auth_method = "hybrid"
-            existing_user.account_linked_at = datetime.utcnow()
 
         db.commit()
 
         return {"user": existing_user, "is_new_user": False, "auth_method": "sso"}
+
+    def _prompt_for_link(self, existing_user, user_info) -> Dict:
+        """The conflict prompt, whose link needs the account's password.
+
+        Raises SSOAuthenticationError for an account with no usable password, which
+        nobody can prove they own here; an administrator must set a password first.
+        """
+        if not existing_user.has_usable_password:
+            logger.warning(
+                "SSO email matched an account that has no password to prove ownership",
+                extra={
+                    "category": "security",
+                    "event": "sso_link_needs_admin",
+                    "user_id": existing_user.id,
+                },
+            )
+            raise SSOAuthenticationError(
+                "This account cannot be linked here because it has no password. "
+                "Ask an administrator to set a password on it, then sign in again.",
+                error_code=AuthErrorCode.SSO_LINK_NEEDS_ADMIN,
+            )
+        return self._return_account_conflict(existing_user, user_info)
 
     def _return_account_conflict(self, existing_user, user_info) -> Dict:
         """Return account conflict data for frontend to handle"""
@@ -619,43 +711,126 @@ class SSOService:
             "temp_token": temp_token,
         }
 
+    def conflict_account_id(self, temp_token: str) -> Optional[int]:
+        """Id of the account a live conflict token points at, else None."""
+        with _state_lock:
+            conflict_data = _state_storage.get(f"sso_conflict_{temp_token}")
+        if conflict_data is None:
+            return None
+        return conflict_data["existing_user_id"]
+
+    def _prove_account_ownership(
+        self, db: Session, user, password: Optional[str], code: Optional[str]
+    ) -> Optional[int]:
+        """Raise unless password is the account's, the account is active and, when it
+        has two-factor enrolled, code is a valid authenticator or backup code.
+
+        Returns the backup codes left after a backup code, else None. The code's
+        claim is left uncommitted, for the link write to commit with it. Raises
+        SSOAuthenticationError, or HTTPException 429 while the account's sign-in
+        code limits are spent.
+        """
+        if not password or not verify_password(password, str(user.password_hash)):
+            raise SSOAuthenticationError(
+                "Invalid username or password",
+                error_code=AuthErrorCode.INVALID_CREDENTIALS,
+            )
+        # A link is a lasting sign-in route, so a deactivated account gets none
+        if not user.is_active:
+            raise SSOAccountProofError(
+                "This account has been deactivated. Please contact an administrator.",
+                AuthErrorCode.ACCOUNT_DEACTIVATED,
+                user.id,
+            )
+        # Enrollment, not the operator's switch: a link outlives a switched-off period
+        if not two_factor_service.is_totp_enabled(db, user):
+            return None
+        if not code:
+            raise SSOAuthenticationError(
+                "Enter the code from your authenticator app, or a backup code, "
+                "to link this account.",
+                error_code=AuthErrorCode.SSO_LINK_CODE_REQUIRED,
+            )
+        try:
+            return two_factor_service.verify_code_within_sign_in_limits(db, user, code)
+        except two_factor_service.CodeRejected as rejected:
+            logger.warning(
+                "Second-factor code rejected while linking an SSO identity",
+                extra={
+                    "category": "security",
+                    "event": "sso_link_code_rejected",
+                    "user_id": user.id,
+                },
+            )
+            message, error_code = two_factor_service.code_refusal(rejected)
+            raise SSOAccountProofError(message, error_code, user.id) from rejected
+        except two_factor_service.TotpSecretUnavailable as e:
+            logger.warning(
+                "Stored authenticator secret could not be decrypted while linking",
+                extra={
+                    "category": "security",
+                    "event": "mfa_secret_unavailable",
+                    "user_id": user.id,
+                },
+            )
+            # Not the user's mistake, so not a failed attempt: same answer as sign-in
+            raise SSOAuthenticationError(
+                "Authenticator codes cannot be checked on this server right now. "
+                "Use one of your backup codes.",
+                error_code=AuthErrorCode.MFA_SECRET_UNAVAILABLE,
+            ) from e
+
     def resolve_account_conflict(
-        self, temp_token: str, action: str, preference: str, db: Session
+        self,
+        temp_token: str,
+        action: str,
+        preference: str,
+        db: Session,
+        password: Optional[str] = None,
+        code: Optional[str] = None,
     ) -> Dict:
-        """Resolve account conflict based on user's choice"""
-        # Retrieve conflict data
-        conflict_key = f"sso_conflict_{temp_token}"
-        if conflict_key not in _state_storage:
-            raise SSOAuthenticationError(
+        """Resolve account conflict based on user's choice.
+
+        A link needs the account's password, and a code when it has two-factor enrolled.
+        The preference is saved only after a successful link, and the token survives
+        a failed attempt.
+        """
+        with _claimed_state_entry(
+            f"sso_conflict_{temp_token}",
+            invalid=(
                 "Invalid or expired conflict resolution token",
-                error_code=AuthErrorCode.SSO_CONFLICT_TOKEN_INVALID,
-            )
-
-        conflict_data = _state_storage[conflict_key]
-
-        # Check if token is expired
-        if datetime.utcnow() > conflict_data["expires_at"]:
-            del _state_storage[conflict_key]
-            raise SSOAuthenticationError(
+                AuthErrorCode.SSO_CONFLICT_TOKEN_INVALID,
+            ),
+            expired=(
                 "Conflict resolution token expired",
-                error_code=AuthErrorCode.SSO_CONFLICT_TOKEN_EXPIRED,
+                AuthErrorCode.SSO_CONFLICT_TOKEN_EXPIRED,
+            ),
+        ) as conflict_data:
+            return self._apply_conflict_choice(
+                conflict_data, action, preference, db, password, code
             )
 
-        # Get existing user
-        existing_user = user_crud.get(db, id=conflict_data["existing_user_id"])
+    def _apply_conflict_choice(
+        self,
+        conflict_data: Dict,
+        action: str,
+        preference: str,
+        db: Session,
+        password: Optional[str],
+        code: Optional[str],
+    ) -> Dict:
+        existing_user = _locked_user(db, User.id == conflict_data["existing_user_id"])
         if not existing_user:
             raise SSOAuthenticationError(
                 "Existing user not found",
                 error_code=AuthErrorCode.SSO_CONFLICT_USER_NOT_FOUND,
             )
 
-        # Save user's preference for future logins
-        existing_user.sso_linking_preference = preference
-        db.commit()
-
         # Execute user's choice
         if action == "link":
-            # Link accounts
+            remaining = self._prove_account_ownership(db, existing_user, password, code)
+            existing_user.sso_linking_preference = preference
+
             sso_info = conflict_data["sso_user_info"]
 
             # Reconstruct user_info object for linking
@@ -667,9 +842,7 @@ class SSOService:
 
             user_info = UserInfo(sso_info)
             result = self._link_existing_user(existing_user, user_info, db)
-
-            # Clean up temporary data
-            del _state_storage[conflict_key]
+            result["backup_codes_remaining"] = remaining
             return result
 
         if action == "create_separate":
@@ -684,11 +857,7 @@ class SSOService:
                     self.name = data.get("name")
 
             user_info = UserInfo(sso_info)
-            result = self._create_new_separate_user(user_info, db)
-
-            # Clean up temporary data
-            del _state_storage[conflict_key]
-            return result
+            return self._create_new_separate_user(user_info, db)
 
         raise SSOAuthenticationError(
             "Invalid action. Must be 'link' or 'create_separate'",
@@ -696,52 +865,46 @@ class SSOService:
         )
 
     def resolve_github_manual_link(
-        self, temp_token: str, username: str, password: str, db: Session
+        self,
+        temp_token: str,
+        username: str,
+        password: str,
+        db: Session,
+        code: Optional[str] = None,
     ) -> Dict:
-        """Resolve GitHub manual linking by verifying user credentials"""
-        from app.core.utils.security import verify_password
-
-        # Retrieve GitHub linking data
-        github_key = f"github_manual_link_{temp_token}"
-        if github_key not in _state_storage:
-            raise SSOAuthenticationError(
+        """Link the GitHub identity to username's account, proven by its password and,
+        when it has two-factor enrolled, a second-factor code."""
+        with _claimed_state_entry(
+            f"github_manual_link_{temp_token}",
+            invalid=(
                 "Invalid or expired GitHub linking token",
-                error_code=AuthErrorCode.SSO_GITHUB_TOKEN_INVALID,
-            )
-
-        github_data = _state_storage[github_key]
-
-        # Check if token is expired
-        if datetime.utcnow() > github_data["expires_at"]:
-            del _state_storage[github_key]
-            raise SSOAuthenticationError(
+                AuthErrorCode.SSO_GITHUB_TOKEN_INVALID,
+            ),
+            expired=(
                 "GitHub linking token expired",
-                error_code=AuthErrorCode.SSO_GITHUB_TOKEN_EXPIRED,
-            )
+                AuthErrorCode.SSO_GITHUB_TOKEN_EXPIRED,
+            ),
+        ) as github_data:
+            return self._link_github_identity(github_data, username, password, db, code)
 
-        # Find user by username
-        existing_user = user_crud.get_by_username(db, username=username)
+    def _link_github_identity(
+        self,
+        github_data: Dict,
+        username: str,
+        password: str,
+        db: Session,
+        code: Optional[str],
+    ) -> Dict:
+        existing_user = _locked_user(db, User.username == username.lower())
         if not existing_user:
             raise SSOAuthenticationError(
                 "Invalid username or password",
                 error_code=AuthErrorCode.INVALID_CREDENTIALS,
             )
 
-        # Verify password. The column is password_hash - User has no `password`
-        # attribute, and reading one raised AttributeError on every manual link.
-        if not verify_password(password, str(existing_user.password_hash)):
-            raise SSOAuthenticationError(
-                "Invalid username or password",
-                error_code=AuthErrorCode.INVALID_CREDENTIALS,
-            )
-
-        # A link is a lasting sign-in route that never asks for the second factor
-        if two_factor_service.is_totp_enabled(db, existing_user):
-            raise SSOAuthenticationError(
-                "Two-factor authentication is on for this account, so GitHub cannot "
-                "be linked with a password. Sign in with your password and code instead.",
-                error_code=AuthErrorCode.SSO_GITHUB_LINK_TWO_FACTOR,
-            )
+        # A link is a lasting sign-in route that never asks for the second factor,
+        # so creating one takes everything a sign-in would
+        remaining = self._prove_account_ownership(db, existing_user, password, code)
 
         # Link the GitHub account to the existing user
         sso_info = github_data["sso_user_info"]
@@ -754,17 +917,17 @@ class SSOService:
                 self.name = data.get("name")
 
         user_info = UserInfo(sso_info)
+        # Read before the commit: a refresh after it could fail a link that is saved
+        linked_username, linked_id = existing_user.username, existing_user.id
         result = self._link_existing_user(existing_user, user_info, db)
-
-        # Clean up temporary data
-        del _state_storage[github_key]
+        result["backup_codes_remaining"] = remaining
 
         logger.info(
-            f"GitHub account manually linked to user {existing_user.username}",
+            f"GitHub account manually linked to user {linked_username}",
             extra={
                 "category": "sso",
                 "event": "github_manual_link",
-                "user_id": existing_user.id,
+                "user_id": linked_id,
             },
         )
 

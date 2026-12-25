@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -26,6 +26,10 @@ import {
   IconAlertCircle,
 } from '@tabler/icons-react';
 import AdminLayout from '../../components/admin/AdminLayout';
+import {
+  AUDIT_LOG_PATH,
+  readAuditReturn,
+} from '../../components/admin/auditLog/auditReturn';
 import { adminApiService } from '../../services/api/adminApi';
 import {
   getDeletionConfirmationMessage,
@@ -38,6 +42,9 @@ import logger from '../../services/logger';
 const ModelView = () => {
   const { modelName, recordId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Set when the record was opened from the audit log, which Back returns to
+  const auditReturn = readAuditReturn(location.state);
   const { t } = useTranslation(['admin', 'shared']);
   const { formatDateTime, formatViewerDateTime } = useDateFormat();
 
@@ -99,7 +106,9 @@ const ModelView = () => {
   };
 
   const handleEdit = () => {
-    navigate(`/admin/models/${modelName}/${recordId}/edit`);
+    navigate(`/admin/models/${modelName}/${recordId}/edit`, {
+      state: location.state,
+    });
   };
 
   const handleConfirmDelete = async () => {
@@ -130,7 +139,11 @@ const ModelView = () => {
   };
 
   const handleBack = () => {
-    navigate(`/admin/models/${modelName}`);
+    if (auditReturn) {
+      navigate(AUDIT_LOG_PATH, { state: { auditReturn } });
+    } else {
+      navigate(`/admin/models/${modelName}`);
+    }
   };
 
   if (loading) {
@@ -161,10 +174,12 @@ const ModelView = () => {
               leftSection={<IconArrowLeft size={16} />}
               onClick={handleBack}
             >
-              {t('models.backToModel', {
-                modelName,
-                defaultValue: `Back to ${modelName}`,
-              })}
+              {auditReturn
+                ? t('common:buttons.back', 'Back')
+                : t('models.backToModel', {
+                    modelName,
+                    defaultValue: `Back to ${modelName}`,
+                  })}
             </Button>
           </Stack>
         </Center>

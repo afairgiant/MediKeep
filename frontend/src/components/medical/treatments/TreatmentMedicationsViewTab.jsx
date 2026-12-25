@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { apiService } from '../../../services/api';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import logger from '../../../services/logger';
+import FieldLabel from '../../shared/FieldLabel';
 
 const TreatmentMedicationsViewTab = ({ treatmentId, onMedicationClick }) => {
   const { t } = useTranslation(['common', 'shared']);
@@ -185,25 +186,25 @@ const TreatmentMedicationsViewTab = ({ treatmentId, onMedicationClick }) => {
               <Group gap="xl" wrap="wrap">
                 {rel.effective_dosage && (
                   <Stack gap={2}>
-                    <Text size="xs" c="dimmed" fw={500}>
+                    <FieldLabel>
                       {t('shared:labels.dosage', 'Dosage')}
-                    </Text>
+                    </FieldLabel>
                     {renderValue(rel.specific_dosage, med?.dosage)}
                   </Stack>
                 )}
                 {rel.effective_frequency && (
                   <Stack gap={2}>
-                    <Text size="xs" c="dimmed" fw={500}>
+                    <FieldLabel>
                       {t('shared:fields.frequency', 'Frequency')}
-                    </Text>
+                    </FieldLabel>
                     {renderValue(rel.specific_frequency, med?.frequency)}
                   </Stack>
                 )}
                 {rel.specific_duration && (
                   <Stack gap={2}>
-                    <Text size="xs" c="dimmed" fw={500}>
+                    <FieldLabel>
                       {t('shared:labels.duration', 'Duration')}
-                    </Text>
+                    </FieldLabel>
                     <Text size="sm">{rel.specific_duration}</Text>
                   </Stack>
                 )}
@@ -212,9 +213,9 @@ const TreatmentMedicationsViewTab = ({ treatmentId, onMedicationClick }) => {
               <Group gap="xl" wrap="wrap">
                 {rel.effective_start_date && (
                   <Stack gap={2}>
-                    <Text size="xs" c="dimmed" fw={500}>
+                    <FieldLabel>
                       {t('shared:labels.startDate', 'Start Date')}
-                    </Text>
+                    </FieldLabel>
                     {renderDateValue(
                       rel.specific_start_date,
                       rel.effective_start_date
@@ -223,9 +224,9 @@ const TreatmentMedicationsViewTab = ({ treatmentId, onMedicationClick }) => {
                 )}
                 {(rel.effective_end_date || rel.effective_start_date) && (
                   <Stack gap={2}>
-                    <Text size="xs" c="dimmed" fw={500}>
+                    <FieldLabel>
                       {t('shared:labels.endDate', 'End Date')}
-                    </Text>
+                    </FieldLabel>
                     {renderDateValue(
                       rel.specific_end_date,
                       rel.effective_end_date
@@ -241,9 +242,9 @@ const TreatmentMedicationsViewTab = ({ treatmentId, onMedicationClick }) => {
               <Group gap="xl" wrap="wrap">
                 {rel.effective_prescriber && (
                   <Stack gap={2}>
-                    <Text size="xs" c="dimmed" fw={500}>
+                    <FieldLabel>
                       {t('treatments.medications.prescriber', 'Prescriber')}
-                    </Text>
+                    </FieldLabel>
                     {renderNameValue(
                       rel.specific_prescriber,
                       rel.effective_prescriber
@@ -252,9 +253,9 @@ const TreatmentMedicationsViewTab = ({ treatmentId, onMedicationClick }) => {
                 )}
                 {rel.effective_pharmacy && (
                   <Stack gap={2}>
-                    <Text size="xs" c="dimmed" fw={500}>
+                    <FieldLabel>
                       {t('shared:fields.pharmacy', 'Pharmacy')}
-                    </Text>
+                    </FieldLabel>
                     {renderNameValue(
                       rel.specific_pharmacy,
                       rel.effective_pharmacy

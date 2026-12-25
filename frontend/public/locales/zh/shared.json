@@ -94,7 +94,9 @@
     "treatmentName": "治疗名称",
     "treatmentReceived": "接受治疗",
     "treatmentType": "治疗类型",
-    "vaccineName": "疫苗名称"
+    "vaccineName": "疫苗名称",
+    "careSetting": "就诊类别",
+    "expectedOutcome": "预期结果"
   },
   "labels": {
     "acrossCountFiles": "横跨 {{count}} 个文件",

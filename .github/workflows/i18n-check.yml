@@ -2,8 +2,9 @@ name: i18n Check
 
 # Standalone so the translation check runs even while the general Tests
 # workflow is disabled. Blocking: every locale must match English (missing or
-# extra keys, empty values, placeholder errors) and may not ship untranslated
-# English unless allowlisted in frontend/scripts/i18n-identical-allowlist.json.
+# extra keys, empty values, placeholder errors), may not repeat a key, and may
+# not ship untranslated English unless allowlisted in
+# frontend/scripts/i18n-identical-allowlist.json.
 
 on:
   push:

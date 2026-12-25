@@ -39,6 +39,7 @@ import { useTreatmentInjurySymptomTabs } from '../../../hooks/useTreatmentInjury
 import CollapsibleLinkTabs from '../../shared/CollapsibleLinkTabs';
 import ViewModalFooter from '../../shared/ViewModalFooter';
 import NotesView from '../../shared/NotesView';
+import FieldLabel from '../../shared/FieldLabel';
 
 const TreatmentViewModal = ({
   isOpen,
@@ -275,15 +276,15 @@ const TreatmentViewModal = ({
                   </Title>
                   <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                     <Stack gap="xs">
-                      <Text fw={500} size="sm" c="dimmed">
+                      <FieldLabel>
                         {t('shared:fields.treatmentName', 'Treatment Name')}
-                      </Text>
+                      </FieldLabel>
                       <Text size="sm">{treatment.treatment_name}</Text>
                     </Stack>
                     <Stack gap="xs">
-                      <Text fw={500} size="sm" c="dimmed">
+                      <FieldLabel>
                         {t('shared:fields.treatmentType', 'Treatment Category')}
-                      </Text>
+                      </FieldLabel>
                       <Text
                         size="sm"
                         c={treatment.treatment_type ? 'inherit' : 'dimmed'}
@@ -293,15 +294,15 @@ const TreatmentViewModal = ({
                       </Text>
                     </Stack>
                     <Stack gap="xs">
-                      <Text fw={500} size="sm" c="dimmed">
+                      <FieldLabel>
                         {t('shared:fields.status', 'Status')}
-                      </Text>
+                      </FieldLabel>
                       <StatusBadge status={treatment.status} />
                     </Stack>
                     <Stack gap="xs">
-                      <Text fw={500} size="sm" c="dimmed">
+                      <FieldLabel>
                         {t('shared:labels.startDate', 'Start Date')}
-                      </Text>
+                      </FieldLabel>
                       <Text
                         size="sm"
                         c={treatment.start_date ? 'inherit' : 'dimmed'}
@@ -312,9 +313,9 @@ const TreatmentViewModal = ({
                       </Text>
                     </Stack>
                     <Stack gap="xs">
-                      <Text fw={500} size="sm" c="dimmed">
+                      <FieldLabel>
                         {t('shared:labels.endDate', 'End Date')}
-                      </Text>
+                      </FieldLabel>
                       <Text
                         size="sm"
                         c={treatment.end_date ? 'inherit' : 'dimmed'}
@@ -324,10 +325,46 @@ const TreatmentViewModal = ({
                           : t('shared:labels.ongoing', 'Ongoing')}
                       </Text>
                     </Stack>
-                    <Stack gap="xs" style={{ gridColumn: '1 / -1' }}>
-                      <Text fw={500} size="sm" c="dimmed">
-                        {t('shared:labels.description', 'Description')}
+                    <Stack gap="xs">
+                      <FieldLabel>
+                        {t('shared:fields.careSetting', 'Care Setting')}
+                      </FieldLabel>
+                      <Text
+                        size="sm"
+                        c={treatment.treatment_category ? 'inherit' : 'dimmed'}
+                      >
+                        {treatment.treatment_category ||
+                          t('shared:labels.notSpecified', 'Not specified')}
                       </Text>
+                    </Stack>
+                    <Stack gap="xs">
+                      <FieldLabel>
+                        {t('shared:labels.location', 'Location')}
+                      </FieldLabel>
+                      <Text
+                        size="sm"
+                        c={treatment.location ? 'inherit' : 'dimmed'}
+                      >
+                        {treatment.location ||
+                          t('shared:labels.notSpecified', 'Not specified')}
+                      </Text>
+                    </Stack>
+                    <Stack gap="xs">
+                      <FieldLabel>
+                        {t('shared:fields.expectedOutcome', 'Expected Outcome')}
+                      </FieldLabel>
+                      <Text
+                        size="sm"
+                        c={treatment.outcome ? 'inherit' : 'dimmed'}
+                      >
+                        {treatment.outcome ||
+                          t('shared:labels.notSpecified', 'Not specified')}
+                      </Text>
+                    </Stack>
+                    <Stack gap="xs" style={{ gridColumn: '1 / -1' }}>
+                      <FieldLabel>
+                        {t('shared:labels.description', 'Description')}
+                      </FieldLabel>
                       <NotesView
                         value={treatment.description}
                         emptyText={t(
@@ -346,9 +383,9 @@ const TreatmentViewModal = ({
                   </Title>
                   <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                     <Stack gap="xs">
-                      <Text fw={500} size="sm" c="dimmed">
+                      <FieldLabel>
                         {t('shared:labels.doctor', 'Doctor')}
-                      </Text>
+                      </FieldLabel>
                       <Text
                         size="sm"
                         c={treatment.practitioner_id ? 'inherit' : 'dimmed'}
@@ -366,9 +403,9 @@ const TreatmentViewModal = ({
                       </Text>
                     </Stack>
                     <Stack gap="xs">
-                      <Text fw={500} size="sm" c="dimmed">
+                      <FieldLabel>
                         {t('shared:labels.specialty', 'Specialty')}
-                      </Text>
+                      </FieldLabel>
                       {treatment.practitioner?.specialty ||
                       getPractitionerInfo(treatment.practitioner_id)
                         ?.specialty ? (
@@ -384,9 +421,9 @@ const TreatmentViewModal = ({
                       )}
                     </Stack>
                     <Stack gap="xs" style={{ gridColumn: '1 / -1' }}>
-                      <Text fw={500} size="sm" c="dimmed">
+                      <FieldLabel>
                         {t('shared:labels.practice', 'Practice')}
-                      </Text>
+                      </FieldLabel>
                       <Text
                         size="sm"
                         c={
@@ -413,9 +450,9 @@ const TreatmentViewModal = ({
                   </Title>
                   <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                     <Stack gap="xs">
-                      <Text fw={500} size="sm" c="dimmed">
+                      <FieldLabel>
                         {t('shared:labels.diagnosis', 'Diagnosis')}
-                      </Text>
+                      </FieldLabel>
                       {treatment.condition_id ? (
                         <Text
                           size="sm"
@@ -447,9 +484,9 @@ const TreatmentViewModal = ({
                       )}
                     </Stack>
                     <Stack gap="xs">
-                      <Text fw={500} size="sm" c="dimmed">
+                      <FieldLabel>
                         {t('shared:fields.severity', 'Severity')}
-                      </Text>
+                      </FieldLabel>
                       {treatment.condition?.severity ||
                       getConditionById(treatment.condition_id)?.severity ? (
                         <Badge variant="light" color="orange" size="sm">
@@ -463,12 +500,12 @@ const TreatmentViewModal = ({
                       )}
                     </Stack>
                     <Stack gap="xs">
-                      <Text fw={500} size="sm" c="dimmed">
+                      <FieldLabel>
                         {t(
                           'treatments.viewModal.conditionStatus',
                           'Condition Status'
                         )}
-                      </Text>
+                      </FieldLabel>
                       {treatment.condition?.status ||
                       getConditionById(treatment.condition_id)?.status ? (
                         <Badge variant="light" color="blue" size="sm">
@@ -516,9 +553,9 @@ const TreatmentViewModal = ({
                     </Title>
                     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t('shared:labels.startDate', 'Start Date')}
-                        </Text>
+                        </FieldLabel>
                         <Text
                           size="sm"
                           c={treatment.start_date ? 'inherit' : 'dimmed'}
@@ -529,9 +566,9 @@ const TreatmentViewModal = ({
                         </Text>
                       </Stack>
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t('shared:labels.endDate', 'End Date')}
-                        </Text>
+                        </FieldLabel>
                         <Text
                           size="sm"
                           c={treatment.end_date ? 'inherit' : 'dimmed'}
@@ -552,12 +589,12 @@ const TreatmentViewModal = ({
                     </Title>
                     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t(
                             'treatments.viewModal.amountDosage',
                             'Amount/Dosage'
                           )}
-                        </Text>
+                        </FieldLabel>
                         <Text
                           size="sm"
                           c={treatment.dosage ? 'inherit' : 'dimmed'}
@@ -567,9 +604,9 @@ const TreatmentViewModal = ({
                         </Text>
                       </Stack>
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t('shared:fields.frequency', 'Frequency')}
-                        </Text>
+                        </FieldLabel>
                         <Text
                           size="sm"
                           c={treatment.frequency ? 'inherit' : 'dimmed'}

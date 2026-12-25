@@ -37,6 +37,7 @@ import { useTranslation } from 'react-i18next';
 import { rememberEditTab } from '../../../utils/editTabHandoff';
 import ViewModalFooter from '../../shared/ViewModalFooter';
 import NotesView from '../../shared/NotesView';
+import FieldLabel from '../../shared/FieldLabel';
 
 const InsuranceViewModal = ({
   isOpen,
@@ -247,9 +248,7 @@ const InsuranceViewModal = ({
         key={field.name}
         style={field.gridColumn === 12 ? { gridColumn: '1 / -1' } : undefined}
       >
-        <Text fw={500} size="sm" c="dimmed">
-          {translatedField.label}
-        </Text>
+        <FieldLabel>{translatedField.label}</FieldLabel>
         {valueNode}
       </Stack>
     );

@@ -103,7 +103,39 @@
     },
     "unknownUser": "Utente sconosciuto",
     "viewRecord": "Visualizza record {{type}}",
-    "viewRecordAriaLabel": "Visualizza {{type}} #{{id}}"
+    "viewRecordAriaLabel": "Visualizza {{type}} #{{id}}",
+    "dialog": {
+      "title": "Voce di audit",
+      "affectedRecord": "Record interessato",
+      "openRecord": "Apri record",
+      "message": "Messaggio",
+      "ipAddress": "Indirizzo IP",
+      "details": "Dettagli",
+      "detailsError": "Impossibile caricare i dettagli.",
+      "tool": "Strumento",
+      "returned": "Record restituiti",
+      "tokenPrefix": "Prefisso del token",
+      "signInMethod": "Metodo di accesso",
+      "lockoutEnded": "Fine del blocco",
+      "tagChange": "Modifica tag",
+      "recordsChanged": "Record modificati",
+      "entriesDeleted": "Voci eliminate",
+      "cutoff": "Rimosse le voci precedenti a",
+      "reopenError": "Impossibile riaprire la voce di audit.",
+      "tokensRevoked": "Token di accesso IA revocati"
+    },
+    "signInMethods": {
+      "password": "Password",
+      "sso": "Single Sign-On (SSO)",
+      "totp": "Codice dell'autenticatore",
+      "backup_code": "Codice di backup",
+      "trusted_device": "Dispositivo attendibile"
+    },
+    "tagOperations": {
+      "rename": "Rinominato",
+      "delete": "Eliminato",
+      "replace": "Sostituito"
+    }
   },
   "backup": {
     "existingBackups": {
@@ -273,7 +305,7 @@
     }
   },
   "dashboard": {
-    "loading": "Caricamento pannello di controllo completo...",
+    "loading": "Caricamento pannello di amministrazione...",
     "quickActions": {
       "auditLogDesc": "Visualizza il registro delle attività di sistema",
       "backups": "Backup",
@@ -302,7 +334,7 @@
       "activePatients": "Pazienti attivi",
       "totalUsers": "Utenti totali"
     },
-    "subtitle": "Panoramica completa del sistema e gestione",
+    "subtitle": "Panoramica del sistema e gestione",
     "systemHealth": {
       "databaseStatus": "Stato del database",
       "errorLoading": "Errore durante il caricamento dello stato del sistema",

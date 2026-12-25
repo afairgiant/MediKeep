@@ -19,6 +19,9 @@ def serialize_datetime_utc(value: Optional[datetime]) -> Optional[str]:
 
 VALID_GLUCOSE_CONTEXTS = {"fasting", "before_meal", "after_meal", "random"}
 
+BMI_MIN = 10.0
+BMI_MAX = 100.0
+
 
 def _validate_glucose_context_strict(v):
     """Shared strict validator for glucose context on write operations."""
@@ -160,8 +163,8 @@ class VitalsBase(BaseModel):
     def validate_bmi(cls, v):
         """Validate BMI"""
         if v is not None:
-            if v < 10.0 or v > 100.0:
-                raise ValueError("BMI must be between 10-100")
+            if v < BMI_MIN or v > BMI_MAX:
+                raise ValueError(f"BMI must be between {BMI_MIN:g}-{BMI_MAX:g}")
         return v
 
     @field_validator("pain_scale")
@@ -201,6 +204,12 @@ class VitalsBase(BaseModel):
 class VitalsCreate(VitalsBase):
     """Schema for creating new vitals"""
 
+    @field_validator("bmi", mode="before")
+    @classmethod
+    def discard_bmi(cls, v):
+        """Drop a sent BMI; the server derives it from weight and height."""
+        return None
+
     @field_validator("glucose_context")
     @classmethod
     def validate_glucose_context(cls, v):
@@ -223,7 +232,6 @@ class VitalsUpdate(BaseModel):
     blood_glucose: Optional[float] = None
     a1c: Optional[float] = None
     glucose_context: Optional[str] = None
-    bmi: Optional[float] = None
     pain_scale: Optional[int] = None
     notes: Optional[str] = None
     location: Optional[str] = None
@@ -235,6 +243,16 @@ class VitalsUpdate(BaseModel):
     def validate_glucose_context(cls, v):
         """Strict validation for glucose context on update."""
         return _validate_glucose_context_strict(v)
+
+
+class VitalsAdminUpdate(VitalsUpdate):
+    """Admin edits, which resend every field, including a stored legacy glucose context."""
+
+    @field_validator("glucose_context")
+    @classmethod
+    def validate_glucose_context(cls, v):
+        """Pass the stored value through unchecked."""
+        return v
 
 
 class VitalsResponse(read_model(VitalsBase)):

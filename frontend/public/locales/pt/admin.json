@@ -103,7 +103,39 @@
     },
     "unknownUser": "Utilizador desconhecido",
     "viewRecord": "Visualizar registro de {{type}}",
-    "viewRecordAriaLabel": "Visualizar {{type}} #{{id}}"
+    "viewRecordAriaLabel": "Visualizar {{type}} #{{id}}",
+    "dialog": {
+      "title": "Registo de auditoria",
+      "affectedRecord": "Registo afetado",
+      "openRecord": "Abrir registo",
+      "message": "Mensagem",
+      "ipAddress": "Endereço IP",
+      "details": "Detalhes",
+      "detailsError": "Não foi possível carregar os detalhes.",
+      "tool": "Ferramenta",
+      "returned": "Registos devolvidos",
+      "tokenPrefix": "Prefixo do token",
+      "signInMethod": "Método de início de sessão",
+      "lockoutEnded": "Fim do bloqueio",
+      "tagChange": "Alteração de etiqueta",
+      "recordsChanged": "Registos alterados",
+      "entriesDeleted": "Entradas eliminadas",
+      "cutoff": "Entradas removidas anteriores a",
+      "reopenError": "Não foi possível reabrir o registo de auditoria.",
+      "tokensRevoked": "Tokens de acesso de IA revogados"
+    },
+    "signInMethods": {
+      "password": "Palavra-passe",
+      "sso": "Início de sessão único",
+      "totp": "Código do autenticador",
+      "backup_code": "Código de reserva",
+      "trusted_device": "Dispositivo de confiança"
+    },
+    "tagOperations": {
+      "rename": "Renomeada",
+      "delete": "Eliminada",
+      "replace": "Substituída"
+    }
   },
   "backup": {
     "existingBackups": {
@@ -273,7 +305,7 @@
     }
   },
   "dashboard": {
-    "loading": "Carregando painel completo...",
+    "loading": "Carregando painel de administração...",
     "quickActions": {
       "auditLogDesc": "Visualizar log de atividades do sistema",
       "backups": "Backups",
@@ -302,7 +334,7 @@
       "activePatients": "Pacientes Ativos",
       "totalUsers": "Total de Usuários"
     },
-    "subtitle": "Visão geral completa do sistema e gerenciamento",
+    "subtitle": "Visão geral do sistema e gerenciamento",
     "systemHealth": {
       "databaseStatus": "Status do Banco de Dados",
       "errorLoading": "Erro ao carregar saúde do sistema",

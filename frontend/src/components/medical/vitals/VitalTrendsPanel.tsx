@@ -48,6 +48,7 @@ import {
 } from '../../../utils/dateUtils';
 import VitalTrendChart from './VitalTrendChart';
 import VitalTrendTable from './VitalTrendTable';
+import { formatAverage, formatReading } from './formatVitalValue';
 import {
   VitalType,
   VitalTrendResponse,
@@ -830,10 +831,13 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
                   </Text>
                   <Group gap="xs" align="baseline">
                     <Text fw={700} size="xl">
-                      {trendData.statistics.latest?.toFixed(0) ?? 'N/A'}
+                      {trendData.statistics.latest != null
+                        ? formatReading(trendData.statistics.latest)
+                        : 'N/A'}
                       {trendData.statistics.secondary_latest != null && (
                         <Text span c="dimmed">
-                          /{trendData.statistics.secondary_latest.toFixed(0)}
+                          /
+                          {formatReading(trendData.statistics.secondary_latest)}
                         </Text>
                       )}
                     </Text>
@@ -849,10 +853,19 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
                   </Text>
                   <Group gap="xs" align="baseline">
                     <Text fw={600} size="lg">
-                      {trendData.statistics.average?.toFixed(0) ?? 'N/A'}
+                      {trendData.statistics.average != null
+                        ? formatAverage(
+                            trendData.statistics.average,
+                            trendData.vital_type
+                          )
+                        : 'N/A'}
                       {trendData.statistics.secondary_average != null && (
                         <Text span c="dimmed">
-                          /{trendData.statistics.secondary_average.toFixed(0)}
+                          /
+                          {formatAverage(
+                            trendData.statistics.secondary_average,
+                            trendData.vital_type
+                          )}
                         </Text>
                       )}
                     </Text>
@@ -871,17 +884,23 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
                     trendData.statistics.max != null ? (
                       <>
                         <Text fw={600} size="sm">
-                          {trendData.statistics.min.toFixed(0)}
+                          {formatReading(trendData.statistics.min)}
                           {trendData.statistics.secondary_min != null && (
                             <Text span c="dimmed">
-                              /{trendData.statistics.secondary_min.toFixed(0)}
+                              /
+                              {formatReading(
+                                trendData.statistics.secondary_min
+                              )}
                             </Text>
                           )}
                           {' - '}
-                          {trendData.statistics.max.toFixed(0)}
+                          {formatReading(trendData.statistics.max)}
                           {trendData.statistics.secondary_max != null && (
                             <Text span c="dimmed">
-                              /{trendData.statistics.secondary_max.toFixed(0)}
+                              /
+                              {formatReading(
+                                trendData.statistics.secondary_max
+                              )}
                             </Text>
                           )}
                         </Text>

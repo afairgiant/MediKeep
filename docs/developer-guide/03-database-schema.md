@@ -615,7 +615,7 @@ JUNCTION TABLES (Many-to-Many)
 - `idx_allergies_patient_id` on patient_id
 
 **Business Rules**:
-- Allergen and reaction are required
+- Allergen is required; a missing reaction is stored as an empty string
 - medication_id set when allergy is to a specific medication
 - Critical allergies should be flagged with severe/life-threatening severity
 
@@ -658,7 +658,7 @@ JUNCTION TABLES (Many-to-Many)
 
 **Business Rules**:
 - At least one vital measurement required
-- BMI auto-calculated from height and weight when available
+- BMI derived by the server from the row's weight and height (client values ignored); null when either is missing or the result is outside 10-100. A legacy BMI stored without both measurements is kept until weight or height changes
 - recorded_date tracks when measurement was taken
 - A reading with `blood_donation_id` set is changed only through its blood donation; updating or
   deleting it through `/vitals` is refused (409)
