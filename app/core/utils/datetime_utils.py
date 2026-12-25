@@ -27,12 +27,12 @@ def get_facility_timezone() -> ZoneInfo:
     """Get facility timezone, initialized once on first call."""
     global FACILITY_TIMEZONE
     if FACILITY_TIMEZONE is None:
-        tz_name = os.getenv("TZ", "UTC")
+        tz_name = os.getenv("TZ") or "UTC"
         try:
             FACILITY_TIMEZONE = ZoneInfo(tz_name)
             logger.info(f"Timezone configured: {tz_name}")
-        except ZoneInfoNotFoundError:
-            logger.warning(f"Unknown timezone '{tz_name}', using UTC")
+        except (ZoneInfoNotFoundError, ValueError, OSError) as exc:
+            logger.warning(f"Cannot load timezone '{tz_name}', using UTC: {exc}")
             FACILITY_TIMEZONE = ZoneInfo("UTC")
     return FACILITY_TIMEZONE
 
