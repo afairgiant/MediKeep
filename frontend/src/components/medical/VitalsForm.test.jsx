@@ -61,7 +61,7 @@ describe('VitalsForm', () => {
     expect(notifySuccess).not.toHaveBeenCalled();
   });
 
-  it('keeps a stored pain score of 0 when the record is edited', async () => {
+  it('keeps a stored pain score and A1C of 0 when the record is edited', async () => {
     const onSave = vi.fn().mockResolvedValue(true);
     render(
       <VitalsForm
@@ -70,6 +70,7 @@ describe('VitalsForm', () => {
           patient_id: 1,
           recorded_date: '2026-01-15T10:00:00Z',
           pain_scale: 0,
+          a1c: 0,
         }}
         isEdit
         onSave={onSave}
@@ -78,10 +79,11 @@ describe('VitalsForm', () => {
     );
 
     expect(screen.getByPlaceholderText('e.g., 0')).toHaveValue('0');
+    expect(screen.getByPlaceholderText('e.g., 5.7')).toHaveValue('0');
 
     fireEvent.click(screen.getByRole('button', { name: /update vitals/i }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(onSave.mock.calls[0][0].pain_scale).toBe(0);
+    expect(onSave.mock.calls[0][0]).toMatchObject({ pain_scale: 0, a1c: 0 });
   });
 });

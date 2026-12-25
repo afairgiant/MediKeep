@@ -142,8 +142,7 @@ class TestCategoryTables:
             ]
         )
         text = " ".join(story_texts(story))
-        assert gen.translator.text("diagnosed_at_age", age=0) in text
-        assert "Diagnosed at age" not in text
+        assert "Diagnostiziert im Alter von 0" in text
 
 
 class TestHeadings:

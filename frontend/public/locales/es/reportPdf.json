@@ -388,7 +388,7 @@
     "unknownCondition": "Afección desconocida",
     "unknownMedication": "Medicamento desconocido",
     "ageValue": "edad {{age}}",
-    "diagnosedAtAge": "Diagnosticado a los {{age}} años",
+    "diagnosedAtAge": "Edad al diagnóstico: {{age}}",
     "occurrencesRecorded": "{{count}} aparición(es) registrada(s)",
     "recordsTruncated": "Nota: se muestran los primeros {{shown}} de {{total}} registros. Para obtener todos los datos, use la exportación CSV.",
     "attachmentsIncluded": "Archivos adjuntos: incluidos (indicados en cada registro; los archivos están en el ZIP)",
