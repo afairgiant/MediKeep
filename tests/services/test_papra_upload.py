@@ -15,6 +15,7 @@ from app.services.papra_client import (
     PapraUploadError,
     _PAPRA_DUPLICATE_SCAN_MAX_PAGES,
     build_papra_upload_payload,
+    quoted_papra_filename_query,
     utf8_file_content_disposition,
 )
 
@@ -166,7 +167,7 @@ async def test_duplicate_upload_reuses_the_document_with_the_same_hash():
         },
         "reused": True,
     }
-    assert session.get_calls[0]["searchQuery"] == "scan.pdf"
+    assert session.get_calls[0]["searchQuery"] == '"scan.pdf"'
 
 
 @pytest.mark.asyncio
@@ -189,7 +190,7 @@ async def test_duplicate_upload_pages_until_the_hash_is_found():
     result = await _client(session).upload_document(CONTENT, "scan.pdf")
 
     assert result["document_id"] == "doc_existing"
-    assert session.get_calls[0]["searchQuery"] == "scan.pdf"
+    assert session.get_calls[0]["searchQuery"] == '"scan.pdf"'
     assert [call.get("searchQuery") for call in session.get_calls[1:]] == [None, None]
     assert [call["pageIndex"] for call in session.get_calls] == [0, 0, 1]
 
@@ -217,7 +218,7 @@ async def test_duplicate_filename_search_falls_back_when_the_hash_is_on_another_
     result = await _client(session).upload_document(CONTENT, "scan.pdf")
 
     assert result["document_id"] == "doc_existing"
-    assert session.get_calls[0]["searchQuery"] == "scan.pdf"
+    assert session.get_calls[0]["searchQuery"] == '"scan.pdf"'
     assert "searchQuery" not in session.get_calls[1]
 
 
@@ -238,7 +239,7 @@ async def test_duplicate_filename_search_falls_back_to_a_capped_scan():
     ] + [late_match]
     session = _PagedSession(
         _FakeResponse(409, body=ALREADY_EXISTS),
-        {"scan.pdf": filename_pages, "": fallback_pages},
+        {'"scan.pdf"': filename_pages, "": fallback_pages},
     )
 
     with pytest.raises(PapraDuplicateDocumentError) as raised:
@@ -248,12 +249,39 @@ async def test_duplicate_filename_search_falls_back_to_a_capped_scan():
     assert raised.value.integration_message == PAPRA_DUPLICATE_UNRESOLVED_MESSAGE
     assert len(session.get_calls) == _PAPRA_DUPLICATE_SCAN_MAX_PAGES * 2
     assert [call.get("searchQuery") for call in session.get_calls] == (
-        ["scan.pdf"] * _PAPRA_DUPLICATE_SCAN_MAX_PAGES
+        ['"scan.pdf"'] * _PAPRA_DUPLICATE_SCAN_MAX_PAGES
         + [None] * _PAPRA_DUPLICATE_SCAN_MAX_PAGES
     )
     assert [call["pageIndex"] for call in session.get_calls] == list(
         range(_PAPRA_DUPLICATE_SCAN_MAX_PAGES)
     ) * 2
+
+
+@pytest.mark.asyncio
+async def test_duplicate_lookup_quotes_filenames_that_contain_colons():
+    session = _FakeSession(
+        _FakeResponse(409, body=ALREADY_EXISTS),
+        get_responses=[
+            _list_page(
+                [
+                    {
+                        "id": "doc_existing",
+                        "originalSha256Hash": DIGEST,
+                        "name": GEORGIAN_NAME,
+                    }
+                ]
+            )
+        ],
+    )
+
+    result = await _client(session).upload_document(CONTENT, GEORGIAN_NAME)
+
+    assert result["document_id"] == "doc_existing"
+    assert session.get_calls[0]["searchQuery"] == f'"{GEORGIAN_NAME}"'
+
+
+def test_quoted_filename_query_escapes_backslashes_and_quotes():
+    assert quoted_papra_filename_query('scan "a\\b".pdf') == '"scan \\"a\\\\b\\".pdf"'
 
 
 @pytest.mark.asyncio

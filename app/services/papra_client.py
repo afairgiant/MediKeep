@@ -112,6 +112,12 @@ def _is_document_already_exists(status: int, error_text: str) -> bool:
     return _papra_error_code(error_text) == PAPRA_DOCUMENT_ALREADY_EXISTS_CODE
 
 
+def quoted_papra_filename_query(filename: str) -> str:
+    """Return a Papra search query that matches ``filename`` as literal text."""
+    escaped = filename.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
 def utf8_file_content_disposition(filename: str) -> str:
     """Return a Content-Disposition value that preserves a UTF-8 upload filename."""
     fallback = []
@@ -338,7 +344,9 @@ class PapraClient:
         wanted = sha256.strip().lower()
         if filename:
             matched = await self._scan_documents_for_hash(
-                wanted, query=filename, max_pages=_PAPRA_DUPLICATE_SCAN_MAX_PAGES
+                wanted,
+                query=quoted_papra_filename_query(filename),
+                max_pages=_PAPRA_DUPLICATE_SCAN_MAX_PAGES,
             )
             if matched:
                 return matched
