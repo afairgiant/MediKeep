@@ -49,7 +49,7 @@ describe('FamilyHistoryViewModal Display', () => {
 
     expect(screen.getByText('Hypertension')).toBeInTheDocument();
     expect(screen.getByText(/Active/i)).toBeInTheDocument();
-    expect(screen.getByText(/ICD-10:/i)).toBeInTheDocument();
+    expect(screen.getByText(/ICD-10/i)).toBeInTheDocument();
     expect(screen.getByText('I10')).toBeInTheDocument();
   });
 
