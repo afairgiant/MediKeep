@@ -502,6 +502,7 @@
     "latest": "最新",
     "noData": "无趋势数据可用",
     "noDataDescription": "此检验组件没有历史数据点。",
+    "noStatusNote": "无状态或不确定：{{count}}",
     "normalLabel": "正常：",
     "range": "范围",
     "showing": "显示：",

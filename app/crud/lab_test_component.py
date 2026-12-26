@@ -17,6 +17,10 @@ from app.schemas.lab_test_component import (
     LabTestComponentUpdate,
 )
 from app.services.canonical_test_matching import canonical_test_matching
+from app.utils.trend_statistics import (
+    compute_status_trend_direction,
+    compute_trend_direction,
+)
 
 
 @dataclass
@@ -789,7 +793,6 @@ class CRUDLabTestComponent(
         plus trend direction for each unique test.
         """
         from app.models.labs import LabResult
-        from app.utils.trend_statistics import compute_trend_direction
 
         query = (
             db.query(self.model)
@@ -856,19 +859,7 @@ class CRUDLabTestComponent(
                 if len(values) >= 3:
                     trend = compute_trend_direction(list(reversed(values)))
             else:
-                # Qualitative trend based on abnormal rate shift
-                if len(group) >= 4:
-                    mid = len(group) // 2
-                    recent_abnormal = sum(
-                        1 for c in group[:mid] if c.status != "normal"
-                    )
-                    older_abnormal = sum(1 for c in group[mid:] if c.status != "normal")
-                    recent_rate = recent_abnormal / mid
-                    older_rate = older_abnormal / (len(group) - mid)
-                    if recent_rate > older_rate + 0.15:
-                        trend = "worsening"
-                    elif recent_rate < older_rate - 0.15:
-                        trend = "improving"
+                trend = compute_status_trend_direction(group)
 
             # Use canonical_test_name for trend matching when available,
             # mirroring the exclusive matching logic in get_by_patient_and_test_name

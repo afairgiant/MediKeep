@@ -344,6 +344,14 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
     }
   }, [patientId, loadTrendData, onMutate, t, onDeleteLegacyResult]);
 
+  // Readings the server counts as neither normal nor abnormal: no status, or
+  // an inconclusive one.
+  const noStatusCount = trendData
+    ? trendData.statistics.count -
+      trendData.statistics.normal_count -
+      trendData.statistics.abnormal_count
+    : 0;
+
   const getTrendIcon = () => {
     if (!trendData) return <IconMinus size={18} />;
 
@@ -820,6 +828,14 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
                     </>
                   )}
               </Group>
+
+              {noStatusCount > 0 && (
+                <Text size="xs" c="dimmed">
+                  {t('labresults:trends.noStatusNote', {
+                    count: noStatusCount,
+                  })}
+                </Text>
+              )}
             </Stack>
           </Paper>
         )}

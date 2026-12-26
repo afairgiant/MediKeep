@@ -209,3 +209,81 @@ class TestQuantitativeStatsUnchanged:
         ]
         stats = calculate_trend_statistics(components)
         assert stats.trend_direction == "decreasing"
+
+
+class TestStatusStatistics:
+    """Status counts cover every point with a status, whatever its type (#1428)."""
+
+    def _assert_status(self, stats, count, normal, abnormal, percent):
+        assert stats.count == count
+        assert stats.normal_count == normal
+        assert stats.abnormal_count == abnormal
+        assert stats.time_in_range_percent == percent
+
+    def test_mixed_series_counts_every_point(self):
+        components = [
+            _make_quant(None, status="normal", result_type="status_only"),
+            _make_quant(10.0),
+            _make_quant(8.0),
+            _make_quant(6.0),
+        ]
+        stats = calculate_trend_statistics(components)
+        self._assert_status(stats, 4, 4, 0, 100.0)
+        assert stats.latest == 10.0
+        assert stats.average == 8.0
+
+    def test_mixed_series_abnormal_non_numeric_points(self):
+        components = [
+            _make_quant(5.0),
+            _make_quant(None, status="borderline", result_type="status_only"),
+            _make_qual("positive"),
+        ]
+        stats = calculate_trend_statistics(components)
+        self._assert_status(stats, 3, 1, 2, 33.3)
+
+    def test_points_without_status_are_not_abnormal(self):
+        components = [
+            _make_quant(5.0),
+            _make_quant(6.0, status="high"),
+            _make_quant(7.0, status=None),
+            _make_quant(8.0, status=""),
+        ]
+        stats = calculate_trend_statistics(components)
+        self._assert_status(stats, 4, 1, 1, 50.0)
+
+    def test_no_statuses_gives_no_percentage(self):
+        stats = calculate_trend_statistics([_make_quant(5.0, status=None)])
+        self._assert_status(stats, 1, 0, 0, None)
+
+    def test_quantitative_points_without_values_keep_statuses(self):
+        components = [
+            _make_quant(None),
+            _make_quant(None, status="low", result_type="status_only"),
+        ]
+        stats = calculate_trend_statistics(components)
+        self._assert_status(stats, 2, 1, 1, 50.0)
+
+    def test_points_without_status_do_not_affect_trend(self):
+        # Newest first. Counted as abnormal, the statusless points would make
+        # this "worsening"; the readings with a status are all normal.
+        unknown = SimpleNamespace(
+            qualitative_value=None, status=None, result_type="status_only", value=None
+        )
+        components = [unknown, unknown] + [_make_qual("negative")] * 4
+        assert calculate_trend_statistics(components).trend_direction == "stable"
+
+        components = [_make_qual("positive")] * 2 + [_make_qual("negative")] * 2
+        components.insert(1, unknown)
+        assert calculate_trend_statistics(components).trend_direction == "worsening"
+
+    def test_inconclusive_is_neither_normal_nor_abnormal(self):
+        inconclusive = SimpleNamespace(
+            qualitative_value=None,
+            status="inconclusive",
+            result_type="status_only",
+            value=None,
+        )
+        components = [inconclusive] * 2 + [_make_qual("negative")] * 4
+        stats = calculate_trend_statistics(components)
+        self._assert_status(stats, 6, 4, 0, 100.0)
+        assert stats.trend_direction == "stable"
