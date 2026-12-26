@@ -503,6 +503,7 @@
     "latest": "Laatste",
     "noData": "Geen trendgegevens beschikbaar",
     "noDataDescription": "Er zijn geen historische datapunten voor dit testcomponent.",
+    "noStatusNote": "Zonder status of niet-conclusief: {{count}}",
     "normalLabel": "Normaal:",
     "range": "Bereik",
     "showing": "Weergave:",

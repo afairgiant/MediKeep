@@ -504,6 +504,7 @@
     "latest": "Latest",
     "noData": "No trend data available",
     "noDataDescription": "There are no historical data points for this test component.",
+    "noStatusNote": "No status or inconclusive: {{count}}",
     "normalLabel": "Normal:",
     "range": "Range",
     "showing": "Showing:",

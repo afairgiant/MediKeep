@@ -509,6 +509,7 @@
     "latest": "Najnowszy",
     "noData": "Brak danych trendów",
     "noDataDescription": "Nie ma historycznych punktów danych dla tego składnika badania.",
+    "noStatusNote": "Bez statusu lub niejednoznaczne: {{count}}",
     "normalLabel": "Normalny:",
     "range": "Zakres",
     "showing": "Pokazano:",

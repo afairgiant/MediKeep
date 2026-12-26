@@ -503,6 +503,7 @@
     "latest": "Senaste",
     "noData": "Ingen trenddata tillgänglig",
     "noDataDescription": "Det finns inga historiska datapunkter för denna testkomponent.",
+    "noStatusNote": "Utan status eller oklara: {{count}}",
     "normalLabel": "Normalt:",
     "range": "Intervall",
     "showing": "Visar:",
