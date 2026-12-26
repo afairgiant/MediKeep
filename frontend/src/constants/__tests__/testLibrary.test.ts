@@ -8,6 +8,7 @@
 import { describe, test, expect } from 'vitest';
 import {
   searchTests,
+  findExactTestMatch,
   getMatchedCommonName,
   getAutocompleteOptions,
   getTestByName,
@@ -67,6 +68,35 @@ describe('searchTests', () => {
 
   test('unknown query returns no results', () => {
     expect(searchTests('zzzzznotarealtest')).toEqual([]);
+  });
+});
+
+describe('findExactTestMatch', () => {
+  test('links an exact alias and ignores a prefix or substring of that alias', () => {
+    expect(findExactTestMatch('H. pylori IgG')?.test_name).toBe(
+      'Helicobacter pylori IgG'
+    );
+    expect(findExactTestMatch('Postprandial Insulin 2h')?.test_name).toBe(
+      'Insulin, 2-Hour Postprandial'
+    );
+    expect(findExactTestMatch('Temps de Quick (%)')?.test_name).toBe(
+      'Prothrombin Activity'
+    );
+    expect(findExactTestMatch('H. pylori')).toBeUndefined();
+    expect(findExactTestMatch('Postprandial Insulin')).toBeUndefined();
+    expect(findExactTestMatch('Temps de Quick')).toBeUndefined();
+  });
+
+  test('leaves fuzzy suggestions available for those partial names', () => {
+    expect(searchTests('H. pylori', 1)[0]?.test_name).toBe(
+      'Helicobacter pylori IgG'
+    );
+    expect(searchTests('Postprandial Insulin', 1)[0]?.test_name).toBe(
+      'Insulin, 2-Hour Postprandial'
+    );
+    expect(searchTests('Temps de Quick', 1)[0]?.test_name).toBe(
+      'Prothrombin Activity'
+    );
   });
 });
 
