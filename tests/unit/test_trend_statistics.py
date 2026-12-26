@@ -276,6 +276,17 @@ class TestStatusStatistics:
         components.insert(1, unknown)
         assert calculate_trend_statistics(components).trend_direction == "worsening"
 
+        # The statusless reading must not shift where the halves split: counted
+        # as normal, it would turn this into "improving".
+        components = [
+            unknown,
+            _make_qual("negative"),
+            _make_qual("positive"),
+            _make_qual("negative"),
+            _make_qual("negative"),
+        ]
+        assert calculate_trend_statistics(components).trend_direction == "worsening"
+
     def test_inconclusive_is_neither_normal_nor_abnormal(self):
         inconclusive = SimpleNamespace(
             qualitative_value=None,
