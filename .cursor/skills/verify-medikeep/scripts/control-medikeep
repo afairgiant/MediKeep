@@ -8,13 +8,17 @@ EVIDENCE_ROOT="${MEDIKEEP_VERIFY_EVIDENCE:-/tmp/medikeep-verify-evidence}"
 RUN_ID_FILE="$STATE_DIR/run_id"
 BACKEND_PID_FILE="$STATE_DIR/backend.pid"
 FRONTEND_PID_FILE="$STATE_DIR/frontend.pid"
+CONTAINER_ID_FILE="$STATE_DIR/db.container"
 ENV_FILE="$STATE_DIR/env"
 DB_CONTAINER="medikeep-verify-db"
+DB_LABEL="medikeep.verify"
 DB_PORT=5433
 BACKEND_PORT=8000
 FRONTEND_PORT=3000
 BACKEND_URL="http://127.0.0.1:${BACKEND_PORT}"
 FRONTEND_URL="http://127.0.0.1:${FRONTEND_PORT}"
+ADMIN_PASSWORD="admin123"
+CURL=(curl -fsS --connect-timeout 2 --max-time 5)
 
 die() { echo "control-medikeep: $*" >&2; exit 1; }
 
@@ -30,13 +34,32 @@ pid_alive() {
   [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null
 }
 
+pid_start_time() {
+  ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//;s/ *$//'
+}
+
+# A pid file holds "<pid>" on line 1 and its process start time on line 2.
+# Prints the pid only while that exact process is still running, so a reused
+# pid never inherits authority over this run.
+owned_pid() {
+  local file="$1" pid recorded current
+  [[ -f "$file" ]] || return 1
+  pid="$(sed -n 1p "$file")"
+  recorded="$(sed -n 2p "$file")"
+  [[ -n "$pid" && -n "$recorded" ]] || return 1
+  pid_alive "$pid" || return 1
+  current="$(pid_start_time "$pid")"
+  [[ "$current" == "$recorded" ]] || return 1
+  echo "$pid"
+}
+
 kill_tree() {
-  local pid="$1" child
+  local pid="$1" signal="${2:-TERM}" child
   [[ -n "$pid" ]] || return 0
   for child in $(pgrep -P "$pid" 2>/dev/null || true); do
-    kill_tree "$child"
+    kill_tree "$child" "$signal"
   done
-  kill "$pid" 2>/dev/null || true
+  kill "-$signal" "$pid" 2>/dev/null || true
 }
 
 descendant_or_self() {
@@ -47,11 +70,6 @@ descendant_or_self() {
     current="$(ps -o ppid= -p "$current" 2>/dev/null | tr -d ' ')"
   done
   return 1
-}
-
-read_pid() {
-  local file="$1"
-  [[ -f "$file" ]] && cat "$file" || true
 }
 
 our_pid_owns_port() {
@@ -65,8 +83,9 @@ our_pid_owns_port() {
 }
 
 daemon_start() {
-  local pidfile="$1" logfile="$2" cwd="$3"
+  local pidfile="$1" logfile="$2" cwd="$3" pid
   shift 3
+  rm -f "$pidfile"
   "$ROOT/.venv/bin/python" - "$pidfile" "$logfile" "$cwd" "$@" <<'PY'
 import os
 import sys
@@ -94,16 +113,18 @@ PY
     (( i < 50 )) || die "failed to daemonize: $*"
     sleep 0.1
   done
+  pid="$(sed -n 1p "$pidfile")"
+  printf '%s\n%s\n' "$pid" "$(pid_start_time "$pid")" > "$pidfile"
 }
 
 wait_http() {
-  local url="$1" timeout="${2:-90}" i=0
-  while (( i < timeout )); do
-    if curl -fsS "$url" >/dev/null 2>&1; then
+  local url="$1" timeout="${2:-90}" deadline
+  deadline=$((SECONDS + timeout))
+  while (( SECONDS < deadline )); do
+    if "${CURL[@]}" "$url" >/dev/null 2>&1; then
       return 0
     fi
     sleep 1
-    i=$((i + 1))
   done
   return 1
 }
@@ -116,6 +137,14 @@ load_env() {
   set +a
 }
 
+# Removes the fixed-name container only when this tooling created it.
+remove_stale_container() {
+  local label
+  label="$(docker inspect -f "{{ index .Config.Labels \"$DB_LABEL\" }}" "$DB_CONTAINER" 2>/dev/null)" || return 0
+  [[ "$label" == "1" ]] || die "container $DB_CONTAINER exists but was not created by control-medikeep; remove it yourself"
+  docker rm -f "$DB_CONTAINER" >/dev/null || die "could not remove stale $DB_CONTAINER"
+}
+
 cmd_launch() {
   need_cmd docker
   need_cmd curl
@@ -123,9 +152,10 @@ cmd_launch() {
   [[ -x "$ROOT/.venv/bin/python" ]] || die "missing $ROOT/.venv; create it and install requirements.txt"
   [[ -d "$ROOT/frontend/node_modules" ]] || die "missing frontend/node_modules; run npm install in frontend/"
 
-  if [[ -f "$BACKEND_PID_FILE" ]] && pid_alive "$(read_pid "$BACKEND_PID_FILE")"; then
+  if owned_pid "$BACKEND_PID_FILE" >/dev/null || owned_pid "$FRONTEND_PID_FILE" >/dev/null; then
     die "verification instance already running; run doctor or stop"
   fi
+  [[ -f "$CONTAINER_ID_FILE" ]] && die "a previous run left $CONTAINER_ID_FILE; run control-medikeep stop first"
 
   local occupants
   occupants="$(port_pids "$BACKEND_PORT")$(port_pids "$FRONTEND_PORT")"
@@ -137,28 +167,30 @@ cmd_launch() {
   local run_id
   run_id="$(date +%Y%m%dT%H%M%S)-$$"
   echo "$run_id" > "$RUN_ID_FILE"
-  mkdir -p "$EVIDENCE_ROOT/$run_id" "$STATE_DIR/uploads" "$STATE_DIR/logs" "$STATE_DIR/backups"
+  mkdir -p "$EVIDENCE_ROOT/$run_id" "$STATE_DIR/uploads" "$STATE_DIR/trash" "$STATE_DIR/logs" "$STATE_DIR/backups"
 
-  docker rm -f "$DB_CONTAINER" >/dev/null 2>&1 || true
+  remove_stale_container
   docker run -d \
     --name "$DB_CONTAINER" \
+    --label "$DB_LABEL=1" \
+    --label "$DB_LABEL.run=$run_id" \
     -e POSTGRES_DB=medikeep_verify \
     -e POSTGRES_USER=medikeep \
     -e POSTGRES_PASSWORD=verify_password \
-    -p "${DB_PORT}:5432" \
-    postgres:15-alpine >/dev/null
+    -p "127.0.0.1:${DB_PORT}:5432" \
+    postgres:15-alpine > "$CONTAINER_ID_FILE"
 
   local i=0
   until docker exec "$DB_CONTAINER" pg_isready -U medikeep -d medikeep_verify >/dev/null 2>&1; do
     i=$((i + 1))
-    (( i < 60 )) || die "postgres did not become ready"
+    (( i < 60 )) || { cmd_stop || true; die "postgres did not become ready"; }
     sleep 1
   done
   # pg_isready can succeed before init finishes accepting password auth
   i=0
   until docker exec "$DB_CONTAINER" psql -U medikeep -d medikeep_verify -c 'SELECT 1' >/dev/null 2>&1; do
     i=$((i + 1))
-    (( i < 60 )) || die "postgres did not accept queries"
+    (( i < 60 )) || { cmd_stop || true; die "postgres did not accept queries"; }
     sleep 1
   done
 
@@ -171,29 +203,25 @@ DB_NAME=medikeep_verify
 DB_USER=medikeep
 DB_PASSWORD=verify_password
 SECRET_KEY=medikeep-verify-secret-not-for-production
+ADMIN_DEFAULT_PASSWORD=$ADMIN_PASSWORD
 DEBUG=true
 ENABLE_API_DOCS=true
 LOG_LEVEL=INFO
 APP_NAME=MediKeep
 UPLOAD_DIR=$STATE_DIR/uploads
+TRASH_DIR=$STATE_DIR/trash
 BACKUP_DIR=$STATE_DIR/backups
 LOG_DIR=$STATE_DIR/logs
 EOF
 
+  # load_env exports every variable above; dotenv in the app never overrides them.
   load_env
-  (
-    cd "$ROOT"
-    export DATABASE_URL DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD SECRET_KEY DEBUG ENABLE_API_DOCS LOG_LEVEL UPLOAD_DIR BACKUP_DIR LOG_DIR
-    "$ROOT/.venv/bin/alembic" upgrade head
-  ) >"$STATE_DIR/alembic.log" 2>&1 || {
+  (cd "$ROOT" && "$ROOT/.venv/bin/alembic" upgrade head) >"$STATE_DIR/alembic.log" 2>&1 || {
     cat "$STATE_DIR/alembic.log" >&2
     cmd_stop || true
     die "alembic upgrade failed"
   }
 
-  load_env
-  export DATABASE_URL DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD SECRET_KEY DEBUG ENABLE_API_DOCS LOG_LEVEL UPLOAD_DIR BACKUP_DIR LOG_DIR
-  # Do not load a developer's .env over this isolated DATABASE_URL: dotenv does not override existing vars.
   daemon_start "$BACKEND_PID_FILE" "$STATE_DIR/backend.log" "$ROOT" \
     "$ROOT/.venv/bin/uvicorn" app.main:app --host 127.0.0.1 --port "$BACKEND_PORT"
 
@@ -203,11 +231,8 @@ EOF
     die "backend did not become healthy at $BACKEND_URL/health"
   }
 
-  # Startup creates the default admin only after migrations; confirm login is possible.
-  wait_http "$BACKEND_URL/health" 5 || true
-
-  export BROWSER=none
-  daemon_start "$FRONTEND_PID_FILE" "$STATE_DIR/frontend.log" "$ROOT/frontend" \
+  # A VITE_API_URL from the caller's shell would send browser requests past the /api proxy.
+  BROWSER=none VITE_API_URL=/api/v1 daemon_start "$FRONTEND_PID_FILE" "$STATE_DIR/frontend.log" "$ROOT/frontend" \
     npx vite --host 127.0.0.1 --port "$FRONTEND_PORT" --strictPort
 
   wait_http "$FRONTEND_URL" 90 || {
@@ -220,27 +245,26 @@ EOF
   echo "frontend=$FRONTEND_URL"
   echo "backend=$BACKEND_URL"
   echo "evidence=$EVIDENCE_ROOT/$run_id"
-  echo "login=admin / admin123  (first login forces a password change)"
+  echo "login=admin / $ADMIN_PASSWORD  (first login forces a password change)"
 }
 
 cmd_doctor() {
   need_cmd curl
   load_env
-  local backend_pid frontend_pid health frontend_body
-  backend_pid="$(read_pid "$BACKEND_PID_FILE")"
-  frontend_pid="$(read_pid "$FRONTEND_PID_FILE")"
-
-  pid_alive "$backend_pid" || die "backend pid $backend_pid is not running"
-  pid_alive "$frontend_pid" || die "frontend pid $frontend_pid is not running"
+  local backend_pid frontend_pid health frontend_body container_id
+  backend_pid="$(owned_pid "$BACKEND_PID_FILE")" || die "verification backend from this run is not running"
+  frontend_pid="$(owned_pid "$FRONTEND_PID_FILE")" || die "verification frontend from this run is not running"
   our_pid_owns_port "$BACKEND_PORT" "$backend_pid" || die "port $BACKEND_PORT is not owned by verification backend pid $backend_pid"
   our_pid_owns_port "$FRONTEND_PORT" "$frontend_pid" || die "port $FRONTEND_PORT is not owned by verification frontend pid $frontend_pid"
-  docker inspect -f '{{.State.Running}}' "$DB_CONTAINER" 2>/dev/null | grep -qx true || die "database container $DB_CONTAINER is not running"
 
-  health="$(curl -fsS "$BACKEND_URL/health")" || die "GET $BACKEND_URL/health failed"
+  container_id="$(cat "$CONTAINER_ID_FILE" 2>/dev/null)" || die "no recorded database container for this run"
+  docker inspect -f '{{.State.Running}}' "$container_id" 2>/dev/null | grep -qx true || die "database container $container_id is not running"
+
+  health="$("${CURL[@]}" "$BACKEND_URL/health")" || die "GET $BACKEND_URL/health failed"
   echo "$health" | grep -q '"app":"MediKeep"\|"app": "MediKeep"' || die "health app is not MediKeep: $health"
   echo "$health" | grep -q '"status":"ok"\|"status": "ok"' || die "health status is not ok: $health"
 
-  frontend_body="$(curl -fsS "$FRONTEND_URL/")" || die "GET $FRONTEND_URL/ failed"
+  frontend_body="$("${CURL[@]}" "$FRONTEND_URL/")" || die "GET $FRONTEND_URL/ failed"
   echo "$frontend_body" | grep -qi 'MediKeep\|root' || die "frontend HTML does not look like MediKeep"
 
   echo "doctor ok"
@@ -252,27 +276,39 @@ cmd_doctor() {
   echo "database=postgresql://medikeep@127.0.0.1:${DB_PORT}/medikeep_verify"
 }
 
-cmd_stop() {
-  local backend_pid frontend_pid
-  backend_pid="$(read_pid "$BACKEND_PID_FILE")"
-  frontend_pid="$(read_pid "$FRONTEND_PID_FILE")"
-
-  kill_tree "$frontend_pid"
-  kill_tree "$backend_pid"
+stop_daemon() {
+  local pidfile="$1" port="$2" pid listener
+  pid="$(owned_pid "$pidfile")" || { rm -f "$pidfile"; return 0; }
+  kill_tree "$pid" TERM
   sleep 1
-  pid_alive "$frontend_pid" && kill -9 "$frontend_pid" 2>/dev/null || true
-  pid_alive "$backend_pid" && kill -9 "$backend_pid" 2>/dev/null || true
-
-  local pid
-  for pid in $(port_pids "$FRONTEND_PORT"); do
-    descendant_or_self "$pid" "$frontend_pid" && kill "$pid" 2>/dev/null || true
+  if [[ "$(owned_pid "$pidfile" || true)" == "$pid" ]]; then
+    kill_tree "$pid" KILL
+  fi
+  for listener in $(port_pids "$port"); do
+    descendant_or_self "$listener" "$pid" && kill "$listener" 2>/dev/null || true
   done
-  for pid in $(port_pids "$BACKEND_PORT"); do
-    descendant_or_self "$pid" "$backend_pid" && kill "$pid" 2>/dev/null || true
-  done
+  rm -f "$pidfile"
+}
 
-  docker rm -f "$DB_CONTAINER" >/dev/null 2>&1 || true
-  rm -f "$BACKEND_PID_FILE" "$FRONTEND_PID_FILE"
+cmd_stop() {
+  stop_daemon "$FRONTEND_PID_FILE" "$FRONTEND_PORT"
+  stop_daemon "$BACKEND_PID_FILE" "$BACKEND_PORT"
+
+  if [[ -f "$CONTAINER_ID_FILE" ]]; then
+    local container_id
+    container_id="$(cat "$CONTAINER_ID_FILE")"
+    if docker inspect "$container_id" >/dev/null 2>&1; then
+      docker rm -f "$container_id" >/dev/null || {
+        echo "control-medikeep: could not remove database container $container_id; cleanup is incomplete. Retry stop once Docker is available." >&2
+        return 1
+      }
+    elif ! docker info >/dev/null 2>&1; then
+      echo "control-medikeep: Docker is unavailable, so database container $container_id may still be running. Retry stop once Docker is available." >&2
+      return 1
+    fi
+    rm -f "$CONTAINER_ID_FILE"
+  fi
+
   echo "stopped verification instance; evidence remains under $EVIDENCE_ROOT"
 }
 

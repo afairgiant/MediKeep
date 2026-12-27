@@ -28,8 +28,8 @@ Preconditions:
 - **Reject bad password.** Fill `Username` with `admin`, `Password` with `wrong-password`, choose `Sign In`. The page stays on login and shows an error. The dashboard does not appear.
 - **First login.** Fill `Username` with `admin`, `Password` with `admin123`, choose `Sign In`. The heading `Password Change Required` appears.
 - **Set password.** Fill `Current Password` with `admin123`, `New Password` and `Confirm New Password` with `Verify123`, choose `Set New Password`. The dashboard loads.
+- **Proof.** Before signing out, screenshot the dashboard to the evidence dir as `sign-in/dashboard.png`. The screenshot shows MediKeep and a signed-in dashboard, not the login form.
 - **Protected route while signed out.** Sign out if a control is available, or use a fresh browser profile. Open `http://127.0.0.1:3000/medications`. The login form appears.
-- **Proof.** Screenshot the dashboard after the password change to `artifacts` under the evidence dir as `sign-in/dashboard.png`. The screenshot shows MediKeep and a signed-in dashboard, not the login form.
 
 ## Gotchas
 

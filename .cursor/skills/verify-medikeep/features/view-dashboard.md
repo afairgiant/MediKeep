@@ -24,9 +24,9 @@ Preconditions:
 
 - **Open dashboard.** Go to `http://127.0.0.1:3000/dashboard`. The page is the signed-in dashboard, not the login form. A search field with placeholder `Search medical records...` is visible.
 - **Patient context.** The default admin patient is present (first name `Admin`, last name `User` on a fresh install).
+- **Proof.** Before leaving the dashboard, save `view-dashboard/dashboard.png` in the evidence dir. The screenshot shows MediKeep and the signed-in dashboard.
 - **Open medications.** Open `/medications` from navigation or by URL. The heading `Medications` appears.
 - **Signed-out guard.** Sign out if possible, then open `/dashboard`. The login form appears.
-- **Proof.** Save `view-dashboard/dashboard.png` in the evidence dir. The screenshot shows MediKeep and the signed-in dashboard.
 
 ## Gotchas
 

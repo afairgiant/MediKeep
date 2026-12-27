@@ -101,7 +101,7 @@ Standards:
 .cursor/skills/verify-medikeep/scripts/control-medikeep stop
 ```
 
-Stops only the PIDs recorded at launch (and their children) and removes `medikeep-verify-db`. Never kill by process name (`uvicorn`, `node`, `vite`). Cleanup does not delete `/tmp/medikeep-verify-evidence/`. After cleanup, confirm the evidence files still exist.
+Stops only the PIDs recorded at launch (and their children), after checking each recorded start time still matches, and removes the database container recorded at launch. Exit 1 means Docker could not remove that container; fix Docker and run `stop` again. Never kill by process name (`uvicorn`, `node`, `vite`). Cleanup does not delete `/tmp/medikeep-verify-evidence/`. After cleanup, confirm the evidence files still exist.
 
 ## Helpers
 
