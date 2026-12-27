@@ -276,6 +276,89 @@ function readableRange(text: string, unit: string): string | null {
   return min !== null && max !== null && max <= min ? null : range;
 }
 
+/** Status from a value and its range. */
+export function deriveStatus(
+  value: number | null,
+  min: number | null,
+  max: number | null,
+  rangeText: string | null | undefined,
+  unit: string
+): ComponentStatus | undefined {
+  // Text keeps "<" and ">" strict; bounds given as numbers are inclusive
+  const range = readableRange(rangeText || '', unit);
+  return range
+    ? calculateStatus(value, null, null, range)
+    : calculateStatus(value, min, max);
+}
+
+const STATUS_WORDS = 'normal|high|low|abnormal|borderline|critical';
+
+// A status word that ends the line or a column (comma, tab or 2+ spaces)
+const STATUS_COLUMN = new RegExp(
+  String.raw`(?:^|[\s,;])(${STATUS_WORDS})(?:\s+(?:high|low))?[.!*]*(?=\s*$|\s*,|\t|\s{2,})`,
+  'i'
+);
+
+// A status word between the value and the range, but not one that starts a label
+const STATUS_AFTER_VALUE = new RegExp(
+  String.raw`^(?!normal\s*[\d<>≤≥])(${STATUS_WORDS})\b(?!\s*(?::|range|limit|value|risk))`,
+  'i'
+);
+
+// Parentheses holding something other than a status, such as a range and its label
+const NON_STATUS_PARENS = new RegExp(
+  String.raw`\((?!\s*(?:${STATUS_WORDS})(?:\s+(?:high|low))?\s*\))[^()]*\)`,
+  'gi'
+);
+
+/**
+ * The status in a line's status column, or next to its value or unit.
+ * `afterName` is the line without the test name.
+ */
+function readStatusColumn(
+  afterName: string,
+  value: string,
+  unit: string
+): string | undefined {
+  const next = afterName
+    .slice(afterName.indexOf(value) + value.length)
+    .trimStart();
+  // In "125 High mg/dL" the flag was read as the unit, so look before the unit too
+  const afterUnit =
+    unit && next.startsWith(unit) ? next.slice(unit.length).trimStart() : next;
+  const adjacent =
+    next.match(STATUS_AFTER_VALUE) ?? afterUnit.match(STATUS_AFTER_VALUE);
+  if (adjacent) return adjacent[1].toLowerCase();
+
+  const columns = afterName
+    .replace(NON_STATUS_PARENS, '  ')
+    .replace(/[()[\]]/g, '');
+  return columns.match(STATUS_COLUMN)?.[1].toLowerCase();
+}
+
+const HEADER_KEYWORDS =
+  /\b(?:test|name|value|result|unit|range|status|reference)s?\b/i;
+
+// A name followed by a number of its own, unlike the parts of a date
+const NAME_AND_NUMBER = /^.+?[\s:]+(?![0-9.,]*[/-]\d)[0-9.,]+/;
+
+// Column labels have nothing after a colon
+const TEXT_AFTER_COLON = /:\s*\S/;
+
+/** Whether a line holds column labels and no result. */
+function isHeaderLine(line: string): boolean {
+  return (
+    HEADER_KEYWORDS.test(line) &&
+    ![
+      QUALITATIVE_PATTERN,
+      TEXTUAL_PATTERN,
+      ...Object.values(REGEX_PATTERNS),
+      NAME_AND_NUMBER,
+      TEXT_AFTER_COLON,
+    ].some(pattern => pattern.test(line))
+  );
+}
+
 /** Apply a preview edit; a derived status follows the value and range. */
 function applyRowEdit(
   row: ParsedTestComponent,
@@ -292,16 +375,13 @@ function applyRowEdit(
       field === 'ref_range_max' ||
       field === 'ref_range_text')
   ) {
-    // Text keeps "<" and ">" strict; bounds typed as numbers are inclusive
-    const value = toNumber(edited.value);
-    const range = readableRange(edited.ref_range_text || '', edited.unit);
-    edited.status = range
-      ? calculateStatus(value, null, null, range)
-      : calculateStatus(
-          value,
-          toNumber(edited.ref_range_min),
-          toNumber(edited.ref_range_max)
-        );
+    edited.status = deriveStatus(
+      toNumber(edited.value),
+      toNumber(edited.ref_range_min),
+      toNumber(edited.ref_range_max),
+      edited.ref_range_text,
+      edited.unit
+    );
   }
   return edited;
 }
@@ -712,21 +792,12 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
         if (!trimmedLine) return;
 
         // Skip header lines if enabled
-        if (parseSettings.detectHeaders && index === 0) {
-          const headerKeywords = [
-            'test',
-            'name',
-            'value',
-            'result',
-            'unit',
-            'range',
-            'status',
-            'reference',
-          ];
-          const isHeader = headerKeywords.some(keyword =>
-            trimmedLine.toLowerCase().includes(keyword)
-          );
-          if (isHeader) return;
+        if (
+          parseSettings.detectHeaders &&
+          index === 0 &&
+          isHeaderLine(trimmedLine)
+        ) {
+          return;
         }
 
         let parsed: ParsedTestComponent | null = null;
@@ -868,25 +939,21 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
                 }
               }
 
-              // Parse status - check for [High], [Low], etc. first, then plain text
-              let statusMatch = trimmedLine.match(
+              // A [High] style flag, else the status column
+              const flagMatch = trimmedLine.match(
                 /\[(high|low|critical|abnormal|borderline)\]/i
               );
-              if (statusMatch) {
-                parsed.status = statusMatch[1].toLowerCase();
+              const reportedStatus = flagMatch
+                ? flagMatch[1].toLowerCase()
+                : readStatusColumn(
+                    trimmedLine.slice(match[1].length),
+                    match[2],
+                    unit
+                  );
+              if (reportedStatus) {
+                parsed.status = reportedStatus;
                 parsed.status_fixed = true;
-                confidence += 0.1;
-              } else {
-                // Fallback to plain text status (less common)
-                statusMatch = trimmedLine.match(
-                  /\b(normal|high|low|critical|abnormal|borderline)\b/i
-                );
-                if (statusMatch) {
-                  parsed.status = statusMatch[1].toLowerCase();
-                  // Kept even if the word is from a name or a label (#1442)
-                  parsed.status_fixed = true;
-                  confidence += 0.05;
-                }
+                confidence += flagMatch ? 0.1 : 0.05;
               }
 
               // Auto-detect abbreviations
@@ -897,27 +964,16 @@ const TestComponentBulkEntry: React.FC<TestComponentBulkEntryProps> = ({
                 confidence += 0.05;
               }
 
-              // Auto-calculate status if not already set and we have reference range data
-              if (!parsed.status && parsed.value !== null) {
-                if (
-                  typeof parsed.ref_range_min === 'number' &&
-                  typeof parsed.ref_range_max === 'number'
-                ) {
-                  // Full range
-                  if (parsed.value > parsed.ref_range_max)
-                    parsed.status = 'high';
-                  else if (parsed.value < parsed.ref_range_min)
-                    parsed.status = 'low';
-                  else parsed.status = 'normal';
-                } else if (typeof parsed.ref_range_max === 'number') {
-                  // Upper bound only (e.g., "< 0.41")
-                  parsed.status =
-                    parsed.value > parsed.ref_range_max ? 'high' : 'normal';
-                } else if (typeof parsed.ref_range_min === 'number') {
-                  // Lower bound only (e.g., "> 39")
-                  parsed.status =
-                    parsed.value < parsed.ref_range_min ? 'low' : 'normal';
-                }
+              // Auto-calculate status if the line did not give one
+              if (!parsed.status) {
+                parsed.status = deriveStatus(
+                  value,
+                  parsed.ref_range_min ?? null,
+                  parsed.ref_range_max ?? null,
+                  // Without separators, as the bounds above were read
+                  parsed.ref_range_text?.replace(/,/g, ''),
+                  unit
+                );
               }
 
               parsed.confidence = Math.min(confidence, 1.0);
