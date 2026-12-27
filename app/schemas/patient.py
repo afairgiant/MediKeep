@@ -81,7 +81,9 @@ class PatientRules(BaseModel):
     @field_validator("gender", check_fields=False)
     @classmethod
     def validate_gender(cls, v):
-        """Validate that the gender is one of the allowed values."""
+        """Trim the gender and check that it is one of the allowed values."""
+        if v is not None:
+            v = v.strip()
         return validate_gender(v, allow_empty_string=True)
 
     @field_validator("address", check_fields=False)
@@ -107,7 +109,10 @@ class PatientRules(BaseModel):
         """Validate height in inches (stored as imperial, converted from user's preferred units)."""
         # Written as a negated range so that NaN is refused
         if v is not None and not MIN_HEIGHT_INCHES <= v <= MAX_HEIGHT_INCHES:
-            raise ValueError("Height must be between 12 and 108 inches")
+            raise ValueError(
+                f"Height must be between {MIN_HEIGHT_INCHES:g} and "
+                f"{MAX_HEIGHT_INCHES:g} inches"
+            )
         return v
 
     @field_validator("weight", check_fields=False)
@@ -115,7 +120,10 @@ class PatientRules(BaseModel):
     def validate_weight(cls, v):
         """Validate weight in pounds (stored as imperial, converted from user's preferred units)."""
         if v is not None and not MIN_WEIGHT_POUNDS <= v <= MAX_WEIGHT_POUNDS:
-            raise ValueError("Weight must be between 1 and 992 pounds")
+            raise ValueError(
+                f"Weight must be between {MIN_WEIGHT_POUNDS:g} and "
+                f"{MAX_WEIGHT_POUNDS:g} pounds"
+            )
         return v
 
     @field_validator("physician_id", check_fields=False)

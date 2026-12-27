@@ -385,8 +385,8 @@ def update_patient(
     User must have edit permission for this patient.
 
     Common validation errors (422):
-    - Height must be between 12 and 108 inches
-    - Weight must be between 1-992 pounds
+    - Height must be between 11.8 and 108 inches
+    - Weight must be between 1 and 992.1 pounds
     - Birth date cannot be in the future or >150 years ago
     - Address must be at least 5 characters if provided
     - Blood type must be valid (A+, A-, B+, B-, AB+, AB-, O+, O-)

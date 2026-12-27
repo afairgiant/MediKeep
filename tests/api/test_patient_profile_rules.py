@@ -57,6 +57,8 @@ def test_invalid_value_is_refused(schema, field, value):
         ("blood_type", " ab+ ", "AB+"),
         ("blood_type", "", None),
         ("gender", "female", "F"),
+        ("gender", " female ", "F"),
+        ("gender", "   ", None),
         ("relationship_to_self", "", None),
         # What the form stores for its metric extremes (30-274 cm, 0.5-450 kg)
         ("height", 11.81, 11.81),
@@ -78,6 +80,19 @@ def test_update_leaves_empty_required_field_unset(schema, field, value):
     result = schema.model_validate({field: value})
 
     assert result.model_dump(exclude_unset=True) == {}
+
+
+@pytest.mark.parametrize("schema", SCHEMAS)
+@pytest.mark.parametrize(
+    "field,value,bounds",
+    [
+        ("height", 11.7, "between 11.8 and 108 inches"),
+        ("weight", 992.2, "between 1 and 992.1 pounds"),
+    ],
+)
+def test_refusal_states_the_enforced_bounds(schema, field, value, bounds):
+    with pytest.raises(ValidationError, match=bounds):
+        schema.model_validate({**BASE, field: value})
 
 
 def test_read_schema_returns_stored_values_unchanged():
