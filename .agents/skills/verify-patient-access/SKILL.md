@@ -48,7 +48,7 @@ A pass covers this matrix, not every route and not concurrent share updates.
 From the repo root, with the project venv:
 
 ```bash
-.venv/bin/python .cursor/skills/verify-patient-access/scripts/check_patient_access.py
+.venv/bin/python .agents/skills/verify-patient-access/scripts/check_patient_access.py
 ```
 
 Exit 0 prints `patient access matches the oracle`. Exit 1 prints mismatched cases in the terms above.
@@ -56,7 +56,7 @@ Exit 0 prints `patient access matches the oracle`. Exit 1 prints mismatched case
 Show the check can fail (broken privacy deny):
 
 ```bash
-.venv/bin/python .cursor/skills/verify-patient-access/scripts/check_patient_access.py --broken privacy
+.venv/bin/python .agents/skills/verify-patient-access/scripts/check_patient_access.py --broken privacy
 ```
 
 That run must exit 1. If it exits 0, the checker is not observing privacy and must be fixed.

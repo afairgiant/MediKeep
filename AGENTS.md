@@ -1,13 +1,16 @@
 # Agent notes for MediKeep
 
-MediKeep stores personal health records. Use fake data only. Never log or commit real patient information.
+MediKeep stores personal health records. Use fake data only. Never log, screenshot, or commit real patient names, identifiers, or medical details.
 
 ## Verify a change
 
-- UI or user-journey changes: follow `.cursor/skills/verify-medikeep/SKILL.md`. Launch the isolated stack with `control-medikeep`, drive the mapped feature in the browser, and keep proof under `/tmp/medikeep-verify-evidence/`.
-- Patient sharing, privacy, or access checks: follow `.cursor/skills/verify-patient-access/SKILL.md` and run `check_patient_access.py`.
+Project skills live in `.agents/skills/`. If your agent does not load them automatically, read the `SKILL.md` named below before starting.
+
+- UI or user-journey changes: follow `.agents/skills/verify-medikeep/SKILL.md`. Launch the isolated stack with `control-medikeep`, drive the mapped feature in a real browser, and keep proof under `/tmp/medikeep-verify-evidence/`. Unit tests alone do not prove a user-facing change.
+- Patient ownership, sharing, privacy, or `PatientAccessService` changes: follow `.agents/skills/verify-patient-access/SKILL.md` and run `check_patient_access.py`.
+- Do not drive a MediKeep instance the verification run did not start. Ports 3000 and 8000 belong to that run.
 - Backend unit tests: `pytest`. Frontend: `npm run test:run` in `frontend/`.
 
-## pstack
+## pstack (optional)
 
-This repo ships project-local verification skills. Contributors who use Cursor can install the pstack plugin and run `/setup-pstack`, then `/poteto-mode` for rigorous changes. See `docs/developer-guide/06-agent-verification.md`.
+pstack adds `/setup-pstack`, `/poteto-mode`, and other rigorous-workflow skills in Cursor and Claude Code. The verification skills above work without it. Setup per agent is in `docs/developer-guide/06-agent-verification.md`.

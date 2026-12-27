@@ -4,7 +4,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 
 ## Baseline preconditions
 
-- Launch with `.cursor/skills/verify-medikeep/scripts/control-medikeep launch`.
+- Launch with `.agents/skills/verify-medikeep/scripts/control-medikeep launch`.
 - UI: `http://127.0.0.1:3000`. API: `http://127.0.0.1:8000`.
 - Fresh database user: `admin` / `admin123`. First login requires a password change.
 - After the forced change, sign in as `admin` with the verification password (`Verify123` unless a run chose another).

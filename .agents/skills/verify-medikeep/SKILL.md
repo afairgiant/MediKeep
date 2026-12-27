@@ -16,7 +16,7 @@ Vite proxies `/api` to `http://localhost:8000` and listens on port 3000. Those t
 From the repo root:
 
 ```bash
-.cursor/skills/verify-medikeep/scripts/control-medikeep launch
+.agents/skills/verify-medikeep/scripts/control-medikeep launch
 ```
 
 That starts:
@@ -43,16 +43,16 @@ Prerequisites: Docker, repo `.venv` with `requirements.txt`, `frontend/node_modu
 ## Doctor
 
 ```bash
-.cursor/skills/verify-medikeep/scripts/control-medikeep doctor
+.agents/skills/verify-medikeep/scripts/control-medikeep doctor
 ```
 
 Read-only. It checks that this run's PIDs own ports 8000 and 3000, the verify Postgres container is up, `/health` names MediKeep, and the frontend responds. Run doctor first whenever the UI, login, or ports look wrong. If doctor fails, stop and relaunch; do not attach to a stranger's instance.
 
 ## Drive
 
-Harness: the real browser against `http://127.0.0.1:3000`, English UI. Prefer labels and accessible names over CSS position.
+Harness: a real browser against `http://127.0.0.1:3000`, English UI. Use whatever browser automation your agent has: Cursor's built-in browser, Playwright MCP, or Chrome DevTools MCP. Steps that say "evaluate in the page" mean that tool's JavaScript evaluation (`browser_cdp` `Runtime.evaluate` in Cursor, `browser_evaluate` in Playwright MCP, `evaluate_script` in Chrome DevTools MCP). With no browser tool, report that the UI cannot be verified; API calls are not a substitute. Prefer labels and accessible names over CSS position.
 
-`.cursor/skills/verify-medikeep/scripts/control-medikeep evidence-dir` prints the proof directory for this run.
+`.agents/skills/verify-medikeep/scripts/control-medikeep evidence-dir` prints the proof directory for this run.
 
 Stable handles:
 
@@ -98,7 +98,7 @@ Standards:
 ## Cleanup
 
 ```bash
-.cursor/skills/verify-medikeep/scripts/control-medikeep stop
+.agents/skills/verify-medikeep/scripts/control-medikeep stop
 ```
 
 Stops only the PIDs recorded at launch (and their children), after checking each recorded start time still matches, and removes the database container recorded at launch. Exit 1 means Docker could not remove that container; fix Docker and run `stop` again. Never kill by process name (`uvicorn`, `node`, `vite`). Cleanup does not delete `/tmp/medikeep-verify-evidence/`. After cleanup, confirm the evidence files still exist.

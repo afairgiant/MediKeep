@@ -786,7 +786,7 @@ npm run test:ui                     # Vitest UI (interactive)
 
 ## Agent verification
 
-Coding agents, and anyone proving a change in the real UI, should follow [Agent verification and pstack](06-agent-verification.md). Use the project skills under `.cursor/skills/` rather than driving a personal development database.
+Coding agents, and anyone proving a change in the real UI, should follow [Agent verification and pstack](06-agent-verification.md). Use the project skills under `.agents/skills/` rather than driving a personal development database.
 
 ---
 
