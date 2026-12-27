@@ -284,8 +284,11 @@ export function deriveStatus(
   rangeText: string | null | undefined,
   unit: string
 ): ComponentStatus | undefined {
+  // A parsed row's bounds were read without the separators its text still has
+  const hasBounds = min !== null || max !== null;
+  const text = hasBounds ? rangeText?.replace(/,/g, '') : rangeText;
   // Text keeps "<" and ">" strict; bounds given as numbers are inclusive
-  const range = readableRange(rangeText || '', unit);
+  const range = readableRange(text || '', unit);
   return range
     ? calculateStatus(value, null, null, range)
     : calculateStatus(value, min, max);
@@ -340,13 +343,19 @@ const HEADER_KEYWORDS =
   /\b(?:test|name|value|result|unit|range|status|reference)s?\b/i;
 
 // A name followed by a number of its own, unlike the parts of a date
-const NAME_AND_NUMBER = /^.+?[\s:]+(?![0-9.,]*[/-]\d)[0-9.,]+/;
+const NAME_AND_NUMBER =
+  /^.+?[\s:]+(?![0-9.,]*[/-]\d|\d+\.\d+\.\d)[0-9.,]+/;
+
+// Three or more column labels and nothing else, some perhaps numbered
+const NUMBERED_COLUMN_LABELS =
+  /^(?:(?:test|name|value|result|unit|range|status|reference|flag)s?\b[\s,]*(?:\d\b[\s,]*)?){3,}$/i;
 
 // Column labels have nothing after a colon
 const TEXT_AFTER_COLON = /:\s*\S/;
 
 /** Whether a line holds column labels and no result. */
 function isHeaderLine(line: string): boolean {
+  if (NUMBERED_COLUMN_LABELS.test(line)) return true;
   return (
     HEADER_KEYWORDS.test(line) &&
     ![

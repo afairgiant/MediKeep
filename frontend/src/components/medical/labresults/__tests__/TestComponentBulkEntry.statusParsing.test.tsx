@@ -144,6 +144,15 @@ describe('TestComponentBulkEntry statuses and header line', () => {
     ]);
   });
 
+  test('keeps a bound with a separator strict after a value edit', async () => {
+    await openPreviewWith('B12: 900 pg/mL (<1,200)');
+    fireEvent.change(screen.getByDisplayValue('900'), {
+      target: { value: '1200' },
+    });
+
+    expect((await savedRows()).map(row => row.status)).toEqual(['high']);
+  });
+
   test.each([
     'Testosterone: 500 ng/dL (300-1000)',
     'Testosterone 500',
@@ -168,6 +177,9 @@ describe('TestComponentBulkEntry statuses and header line', () => {
     'Test Name          Value    Unit     Range       Status',
     'Test,Value,Unit,Reference Range,Status',
     'Lab Results 01/05/2024',
+    'Lab Results 01.05.2024',
+    'Test Name          Result 1    Unit    Range',
+    'Test Name Result 1 Unit Range',
   ])('skips a header line: %s', async line => {
     await openPreviewWith(`${line}\nIron: 90 ug/dL (60-170)`);
     expect((await savedRows()).map(row => row.test_name)).toEqual(['Iron']);

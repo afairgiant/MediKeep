@@ -301,6 +301,8 @@ reported status is kept.
 
 **Limitations:**
 - Does not handle age/gender-specific ranges
+- A range typed in the preview with a thousands separator (`>1,500`) is not read, so it
+  gives no status
 
 ---
 
