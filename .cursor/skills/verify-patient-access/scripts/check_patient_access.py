@@ -37,9 +37,12 @@ from app.crud.user import user as user_crud  # noqa: E402
 from app.models.models import Patient, PatientShare, User  # noqa: E402
 from app.schemas.user import UserCreate  # noqa: E402
 from app.services import patient_access as patient_access_module  # noqa: E402
-from app.services.patient_access import PERMISSION_LEVELS, PatientAccessService  # noqa: E402
+from app.services.patient_access import PatientAccessService  # noqa: E402
 
 
+# Deliberately not app.services.patient_access.PERMISSION_LEVELS: a wrong
+# production table must not also change what the oracle expects.
+ORACLE_RANKS = {"view": 1, "edit": 2, "full": 3}
 PERMISSIONS = ("view", "edit", "full")
 SHARE_LEVELS = (None, "view", "edit", "full")
 PRIVACY = ("owner", "private")
@@ -64,9 +67,7 @@ def oracle(
         return False
     if expiry == "past":
         return False
-    user_level = PERMISSION_LEVELS.get(share_level, 0)
-    required_level = PERMISSION_LEVELS.get(required, 0)
-    return user_level >= required_level
+    return ORACLE_RANKS[share_level] >= ORACLE_RANKS[required]
 
 
 def make_user(db, username: str) -> User:

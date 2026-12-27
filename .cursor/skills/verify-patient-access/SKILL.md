@@ -20,7 +20,10 @@ This skill checks that promise on the real `PatientAccessService` code with gene
 Covered:
 
 - `app/services/patient_access.py`: `PatientAccessService.can_access_patient`, `_check_individual_sharing`, `accessible_patient_ids`
-- Callers that must keep using that service: `verify_patient_access` in `app/api/deps.py`
+
+Not covered, verify separately:
+
+- `verify_patient_access` in `app/api/deps.py` and other route callers. The checker never executes them, so a caller that skips the service or passes the wrong permission still passes this check.
 
 Out of scope:
 
@@ -36,7 +39,7 @@ A pass covers this matrix, not every route and not concurrent share updates.
 
 ## Coverage record
 
-- Files: `app/services/patient_access.py`, `app/api/deps.py` (`verify_patient_access`)
+- Files: `app/services/patient_access.py`
 - Last confirmed against commit: `2398cd98` plus the working tree that added this skill
 - When those files change after that commit, rerun the check and move the sync commit forward only after confirming the oracle still describes the code.
 
