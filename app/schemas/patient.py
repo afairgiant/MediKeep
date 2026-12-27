@@ -29,15 +29,111 @@ _OPTIONAL_FIELDS = [
     "relationship_to_self",
 ]
 
-_ALL_OPTIONAL_FIELDS = [
-    "first_name",
-    "last_name",
-    "birth_date",
-    *_OPTIONAL_FIELDS,
-]
+# Every patient has these, so an update cannot clear them
+_REQUIRED_FIELDS = ("first_name", "last_name", "birth_date")
+
+NAME_MAX_LENGTH = 100
+ADDRESS_MIN_LENGTH = 5
+ADDRESS_MAX_LENGTH = 500
+RELATIONSHIP_MAX_LENGTH = 30
+
+# Slightly wider than the form's 12-108 in and 1-992 lb, so that its metric
+# extremes (30 cm is 11.81 in, 450 kg is 992.08 lb) are accepted
+MIN_HEIGHT_INCHES = 11.8
+MAX_HEIGHT_INCHES = 108.0
+MIN_WEIGHT_POUNDS = 1.0
+MAX_WEIGHT_POUNDS = 992.1
 
 
-class PatientBase(BaseModel):
+class PatientRules(BaseModel):
+    """
+    Rules for the profile fields, shared by create and update on every route.
+
+    Declares no fields, so that each schema decides which of them are required.
+    """
+
+    @field_validator("first_name", check_fields=False)
+    @classmethod
+    def validate_first_name(cls, v):
+        """Trim the first name and refuse a blank one."""
+        if v is None:
+            return v
+        return validate_required_text(
+            v, max_length=NAME_MAX_LENGTH, field_name="First name"
+        )
+
+    @field_validator("last_name", check_fields=False)
+    @classmethod
+    def validate_last_name(cls, v):
+        """Trim the last name and refuse a blank one."""
+        if v is None:
+            return v
+        return validate_required_text(
+            v, max_length=NAME_MAX_LENGTH, field_name="Last name"
+        )
+
+    @field_validator("birth_date", check_fields=False)
+    @classmethod
+    def validate_birth_date(cls, v):
+        """Validate birth date is reasonable."""
+        return validate_date_not_future(v, field_name="Birth date", max_years_past=150)
+
+    @field_validator("gender", check_fields=False)
+    @classmethod
+    def validate_gender(cls, v):
+        """Validate that the gender is one of the allowed values."""
+        return validate_gender(v, allow_empty_string=True)
+
+    @field_validator("address", check_fields=False)
+    @classmethod
+    def validate_address(cls, v):
+        """Trim the address and check its length."""
+        return validate_text_field(
+            v,
+            max_length=ADDRESS_MAX_LENGTH,
+            min_length=ADDRESS_MIN_LENGTH,
+            field_name="Address",
+        )
+
+    @field_validator("blood_type", check_fields=False)
+    @classmethod
+    def validate_blood_type(cls, v):
+        """Validate blood type format."""
+        return validate_blood_type(v)
+
+    @field_validator("height", check_fields=False)
+    @classmethod
+    def validate_height(cls, v):
+        """Validate height in inches (stored as imperial, converted from user's preferred units)."""
+        # Written as a negated range so that NaN is refused
+        if v is not None and not MIN_HEIGHT_INCHES <= v <= MAX_HEIGHT_INCHES:
+            raise ValueError("Height must be between 12 and 108 inches")
+        return v
+
+    @field_validator("weight", check_fields=False)
+    @classmethod
+    def validate_weight(cls, v):
+        """Validate weight in pounds (stored as imperial, converted from user's preferred units)."""
+        if v is not None and not MIN_WEIGHT_POUNDS <= v <= MAX_WEIGHT_POUNDS:
+            raise ValueError("Weight must be between 1 and 992 pounds")
+        return v
+
+    @field_validator("physician_id", check_fields=False)
+    @classmethod
+    def validate_physician_id(cls, v):
+        """Validate physician ID."""
+        return validate_positive_id(v, field_name="Physician ID")
+
+    @field_validator("relationship_to_self", check_fields=False)
+    @classmethod
+    def validate_relationship_to_self(cls, v):
+        """Trim the relationship and check its length."""
+        return validate_text_field(
+            v, max_length=RELATIONSHIP_MAX_LENGTH, field_name="Relationship"
+        )
+
+
+class PatientBase(PatientRules):
     """
     Base Patient schema with common fields.
 
@@ -67,72 +163,6 @@ class PatientBase(BaseModel):
         """Convert empty strings to None for optional fields"""
         return empty_strings_to_none(values, _OPTIONAL_FIELDS)
 
-    @field_validator("first_name")
-    @classmethod
-    def validate_first_name(cls, v):
-        """Validate first name requirements."""
-        return validate_required_text(
-            v, max_length=50, field_name="First name", normalize_case="title"
-        )
-
-    @field_validator("last_name")
-    @classmethod
-    def validate_last_name(cls, v):
-        """Validate last name requirements."""
-        return validate_required_text(
-            v, max_length=50, field_name="Last name", normalize_case="title"
-        )
-
-    @field_validator("gender")
-    @classmethod
-    def validate_gender(cls, v):
-        """Validate that the gender is one of the allowed values."""
-        return validate_gender(v, allow_empty_string=True)
-
-    @field_validator("birth_date")
-    @classmethod
-    def validate_birth_date(cls, v):
-        """Validate birth date is reasonable."""
-        return validate_date_not_future(v, field_name="Birth date", max_years_past=150)
-
-    @field_validator("address")
-    @classmethod
-    def validate_address(cls, v):
-        """Validate address requirements."""
-        return validate_text_field(
-            v, max_length=200, min_length=5, field_name="Address"
-        )
-
-    @field_validator("blood_type")
-    @classmethod
-    def validate_blood_type(cls, v):
-        """Validate blood type format."""
-        return validate_blood_type(v)
-
-    @field_validator("height")
-    @classmethod
-    def validate_height(cls, v):
-        """Validate height in inches (stored as imperial, converted from user's preferred units)."""
-        if v is not None:
-            if v < 12.0 or v > 108.0:  # 1 foot to 9 feet, consistent with frontend
-                raise ValueError("Height must be between 12 and 108 inches")
-        return v
-
-    @field_validator("weight")
-    @classmethod
-    def validate_weight(cls, v):
-        """Validate weight in pounds (stored as imperial, converted from user's preferred units)."""
-        if v is not None:
-            if v < 1.0 or v > 992.0:  # Consistent with frontend validation ranges
-                raise ValueError("Weight must be between 1 and 992 pounds")
-        return v
-
-    @field_validator("physician_id")
-    @classmethod
-    def validate_physician_id(cls, v):
-        """Validate physician ID."""
-        return validate_positive_id(v, field_name="Physician ID")
-
 
 class PatientCreate(PatientBase):
     """
@@ -153,11 +183,12 @@ class PatientCreate(PatientBase):
     """
 
 
-class PatientUpdate(BaseModel):
+class PatientUpdate(PatientRules):
     """
     Schema for updating an existing patient.
 
     All fields are optional, so users can update only the fields they want to change.
+    A null or empty name or birth date is ignored, since neither can be cleared.
     Note: user_id should generally not be changed after creation.
 
     Example:
@@ -184,84 +215,15 @@ class PatientUpdate(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def convert_empty_strings_to_none(cls, values):
-        """Convert empty strings to None for optional fields"""
-        return empty_strings_to_none(values, _ALL_OPTIONAL_FIELDS)
-
-    @field_validator("first_name")
-    @classmethod
-    def validate_first_name(cls, v):
-        """Validate first name if provided."""
-        if v is None:
-            return v
-        if len(v.strip()) < 1:
-            raise ValueError("First name cannot be empty")
-        if len(v) > 50:
-            raise ValueError("First name must be less than 50 characters")
-        return v.strip().title()
-
-    @field_validator("last_name")
-    @classmethod
-    def validate_last_name(cls, v):
-        """Validate last name if provided."""
-        if v is None:
-            return v
-        if len(v.strip()) < 1:
-            raise ValueError("Last name cannot be empty")
-        if len(v) > 50:
-            raise ValueError("Last name must be less than 50 characters")
-        return v.strip().title()
-
-    @field_validator("gender")
-    @classmethod
-    def validate_gender(cls, v):
-        """Validate gender if provided."""
-        if v is None:
-            return v
-        return validate_gender(v)
-
-    @field_validator("birth_date")
-    @classmethod
-    def validate_birth_date(cls, v):
-        """Validate birth date if provided."""
-        return validate_date_not_future(v, field_name="Birth date", max_years_past=150)
-
-    @field_validator("address")
-    @classmethod
-    def validate_address(cls, v):
-        """Validate address if provided."""
-        return validate_text_field(
-            v, max_length=200, min_length=5, field_name="Address"
-        )
-
-    @field_validator("blood_type")
-    @classmethod
-    def validate_blood_type(cls, v):
-        """Validate blood type if provided."""
-        return validate_blood_type(v)
-
-    @field_validator("height")
-    @classmethod
-    def validate_height(cls, v):
-        """Validate height if provided (stored as inches, converted from user's preferred units)."""
-        if v is not None:
-            if v < 12.0 or v > 108.0:  # 1 foot to 9 feet, consistent with frontend
-                raise ValueError("Height must be between 12 and 108 inches")
-        return v
-
-    @field_validator("weight")
-    @classmethod
-    def validate_weight(cls, v):
-        """Validate weight if provided (stored as pounds, converted from user's preferred units)."""
-        if v is not None:
-            if v < 1.0 or v > 992.0:  # Consistent with frontend validation ranges
-                raise ValueError("Weight must be between 1 and 992 pounds")
-        return v
-
-    @field_validator("physician_id")
-    @classmethod
-    def validate_physician_id(cls, v):
-        """Validate physician ID if provided."""
-        return validate_positive_id(v, field_name="Physician ID")
+        """Convert empty strings to None, leaving required fields that are empty unset."""
+        if not isinstance(values, dict):
+            return values
+        kept = {
+            field: value
+            for field, value in values.items()
+            if not (field in _REQUIRED_FIELDS and value in (None, ""))
+        }
+        return empty_strings_to_none(kept, _OPTIONAL_FIELDS)
 
 
 class Patient(read_model(PatientBase)):
@@ -311,10 +273,10 @@ class Patient(read_model(PatientBase)):
             return None
         stripped = v.strip()
         # For response, silently handle invalid data rather than failing
-        if len(stripped) < 5:
+        if len(stripped) < ADDRESS_MIN_LENGTH:
             return None
-        if len(stripped) > 200:
-            return stripped[:200]
+        if len(stripped) > ADDRESS_MAX_LENGTH:
+            return stripped[:ADDRESS_MAX_LENGTH]
         return stripped
 
     model_config = ConfigDict(from_attributes=True)

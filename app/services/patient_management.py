@@ -2,7 +2,7 @@
 Patient Management Service - Enhanced patient CRUD operations with V1 ownership
 """
 
-from datetime import date, datetime
+from datetime import datetime
 from typing import List, Optional
 
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -19,6 +19,7 @@ from app.mcp.revocation import (
 )
 from app.models.models import Patient, PatientShare, User
 from app.models.practice import Practitioner
+from app.schemas.validators import validate_date_not_future
 from app.services.attachment_cleanup import (
     cleanup_attachments,
     find_patient_attachments,
@@ -89,8 +90,7 @@ class PatientManagementService:
                 raise ValueError("Invalid birth_date format. Use YYYY-MM-DD")
 
         # Validate birth_date is not in the future
-        if patient_data["birth_date"] > date.today():
-            raise ValueError("Birth date cannot be in the future")
+        validate_date_not_future(patient_data["birth_date"], field_name="Birth date")
 
         self._validate_physician(patient_data.get("physician_id"))
 
@@ -212,8 +212,9 @@ class PatientManagementService:
                 except ValueError:
                     raise ValueError("Invalid birth_date format. Use YYYY-MM-DD")
 
-            if patient_data["birth_date"] > date.today():
-                raise ValueError("Birth date cannot be in the future")
+            validate_date_not_future(
+                patient_data["birth_date"], field_name="Birth date"
+            )
 
         self._validate_physician(patient_data.get("physician_id"))
 

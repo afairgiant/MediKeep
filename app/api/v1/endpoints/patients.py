@@ -126,8 +126,6 @@ def create_my_patient_record(
     - first_name
     - last_name
     - birth_date (YYYY-MM-DD format)
-    - gender
-    - address
     """
     # Check if user already has a patient record
     existing_patient = patient.get_by_user_id(db, user_id=user_id)
