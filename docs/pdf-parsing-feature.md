@@ -284,31 +284,25 @@ component.confidence = Math.min(confidence, 1.0);
 - `> 0.8`: High confidence (green)
 
 #### 5. Status Calculation
-**Lines:** 291-308
 
-```typescript
-const calculateStatus = (value: string, range: string): string => {
-  if (!range || !range.includes('-')) {
-    return 'N/A';
-  }
+Bulk Entry takes the status from the report when the line gives one:
 
-  const [low, high] = range.split('-').map(s => parseFloat(s.trim()));
-  const numValue = parseFloat(value.replace(/[<>]/g, ''));
+- A `[High]` style flag
+- A status word in a status column, or next to the value or unit
 
-  if (isNaN(numValue) || isNaN(low) || isNaN(high)) {
-    return 'N/A';
-  }
+Words in test names and range labels are not read as a status. Otherwise the status is
+derived from the value and reference range:
 
-  if (numValue < low) return 'Low';
-  if (numValue > high) return 'High';
-  return 'Normal';
-};
-```
+- Numeric ranges such as `4.0-11.0` include both bounds
+- `<` and `>` exclude the bound; `<=`, `>=`, `≤` and `≥` include it
+
+A derived status is recalculated when the value or range is edited in the preview. A
+reported status is kept.
 
 **Limitations:**
-- Only handles numeric ranges (e.g., "4.0-11.0")
-- Does not handle qualitative results ("Positive", "Negative")
 - Does not handle age/gender-specific ranges
+- A range typed in the preview with a thousands separator (`>1,500`) is not read, so it
+  gives no status
 
 ---
 
@@ -673,10 +667,7 @@ npm test -- TestComponentBulkEntry
    - **Recommendation:** Separate quality score from issues
 
 3. **Status Calculation Limited**
-   - Only handles numeric ranges (`4.0-11.0`)
-   - Doesn't support qualitative results (`Positive/Negative`)
    - Doesn't handle age/gender-specific ranges
-   - Returns `N/A` for many common tests
 
 4. **Parsing Pattern Gaps**
    - No multiline support (e.g., Hemoglobin A1c with multiple reference levels)
