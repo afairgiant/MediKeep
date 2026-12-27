@@ -26,7 +26,7 @@ Preconditions:
 - **Dashboard hit.** Open `/dashboard`. Type `Verifycilin` in the search box with placeholder `Search medical records...`. A result named `Verifycilin` appears.
 - **Search page hit.** Open `/search`. Fill the field with placeholder `Search medical records...` with `Verifycilin`, choose `Search`. The results include `Verifycilin`.
 - **Proof.** Before changing the query, save `search-records/hit.png` in the evidence dir showing `Verifycilin` in results and MediKeep identity.
-- **Search page miss.** Replace the query with `NoSuchRecordXYZ`, choose `Search`. The empty state titled `No results found` (`search.noResults`) appears, `Verifycilin` is not listed, and no red search-error alert (`search.searchFailed`) is shown. A red alert means the request failed, which is not a miss.
+- **Search page miss.** Replace the query with `NoSuchRecordXYZ`, choose `Search`. The empty state whose title is the rendered `search.noResults` string from `frontend/public/locales/<lang>/common.json` appears, `Verifycilin` is not listed, and no red alert showing the rendered `search.searchFailed` string appears. A red alert means the request failed, which is not a miss.
 
 ## Gotchas
 

@@ -142,7 +142,7 @@ remove_stale_container() {
   local label
   label="$(docker inspect -f "{{ index .Config.Labels \"$DB_LABEL\" }}" "$DB_CONTAINER" 2>/dev/null)" || return 0
   [[ "$label" == "1" ]] || die "container $DB_CONTAINER exists but was not created by control-medikeep; remove it yourself"
-  docker rm -f "$DB_CONTAINER" >/dev/null || die "could not remove stale $DB_CONTAINER"
+  docker rm -f -v "$DB_CONTAINER" >/dev/null || die "could not remove stale $DB_CONTAINER"
 }
 
 cmd_launch() {
@@ -298,7 +298,7 @@ cmd_stop() {
     local container_id
     container_id="$(cat "$CONTAINER_ID_FILE")"
     if docker inspect "$container_id" >/dev/null 2>&1; then
-      docker rm -f "$container_id" >/dev/null || {
+      docker rm -f -v "$container_id" >/dev/null || {
         echo "control-medikeep: could not remove database container $container_id; cleanup is incomplete. Retry stop once Docker is available." >&2
         return 1
       }
