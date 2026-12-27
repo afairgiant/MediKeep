@@ -275,3 +275,7 @@ ODIC SSO(keycloak, authlia, etc) should be supported but I haven't tested them y
 See [SSO Quick Start](app/docs/SSO_QUICK_START.md) for google/github.
 
 See [SSO Full Guide](app/docs/SSO_SETUP_GUIDE.md) for a more detailed guide.
+
+## Contributing with agents
+
+Project skills for proving UI and patient-access changes live under `.cursor/skills/`. Setup and optional pstack usage are in [Agent verification](docs/developer-guide/06-agent-verification.md).

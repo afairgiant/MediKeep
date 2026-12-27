@@ -61,6 +61,10 @@ pages:
     wiki_page: Contributing-Guide
     title: Contributing Guide
 
+  - source: docs/developer-guide/06-agent-verification.md
+    wiki_page: Agent-Verification
+    title: Agent Verification
+
   # ===== Feature Documentation =====
   - source: docs/SSO_QUICK_START.md
     wiki_page: SSO-Quick-Start
@@ -96,6 +100,7 @@ link_mappings:
   "03-database-schema.md": "Database-Schema"
   "04-deployment.md": "Deployment-Guide"
   "05-contributing.md": "Contributing-Guide"
+  "06-agent-verification.md": "Agent-Verification"
   "README.md": "Developer-Guide"
   "DOCUMENTATION_INDEX.md": "Documentation-Index"
 
