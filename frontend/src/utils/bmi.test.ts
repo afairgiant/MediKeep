@@ -5,6 +5,10 @@ describe('calculateBmi', () => {
   it.each([
     [50, 48, 15.3],
     [50, 71, null],
+    // Rounding ties; the same cases are in the server's test_derive_bmi
+    [180, 60, 35.1],
+    [111, 74, 14.2],
+    [185, 74, 23.8],
     [0, 48, null],
     [50, 0, null],
     [50, null, null],

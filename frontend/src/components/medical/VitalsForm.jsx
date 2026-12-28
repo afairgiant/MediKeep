@@ -254,10 +254,7 @@ const VitalsForm = ({
         unit: labels.height,
         placeholder: example(unitSystem === 'imperial' ? '68' : '173'),
         icon: IconRuler,
-        min: ranges.height.min,
-        max: ranges.height.max,
-        // Clamping would turn a mistyped height into a wrong but valid one
-        clampBehavior: 'none',
+        // No min/max: NumberInput would change a mistyped height to the nearest limit
         step: 0.1,
         validation: {
           min: {
@@ -599,9 +596,13 @@ const VitalsForm = ({
 
   const heightToStore = toStoredValue('height', heightValue);
   const heightChanged = heightToStore !== recordedHeight;
-  // Only known for a reading that was loaded without a height of its own
+  // The server chose this for the reading's saved day, so it does not fit another
   const estimatedHeight =
-    isEdit && !recordedHeight && !heightToStore
+    isEdit &&
+    !recordedHeight &&
+    !heightToStore &&
+    timezoneService.getDateKey(formData.recorded_date) ===
+      timezoneService.getDateKey(vitals?.recorded_date)
       ? (vitals?.bmi_height ?? null)
       : null;
   const calculatedBMI = calculateBmi(
@@ -656,7 +657,7 @@ const VitalsForm = ({
 
     Object.keys(FIELD_CONFIGS).forEach(fieldName => {
       // An old out-of-range height must not block edits to other fields
-      if (fieldName === 'height' && !heightChanged) return;
+      if (fieldName === 'height' && heightToStore && !heightChanged) return;
       const value = fieldName === 'height' ? heightValue : formData[fieldName];
       const error = validateField(fieldName, value);
       if (error) {
@@ -666,7 +667,14 @@ const VitalsForm = ({
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [formData, heightValue, heightChanged, validateField, FIELD_CONFIGS]);
+  }, [
+    formData,
+    heightValue,
+    heightToStore,
+    heightChanged,
+    validateField,
+    FIELD_CONFIGS,
+  ]);
 
   // Validate on form change
   useEffect(() => {
@@ -999,7 +1007,6 @@ const VitalsForm = ({
           }
           min={config.min}
           max={config.max}
-          clampBehavior={config.clampBehavior}
           step={config.step}
           precision={config.step < 1 ? 1 : 0}
           required={config.required}

@@ -111,6 +111,28 @@ describe('VitalTrendsPanel summary statistics', () => {
     expect(statistic('Range')).toBe('15.3 - 25.1');
   });
 
+  it('shows the BMIs it has when another reading has no height to use', async () => {
+    await renderPanel('bmi', [
+      {
+        id: 2,
+        weight: 180,
+        bmi_height: 71,
+        recorded_date: '2026-01-02T12:00:00Z',
+      },
+      {
+        id: 1,
+        weight: 50,
+        bmi_height: null,
+        recorded_date: '2005-01-01T12:00:00Z',
+      },
+    ]);
+
+    expect(statistic('Latest')).toBe('25.1');
+    expect(
+      screen.queryByText(/patient height is required/i)
+    ).not.toBeInTheDocument();
+  });
+
   it('asks for a height only when no reading has one to use', async () => {
     vi.mocked(vitalsService.getPatientVitals).mockResolvedValue([
       {

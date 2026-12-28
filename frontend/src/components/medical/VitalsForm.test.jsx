@@ -306,6 +306,66 @@ describe('VitalsForm', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it('drops the estimate when the reading moves to another day', async () => {
+    render(
+      <VitalsForm
+        vitals={{
+          id: 5,
+          patient_id: 1,
+          recorded_date: '2010-01-15T10:00:00Z',
+          weight: 100,
+          height: null,
+          bmi_height: 60,
+        }}
+        isEdit
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+    expect(screen.getByText('19.5')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Measurement Date/), {
+      target: { value: '2008-03-01 10:00' },
+    });
+
+    expect(screen.queryByText('19.5')).not.toBeInTheDocument();
+    expect(screen.queryByText(/estimated height/)).not.toBeInTheDocument();
+  });
+
+  // 5'10" typed as 5.10 used to be saved as the 12 inch minimum
+  it.each([
+    ['imperial', '5.10', /at least 12 inches/],
+    ['imperial', '6.0', /at least 12 inches/],
+    ['metric', '1.80', /at least 30.5 cm/],
+    ['metric', '1750.0', /cannot exceed 274 cm/],
+  ])('refuses height in %s units: %s', async (unitSystem, typed, message) => {
+    preferences.unitSystem = unitSystem;
+    const onSave = vi.fn().mockResolvedValue(true);
+    render(<VitalsForm patientId={1} onSave={onSave} onCancel={vi.fn()} />);
+
+    const height = screen.getByLabelText('Height');
+    fireEvent.focus(height);
+    fireEvent.change(height, { target: { value: typed } });
+    fireEvent.blur(height);
+    fireEvent.click(screen.getByRole('button', { name: /save vitals/i }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unreadable height instead of ignoring it', async () => {
+    const onSave = vi.fn().mockResolvedValue(true);
+    render(<VitalsForm patientId={1} onSave={onSave} onCancel={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText('Height'), {
+      target: { value: '-' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /save vitals/i }));
+
+    await waitFor(() => expect(screen.getByLabelText('Height')).toBeInvalid());
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it('still saves other edits when an old height is out of range', async () => {
     const onSave = vi.fn().mockResolvedValue(true);
     render(

@@ -8,6 +8,12 @@ interface BmiReading {
   bmi_height?: number | null;
 }
 
+// Rounds as the server's Python round() does: an exact tie goes to the even digit
+const roundToTenth = (value: number): number => {
+  const isTie = Math.abs((value * 4) % 2) === 1;
+  return isTie ? (Math.round(value * 5) * 2) / 10 : Number(value.toFixed(1));
+};
+
 /** BMI from pounds and inches to one decimal; null when it cannot be a real BMI. */
 export const calculateBmi = (
   weightLbs?: number | null,
@@ -16,8 +22,7 @@ export const calculateBmi = (
   if (!weightLbs || !heightInches || weightLbs <= 0 || heightInches <= 0) {
     return null;
   }
-  const bmi =
-    Math.round((weightLbs / (heightInches * heightInches)) * 703 * 10) / 10;
+  const bmi = roundToTenth((weightLbs / (heightInches * heightInches)) * 703);
   return bmi >= BMI_MIN && bmi <= BMI_MAX ? bmi : null;
 };
 

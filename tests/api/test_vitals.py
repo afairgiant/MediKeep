@@ -2,9 +2,11 @@
 Test vitals API endpoints.
 """
 
+import sys
 import pytest
 from datetime import date, datetime
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.crud.patient import patient as patient_crud
@@ -389,6 +391,35 @@ class TestVitalsAPI:
             assert body["id"] == reading_id
             assert body["height"] is None
             assert body["bmi_height"] == 48.0
+
+    def test_save_succeeds_when_the_bmi_height_lookup_fails(
+        self,
+        authenticated_client: TestClient,
+        test_patient_with_practitioner,
+        monkeypatch,
+    ):
+        """The reading is already saved, so an error would invite a duplicate."""
+
+        def fail(_day):
+            raise OperationalError("SELECT", {}, Exception("connection lost"))
+
+        # app.crud also exports the CRUD object under this module's name
+        monkeypatch.setattr(
+            sys.modules["app.crud.vitals"], "facility_next_day_start_utc", fail
+        )
+
+        response = authenticated_client.post(
+            "/api/v1/vitals/",
+            json={
+                "patient_id": test_patient_with_practitioner["patient"].id,
+                "recorded_date": "2024-01-15T10:30:00",
+                "weight": 180.0,
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.json()["weight"] == 180.0
+        assert response.json()["bmi_height"] is None
 
     def test_vitals_search_and_filtering(
         self, authenticated_client: TestClient, test_patient_with_practitioner

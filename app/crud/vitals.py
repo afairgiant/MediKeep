@@ -170,7 +170,7 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
         patient_id = missing[0].patient_id
         last_day = max(facility_date(r.recorded_date) for r in missing)
         recorded = (
-            db.query(Vitals.recorded_date, Vitals.height)
+            db.query(Vitals.id, Vitals.recorded_date, Vitals.height)
             .filter(
                 Vitals.patient_id == patient_id,
                 Vitals.height.between(HEIGHT_MIN, HEIGHT_MAX),
@@ -179,6 +179,9 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
             .order_by(asc(Vitals.recorded_date), asc(Vitals.id))
             .all()
         )
+        # A height just added to one of these readings may come with a new weight
+        missing_ids = {reading.id for reading in missing}
+        recorded = [row for row in recorded if row.id not in missing_ids]
         days = [facility_date(row.recorded_date) for row in recorded]
         birth_date, profile_height = (
             db.query(Patient.birth_date, Patient.height)

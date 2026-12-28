@@ -4,6 +4,7 @@ Tests for Vitals CRUD operations.
 
 import pytest
 from datetime import datetime, timedelta, date
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.crud.vitals import derive_bmi, vitals as vitals_crud
@@ -133,6 +134,23 @@ class TestVitalsCRUD:
 
         assert self._bmi_heights(db_session, test_patient.id) == {2: 55.0}
 
+    def test_bmi_height_ignores_one_added_after_the_reading_was_loaded(
+        self, db_session: Session, test_patient
+    ):
+        reading = vitals_crud.create(
+            db_session, obj_in=self._reading(test_patient.id, weight=180.0)
+        )
+        assert reading.height is None
+        # Another request saves a new weight and height together
+        db_session.execute(
+            update(Vitals)
+            .where(Vitals.id == reading.id)
+            .values(weight=100.0, height=60.0)
+            .execution_options(synchronize_session=False)
+        )
+
+        assert vitals_crud.get_bmis(db_session, [reading]) == [None]
+
     def test_bmi_height_skips_an_implausible_earlier_height(
         self, db_session: Session, test_patient
     ):
@@ -252,6 +270,10 @@ class TestVitalsCRUD:
             (150.0, 68.0, 22.8),
             (200.0, 72.0, 27.1),
             (30.0, 36.0, 16.3),
+            # Rounding ties; the same cases are in the frontend's bmi.test.ts
+            (180.0, 60.0, 35.1),
+            (111.0, 74.0, 14.2),
+            (185.0, 74.0, 23.8),
             (None, 68.0, None),
             (150.0, None, None),
             (0, 68.0, None),
