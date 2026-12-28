@@ -54,8 +54,8 @@ class AdminApiService extends BaseApiService {
     if (actionFilter) params.action_filter = actionFilter;
     if (entityFilter) params.entity_filter = entityFilter;
 
-    const options = signal ? { signal } : {};
-    return this.get('/dashboard/recent-activity', params, options);
+    const options = signal ? { params, signal } : { params };
+    return this.get('/dashboard/recent-activity', options);
   }
   async getSystemHealth(signal, { background } = {}) {
     return this.get('/dashboard/system-health', { signal, background });
@@ -341,7 +341,7 @@ class AdminApiService extends BaseApiService {
   async searchAllPatients(query, limit = 200) {
     const params = { limit };
     if (query) params.q = query;
-    return this.get('/user-management/patients/search', params);
+    return this.get('/user-management/patients/search', { params });
   }
 
   async createUserWithPatientLink(userData) {
