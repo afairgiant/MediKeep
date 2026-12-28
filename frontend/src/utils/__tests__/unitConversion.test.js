@@ -246,7 +246,10 @@ describe('Integration Tests - Real World Scenarios', () => {
     expect(validationRanges.imperial.weight.min).toBe(1); // 1 lb
     expect(validationRanges.imperial.weight.max).toBe(992); // ~450 kg
 
-    expect(validationRanges.metric.height.min).toBe(30); // 30 cm
+    expect(validationRanges.metric.height.min).toBe(30.5);
+    expect(
+      convertForStorage(validationRanges.metric.height.min, 'height', 'metric')
+    ).toBeGreaterThanOrEqual(validationRanges.imperial.height.min);
     expect(validationRanges.metric.height.max).toBe(274); // 274 cm
     expect(validationRanges.metric.weight.min).toBe(0.5); // 0.5 kg
     expect(validationRanges.metric.weight.max).toBe(450); // 450 kg

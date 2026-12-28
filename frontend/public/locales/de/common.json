@@ -1506,13 +1506,10 @@
     "form": {
       "dateTimePlaceholder": "Datum und Uhrzeit auswählen",
       "devicePlaceholder": "z.B. Digitales Blutdruckmessgerät, Thermometer-Modell...",
-      "heightNotSet": "Größe nicht im Patientenprofil hinterlegt – BMI-Berechnung nicht verfügbar",
       "locationPlaceholder": "Wo wurden diese Messungen vorgenommen?",
       "lockedByImport": "Verwaltet durch Geräteimport-Durchschnitt",
-      "missingPatientInfo": "Fehlende Patienteninformationen",
       "notesPlaceholder": "Zusätzliche Notizen zur Vitalzeichenmessung...",
       "pasteDateTimeDescription": "Datum/Uhrzeit eingeben oder einfügen, oder Kalender zum Auswählen anklicken",
-      "patientHeight": "Patientengröße: {{height}} Zoll (aus Profil)",
       "validation": {
         "a1cMax": "A1C darf 20% nicht überschreiten",
         "a1cMin": "A1C muss mindestens 0% betragen",

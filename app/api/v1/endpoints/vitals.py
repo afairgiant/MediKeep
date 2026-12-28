@@ -18,7 +18,7 @@ from app.core.logging.config import get_logger
 from app.core.logging.helpers import log_data_access, log_endpoint_error
 from app.crud.vitals import ensure_not_donation_reading, vitals
 from app.models.activity_log import EntityType
-from app.models.models import User
+from app.models.models import User, Vitals
 from app.schemas.vitals import (
     VALID_GLUCOSE_CONTEXTS,
     VitalsCreate,
@@ -60,6 +60,13 @@ def _normalize_glucose_context(
     return normalized
 
 
+def _with_bmi_height(db: Session, reading: Vitals, request: Request) -> Vitals:
+    """The reading just written, ready to return as a VitalsResponse."""
+    with handle_database_errors(request=request):
+        vitals.attach_bmi_heights(db, [reading])
+    return reading
+
+
 def _refuse_donation_reading(
     db: Session,
     vitals_id: int,
@@ -98,7 +105,7 @@ def create_vitals(
     current_user_patient_id: int = Depends(deps.get_current_user_patient_id),
 ) -> Any:
     """Create new vitals reading."""
-    return handle_create_with_logging(
+    reading = handle_create_with_logging(
         db=db,
         crud_obj=vitals,
         obj_in=vitals_in,
@@ -109,6 +116,7 @@ def create_vitals(
         current_user_patient_id=current_user_patient_id,
         current_user=current_user,
     )
+    return _with_bmi_height(db, reading, request)
 
 
 @router.get("/", response_model=List[VitalsResponse])
@@ -183,6 +191,8 @@ def read_vitals(
             vitals_list = vitals.get_by_patient(
                 db=db, patient_id=target_patient_id, skip=skip, limit=limit
             )
+
+        vitals.attach_bmi_heights(db, vitals_list)
 
         log_data_access(
             logger,
@@ -488,6 +498,8 @@ def read_vitals_by_id(
             current_user=current_user,
         )
 
+        vitals.attach_bmi_heights(db, [vitals_obj])
+
         log_data_access(
             logger,
             request,
@@ -516,7 +528,7 @@ def update_vitals(
     _refuse_donation_reading(
         db, vitals_id, current_user, current_user_patient_id, request
     )
-    return handle_update_with_logging(
+    reading = handle_update_with_logging(
         db=db,
         crud_obj=vitals,
         entity_id=vitals_id,
@@ -528,6 +540,7 @@ def update_vitals(
         current_user=current_user,
         current_user_patient_id=current_user_patient_id,
     )
+    return _with_bmi_height(db, reading, request)
 
 
 @router.delete("/{vitals_id}")
@@ -616,6 +629,8 @@ def read_patient_vitals_paginated(
         except ValueError as e:
             raise BusinessLogicException(message=str(e), request=request)
 
+        vitals.attach_bmi_heights(db, vitals_list)
+
         log_data_access(
             logger,
             request,
@@ -683,6 +698,8 @@ def read_patient_vitals(
         except ValueError as e:
             raise BusinessLogicException(message=str(e), request=request)
 
+        vitals.attach_bmi_heights(db, vitals_list)
+
         log_data_access(
             logger,
             request,
@@ -715,6 +732,8 @@ def read_patient_latest_vitals(
                 message="No vitals readings found for this patient",
                 request=request,
             )
+
+        vitals.attach_bmi_heights(db, [latest_vitals])
 
         log_data_access(
             logger,
@@ -793,6 +812,8 @@ def read_patient_vitals_date_range(
         except ValueError as e:
             raise BusinessLogicException(message=str(e), request=request)
 
+        vitals.attach_bmi_heights(db, vitals_list)
+
         log_data_access(
             logger,
             request,
@@ -825,7 +846,7 @@ def create_patient_vitals(
             request=request,
         )
 
-    return handle_create_with_logging(
+    reading = handle_create_with_logging(
         db=db,
         crud_obj=vitals,
         obj_in=vitals_in,
@@ -836,3 +857,4 @@ def create_patient_vitals(
         current_user_patient_id=patient_id,
         current_user=current_user,
     )
+    return _with_bmi_height(db, reading, request)

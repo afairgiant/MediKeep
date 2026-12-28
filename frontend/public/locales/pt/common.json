@@ -1506,13 +1506,10 @@
     "form": {
       "dateTimePlaceholder": "Selecione data e hora",
       "devicePlaceholder": "por exemplo, Monitor de PA Digital, Modelo de Termômetro...",
-      "heightNotSet": "Altura não definida no perfil do paciente - cálculo de IMC indisponível",
       "locationPlaceholder": "Onde essas medições foram feitas?",
       "lockedByImport": "Gerenciado pela média de importação do dispositivo",
-      "missingPatientInfo": "Informações do Paciente Ausentes",
       "notesPlaceholder": "Notas adicionais sobre a medição dos sinais vitais...",
       "pasteDateTimeDescription": "Digite ou cole data/hora, ou clique no calendário para selecionar",
-      "patientHeight": "Altura do Paciente: {{height}} polegadas (do perfil)",
       "validation": {
         "a1cMax": "A A1C não pode exceder 20%",
         "a1cMin": "A A1C deve ser de pelo menos 0%",

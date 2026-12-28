@@ -35,7 +35,7 @@ import {
   IconDeviceFloppy,
   IconX,
   IconAlertTriangle,
-  IconUser,
+  IconRuler,
   IconMapPin,
   IconDevices,
   IconMoodSad,
@@ -43,7 +43,6 @@ import {
 } from '@tabler/icons-react';
 import { DatePicker, TimeInput } from '@mantine/dates';
 import { DateInput } from '../adapters/DateInput';
-import { vitalsService } from '../../services/medical/vitalsService';
 import { useTimezone } from '../../hooks';
 import { useCurrentPatient } from '../../hooks/useGlobalData';
 import { useUserPreferences } from '../../contexts/UserPreferencesContext';
@@ -54,9 +53,11 @@ import {
   convertForDisplay,
   convertForStorage,
 } from '../../utils/unitConversion';
+import { calculateBmi } from '../../utils/bmi';
 import { parseDateTimeString } from '../../utils/dateUtils';
 import { useDateFormat } from '../../hooks/useDateFormat';
 import logger from '../../services/logger';
+import { timezoneService } from '../../services/timezoneService';
 import NotesField from '../shared/NotesField';
 import FormErrorPopup from '../shared/FormErrorPopup';
 import RecordForm from '../shared/RecordForm';
@@ -243,6 +244,36 @@ const VitalsForm = ({
               'vitals.form.validation.weightMax',
               'Weight cannot exceed {{max}} {{unit}}',
               { max: ranges.weight.max, unit: labels.weight }
+            ),
+          },
+        },
+      },
+      height: {
+        label: t('shared:labels.height', 'Height'),
+        type: 'number',
+        unit: labels.height,
+        placeholder: example(unitSystem === 'imperial' ? '68' : '173'),
+        icon: IconRuler,
+        min: ranges.height.min,
+        max: ranges.height.max,
+        // Clamping would turn a mistyped height into a wrong but valid one
+        clampBehavior: 'none',
+        step: 0.1,
+        validation: {
+          min: {
+            value: ranges.height.min,
+            message: t(
+              'vitals:form.validation.heightMin',
+              'Height must be at least {{min}} {{unit}}',
+              { min: ranges.height.min, unit: labels.height }
+            ),
+          },
+          max: {
+            value: ranges.height.max,
+            message: t(
+              'vitals:form.validation.heightMax',
+              'Height cannot exceed {{max}} {{unit}}',
+              { max: ranges.height.max, unit: labels.height }
             ),
           },
         },
@@ -459,6 +490,7 @@ const VitalsForm = ({
     heart_rate: '',
     temperature: '',
     weight: '',
+    height: null, // null until entered, so the default can follow the date
     respiratory_rate: '',
     oxygen_saturation: '',
     blood_glucose: '',
@@ -492,9 +524,17 @@ const VitalsForm = ({
   }, [isEdit, formData.recorded_date, formatDateTimeInput]);
 
   // Get height from patient profile
-  const patientHeight = useMemo(() => {
-    return currentPatient?.height || null;
-  }, [currentPatient?.height]);
+  const patientHeight = currentPatient?.height || null;
+  const recordedHeight = isEdit ? vitals?.height || null : null;
+  // The profile height only describes the patient now, not on an older date
+  const defaultHeight =
+    !isEdit &&
+    timezoneService.getDateKey(formData.recorded_date) ===
+      timezoneService.getTodayKey()
+      ? (convertForDisplay(patientHeight, 'height', unitSystem) ?? '')
+      : '';
+  const heightValue = formData.height ?? defaultHeight;
+  const values = { ...formData, height: heightValue };
 
   // Initialize form data when editing
   useEffect(() => {
@@ -516,6 +556,9 @@ const VitalsForm = ({
           : '',
         weight: vitals.weight
           ? convertForDisplay(vitals.weight, 'weight', unitSystem)
+          : '',
+        height: vitals.height
+          ? convertForDisplay(vitals.height, 'height', unitSystem)
           : '',
         respiratory_rate: vitals.respiratory_rate || '',
         oxygen_saturation: vitals.oxygen_saturation || '',
@@ -540,22 +583,31 @@ const VitalsForm = ({
     formatDateTimeInput,
   ]);
 
-  // Calculated values
-  const calculatedBMI = useMemo(() => {
-    if (formData.weight && patientHeight) {
-      // Convert weight to imperial for BMI calculation (BMI service expects imperial units)
-      const weightInImperial = convertForStorage(
-        parseFloat(formData.weight),
-        'weight',
-        unitSystem
-      );
-      return vitalsService.calculateBMI(
-        weightInImperial,
-        parseFloat(patientHeight)
-      );
+  // Metric display is rounded, so converting an untouched value back would alter it
+  const toStoredValue = (fieldName, entered) => {
+    if (entered == null || entered === '') return null;
+    const source = isEdit ? vitals : { height: patientHeight };
+    const stored = source?.[fieldName];
+    if (
+      stored &&
+      parseFloat(entered) === convertForDisplay(stored, fieldName, unitSystem)
+    ) {
+      return stored;
     }
-    return null;
-  }, [formData.weight, patientHeight, unitSystem]);
+    return convertForStorage(parseFloat(entered), fieldName, unitSystem);
+  };
+
+  const heightToStore = toStoredValue('height', heightValue);
+  const heightChanged = heightToStore !== recordedHeight;
+  // Only known for a reading that was loaded without a height of its own
+  const estimatedHeight =
+    isEdit && !recordedHeight && !heightToStore
+      ? (vitals?.bmi_height ?? null)
+      : null;
+  const calculatedBMI = calculateBmi(
+    toStoredValue('weight', formData.weight),
+    heightToStore ?? estimatedHeight
+  );
 
   // Field validation
   const validateField = useCallback((fieldName, value) => {
@@ -569,8 +621,8 @@ const VitalsForm = ({
       return validation.required;
     }
 
-    // Skip other validations if field is empty (and not required)
-    if (!value || value.toString().trim() === '') return null;
+    // Skip other validations if field is empty (and not required); 0 is a value
+    if (value == null || value.toString().trim() === '') return null;
 
     // Numeric validations
     if (config.type === 'number') {
@@ -603,7 +655,10 @@ const VitalsForm = ({
     const newErrors = {};
 
     Object.keys(FIELD_CONFIGS).forEach(fieldName => {
-      const error = validateField(fieldName, formData[fieldName]);
+      // An old out-of-range height must not block edits to other fields
+      if (fieldName === 'height' && !heightChanged) return;
+      const value = fieldName === 'height' ? heightValue : formData[fieldName];
+      const error = validateField(fieldName, value);
       if (error) {
         newErrors[fieldName] = error;
       }
@@ -611,7 +666,7 @@ const VitalsForm = ({
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [formData, validateField, FIELD_CONFIGS]);
+  }, [formData, heightValue, heightChanged, validateField, FIELD_CONFIGS]);
 
   // Validate on form change
   useEffect(() => {
@@ -726,8 +781,7 @@ const VitalsForm = ({
           formData.recorded_date instanceof Date
             ? formData.recorded_date.toISOString()
             : formData.recorded_date,
-        // Include patient's height from profile for BMI calculation
-        height: patientHeight ? parseFloat(patientHeight) : null,
+        height: heightToStore,
         // Process numeric fields
         systolic_bp: formData.systolic_bp
           ? parseInt(formData.systolic_bp)
@@ -737,16 +791,8 @@ const VitalsForm = ({
           : null,
         heart_rate: formData.heart_rate ? parseInt(formData.heart_rate) : null,
         // Convert display values to storage format (imperial)
-        temperature: formData.temperature
-          ? convertForStorage(
-              parseFloat(formData.temperature),
-              'temperature',
-              unitSystem
-            )
-          : null,
-        weight: formData.weight
-          ? convertForStorage(parseFloat(formData.weight), 'weight', unitSystem)
-          : null,
+        temperature: toStoredValue('temperature', formData.temperature),
+        weight: toStoredValue('weight', formData.weight),
         respiratory_rate: formData.respiratory_rate
           ? parseInt(formData.respiratory_rate)
           : null,
@@ -770,6 +816,8 @@ const VitalsForm = ({
         device_used: formData.device_used || null,
         notes: formData.notes || null,
       };
+
+      if (isEdit && !heightChanged) delete processedData.height;
 
       // Edit: normalize empties to null so the backend clears DB columns.
       // Create: strip empties so only provided fields are sent.
@@ -801,9 +849,9 @@ const VitalsForm = ({
   };
 
   // Render field with Mantine components
-  const renderField = fieldName => {
+  const renderField = (fieldName, description) => {
     const config = FIELD_CONFIGS[fieldName];
-    const value = formData[fieldName];
+    const value = values[fieldName];
     const error = touchedFields.has(fieldName) ? errors[fieldName] : null;
     const IconComponent = config.icon;
 
@@ -951,6 +999,7 @@ const VitalsForm = ({
           }
           min={config.min}
           max={config.max}
+          clampBehavior={config.clampBehavior}
           step={config.step}
           precision={config.step < 1 ? 1 : 0}
           required={config.required}
@@ -962,7 +1011,7 @@ const VitalsForm = ({
                   'vitals.form.lockedByImport',
                   'Managed by device import average'
                 )
-              : undefined
+              : description
           }
         />
       );
@@ -1012,6 +1061,23 @@ const VitalsForm = ({
       />
     );
   };
+
+  let heightHint;
+  if (estimatedHeight) {
+    heightHint = t(
+      'vitals:form.heightEstimate',
+      'BMI uses an estimated height of {{height}} {{unit}}. Enter the actual height if you know it.',
+      {
+        height: convertForDisplay(estimatedHeight, 'height', unitSystem),
+        unit: unitLabels[unitSystem].height,
+      }
+    );
+  } else if (!heightToStore) {
+    heightHint = t(
+      'vitals:form.heightHint',
+      'Height at the time of this reading. Needed for BMI before age 18; for adults, an earlier recorded height or the profile height is used if left empty.'
+    );
+  }
 
   return (
     <Stack gap="lg" className="vitals-form">
@@ -1127,41 +1193,10 @@ const VitalsForm = ({
                   </Grid.Col>
                   <Grid.Col span={6}>{renderField('pain_scale')}</Grid.Col>
                   <Grid.Col span={6}>{renderField('weight')}</Grid.Col>
+                  <Grid.Col span={6}>
+                    {renderField('height', heightHint)}
+                  </Grid.Col>
                 </Grid>
-                {patientHeight ? (
-                  <Alert
-                    variant="light"
-                    color="green"
-                    icon={<IconUser size={16} />}
-                    title={t(
-                      'shared:labels.patientInformation',
-                      'Patient Information'
-                    )}
-                    mt="md"
-                  >
-                    {t(
-                      'vitals.form.patientHeight',
-                      'Patient Height: {{height}} inches (from profile)',
-                      { height: patientHeight }
-                    )}
-                  </Alert>
-                ) : (
-                  <Alert
-                    variant="light"
-                    color="orange"
-                    icon={<IconAlertTriangle size={16} />}
-                    title={t(
-                      'vitals.form.missingPatientInfo',
-                      'Missing Patient Information'
-                    )}
-                    mt="md"
-                  >
-                    {t(
-                      'vitals.form.heightNotSet',
-                      'Height not set in patient profile - BMI calculation unavailable'
-                    )}
-                  </Alert>
-                )}
                 {calculatedBMI && (
                   <Card shadow="xs" p="sm" radius="md" withBorder mt="md">
                     <Group justify="space-between">

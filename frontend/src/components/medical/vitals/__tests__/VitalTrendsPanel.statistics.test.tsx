@@ -34,7 +34,7 @@ const statistic = (label: string) =>
   screen.getByText(label).parentElement?.textContent?.replace(label, '');
 
 const renderPanel = async (
-  vitalType: 'a1c' | 'blood_pressure',
+  vitalType: 'a1c' | 'blood_pressure' | 'bmi',
   readings: Record<string, unknown>[]
 ) => {
   vi.mocked(vitalsService.getPatientVitals).mockResolvedValue(readings);
@@ -84,5 +84,53 @@ describe('VitalTrendsPanel summary statistics', () => {
     expect(statistic('Latest')).toBe('121/80mmHg');
     expect(statistic('Average')).toBe('123/81mmHg');
     expect(statistic('Range')).toBe('121/80 - 124/81mmHg');
+  });
+
+  // #1482: every point used to be worked out from the current profile height
+  it("works out BMI from each reading's own height", async () => {
+    await renderPanel('bmi', [
+      {
+        id: 2,
+        weight: 180,
+        height: 71,
+        bmi: 25.1,
+        bmi_height: 71,
+        recorded_date: '2026-01-02T12:00:00Z',
+      },
+      {
+        id: 1,
+        weight: 50,
+        height: null,
+        bmi: null,
+        bmi_height: 48,
+        recorded_date: '2005-01-01T12:00:00Z',
+      },
+    ]);
+
+    expect(statistic('Latest')).toBe('25.1');
+    expect(statistic('Range')).toBe('15.3 - 25.1');
+  });
+
+  it('asks for a height only when no reading has one to use', async () => {
+    vi.mocked(vitalsService.getPatientVitals).mockResolvedValue([
+      {
+        id: 1,
+        weight: 50,
+        bmi_height: null,
+        recorded_date: '2005-01-01T12:00:00Z',
+      },
+    ]);
+    render(
+      <VitalTrendsPanel
+        opened
+        onClose={() => {}}
+        vitalType="bmi"
+        patientId={1}
+      />
+    );
+
+    expect(
+      await screen.findByText(/patient height is required/i)
+    ).toBeInTheDocument();
   });
 });

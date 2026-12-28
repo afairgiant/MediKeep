@@ -344,6 +344,52 @@ class TestVitalsAPI:
         assert response.status_code == 200
         assert response.json()["bmi"] == 28.7
 
+    def test_bmi_height_in_every_reading_response(
+        self, authenticated_client: TestClient, test_patient_with_practitioner
+    ):
+        """A reading without a height reports an earlier one, outside any filter."""
+        patient_id = test_patient_with_practitioner["patient"].id
+        base = "/api/v1/vitals"
+        authenticated_client.post(
+            f"{base}/",
+            json={
+                "patient_id": patient_id,
+                "recorded_date": "2010-01-15T10:30:00",
+                "height": 48.0,
+            },
+        )
+        created = authenticated_client.post(
+            f"{base}/patient/{patient_id}/vitals/",
+            json={
+                "patient_id": patient_id,
+                "recorded_date": "2010-06-15T10:30:00",
+                "weight": 50.0,
+            },
+        ).json()
+        reading_id = created["id"]
+
+        by_patient = f"{base}/patient/{patient_id}"
+        dates = "start_date=2010-06-01T00:00:00&end_date=2010-07-01T00:00:00"
+        responses = [
+            created,
+            authenticated_client.put(
+                f"{base}/{reading_id}", json={"notes": "checked"}
+            ).json(),
+            authenticated_client.get(f"{base}/{reading_id}").json(),
+            authenticated_client.get(f"{by_patient}/latest").json(),
+            authenticated_client.get(f"{base}/?vital_type=weight").json()[0],
+            authenticated_client.get(f"{by_patient}?vital_type=weight").json()[0],
+            authenticated_client.get(f"{by_patient}/date-range?{dates}").json()[0],
+            authenticated_client.get(f"{by_patient}/paginated?limit=1").json()["items"][
+                0
+            ],
+        ]
+
+        for body in responses:
+            assert body["id"] == reading_id
+            assert body["height"] is None
+            assert body["bmi_height"] == 48.0
+
     def test_vitals_search_and_filtering(
         self, authenticated_client: TestClient, test_patient_with_practitioner
     ):
