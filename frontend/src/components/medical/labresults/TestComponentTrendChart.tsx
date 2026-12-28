@@ -25,6 +25,7 @@ import { Paper, Stack, Text, Badge, Group } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { TrendResponse } from '../../../services/api/labTestComponentApi';
 import { generateYAxisConfig } from '../../../utils/chartAxisUtils';
+import { getReferenceRangeSegments } from '../../../utils/referenceRangeSegments';
 import { timezoneService } from '../../../services/timezoneService';
 import {
   getQualitativeDisplayName,
@@ -33,6 +34,9 @@ import {
   getStatusBadgeColor,
   STATUS_SEVERITY_ORDER,
 } from '../../../constants/labCategories';
+
+/** Space left and right of the readings on the time axis. */
+const ONE_DAY_MS = 86400000;
 
 interface TestComponentTrendChartProps {
   trendData: TrendResponse;
@@ -380,7 +384,7 @@ const TestComponentTrendChart: React.FC<TestComponentTrendChartProps> = ({
       .reverse(); // Reverse to show oldest first (left to right)
   }, [trendData.data_points]);
 
-  // Get the most recent reference range for display
+  // Get the most recent reference range for the text above the chart
   const referenceRange = useMemo(() => {
     const latest = trendData.data_points[0]; // Already sorted most recent first
     if (!latest) return null;
@@ -391,6 +395,19 @@ const TestComponentTrendChart: React.FC<TestComponentTrendChartProps> = ({
       text: latest.ref_range_text,
     };
   }, [trendData.data_points]);
+
+  // The chart shades the range of each reading, as labs use different ranges
+  const rangeSegments = useMemo(() => {
+    const timestamps = chartData.map(d => d.timestamp);
+    return getReferenceRangeSegments(
+      chartData,
+      Math.min(...timestamps) - ONE_DAY_MS,
+      Math.max(...timestamps) + ONE_DAY_MS
+    );
+  }, [chartData]);
+
+  const lastMinEnd = rangeSegments.filter(s => s.min !== null).pop()?.end;
+  const lastMaxEnd = rangeSegments.filter(s => s.max !== null).pop()?.end;
 
   // Calculate Y-axis configuration with nice, rounded tick values
   const yAxisConfig = useMemo(() => {
@@ -534,8 +551,8 @@ const TestComponentTrendChart: React.FC<TestComponentTrendChartProps> = ({
               type="number"
               scale="time"
               domain={[
-                (dataMin: number) => dataMin - 86400000,
-                (dataMax: number) => dataMax + 86400000,
+                (dataMin: number) => dataMin - ONE_DAY_MS,
+                (dataMax: number) => dataMax + ONE_DAY_MS,
               ]}
               tick={{ fontSize: 12, fill: '#495057' }}
               tickLine={{ stroke: '#6c757d' }}
@@ -574,50 +591,55 @@ const TestComponentTrendChart: React.FC<TestComponentTrendChartProps> = ({
               iconType="line"
             />
 
-            {/* Reference range area */}
-            {referenceRange &&
-              referenceRange.min !== null &&
-              referenceRange.max !== null && (
-                <ReferenceArea
-                  y1={referenceRange.min}
-                  y2={referenceRange.max}
-                  fill="#2f9e44"
-                  fillOpacity={0.12}
-                  label=""
-                />
-              )}
-
-            {/* Reference range lines */}
-            {referenceRange && referenceRange.min !== null && (
-              <ReferenceLine
-                y={referenceRange.min}
-                stroke="#2f9e44"
-                strokeWidth={2}
-                strokeDasharray="5 3"
-                label={{
-                  value: 'Min',
-                  position: 'right',
-                  fontSize: 11,
-                  fill: '#2f9e44',
-                  fontWeight: 600,
-                }}
-              />
+            {/* Reference range areas */}
+            {rangeSegments.map(
+              ({ start, end, min, max }) =>
+                min !== null &&
+                max !== null && (
+                  <ReferenceArea
+                    key={`range-${start}`}
+                    x1={start}
+                    x2={end}
+                    y1={min}
+                    y2={max}
+                    fill="#2f9e44"
+                    fillOpacity={0.12}
+                    label=""
+                  />
+                )
             )}
 
-            {referenceRange && referenceRange.max !== null && (
-              <ReferenceLine
-                y={referenceRange.max}
-                stroke="#2f9e44"
-                strokeWidth={2}
-                strokeDasharray="5 3"
-                label={{
-                  value: 'Max',
-                  position: 'right',
-                  fontSize: 11,
-                  fill: '#2f9e44',
-                  fontWeight: 600,
-                }}
-              />
+            {/* Reference range lines, each limit labelled where it ends */}
+            {rangeSegments.flatMap(({ start, end, min, max }) =>
+              [
+                { name: 'Min', limit: min, lastEnd: lastMinEnd },
+                { name: 'Max', limit: max, lastEnd: lastMaxEnd },
+              ].map(
+                ({ name, limit, lastEnd }) =>
+                  limit !== null && (
+                    <ReferenceLine
+                      key={`${name}-${start}`}
+                      segment={[
+                        { x: start, y: limit },
+                        { x: end, y: limit },
+                      ]}
+                      stroke="#2f9e44"
+                      strokeWidth={2}
+                      strokeDasharray="5 3"
+                      label={
+                        end === lastEnd
+                          ? {
+                              value: name,
+                              position: 'right',
+                              fontSize: 11,
+                              fill: '#2f9e44',
+                              fontWeight: 600,
+                            }
+                          : undefined
+                      }
+                    />
+                  )
+              )
             )}
 
             {/* Value line */}
