@@ -1506,13 +1506,10 @@
     "form": {
       "dateTimePlaceholder": "Select date and time",
       "devicePlaceholder": "e.g., Digital BP monitor, Thermometer model...",
-      "heightNotSet": "Height not set in patient profile - BMI calculation unavailable",
       "locationPlaceholder": "Where were these readings taken?",
       "lockedByImport": "Managed by device import average",
-      "missingPatientInfo": "Missing Patient Information",
       "notesPlaceholder": "Additional notes about the vital signs measurement...",
       "pasteDateTimeDescription": "Type or paste date/time, or click calendar to select",
-      "patientHeight": "Patient Height: {{height}} inches (from profile)",
       "validation": {
         "a1cMax": "A1C cannot exceed 20%",
         "a1cMin": "A1C must be at least 0%",

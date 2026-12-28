@@ -1506,13 +1506,10 @@
     "form": {
       "dateTimePlaceholder": "Selecteer datum en tijd",
       "devicePlaceholder": "bijv. digitale bloeddrukmeter, thermometermodel...",
-      "heightNotSet": "Lengte niet ingesteld in patiëntprofiel - BMI-berekening niet beschikbaar",
       "locationPlaceholder": "Waar zijn deze metingen afgenomen?",
       "lockedByImport": "Beheerd door apparaatimportgemiddelde",
-      "missingPatientInfo": "Ontbrekende patiëntinformatie",
       "notesPlaceholder": "Aanvullende notities over de meting van vitale functies...",
       "pasteDateTimeDescription": "Typ of plak datum/tijd, of klik op de kalender om te selecteren",
-      "patientHeight": "Patiëntlengte: {{height}} inch (uit profiel)",
       "validation": {
         "a1cMax": "A1C mag niet hoger zijn dan 20%",
         "a1cMin": "A1C moet minimaal 0% zijn",

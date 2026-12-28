@@ -1506,13 +1506,10 @@
     "form": {
       "dateTimePlaceholder": "Sélectionnez la date et l'heure",
       "devicePlaceholder": "ex : tensiomètre digital, modèle de thermomètre...",
-      "heightNotSet": "Taille non définie dans le profil du patient - calcul de l'IMC non disponible",
       "locationPlaceholder": "En quel lieu ces mesures ont-elles été faites ?",
       "lockedByImport": "Géré par l'importation système",
-      "missingPatientInfo": "Informations sur le patient manquantes",
       "notesPlaceholder": "Notes supplémentaires sur les mesures des signes vitaux...",
       "pasteDateTimeDescription": "Saisissez ou collez la date/l'heure, ou cliquez sur le calendrier pour la sélectionner",
-      "patientHeight": "Taille du patient : {{height}} pouces (d'après le profil)",
       "validation": {
         "a1cMax": "L'A1C ne peut pas dépasser 20 %",
         "a1cMin": "L'A1C doit valoir au moins 0 %",
