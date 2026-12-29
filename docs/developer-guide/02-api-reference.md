@@ -5371,6 +5371,7 @@ Before deleting any other Paperless document, MediKeep reads it through the call
 
 - **Purpose**: Stream file inline (e.g., PDF preview, image display)
 - **Authentication**: Yes
+- **Content types**: PDF, plain text, CSV, JSON, common image formats, audio and video are sent with `Content-Disposition: inline`. Every other type, including XML, HTML and SVG, is sent as `attachment` because browsers can run script from it. Responses other than PDF, audio and video also carry `Content-Security-Policy: sandbox`.
 - **Errors**: `409` with `integration_stored_elsewhere` for a file stored elsewhere
 
 ### Download File
