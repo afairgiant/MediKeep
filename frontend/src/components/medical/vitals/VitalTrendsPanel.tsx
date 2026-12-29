@@ -80,7 +80,6 @@ interface VitalTrendsPanelProps {
   onClose: () => void;
   vitalType: VitalType | null;
   patientId: number;
-  patientHeight?: number | null;
 }
 
 // Raw data structure before unit conversion (stored in imperial units)
@@ -101,7 +100,6 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
   onClose,
   vitalType,
   patientId,
-  patientHeight,
 }) => {
   const { t } = useTranslation(['common', 'shared']);
   const { unitSystem } = useUserPreferences();
@@ -249,18 +247,6 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
     const generation = ++loadGeneration.current;
     const isCurrent = () => generation === loadGeneration.current;
 
-    // For BMI, we need patient height
-    if (vitalType === 'bmi' && !patientHeight) {
-      setError(
-        t(
-          'vitals:trends.noHeightForBMI',
-          'Patient height is required to calculate BMI trends. Please update the patient profile with their height.'
-        )
-      );
-      setLoading(false);
-      return;
-    }
-
     setLoading(true);
     setError(null);
     setAggregationPeriod(null);
@@ -278,42 +264,16 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
       );
       if (!isCurrent()) return;
 
-      // Helper function to calculate BMI from weight (lbs) and height (inches)
-      const calculateBMI = (
-        weightLbs: number,
-        heightInches: number
-      ): number => {
-        const bmi = (weightLbs / (heightInches * heightInches)) * 703;
-        return Math.round(bmi * 10) / 10; // Round to 1 decimal place
-      };
-
-      // For BMI, we need to calculate from weight records using patient height
-      const isBMI = vitalType === 'bmi';
-
       // Filter and transform data points - store raw values in imperial units
       const dataPoints: VitalDataPoint[] = vitalsData
         .filter((vital: any) => {
-          if (isBMI) {
-            // For BMI, we need weight and patient height
-            return (
-              vital.weight !== null &&
-              vital.weight !== undefined &&
-              patientHeight
-            );
-          }
           return (
             config.getValue(vital) !== null &&
             config.getValue(vital) !== undefined
           );
         })
         .map((vital: any) => {
-          let value: number;
-          if (isBMI && patientHeight) {
-            // Calculate BMI from weight and patient height
-            value = calculateBMI(vital.weight, patientHeight);
-          } else {
-            value = config.getValue(vital);
-          }
+          const value = config.getValue(vital) as number;
           const secondaryValue = config.getSecondaryValue
             ? config.getSecondaryValue(vital)
             : null;
@@ -332,6 +292,21 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
             new Date(b.recorded_date).getTime() -
             new Date(a.recorded_date).getTime()
         );
+
+      if (
+        vitalType === 'bmi' &&
+        dataPoints.length === 0 &&
+        vitalsData.some((vital: any) => !vital.bmi_height)
+      ) {
+        setRawTrendData(null);
+        setError(
+          t(
+            'vitals:trends.noHeightForBMI',
+            'Patient height is required to calculate BMI trends. Add a height to the readings or, for adults, to the patient profile.'
+          )
+        );
+        return;
+      }
 
       // Apply smart aggregation for large datasets
       const aggregationResult = smartAggregateVitalData(dataPoints);
@@ -386,7 +361,6 @@ const VitalTrendsPanel: React.FC<VitalTrendsPanelProps> = ({
     vitalType,
     patientId,
     timeRange,
-    patientHeight,
     t,
     fetchAllVitalsForType,
     timezoneReady,

@@ -1,18 +1,31 @@
+from bisect import bisect_right
 from datetime import datetime, timedelta
-from typing import List, Optional, Set, Tuple
+from typing import List, Optional, Sequence, Set, Tuple
 
+from dateutil.relativedelta import relativedelta
 from sqlalchemy import asc, desc, func, inspect
 from sqlalchemy.orm import Query, Session, joinedload
 
 from app.core.http.error_handling import ConflictException
 from app.core.utils.datetime_utils import (
+    facility_date,
     facility_day_start_utc,
     facility_next_day_start_utc,
     get_utc_now,
 )
 from app.crud.base import CRUDBase
-from app.models.models import Vitals
-from app.schemas.vitals import BMI_MAX, BMI_MIN, VitalsCreate, VitalsUpdate
+from app.models.models import Patient, Vitals
+from app.schemas.vitals import (
+    BMI_MAX,
+    BMI_MIN,
+    HEIGHT_MAX,
+    HEIGHT_MIN,
+    VitalsCreate,
+    VitalsUpdate,
+)
+
+# A younger patient is still growing, so another day's height says little
+BMI_HEIGHT_ESTIMATE_MIN_AGE = 18
 
 # Valid vital types for filtering
 VALID_VITAL_TYPES = {
@@ -134,6 +147,73 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
             db_obj.weight is not None and db_obj.height is not None
         ):
             db_obj.bmi = derive_bmi(db_obj.weight, db_obj.height)
+
+    def attach_bmi_heights(self, db: Session, readings: Sequence[Vitals]) -> None:
+        """Set ``bmi_height`` on each reading: the height in inches its BMI uses.
+
+        That is the reading's own height, else the latest plausible one recorded up
+        to the end of its day, else the profile height, else None. It is never saved.
+        Until the patient is an adult, only a height from the same day is used, and
+        those heights are not carried into adult readings.
+
+        All readings must belong to the same patient.
+        """
+        missing = []
+        for reading in readings:
+            has_height = reading.height is not None and reading.height > 0
+            reading.bmi_height = reading.height if has_height else None
+            if not has_height:
+                missing.append(reading)
+        if not missing:
+            return
+
+        patient_id = missing[0].patient_id
+        last_day = max(facility_date(r.recorded_date) for r in missing)
+        recorded = (
+            db.query(Vitals.id, Vitals.recorded_date, Vitals.height)
+            .filter(
+                Vitals.patient_id == patient_id,
+                Vitals.height.between(HEIGHT_MIN, HEIGHT_MAX),
+                Vitals.recorded_date < facility_next_day_start_utc(last_day),
+            )
+            .order_by(asc(Vitals.recorded_date), asc(Vitals.id))
+            .all()
+        )
+        # A height just added to one of these readings may come with a new weight
+        missing_ids = {reading.id for reading in missing}
+        recorded = [row for row in recorded if row.id not in missing_ids]
+        days = [facility_date(row.recorded_date) for row in recorded]
+        birth_date, profile_height = (
+            db.query(Patient.birth_date, Patient.height)
+            .filter(Patient.id == patient_id)
+            .one()
+        )
+        adult_from = birth_date + relativedelta(years=BMI_HEIGHT_ESTIMATE_MIN_AGE)
+        if profile_height is not None and profile_height <= 0:
+            profile_height = None
+
+        for reading in missing:
+            day = facility_date(reading.recorded_date)
+            latest = bisect_right(days, day) - 1
+            is_adult = day >= adult_from
+            if latest >= 0 and (
+                days[latest] == day or (is_adult and days[latest] >= adult_from)
+            ):
+                reading.bmi_height = recorded[latest].height
+            elif is_adult:
+                reading.bmi_height = profile_height
+
+    def get_bmis(
+        self, db: Session, readings: Sequence[Vitals]
+    ) -> List[Optional[float]]:
+        """The BMI to show for each reading, in order: the saved one, else derived.
+
+        All readings must belong to the same patient. Nothing is saved.
+        """
+        to_derive = [r for r in readings if r.bmi is None and r.weight is not None]
+        self.attach_bmi_heights(db, to_derive)
+        derived = {r.id: derive_bmi(r.weight, r.bmi_height) for r in to_derive}
+        return [derived.get(r.id, r.bmi) for r in readings]
 
     def delete(self, db: Session, *, id: int, commit: bool = True) -> Vitals:
         """Delete a reading, unless it belongs to a blood donation."""
@@ -290,21 +370,17 @@ class CRUDVitals(CRUDBase[Vitals, VitalsCreate, VitalsUpdate]):
             .scalar()
         )
 
-        def latest_value(column):
-            return (
-                db.query(column)
-                .filter(Vitals.patient_id == patient_id, column.isnot(None))
-                .order_by(desc(Vitals.recorded_date))
-                .limit(1)
-                .scalar_subquery()
-            )
-
-        # One statement, so an edit cannot land between reading weight and height
-        current_weight, latest_height = db.query(
-            latest_value(Vitals.weight), latest_value(Vitals.height)
-        ).one()
-        # The latest height may predate the latest weight, so derive rather than read
-        current_bmi = derive_bmi(current_weight, latest_height)
+        latest_weight_reading = (
+            db.query(self.model)
+            .filter(Vitals.patient_id == patient_id, Vitals.weight.isnot(None))
+            .order_by(desc(Vitals.recorded_date))
+            .first()
+        )
+        current_weight = None
+        current_bmi = None
+        if latest_weight_reading:
+            current_weight = latest_weight_reading.weight
+            [current_bmi] = self.get_bmis(db, [latest_weight_reading])
 
         # Get latest temperature (from latest reading with temperature data)
         latest_temperature_reading = (

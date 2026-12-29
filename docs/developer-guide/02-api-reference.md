@@ -1925,6 +1925,7 @@ Base path: `/api/v1/vitals`
 
 - **Note**: Temperature stored in Fahrenheit, weight in pounds, height in inches
 - **Note**: `bmi` is derived by the server from `weight` and `height` on every create and update; a sent `bmi` is accepted but ignored. It is null when either is missing or the result is outside 10-100.
+- **Note**: Every vitals reading returned includes a read-only `bmi_height` (inches), the height to use for that reading's BMI: its own `height`, else the most recent height recorded up to the end of its day (heights outside 12-108 inches are skipped), else the patient profile height, else null. For a reading taken before the patient turned 18 only its own `height` or one recorded the same day is used, and heights recorded before 18 are not used for later readings. It is worked out on each request and never stored, so it can be an estimate when `height` is null.
 - **Validation**:
   - Systolic BP: 60-250 mmHg
   - Diastolic BP: 30-150 mmHg
@@ -5355,6 +5356,7 @@ Before deleting any other Paperless document, MediKeep reads it through the call
 - **Allowed Extensions**: PDF, images, documents, medical imaging (DICOM, NIfTI), video, audio, archives
 - **Permission**: `edit` on the owning patient
 - **Success Response** (200): Created entity file object
+- **Papra duplicates**: Papra keeps one copy of each file's SHA-256 in an organisation and answers a re-upload with HTTP 409 (`document.already_exists`). MediKeep searches by the quoted upload filename, confirms the match by hash, and falls back to at most 5 unfiltered pages of 100 documents. A reused document is stored as a linked attachment (`papra://document/{id}`), so deleting it only unlinks it from MediKeep. If the same Papra document is already on this record, the existing entity file is returned; a non-empty `description` or `category` from the new request is applied, and `sync_status` is refreshed to `synced`. If the existing document cannot be listed, the response is `integration_duplicate_document`
 
 ### Get File Metadata
 
@@ -6305,7 +6307,7 @@ with a message that says what went wrong and an `error_code` that identifies it:
 | `integration_url_blocked` | The configured URL is not allowed (private, link-local or insecure address) |
 | `integration_connection_failed` | The connection failed for another reason |
 | `integration_http_error` | The integration answered with an unexpected HTTP status (named in the message) |
-| `integration_duplicate_document` | Upload rejected: the document already exists |
+| `integration_duplicate_document` | Upload rejected: the document already exists. For Papra this is returned only when the existing document could not be found to attach |
 | `integration_unsupported_format` | Upload rejected: file type not supported |
 | `integration_file_too_large` | Upload rejected: file too large |
 | `integration_permission_denied` | Upload rejected: no permission |

@@ -1506,13 +1506,10 @@
     "form": {
       "dateTimePlaceholder": "Wybierz datę i godzinę",
       "devicePlaceholder": "np. Monitor ciśnienia cyfrowy, Model termometru...",
-      "heightNotSet": "Wzrost nie ustawiony w profilu pacjenta - obliczanie BMI niedostępne",
       "locationPlaceholder": "Gdzie wykonano te pomiary?",
       "lockedByImport": "Zarządzane przez średnią importu z urządzenia",
-      "missingPatientInfo": "Brak informacji o pacjencie",
       "notesPlaceholder": "Dodatkowe notatki dotyczące pomiaru parametrów życiowych...",
       "pasteDateTimeDescription": "Wprowadź lub wklej datę/godzinę lub kliknij kalendarz, aby wybrać",
-      "patientHeight": "Wzrost pacjenta: {{height}} cali (z profilu)",
       "validation": {
         "a1cMax": "HbA1c nie może przekraczać 20%",
         "a1cMin": "HbA1c musi wynosić co najmniej 0%",
