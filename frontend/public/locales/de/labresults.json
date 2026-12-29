@@ -503,6 +503,7 @@
     "latest": "Aktuell",
     "noData": "Keine Trenddaten verfügbar",
     "noDataDescription": "Es gibt keine historischen Datenpunkte für diese Testkomponente.",
+    "noStatusNote": "Ohne Status oder nicht eindeutig: {{count}}",
     "normalLabel": "Normal:",
     "range": "Bereich",
     "showing": "Anzeige:",

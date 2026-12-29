@@ -670,7 +670,13 @@ class LabTestComponentTrendDataPoint(BaseModel):
 
 
 class LabTestComponentTrendStatistics(BaseModel):
-    """Statistics for trend data"""
+    """Statistics for trend data.
+
+    `count` is every point in the series. `normal_count`, `abnormal_count` and
+    `time_in_range_percent` cover only the points that have a status other than
+    "inconclusive", so the two counts can add up to less than `count`. The numeric fields use numeric
+    values only.
+    """
 
     count: int
     latest: Optional[float] = None

@@ -49,8 +49,24 @@ describe('FamilyHistoryViewModal Display', () => {
 
     expect(screen.getByText('Hypertension')).toBeInTheDocument();
     expect(screen.getByText(/Active/i)).toBeInTheDocument();
-    expect(screen.getByText(/ICD-10:/i)).toBeInTheDocument();
+    expect(screen.getByText(/ICD-10/i)).toBeInTheDocument();
     expect(screen.getByText('I10')).toBeInTheDocument();
+  });
+
+  it('shows a diagnosis age of 0 as an age, not as a bare 0', () => {
+    renderModal({
+      member: {
+        ...mockMember,
+        family_conditions: [
+          { ...mockMember.family_conditions[0], diagnosis_age: 0 },
+        ],
+      },
+    });
+
+    expect(
+      screen.getByText('familyHistory.card.diagnosedAtAge')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
   });
 
   it('renders "No medical conditions recorded" when member has no conditions', () => {

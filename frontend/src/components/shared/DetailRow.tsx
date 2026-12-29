@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Box, Group, Text } from '@mantine/core';
+import FieldLabel from './FieldLabel';
 
 interface DetailRowProps {
   label: string;
@@ -14,10 +15,7 @@ interface DetailRowProps {
 const DetailRow = ({ label, children, action, note }: DetailRowProps) => (
   <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs">
     <Box style={{ flex: 1, minWidth: 160 }}>
-      {/* As the field headers in the record view panels */}
-      <Text fw={600} size="sm" c="dimmed">
-        {label}
-      </Text>
+      <FieldLabel>{label}</FieldLabel>
       <Box mt={2} style={{ overflowWrap: 'anywhere' }}>
         {children}
       </Box>

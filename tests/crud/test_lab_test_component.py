@@ -1666,3 +1666,50 @@ class TestLegacyResultWithoutUnit:
         )
 
         assert _unit_matches(recorded, wanted) is matched_in_sql
+
+
+def test_component_catalog_trend_ignores_readings_without_status(
+    db_session: Session, test_user
+):
+    """Catalog cards follow the trend panel's rule: no status, no say (#1428)."""
+    patient = patient_crud.create_for_user(
+        db_session,
+        user_id=test_user.id,
+        patient_data=PatientCreate(
+            first_name="Trend",
+            last_name="Tester",
+            birth_date=date(1990, 1, 1),
+            gender="F",
+            address="Trend Road",
+        ),
+    )
+    # Oldest first. Counted as abnormal, the two statusless newest readings
+    # would make the card say "worsening".
+    for day, status in enumerate(["normal"] * 4 + [None] * 2, start=1):
+        lab = lab_result_crud.create(
+            db_session,
+            obj_in=LabResultCreate(
+                patient_id=patient.id,
+                test_name="Culture",
+                status="completed",
+                completed_date=date(2026, 1, day),
+            ),
+        )
+        component = lab_test_component_crud.create(
+            db_session,
+            obj_in=LabTestComponentCreate(
+                lab_result_id=lab.id,
+                test_name="Culture",
+                result_type="qualitative",
+                qualitative_value="negative",
+            ),
+        )
+        component.status = status
+    db_session.commit()
+
+    result = lab_test_component_crud.get_component_catalog(
+        db_session, patient_id=patient.id
+    )
+
+    assert result["items"][0].reading_count == 6
+    assert result["items"][0].trend_direction == "stable"

@@ -309,7 +309,7 @@
     }
   },
   "dashboard": {
-    "loading": "Ładowanie kompleksowego pulpitu...",
+    "loading": "Ładowanie pulpitu administratora...",
     "quickActions": {
       "auditLogDesc": "Wyświetl dziennik aktywności systemu",
       "backups": "Kopie zapasowe",
@@ -338,7 +338,7 @@
       "activePatients": "Aktywni pacjenci",
       "totalUsers": "Łączna liczba użytkowników"
     },
-    "subtitle": "Kompleksowy przegląd i zarządzanie systemem",
+    "subtitle": "Przegląd i zarządzanie systemem",
     "systemHealth": {
       "databaseStatus": "Status bazy danych",
       "errorLoading": "Błąd podczas ładowania stanu systemu",

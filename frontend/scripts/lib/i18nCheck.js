@@ -130,6 +130,35 @@ function isExemptFromIdentical(value) {
 }
 
 /**
+ * Dotted paths of keys written more than once in the same object. JSON.parse
+ * keeps only the last copy, without a warning, so this scans the raw text.
+ * Throws a SyntaxError for malformed JSON.
+ */
+function findDuplicateKeys(text) {
+  JSON.parse(text); // the scan below assumes well-formed JSON
+  const tokens = text.match(/"(?:[^"\\]|\\.)*"|[{}[\]:,]/g) || [];
+  const duplicates = [];
+  // One frame per open object or array; only objects collect keys.
+  const stack = [];
+  tokens.forEach((token, index) => {
+    if (token === '{' || token === '[') {
+      const parent = stack[stack.length - 1];
+      const path = parent && parent.key ? parent.key : parent?.path || '';
+      stack.push({ path, keys: new Set(), key: null });
+    } else if (token === '}' || token === ']') {
+      stack.pop();
+    } else if (token.startsWith('"') && tokens[index + 1] === ':') {
+      const frame = stack[stack.length - 1];
+      const name = JSON.parse(token);
+      frame.key = frame.path ? `${frame.path}.${name}` : name;
+      if (frame.keys.has(name)) duplicates.push(frame.key);
+      frame.keys.add(name);
+    }
+  });
+  return duplicates;
+}
+
+/**
  * Compare one locale namespace against English.
  *
  * Returns { missing, extra, empty, placeholderMismatch, identical, identicalValues,
@@ -219,5 +248,6 @@ module.exports = {
   placeholdersOf,
   hasPlaceholderProblem,
   isExemptFromIdentical,
+  findDuplicateKeys,
   compareNamespace,
 };

@@ -305,7 +305,7 @@
     }
   },
   "dashboard": {
-    "loading": "正在加载综合仪表板...",
+    "loading": "正在加载管理员仪表板...",
     "quickActions": {
       "auditLogDesc": "查看系统活动日志",
       "backups": "备份",
@@ -334,7 +334,7 @@
       "activePatients": "活跃患者",
       "totalUsers": "用户总数"
     },
-    "subtitle": "综合系统概览和管理",
+    "subtitle": "系统概览和管理",
     "systemHealth": {
       "databaseStatus": "数据库状态",
       "errorLoading": "加载系统健康状况时出错",

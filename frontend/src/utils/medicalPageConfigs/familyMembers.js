@@ -224,7 +224,7 @@ export const familyMembersPageConfig = {
         label: 'Diagnosis Age',
         sortable: true,
         width: '100px',
-        render: value => (value ? `${value} years` : '-'),
+        render: value => (value != null ? `${value} years` : '-'),
       },
       {
         key: 'status',

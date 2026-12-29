@@ -1506,13 +1506,10 @@
     "form": {
       "dateTimePlaceholder": "Välj datum och tid",
       "devicePlaceholder": "t.ex. Digital blodtrycksmätare, Termometermodell...",
-      "heightNotSet": "Längd inte inställd i patientprofil - BMI-beräkning ej tillgänglig",
       "locationPlaceholder": "Var togs dessa avläsningar?",
       "lockedByImport": "Hanteras av enhetsimportgenomsnitt",
-      "missingPatientInfo": "Saknar patientinformation",
       "notesPlaceholder": "Ytterligare anteckningar om vitalparametermätningen...",
       "pasteDateTimeDescription": "Skriv eller klistra in datum/tid, eller klicka på kalendern för att välja",
-      "patientHeight": "Patientlängd: {{height}} inches (från profil)",
       "validation": {
         "a1cMax": "A1C kan inte överstiga 20%",
         "a1cMin": "A1C måste vara minst 0%",

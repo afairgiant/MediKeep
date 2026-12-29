@@ -45,6 +45,7 @@ import {
 } from '../../../services/api/labTestComponentApi';
 import { getQualitativeDisplayName } from '../../../constants/labCategories';
 import logger from '../../../services/logger';
+import { getUserFriendlyError } from '../../../constants/errorMessages';
 import { timezoneService } from '../../../services/timezoneService';
 import {
   formatDateInputChange,
@@ -276,8 +277,8 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
         onMutate?.();
       } catch (error: any) {
         notifications.show({
-          title: t('shared:labels.error', 'Error'),
-          message: t('shared:labels.updateFailed', 'Update Failed'),
+          title: t('shared:labels.updateFailed', 'Update Failed'),
+          message: getUserFriendlyError(error, 'save'),
           color: 'red',
         });
         logger.error('test_component_trend_edit_save_error', {
@@ -342,6 +343,14 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
       setActionLoadingId(null);
     }
   }, [patientId, loadTrendData, onMutate, t, onDeleteLegacyResult]);
+
+  // Readings the server counts as neither normal nor abnormal: no status, or
+  // an inconclusive one.
+  const noStatusCount = trendData
+    ? trendData.statistics.count -
+      trendData.statistics.normal_count -
+      trendData.statistics.abnormal_count
+    : 0;
 
   const getTrendIcon = () => {
     if (!trendData) return <IconMinus size={18} />;
@@ -819,6 +828,14 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
                     </>
                   )}
               </Group>
+
+              {noStatusCount > 0 && (
+                <Text size="xs" c="dimmed">
+                  {t('labresults:trends.noStatusNote', {
+                    count: noStatusCount,
+                  })}
+                </Text>
+              )}
             </Stack>
           </Paper>
         )}

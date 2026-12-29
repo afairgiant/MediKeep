@@ -305,7 +305,7 @@
     }
   },
   "dashboard": {
-    "loading": "Caricamento pannello di controllo completo...",
+    "loading": "Caricamento pannello di amministrazione...",
     "quickActions": {
       "auditLogDesc": "Visualizza il registro delle attività di sistema",
       "backups": "Backup",
@@ -334,7 +334,7 @@
       "activePatients": "Pazienti attivi",
       "totalUsers": "Utenti totali"
     },
-    "subtitle": "Panoramica completa del sistema e gestione",
+    "subtitle": "Panoramica del sistema e gestione",
     "systemHealth": {
       "databaseStatus": "Stato del database",
       "errorLoading": "Errore durante il caricamento dello stato del sistema",

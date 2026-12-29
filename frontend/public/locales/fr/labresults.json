@@ -504,6 +504,7 @@
     "latest": "Plus récent",
     "noData": "Aucune donnée de tendances disponible",
     "noDataDescription": "Il n'y a pas de points de données historiques pour ce composant d'analyse.",
+    "noStatusNote": "Sans statut ou non concluants : {{count}}",
     "normalLabel": "Normal :",
     "range": "Plage ",
     "showing": "Affichage :",

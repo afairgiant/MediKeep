@@ -305,7 +305,7 @@
     }
   },
   "dashboard": {
-    "loading": "Chargement du tableau de bord exhaustif...",
+    "loading": "Chargement du tableau de bord d'administration...",
     "quickActions": {
       "auditLogDesc": "Voir le journal d'activité système",
       "backups": "Sauvegardes",
@@ -334,7 +334,7 @@
       "activePatients": "Patients actifs",
       "totalUsers": "Utilisateurs totaux"
     },
-    "subtitle": "Aperçu et gestion exhaustifs du système",
+    "subtitle": "Aperçu et gestion du système",
     "systemHealth": {
       "databaseStatus": "Statut de la base de données",
       "errorLoading": "Erreur lors du chargement de la santé système",

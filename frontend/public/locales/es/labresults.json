@@ -503,6 +503,7 @@
     "latest": "Más reciente",
     "noData": "No hay datos de tendencia disponibles",
     "noDataDescription": "No hay puntos de datos históricos para este componente de prueba.",
+    "noStatusNote": "Sin estado o no concluyentes: {{count}}",
     "normalLabel": "Normal:",
     "range": "Rango",
     "showing": "Mostrando:",

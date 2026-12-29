@@ -1086,6 +1086,7 @@ node scripts/check-translations.js --suggest-allowlist
 
 The check compares every locale in `public/locales` with English and fails on:
 
+- **Repeated keys** within one object, in any locale including English. JSON parsers keep only the last copy, so the earlier text is silently dropped.
 - **Missing keys.** Plural keys (`_one`, `_other`) are only required where the locale uses that form, so Thai and Chinese need `_other` only.
 - **Extra keys** that English does not have. Plural forms valid for the locale (for example Polish and Russian `_few` and `_many`) are allowed.
 - **Empty values.**

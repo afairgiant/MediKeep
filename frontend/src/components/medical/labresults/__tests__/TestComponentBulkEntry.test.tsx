@@ -14,6 +14,7 @@ import {
   QUALITATIVE_PATTERN,
   TEXTUAL_PATTERN,
   textualFieldsFromMatch,
+  deriveStatus,
 } from '../TestComponentBulkEntry';
 
 /**
@@ -73,21 +74,14 @@ function parseLine(line: string) {
       }
     }
 
-    // Auto-calculate status
-    if (result.value !== null) {
-      if (
-        typeof result.ref_range_min === 'number' &&
-        typeof result.ref_range_max === 'number'
-      ) {
-        if (result.value > result.ref_range_max) result.status = 'high';
-        else if (result.value < result.ref_range_min) result.status = 'low';
-        else result.status = 'normal';
-      } else if (typeof result.ref_range_max === 'number') {
-        result.status = result.value > result.ref_range_max ? 'high' : 'normal';
-      } else if (typeof result.ref_range_min === 'number') {
-        result.status = result.value < result.ref_range_min ? 'low' : 'normal';
-      }
-    }
+    result.status =
+      deriveStatus(
+        result.value,
+        result.ref_range_min,
+        result.ref_range_max,
+        result.ref_range_text?.replace(/,/g, ''),
+        unit
+      ) ?? null;
 
     return result;
   }
@@ -338,16 +332,16 @@ describe('TestComponentBulkEntry Parser', () => {
       expect(result!.status).toBe('normal');
     });
 
-    it('should set normal when value equals upper bound comparison', () => {
+    it('should set high when value equals a strict upper bound', () => {
       const result = parseLine('Test 0.41 unit < 0.41');
       expect(result).not.toBeNull();
-      expect(result!.status).toBe('normal');
+      expect(result!.status).toBe('high');
     });
 
-    it('should set normal when value equals lower bound comparison', () => {
+    it('should set low when value equals a strict lower bound', () => {
       const result = parseLine('Test 39 unit > 39');
       expect(result).not.toBeNull();
-      expect(result!.status).toBe('normal');
+      expect(result!.status).toBe('low');
     });
   });
 });
@@ -398,6 +392,10 @@ describe('TEXTUAL_PATTERN: semi-quantitative results', () => {
     ['GFR Calculation: >60', 'GFR Calculation', '>60'],
     ['Epithelial Cells (non renal): 0-10', 'Epithelial Cells (non renal)', '0-10'],
     ['Glucose, UA: 3+', 'Glucose, UA', '3+'],
+    ['Urine Clarity: Clear', 'Urine Clarity', 'Clear'],
+    ['Urine Clarity: Slightly Cloudy', 'Urine Clarity', 'Slightly Cloudy'],
+    ['Urine Clarity: Sl Cloudy', 'Urine Clarity', 'Sl Cloudy'],
+    ['Urine Clarity: Sl. Hazy', 'Urine Clarity', 'Sl. Hazy'],
   ];
 
   it.each(cases)('parses "%s"', (line, expectedName, expectedValue) => {

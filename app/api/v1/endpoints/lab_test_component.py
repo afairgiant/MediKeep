@@ -50,6 +50,11 @@ from app.schemas.lab_test_component import (
     LabTestComponentWithLabResult,
     TestComponentDefaults,
 )
+from app.utils.trend_statistics import (
+    compute_status_trend_direction,
+    compute_trend_direction,
+    known_statuses,
+)
 
 router = APIRouter()
 logger = get_logger(__name__, "app")
@@ -739,6 +744,24 @@ def resolve_series_result_type(components: List[Any]) -> str:
     return getattr(components[0], "result_type", None) or "quantitative"
 
 
+def _status_statistics(components: List[Any]) -> Dict[str, Any]:
+    """Normal/abnormal counts and in-range percentage, from each point's status.
+
+    A point with no status (e.g. no reference range) or an inconclusive one is
+    neither normal nor abnormal, so it is left out of both counts and the
+    percentage.
+    """
+    known = known_statuses(components)
+    normal_count = known.count("normal")
+    return {
+        "normal_count": normal_count,
+        "abnormal_count": len(known) - normal_count,
+        "time_in_range_percent": (
+            round(normal_count / len(known) * 100, 1) if known else None
+        ),
+    }
+
+
 def calculate_trend_statistics(
     components: List[Any],
 ) -> LabTestComponentTrendStatistics:
@@ -755,14 +778,15 @@ def calculate_trend_statistics(
         getattr(c, "result_type", None) or "quantitative" for c in components
     }
     if len(result_types) > 1:
-        # Mixed result types: default to quantitative stats, filtering to quantitative only
+        # Mixed result types: numeric statistics come from the quantitative points,
+        # status counts from every point
         quant_components = [
             c
             for c in components
             if (getattr(c, "result_type", None) or "quantitative") == "quantitative"
         ]
         if quant_components:
-            return _calculate_quantitative_statistics(quant_components, count)
+            return _calculate_quantitative_statistics(quant_components, components)
         return _calculate_qualitative_statistics(components, count)
 
     result_type = result_types.pop()
@@ -770,7 +794,7 @@ def calculate_trend_statistics(
     if result_type in ("qualitative", "textual", "status_only"):
         return _calculate_qualitative_statistics(components, count)
 
-    return _calculate_quantitative_statistics(components, count)
+    return _calculate_quantitative_statistics(components, components)
 
 
 def _calculate_qualitative_statistics(
@@ -791,23 +815,7 @@ def _calculate_qualitative_statistics(
             qv = getattr(c, "qualitative_value", None) or "unknown"
         qualitative_summary[qv] = qualitative_summary.get(qv, 0) + 1
 
-    normal_count = sum(1 for c in components if c.status == "normal")
-    abnormal_count = count - normal_count
-
-    # Trend direction for qualitative: based on recent positive/negative pattern
-    trend = "stable"
-    if count >= 4:
-        mid = count // 2
-        # Recent half (first items are most recent)
-        recent_abnormal = sum(1 for c in components[:mid] if c.status != "normal")
-        older_abnormal = sum(1 for c in components[mid:] if c.status != "normal")
-        recent_rate = recent_abnormal / mid
-        older_rate = older_abnormal / (count - mid)
-
-        if recent_rate > older_rate + 0.15:
-            trend = "worsening"
-        elif recent_rate < older_rate - 0.15:
-            trend = "improving"
+    trend = compute_status_trend_direction(components)
 
     return LabTestComponentTrendStatistics(
         count=count,
@@ -817,27 +825,27 @@ def _calculate_qualitative_statistics(
         max=None,
         std_dev=None,
         trend_direction=trend,
-        time_in_range_percent=(
-            round((normal_count / count * 100), 1) if count > 0 else None
-        ),
-        normal_count=normal_count,
-        abnormal_count=abnormal_count,
+        **_status_statistics(components),
         result_type="qualitative",
         qualitative_summary=qualitative_summary,
     )
 
 
 def _calculate_quantitative_statistics(
-    components: List[Any], count: int
+    components: List[Any], series: List[Any]
 ) -> LabTestComponentTrendStatistics:
-    """Calculate statistics for quantitative trend data."""
+    """Calculate statistics for quantitative trend data.
+
+    Numeric statistics use `components`; the count and status statistics use
+    `series`, which also holds the non-quantitative points of a mixed series.
+    """
+    count = len(series)
     values = [c.value for c in components if c.value is not None]
 
     if not values:
         return LabTestComponentTrendStatistics(
             count=count,
-            normal_count=0,
-            abnormal_count=count,
+            **_status_statistics(series),
             trend_direction="stable",
             result_type="quantitative",
         )
@@ -849,13 +857,7 @@ def _calculate_quantitative_statistics(
     maximum = max(values)
 
     # Trend direction using linear regression slope
-    from app.utils.trend_statistics import compute_trend_direction
-
     trend = compute_trend_direction(list(reversed(values)))
-
-    # Time in range
-    normal_count = sum(1 for c in components if c.status == "normal")
-    time_in_range_percent = (normal_count / count * 100) if count > 0 else None
 
     # Standard deviation (population variance)
     if len(values) > 1 and average is not None:
@@ -872,13 +874,7 @@ def _calculate_quantitative_statistics(
         max=round(maximum, 2) if maximum is not None else None,
         std_dev=round(std_dev, 2) if std_dev is not None else None,
         trend_direction=trend,
-        time_in_range_percent=(
-            round(time_in_range_percent, 1)
-            if time_in_range_percent is not None
-            else None
-        ),
-        normal_count=normal_count,
-        abnormal_count=count - normal_count,
+        **_status_statistics(series),
         result_type="quantitative",
     )
 

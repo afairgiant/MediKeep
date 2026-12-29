@@ -17,6 +17,7 @@ import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
 import { usePersistedToggle } from '../../hooks/usePersistedToggle';
 import { usePagination } from '../../hooks/usePagination';
 import logger from '../../services/logger';
+import { getUserFriendlyError } from '../../constants/errorMessages';
 import { patientNotSelectedMessage } from '../../utils/formCheckMessages';
 import { ResponsiveTable } from '../../components/adapters';
 import MedicalPageActions from '../../components/shared/MedicalPageActions';
@@ -594,12 +595,28 @@ const LabResults = () => {
   const handleSaveComponent = useCallback(
     async updatedData => {
       if (!editingComponent) return;
-      await labTestComponentApi.update(editingComponent.id, updatedData, currentPatient?.id);
+      try {
+        await labTestComponentApi.update(editingComponent.id, updatedData, currentPatient?.id);
+      } catch (error) {
+        // The dialog stays open, so what was entered can be corrected
+        notifications.show({
+          title: t('shared:labels.updateFailed', 'Update Failed'),
+          message: getUserFriendlyError(error, 'save'),
+          color: 'red',
+        });
+        logger.error('lab_result_component_edit_save_error', {
+          message: 'Error updating test component from the results table',
+          componentId: editingComponent.id,
+          error: error?.message,
+          component: 'LabResults',
+        });
+        return;
+      }
       refreshPatientComponents();
       setEditComponentModalOpen(false);
       setEditingComponent(null);
     },
-    [editingComponent, currentPatient?.id, refreshPatientComponents]
+    [editingComponent, currentPatient?.id, refreshPatientComponents, t]
   );
 
   const handleDeleteComponentFromTable = useCallback(

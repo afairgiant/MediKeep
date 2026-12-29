@@ -9,7 +9,7 @@ from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import and_, func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.core.logging.config import get_logger
 from app.core.utils.datetime_utils import (
@@ -24,6 +24,7 @@ from app.crud.lab_test_component import (
     apply_unit_filter,
     lab_test_component as crud_lab_test_component,
 )
+from app.crud.vitals import vitals as crud_vitals
 from app.models.models import LabResult, LabTestComponent, Vitals
 from app.schemas.trend_charts import SUPPORTED_VITAL_TYPES
 from app.utils.trend_statistics import compute_trend_direction
@@ -114,19 +115,19 @@ class TrendDataFetcher:
         if vital_type == "blood_pressure":
             return self.fetch_blood_pressure_trend(patient_id, date_from, date_to)
 
-        column = getattr(Vitals, vital_type)
-
-        query = (
-            self.db.query(Vitals.recorded_date, column)
-            .filter(
-                Vitals.patient_id == patient_id,
-                column.isnot(None),
+        if vital_type == "bmi":
+            rows = self._bmi_rows(patient_id, date_from, date_to)
+        else:
+            column = getattr(Vitals, vital_type)
+            query = (
+                self.db.query(Vitals.recorded_date, column)
+                .filter(
+                    Vitals.patient_id == patient_id,
+                    column.isnot(None),
+                )
+                .order_by(Vitals.recorded_date.asc())
             )
-            .order_by(Vitals.recorded_date.asc())
-        )
-
-        query = _within_reading_days(query, date_from, date_to)
-        rows = query.all()
+            rows = _within_reading_days(query, date_from, date_to).all()
 
         dates = [_facility_wall_time(row[0]) for row in rows]
         values = [float(row[1]) for row in rows]
@@ -286,6 +287,41 @@ class TrendDataFetcher:
             },
         }
 
+    def _bmi_rows(
+        self,
+        patient_id: int,
+        date_from: Optional[date] = None,
+        date_to: Optional[date] = None,
+    ) -> List[Tuple[datetime, float]]:
+        """(recorded_date, BMI) of each reading that has one, oldest first."""
+        query = (
+            self.db.query(Vitals)
+            .options(
+                load_only(
+                    Vitals.patient_id,
+                    Vitals.recorded_date,
+                    Vitals.weight,
+                    Vitals.height,
+                    Vitals.bmi,
+                )
+            )
+            .filter(
+                Vitals.patient_id == patient_id,
+                or_(Vitals.bmi.isnot(None), Vitals.weight.isnot(None)),
+            )
+        )
+        readings = (
+            _within_reading_days(query, date_from, date_to)
+            .order_by(Vitals.recorded_date.asc())
+            .all()
+        )
+        bmis = crud_vitals.get_bmis(self.db, readings)
+        return [
+            (reading.recorded_date, bmi)
+            for reading, bmi in zip(readings, bmis)
+            if bmi is not None
+        ]
+
     def _vital_count_query(self, patient_id: int, vital_type: str):
         """Build a count query for a vital type, handling BP's dual-column requirement."""
         if vital_type == "blood_pressure":
@@ -304,7 +340,7 @@ class TrendDataFetcher:
         """Return vital types that have at least one data point for the patient."""
         available = []
         for vital_type in SUPPORTED_VITAL_TYPES:
-            count = self._vital_count_query(patient_id, vital_type).scalar()
+            count = self.count_vital_records(patient_id, vital_type)
             if count:
                 available.append(
                     {
@@ -426,6 +462,8 @@ class TrendDataFetcher:
         """Count vital records for a type within a date range."""
         if vital_type not in SUPPORTED_VITAL_TYPES:
             return 0
+        if vital_type == "bmi":
+            return len(self._bmi_rows(patient_id, date_from, date_to))
         query = self._vital_count_query(patient_id, vital_type)
         query = _within_reading_days(query, date_from, date_to)
         return query.scalar() or 0

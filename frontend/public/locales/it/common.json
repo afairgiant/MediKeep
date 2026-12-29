@@ -1506,13 +1506,10 @@
     "form": {
       "dateTimePlaceholder": "Seleziona data e ora",
       "devicePlaceholder": "ad es., Misuratore di pressione digitale, modello termometro...",
-      "heightNotSet": "Altezza non impostata nel profilo del paziente - calcolo BMI non disponibile",
       "locationPlaceholder": "Dove sono state rilevate queste misurazioni?",
       "lockedByImport": "Gestito dalla media dell'importazione del dispositivo",
-      "missingPatientInfo": "Informazioni paziente mancanti",
       "notesPlaceholder": "Note aggiuntive sulla misurazione dei parametri vitali...",
       "pasteDateTimeDescription": "Digita o incolla data/ora, oppure clicca sul calendario per selezionare",
-      "patientHeight": "Altezza paziente: {{height}} pollici (dal profilo)",
       "validation": {
         "a1cMax": "L'emoglobina glicata non può superare il 20%",
         "a1cMin": "L'emoglobina glicata deve essere almeno 0%",

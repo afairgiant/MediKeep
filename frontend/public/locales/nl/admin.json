@@ -305,7 +305,7 @@
     }
   },
   "dashboard": {
-    "loading": "Uitgebreid dashboard laden...",
+    "loading": "Admin-dashboard laden...",
     "quickActions": {
       "auditLogDesc": "Systeemactiviteitenlogboek bekijken",
       "backups": "Back-ups",
@@ -334,7 +334,7 @@
       "activePatients": "Actieve patiënten",
       "totalUsers": "Totaal gebruikers"
     },
-    "subtitle": "Uitgebreid systeemoverzicht en -beheer",
+    "subtitle": "Systeemoverzicht en -beheer",
     "systemHealth": {
       "databaseStatus": "Databasestatus",
       "errorLoading": "Fout bij laden systeemstatus",

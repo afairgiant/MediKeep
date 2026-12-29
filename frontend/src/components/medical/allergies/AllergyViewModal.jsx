@@ -31,6 +31,7 @@ import ViewModalFooter from '../../shared/ViewModalFooter';
 import NotesView from '../../shared/NotesView';
 import logger from '../../../services/logger';
 import { rememberEditTab } from '../../../utils/editTabHandoff';
+import FieldLabel from '../../shared/FieldLabel';
 
 const AllergyViewModal = ({
   isOpen,
@@ -232,15 +233,13 @@ const AllergyViewModal = ({
                     </Title>
                     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
-                          {t('allergies.allergen.label')}
-                        </Text>
+                        <FieldLabel>{t('allergies.allergen.label')}</FieldLabel>
                         <Text size="sm">{allergy.allergen}</Text>
                       </Stack>
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t('allergies.allergyType.label')}
-                        </Text>
+                        </FieldLabel>
                         <Text
                           size="sm"
                           c={allergy.allergy_type ? 'inherit' : 'dimmed'}
@@ -250,9 +249,7 @@ const AllergyViewModal = ({
                         </Text>
                       </Stack>
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
-                          {t('shared:fields.severity')}
-                        </Text>
+                        <FieldLabel>{t('shared:fields.severity')}</FieldLabel>
                         <Badge
                           color={getSeverityColor(allergy.severity)}
                           variant="filled"
@@ -266,9 +263,7 @@ const AllergyViewModal = ({
                         </Badge>
                       </Stack>
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
-                          {t('shared:fields.status')}
-                        </Text>
+                        <FieldLabel>{t('shared:fields.status')}</FieldLabel>
                         <Badge
                           color={getStatusColor(allergy.status)}
                           variant="light"
@@ -278,9 +273,7 @@ const AllergyViewModal = ({
                         </Badge>
                       </Stack>
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
-                          {t('shared:fields.onsetDate')}
-                        </Text>
+                        <FieldLabel>{t('shared:fields.onsetDate')}</FieldLabel>
                         <Text
                           size="sm"
                           c={allergy.onset_date ? 'inherit' : 'dimmed'}
@@ -291,9 +284,9 @@ const AllergyViewModal = ({
                         </Text>
                       </Stack>
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t('allergies.relatedMedication.label')}
-                        </Text>
+                        </FieldLabel>
                         {medication ? (
                           <Text
                             size="sm"
@@ -363,9 +356,9 @@ const AllergyViewModal = ({
                     </Title>
                     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t('allergies.reactionType.label')}
-                        </Text>
+                        </FieldLabel>
                         <Text
                           size="sm"
                           c={allergy.reaction_type ? 'inherit' : 'dimmed'}
@@ -375,9 +368,7 @@ const AllergyViewModal = ({
                         </Text>
                       </Stack>
                       <Stack gap="xs" style={{ gridColumn: '1 / -1' }}>
-                        <Text fw={500} size="sm" c="dimmed">
-                          {t('allergies.reaction.label')}
-                        </Text>
+                        <FieldLabel>{t('allergies.reaction.label')}</FieldLabel>
                         <Text
                           size="sm"
                           c={allergy.reaction ? 'inherit' : 'dimmed'}

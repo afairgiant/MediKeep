@@ -75,6 +75,7 @@ import logger from '../../services/logger';
 import NotesView from '../shared/NotesView';
 import BloodDonationSource from './vitals/BloodDonationSource';
 import { formatBloodPressure } from '../../utils/formatBloodPressure';
+import { getReadingBmi } from '../../utils/bmi';
 import { timezoneService } from '../../services/timezoneService';
 import { useTimezoneReady } from '../../hooks/useTimezoneReady';
 import {
@@ -283,12 +284,6 @@ const VitalsList = ({
   const getBPDisplay = (systolic, diastolic) =>
     formatBloodPressure(systolic, diastolic, 'N/A');
 
-  const getBMIDisplay = (weight, height) => {
-    if (!weight || !height) return 'N/A';
-    const bmi = vitalsService.calculateBMI(weight, height);
-    return bmi ? bmi.toString() : 'N/A';
-  };
-
   const handleSort = key => {
     let direction = 'asc';
     if (sortConfig.key === key && sortConfig.direction === 'asc') {
@@ -317,15 +312,8 @@ const VitalsList = ({
         aValue = a.systolic_bp || 0;
         bValue = b.systolic_bp || 0;
       } else if (sortConfig.key === 'bmi') {
-        // Calculate BMI for sorting
-        aValue =
-          a.weight && a.height
-            ? vitalsService.calculateBMI(a.weight, a.height)
-            : 0;
-        bValue =
-          b.weight && b.height
-            ? vitalsService.calculateBMI(b.weight, b.height)
-            : 0;
+        aValue = getReadingBmi(a) ?? 0;
+        bValue = getReadingBmi(b) ?? 0;
       }
 
       // Handle null/undefined values
@@ -479,7 +467,7 @@ const VitalsList = ({
           },
           {
             label: 'BMI',
-            value: getBMIDisplay(selectedVital.weight, selectedVital.height),
+            value: getReadingBmi(selectedVital) ?? 'N/A',
             icon: IconTrendingUp,
           },
         ],
@@ -496,9 +484,9 @@ const VitalsList = ({
           },
           {
             label: 'A1C',
-            value: selectedVital.a1c || 'N/A',
+            value: selectedVital.a1c ?? 'N/A',
             icon: IconDroplet,
-            unit: selectedVital.a1c ? '%' : '',
+            unit: selectedVital.a1c != null ? '%' : '',
           },
           {
             label: 'Pain Scale',
@@ -854,18 +842,9 @@ const VitalsList = ({
         )}
       </Table.Td>
       <Table.Td>
-        {vital.weight != null && vital.height != null ? (
-          // Single reading: derive BMI from its own weight + height.
+        {getReadingBmi(vital) != null ? (
           <Text size="sm" fw={500}>
-            {getBMIDisplay(vital.weight, vital.height)}
-          </Text>
-        ) : vital._aggregate && vital.bmi != null ? (
-          // Aggregate summary row only: BMI precomputed as the mean of
-          // per-reading BMIs, each derived from a reading having BOTH weight
-          // and height. Real rows never show a stored BMI without a height, so
-          // summary and individual rows apply the same weight+height rule.
-          <Text size="sm" fw={500}>
-            {vital.bmi}
+            {getReadingBmi(vital)}
           </Text>
         ) : (
           <Text size="sm" c="dimmed">
@@ -951,16 +930,8 @@ const VitalsList = ({
       );
     };
 
-    // BMI is averaged over per-reading BMIs, computed only from readings that
-    // have BOTH weight and height. Averaging weight and height independently
-    // and deriving a single BMI would invent a value when no reading has both,
-    // and would not equal the mean of the per-reading BMIs. `height` is
-    // deliberately omitted from the result so the BMI cell uses this precomputed
-    // value rather than re-deriving it from an averaged height.
-    const perReadingBmi = readings
-      .filter(r => r.weight != null && r.height != null)
-      .map(r => vitalsService.calculateBMI(r.weight, r.height))
-      .filter(v => v != null && v > 0);
+    // Averaging weight and height separately would not equal the mean BMI
+    const perReadingBmi = readings.map(getReadingBmi).filter(v => v != null);
     const bmi =
       perReadingBmi.length > 0
         ? Math.round(
@@ -981,9 +952,6 @@ const VitalsList = ({
     return {
       id: `agg-${readings[0]?.id ?? 'group'}`,
       recorded_date: readings[0]?.recorded_date,
-      // Marks this as a display-only aggregate pseudo-reading (never a real
-      // record). The BMI cell honors a precomputed `bmi` only when this is set.
-      _aggregate: true,
       systolic_bp: latestBpReading?.systolic_bp,
       diastolic_bp: latestBpReading?.diastolic_bp,
       heart_rate: avgField('heart_rate'),

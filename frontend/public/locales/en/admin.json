@@ -305,7 +305,7 @@
     }
   },
   "dashboard": {
-    "loading": "Loading comprehensive dashboard...",
+    "loading": "Loading admin dashboard...",
     "quickActions": {
       "auditLogDesc": "View system activity log",
       "backups": "Backups",
@@ -334,7 +334,7 @@
       "activePatients": "Active Patients",
       "totalUsers": "Total Users"
     },
-    "subtitle": "Comprehensive system overview and management",
+    "subtitle": "System overview and management",
     "systemHealth": {
       "databaseStatus": "Database Status",
       "errorLoading": "Error loading system health",

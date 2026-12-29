@@ -31,6 +31,7 @@ import NotesView from '../../shared/NotesView';
 import UpcomingVisitBadge from './UpcomingVisitBadge';
 import { withStartTime } from '../../../utils/upcomingVisits';
 import { formatReminderOffset } from '../../../utils/visitReminders';
+import FieldLabel from '../../shared/FieldLabel';
 
 const VisitViewModal = ({
   isOpen,
@@ -235,53 +236,53 @@ const VisitViewModal = ({
                     </Title>
                     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t('shared:labels.date', 'Date')}
-                        </Text>
+                        </FieldLabel>
                         <Text>
                           {withStartTime(formatDate(visit.date), visit)}
                         </Text>
                       </Stack>
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t('shared:labels.reason', 'Reason')}
-                        </Text>
+                        </FieldLabel>
                         <Text c={visit.reason ? 'inherit' : 'dimmed'}>
                           {visit.reason ||
                             t('shared:labels.notSpecified', 'Not specified')}
                         </Text>
                       </Stack>
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t('shared:labels.visitType', 'Visit Type')}
-                        </Text>
+                        </FieldLabel>
                         <Text c={visit.visit_type ? 'inherit' : 'dimmed'}>
                           {visit.visit_type ||
                             t('shared:labels.notSpecified', 'Not specified')}
                         </Text>
                       </Stack>
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t('visits.viewModal.priority', 'Priority')}
-                        </Text>
+                        </FieldLabel>
                         <Text c={visit.priority ? 'inherit' : 'dimmed'}>
                           {visit.priority ||
                             t('shared:labels.notSpecified', 'Not specified')}
                         </Text>
                       </Stack>
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t('visits.viewModal.location', 'Location')}
-                        </Text>
+                        </FieldLabel>
                         <Text c={visit.location ? 'inherit' : 'dimmed'}>
                           {visit.location ||
                             t('shared:labels.notSpecified', 'Not specified')}
                         </Text>
                       </Stack>
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t('shared:labels.duration', 'Duration')}
-                        </Text>
+                        </FieldLabel>
                         <Text c={visit.duration_minutes ? 'inherit' : 'dimmed'}>
                           {visit.duration_minutes
                             ? t(
@@ -293,9 +294,9 @@ const VisitViewModal = ({
                         </Text>
                       </Stack>
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t('medical:visits.reminders.tabLabel', 'Reminders')}
-                        </Text>
+                        </FieldLabel>
                         <Text c={visit.reminder_enabled ? 'inherit' : 'dimmed'}>
                           {visit.reminder_enabled &&
                           visit.reminder_offsets?.length
@@ -339,9 +340,9 @@ const VisitViewModal = ({
                     </Title>
                     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t('shared:labels.doctor', 'Doctor')}
-                        </Text>
+                        </FieldLabel>
                         <Text c={visit.practitioner_id ? 'inherit' : 'dimmed'}>
                           {visit.practitioner_id
                             ? getPractitionerDisplay(visit.practitioner_id)
@@ -350,9 +351,9 @@ const VisitViewModal = ({
                       </Stack>
                       {practitioner?.specialty && (
                         <Stack gap="xs">
-                          <Text fw={500} size="sm" c="dimmed">
+                          <FieldLabel>
                             {t('shared:labels.specialty', 'Specialty')}
-                          </Text>
+                          </FieldLabel>
                           <Text>{practitioner.specialty}</Text>
                         </Stack>
                       )}
@@ -368,21 +369,21 @@ const VisitViewModal = ({
                     </Title>
                     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t(
                             'visits.viewModal.chiefComplaint',
                             'Chief Complaint'
                           )}
-                        </Text>
+                        </FieldLabel>
                         <Text c={visit.chief_complaint ? 'inherit' : 'dimmed'}>
                           {visit.chief_complaint ||
                             t('shared:labels.notSpecified', 'Not specified')}
                         </Text>
                       </Stack>
                       <Stack gap="xs">
-                        <Text fw={500} size="sm" c="dimmed">
+                        <FieldLabel>
                           {t('shared:labels.diagnosis', 'Diagnosis')}
-                        </Text>
+                        </FieldLabel>
                         <NotesView
                           value={visit.diagnosis}
                           emptyText={t(

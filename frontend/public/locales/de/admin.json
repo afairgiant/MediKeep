@@ -305,7 +305,7 @@
     }
   },
   "dashboard": {
-    "loading": "Umfassendes Dashboard wird geladen...",
+    "loading": "Admin-Dashboard wird geladen...",
     "quickActions": {
       "auditLogDesc": "Systemaktivitätsprotokoll anzeigen",
       "backups": "Sicherungen",
@@ -334,7 +334,7 @@
       "activePatients": "Aktive Patienten",
       "totalUsers": "Benutzer gesamt"
     },
-    "subtitle": "Umfassende Systemübersicht und Verwaltung",
+    "subtitle": "Systemübersicht und Verwaltung",
     "systemHealth": {
       "databaseStatus": "Datenbankstatus",
       "errorLoading": "Fehler beim Laden des Systemzustands",

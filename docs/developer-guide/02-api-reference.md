@@ -1925,6 +1925,7 @@ Base path: `/api/v1/vitals`
 
 - **Note**: Temperature stored in Fahrenheit, weight in pounds, height in inches
 - **Note**: `bmi` is derived by the server from `weight` and `height` on every create and update; a sent `bmi` is accepted but ignored. It is null when either is missing or the result is outside 10-100.
+- **Note**: Every vitals reading returned includes a read-only `bmi_height` (inches), the height to use for that reading's BMI: its own `height`, else the most recent height recorded up to the end of its day (heights outside 12-108 inches are skipped), else the patient profile height, else null. For a reading taken before the patient turned 18 only its own `height` or one recorded the same day is used, and heights recorded before 18 are not used for later readings. It is worked out on each request and never stored, so it can be an estimate when `height` is null.
 - **Validation**:
   - Systolic BP: 60-250 mmHg
   - Diastolic BP: 30-150 mmHg

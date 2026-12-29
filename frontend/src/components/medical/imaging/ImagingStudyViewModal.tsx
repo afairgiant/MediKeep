@@ -43,6 +43,7 @@ import type {
   ImagingStudy,
   LinkOption,
 } from '../../../types/imaging';
+import FieldLabel from '../../shared/FieldLabel';
 
 interface ImagingStudyViewModalProps {
   isOpen: boolean;
@@ -56,9 +57,7 @@ interface ImagingStudyViewModalProps {
 
 const DetailItem = ({ label, value }: { label: string; value: ReactNode }) => (
   <Stack gap={4}>
-    <Text fw={500} size="sm" c="dimmed">
-      {label}
-    </Text>
+    <FieldLabel>{label}</FieldLabel>
     <Text size="sm" component="div">
       {value}
     </Text>

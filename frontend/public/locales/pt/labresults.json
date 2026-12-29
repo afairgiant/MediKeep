@@ -503,6 +503,7 @@
     "latest": "Mais Recente",
     "noData": "Nenhum dado de tendência disponível",
     "noDataDescription": "Não há pontos de dados históricos para este componente do exame.",
+    "noStatusNote": "Sem estado ou inconclusivos: {{count}}",
     "normalLabel": "Normal:",
     "range": "Intervalo",
     "showing": "Exibindo:",
