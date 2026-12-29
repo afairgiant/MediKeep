@@ -742,6 +742,35 @@ class TestEntityFileAPI:
         # Should reject empty files or handle gracefully
         assert response.status_code in [201, 400, 422]
 
+    def test_upload_georgian_filename_with_colons(
+        self, client: TestClient, authenticated_headers, test_lab_result
+    ):
+        filename = "ავერსი - ეზოფაგოგასტროდუოდენოსკოპია - 09:09:2026.pdf"
+        files = {"file": (filename, io.BytesIO(b"%PDF-1.4 clinic note"), "application/pdf")}
+
+        response = client.post(
+            f"/api/v1/entity-files/lab-result/{test_lab_result.id}/files",
+            headers=authenticated_headers,
+            files=files,
+        )
+
+        assert response.status_code == 201
+        assert response.json()["file_name"] == filename
+
+    def test_upload_rejects_path_separator_before_storage(
+        self, client: TestClient, authenticated_headers, test_lab_result
+    ):
+        files = {"file": ("folder/secret.pdf", io.BytesIO(b"%PDF-1.4"), "application/pdf")}
+
+        response = client.post(
+            f"/api/v1/entity-files/lab-result/{test_lab_result.id}/files",
+            headers=authenticated_headers,
+            files=files,
+        )
+
+        assert response.status_code == 400
+        assert "invalid characters" in response.json()["message"].lower()
+
     def test_upload_special_characters_in_filename(
         self, client: TestClient, authenticated_headers, test_lab_result
     ):

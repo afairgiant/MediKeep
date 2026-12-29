@@ -331,6 +331,14 @@ async def upload_entity_file(
                 status_code=status.HTTP_400_BAD_REQUEST, detail="No file provided"
             )
 
+        existing_file_ids = {
+            file_id
+            for (file_id,) in db.query(EntityFile.id).filter(
+                EntityFile.entity_type == entity_type,
+                EntityFile.entity_id == entity_id,
+            )
+        }
+
         # Upload the file using the service
         result = await file_service.upload_file(
             db=db,
@@ -347,7 +355,7 @@ async def upload_entity_file(
         try:
             # Get the database record for logging
             file_record = file_service.get_file_by_id(db, result.id)
-            if file_record:
+            if file_record and file_record.id not in existing_file_ids:
                 log_create(
                     db=db,
                     entity_type=ActivityEntityType.ENTITY_FILE,

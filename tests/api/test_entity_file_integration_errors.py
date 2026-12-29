@@ -12,6 +12,7 @@ expired and sign the user out.
 
 import asyncio
 import errno
+import hashlib
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -288,11 +289,15 @@ class _FakeResponse:
 
 
 class _FakeSession:
-    def __init__(self, response):
+    def __init__(self, response, get_response=None):
         self._response = response
+        self._get_response = get_response if get_response is not None else response
 
     def post(self, *args, **kwargs):
         return self._response
+
+    def get(self, *args, **kwargs):
+        return self._get_response
 
     async def close(self):
         return None
@@ -319,11 +324,16 @@ def upload_env(db_session, test_user, parent_record):
 PDF = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n"
 
 
-def _upload(client, backend: str):
+def _upload(client, backend: str, description=None, category=None):
+    data = {"storage_backend": backend}
+    if description is not None:
+        data["description"] = description
+    if category is not None:
+        data["category"] = category
     return client.post(
         UPLOAD_URL,
         files={"file": ("scan.pdf", PDF, "application/pdf")},
-        data={"storage_backend": backend},
+        data=data,
     )
 
 
@@ -341,13 +351,17 @@ def _paperless_answering(monkeypatch, response):
     )
 
 
-def _papra_answering(monkeypatch, response):
-    client = PapraClient(
-        SimpleNamespace(url="http://papra.test", organization_id="org_1")
-    )
-    client._session = _FakeSession(response)
+def _papra_answering(monkeypatch, response, get_response=None):
+    def factory(**kwargs):
+        # A new client per request: the real client closes its session on exit.
+        client = PapraClient(
+            SimpleNamespace(url="http://papra.test", organization_id="org_1")
+        )
+        client._session = _FakeSession(response, get_response=get_response)
+        return client
+
     monkeypatch.setattr(
-        "app.services.papra_client.create_papra_client", lambda **kwargs: client
+        "app.services.papra_client.create_papra_client", factory
     )
 
 
@@ -433,3 +447,145 @@ class TestPapraUpload:
         )
 
         assert "HTTP 503" in message
+
+    def test_duplicate_attaches_the_existing_document(
+        self, authenticated_client, upload_env, monkeypatch, db_session
+    ):
+        digest = hashlib.sha256(PDF).hexdigest()
+        _papra_answering(
+            monkeypatch,
+            _FakeResponse(
+                409,
+                body='{"error":{"message":"Document already exists.","code":"document.already_exists"}}',
+            ),
+            get_response=_FakeResponse(
+                200,
+                json_body={
+                    "documents": [
+                        {
+                            "id": "doc_existing",
+                            "originalSha256Hash": digest,
+                            "name": "scan.pdf",
+                        }
+                    ],
+                    "documentsCount": 1,
+                },
+            ),
+        )
+
+        response = _upload(authenticated_client, "papra")
+
+        assert response.status_code == 201
+        body = response.json()
+        assert body["papra_document_id"] == "doc_existing"
+        assert body["storage_backend"] == "papra"
+        assert body["file_path"] == "papra://document/doc_existing"
+
+        from app.models.activity_log import ActionType, ActivityLog
+        from app.models.models import EntityFile
+
+        stored_file = (
+            db_session.query(EntityFile).filter(EntityFile.id == body["id"]).one()
+        )
+        stored_file.sync_status = "error"
+        db_session.commit()
+
+        retry = _upload(
+            authenticated_client,
+            "papra",
+            description="Clinic copy",
+            category="lab",
+        )
+        assert retry.status_code == 201
+        retry_body = retry.json()
+        assert retry_body["id"] == body["id"]
+        assert retry_body["description"] == "Clinic copy"
+        assert retry_body["category"] == "lab"
+        assert retry_body["sync_status"] == "synced"
+
+        stored = (
+            db_session.query(EntityFile)
+            .filter(EntityFile.papra_document_id == "doc_existing")
+            .all()
+        )
+        assert len(stored) == 1
+
+        created = (
+            db_session.query(ActivityLog)
+            .filter(
+                ActivityLog.entity_type == "entity_file",
+                ActivityLog.entity_id == body["id"],
+                ActivityLog.action == ActionType.CREATED,
+            )
+            .count()
+        )
+        assert created == 1
+
+    def test_deleting_a_reused_attachment_does_not_delete_the_papra_document(
+        self, authenticated_client, upload_env, monkeypatch, db_session
+    ):
+        digest = hashlib.sha256(PDF).hexdigest()
+        _papra_answering(
+            monkeypatch,
+            _FakeResponse(
+                409,
+                body='{"error":{"message":"Document already exists.","code":"document.already_exists"}}',
+            ),
+            get_response=_FakeResponse(
+                200,
+                json_body={
+                    "documents": [
+                        {
+                            "id": "doc_existing",
+                            "originalSha256Hash": digest,
+                            "name": "scan.pdf",
+                        }
+                    ],
+                    "documentsCount": 1,
+                },
+            ),
+        )
+
+        response = _upload(authenticated_client, "papra")
+        assert response.status_code == 201
+        file_id = response.json()["id"]
+
+        from unittest.mock import AsyncMock, patch
+
+        from app.models.models import EntityFile
+        from app.services.generic_entity_file_service import GenericEntityFileService
+
+        remote_delete = AsyncMock(return_value=True)
+        with patch.object(
+            GenericEntityFileService, "_delete_from_papra", remote_delete
+        ):
+            deleted = authenticated_client.delete(
+                f"/api/v1/entity-files/files/{file_id}"
+            )
+
+        assert deleted.status_code == 200, deleted.text
+        remote_delete.assert_not_awaited()
+        db_session.expire_all()
+        assert db_session.get(EntityFile, file_id) is None
+
+    def test_duplicate_without_a_matching_document_is_explained(
+        self, authenticated_client, upload_env, monkeypatch
+    ):
+        _papra_answering(
+            monkeypatch,
+            _FakeResponse(
+                409,
+                body='{"error":{"message":"Document already exists.","code":"document.already_exists"}}',
+            ),
+            get_response=_FakeResponse(
+                200, json_body={"documents": [], "documentsCount": 0}
+            ),
+        )
+
+        message = _assert_safe_message(
+            _upload(authenticated_client, "papra"),
+            IntegrationErrorCode.DUPLICATE_DOCUMENT,
+        )
+
+        assert "already in Papra" in message
+        assert "Link Papra Document" in message
