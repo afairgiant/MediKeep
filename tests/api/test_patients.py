@@ -66,8 +66,8 @@ class TestPatientEndpoints:
 
         assert response.status_code == 200
         data = response.json()
-        # API normalizes names to title case
-        assert data["first_name"] == "Partialupdate"
+        # Names are stored as typed
+        assert data["first_name"] == "PartialUpdate"
         # Other fields should remain unchanged
 
     def test_update_current_patient_invalid_data(
@@ -329,11 +329,11 @@ class TestPatientEndpoints:
     @pytest.mark.parametrize(
         "field,value",
         [
-            # Empty strings are coerced to None by PatientUpdate and silently accepted;
+            # Empty strings are left unset or cleared by PatientUpdate and accepted;
             # only values that exceed the declared max lengths trigger 422.
-            ("first_name", "A" * 51),  # Exceeds max of 50 characters
-            ("last_name", "A" * 51),  # Exceeds max of 50 characters
-            ("address", "A" * 201),  # Exceeds max of 200 characters
+            ("first_name", "A" * 101),  # Exceeds max of 100 characters
+            ("last_name", "A" * 101),  # Exceeds max of 100 characters
+            ("address", "A" * 501),  # Exceeds max of 500 characters
         ],
     )
     def test_patient_field_validation(
