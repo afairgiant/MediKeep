@@ -179,29 +179,6 @@ class VitalsService {
   }
 
   /**
-   * Calculate BMI from height and weight
-   * @param {number} weight - Weight in lbs
-   * @param {number} height - Height in inches
-   * @returns {number} BMI value
-   */
-  calculateBMI(weight, height) {
-    if (!weight || !height || weight <= 0 || height <= 0) {
-      return null;
-    }
-
-    // Convert weight from lbs to kg
-    const weightInKg = weight / 2.205;
-
-    // Convert height from inches to meters
-    const heightInMeters = height * 0.0254;
-
-    // Calculate BMI: weight(kg) / height(m)^2
-    const bmi = weightInKg / (heightInMeters * heightInMeters);
-
-    return parseFloat(bmi.toFixed(1));
-  }
-
-  /**
    * Get BMI category
    * @param {number} bmi
    * @returns {string} BMI category

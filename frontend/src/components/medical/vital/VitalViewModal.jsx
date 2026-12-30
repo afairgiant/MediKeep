@@ -38,12 +38,10 @@ import { navigateToEntity } from '../../../utils/linkNavigation';
 import StatusBadge from '../StatusBadge';
 import BloodDonationSource from '../vitals/BloodDonationSource';
 import { formatBloodPressure } from '../../../utils/formatBloodPressure';
+import { getReadingBmi } from '../../../utils/bmi';
 import ViewModalFooter from '../../shared/ViewModalFooter';
 import NotesView from '../../shared/NotesView';
 import FieldLabel from '../../shared/FieldLabel';
-
-// BMI conversion factor for imperial units (pounds and inches)
-const BMI_IMPERIAL_CONVERSION_FACTOR = 703;
 
 const VitalViewModal = ({
   isOpen,
@@ -74,12 +72,8 @@ const VitalViewModal = ({
   const getBPDisplay = (systolic, diastolic) =>
     formatBloodPressure(systolic, diastolic, t('labels.notAvailable', 'N/A'));
 
-  const getBMIDisplay = (weight, height) => {
-    if (!weight || !height) return t('labels.notAvailable', 'N/A');
-    // BMI calculation using imperial units: weight(lbs) / (height(inches))^2 * 703
-    const bmi = (weight / (height * height)) * BMI_IMPERIAL_CONVERSION_FACTOR;
-    return bmi ? bmi.toFixed(1) : t('labels.notAvailable', 'N/A');
-  };
+  const getBMIDisplay = reading =>
+    getReadingBmi(reading)?.toFixed(1) ?? t('labels.notAvailable', 'N/A');
 
   // Vital sections configuration from VitalsList
   const vitalSections = [
@@ -182,7 +176,7 @@ const VitalViewModal = ({
         },
         {
           label: t('vitals:stats.bmi', 'BMI'),
-          value: getBMIDisplay(vital.weight, vital.height),
+          value: getBMIDisplay(vital),
           icon: IconTrendingUp,
         },
       ],

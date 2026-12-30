@@ -68,11 +68,15 @@ def facility_next_day_start_utc(day: date) -> datetime:
 def facility_date(value: datetime) -> date:
     """The facility timezone's calendar date of a stored instant.
 
-    A naive value is taken to be UTC, as stored values are.
+    A naive value is taken to be UTC, as stored values are. An instant whose local
+    date falls off either end of the calendar gives the first or last day.
     """
     if value.tzinfo is None:
         value = value.replace(tzinfo=timezone.utc)
-    return value.astimezone(get_facility_timezone()).date()
+    try:
+        return value.astimezone(get_facility_timezone()).date()
+    except OverflowError:
+        return date.min if value.year < 2 else date.max
 
 
 def is_future_date(value: Any, today: Optional[date] = None) -> bool:

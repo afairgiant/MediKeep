@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException, UploadFile
+from pydantic import ValidationError
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, object_session
 
@@ -672,6 +673,27 @@ class GenericEntityFileService:
                     status_code=413,
                     detail=f"File size ({file_size} bytes) exceeds maximum allowed size ({max_size} bytes)",
                 )
+
+            # Reject bad names and types before Paperless or Papra stores the file.
+            try:
+                EntityFileCreate(
+                    entity_type=entity_type,
+                    entity_id=entity_id,
+                    file_name=file.filename,
+                    file_path="pending://",
+                    file_type=file.content_type,
+                    file_size=file_size,
+                    description=description,
+                    category=category,
+                    storage_backend=storage_backend,
+                    uploaded_by_user_id=current_user_id,
+                )
+            except ValidationError as exc:
+                first = exc.errors()[0] if exc.errors() else {}
+                message = str(first.get("msg") or "Invalid file metadata")
+                if message.startswith("Value error, "):
+                    message = message[len("Value error, ") :]
+                raise HTTPException(status_code=400, detail=message) from exc
 
             # Route to appropriate storage backend
             logger.info(f"Routing upload to {storage_backend} backend")
@@ -1618,16 +1640,48 @@ class GenericEntityFileService:
                     content_type=file.content_type,
                 )
 
-            # Papra is synchronous - document_id is returned immediately
+            # Papra is synchronous - document_id is returned immediately.
+            # A re-upload of identical bytes reuses the document Papra already has.
             document_id = upload_result.get("document_id")
             if not document_id:
                 raise Exception("No document ID returned from Papra")
 
+            existing_file = (
+                db.query(EntityFile)
+                .filter(
+                    EntityFile.entity_type == entity_type,
+                    EntityFile.entity_id == entity_id,
+                    EntityFile.storage_backend == "papra",
+                    EntityFile.papra_document_id == document_id,
+                )
+                .first()
+            )
+            if existing_file:
+                if description:
+                    existing_file.description = description
+                if category:
+                    existing_file.category = category
+                existing_file.sync_status = "synced"
+                existing_file.last_sync_at = get_utc_now()
+                db.commit()
+                db.refresh(existing_file)
+                _log_file_event(
+                    logging.INFO,
+                    "papra_document_already_attached",
+                    f"Papra document {document_id} is already attached to "
+                    f"{entity_type} {entity_id}",
+                    existing_file,
+                )
+                return EntityFileResponse.model_validate(existing_file)
+
+            reused = bool(upload_result.get("reused"))
             file_create = EntityFileCreate(
                 entity_type=entity_type,
                 entity_id=entity_id,
                 file_name=file.filename,
-                file_path="papra://",
+                file_path=(
+                    f"papra://document/{document_id}" if reused else "papra://"
+                ),
                 file_type=file.content_type,
                 file_size=file_size,
                 description=description,
@@ -1646,13 +1700,27 @@ class GenericEntityFileService:
             db.commit()
             db.refresh(entity_file)
 
-            logger.info(
-                f"File uploaded to Papra: {file.filename} for {entity_type} {entity_id} "
-                f"(document_id: {document_id})"
+            _log_file_event(
+                logging.INFO,
+                (
+                    "papra_document_reused"
+                    if reused
+                    else "papra_document_uploaded"
+                ),
+                (
+                    f"Attached existing Papra document {document_id} to "
+                    f"{entity_type} {entity_id}"
+                    if reused
+                    else f"Uploaded Papra document {document_id} for "
+                    f"{entity_type} {entity_id}"
+                ),
+                entity_file,
             )
 
             return EntityFileResponse.model_validate(entity_file)
 
+        except HTTPException:
+            raise
         except Exception as e:
             logger.error(f"Error uploading to Papra: {str(e)}")
             raise_if_integration_failure(e, "Papra")

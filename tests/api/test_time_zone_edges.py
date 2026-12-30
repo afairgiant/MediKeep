@@ -178,3 +178,35 @@ def test_admin_model_viewer_tells_date_times_from_dates():
     assert field_types(ActivityLog)["timestamp"] == "datetime"
     assert field_types(Patient)["created_at"] == "datetime"
     assert field_types(Patient)["birth_date"] == "date"
+
+
+@pytest.mark.parametrize(
+    ("zone", "timestamp"),
+    [
+        ("America/Chicago", "0001-01-01T02:00:00Z"),
+        ("Pacific/Auckland", "9999-12-31T22:00:00Z"),
+    ],
+)
+def test_reading_at_the_end_of_the_calendar_can_be_saved_and_read(
+    authenticated_client, test_patient, facility_zone, zone, timestamp
+):
+    facility_zone(zone)
+    reading = {"patient_id": test_patient.id, "recorded_date": timestamp}
+
+    saved = authenticated_client.post(
+        "/api/v1/vitals/", json={**reading, "weight": 180.0}
+    )
+    assert saved.status_code == 200
+    # Also dated off the calendar, so the lookup reads its date as a candidate
+    with_height = authenticated_client.post(
+        "/api/v1/vitals/", json={**reading, "height": 70.0}
+    )
+    assert with_height.status_code == 200
+
+    detail = authenticated_client.get(f"/api/v1/vitals/{saved.json()['id']}")
+    listed = authenticated_client.get(f"/api/v1/vitals/patient/{test_patient.id}")
+
+    assert detail.status_code == 200
+    assert detail.json()["bmi_height"] == 70.0
+    assert listed.status_code == 200
+    assert len(listed.json()) == 2
