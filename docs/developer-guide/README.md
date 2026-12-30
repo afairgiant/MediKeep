@@ -14,6 +14,7 @@ This comprehensive documentation will help you understand, develop, and contribu
 | ----------------------------------------------- | -------------------------------------------------- | ------------ |
 | **[00. Quick Start Guide](00-quickstart.md)**   | Set up local development environment in 10 minutes | ⏱️ 10 min    |
 | **[05. Development Guide](05-contributing.md)** | Code standards and best practices                  | ⏱️ 20 min    |
+| **[06. Agent verification](06-agent-verification.md)** | Prove UI and access-control changes; optional pstack | ⏱️ 10 min    |
 
 ### Technical Documentation
 
@@ -64,6 +65,7 @@ This comprehensive documentation will help you understand, develop, and contribu
 - Read: [Development Guide](05-contributing.md)
 - Follow: [Code Style](05-contributing.md#code-style)
 - Standards: See [Contributing Guide](05-contributing.md) for code standards
+- Prove UI or access-control changes: [Agent verification](06-agent-verification.md)
 
 ---
 

@@ -13,6 +13,7 @@ Personal development guide for MediKeep - a medical records management system bu
 - [Testing](#testing)
 - [Common Tasks](#common-tasks)
 - [Troubleshooting](#troubleshooting)
+- [Agent verification](#agent-verification)
 
 > **💡 New to the project?** See the [Quick Start Guide](00-quickstart.md) for setup instructions.
 
@@ -780,6 +781,12 @@ npm run test:ui                     # Vitest UI (interactive)
 - ❌ Never share database dumps with PHI
 - ✅ Always use test/fake data for development
 - ✅ Always sanitize logs (IDs only, no personal info)
+
+---
+
+## Agent verification
+
+Coding agents, and anyone proving a change in the real UI, should follow [Agent verification and pstack](06-agent-verification.md). Use the project skills under `.agents/skills/` rather than driving a personal development database.
 
 ---
 
