@@ -310,7 +310,11 @@ def _record_changes(
             event=event,
             message=message,
             actor=admin,
-            metadata={"tokens_revoked": tokens_revoked},
+            # Only when access was taken away. The key must not say "token": the
+            # audit sanitizer would save the number as "[REDACTED]"
+            metadata=(
+                None if disallowed is None else {"revoked_count": tokens_revoked}
+            ),
         )
         if disallowed is not None:
             publish_from_thread(

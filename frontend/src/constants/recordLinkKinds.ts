@@ -18,7 +18,8 @@ export type RecordLinkPath =
   | 'injuries'
   | 'symptoms'
   | 'treatments'
-  | 'imaging-studies';
+  | 'imaging-studies'
+  | 'lab-results';
 
 /** The kinds of record a record's dialog links to. */
 export type RecordLinkKind =
@@ -48,7 +49,9 @@ export const RECORD_LINK_KINDS: Record<RecordLinkPath, RecordLinkKind[]> = {
   symptoms: ['conditions', 'medications', 'treatments', 'visits'],
   // A treatment's other links are on its own relationship tabs
   treatments: ['injuries', 'symptoms'],
-  'imaging-studies': ['visits', 'procedures', 'conditions'],
+  'imaging-studies': ['visits', 'procedures', 'conditions', 'labResults'],
+  // A lab result's other links are on its own tabs (LabResultLinkTabs)
+  'lab-results': ['imagingStudies'],
 };
 
 export interface RecordLinkKindConfig {

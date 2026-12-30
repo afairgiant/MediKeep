@@ -11,7 +11,6 @@ import { useRecordLinkCounts } from '../../hooks/useRecordLinkCounts';
 import { useTabLabel } from '../../hooks/useTabLabel';
 import {
   LinkTabMenu,
-  linkTabMode,
   useLinkTabVisibility,
   type LinkTabItem,
   type LinkTabNavigationProps,
@@ -32,10 +31,8 @@ type RecordLinkTabButtonsProps = {
  * dialog (RECORD_LINK_KINDS says which kinds each has), laid out like a lab result's
  * linked-record tabs. Render inside <Tabs.List>. A kind's tab value is its name
  * ("visits", "labResults", "medications", "conditions").
- * - Viewing a record: only the types that have links are shown, with no Link menu.
- * - Editing a saved record: every tab is shown.
- * - Adding a new record: only the types with links are shown (plus the open tab), and
- *   a "Link" menu offers the others.
+ * Only the types that have links are shown (plus the open tab). When editing or adding a
+ * record, a "Link" menu offers the others.
  */
 const RecordLinkTabButtons = ({
   recordPath,
@@ -60,8 +57,7 @@ const RecordLinkTabButtons = ({
     };
   });
 
-  const mode = linkTabMode(isViewMode, Boolean(recordId));
-  const { isShown, hidden } = useLinkTabVisibility(items, mode, activeTab);
+  const { isShown, hidden } = useLinkTabVisibility(items, activeTab);
 
   return (
     <>
@@ -76,7 +72,7 @@ const RecordLinkTabButtons = ({
           </Tabs.Tab>
         ) : null
       )}
-      {mode === 'add' && (
+      {!isViewMode && (
         <LinkTabMenu hidden={hidden} onPick={value => onSelectTab?.(value)} />
       )}
     </>

@@ -27,8 +27,8 @@ export const usesTimeOfDay = (preset: string | null | undefined): boolean =>
 /** Translated labels for the auto-backup schedule, shared by the admin pages. */
 export const useScheduleLabels = () => {
   const { t, i18n } = useTranslation(['admin', 'shared']);
-  const { formatDateTime } = useDateFormat() as {
-    formatDateTime: (_value: string) => string;
+  const { formatViewerDateTime } = useDateFormat() as {
+    formatViewerDateTime: (_value: string) => string;
   };
 
   const presetData = useMemo(
@@ -58,10 +58,18 @@ export const useScheduleLabels = () => {
     ) as Record<DayOfWeek, string>;
   }, [i18n.language]);
 
-  /** One-line summary such as "Mon, Wed, Fri at 02:00". */
+  /**
+   * One-line summary such as "Mon, Wed, Fri at 02:00". The time of day is in the
+   * scheduler's zone, so pass it as `zone` where the summary sits beside a time
+   * shown in the viewer's own zone.
+   */
   const describeSchedule = useCallback(
-    (schedule: ScheduleDraft): string => {
+    (schedule: ScheduleDraft, zone?: string): string => {
       const time = schedule.time_of_day;
+      const withZone = (text: string): string =>
+        zone
+          ? `${text} (${t('backup.schedule.timeZone', 'Time zone: {{zone}}', { zone })})`
+          : text;
       switch (schedule.preset) {
         case 'interval':
           if (schedule.interval_hours === 1)
@@ -71,21 +79,25 @@ export const useScheduleLabels = () => {
             defaultValue: 'Every {{count}} hours',
           });
         case 'daily':
-          return t('backup.schedule.summary.daily', 'Daily at {{time}}', {
-            time,
-          });
+          return withZone(
+            t('backup.schedule.summary.daily', 'Daily at {{time}}', { time })
+          );
         case 'weekly':
-          return t('backup.schedule.summary.weekly', '{{days}} at {{time}}', {
-            days: schedule.days_of_week
-              .map(day => shortDayNames[day])
-              .join(', '),
-            time,
-          });
+          return withZone(
+            t('backup.schedule.summary.weekly', '{{days}} at {{time}}', {
+              days: schedule.days_of_week
+                .map(day => shortDayNames[day])
+                .join(', '),
+              time,
+            })
+          );
         case 'monthly':
-          return t(
-            'backup.schedule.summary.monthly',
-            'Monthly on day {{day}} at {{time}}',
-            { day: schedule.day_of_month, time }
+          return withZone(
+            t(
+              'backup.schedule.summary.monthly',
+              'Monthly on day {{day}} at {{time}}',
+              { day: schedule.day_of_month, time }
+            )
           );
         default:
           return t('shared:labels.disabled', 'Disabled');
@@ -97,9 +109,9 @@ export const useScheduleLabels = () => {
   const nextRunText = useCallback(
     (schedule: ScheduleConfig): string | null =>
       schedule.enabled && schedule.next_run_at
-        ? `${t('backup.schedule.nextScheduledRun', 'Next Scheduled Run')}: ${formatDateTime(schedule.next_run_at)}`
+        ? `${t('backup.schedule.nextScheduledRun', 'Next Scheduled Run')}: ${formatViewerDateTime(schedule.next_run_at)}`
         : null,
-    [t, formatDateTime]
+    [t, formatViewerDateTime]
   );
 
   const lastRunText = useCallback(
@@ -113,9 +125,9 @@ export const useScheduleLabels = () => {
                 schedule.last_run_error ||
                 t('backup.schedule.unknownError', 'Unknown error'),
             });
-      return `${t('backup.schedule.lastBackup', 'Last backup:')} ${formatDateTime(schedule.last_run_at)} — ${outcome}`;
+      return `${t('backup.schedule.lastBackup', 'Last backup:')} ${formatViewerDateTime(schedule.last_run_at)} — ${outcome}`;
     },
-    [t, formatDateTime]
+    [t, formatViewerDateTime]
   );
 
   return {

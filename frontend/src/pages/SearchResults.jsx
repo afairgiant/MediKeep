@@ -55,6 +55,9 @@ import { useDateFormat } from '../hooks/useDateFormat';
 import { usePersistedViewMode } from '../hooks/usePersistedViewMode';
 import { useSearchHistory } from '../hooks/useSearchHistory';
 import logger from '../services/logger';
+import { timezoneService } from '../services/timezoneService';
+import { useTimezoneReady } from '../hooks/useTimezoneReady';
+import { formatDateInputChange } from '../utils/dateUtils';
 
 const DEFAULT_PAGE_SIZE = 10;
 const PAGE_SIZE_OPTIONS = ['10', '20', '50'];
@@ -64,6 +67,8 @@ const SearchResults = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { patient: currentPatient } = useCurrentPatient();
   const { formatDate } = useDateFormat();
+  // The date filter below uses the server's timezone
+  const timezoneReady = useTimezoneReady();
   const { getTagColor, tagEntries, isLoading: isLoadingTags } = useTagColors();
   const { t, i18n } = useTranslation(['common', 'shared']);
   const initialLoadDone = useRef(false);
@@ -510,11 +515,14 @@ const SearchResults = () => {
     // Apply client-side date range filter (tag search results lack server-side date filtering)
     let dateFiltered = merged;
     if (dateRange[0] !== null || dateRange[1] !== null) {
+      // Compared as calendar dates, so both end days are included
+      const from = formatDateInputChange(dateRange[0]);
+      const to = formatDateInputChange(dateRange[1]);
       dateFiltered = merged.filter(r => {
-        if (!r.date) return false;
-        const itemDate = new Date(r.date);
-        if (dateRange[0] && itemDate < dateRange[0]) return false;
-        if (dateRange[1] && itemDate > dateRange[1]) return false;
+        const day = timezoneService.getDateKey(r.date);
+        if (!day) return false;
+        if (from && day < from) return false;
+        if (to && day > to) return false;
         return true;
       });
     }
@@ -555,6 +563,7 @@ const SearchResults = () => {
     });
 
     return sorted;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- timezoneReady is not read here: timezoneService is, and this redoes the result once its zone loads
   }, [
     textRows,
     tagRows,
@@ -563,15 +572,19 @@ const SearchResults = () => {
     sortBy,
     dateRange,
     i18n.language,
+    timezoneReady,
   ]);
+
+  const totalPages = Math.ceil(allFilteredResults.length / pageSize);
+  // The date filter can leave fewer pages than the page asked for (for example
+  // once the timezone loads), so show the last page rather than an empty one
+  const activePage = Math.min(currentPage, Math.max(1, totalPages));
 
   // Client-side page slice
   const mergedResults = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
+    const start = (activePage - 1) * pageSize;
     return allFilteredResults.slice(start, start + pageSize);
-  }, [allFilteredResults, currentPage, pageSize]);
-
-  const totalPages = Math.ceil(allFilteredResults.length / pageSize);
+  }, [allFilteredResults, activePage, pageSize]);
 
   // ---------------------------------------------------------------------------
   // Sortable column header helper
@@ -918,7 +931,7 @@ const SearchResults = () => {
               {totalPages > 1 && (
                 <Pagination
                   total={totalPages}
-                  value={currentPage}
+                  value={activePage}
                   onChange={handlePageChange}
                   size="sm"
                 />

@@ -35,6 +35,7 @@ import MedicalPageLoading from '../../components/shared/MedicalPageLoading';
 import MedicalPageAlerts from '../../components/shared/MedicalPageAlerts';
 import AnimatedCardGrid from '../../components/shared/AnimatedCardGrid';
 import PaginationControls from '../../components/shared/PaginationControls';
+import FieldLabel from '../../components/shared/FieldLabel';
 import ViewModalFooter from '../../components/shared/ViewModalFooter';
 import MantineEmergencyContactForm from '../../components/medical/MantineEmergencyContactForm';
 import { useTranslation } from 'react-i18next';
@@ -739,9 +740,9 @@ const EmergencyContacts = () => {
               <Grid>
                 <Grid.Col span={6}>
                   <Stack gap="xs">
-                    <Text size="sm" c="dimmed">
+                    <FieldLabel>
                       {t('emergencyContacts.viewModal.primaryPhone')}
-                    </Text>
+                    </FieldLabel>
                     <Anchor
                       href={phoneTelHref(viewingContact.phone_number)}
                       size="md"
@@ -754,9 +755,9 @@ const EmergencyContacts = () => {
                 </Grid.Col>
                 <Grid.Col span={6}>
                   <Stack gap="xs">
-                    <Text size="sm" c="dimmed">
+                    <FieldLabel>
                       {t('emergencyContacts.viewModal.secondaryPhone')}
-                    </Text>
+                    </FieldLabel>
                     {viewingContact.secondary_phone ? (
                       <Anchor
                         href={phoneTelHref(viewingContact.secondary_phone)}
@@ -775,9 +776,9 @@ const EmergencyContacts = () => {
                 </Grid.Col>
                 <Grid.Col span={6}>
                   <Stack gap="xs">
-                    <Text size="sm" c="dimmed">
+                    <FieldLabel>
                       {t('shared:fields.emailAddress')}
-                    </Text>
+                    </FieldLabel>
                     {viewingContact.email ? (
                       <Anchor
                         href={`mailto:${viewingContact.email}`}
@@ -796,9 +797,9 @@ const EmergencyContacts = () => {
                 </Grid.Col>
                 <Grid.Col span={12}>
                   <Stack gap="xs">
-                    <Text size="sm" c="dimmed">
+                    <FieldLabel>
                       {t('shared:labels.address')}
-                    </Text>
+                    </FieldLabel>
                     {viewingContact.address ? (
                       <Text size="md" fw={500}>
                         {viewingContact.address}

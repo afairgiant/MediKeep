@@ -28,7 +28,7 @@ class AllergyBase(_AllergyTextChecks, TaggedEntityMixin):
     allergen: str = Field(
         ..., min_length=2, max_length=200, description="Name of the allergen"
     )
-    reaction: str = Field(
+    reaction: Optional[str] = Field(
         "", max_length=500, description="Description of the allergic reaction"
     )
     severity: str = Field(..., description="Severity of the allergy")

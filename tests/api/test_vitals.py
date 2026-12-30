@@ -2,11 +2,13 @@
 Test vitals API endpoints.
 """
 
+import sys
 import pytest
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.utils import datetime_utils
@@ -303,7 +305,8 @@ class TestVitalsAPI:
             "diastolic_bp": 80,
             "heart_rate": 72,
             "temperature": 98.6,
-            "bmi": 25.8,
+            "weight": 180.0,
+            "height": 70.0,
         }
 
         response = authenticated_client.post("/api/v1/vitals/", json=vitals_data)
@@ -350,7 +353,7 @@ class TestVitalsAPI:
     def test_bmi_calculation(
         self, authenticated_client: TestClient, test_patient_with_practitioner
     ):
-        """Test BMI calculation in vitals."""
+        """The server derives BMI, overriding any sent value, and keeps it current."""
         patient = test_patient_with_practitioner["patient"]
         practitioner = test_patient_with_practitioner["practitioner"]
 
@@ -361,7 +364,7 @@ class TestVitalsAPI:
             "recorded_date": "2024-01-15T10:30:00",
             "weight": 180.0,  # pounds
             "height": 70.0,  # inches
-            "bmi": 25.8,  # Should match calculated BMI
+            "bmi": 150.0,
         }
 
         response = authenticated_client.post("/api/v1/vitals/", json=vitals_data)
@@ -371,6 +374,87 @@ class TestVitalsAPI:
         assert data["weight"] == 180.0
         assert data["height"] == 70.0
         assert data["bmi"] == 25.8
+
+        response = authenticated_client.put(
+            f"/api/v1/vitals/{data['id']}", json={"weight": 200.0}
+        )
+        assert response.status_code == 200
+        assert response.json()["bmi"] == 28.7
+
+    def test_bmi_height_in_every_reading_response(
+        self, authenticated_client: TestClient, test_patient_with_practitioner
+    ):
+        """A reading without a height reports an earlier one, outside any filter."""
+        patient_id = test_patient_with_practitioner["patient"].id
+        base = "/api/v1/vitals"
+        authenticated_client.post(
+            f"{base}/",
+            json={
+                "patient_id": patient_id,
+                "recorded_date": "2010-01-15T10:30:00",
+                "height": 48.0,
+            },
+        )
+        created = authenticated_client.post(
+            f"{base}/patient/{patient_id}/vitals/",
+            json={
+                "patient_id": patient_id,
+                "recorded_date": "2010-06-15T10:30:00",
+                "weight": 50.0,
+            },
+        ).json()
+        reading_id = created["id"]
+
+        by_patient = f"{base}/patient/{patient_id}"
+        dates = "start_date=2010-06-01T00:00:00&end_date=2010-07-01T00:00:00"
+        responses = [
+            created,
+            authenticated_client.put(
+                f"{base}/{reading_id}", json={"notes": "checked"}
+            ).json(),
+            authenticated_client.get(f"{base}/{reading_id}").json(),
+            authenticated_client.get(f"{by_patient}/latest").json(),
+            authenticated_client.get(f"{base}/?vital_type=weight").json()[0],
+            authenticated_client.get(f"{by_patient}?vital_type=weight").json()[0],
+            authenticated_client.get(f"{by_patient}/date-range?{dates}").json()[0],
+            authenticated_client.get(f"{by_patient}/paginated?limit=1").json()["items"][
+                0
+            ],
+        ]
+
+        for body in responses:
+            assert body["id"] == reading_id
+            assert body["height"] is None
+            assert body["bmi_height"] == 48.0
+
+    def test_save_succeeds_when_the_bmi_height_lookup_fails(
+        self,
+        authenticated_client: TestClient,
+        test_patient_with_practitioner,
+        monkeypatch,
+    ):
+        """The reading is already saved, so an error would invite a duplicate."""
+
+        def fail(_day):
+            raise OperationalError("SELECT", {}, Exception("connection lost"))
+
+        # app.crud also exports the CRUD object under this module's name
+        monkeypatch.setattr(
+            sys.modules["app.crud.vitals"], "facility_next_day_start_utc", fail
+        )
+
+        response = authenticated_client.post(
+            "/api/v1/vitals/",
+            json={
+                "patient_id": test_patient_with_practitioner["patient"].id,
+                "recorded_date": "2024-01-15T10:30:00",
+                "weight": 180.0,
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.json()["weight"] == 180.0
+        assert response.json()["bmi_height"] is None
 
     def test_vitals_search_and_filtering(
         self, authenticated_client: TestClient, test_patient_with_practitioner
@@ -844,7 +928,6 @@ class TestVitalsAPI:
             ("respiratory_rate", 90),
             ("blood_glucose", 5.0),
             ("a1c", 25.0),
-            ("bmi", 150.0),
             ("pain_scale", 11),
             ("notes", "x" * 5001),
             ("location", "x" * 101),

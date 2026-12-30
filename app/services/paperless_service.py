@@ -23,6 +23,7 @@ from app.core.http.integration_errors import (
     IntegrationFailureInfo,
 )
 from app.core.logging.config import get_logger
+from app.core.utils.datetime_utils import get_utc_now
 from app.core.logging.constants import LogFields
 from app.core.utils.integration_http import (
     UnsafeRedirectError,
@@ -508,7 +509,7 @@ class PaperlessServiceBase(ABC):
                         "status": "connected",
                         "server_url": self.base_url,
                         "user_id": self.user_id,
-                        "test_timestamp": datetime.utcnow().isoformat(),
+                        "test_timestamp": get_utc_now().isoformat(),
                         "note": "Connection successful",
                     }
                 if response.status == 401:
@@ -1105,7 +1106,7 @@ class PaperlessServiceToken(PaperlessServiceBase):
                     "document_id": None,  # Will be set once task completes
                     "document_filename": filename,
                     "file_size": len(file_data),
-                    "upload_timestamp": datetime.utcnow().isoformat(),
+                    "upload_timestamp": get_utc_now().isoformat(),
                     "entity_type": entity_type,
                     "entity_id": entity_id,
                     "tags": [],  # No custom tags for now
@@ -1563,7 +1564,7 @@ class PaperlessService(PaperlessServiceBase):
                     "document_id": None,  # Will be set once task completes
                     "document_filename": filename,
                     "file_size": len(file_data),
-                    "upload_timestamp": datetime.utcnow().isoformat(),
+                    "upload_timestamp": get_utc_now().isoformat(),
                     "entity_type": entity_type,
                     "entity_id": entity_id,
                     "tags": [],  # No custom tags for now

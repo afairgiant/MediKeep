@@ -4,7 +4,7 @@ import '@testing-library/jest-dom';
 
 import userEvent from '@testing-library/user-event';
 
-import render, { screen } from '../../../../test-utils/render';
+import render, { act, screen, waitFor } from '../../../../test-utils/render';
 import RawViewModal from '../TreatmentViewModal';
 import RawFormWrapper from '../TreatmentFormWrapper';
 
@@ -168,6 +168,36 @@ describe('Treatment tabs show how many items are linked', () => {
       screen.getByRole('tab', {
         name: 'shared:categories.medical_equipment (1)',
       })
+    ).toBeInTheDocument();
+  });
+
+  it('Edit: the tabs and Link menu appear once every count has loaded, without the types that have no links', async () => {
+    let resolveLabResults: (_rows: unknown[]) => void = () => undefined;
+    api.getTreatmentLabResults.mockReturnValue(
+      new Promise<unknown[]>(resolve => (resolveLabResults = resolve))
+    );
+    render(<FormWrapper {...editProps('advanced')} />);
+    await waitFor(() => expect(api.getTreatmentLabResults).toHaveBeenCalled());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    // The medications are linked, but their tab waits for the slowest count
+    expect(
+      screen.queryByRole('tab', { name: /shared:categories\.medications/ })
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'common:buttons.link' })
+    ).toBeNull();
+
+    resolveLabResults([]);
+    expect(
+      await screen.findByRole('tab', {
+        name: 'shared:categories.medications (3)',
+      })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /lab_results/ })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'common:buttons.link' })
     ).toBeInTheDocument();
   });
 

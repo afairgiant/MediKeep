@@ -48,8 +48,8 @@ interface GeneralTabProps {
  */
 const GeneralTab = ({ user, isSelf, busy, run }: GeneralTabProps) => {
   const { t } = useTranslation(['admin', 'shared', 'common']);
-  const { formatDateTime } = useDateFormat() as {
-    formatDateTime: (_value: string, _options?: object) => string;
+  const { formatViewerDateTime } = useDateFormat() as {
+    formatViewerDateTime: (_value: string, _options?: object) => string;
   };
   const { flags } = useFeatureFlags();
   const [step, setStep] = useState<Step>(null);
@@ -65,8 +65,7 @@ const GeneralTab = ({ user, isSelf, busy, run }: GeneralTabProps) => {
     label: roleLabel(t, value),
   }));
   const roleChanged = newRole !== user.role;
-  const when = (value: string) =>
-    formatDateTime(asUtc(value), { includeTimezone: true });
+  const when = (value: string) => formatViewerDateTime(asUtc(value));
 
   const open = (next: Step) => {
     setNewRole(user.role);

@@ -25,6 +25,7 @@ from app.api.activity_logging import log_create, log_delete, log_update
 from app.api.v1.endpoints.utils import handle_not_found
 from app.core.http.content_disposition import content_disposition_header
 from app.core.http.error_handling import MedicalRecordsAPIException, NotFoundException
+from app.core.http.inline_view import view_disposition_and_headers
 from app.core.http.integration_errors import (
     IntegrationErrorCode,
     integration_error_response,
@@ -331,6 +332,14 @@ async def upload_entity_file(
                 status_code=status.HTTP_400_BAD_REQUEST, detail="No file provided"
             )
 
+        existing_file_ids = {
+            file_id
+            for (file_id,) in db.query(EntityFile.id).filter(
+                EntityFile.entity_type == entity_type,
+                EntityFile.entity_id == entity_id,
+            )
+        }
+
         # Upload the file using the service
         result = await file_service.upload_file(
             db=db,
@@ -347,7 +356,7 @@ async def upload_entity_file(
         try:
             # Get the database record for logging
             file_record = file_service.get_file_by_id(db, result.id)
-            if file_record:
+            if file_record and file_record.id not in existing_file_ids:
                 log_create(
                     db=db,
                     entity_type=ActivityEntityType.ENTITY_FILE,
@@ -1023,7 +1032,7 @@ async def view_file(
         token: Optional JWT token as query parameter (alternative to Authorization header)
 
     Returns:
-        File response for inline viewing in browser with Content-Disposition: inline
+        File response, inline for types that cannot run script and as an attachment otherwise
 
     Example URLs:
         - With Authorization header: GET /api/v1/entity-files/files/123/view
@@ -1108,34 +1117,32 @@ async def view_file(
                     file_name=corrected_filename,
                 )
 
-            # Set secure headers for inline file viewing with proper binary handling
+            media_type = content_type or "application/octet-stream"
+            disposition, security_headers = view_disposition_and_headers(media_type)
             headers = {
+                **security_headers,
                 "Content-Disposition": content_disposition_header(
-                    "inline", corrected_filename
+                    disposition, corrected_filename
                 ),
                 "Content-Length": str(len(file_info)),
-                "X-Content-Type-Options": "nosniff",  # Prevent MIME sniffing
-                "X-Frame-Options": "SAMEORIGIN",  # Prevent embedding in frames from other domains
-                "Cache-Control": "no-cache",
             }
 
             return Response(
                 content=file_info,
-                media_type=content_type or "application/octet-stream",
+                media_type=media_type,
                 headers=headers,
             )
-        # Local file - return as FileResponse with inline disposition and security headers
-        headers = {
-            "X-Content-Type-Options": "nosniff",  # Prevent MIME sniffing
-            "X-Frame-Options": "SAMEORIGIN",  # Prevent embedding in frames from other domains
-        }
+
+        # FileResponse guesses from the path when given no type
+        media_type = content_type or "application/octet-stream"
+        disposition, headers = view_disposition_and_headers(media_type)
 
         return FileResponse(
             path=file_info,
             filename=filename,
-            media_type=content_type,
+            media_type=media_type,
             headers=headers,
-            content_disposition_type="inline",
+            content_disposition_type=disposition,
         )
 
     except HTTPException:

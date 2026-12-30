@@ -100,3 +100,6 @@ def test_subquery_applies_share_expiry(db_session, test_user, expires_at, allowe
         )
     }
     assert (patient.id in ids) == allowed
+    # Compares the stored expiry in Python, which raised on a zone-less value (#1394)
+    service = PatientAccessService(db_session)
+    assert service.can_access_patient(test_user, patient, "edit") == allowed

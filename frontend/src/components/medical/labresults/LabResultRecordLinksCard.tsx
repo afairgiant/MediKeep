@@ -6,6 +6,7 @@ import {
   labResultRecordLinkSource,
   type LabResultLinkKey,
 } from '../../../constants/labResultRecordLinks';
+import { prefillFromParent } from '../../../utils/inlineCreatePrefill';
 import LinkedRecordsSection from '../../shared/LinkedRecordsSection';
 import type { PendingLink } from '../../../types/encounterLinks';
 
@@ -15,6 +16,8 @@ export interface LabResultRecordLinksCardProps {
   /** Saved lab result id; null/undefined while a new lab result is being created */
   labResultId?: number | null;
   patientId?: number | null;
+  /** The lab result form's current values: what a record created from this card starts with */
+  parentForm?: object;
   isViewMode?: boolean;
   /** Short line under the card title saying what the panel is for */
   description?: string;
@@ -34,6 +37,7 @@ const LabResultRecordLinksCard = ({
   linkKey,
   labResultId,
   patientId,
+  parentForm,
   isViewMode = false,
   description,
   pendingLinks,
@@ -71,6 +75,11 @@ const LabResultRecordLinksCard = ({
       }}
       createType={config.createType}
       patientId={patientId}
+      prefill={
+        parentForm
+          ? prefillFromParent('labResults', config.createType, parentForm)
+          : undefined
+      }
       candidateLabel={config.candidateLabel}
     />
   );

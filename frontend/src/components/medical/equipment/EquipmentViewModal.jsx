@@ -31,6 +31,7 @@ import ViewModalFooter from '../../shared/ViewModalFooter';
 import NotesView from '../../shared/NotesView';
 import logger from '../../../services/logger';
 import { rememberEditTab } from '../../../utils/editTabHandoff';
+import FieldLabel from '../../shared/FieldLabel';
 
 const EquipmentViewModal = ({
   isOpen,
@@ -141,15 +142,15 @@ const EquipmentViewModal = ({
               </Title>
               <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                 <Stack gap="xs">
-                  <Text fw={500} size="sm" c="dimmed">
+                  <FieldLabel>
                     {t('shared:labels.equipmentName', 'Equipment Name')}
-                  </Text>
+                  </FieldLabel>
                   <Text size="sm">{equipment.equipment_name}</Text>
                 </Stack>
                 <Stack gap="xs">
-                  <Text fw={500} size="sm" c="dimmed">
+                  <FieldLabel>
                     {t('equipment.viewModal.type', 'Equipment Type')}
-                  </Text>
+                  </FieldLabel>
                   <Text
                     size="sm"
                     c={equipment.equipment_type ? 'inherit' : 'dimmed'}
@@ -159,18 +160,16 @@ const EquipmentViewModal = ({
                   </Text>
                 </Stack>
                 <Stack gap="xs">
-                  <Text fw={500} size="sm" c="dimmed">
-                    {t('shared:fields.status', 'Status')}
-                  </Text>
+                  <FieldLabel>{t('shared:fields.status', 'Status')}</FieldLabel>
                   <StatusBadge
                     status={equipment.status}
                     color={getEquipmentStatusColor(equipment.status)}
                   />
                 </Stack>
                 <Stack gap="xs">
-                  <Text fw={500} size="sm" c="dimmed">
+                  <FieldLabel>
                     {t('equipment.viewModal.prescribedBy', 'Prescribed By')}
-                  </Text>
+                  </FieldLabel>
                   <Text
                     size="sm"
                     c={equipment.practitioner_id ? 'inherit' : 'dimmed'}
@@ -217,9 +216,9 @@ const EquipmentViewModal = ({
               </Title>
               <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                 <Stack gap="xs">
-                  <Text fw={500} size="sm" c="dimmed">
+                  <FieldLabel>
                     {t('shared:fields.manufacturer', 'Manufacturer')}
-                  </Text>
+                  </FieldLabel>
                   <Text
                     size="sm"
                     c={equipment.manufacturer ? 'inherit' : 'dimmed'}
@@ -229,9 +228,9 @@ const EquipmentViewModal = ({
                   </Text>
                 </Stack>
                 <Stack gap="xs">
-                  <Text fw={500} size="sm" c="dimmed">
+                  <FieldLabel>
                     {t('equipment.viewModal.modelNumber', 'Model Number')}
-                  </Text>
+                  </FieldLabel>
                   <Text
                     size="sm"
                     c={equipment.model_number ? 'inherit' : 'dimmed'}
@@ -241,9 +240,9 @@ const EquipmentViewModal = ({
                   </Text>
                 </Stack>
                 <Stack gap="xs">
-                  <Text fw={500} size="sm" c="dimmed">
+                  <FieldLabel>
                     {t('shared:labels.serialNumber', 'Serial Number')}
-                  </Text>
+                  </FieldLabel>
                   <Text
                     size="sm"
                     c={equipment.serial_number ? 'inherit' : 'dimmed'}
@@ -253,9 +252,9 @@ const EquipmentViewModal = ({
                   </Text>
                 </Stack>
                 <Stack gap="xs">
-                  <Text fw={500} size="sm" c="dimmed">
+                  <FieldLabel>
                     {t('shared:labels.supplier', 'Supplier')}
-                  </Text>
+                  </FieldLabel>
                   <Text size="sm" c={equipment.supplier ? 'inherit' : 'dimmed'}>
                     {equipment.supplier ||
                       t('shared:labels.notSpecified', 'Not specified')}
@@ -275,12 +274,12 @@ const EquipmentViewModal = ({
                   </Title>
                   <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
                     <Stack gap="xs">
-                      <Text fw={500} size="sm" c="dimmed">
+                      <FieldLabel>
                         {t(
                           'equipment.viewModal.prescribedDate',
                           'Prescribed Date'
                         )}
-                      </Text>
+                      </FieldLabel>
                       <Text
                         size="sm"
                         c={equipment.prescribed_date ? 'inherit' : 'dimmed'}
@@ -291,9 +290,9 @@ const EquipmentViewModal = ({
                       </Text>
                     </Stack>
                     <Stack gap="xs">
-                      <Text fw={500} size="sm" c="dimmed">
+                      <FieldLabel>
                         {t('equipment.viewModal.lastService', 'Last Service')}
-                      </Text>
+                      </FieldLabel>
                       <Text
                         size="sm"
                         c={equipment.last_service_date ? 'inherit' : 'dimmed'}
@@ -304,9 +303,9 @@ const EquipmentViewModal = ({
                       </Text>
                     </Stack>
                     <Stack gap="xs">
-                      <Text fw={500} size="sm" c="dimmed">
+                      <FieldLabel>
                         {t('equipment.viewModal.nextService', 'Next Service')}
-                      </Text>
+                      </FieldLabel>
                       <Text
                         size="sm"
                         c={equipment.next_service_date ? 'inherit' : 'dimmed'}

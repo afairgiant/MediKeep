@@ -3,6 +3,10 @@
  */
 
 import { formatDateForDisplay } from './dateUtils';
+// The message ValidationException sends when its caller gave none
+// (app/core/http/error_handling.py)
+const DEFAULT_VALIDATION_MESSAGE = 'Validation failed';
+
 /**
  * Map of common validation error types to user-friendly messages
  */
@@ -181,6 +185,13 @@ export const extractErrorMessage = (errorData, statusCode) => {
       Array.isArray(errorData.validation_errors)
     ) {
       return errorData.validation_errors.join('; ');
+    }
+
+    // A check the server makes itself sends its reason as the message, beside
+    // only a generic description. The default message says nothing more than
+    // that description does.
+    if (errorData.message && errorData.message !== DEFAULT_VALIDATION_MESSAGE) {
+      return errorData.message;
     }
 
     // Check for description field

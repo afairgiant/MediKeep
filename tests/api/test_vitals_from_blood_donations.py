@@ -1,10 +1,11 @@
 """Vitals readings that come from blood donations, through the API."""
 
-from datetime import date
+from datetime import date, datetime, timezone
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.core.utils.datetime_utils import get_facility_timezone
 from app.crud.activity_log import activity_log as activity_log_crud
 from app.crud.patient import patient as patient_crud
 from app.models.activity_log import EntityType
@@ -14,6 +15,14 @@ from tests.utils.user import create_random_user, create_user_token_headers
 
 DONATIONS = "/api/v1/blood-donations/"
 VITALS = "/api/v1/vitals/"
+
+
+def _noon(day: str) -> str:
+    """A donation's reading time as the API sends it: noon in the facility zone."""
+    moment = datetime.fromisoformat(f"{day}T12:00:00").replace(
+        tzinfo=get_facility_timezone()
+    )
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _donation(client: TestClient, headers, patient_id: int, **overrides) -> dict:
@@ -81,7 +90,7 @@ class TestDonationReadingInVitals:
         assert reading["systolic_bp"] == 125
         assert reading["diastolic_bp"] == 80
         assert reading["temperature"] == 98.4
-        assert reading["recorded_date"] == "2026-09-01T12:00:00Z"
+        assert reading["recorded_date"] == _noon("2026-09-01")
         assert reading["patient_id"] == patient_id
 
     def test_vitals_statistics_include_the_reading(
@@ -111,7 +120,7 @@ class TestDonationReadingInVitals:
         reading = _readings(client, authenticated_headers)[0]
         assert reading["temperature"] == 99.5
         assert reading["systolic_bp"] == 125
-        assert reading["recorded_date"] == "2026-09-03T12:00:00Z"
+        assert reading["recorded_date"] == _noon("2026-09-03")
 
         deleted = client.delete(
             f"{DONATIONS}{donation['id']}", headers=authenticated_headers

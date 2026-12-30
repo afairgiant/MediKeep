@@ -233,7 +233,7 @@ think about which case you are in.
 
 ### Account Linking
 
-**Automatic Linking (when email matches):**
+**Linking when the email matches:**
 
 When an existing user (with email john@company.com) logs in via SSO:
 
@@ -242,7 +242,31 @@ When an existing user (with email john@company.com) logs in via SSO:
    - **Link accounts** (recommended) - Links SSO to existing account
    - **Create separate account** - Creates new account with SSO
    - **Always ask** / **Auto-link** / **Never link** - Sets preference for future
-3. Once linked, user can login with either local password OR SSO
+3. **Linking asks for the existing account's password**, and for an authenticator or backup
+   code when that account has two-factor turned on. A matching email alone never signs anyone
+   in to an account that was not already linked
+4. Once linked, user can login with either local password OR SSO
+
+> Before this change, choosing "Link accounts" needed no password. Anyone who could set an
+> account's email address at the identity provider could take that account over, including
+> the default `admin@example.com`. Check for links you did not make: each user record's
+> `account_linked_at` and `external_id` (admin page `/admin/models/user`) show when and to which
+> identity it was linked, and the security log records `sso_subject_replaced`.
+
+**Make your identity provider vouch for emails.** MediKeep reads the `email_verified` claim
+(Google: `verified_email`; GitHub: only verified addresses are used). It matters in two places:
+
+- An account whose user chose **Auto-link** links without the prompt only when the provider
+  says the email is verified. Otherwise the user gets the password prompt
+- An account already linked to one identity provider user, reached by a *different* user with
+  the same email (for example after the identity provider was rebuilt and issued new user
+  ids), moves to the new identity only when the email is verified. Otherwise a hybrid account
+  gets the password prompt, and an SSO-only account is refused with "ask an administrator"
+
+Keycloak stores emails users type in themselves as unverified, and Azure AD / Entra ID sends
+no `email_verified` claim at all. Under those providers, expect the password prompt in both
+cases above. For an SSO-only account (one created by SSO, with no password anyone knows),
+an administrator sets a password on it in Admin → Users; the user can then link with it.
 
 **Manual Linking (GitHub with private email):**
 
@@ -262,7 +286,7 @@ When GitHub users have private email settings:
 
 Users can set linking preferences to avoid repeated prompts:
 
-- **Auto-link**: Always link to existing accounts automatically
+- **Auto-link**: Link to the existing account without asking, when the provider has verified the email
 - **Create separate**: Always create new separate accounts
 - **Always ask**: Show choice modal each time (default)
 

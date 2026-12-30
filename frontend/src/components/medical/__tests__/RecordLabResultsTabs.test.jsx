@@ -328,22 +328,27 @@ describe.each(FORMS)(
       ).toBeInTheDocument();
     });
 
-    it('keeps both tabs, and no Link menu, when editing a saved record', async () => {
+    it('shows only the kinds with links when editing a saved record, with a Link menu for the rest', async () => {
       api.getRecordLabResultLinks.mockResolvedValue([{ id: 1 }, { id: 2 }]);
       render(<Form {...props(saved)} />);
-      expect(screen.getByRole('tab', { name: VISITS_TAB })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: LAB_TAB })).toBeInTheDocument();
-      expect(
-        screen.queryByRole('button', { name: 'common:buttons.link' })
-      ).toBeNull();
       expect(
         await screen.findByRole('tab', { name: 'shared:tabs.labResults (2)' })
       ).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: VISITS_TAB })).toBeNull();
 
-      await userEvent.click(screen.getByRole('tab', { name: LAB_TAB }));
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('tab', { name: LAB_TAB }));
       const card = await screen.findByTestId('record-lab-results');
       expect(card).toHaveAttribute('data-record-id', '42');
       expect(card).toHaveAttribute('data-view-mode', 'false');
+
+      await user.click(
+        screen.getByRole('button', { name: 'common:buttons.link' })
+      );
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'Visits', hidden: true })
+      );
+      expect(screen.getByRole('tab', { name: VISITS_TAB })).toBeInTheDocument();
     });
   }
 );

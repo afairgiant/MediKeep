@@ -401,6 +401,7 @@ const MantineSymptomForm = ({
             {/* Linked record tabs (not offered in a sub-dialog, like Visits below) */}
             {!subDialog && (
               <RecordLinkPanels
+                parentForm={formData}
                 kinds={OWNER_LINK_KINDS.symptoms}
                 recordPath="symptoms"
                 record="symptom"
@@ -427,6 +428,7 @@ const MantineSymptomForm = ({
                   {activeTab === 'visits' && (
                     <RecordVisitsTab
                       recordType="symptoms"
+                      parentForm={formData}
                       recordId={editingSymptom?.id}
                       description={linkPanelDescription('visits', 'symptom')}
                       patientId={patientId}

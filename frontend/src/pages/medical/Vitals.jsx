@@ -205,7 +205,7 @@ const Vitals = () => {
         title: t('vitals:modal.a1c', 'A1C'),
         icon: IconChartBar,
         getValue: stats =>
-          stats.current_a1c
+          stats.current_a1c != null
             ? stats.current_a1c.toFixed(1)
             : t('labels.notAvailable', 'N/A'),
         getUnit: () => '%',
@@ -669,7 +669,6 @@ const Vitals = () => {
             onClose={handleCloseTrendsPanel}
             vitalType={selectedVitalType}
             patientId={currentPatient.id}
-            patientHeight={currentPatient.height}
           />
         )}
       </Stack>

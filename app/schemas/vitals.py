@@ -24,6 +24,13 @@ VALID_GLUCOSE_CONTEXTS = {"fasting", "before_meal", "after_meal", "random"}
 # How far ahead of the server's clock a reading may be dated, as client clocks differ
 RECORDED_DATE_ALLOWANCE = timedelta(minutes=5)
 
+BMI_MIN = 10.0
+BMI_MAX = 100.0
+
+# Inches
+HEIGHT_MIN = 12.0
+HEIGHT_MAX = 108.0
+
 
 def _validate_glucose_context_strict(v):
     """Shared strict validator for glucose context on write operations."""
@@ -105,7 +112,7 @@ class _VitalsFieldChecks(BaseModel):
         """Validate height (stored as inches, converted from user's preferred units)"""
         if v is not None:
             # Allow up to 2 decimal places for precision from metric conversion
-            if v < 12.0 or v > 108.0:
+            if v < HEIGHT_MIN or v > HEIGHT_MAX:
                 raise ValueError("Height must be between 12-108 inches")
         return v
 
@@ -150,8 +157,8 @@ class _VitalsFieldChecks(BaseModel):
     def validate_bmi(cls, v):
         """Validate BMI"""
         if v is not None:
-            if v < 10.0 or v > 100.0:
-                raise ValueError("BMI must be between 10-100")
+            if v < BMI_MIN or v > BMI_MAX:
+                raise ValueError(f"BMI must be between {BMI_MIN:g}-{BMI_MAX:g}")
         return v
 
     @field_validator("pain_scale", check_fields=False)
@@ -224,6 +231,12 @@ class VitalsBase(_VitalsFieldChecks):
 class VitalsCreate(VitalsBase):
     """Schema for creating new vitals"""
 
+    @field_validator("bmi", mode="before")
+    @classmethod
+    def discard_bmi(cls, v):
+        """Drop a sent BMI; the server derives it from weight and height."""
+        return None
+
     @field_validator("glucose_context")
     @classmethod
     def validate_glucose_context(cls, v):
@@ -246,7 +259,6 @@ class VitalsUpdate(_VitalsFieldChecks):
     blood_glucose: Optional[float] = None
     a1c: Optional[float] = None
     glucose_context: Optional[str] = None
-    bmi: Optional[float] = None
     pain_scale: Optional[int] = None
     notes: Optional[str] = None
     location: Optional[str] = None
@@ -260,12 +272,24 @@ class VitalsUpdate(_VitalsFieldChecks):
         return _validate_glucose_context_strict(v)
 
 
+class VitalsAdminUpdate(VitalsUpdate):
+    """Admin edits, which resend every field, including a stored legacy glucose context."""
+
+    @field_validator("glucose_context")
+    @classmethod
+    def validate_glucose_context(cls, v):
+        """Pass the stored value through unchecked."""
+        return v
+
+
 class VitalsResponse(read_model(VitalsBase)):
     """Schema for vitals response"""
 
     id: int
     # Set when the reading comes from a blood donation; never accepted on write
     blood_donation_id: Optional[int] = None
+    # Set by CRUDVitals.attach_bmi_heights; may be an estimate, unlike height
+    bmi_height: Optional[float] = None
     created_at: datetime
     updated_at: datetime
 

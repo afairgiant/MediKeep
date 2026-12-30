@@ -2,6 +2,8 @@
  * Insurance page configuration
  */
 
+import { parseDateInput } from '../dateUtils';
+
 const STATUS_PRIORITY_ORDER = ['active', 'pending', 'expired', 'inactive'];
 
 export const insurancesPageConfig = {
@@ -40,10 +42,10 @@ export const insurancesPageConfig = {
         const now = new Date();
         const currentYear = now.getFullYear();
         const effectiveDate = item.effective_date
-          ? new Date(item.effective_date)
+          ? parseDateInput(item.effective_date)
           : null;
         const expirationDate = item.expiration_date
-          ? new Date(item.expiration_date)
+          ? parseDateInput(item.expiration_date)
           : null;
 
         switch (dateRange) {

@@ -9,6 +9,51 @@ import {
 import { MEDICATION_TYPE_OPTIONS } from '../../constants/medicationTypes';
 import SpecialtySelect from './SpecialtySelect';
 
+const HAS_ZONE = /(z|[+-]\d{2}:?\d{2})$/i;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const pad = n => String(n).padStart(2, '0');
+
+// A datetime-local input holds the viewer's own clock, while the form keeps an
+// instant. The server stores a time with no zone as UTC, so one is read as UTC.
+const parseInstant = value => {
+  const text = String(value);
+  return new Date(
+    HAS_ZONE.test(text) || DATE_ONLY.test(text) ? text : `${text}Z`
+  );
+};
+
+const toInputText = date =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+
+const toDateTimeInputValue = value => {
+  const date = parseInstant(value);
+  return isNaN(date.getTime()) ? '' : toInputText(date);
+};
+
+// When clocks go back, an hour is lived twice and the input shows the same time
+// for both. An edit keeps the pass the value was already in; a time typed in
+// fresh gets the first, as a browser would read it.
+const fromDateTimeInputValue = (inputValue, previousValue) => {
+  if (!inputValue) return '';
+  const first = new Date(inputValue);
+  if (previousValue && !isNaN(first.getTime())) {
+    const previous = parseInstant(previousValue);
+    if (!isNaN(previous.getTime())) {
+      const other = new Date(
+        first.getTime() +
+          (previous.getTimezoneOffset() - first.getTimezoneOffset()) * 60000
+      );
+      if (
+        other.getTimezoneOffset() === previous.getTimezoneOffset() &&
+        toInputText(other) === inputValue
+      ) {
+        return other.toISOString();
+      }
+    }
+  }
+  return first.toISOString();
+};
+
 /**
  * FieldRenderer Component
  *
@@ -264,15 +309,16 @@ const FieldRenderer = ({
     case 'datetime':
     case 'date': {
       // Safely parse date with error handling
+      const isDateTime = field.type === 'datetime';
       let dateValue = '';
-      if (value) {
+      if (value && isDateTime) {
+        dateValue = toDateTimeInputValue(value);
+      } else if (value) {
         try {
           const parsedDate = new Date(value);
           // Check if date is valid
           if (!isNaN(parsedDate.getTime())) {
-            dateValue = parsedDate
-              .toISOString()
-              .slice(0, field.type === 'datetime' ? 16 : 10);
+            dateValue = parsedDate.toISOString().slice(0, 10);
           }
         } catch (err) {
           // Invalid date - leave as empty string
@@ -283,8 +329,17 @@ const FieldRenderer = ({
       return (
         <input
           {...commonProps}
-          type={field.type === 'datetime' ? 'datetime-local' : 'date'}
+          type={isDateTime ? 'datetime-local' : 'date'}
           value={dateValue}
+          onChange={
+            isDateTime
+              ? e =>
+                  onFieldChange(
+                    field.name,
+                    fromDateTimeInputValue(e.target.value, value)
+                  )
+              : commonProps.onChange
+          }
         />
       );
     }

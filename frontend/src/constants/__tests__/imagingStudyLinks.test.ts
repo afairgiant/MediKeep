@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   getPatientImagingStudies: vi.fn(),
   getPatientProcedures: vi.fn(),
   getPatientConditions: vi.fn(),
+  getPatientLabResults: vi.fn(),
 }));
 vi.mock('../../services/api', () => ({ apiService: api }));
 vi.mock('../../services/api/symptomApi', () => ({ symptomApi: {} }));
@@ -121,18 +122,19 @@ describe('recordImagingStudyLinkSource', () => {
 
 describe('imagingStudyLinkSource', () => {
   it.each([
-    ['procedures', 'getPatientProcedures'],
-    ['conditions', 'getPatientConditions'],
+    ['procedures', 'procedures', 'getPatientProcedures'],
+    ['conditions', 'conditions', 'getPatientConditions'],
+    ['labResults', 'lab-results', 'getPatientLabResults'],
   ] as const)(
     "reads and writes the study's %s links and offers the patient's records",
-    async (linkType, candidateMethod) => {
-      const source = imagingStudyLinkSource(linkType, 3, 7);
+    async (kind, linkType, candidateMethod) => {
+      const source = imagingStudyLinkSource(kind, 3, 7);
       api.getImagingStudyLinks.mockResolvedValue([RESPONSE]);
       api[candidateMethod].mockResolvedValue([]);
 
       const rows = await source.loadRows();
       await source.fetchCandidates();
-      await source.createLinks([8], null, null);
+      await source.createLinks([8], null, 'baseline');
       await source.updateLink(rows[0], { relevance_note: null });
       await source.removeLink(rows[0]);
 

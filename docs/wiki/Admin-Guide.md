@@ -268,6 +268,19 @@ All administrative actions are automatically recorded in the activity log:
 
 This provides a complete audit trail for administrative operations.
 
+### Reading an entry
+
+In the Audit Log, click a row (or press Enter or Space on it) to open **Audit record**: the time, user, action, affected record, whole message, IP address, and the device with its full user agent. **Open record** goes to the record itself, as the link icon in the last column does; neither is offered for a deletion. **Back** on that record returns to the Audit Log where you left it, with the same page and filters and, if you came from **Audit record**, with it open again. In the table, hovering over a description that is cut off shows all of it.
+
+Some entries also have a **Details** section:
+
+- **Agent entries:** the tool called, how many records a list returned, and the token prefix.
+- **Sign-ins and failed sign-ins:** the sign-in method.
+- **Ended sign-in lockouts:** when the lockout ended.
+- **AI access disallowed or tokens revoked:** how many tokens were revoked.
+- **Tag changes:** what was done, and how many records of each type changed.
+- **Activity history cleanup:** how many entries were deleted, and how old they were.
+
 ---
 
 ## Maintenance

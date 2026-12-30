@@ -179,12 +179,16 @@ beforeEach(() => {
   api.getSymptoms.mockResolvedValue([]);
 });
 
+/** The open tab's own "Link" button. */
+const findPanelLinkButton = async () =>
+  // The tab bar's "Link" menu has the same name; it is the one with a popup
+  (await screen.findAllByRole('button', { name: I18N.link })).find(
+    button => !button.hasAttribute('aria-haspopup')
+  )!;
+
 /** Open the Link modal in the open tab and choose a record by its label. */
 async function linkRecord(optionLabel: string) {
-  // The tab bar's "Link" menu (add mode) has the same name; it is the one with a popup
-  const linkButton = (
-    await screen.findAllByRole('button', { name: I18N.link })
-  ).find(button => !button.hasAttribute('aria-haspopup'))!;
+  const linkButton = await findPanelLinkButton();
   await waitFor(() => expect(linkButton).toBeEnabled());
   await userEvent.click(linkButton);
   const dialog = await screen.findByRole('dialog');
@@ -195,7 +199,7 @@ async function linkRecord(optionLabel: string) {
   return dialog;
 }
 
-/** Open the tab bar's "Link" menu (add mode). */
+/** Open the tab bar's "Link" menu. */
 async function openLinkMenu() {
   const menuButton = screen
     .getAllByRole('button', { name: I18N.link })
@@ -204,28 +208,33 @@ async function openLinkMenu() {
 }
 
 describe('VisitLinkTabButtons', () => {
-  it('editing a saved visit shows a tab for every linked record type, and no Link menu', async () => {
-    renderTab('procedures', { visitId: VISIT_ID, patientId: PATIENT_ID });
-    await screen.findByRole('tab', {
-      name: 'shared:categories.imaging_studies (0)',
+  it('editing a saved visit shows the types that have links and offers the rest under Link', async () => {
+    linkRows = { 'lab-results': [labResultLink] };
+    renderTab('procedures', {
+      visitId: VISIT_ID,
+      patientId: PATIENT_ID,
+      activeTab: 'info',
+      onSelectTab: vi.fn(),
     });
-    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
-      'shared:categories.procedures (0)',
-      'shared:categories.treatments (0)',
-      'shared:categories.injuries (0)',
-      'shared:categories.symptoms (0)',
-      'shared:categories.conditions (0)',
-      'shared:categories.medications (0)',
-      'shared:categories.lab_results (0)',
-      'shared:categories.imaging_studies (0)',
-    ]);
-    expect(screen.queryByRole('tab', { name: /elationships/ })).toBeNull();
-    // Opening the panel's own Link button is separate; there is no tab-bar menu
+    await screen.findByRole('tab', {
+      name: 'shared:categories.lab_results (1)',
+    });
+    expect(screen.getAllByRole('tab')).toHaveLength(1);
+
+    await openLinkMenu();
     expect(
-      screen
-        .getAllByRole('button', { name: I18N.link })
-        .some(button => button.hasAttribute('aria-haspopup'))
-    ).toBe(false);
+      (await screen.findAllByRole('menuitem', { hidden: true })).map(
+        item => item.textContent
+      )
+    ).toEqual([
+      'shared:categories.procedures',
+      'shared:categories.treatments',
+      'shared:categories.injuries',
+      'shared:categories.symptoms',
+      'shared:categories.conditions',
+      'shared:categories.medications',
+      'shared:categories.imaging_studies',
+    ]);
   });
 
   it('view mode shows only the types that have links, and no Link menu', async () => {
@@ -405,10 +414,8 @@ describe('VisitLinkTabButtons', () => {
     };
     renderTab('conditions', { visitId: VISIT_ID, patientId: PATIENT_ID });
 
-    // Not loaded yet: just the name, no number
-    expect(
-      screen.getByRole('tab', { name: 'shared:categories.procedures' })
-    ).toBeInTheDocument();
+    // Not loaded yet: no tab, so the tab bar changes once
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
     expect(
       await screen.findByRole('tab', {
         name: 'shared:categories.procedures (2)',
@@ -417,9 +424,8 @@ describe('VisitLinkTabButtons', () => {
     expect(
       screen.getByRole('tab', { name: 'shared:categories.lab_results (1)' })
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('tab', { name: 'shared:categories.treatments (0)' })
-    ).toBeInTheDocument();
+    // The types without links are not tabs
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
     // One request per type, all up front; the open tab loads its own list as well
     const types = api.getEncounterLinks.mock.calls.map(c => c[1]);
     expect(new Set(types).size).toBe(8);
@@ -427,7 +433,11 @@ describe('VisitLinkTabButtons', () => {
 
   it("keeps a tab's number current when links are added or removed in it", async () => {
     linkRows = { procedures: [procedureLink] };
-    renderTab('procedures', { visitId: VISIT_ID, patientId: PATIENT_ID });
+    renderTab('procedures', {
+      visitId: VISIT_ID,
+      patientId: PATIENT_ID,
+      activeTab: tabValue('procedures'),
+    });
     await screen.findByRole('tab', {
       name: 'shared:categories.procedures (1)',
     });
@@ -489,12 +499,10 @@ describe('VisitLinkTabButtons', () => {
         : Promise.resolve([])
     );
     renderTab('conditions', { visitId: VISIT_ID, patientId: PATIENT_ID });
-    await screen.findByRole('tab', {
-      name: 'shared:categories.procedures (0)',
-    });
     expect(
-      screen.getByRole('tab', { name: 'shared:categories.injuries' })
+      await screen.findByRole('tab', { name: 'shared:categories.injuries' })
     ).toBeInTheDocument();
+    expect(screen.getAllByRole('tab')).toHaveLength(1);
   });
 });
 
@@ -731,9 +739,7 @@ describe('VisitLinkTabPanels - edit mode (saved visit)', () => {
     linkRows = { procedures: [procedureLink] };
     edit();
     await screen.findByText('Knee arthroscopy');
-    await userEvent.click(
-      await screen.findByRole('button', { name: I18N.link })
-    );
+    await userEvent.click(await findPanelLinkButton());
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(
       within(dialog).getByPlaceholderText(I18N.placeholder)

@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { Tabs } from '@mantine/core';
 import '@testing-library/jest-dom';
 
@@ -53,6 +54,38 @@ beforeEach(() => {
 });
 
 describe('RecordLinkTabButtons - saved record', () => {
+  // A kind without links has no tab, so every kind gets one link
+  beforeEach(() => {
+    Object.values(api).forEach(fn => fn.mockResolvedValue([{ id: 1 }]));
+  });
+
+  it('shows only the kinds with links when editing, and offers the rest under Link', async () => {
+    Object.values(api).forEach(fn => fn.mockResolvedValue([]));
+    api.getRecordEncounterLinks.mockResolvedValue([{ id: 1 }]);
+    const onSelectTab = vi.fn();
+    renderTabs('injuries', {
+      recordId: 5,
+      activeTab: 'basic',
+      onSelectTab,
+    });
+
+    expect(
+      await screen.findByRole('tab', { name: 'Visits (1)' })
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('tab')).toHaveLength(1);
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'common:buttons.link' })
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: 'shared:categories.conditions',
+        hidden: true,
+      })
+    );
+    expect(onSelectTab).toHaveBeenCalledWith('conditions');
+  });
+
   it.each([
     [
       'conditions',
@@ -87,7 +120,7 @@ describe('RecordLinkTabButtons - saved record', () => {
 
   it('asks each API with the record id, and only for the kinds the record has', async () => {
     renderTabs('injuries', { recordId: 5 });
-    await screen.findByRole('tab', { name: 'Visits (0)' });
+    await screen.findByRole('tab', { name: 'Visits (1)' });
     expect(api.getRecordEncounterLinks).toHaveBeenCalledWith(
       'injuries',
       5,
@@ -102,7 +135,7 @@ describe('RecordLinkTabButtons - saved record', () => {
   it("asks a symptom's own routes, never the medication and condition ones", async () => {
     renderTabs('symptoms', { recordId: 5 });
     await screen.findByRole('tab', {
-      name: 'shared:categories.conditions (0)',
+      name: 'shared:categories.conditions (1)',
     });
     expect(api.getLinks.mock.calls.map(call => call.slice(0, 2))).toEqual([
       [5, 'conditions'],
@@ -123,7 +156,7 @@ describe('RecordLinkTabButtons - saved record', () => {
     async (path, owners) => {
       renderTabs(path, { recordId: 5 });
       await screen.findByRole('tab', {
-        name: 'shared:categories.injuries (0)',
+        name: 'shared:categories.injuries (1)',
       });
       expect(
         api.getRecordLinks.mock.calls.map(call => call.slice(0, 3))
@@ -164,13 +197,19 @@ describe('RecordLinkTabButtons - saved record', () => {
       'Visits',
       'shared:categories.procedures',
       'shared:categories.conditions',
+      'shared:tabs.labResults',
     ]);
   });
 
-  it("counts an imaging study's procedures and conditions from the study's own links", async () => {
+  it("counts an imaging study's procedures, conditions and lab results from the study's own links", async () => {
+    const counts: Record<string, number> = {
+      procedures: 1,
+      conditions: 2,
+      'lab-results': 3,
+    };
     api.getImagingStudyLinks.mockImplementation((_id, linkType) =>
       Promise.resolve(
-        linkType === 'procedures' ? [{ id: 1 }] : [{ id: 1 }, { id: 2 }]
+        Array.from({ length: counts[linkType] }, (_, id) => ({ id }))
       )
     );
     renderTabs('imaging-studies', { recordId: 7 });
@@ -183,12 +222,21 @@ describe('RecordLinkTabButtons - saved record', () => {
     expect(
       screen.getByRole('tab', { name: 'shared:categories.conditions (2)' })
     ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('tab', { name: 'shared:tabs.labResults (3)' })
+    ).toBeInTheDocument();
     expect(api.getImagingStudyLinks).toHaveBeenCalledWith(
       7,
       'conditions',
       expect.anything()
     );
+    expect(api.getImagingStudyLinks).toHaveBeenCalledWith(
+      7,
+      'lab-results',
+      expect.anything()
+    );
     expect(api.getMedicationConditions).not.toHaveBeenCalled();
+    expect(api.getRecordLabResultLinks).not.toHaveBeenCalled();
     expect(api.getRecordImagingStudyLinks).not.toHaveBeenCalled();
   });
 });

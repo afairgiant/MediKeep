@@ -7,7 +7,7 @@ import pytest
 
 from app.services.backup_service import partition_for_retention, retention_cutoff
 
-NOW = datetime(2026, 10, 29, 12, 0)
+NOW = datetime(2026, 10, 29, 12, 0, tzinfo=timezone.utc)
 CUTOFF = NOW - timedelta(days=7)
 
 
@@ -85,11 +85,11 @@ class TestPartitionForRetention:
 
 
 class TestRetentionCutoff:
-    def test_is_naive_utc_like_created_at(self):
+    def test_is_aware_utc_like_created_at(self):
         """A local-time cutoff deletes backups early on hosts east of UTC."""
-        expected = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=7)
+        expected = datetime.now(timezone.utc) - timedelta(days=7)
 
         cutoff = retention_cutoff(7)
 
-        assert cutoff.tzinfo is None
+        assert cutoff.utcoffset() == timedelta(0)
         assert abs(cutoff - expected) < timedelta(seconds=5)

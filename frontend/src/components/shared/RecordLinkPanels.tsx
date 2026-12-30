@@ -21,6 +21,8 @@ type RecordLinkPanelsProps = {
   recordId?: number | null;
   activeTab: string | null;
   patientId?: number | null;
+  /** The record form's current values, copied into a record created from a panel */
+  parentForm?: object;
   isViewMode?: boolean;
   /** Links chosen in the Add form, by kind */
   pendingLinks?: PendingByKind;
@@ -39,6 +41,7 @@ const RecordLinkPanels = ({
   recordId,
   activeTab,
   patientId,
+  parentForm,
   isViewMode = false,
   pendingLinks,
   onPendingChange,
@@ -57,6 +60,7 @@ const RecordLinkPanels = ({
                 recordPath={recordPath}
                 recordId={recordId}
                 patientId={patientId}
+                parentForm={parentForm}
                 isViewMode={isViewMode}
                 description={
                   isViewMode ? undefined : linkPanelDescription(kind, record)

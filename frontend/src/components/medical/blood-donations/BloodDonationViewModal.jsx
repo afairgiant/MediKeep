@@ -23,12 +23,11 @@ import {
   formatTemperature,
   formatHemoglobin,
 } from './BloodDonationCard';
+import FieldLabel from '../../shared/FieldLabel';
 
 const DetailItem = ({ label, value }) => (
   <Stack gap="xs">
-    <Text fw={500} size="sm" c="dimmed">
-      {label}
-    </Text>
+    <FieldLabel>{label}</FieldLabel>
     <Text size="sm">{value}</Text>
   </Stack>
 );

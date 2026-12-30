@@ -6,6 +6,7 @@ import '@testing-library/jest-dom';
 import render, { screen, waitFor } from '../../../test-utils/render';
 import DocumentManagerWithProgressJs from '../DocumentManagerWithProgress';
 import { apiService } from '../../../services/api';
+import { reloadLinkCounts } from '../../../utils/linkCountStore';
 
 vi.mock('../../../services/api', () => ({
   apiService: {
@@ -42,6 +43,11 @@ vi.mock('../../../hooks/useGlobalData', async importOriginal => ({
     patient: { id: 1, first_name: 'Ada', last_name: 'Byron' },
   }),
   usePractitioners: () => ({ practitioners: [] }),
+}));
+
+vi.mock('../../../utils/linkCountStore', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  reloadLinkCounts: vi.fn(),
 }));
 
 vi.mock('../../../services/logger', () => ({
@@ -119,7 +125,7 @@ describe('DocumentManagerWithProgress - imaging attachments', () => {
     expect(screen.queryByTitle('Make an imaging study')).toBeNull();
   });
 
-  it('converts from the edit form, opens the new study and reloads the attachments', async () => {
+  it('converts from the edit form, opens the new study and reloads the attachments and link counts', async () => {
     const user = userEvent.setup();
     renderManager('edit');
 
@@ -133,5 +139,6 @@ describe('DocumentManagerWithProgress - imaging attachments', () => {
       expect.any(AbortSignal)
     );
     await waitFor(() => expect(api.getEntityFiles).toHaveBeenCalledTimes(2));
+    expect(reloadLinkCounts).toHaveBeenCalled();
   });
 });

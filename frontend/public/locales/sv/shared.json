@@ -94,7 +94,9 @@
     "treatmentName": "Behandlingsnamn",
     "treatmentReceived": "Mottagen behandling",
     "treatmentType": "Behandlingstyp",
-    "vaccineName": "Vaccinnamn"
+    "vaccineName": "Vaccinnamn",
+    "careSetting": "Vårdform",
+    "expectedOutcome": "Förväntat resultat"
   },
   "labels": {
     "acrossCountFiles": "fördelat på {{count}} filer",

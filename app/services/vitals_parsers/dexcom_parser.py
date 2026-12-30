@@ -20,6 +20,7 @@ from datetime import datetime
 from typing import Optional
 
 from app.core.logging.config import get_logger
+from app.core.utils.datetime_utils import to_utc
 
 from .base_parser import BaseVitalsParser, VitalsParseResult, VitalsReading
 
@@ -147,7 +148,10 @@ class DexcomParser(BaseVitalsParser):
         return result
 
     def _parse_timestamp(self, timestamp_str: str) -> Optional[datetime]:
-        """Parse a Dexcom timestamp string into a datetime."""
+        """Parse a Dexcom timestamp, which is the device's local time, into UTC.
+
+        The device is taken to be set to the facility timezone.
+        """
         formats = [
             "%Y-%m-%dT%H:%M:%S",
             "%Y-%m-%d %H:%M:%S",
@@ -156,10 +160,22 @@ class DexcomParser(BaseVitalsParser):
         ]
         for fmt in formats:
             try:
-                return datetime.strptime(timestamp_str, fmt)
+                return self._device_time_to_utc(datetime.strptime(timestamp_str, fmt))
             except ValueError:
                 continue
         return None
+
+    @staticmethod
+    def _device_time_to_utc(device_time: datetime) -> datetime:
+        """The later of the two readings when clocks make a wall time ambiguous.
+
+        An hour repeated when clocks go back reads as standard time, and one
+        skipped when they go forward as before the change: how the upgrade reads
+        readings already imported, so importing a file again finds them.
+        """
+        return max(
+            to_utc(device_time.replace(fold=0)), to_utc(device_time.replace(fold=1))
+        )
 
     def _parse_glucose(self, glucose_str: str) -> Optional[float]:
         """Parse a glucose value, handling Low/High text values."""

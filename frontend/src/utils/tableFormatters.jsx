@@ -15,6 +15,12 @@ import { notesToPlainText } from './notesMarkdown';
  * @param {Function} formatDate - Date formatting function from useDateFormat hook
  * @returns {Object} Standard formatters object
  */
+// Treatments store On Hold as "on_hold", medications as "on-hold"
+const STATUS_LABELS = {
+  on_hold: 'On-Hold',
+  'on-hold': 'On-Hold',
+};
+
 export const createStandardFormatters = formatDate => {
   // Helper for entity links (defined first so it can be referenced)
   const entityLink = (
@@ -59,9 +65,16 @@ export const createStandardFormatters = formatDate => {
       <span style={{ fontWeight: 600, minWidth: 150 }}>{value || '-'}</span>
     ),
 
-    // Status fields - display as regular text with capitalization
+    // Status fields - display as regular text with capitalization; an underscore
+    // separates words ("in_progress" is "In Progress"), and On Hold has its own label
     status: value =>
-      value ? value.charAt(0).toUpperCase() + value.slice(1) : '-',
+      value
+        ? STATUS_LABELS[value.toLowerCase()] ||
+          value
+            .split('_')
+            .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+            .join(' ')
+        : '-',
 
     // Date fields
     date: value => (value ? formatDate(value) : '-'),

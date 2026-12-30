@@ -6,7 +6,7 @@ from datetime import date
 from typing import Any, List, Optional
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api import deps
@@ -19,8 +19,7 @@ from app.core.http.error_handling import (
 from app.core.logging.config import get_logger
 from app.core.logging.helpers import log_data_access, log_endpoint_access
 from app.models.models import Patient, User
-from app.schemas.text_fields import trim_name, trim_text
-from app.schemas.validators import validate_gender as _validate_gender
+from app.schemas.patient import PatientCreate, PatientUpdate
 from app.services.patient_access import PatientAccessService
 from app.services.patient_management import PatientManagementService
 
@@ -32,132 +31,16 @@ logger = get_logger(__name__, "app")
 # The global handler provides consistent error responses across all endpoints
 
 
-class PatientCreateRequest(BaseModel):
+class PatientCreateRequest(PatientCreate):
     """Request model for creating a new patient"""
 
-    first_name: str = Field(..., min_length=1, max_length=100)
-    last_name: str = Field(..., min_length=1, max_length=100)
-    birth_date: date = Field(..., description="Birth date")
-    gender: Optional[str] = Field(None, max_length=20)
-    blood_type: Optional[str] = Field(None, max_length=5)
-    height: Optional[float] = Field(None, gt=0, description="Height in inches")
-    weight: Optional[float] = Field(None, gt=0, description="Weight in pounds")
-    address: Optional[str] = Field(None, max_length=500)
-    physician_id: Optional[int] = Field(
-        None, gt=0, description="Primary care physician ID"
-    )
     is_self_record: bool = Field(
         False, description="Whether this is the user's own medical record"
     )
-    relationship_to_self: Optional[str] = Field(
-        None,
-        max_length=30,
-        description="Relationship of this record to the account owner (e.g. self, spouse, child)",
-    )
-
-    _trim_names = trim_name("first_name", "last_name")
-    _trim_address = trim_text("address")
-
-    @field_validator("gender")
-    @classmethod
-    def validate_gender(cls, v):
-        """Validate and normalize gender, consistent with PatientUpdateRequest."""
-        return _validate_gender(v, allow_empty_string=True)
-
-    @field_validator("relationship_to_self")
-    @classmethod
-    def validate_relationship_to_self(cls, v):
-        """Convert empty string to None, consistent with PatientUpdateRequest."""
-        return None if v == "" else v
 
 
-# An explicit null for one of these is dropped rather than applied, since the column rejects it
-_NON_NULLABLE_UPDATE_FIELDS = frozenset(
-    c.name for c in Patient.__table__.columns if not c.nullable
-)
-
-
-class PatientUpdateRequest(BaseModel):
+class PatientUpdateRequest(PatientUpdate):
     """Request model for updating a patient"""
-
-    first_name: Optional[str] = Field(None, min_length=1, max_length=100)
-    last_name: Optional[str] = Field(None, min_length=1, max_length=100)
-    birth_date: Optional[date] = Field(None, description="Birth date")
-    gender: Optional[str] = Field(None, max_length=20)
-    blood_type: Optional[str] = Field(None, max_length=5)
-    height: Optional[float] = Field(
-        None, gt=0, le=108, description="Height in inches (1-9 feet)"
-    )
-    weight: Optional[float] = Field(
-        None, gt=0, le=992, description="Weight in pounds (1-992 lbs)"
-    )
-    address: Optional[str] = Field(None, max_length=500)
-    physician_id: Optional[int] = Field(
-        None, gt=0, description="Primary care physician ID"
-    )
-    relationship_to_self: Optional[str] = Field(None, max_length=30)
-
-    _trim_names = trim_name("first_name", "last_name")
-    _trim_address = trim_text("address")
-
-    @model_validator(mode="before")
-    @classmethod
-    def convert_empty_strings_to_none(cls, values):
-        """Convert empty strings to None for optional fields to prevent validation errors"""
-        if isinstance(values, dict):
-            for field in [
-                "first_name",
-                "last_name",
-                "birth_date",
-                "gender",
-                "blood_type",
-                "height",
-                "weight",
-                "address",
-                "physician_id",
-                "relationship_to_self",
-            ]:
-                if field in values and values[field] == "":
-                    values[field] = None
-        return values
-
-    @field_validator("birth_date")
-    @classmethod
-    def validate_birth_date(cls, v):
-        """Validate birth date is reasonable"""
-        if v is not None:
-            today = date.today()
-            if v > today:
-                raise ValueError("Birth date cannot be in the future")
-            if today.year - v.year > 150:
-                raise ValueError("Birth date cannot be more than 150 years ago")
-        return v
-
-    @field_validator("address")
-    @classmethod
-    def validate_address(cls, v):
-        """Validate address minimum length if provided"""
-        if v is not None and v.strip() and len(v.strip()) < 5:
-            raise ValueError("Address must be at least 5 characters long")
-        return v.strip() if v else v
-
-    @field_validator("blood_type")
-    @classmethod
-    def validate_blood_type(cls, v):
-        """Validate blood type format"""
-        if v is not None and v.strip():
-            valid_types = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
-            blood_type_upper = v.upper().strip()
-            if blood_type_upper not in valid_types:
-                raise ValueError(f"Blood type must be one of: {', '.join(valid_types)}")
-            return blood_type_upper
-        return v
-
-    @field_validator("gender")
-    @classmethod
-    def validate_gender(cls, v):
-        """Validate and normalize gender"""
-        return _validate_gender(v)
 
 
 class PatientResponse(BaseModel):
@@ -502,8 +385,8 @@ def update_patient(
     User must have edit permission for this patient.
 
     Common validation errors (422):
-    - Height must be between 1-108 inches (1-9 feet)
-    - Weight must be between 1-992 pounds
+    - Height must be between 11.8 and 108 inches
+    - Weight must be between 1 and 992.1 pounds
     - Birth date cannot be in the future or >150 years ago
     - Address must be at least 5 characters if provided
     - Blood type must be valid (A+, A-, B+, B-, AB+, AB-, O+, O-)
@@ -546,11 +429,7 @@ def update_patient(
             )
 
         # exclude_unset keeps an explicit null (clear the field) distinct from an omitted field
-        patient_data = {
-            k: v
-            for k, v in patient_in.model_dump(exclude_unset=True).items()
-            if not (v is None and k in _NON_NULLABLE_UPDATE_FIELDS)
-        }
+        patient_data = patient_in.model_dump(exclude_unset=True)
 
         # Log fields being updated without sensitive values
         if patient_data:

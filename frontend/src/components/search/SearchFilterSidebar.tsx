@@ -33,6 +33,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { usePersistedToggle } from '../../hooks/usePersistedToggle.js';
 import { ClickableTagBadge } from '../common/ClickableTagBadge';
+import { formatDateInputChange } from '../../utils/dateUtils';
 import {
   SEARCH_RECORD_TYPES,
   type SearchRecordType,
@@ -204,8 +205,7 @@ export function SearchFilterSidebar({
         return false;
       }
 
-      const normalizeToDate = (d: Date): string =>
-        d.toISOString().split('T')[0];
+      const normalizeToDate = (d: Date): string => formatDateInputChange(d);
 
       return (
         normalizeToDate(dateRange[0]) === normalizeToDate(presetRange[0]) &&

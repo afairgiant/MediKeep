@@ -1,7 +1,6 @@
 from sqlalchemy import (
     BigInteger,
     Column,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -10,6 +9,7 @@ from sqlalchemy import (
 )
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class UserTotp(Base):
@@ -26,13 +26,13 @@ class UserTotp(Base):
     )
     # Encrypted with a key derived from SECRET_KEY; unreadable after the key changes
     secret_encrypted = Column(Text, nullable=False)
-    enabled_at = Column(DateTime, nullable=True)
+    enabled_at = Column(UtcDateTime, nullable=True)
     # Highest 30-second step accepted, so a code cannot be used twice
     last_used_step = Column(BigInteger, nullable=True)
 
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
 
@@ -46,11 +46,11 @@ class UserBackupCode(Base):
         Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     code_hash = Column(String(100), nullable=False)
-    used_at = Column(DateTime, nullable=True)
+    used_at = Column(UtcDateTime, nullable=True)
 
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     __table_args__ = (Index("idx_user_backup_codes_user_id", "user_id"),)
@@ -70,12 +70,12 @@ class TrustedDevice(Base):
     user_agent = Column(String(255), nullable=True)
     # Ending the user's sessions also ends trust in every device remembered before
     session_version = Column(Integer, nullable=False)
-    expires_at = Column(DateTime, nullable=False)
-    last_used_at = Column(DateTime, nullable=True)
+    expires_at = Column(UtcDateTime, nullable=False)
+    last_used_at = Column(UtcDateTime, nullable=True)
 
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     __table_args__ = (Index("idx_trusted_devices_user_id", "user_id"),)

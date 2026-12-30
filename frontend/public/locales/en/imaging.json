@@ -180,7 +180,7 @@
   "scan": {
     "button": "Find in Attachments",
     "title": "Find Imaging in Attachments",
-    "intro": "These attachments look like imaging files. The images in the ones you choose are added to Imaging Studies, and linked to their record when it is a procedure, visit or condition.",
+    "intro": "These attachments look like imaging files. The images in the ones you choose are added to Imaging Studies, and linked to their record when it is a procedure, visit, condition or lab result.",
     "loading": "Looking through the attachments...",
     "loadError": "The attachments could not be checked. Try again in a moment.",
     "retry": "Try Again",

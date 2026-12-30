@@ -4,6 +4,7 @@ import { ERROR_MESSAGES } from '../../constants/errorMessages';
 import {
   INITIAL_TREATMENT_FORM_DATA,
   buildTreatmentPayload,
+  treatmentToFormData,
   validateTreatmentForm,
 } from '../treatmentFormUtils';
 import {
@@ -487,6 +488,9 @@ describe('treatmentFormUtils', () => {
       status: 'planned',
       dosage: null,
       frequency: null,
+      treatment_category: null,
+      outcome: null,
+      location: null,
       mode: 'simple',
       notes: null,
       tags: [],
@@ -494,6 +498,45 @@ describe('treatmentFormUtils', () => {
       condition_id: 3,
       practitioner_id: null,
     });
+  });
+
+  it('keeps care setting, location and outcome through an edit, and clears them when emptied', () => {
+    const saved = {
+      treatment_name: 'Physio',
+      treatment_type: 'physical_therapy',
+      treatment_category: 'Outpatient',
+      location: 'City Clinic',
+      outcome: 'Full range of motion',
+    };
+    const form = treatmentToFormData(saved);
+
+    expect(buildTreatmentPayload(form, 7)).toMatchObject({
+      treatment_type: 'physical_therapy',
+      treatment_category: 'Outpatient',
+      location: 'City Clinic',
+      outcome: 'Full range of motion',
+    });
+    expect(
+      buildTreatmentPayload(
+        { ...form, treatment_category: '', location: '', outcome: '' },
+        7
+      )
+    ).toMatchObject({
+      treatment_category: null,
+      location: null,
+      outcome: null,
+    });
+  });
+
+  it('loads a treatment whose unset fields are null', () => {
+    expect(
+      treatmentToFormData({
+        treatment_name: 'Physio',
+        treatment_category: null,
+        location: null,
+        outcome: null,
+      })
+    ).toMatchObject({ treatment_category: '', location: '', outcome: '' });
   });
 
   it('never sends form-only fields', () => {

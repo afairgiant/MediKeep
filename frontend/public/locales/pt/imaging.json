@@ -180,7 +180,7 @@
   "scan": {
     "button": "Procurar nos anexos",
     "title": "Procurar imagens nos anexos",
-    "intro": "Estes anexos parecem arquivos de imagem. As imagens dos que você escolher são adicionadas aos Estudos de imagem e vinculadas ao respectivo registro quando for um procedimento, uma consulta ou uma condição.",
+    "intro": "Estes anexos parecem arquivos de imagem. As imagens dos que você escolher são adicionadas aos Estudos de imagem e vinculadas ao respectivo registro quando for um procedimento, uma consulta, uma condição ou um resultado laboratorial.",
     "loading": "Verificando os anexos...",
     "loadError": "Não foi possível verificar os anexos. Tente novamente em instantes.",
     "retry": "Tentar novamente",

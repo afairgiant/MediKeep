@@ -1,3 +1,5 @@
+import { ADMIN_DIALOG_Z_INDEX } from '../zIndex';
+
 /** Shared by the User Management table and the per-user dialog. */
 
 /** A user as the admin model API returns it. */
@@ -21,8 +23,7 @@ export interface UserSecurity {
   sign_in_locked: boolean;
 }
 
-// Above the admin sidebar (1000), which would otherwise cover the dialog's edge
-export const USER_DIALOG_Z_INDEX = 2000;
+export const USER_DIALOG_Z_INDEX = ADMIN_DIALOG_Z_INDEX;
 
 export const USER_DIALOG_TABS = ['general', 'security', 'history'] as const;
 

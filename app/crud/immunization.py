@@ -86,16 +86,22 @@ class CRUDImmunization(
         check_merged_rules(obj_in, db_obj)
         update_data = obj_in.model_dump(exclude_unset=True)
 
-        # FK touched only when the vaccine identity may have changed. The web
+        # FK touched only when the user changed the vaccine identity (new
+        # name, or explicit who_code in the payload). Touching only other
+        # fields (e.g., lot number) leaves the existing FK untouched.
+        # Resending the stored name re-resolves only an unlinked record: the web
         # form sends the name with every save, and a linked record's name need
         # not lead back to its entry (linked by WHO code, or a name several
-        # entries share), so an unchanged one leaves the link alone.
-        name_to_match = "vaccine_name" in update_data and (
-            db_obj.standardized_vaccine_id is None
-            or (update_data["vaccine_name"] or "").strip()
-            != (db_obj.vaccine_name or "").strip()
+        # entries share). Outer spaces do not make it a new name.
+        touches_vaccine = "standardized_vaccine_who_code" in update_data or (
+            "vaccine_name" in update_data
+            and (
+                db_obj.standardized_vaccine_id is None
+                or (update_data["vaccine_name"] or "").strip()
+                != (db_obj.vaccine_name or "").strip()
+            )
         )
-        if "standardized_vaccine_who_code" in update_data or name_to_match:
+        if touches_vaccine:
             who_code = update_data.pop("standardized_vaccine_who_code", None)
             # Prefer the new name if explicitly provided (even if empty —
             # honor what the caller sent), otherwise fall back to the stored

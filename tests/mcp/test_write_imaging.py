@@ -7,7 +7,7 @@ import pytest
 
 from app.mcp.ids import encode_id
 from app.mcp.registry import REGISTRY
-from app.models.associations import EncounterImagingStudy
+from app.models.associations import EncounterImagingStudy, ImagingStudyLabResult
 from app.models.imaging import ImagingStudy
 from tests.mcp.conftest import call_tool, tool_data
 from tests.mcp.factories import READ_EVERYTHING
@@ -225,3 +225,34 @@ class TestNameOfAStudy:
             if e.event_metadata["tool"] == "create_links"
         ]
         assert entry.event_metadata["between"].endswith("imaging_studies: CT, MR")
+
+
+def test_a_study_and_a_lab_result_are_linked_and_unlinked(world, db_session):
+    world.set_matrix(
+        {**READ_EVERYTHING, "imaging_studies": "write", "lab_results": "write"}
+    )
+    writer = world.token_with(None, name="Lab linker")
+    study = ("imaging_studies", world.records["imaging_studies"])
+    lab = ("lab_results", world.records["lab_results"])
+
+    made = _made(world, writer, _link(world, writer, study, lab, note="Same work-up"))
+    (row,) = _rows(db_session, ImagingStudyLabResult)
+    assert (row.imaging_study_id, row.lab_result_id) == (study[1].id, lab[1].id)
+
+    removed = call_tool(
+        world.client,
+        writer[1],
+        "remove_links",
+        {
+            "links": [
+                {
+                    "from": made[0]["from"]["id"],
+                    "to": made[0]["to"]["id"],
+                    "updated_at": made[0]["updated_at"],
+                }
+            ]
+        },
+    )
+
+    assert removed.get("isError") is not True, removed
+    assert _rows(db_session, ImagingStudyLabResult) == []

@@ -49,8 +49,8 @@ const BackupsSection = ({ state }: SectionProps) => {
   const { t } = useTranslation(['admin', 'shared']);
   const { presetData, shortDayNames, describeSchedule, lastRunText } =
     useScheduleLabels();
-  const { formatDateTime } = useDateFormat() as {
-    formatDateTime: (_value: string) => string;
+  const { formatViewerDateTime } = useDateFormat() as {
+    formatViewerDateTime: (_value: string) => string;
   };
   const { schedule, scheduleDraft, scheduleError } = state;
   const request = previewRequest(state);
@@ -240,7 +240,7 @@ const BackupsSection = ({ state }: SectionProps) => {
                         'Next runs: {{runs}}',
                         {
                           runs: preview.upcoming_runs
-                            .map(run => formatDateTime(run))
+                            .map(run => formatViewerDateTime(run))
                             .join(' · '),
                         }
                       )}

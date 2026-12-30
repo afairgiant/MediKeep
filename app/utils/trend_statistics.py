@@ -4,7 +4,7 @@ Trend Statistics Utilities
 Shared statistical helpers for trend analysis across vitals and lab results.
 """
 
-from typing import List
+from typing import Any, List
 
 
 def compute_trend_direction(values: List[float]) -> str:
@@ -52,4 +52,35 @@ def compute_trend_direction(values: List[float]) -> str:
     if total_change < -threshold:
         return "decreasing"
 
+    return "stable"
+
+
+def known_statuses(components: List[Any]) -> List[str]:
+    """
+    Normalized statuses of lab readings in series order, skipping those with no
+    verdict: no status, or "inconclusive" (a legacy lab result interpretation).
+    """
+    statuses = [(c.status or "").strip().lower() for c in components]
+    return [status for status in statuses if status not in ("", "inconclusive")]
+
+
+def compute_status_trend_direction(components: List[Any]) -> str:
+    """
+    Trend direction of non-numeric lab readings, newest first: compares the
+    abnormal rate of the recent half with that of the older half.
+
+    Readings without a verdict (see known_statuses) have no say in it.
+    """
+    statuses = known_statuses(components)
+    if len(statuses) < 4:
+        return "stable"
+
+    mid = len(statuses) // 2
+    recent_rate = sum(1 for s in statuses[:mid] if s != "normal") / mid
+    older_rate = sum(1 for s in statuses[mid:] if s != "normal") / (len(statuses) - mid)
+
+    if recent_rate > older_rate + 0.15:
+        return "worsening"
+    if recent_rate < older_rate - 0.15:
+        return "improving"
     return "stable"

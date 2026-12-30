@@ -110,7 +110,7 @@ export const validationRanges = {
   },
   metric: {
     weight: { min: 0.5, max: 450 }, // kilograms (equivalent to 1-992 lbs)
-    height: { min: 30, max: 274 }, // centimeters (equivalent to 12-108 inches)
+    height: { min: 30.5, max: 274 }, // centimeters; 30 is under the server's 12 inches
     temperature: { min: 27, max: 46 }, // Celsius - medically accurate range
     systolic_bp: { min: 60, max: 250 }, // mmHg (same for both systems)
     diastolic_bp: { min: 30, max: 150 }, // mmHg

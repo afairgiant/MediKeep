@@ -1,7 +1,6 @@
 from sqlalchemy import (
     Boolean,
     Column,
-    DateTime,
     ForeignKey,
     Integer,
     String,
@@ -10,6 +9,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class FamilyMember(Base):
@@ -34,9 +34,9 @@ class FamilyMember(Base):
     notes = Column(Text, nullable=True)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Relationships
@@ -73,9 +73,9 @@ class FamilyCondition(Base):
     icd10_code = Column(String, nullable=True)
 
     # Audit fields
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     # Relationships

@@ -5,40 +5,27 @@ import {
   LinkTabMenu,
   useLinkTabVisibility,
   type LinkTabItem,
-  type LinkTabMode,
+  type LinkTabNavigationProps,
 } from './LinkTabMenu';
 
 type CollapsibleLinkTabsProps = {
   /** One entry per linked type; `key` is also the tab's value */
   items: LinkTabItem[];
-} & (
-  | {
-      mode: 'add';
-      /** Value of the open tab: a type opened from the "Link" menu stays while it is open */
-      activeTab: string | null;
-      /** Called with the tab value when the "Link" menu picks a type, to open its tab */
-      onSelectTab: (_tab: string) => void;
-    }
-  | {
-      mode: Exclude<LinkTabMode, 'add'>;
-      activeTab?: string | null;
-      onSelectTab?: (_tab: string) => void;
-    }
-);
+} & LinkTabNavigationProps;
 
 /**
  * Link tab buttons with a count each: "Medications (2)". Render inside <Tabs.List>.
- * View mode and a new record show only the types that have links (a new record also gets
- * a "Link" menu to reveal the others); editing a saved record shows every type.
+ * Only the types that have links are shown; an editable dialog also gets a "Link" menu
+ * to reveal the others.
  */
 const CollapsibleLinkTabs = ({
   items,
-  mode,
+  isViewMode = false,
   activeTab,
   onSelectTab,
 }: CollapsibleLinkTabsProps) => {
   const tabLabel = useTabLabel();
-  const { isShown, hidden } = useLinkTabVisibility(items, mode, activeTab);
+  const { isShown, hidden } = useLinkTabVisibility(items, activeTab);
 
   return (
     <>
@@ -53,7 +40,7 @@ const CollapsibleLinkTabs = ({
           </Tabs.Tab>
         ) : null
       )}
-      {mode === 'add' && (
+      {!isViewMode && (
         <LinkTabMenu hidden={hidden} onPick={key => onSelectTab?.(key)} />
       )}
     </>

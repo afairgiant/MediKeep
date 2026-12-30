@@ -109,53 +109,6 @@ class TestUnitConverterTemperatureConversion:
         assert result is None
 
 
-class TestUnitConverterBMICalculation:
-    """Tests for BMI calculation from metric values."""
-
-    def test_calculate_bmi_normal_weight(self):
-        """Test BMI calculation for normal weight person."""
-        # 70 kg, 175 cm -> BMI = 70 / (1.75)^2 = 22.9
-        result = UnitConverter.calculate_bmi(70, 175)
-        assert result == 22.9
-
-    def test_calculate_bmi_overweight(self):
-        """Test BMI calculation for overweight person."""
-        # 90 kg, 170 cm -> BMI = 90 / (1.70)^2 = 31.1
-        result = UnitConverter.calculate_bmi(90, 170)
-        assert result == 31.1
-
-    def test_calculate_bmi_underweight(self):
-        """Test BMI calculation for underweight person."""
-        # 50 kg, 175 cm -> BMI = 50 / (1.75)^2 = 16.3
-        result = UnitConverter.calculate_bmi(50, 175)
-        assert result == 16.3
-
-    def test_calculate_bmi_none_weight(self):
-        """Test that None weight returns None."""
-        result = UnitConverter.calculate_bmi(None, 175)
-        assert result is None
-
-    def test_calculate_bmi_none_height(self):
-        """Test that None height returns None."""
-        result = UnitConverter.calculate_bmi(70, None)
-        assert result is None
-
-    def test_calculate_bmi_both_none(self):
-        """Test that both None returns None."""
-        result = UnitConverter.calculate_bmi(None, None)
-        assert result is None
-
-    def test_calculate_bmi_zero_height(self):
-        """Test that zero height returns None (avoid division by zero)."""
-        result = UnitConverter.calculate_bmi(70, 0)
-        assert result is None
-
-    def test_calculate_bmi_negative_height(self):
-        """Test that negative height returns None."""
-        result = UnitConverter.calculate_bmi(70, -175)
-        assert result is None
-
-
 class TestUnitConverterLabels:
     """Tests for unit label retrieval."""
 

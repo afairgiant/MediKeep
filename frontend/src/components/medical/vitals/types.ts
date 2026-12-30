@@ -2,6 +2,8 @@
  * TypeScript types for Vital Signs Trend Analysis
  */
 
+import { getReadingBmi } from '../../../utils/bmi';
+
 export type VitalType =
   | 'blood_pressure'
   | 'heart_rate'
@@ -192,6 +194,6 @@ export const VITAL_TYPE_CONFIGS: Record<VitalType, VitalTypeConfig> = {
     unit: '',
     color: 'yellow',
     referenceRange: { min: 18.5, max: 24.9, warning_min: 16, warning_max: 30 },
-    getValue: vital => vital.bmi,
+    getValue: getReadingBmi,
   },
 };

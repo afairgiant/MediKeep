@@ -27,3 +27,25 @@ describe('Markdown table columns', () => {
     expect(getEntityFormatters('vitals').notes('')).toBe('-');
   });
 });
+
+describe('Status columns', () => {
+  it.each([
+    ['treatments', 'on_hold', 'On-Hold'],
+    ['medications', 'on-hold', 'On-Hold'],
+    ['treatments', 'in_progress', 'In Progress'],
+    ['treatments', 'active', 'Active'],
+    ['medications', 'stopped', 'Stopped'],
+  ])('shows the %s status %s as %s', (entity, status, shown) => {
+    expect(getEntityFormatters(entity).status(status)).toBe(shown);
+  });
+
+  it('shows a dash for an empty status', () => {
+    expect(getEntityFormatters('treatments').status('')).toBe('-');
+  });
+
+  it('keeps the hyphen in a severity such as life-threatening', () => {
+    expect(getEntityFormatters('allergies').severity('life-threatening')).toBe(
+      'Life-threatening'
+    );
+  });
+});

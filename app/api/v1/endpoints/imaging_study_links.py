@@ -1,7 +1,7 @@
 """Shared route factory for note-only imaging study links.
 
-A link joins an imaging study to a procedure or condition of the same patient and can
-be created, listed, updated and deleted from either side:
+A link joins an imaging study to a procedure, condition or lab result of the same patient
+and can be created, listed, updated and deleted from either side:
 
 - study side:  ``/imaging-studies/{id}/{type}``
 - record side: ``/{type}/{id}/imaging-studies``
@@ -27,6 +27,7 @@ from app.crud.imaging_study import (
     CRUDImagingStudyLink,
     imaging_study,
     imaging_study_condition,
+    imaging_study_lab_result,
     imaging_study_procedure,
 )
 from app.models.models import User
@@ -60,6 +61,13 @@ IMAGING_STUDY_LINK_CONFIGS = {
     ),
     "conditions": ImagingStudyLinkConfig(
         "conditions", "Condition", imaging_study_condition, "diagnosis", "onset_date"
+    ),
+    "lab-results": ImagingStudyLinkConfig(
+        "lab-results",
+        "Lab result",
+        imaging_study_lab_result,
+        "test_name",
+        "completed_date",
     ),
 }
 

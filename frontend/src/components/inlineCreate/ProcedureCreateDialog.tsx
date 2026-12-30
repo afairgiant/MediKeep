@@ -9,6 +9,7 @@ import {
   validateProcedureForm,
   type ProcedureFormData,
 } from '../../utils/procedureFormUtils';
+import { applyPrefill } from '../../utils/inlineCreatePrefill';
 import type { InlineCreateDialogProps } from '../../contexts/InlineCreateContext';
 import ProcedureFormWrapper from '../medical/procedures/ProcedureFormWrapper';
 import { useInlineCreateFlow } from './useInlineCreateFlow';
@@ -28,7 +29,11 @@ const ProcedureCreateDialog = (props: InlineCreateDialogProps) => {
   const flow = useInlineCreateFlow<ProcedureFormData>({
     ...props,
     entity: 'procedure',
-    initialData: INITIAL_PROCEDURE_FORM_DATA,
+    initialData: applyPrefill(
+      'procedures',
+      INITIAL_PROCEDURE_FORM_DATA,
+      props.prefill
+    ),
     validate: validateProcedureForm,
     buildPayload: buildProcedurePayload,
     create: payload => apiService.createProcedure(payload),

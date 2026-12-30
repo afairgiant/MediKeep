@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 
 import { usePractitioners } from '../../hooks/useGlobalData';
 import logger from '../../services/logger';
+import { applyPrefill } from '../../utils/inlineCreatePrefill';
 import { notifySuccess, notifyWarning } from '../../utils/notifyTranslated';
 import type {
   CreatedRecord,
@@ -16,6 +17,7 @@ import TestPanelCreateDialog from '../medical/labresults/TestPanelCreateDialog';
  */
 const LabResultCreateDialog = ({
   patientId,
+  prefill,
   onCreated,
   onClose,
 }: InlineCreateDialogProps) => {
@@ -62,6 +64,7 @@ const LabResultCreateDialog = ({
       onCreateSuccess={handleCreateSuccess}
       practitioners={practitioners}
       currentPatient={{ id: patientId }}
+      initialValues={applyPrefill('labResults', {}, prefill)}
     />
   );
 };

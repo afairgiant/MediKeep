@@ -82,6 +82,22 @@ Store and track lab test results:
 - Track trends over time
 - Link to standardized test codes
 
+#### Getting useful trends
+
+Whenever possible, enter the **value**, **unit** and **reference range** for each numeric test. The
+value and range give the reading its status (Normal, High, Low), and keeping the same unit keeps
+readings together.
+
+When something is missing:
+
+| Missing | What happens in trends |
+|---|---|
+| Value | The reading is left out of Latest, Average, Range and Std Dev. |
+| Status (for example no reference range), or a result of Inconclusive | The reading still counts in the total, but not as Normal or Abnormal, and not toward the in-range percentage. In non-numeric trends it also has no effect on Improving or Worsening. |
+| Unit | The reading may be shown on a separate card from readings that have a unit. |
+
+So Normal and Abnormal can add up to less than the total number of readings.
+
 ### Treatments
 
 Track treatment plans and therapies. Treatments support two modes:
@@ -163,7 +179,7 @@ Track injuries, their treatment, and recovery:
 - **Treatment Received** - Description of treatment
 - **Recovery Notes** - Recovery progress notes
 
-Injuries can also be linked to related medications, conditions, treatments, and procedures, each with an optional note. Use the link tabs on the injury, or the **Injuries** tab on the medication, condition, treatment or procedure; it is the same link either way.
+Injuries can also be linked to related medications, conditions, treatments, and procedures, each with an optional note. Use the link tabs on the injury, or the **Injuries** tab on the medication, condition, treatment or procedure; it is the same link either way. A record's dialog only has tabs for what is already linked: to add the first link of a kind, choose it from **+ Link** in the tab bar of the Add or Edit dialog.
 
 ### Symptoms
 
@@ -178,7 +194,7 @@ Track symptoms with a two-level system: define a symptom once, then log individu
 - **Is Chronic** - Whether the symptom is chronic
 - **Typical Triggers** - Common triggers for this symptom
 
-Symptoms can also be linked to related conditions, medications and treatments, each with an optional note, from the symptom or from the **Symptoms** tab on the other record. A medication link also says how the two relate: **Related**, **Side effect**, or **Helped by medication**.
+Symptoms can also be linked to related conditions, medications and treatments, each with an optional note, from the symptom or from the **Symptoms** tab on the other record (under **+ Link** until something is linked). A medication link also says how the two relate: **Related**, **Side effect**, or **Helped by medication**.
 
 #### Symptom Occurrences
 

@@ -160,26 +160,35 @@ class TestWhoSeesTheTools:
 
 
 class TestCreate:
-    def test_a_reading_is_saved_in_utc_with_the_profiles_height(
-        self, world, writer, db_session
-    ):
-        world.patient.height = 70.0
-        db_session.commit()
-
+    def test_a_reading_is_saved_in_utc(self, world, writer, db_session):
         record = _created(world, writer)
         row = _row(db_session, writer[0], record["id"])
 
         assert row.patient_id == world.patient.id
-        assert row.recorded_date == datetime(2025, 3, 5, 13, 30)
+        assert row.recorded_date == datetime(2025, 3, 5, 13, 30, tzinfo=timezone.utc)
         assert record["recorded_date"] == "2025-03-05T13:30:00Z"
         assert (row.heart_rate, row.temperature, row.notes) == (
             64,
             98.6,
             "After a walk",
         )
-        assert row.height == 70.0
         assert row.import_source is None
         assert record["updated_at"]
+
+    @pytest.mark.parametrize(
+        "days_ago, height, bmi", [(0, 70.0, 25.8), (1, None, None)]
+    )
+    def test_only_a_reading_dated_today_takes_the_profiles_height(
+        self, world, writer, db_session, days_ago, height, bmi
+    ):
+        world.patient.height = 70.0
+        db_session.commit()
+        recorded = datetime.now(timezone.utc) - timedelta(days=days_ago)
+
+        record = _created(world, writer, recorded_date=recorded.isoformat())
+        row = _row(db_session, writer[0], record["id"])
+
+        assert (row.height, row.bmi) == (height, bmi)
 
     @pytest.mark.parametrize("name", ["patient_id", "id"])
     def test_the_record_never_names_its_patient_or_id(self, world, writer, name):

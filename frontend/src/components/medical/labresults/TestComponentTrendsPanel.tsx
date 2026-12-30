@@ -45,6 +45,12 @@ import {
 } from '../../../services/api/labTestComponentApi';
 import { getQualitativeDisplayName } from '../../../constants/labCategories';
 import logger from '../../../services/logger';
+import { getUserFriendlyError } from '../../../constants/errorMessages';
+import { timezoneService } from '../../../services/timezoneService';
+import {
+  formatDateInputChange,
+  parseDateInput,
+} from '../../../utils/dateUtils';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import TestComponentTrendChart from './TestComponentTrendChart';
 import TestComponentTrendTable from './TestComponentTrendTable';
@@ -114,8 +120,8 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
   const getDateRangeFromSelection = (
     range: string
   ): { dateFrom?: string; dateTo?: string } => {
-    const today = new Date();
-    const formatDate = (date: Date) => date.toISOString().split('T')[0];
+    const today = parseDateInput(timezoneService.getTodayKey()) as Date;
+    const formatDate = (date: Date) => formatDateInputChange(date);
 
     if (range === 'all') {
       return {};
@@ -271,8 +277,8 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
         onMutate?.();
       } catch (error: any) {
         notifications.show({
-          title: t('shared:labels.error', 'Error'),
-          message: t('shared:labels.updateFailed', 'Update Failed'),
+          title: t('shared:labels.updateFailed', 'Update Failed'),
+          message: getUserFriendlyError(error, 'save'),
           color: 'red',
         });
         logger.error('test_component_trend_edit_save_error', {
@@ -337,6 +343,14 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
       setActionLoadingId(null);
     }
   }, [patientId, loadTrendData, onMutate, t, onDeleteLegacyResult]);
+
+  // Readings the server counts as neither normal nor abnormal: no status, or
+  // an inconclusive one.
+  const noStatusCount = trendData
+    ? trendData.statistics.count -
+      trendData.statistics.normal_count -
+      trendData.statistics.abnormal_count
+    : 0;
 
   const getTrendIcon = () => {
     if (!trendData) return <IconMinus size={18} />;
@@ -420,7 +434,8 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
           ? ['Date', 'Result Text', 'Status', 'Lab Result']
           : ['Date', 'Value', 'Unit', 'Status', 'Reference Range', 'Lab Result'];
       const rows = trendData.data_points.map(point => {
-        const date = point.recorded_date || point.created_at?.split('T')[0] || '';
+        const date =
+          point.recorded_date || timezoneService.getDateKey(point.created_at);
 
         if (isQualitative || isStatusOnly) {
           return [
@@ -503,7 +518,7 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
       const unitSlug = unit
         ? `_${unit.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '')}`
         : '';
-      const datePart = new Date().toISOString().split('T')[0];
+      const datePart = timezoneService.getTodayKey();
       link.setAttribute(
         'download',
         `trend_${trendData.test_name.replace(/\s+/g, '_')}${unitSlug}_${datePart}.csv`
@@ -813,6 +828,14 @@ const TestComponentTrendsPanel: React.FC<TestComponentTrendsPanelProps> = ({
                     </>
                   )}
               </Group>
+
+              {noStatusCount > 0 && (
+                <Text size="xs" c="dimmed">
+                  {t('labresults:trends.noStatusNote', {
+                    count: noStatusCount,
+                  })}
+                </Text>
+              )}
             </Stack>
           </Paper>
         )}

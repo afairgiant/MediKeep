@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
@@ -35,6 +35,8 @@ import './ModelEdit.css';
 const ModelEdit = () => {
   const { modelName, recordId } = useParams();
   const navigate = useNavigate();
+  // Its state says where the record was opened from, so the view page is given it
+  const location = useLocation();
   const { t } = useTranslation(['admin', 'shared']);
   const { logout } = useAuth();
 
@@ -174,7 +176,9 @@ const ModelEdit = () => {
           message: t('models.recordUpdated', 'Record updated successfully'),
           color: 'green',
         });
-        navigate(`/admin/models/${modelName}/${recordId}`);
+        navigate(`/admin/models/${modelName}/${recordId}`, {
+          state: location.state,
+        });
       } catch (err) {
         logger.error('record_save_error', 'Error saving record', {
           component: 'ModelEdit',
@@ -195,7 +199,7 @@ const ModelEdit = () => {
         setSaving(false);
       }
     },
-    [modelName, recordId, record, navigate, logout, t]
+    [modelName, recordId, record, navigate, location, logout, t]
   );
 
   const handleSave = async () => {
@@ -262,7 +266,9 @@ const ModelEdit = () => {
   };
 
   const handleCancel = () => {
-    navigate(`/admin/models/${modelName}/${recordId}`);
+    navigate(`/admin/models/${modelName}/${recordId}`, {
+      state: location.state,
+    });
   };
 
   if (loading) {

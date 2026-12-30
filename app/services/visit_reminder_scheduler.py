@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.events.bus import get_event_bus
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
+from app.core.utils.datetime_utils import facility_day_start_utc
 from app.core.utils.visit_reminders import (
     MAX_REMINDER_OFFSET_MINUTES,
     MINUTES_PER_DAY,
@@ -26,10 +27,7 @@ from app.models.clinical import Encounter
 from app.models.notifications import NotificationHistory
 from app.models.patient import Patient
 from app.models.practice import Practitioner
-from app.services.reminder_scheduler_base import (
-    MinuteReminderScheduler,
-    facility_day_start_utc,
-)
+from app.services.reminder_scheduler_base import MinuteReminderScheduler
 
 logger = get_logger(__name__, "app")
 

@@ -466,6 +466,7 @@ const ConditionFormWrapper = ({
                   {activeTab === 'medications' && (
                     <RecordLinkCard
                       kind="medications"
+                      parentForm={formData}
                       recordPath="conditions"
                       recordId={editingCondition?.id}
                       description={linkPanelDescription(
@@ -496,6 +497,7 @@ const ConditionFormWrapper = ({
                   {activeTab === 'labResults' && (
                     <RecordLinkCard
                       kind="labResults"
+                      parentForm={formData}
                       recordPath="conditions"
                       recordId={editingCondition?.id}
                       description={linkPanelDescription(
@@ -526,6 +528,7 @@ const ConditionFormWrapper = ({
                   {activeTab === 'visits' && (
                     <RecordVisitsTab
                       recordType="conditions"
+                      parentForm={formData}
                       recordId={editingCondition?.id}
                       description={linkPanelDescription('visits', 'condition')}
                       patientId={patientId}
@@ -575,6 +578,7 @@ const ConditionFormWrapper = ({
             {/* Injuries and Symptoms Tabs (not offered in a sub-dialog: nesting stays one level deep) */}
             {!subDialog && (
               <RecordLinkPanels
+                parentForm={formData}
                 kinds={RECORD_OWNER_KINDS.conditions}
                 recordPath="conditions"
                 record="condition"

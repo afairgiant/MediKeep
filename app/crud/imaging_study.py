@@ -7,10 +7,15 @@ from sqlalchemy.orm import Session, load_only, selectinload
 
 from app.crud.base import CRUDBase
 from app.crud.base_tags import TagFilterMixin
-from app.models.associations import ImagingStudyCondition, ImagingStudyProcedure
+from app.models.associations import (
+    ImagingStudyCondition,
+    ImagingStudyLabResult,
+    ImagingStudyProcedure,
+)
 from app.models.base import Base
 from app.models.clinical import Condition
 from app.models.imaging import ImagingInstance, ImagingSeries, ImagingStudy
+from app.models.labs import LabResult
 from app.models.procedures import Procedure
 from app.schemas.imaging_study import ImagingStudyLinkUpdate, ImagingStudyUpdate
 
@@ -228,4 +233,7 @@ imaging_study_procedure = CRUDImagingStudyLink(
 )
 imaging_study_condition = CRUDImagingStudyLink(
     ImagingStudyCondition, Condition, "condition_id"
+)
+imaging_study_lab_result = CRUDImagingStudyLink(
+    ImagingStudyLabResult, LabResult, "lab_result_id"
 )

@@ -6,6 +6,7 @@ import render, { screen, waitFor } from '../../../test-utils/render';
 import '../../../utils/nestedDialogStack';
 import { SubDialogContext } from '../../../contexts/SubDialogContext';
 import LabResultCreateDialog from '../LabResultCreateDialog';
+import type { InlineCreatePrefill } from '../../../contexts/InlineCreateContext';
 
 const mocks = vi.hoisted(() => ({
   createLabResult: vi.fn(),
@@ -67,12 +68,16 @@ vi.mock('../../medical/labresults/InlineTestComponentEntry', async () => {
   return { default: InlineTestComponentEntryMock };
 });
 
-const renderDialog = (onCreated = vi.fn().mockResolvedValue('linked')) => {
+const renderDialog = (
+  onCreated = vi.fn().mockResolvedValue('linked'),
+  prefill?: InlineCreatePrefill
+) => {
   const onClose = vi.fn();
   render(
     <SubDialogContext.Provider value={{ zIndex: 2050 }}>
       <LabResultCreateDialog
         patientId={7}
+        prefill={prefill}
         onCreated={onCreated}
         onClose={onClose}
       />
@@ -131,6 +136,25 @@ describe('LabResultCreateDialog', () => {
     expect(mocks.success).toHaveBeenCalledWith(
       'common:inlineCreate.createdLinked'
     );
+  });
+
+  it('starts with the practitioner and ordered date copied from the parent', async () => {
+    renderDialog(undefined, {
+      practitionerId: '12',
+      date: '2026-03-01',
+      tags: ['knee'],
+    });
+    await fillName();
+    await userEvent.click(
+      screen.getByRole('button', { name: /createButton|Create/i })
+    );
+
+    await waitFor(() => expect(mocks.createLabResult).toHaveBeenCalledTimes(1));
+    expect(mocks.createLabResult.mock.calls[0][0]).toMatchObject({
+      practitioner_id: 12,
+      ordered_date: '2026-03-01',
+      tags: ['knee'],
+    });
   });
 
   it('keeps the lab result and closes when linking fails, so it cannot be created twice', async () => {

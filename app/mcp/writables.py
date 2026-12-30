@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.utils.datetime_utils import facility_date, get_facility_today
 from app.crud.allergy import allergy as allergy_crud
 from app.crud.blood_donation import blood_donation as blood_donation_crud
 from app.crud.condition import condition as condition_crud
@@ -230,7 +231,10 @@ class Writable:  # pylint: disable=too-many-instance-attributes
     links: tuple[Ref, ...] = ()
     lookups: tuple[Lookup, ...] = ()
     # Values the web form adds to a new record without asking the person
-    fill_on_create: Optional[Callable[[Session, int], dict[str, Any]]] = None
+    # Called with the patient and the values sent
+    fill_on_create: Optional[
+        Callable[[Session, int, dict[str, Any]], dict[str, Any]]
+    ] = None
     # Refuses an update the web form would not offer, given the stored record (locked)
     # and the fields sent; raises ToolError
     check_update: Optional[Callable[[Session, Any, dict[str, Any]], None]] = None
@@ -314,19 +318,29 @@ class Writable:  # pylint: disable=too-many-instance-attributes
         )
 
 
-def _profile_height(db: Session, patient_id: int) -> dict[str, Any]:
-    """The web form copies the patient's height (inches) into every new reading."""
+def _profile_height(
+    db: Session, patient_id: int, values: dict[str, Any]
+) -> dict[str, Any]:
+    """The web form copies the patient's height (inches) into a new reading dated
+    today. The profile says nothing about the height on an earlier day."""
+    recorded = values.get("recorded_date")
+    if recorded is None or facility_date(recorded) != get_facility_today():
+        return {}
     height = db.scalar(select(Patient.height).where(Patient.id == patient_id))
     return {} if height is None else {"height": height}
 
 
-def _new_record_is_active(_db: Session, _patient_id: int) -> dict[str, Any]:
+def _new_record_is_active(
+    _db: Session, _patient_id: int, _values: dict[str, Any]
+) -> dict[str, Any]:
     """The web form starts a new medication or condition as active, and never saves it
     without a status."""
     return {"status": "active"}
 
 
-def _new_treatment_is_planned(_db: Session, _patient_id: int) -> dict[str, Any]:
+def _new_treatment_is_planned(
+    _db: Session, _patient_id: int, _values: dict[str, Any]
+) -> dict[str, Any]:
     """The web form starts a new treatment as planned (the schema alone would make it
     active)."""
     return {"status": "planned"}
@@ -908,8 +922,9 @@ WRITABLES: dict[str, Writable] = {
             update_title="Update vitals",
             create_description=(
                 "Record a vitals reading for a patient. "
-                f"{_VITALS_UNITS} Height is copied from the patient's profile, as in "
-                "the web app; height and BMI are not sent. Returns the new record."
+                f"{_VITALS_UNITS} Height and BMI are not sent: as in the web app, a "
+                "reading dated today takes its height from the patient's profile, "
+                "and BMI is worked out by the server. Returns the new record."
             ),
             update_description=(
                 f"Change fields of a vitals record. {_CHANGES_ONLY} {_VITALS_UNITS} "

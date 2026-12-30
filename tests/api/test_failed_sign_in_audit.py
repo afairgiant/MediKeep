@@ -30,6 +30,7 @@ REVOKE_URL = "/api/v1/users/me/sessions/revoke-others"
 ACTIVITY_URL = "/api/v1/admin/activity-log"
 PUBLISHERS = (
     "app.api.v1.endpoints.two_factor.publish_from_thread",
+    "app.services.auth_session.publish_from_thread",
     "app.api.v1.endpoints.users.publish_from_thread",
     "app.api.v1.admin.user_management.publish_from_thread",
 )

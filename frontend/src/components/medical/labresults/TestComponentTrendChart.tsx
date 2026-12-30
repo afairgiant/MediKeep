@@ -25,6 +25,7 @@ import { Paper, Stack, Text, Badge, Group } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { TrendResponse } from '../../../services/api/labTestComponentApi';
 import { generateYAxisConfig } from '../../../utils/chartAxisUtils';
+import { timezoneService } from '../../../services/timezoneService';
 import {
   getQualitativeDisplayName,
   getQualitativeColor,
@@ -64,7 +65,7 @@ const QualitativeChart: React.FC<{ trendData: TrendResponse }> = ({
   const chartData = useMemo(() => {
     return trendData.data_points
       .map(point => {
-        const dateStr = point.recorded_date || (point.created_at ? point.created_at.split('T')[0] : null);
+        const dateStr = point.recorded_date || timezoneService.getDateKey(point.created_at);
         if (!dateStr) return null;
         const dateOnly = dateStr.split('T')[0];
         const qv = point.qualitative_value || 'unknown';
@@ -233,7 +234,7 @@ const StatusChart: React.FC<{ trendData: TrendResponse }> = ({
   const chartData = useMemo(() => {
     return datedPoints
       .map(point => {
-        const dateStr = point.recorded_date || (point.created_at ? point.created_at.split('T')[0] : null);
+        const dateStr = point.recorded_date || timezoneService.getDateKey(point.created_at);
         if (!dateStr) return null;
         const dateOnly = dateStr.split('T')[0];
         const status = (point.status || 'unknown').toLowerCase();
@@ -360,7 +361,7 @@ const TestComponentTrendChart: React.FC<TestComponentTrendChartProps> = ({
   const chartData = useMemo(() => {
     return trendData.data_points
       .map(point => {
-        const dateStr = point.recorded_date || (point.created_at ? point.created_at.split('T')[0] : null);
+        const dateStr = point.recorded_date || timezoneService.getDateKey(point.created_at);
         if (!dateStr) return null;
         const dateOnly = dateStr.split('T')[0];
 

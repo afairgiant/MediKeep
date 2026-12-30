@@ -22,4 +22,8 @@ def test_dump_backup_counts_as_the_last_backup(admin_client, tmp_path, monkeypat
     response = admin_client.get(HEALTH_URL)
 
     assert response.status_code == 200
-    assert response.json()["last_backup"].startswith("2026-11-27T10:00:00")
+    # The same instant, sent with its zone (#1394)
+    last_backup = response.json()["last_backup"]
+    assert (
+        datetime.fromisoformat(last_backup.replace("Z", "+00:00")).timestamp() == stamp
+    )

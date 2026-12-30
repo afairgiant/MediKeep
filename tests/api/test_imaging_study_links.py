@@ -1,5 +1,5 @@
 """
-Tests for note-only imaging study links to procedures and conditions.
+Tests for note-only imaging study links to procedures, conditions and lab results.
 
 Covers the study-side (/imaging-studies/{id}/<type>) and record-side
 (/<type>/{id}/imaging-studies) endpoints. Visit links are covered with the other
@@ -12,6 +12,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import update
 
+from app.api.v1.endpoints.imaging_study_links import IMAGING_STUDY_LINK_CONFIGS
 from app.crud.imaging_study import CRUDImagingStudy
 from app.models.models import (
     Condition,
@@ -19,7 +20,9 @@ from app.models.models import (
     EncounterImagingStudy,
     ImagingStudy,
     ImagingStudyCondition,
+    ImagingStudyLabResult,
     ImagingStudyProcedure,
+    LabResult,
     Patient,
     PatientShare,
     Procedure,
@@ -51,6 +54,15 @@ def _make_condition(patient_id):
     )
 
 
+def _make_lab_result(patient_id):
+    return LabResult(
+        test_name="Creatinine",
+        completed_date=TODAY - timedelta(days=5),
+        status="completed",
+        patient_id=patient_id,
+    )
+
+
 # path -> (factory, link model, record model, display name)
 LINK_TYPES = {
     "procedures": (
@@ -60,6 +72,7 @@ LINK_TYPES = {
         "CT-guided biopsy",
     ),
     "conditions": (_make_condition, ImagingStudyCondition, Condition, "Lung nodule"),
+    "lab-results": (_make_lab_result, ImagingStudyLabResult, LabResult, "Creatinine"),
 }
 
 
@@ -724,7 +737,7 @@ def test_lists_leave_out_links_to_another_patients_records(
     _, link_model, _, _ = LINK_TYPES[link_type]
     own = make_record(link_type)
     foreign = make_record(link_type, for_patient_id=other_patient_id)
-    entity_fk = f"{link_type[:-1]}_id"
+    entity_fk = IMAGING_STUDY_LINK_CONFIGS[link_type].crud.entity_fk
     # As left by a move that lands between a list's access check and its read
     for record_id in (own, foreign):
         db_session.add(link_model(imaging_study_id=study_id, **{entity_fk: record_id}))

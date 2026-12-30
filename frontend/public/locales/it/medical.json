@@ -469,7 +469,9 @@
     },
     "form": {
       "linkStatusLinked": "✓ Collegato alla libreria: {{name}}",
-      "linkStatusUnlinked": "⚠ Non collegato alla libreria. Seleziona un vaccino dal menu a tendina per collegarlo."
+      "linkStatusKept": "✓ Collegato alla libreria",
+      "linkStatusUnlinked": "⚠ Non collegato alla libreria. Seleziona un vaccino dal menu a tendina per collegarlo.",
+      "linkStatusAmbiguous": "⚠ Corrisponde a più voci della libreria. Seleziona il vaccino esatto dal menu a tendina per collegarlo."
     },
     "history": {
       "dateRangePlaceholder": "Filtra per intervallo di date",

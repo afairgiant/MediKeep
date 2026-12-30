@@ -137,7 +137,8 @@ create and on update.
   default 10 per 10 minutes (`/auth/sso/initiate`)
 - Failed password checks: `LOGIN_MAX_FAILED_ATTEMPTS` per username from each IP
   and `LOGIN_MAX_FAILED_ATTEMPTS_PER_IP` per IP within `LOGIN_FAILED_WINDOW_MINUTES`,
-  default 10 / 30 per 15 minutes (`/auth/login`, `/auth/sso/resolve-github-link`).
+  default 10 / 30 per 15 minutes (`/auth/login`, `/auth/sso/resolve-github-link`,
+  `/auth/sso/resolve-conflict` with `action: "link"`).
   Only failures count. The 429 carries `error_code: login_rate_limited`
 - Two-factor sign-in step: 5 attempts per ticket, and per user across tickets 10
   failed codes per 15 minutes and 30 per 24 hours (`/auth/two-factor/verify`,
@@ -540,17 +541,45 @@ Base path: `/api/v1/auth/sso`
 {
   "temp_token": "temporary_token",
   "action": "link",
-  "preference": "auto_link"
+  "preference": "auto_link",
+  "password": "existing account password",
+  "code": "123456"
 }
 ```
 
 - **Actions**:
-  - `link`: Link SSO to existing account
-  - `create_separate`: Create new account with different email
+  - `link`: Link SSO to existing account. Needs `password` (the existing account's), and
+    `code` (an authenticator or backup code) when that account has two-factor enrolled,
+    even while `TWO_FACTOR_ENABLED=false`. The preference is saved only when the link succeeds
+  - `create_separate`: Create new account with different email. Needs no password and
+    changes nothing on the existing account
 - **Preferences**:
-  - `auto_link`: Automatically link in future
+  - `auto_link`: Link later logins without the prompt, when the provider marks the email verified
   - `create_separate`: Always create separate accounts
   - `always_ask`: Prompt user each time
+- **Error Responses**:
+  - `400` `invalid_credentials`: missing or wrong password. The token stays valid
+  - `400` `sso_link_code_required`: the password was right and the account has two-factor
+    enrolled; send it again with `code`
+  - `400` `mfa_code_invalid`, `mfa_code_reused`, `mfa_backup_code_reused`
+  - `400` `mfa_secret_unavailable`: the server cannot read the stored authenticator secret;
+    a backup code still works. Not counted as a failed attempt
+  - `400` `sso_conflict_token_invalid`, `sso_conflict_token_expired`
+  - `401` `account_deactivated`: the password was right but the account is deactivated.
+    Nothing is linked
+  - `429` `login_rate_limited` (wrong passwords), `mfa_rate_limited` (wrong codes, counted
+    with the two-factor sign-in step)
+- Wrong passwords and codes are recorded as failed sign-ins, with the same lockout alert
+  as the two-factor sign-in step. A link made with a backup code sends the owner the
+  backup-code-used notification
+
+The callback returns `400` `sso_link_needs_admin` instead of a conflict when the matched
+account has no usable password (`auth_method: "sso"`) and the email is not verified: nobody
+can prove ownership, so an administrator must set a password first. An account linked under
+a previous `SSO_PROVIDER_TYPE` keeps that link until a new one is made, so switching the
+provider back restores sign-in. A verified email moves that link, or any link to another
+subject, to the new identity without a prompt. A deactivated account's link is never changed,
+and the callback answers `401` `account_deactivated`.
 
 ### GitHub Manual Linking
 
@@ -564,17 +593,22 @@ Base path: `/api/v1/auth/sso`
 {
   "temp_token": "temporary_token",
   "username": "johndoe",
-  "password": "password"
+  "password": "password",
+  "code": "123456"
 }
 ```
 
 - **Success Response** (200): links the GitHub account and signs in, as `/auth/sso/callback`
 - **Error Responses**:
   - `400` `invalid_credentials`, `sso_github_token_invalid`, `sso_github_token_expired`
-  - `400` `sso_github_link_two_factor`: the account has two-factor turned on (even
-    while `TWO_FACTOR_ENABLED=false`). A linked GitHub account signs in without the
-    code, so a password alone cannot create one. Nothing is linked
-  - `429` `login_rate_limited`
+  - `400` `sso_link_code_required`: the account has two-factor enrolled (even while
+    `TWO_FACTOR_ENABLED=false`). A linked GitHub account signs in without the code, so
+    creating the link needs one; send it again with `code`. Nothing is linked
+  - `400` `mfa_code_invalid`, `mfa_code_reused`, `mfa_backup_code_reused`
+  - `400` `mfa_secret_unavailable`, as for `/auth/sso/resolve-conflict`
+  - `401` `account_deactivated`: the password was right but the account is deactivated.
+    Nothing is linked
+  - `429` `login_rate_limited`, `mfa_rate_limited`
 
 ### Test SSO Connection
 
@@ -864,7 +898,7 @@ Base path: `/api/v1/patients`
 - **Success Response** (201): Created patient object
 - **Error Responses**:
   - `400`: Patient record already exists
-  - `400`: Validation failed (invalid date, missing required fields)
+  - `422`: A required field is missing or a value breaks the [profile rules](#profile-rules)
 
 ### Update My Patient Record
 
@@ -872,7 +906,8 @@ Base path: `/api/v1/patients`
 
 - **Purpose**: Update current user's patient record
 - **Authentication**: Yes
-- **Request Body**: All fields optional
+- **Request Body**: All fields optional. `null` or an empty string for `first_name`, `last_name` or
+  `birth_date` is ignored. Values follow the [profile rules](#profile-rules).
 
 ```json
 {
@@ -1077,6 +1112,24 @@ Base path: `/api/v1/patient-management`
 
 **Purpose**: Netflix-style patient switching for managing multiple patient records
 
+#### Profile Rules
+
+Apply to create and update, on both `/patient-management/` and `/patients/me`. Text is trimmed.
+
+| Field | Rule |
+|-------|------|
+| `first_name`, `last_name` | 1 to 100 characters, stored as typed |
+| `birth_date` | Not in the future, not more than 150 years ago |
+| `gender` | `M`, `F`, `MALE`, `FEMALE`, `OTHER`, `U` or `UNKNOWN` |
+| `address` | 5 to 500 characters |
+| `blood_type` | `A+`, `A-`, `B+`, `B-`, `AB+`, `AB-`, `O+` or `O-` |
+| `height` | 11.8 to 108 inches |
+| `weight` | 1 to 992.1 pounds |
+| `physician_id` | Positive integer referring to an existing practitioner |
+| `relationship_to_self` | Up to 30 characters |
+
+A value that breaks a rule is refused with 422. An empty optional field is stored as `null`.
+
 #### Create Patient
 
 `POST /patient-management/`
@@ -1141,8 +1194,8 @@ Base path: `/api/v1/patient-management`
   `relationship_to_self` is unset. `null` for `first_name`, `last_name`, or `birth_date` is ignored, since
   those columns are NOT NULL.
 - **Success Response** (200): Updated patient object
-- **Error Responses**: 400 if `physician_id` refers to a practitioner that does not exist; 422 if
-  `physician_id` is not a positive integer (use `null`, not `0`, to unassign)
+- **Error Responses**: 400 if `physician_id` refers to a practitioner that does not exist; 422 if a value
+  breaks the [profile rules](#profile-rules) (to unassign a physician use `null`, not `0`)
 
 #### Delete Patient
 
@@ -1415,6 +1468,7 @@ Base path: `/api/v1/allergies`
 ```
 
 - **Severity values**: `none`, `mild`, `moderate`, `severe`, `life-threatening`
+- `reaction` is optional. Omitted or `null` on create, or `null` on update, is stored as an empty string.
 
 #### List Allergies
 
@@ -1787,7 +1841,7 @@ Base path: `/api/v1/immunizations`
 ```
 
 - **Optional fields**:
-  - `standardized_vaccine_who_code` (string): WHO PCMT code of the standardized vaccine the user picked from the autocomplete. The backend resolves this to `standardized_vaccine_id`. Unknown codes are silently ignored (the record saves with NULL FK).
+  - `standardized_vaccine_who_code` (string): WHO PCMT code of the standardized vaccine the user picked from the autocomplete. The backend resolves this to `standardized_vaccine_id`. Unknown codes are silently ignored (the record saves with NULL FK). Without a code, `vaccine_name` is matched by full name, then alias, then short name; a name shared by several library entries links nothing.
 
 #### Update Immunization
 
@@ -1795,7 +1849,7 @@ Base path: `/api/v1/immunizations`
 
 - **Purpose**: Update an existing immunization record. Accepts the same fields as Create (all optional on update).
 - **Optional fields**:
-  - `standardized_vaccine_who_code` (string or null): WHO PCMT code of the standardized vaccine the user picked from the autocomplete. The backend resolves this to `standardized_vaccine_id`. Unknown codes are silently ignored (the record saves with NULL FK). Pass explicit `null` to clear an existing link.
+  - `standardized_vaccine_who_code` (string or null): WHO PCMT code of the standardized vaccine the user picked from the autocomplete. The backend resolves this to `standardized_vaccine_id`. Unknown codes are silently ignored (the record saves with NULL FK). Pass explicit `null` to clear an existing link. Resending the stored `vaccine_name` without this field keeps the existing link even when that name no longer resolves (for example, a name shared by several library entries).
 
 #### List Immunizations
 
@@ -1856,7 +1910,7 @@ Base path: `/api/v1/immunizations`
 - **Response fields specific to this endpoint**:
   - `components`: array of disease component names this immunization covers (empty for unmatched records)
   - `is_combined`: true if the linked vaccine is a combination vaccine
-  - `is_library_matched`: true if the record was successfully matched to a library entry (either via `standardized_vaccine_id` FK or case-insensitive name match against `StandardizedVaccine.vaccine_name` or `common_names`)
+  - `is_library_matched`: true if the record was matched to a library entry, either via the `standardized_vaccine_id` FK or a case-insensitive name match (full name, then `common_names`, then `short_name`). A name shared by several entries at its highest matching tier (for example "Influenza") is matched only when those entries cover the same diseases; it is grouped by disease but not linked, so `is_combined` is false and no FK is backfilled
   - `diseases_index`: mapping of disease name → list of immunization IDs covering that disease (only populated for matched records)
   - `unmatched_count`: number of records that could not be resolved to a library entry
 - **Status codes**:
@@ -1889,7 +1943,6 @@ Base path: `/api/v1/vitals`
   "respiratory_rate": 16,
   "blood_glucose": 95,
   "glucose_context": "fasting",
-  "bmi": 24.5,
   "pain_scale": 0,
   "notes": "Routine checkup",
   "location": "Doctor's office",
@@ -1899,6 +1952,8 @@ Base path: `/api/v1/vitals`
 ```
 
 - **Note**: Temperature stored in Fahrenheit, weight in pounds, height in inches
+- **Note**: `bmi` is derived by the server from `weight` and `height` on every create and update; a sent `bmi` is accepted but ignored. It is null when either is missing or the result is outside 10-100.
+- **Note**: Every vitals reading returned includes a read-only `bmi_height` (inches), the height to use for that reading's BMI: its own `height`, else the most recent height recorded up to the end of its day (heights outside 12-108 inches are skipped), else the patient profile height, else null. For a reading taken before the patient turned 18 only its own `height` or one recorded the same day is used, and heights recorded before 18 are not used for later readings. It is worked out on each request and never stored, so it can be an estimate when `height` is null.
 - **Validation**:
   - Recorded date: not in the future (5 minutes are allowed for clock differences); a time without a zone is read in the server's `TZ` zone
   - Systolic BP: 60-250 mmHg
@@ -3005,6 +3060,9 @@ Treatments support two modes:
 
 - **Authentication**: Yes
 - **Request Body**: Same as create (all fields optional)
+- **Errors**: `409` when `mode` changes an `advanced` treatment to `simple` while
+  medications are linked to it; unlink them first. A treatment already saved as
+  `simple` is not refused.
 
 #### Delete Treatment
 
@@ -4151,7 +4209,7 @@ updates and deletes need edit access. A study the user cannot access returns `40
 - **Authentication**: Yes (edit access to the patient of the record the file is attached to)
 - **Behavior**:
   - Imports exactly as `POST /imaging-studies/import` does, and shares its rate limit
-  - When the attachment belongs to a procedure, visit or condition, each imported study
+  - When the attachment belongs to a procedure, visit, condition or lab result, each imported study
     is linked to that record once the import finishes; an existing link is kept as is.
     A link that fails is logged and the import still completes. Nothing is linked if the
     record no longer belongs to the import's patient
@@ -4451,7 +4509,7 @@ updates and deletes need edit access. A study the user cannot access returns `40
 
 - **Purpose**: Move a study, with its files, to another patient, typically after an
   import flagged `patient_mismatch` because a family shared one CD. The study's visit,
-  procedure and condition links are removed, since they belong to the old patient.
+  procedure, condition and lab result links are removed, since they belong to the old patient.
 - **Authentication**: Yes (edit access to both patients)
 - **Request Body**: `{"target_patient_id": 2}`
 - **Success Response** (200): Imaging study object
@@ -4464,7 +4522,7 @@ updates and deletes need edit access. A study the user cannot access returns `40
 
 #### Imaging Study Links
 
-A study links to any number of visits, procedures and conditions of its own patient, and
+A study links to any number of visits, procedures, conditions and lab results of its own patient, and
 each link can carry a relevance note. Every link can be listed, made, edited and removed
 from either side; both sides see the same link rows.
 
@@ -4472,11 +4530,13 @@ from either side; both sides see the same link rows.
 |---|---|---|
 | Procedure | `/imaging-studies/{id}/procedures` | `/procedures/{id}/imaging-studies` |
 | Condition | `/imaging-studies/{id}/conditions` | `/conditions/{id}/imaging-studies` |
+| Lab result | `/imaging-studies/{id}/lab-results` | `/lab-results/{id}/imaging-studies` |
 | Visit | `/imaging-studies/{id}/encounters` | `/encounters/{id}/imaging-studies` |
 
 Visit links are encounter links (the same routes and response shape as a visit's
-procedure or condition links, with `entity_*` naming the study). Procedure and condition
-links use the routes below; `{type}` is `procedures` or `conditions`.
+procedure or condition links, with `entity_*` naming the study). Procedure, condition and
+lab result links use the routes below; `{type}` is `procedures`, `conditions` or
+`lab-results`. Unlike a lab result's other links, its imaging study links have no purpose.
 
 `GET /imaging-studies/{id}/{type}` and `GET /{type}/{id}/imaging-studies`
 
@@ -5379,6 +5439,7 @@ Before deleting any other Paperless document, MediKeep reads it through the call
 - **Allowed Extensions**: PDF, images, documents, medical imaging (DICOM, NIfTI), video, audio, archives
 - **Permission**: `edit` on the owning patient
 - **Success Response** (200): Created entity file object
+- **Papra duplicates**: Papra keeps one copy of each file's SHA-256 in an organisation and answers a re-upload with HTTP 409 (`document.already_exists`). MediKeep searches by the quoted upload filename, confirms the match by hash, and falls back to at most 5 unfiltered pages of 100 documents. A reused document is stored as a linked attachment (`papra://document/{id}`), so deleting it only unlinks it from MediKeep. If the same Papra document is already on this record, the existing entity file is returned; a non-empty `description` or `category` from the new request is applied, and `sync_status` is refreshed to `synced`. If the existing document cannot be listed, the response is `integration_duplicate_document`
 
 ### Get File Metadata
 
@@ -5393,6 +5454,7 @@ Before deleting any other Paperless document, MediKeep reads it through the call
 
 - **Purpose**: Stream file inline (e.g., PDF preview, image display)
 - **Authentication**: Yes
+- **Content types**: PDF, plain text, CSV, JSON, common image formats, audio and video are sent with `Content-Disposition: inline`. Every other type, including XML, HTML and SVG, is sent as `attachment` because browsers can run script from it. Responses other than PDF, audio and video also carry `Content-Security-Policy: sandbox`.
 - **Errors**: `409` with `integration_stored_elsewhere` for a file stored elsewhere
 
 ### Download File
@@ -6107,7 +6169,7 @@ Exports the current user's active patient; there is no `patient_id` parameter.
 - **Error Responses**:
   - `413`: `include_imaging_files` is set and the studies in the date range total more than `IMAGING_EXPORT_MAX_SIZE` bytes
 - **Encounters**: each exported visit carries `upcoming` (boolean, true when dated after today in the server timezone). CSV shows it as a Yes/No column; the PDF shows it only on upcoming visits. `time` is the visit start as `HH:MM`, or empty for an all-day visit.
-- **Imaging studies** (`imaging_studies` scope): one entry per study with `name` (the user's title, else the DICOM description, else the modalities), `description`, `study_date`, `modalities`, `body_part`, `institution`, `referring_physician`, `accession_number`, `practitioner`, `series`, `images`, `report`, `notes`, `tags`, `study_instance_uid`, and the names of linked records in `linked_visits` (reason and date), `linked_procedures` and `linked_conditions`. With `include_imaging_files`, each study's files are stored uncompressed under `imaging/{study date}_{name}/{series number}_{modality}_{series description}/{image number}.dcm`, listed in `attachments/INDEX.csv` with the attachments; files missing on disk are listed in `FILES_NOT_INCLUDED.txt`. The date range filters on `study_date`; studies come out newest first, with undated studies last. CSV and PDF join `tags` with `, ` and the other lists with `; `.
+- **Imaging studies** (`imaging_studies` scope): one entry per study with `name` (the user's title, else the DICOM description, else the modalities), `description`, `study_date`, `modalities`, `body_part`, `institution`, `referring_physician`, `accession_number`, `practitioner`, `series`, `images`, `report`, `notes`, `tags`, `study_instance_uid`, and the names of linked records in `linked_visits` (reason and date), `linked_procedures`, `linked_conditions` and `linked_lab_results`. With `include_imaging_files`, each study's files are stored uncompressed under `imaging/{study date}_{name}/{series number}_{modality}_{series description}/{image number}.dcm`, listed in `attachments/INDEX.csv` with the attachments; files missing on disk are listed in `FILES_NOT_INCLUDED.txt`. The date range filters on `study_date`; studies come out newest first, with undated studies last. CSV and PDF join `tags` with `, ` and the other lists with `; `.
 
 #### Export Summary
 
@@ -6329,7 +6391,7 @@ with a message that says what went wrong and an `error_code` that identifies it:
 | `integration_url_blocked` | The configured URL is not allowed (private, link-local or insecure address) |
 | `integration_connection_failed` | The connection failed for another reason |
 | `integration_http_error` | The integration answered with an unexpected HTTP status (named in the message) |
-| `integration_duplicate_document` | Upload rejected: the document already exists |
+| `integration_duplicate_document` | Upload rejected: the document already exists. For Papra this is returned only when the existing document could not be found to attach |
 | `integration_unsupported_format` | Upload rejected: file type not supported |
 | `integration_file_too_large` | Upload rejected: file too large |
 | `integration_permission_denied` | Upload rejected: no permission |
@@ -7816,6 +7878,14 @@ sign-in under `SSO_ONLY_MODE`, a failed SSO handshake with no account) go to the
 security log only. In the list and CSV export, a `login_failed` entry with no user
 shows as `Unknown user` instead of `System`.
 
+**Filter options.** `GET /filters` lists `entity_types` sorted by display name.
+
+**One entry.** `GET /{entry_id}` returns the fields of a list entry plus `details`, the
+`event_metadata` object stored with the entry (null when there is none). The list and the
+CSV export do not carry it. Which keys it has depends on what wrote the entry, for example
+`method` on a sign-in or `tool` and `returned` on an agent's read. It answers `404` for an
+id with no entry, and `422` for one that is not a positive 32-bit integer.
+
 ---
 
 ### 15.11 MCP (Preview)
@@ -8081,7 +8151,7 @@ already revoked
 ### B. Data Types
 
 **Date Format**: ISO 8601 (`YYYY-MM-DD`)
-**DateTime Format**: ISO 8601 with timezone (`YYYY-MM-DDTHH:MM:SSZ`)
+**DateTime Format**: ISO 8601 with timezone (`YYYY-MM-DDTHH:MM:SSZ`). Responses always carry a zone and give the time in UTC
 **Phone Format**: E.164 (`+1234567890`)
 **Email Format**: RFC 5322
 

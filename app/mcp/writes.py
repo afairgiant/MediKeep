@@ -107,7 +107,7 @@ def _number(field: Field, value: Any) -> Any:
 
 
 def _moment(name: str, value: Any) -> datetime:
-    """A time with its zone; one without would be read as the server's local time."""
+    """A time with its zone; without one it could mean UTC or facility time."""
     text = check_text(value, name, 40)
     try:
         moment = datetime.fromisoformat(text)
@@ -417,20 +417,10 @@ def _new_record(
 
 
 def _stored_values(schema: type[BaseModel], row: Any) -> dict[str, Any]:
-    """The record as stored, for schema to check.
-
-    Times are stored as UTC without a zone. They are marked as UTC, because a rule
-    would read a time without a zone as facility time.
-    """
-    stored = {}
-    for name in schema.model_fields:
-        if not hasattr(row, name):
-            continue
-        value = getattr(row, name)
-        if isinstance(value, datetime) and value.tzinfo is None:
-            value = value.replace(tzinfo=timezone.utc)
-        stored[name] = value
-    return stored
+    """The record as stored, for schema to check."""
+    return {
+        name: getattr(row, name) for name in schema.model_fields if hasattr(row, name)
+    }
 
 
 def _complaint(item: Mapping[str, Any]) -> tuple:
@@ -504,11 +494,10 @@ def _changes(spec: Writable, row: Any, values: dict[str, Any]) -> BaseModel:
 
 
 def _updated_at(raw: Any, reading: str = "get_record") -> Optional[datetime]:
-    """The version an agent last read, in stored form (UTC without a zone).
+    """The version an agent last read, as an aware UTC time, like the stored one.
 
-    Like any moment an agent sends, it carries its zone: one without would be read as
-    the server's local time, and the tool that reads the record (reading) always
-    gives the Z.
+    Like any moment an agent sends, it carries its zone, and the tool that reads the
+    record (reading) always gives the Z.
     """
     if raw is None:
         return None
@@ -517,7 +506,7 @@ def _updated_at(raw: Any, reading: str = "get_record") -> Optional[datetime]:
         moment = datetime.fromisoformat(text)
         if moment.tzinfo is None:
             raise ValueError
-        moment = moment.astimezone(timezone.utc).replace(tzinfo=None)
+        moment = moment.astimezone(timezone.utc)
     except (ValueError, OverflowError) as e:
         raise ToolError(
             f"updated_at must be the record's updated_at as {reading} gave it, "
@@ -638,7 +627,7 @@ def create_record(
     patient_id = patient_to_write(db, principal, spec.kind, raw_patient)
     values = _with_links(db, principal, spec, sent, patient_id)
     values = {**values, **_stored_groups(spec, None, values)}
-    filled = spec.fill_on_create(db, patient_id) if spec.fill_on_create else {}
+    filled = spec.fill_on_create(db, patient_id, values) if spec.fill_on_create else {}
     data = {**filled, **values, "patient_id": patient_id}
     checked = _new_record(spec, data, frozenset(values) | {"patient_id"})
 

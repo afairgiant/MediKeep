@@ -12,8 +12,14 @@ import pyotp
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.http.auth_codes import AuthErrorCode
 from app.core.utils.ephemeral_store import EphemeralStore, StoredEntry
-from app.core.utils.rate_limit import SlidingWindowRateLimiter
+from app.core.utils.rate_limit import (
+    LimitedKey,
+    SlidingWindowRateLimiter,
+    failure_slots,
+    reserve_all,
+)
 from app.core.utils.security import verify_password
 from app.crud.user import user as user_crud
 from app.models.base import get_utc_now
@@ -66,6 +72,26 @@ class CodeRejected(Exception):
         super().__init__("code rejected")
         self.replayed = replayed
         self.method = method
+
+
+CODE_REJECTED_MESSAGE = "That code is incorrect."
+_CODE_REUSED = {
+    METHOD_TOTP: (
+        "That code was already used. Wait for your authenticator app to show a new one.",
+        AuthErrorCode.MFA_CODE_REUSED,
+    ),
+    METHOD_BACKUP_CODE: (
+        "That backup code was already used. Use a different one.",
+        AuthErrorCode.MFA_BACKUP_CODE_REUSED,
+    ),
+}
+
+
+def code_refusal(rejected: CodeRejected) -> tuple[str, str]:
+    """(message, error_code) for a rejected code, telling a reused one from a wrong one."""
+    if rejected.replayed and rejected.method in _CODE_REUSED:
+        return _CODE_REUSED[rejected.method]
+    return CODE_REJECTED_MESSAGE, AuthErrorCode.MFA_CODE_INVALID
 
 
 @dataclass
@@ -201,11 +227,17 @@ def confirm_enrollment(
 
 
 def verify_totp(
-    db: Session, user: User, code: str, now: Optional[float] = None
+    db: Session,
+    user: User,
+    code: str,
+    now: Optional[float] = None,
+    *,
+    commit: bool = True,
 ) -> None:
     """Accept a current authenticator code once.
 
-    Raises CodeRejected (wrong or reused) or TotpSecretUnavailable.
+    Raises CodeRejected (wrong or reused) or TotpSecretUnavailable. commit=False
+    leaves the claim in the caller's transaction, which must commit it.
     """
     totp = _get_totp(db, user)
     if totp is None or totp.enabled_at is None:
@@ -224,13 +256,19 @@ def verify_totp(
         )
         .update({UserTotp.last_used_step: step}, synchronize_session=False)
     )
-    db.commit()
+    if commit:
+        db.commit()
     if claimed != 1:
         raise CodeRejected(replayed=True, method=METHOD_TOTP)
 
 
-def verify_backup_code(db: Session, user: User, code: str) -> int:
-    """Use up one backup code. Returns how many are left; raises CodeRejected."""
+def verify_backup_code(
+    db: Session, user: User, code: str, *, commit: bool = True
+) -> int:
+    """Use up one backup code. Returns how many are left; raises CodeRejected.
+
+    commit=False leaves the claim in the caller's transaction, which must commit it.
+    """
     normalized = normalize_backup_code(code)
     if len(normalized) != BACKUP_CODE_GROUP * 2:
         raise CodeRejected()
@@ -247,7 +285,8 @@ def verify_backup_code(db: Session, user: User, code: str) -> int:
             .filter(UserBackupCode.id == candidate.id, UserBackupCode.used_at.is_(None))
             .update({UserBackupCode.used_at: get_utc_now()}, synchronize_session=False)
         )
-        db.commit()
+        if commit:
+            db.commit()
         if claimed != 1:
             raise CodeRejected(replayed=True, method=METHOD_BACKUP_CODE)
         return backup_codes_remaining(db, user)
@@ -264,6 +303,36 @@ def verify_any_code(db: Session, user: User, code: str) -> None:
         verify_totp(db, user, code)
     except TotpSecretUnavailable as e:
         raise CodeRejected() from e
+
+
+def sign_in_code_limits(user_id: int) -> list[LimitedKey]:
+    """The limits every sign-in code check for user_id counts against."""
+    return [(mfa_verify_limiter, user_id), (mfa_daily_limiter, user_id)]
+
+
+def verify_code_within_sign_in_limits(
+    db: Session, user: User, code: str
+) -> Optional[int]:
+    """Accept an authenticator or backup code, a failure counted against the user's
+    sign-in code limits.
+
+    Returns the backup codes left after a backup code, else None. Leaves the claim
+    uncommitted: the caller commits it with the change the code authorizes. Raises
+    HTTPException 429 while those limits are spent, CodeRejected, or
+    TotpSecretUnavailable, which is not counted.
+    """
+    limits = sign_in_code_limits(user.id)
+    full = reserve_all(limits)
+    if full is not None:
+        limiter, key = full
+        raise limiter.too_many_requests(
+            key, "Too many incorrect codes.", AuthErrorCode.MFA_RATE_LIMITED
+        )
+    with failure_slots(limits, counted=(CodeRejected,)):
+        if _totp_digits(code) is None:
+            return verify_backup_code(db, user, code, commit=False)
+        verify_totp(db, user, code, commit=False)
+        return None
 
 
 def regenerate_backup_codes(db: Session, user: User) -> List[str]:

@@ -8,10 +8,12 @@ from sqlalchemy.orm import Session
 from app.models.associations import (
     EncounterImagingStudy,
     ImagingStudyCondition,
+    ImagingStudyLabResult,
     ImagingStudyProcedure,
 )
 from app.models.clinical import Condition, Encounter
 from app.models.imaging import ImagingStudy
+from app.models.labs import LabResult
 from app.models.procedures import Procedure
 from app.services.export_service import ExportService
 from tests.utils.report_story import export_card_rows
@@ -79,7 +81,7 @@ class TestImagingStudyExport:
         assert row["tags"] == ["lungs"]
         assert row["study_instance_uid"] == "1.2.3"
 
-    def test_lists_linked_visits_procedures_and_conditions(
+    def test_lists_linked_records(
         self, client: TestClient, db_session, user_with_patient, authenticated_headers
     ):
         patient_id = user_with_patient["patient"].id
@@ -95,7 +97,10 @@ class TestImagingStudyExport:
             status="active",
         )
         unnamed = Condition(patient_id=patient_id, diagnosis="Asthma", status="active")
-        db_session.add_all([visit, procedure, named, unnamed])
+        lab_result = LabResult(
+            patient_id=patient_id, test_name="Creatinine", status="completed"
+        )
+        db_session.add_all([visit, procedure, named, unnamed, lab_result])
         db_session.flush()
         db_session.add_all(
             [
@@ -107,6 +112,9 @@ class TestImagingStudyExport:
                 ImagingStudyCondition(
                     imaging_study_id=study.id, condition_id=unnamed.id
                 ),
+                ImagingStudyLabResult(
+                    imaging_study_id=study.id, lab_result_id=lab_result.id
+                ),
             ]
         )
         db_session.commit()
@@ -116,6 +124,7 @@ class TestImagingStudyExport:
         assert row["linked_visits"] == ["Cough (2026-05-01)"]
         assert row["linked_procedures"] == ["Biopsy"]
         assert row["linked_conditions"] == ["Asthma", "Pneumonia"]
+        assert row["linked_lab_results"] == ["Creatinine"]
 
     def test_untitled_study_is_named_from_its_description(
         self, client: TestClient, db_session, user_with_patient, authenticated_headers
@@ -238,6 +247,7 @@ class TestImagingStudyPdfCard:
                     "linked_visits": ["Cough"],
                     "linked_procedures": [],
                     "linked_conditions": ["Asthma", "Pneumonia"],
+                    "linked_lab_results": ["Creatinine"],
                     "series": 2,
                 },
                 "de",
@@ -248,6 +258,7 @@ class TestImagingStudyPdfCard:
         assert rows["Modalitäten:"] == "CT; SR"
         assert rows["Verknüpfte Besuche:"] == "Cough"
         assert rows["Verknüpfte Erkrankungen:"] == "Asthma; Pneumonia"
+        assert rows["Verknüpfte Laborergebnisse:"] == "Creatinine"
         assert "Verknüpfte Eingriffe:" not in rows
         assert rows["Serien:"] == "2"
 

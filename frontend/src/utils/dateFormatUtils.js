@@ -3,6 +3,7 @@
  * Centralizes all date display formatting logic
  */
 
+import { timezoneService } from '../services/timezoneService';
 import { DATE_FORMAT_OPTIONS, DEFAULT_DATE_FORMAT } from './constants';
 import {
   formatDateFromPattern,
@@ -50,7 +51,16 @@ export const formatDateWithPreference = (
 ) => {
   if (!dateValue) return 'N/A';
 
-  const { includeTime = false, timezone } = options;
+  const { includeTime = false } = options;
+  // A date-time with a zone is an instant: date it in the server timezone, which
+  // the app shows times in
+  const isInstant =
+    typeof dateValue === 'string' && /T.*(Z|[+-]\d{2}:\d{2})$/.test(dateValue);
+  const timezone =
+    options.timezone ??
+    (isInstant && timezoneService.initialized
+      ? timezoneService.getTimezone()
+      : undefined);
   const pattern = getPatternForFormat(formatCode);
   const locale = getLocaleForFormat(formatCode);
 

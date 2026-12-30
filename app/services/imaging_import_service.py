@@ -778,6 +778,7 @@ def move_study(db: Session, study: ImagingStudy, target_patient_id: int) -> None
         study.encounter_relationships.clear()
         study.procedure_relationships.clear()
         study.condition_relationships.clear()
+        study.lab_result_relationships.clear()
         db.commit()
     except BaseException:
         db.rollback()

@@ -287,6 +287,48 @@ class TestImmunizationHistory:
             "resolver matched by name/short_name"
         )
 
+    def test_shared_alias_groups_by_disease_without_backfill(
+        self, client: TestClient, db_session, user_with_patient, auth_headers
+    ):
+        """Issue #1403: a name shared by several entries must not be linked to
+        whichever row the database returns first."""
+        adult = StandardizedVaccine(
+            who_code="HEPA-ADULT-TEST",
+            vaccine_name="Hepatitis A (Adult)",
+            common_names=["Hep A"],
+            disease_keys=["Hepatitis A"],
+        )
+        paed = StandardizedVaccine(
+            who_code="HEPA-PAED-TEST",
+            vaccine_name="Hepatitis A (Paediatric)",
+            common_names=["Hep A"],
+            disease_keys=["Hepatitis A"],
+        )
+        db_session.add_all([adult, paed])
+        imm = Immunization(
+            patient_id=user_with_patient["patient"].id,
+            vaccine_name="Hep A",
+            date_administered=date(2024, 5, 1),
+        )
+        db_session.add(imm)
+        db_session.commit()
+
+        resp = client.get(
+            f"/api/v1/immunizations/patient/{user_with_patient['patient'].id}/history",
+            headers=auth_headers,
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        item = body["items"][0]
+        assert item["components"] == ["Hepatitis A"]
+        assert item["is_library_matched"] is True
+        assert item["is_combined"] is False
+        assert body["unmatched_count"] == 0
+        assert body["diseases_index"] == {"Hepatitis A": [imm.id]}
+
+        db_session.refresh(imm)
+        assert imm.standardized_vaccine_id is None
+
     def test_bloated_display_string_record_auto_heals(
         self, client: TestClient, db_session, user_with_patient, auth_headers
     ):

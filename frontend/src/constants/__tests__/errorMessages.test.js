@@ -282,6 +282,23 @@ describe('Error Messages System', () => {
   });
 
   describe('getUserFriendlyError', () => {
+    // A rule across two fields refuses an update with a plain sentence (#1410)
+    const REASON = 'Resolved date cannot be before first occurrence date';
+
+    test('shows the reason the server gave for refusing the values', () => {
+      const error = Object.assign(new Error(REASON), { errorCode: 'VAL-422' });
+
+      expect(getUserFriendlyError(error, 'save')).toBe(
+        `${REASON} (Error: VAL-422)`
+      );
+    });
+
+    test('does not show the same sentence without the server code', () => {
+      expect(getUserFriendlyError(new Error(REASON), 'save')).toContain(
+        ERROR_MESSAGES.FORM_SUBMISSION_FAILED
+      );
+    });
+
     test('handles network errors', () => {
       const networkError = new Error('Network connection failed');
       const result = getUserFriendlyError(networkError);

@@ -1,12 +1,15 @@
+from typing import Callable, Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.core.http.auth_codes import AuthErrorCode
 from app.auth.sso.exceptions import *
 from app.core.config import settings
+from app.core.events import publish_from_thread
 from app.core.http.error_handling import MedicalRecordsAPIException
 from app.core.logging.config import get_logger
 from app.core.logging.helpers import (
@@ -17,14 +20,18 @@ from app.core.logging.helpers import (
 from app.core.utils.client_ip import get_client_ip
 from app.core.utils.rate_limit import SlidingWindowRateLimiter
 from app.core.utils.return_url import is_safe_return_url
+from app.crud.user import user as user_crud
+from app.events.security_events import BackupCodeUsedEvent
 from app.models.models import User
 from app.services.auth_session import (
     complete_login,
+    record_code_failure,
     record_password_failure,
     require_active,
 )
 from app.services.login_throttle import login_throttle
 from app.services.sso_service import SSOService
+from app.services.two_factor_service import CodeRejected
 
 logger = get_logger(__name__, "sso")
 router = APIRouter(prefix="/auth/sso", tags=["sso"])
@@ -46,11 +53,18 @@ _initiate_limiter = SlidingWindowRateLimiter(
 # what was attempted, short enough that an oversized value cannot pad the log.
 _LOGGED_RETURN_URL_CHARS = 200
 
+# Match the two-factor settings schemas, which take the same password and code
+_MAX_PASSWORD_LENGTH = 256
+_MAX_CODE_LENGTH = 32
+
 
 class SSOConflictRequest(BaseModel):
     temp_token: str
     action: str  # "link" or "create_separate"
     preference: str  # "auto_link", "create_separate", "always_ask"
+    # Proof of the existing account, required when action is "link"
+    password: Optional[str] = Field(default=None, max_length=_MAX_PASSWORD_LENGTH)
+    code: Optional[str] = Field(default=None, max_length=_MAX_CODE_LENGTH)
 
 
 class SSOCallbackRequest(BaseModel):
@@ -61,7 +75,45 @@ class SSOCallbackRequest(BaseModel):
 class GitHubLinkRequest(BaseModel):
     temp_token: str
     username: str
-    password: str
+    password: str = Field(max_length=_MAX_PASSWORD_LENGTH)
+    code: Optional[str] = Field(default=None, max_length=_MAX_CODE_LENGTH)
+
+
+def _throttled_link(req: Request, db: Session, username: str, attempt: Callable):
+    """Run a password-checked link attempt under the login throttle for username.
+
+    Only a wrong password keeps its throttle slot. Refusals are recorded as at
+    sign-in, and a deactivated account is refused with 401. Call from a sync
+    endpoint: the alerts are published from its worker thread.
+    """
+    login_throttle.reserve(req, username)
+    try:
+        result = attempt()
+    except Exception as e:
+        error_code = getattr(e, "error_code", None)
+        if error_code == AuthErrorCode.INVALID_CREDENTIALS:
+            record_password_failure(db, req, username, method="sso")
+            raise
+        login_throttle.release(req, username)
+        if isinstance(e, SSOAccountProofError):
+            # By id: the username may have changed since the token was issued
+            user = user_crud.get(db, id=e.user_id)
+            if user is not None and error_code == AuthErrorCode.ACCOUNT_DEACTIVATED:
+                require_active(
+                    db, req, user, "sso_link_rejected_inactive", method="sso"
+                )
+            if user is not None and isinstance(e.__cause__, CodeRejected):
+                record_code_failure(db, req, user, e.__cause__, method="sso")
+        raise
+    login_throttle.release(req, username)
+    if result.get("backup_codes_remaining") is not None:
+        publish_from_thread(
+            BackupCodeUsedEvent(
+                user_id=result["user"].id,
+                codes_remaining=result["backup_codes_remaining"],
+            )
+        )
+    return result
 
 
 def _complete_sso_login(
@@ -297,14 +349,36 @@ async def sso_callback(
 
 
 @router.post("/resolve-conflict")
-async def resolve_account_conflict(
+def resolve_account_conflict(
     req: Request, request: SSOConflictRequest, db: Session = Depends(deps.get_db)
 ):
     """Resolve SSO account conflict based on user's choice"""
     try:
-        result = sso_service.resolve_account_conflict(
-            request.temp_token, request.action, request.preference, db
-        )
+
+        def attempt():
+            return sso_service.resolve_account_conflict(
+                request.temp_token,
+                request.action,
+                request.preference,
+                db,
+                password=request.password,
+                code=request.code,
+            )
+
+        if request.action == "link":
+            # The current username: the account may have been renamed since the prompt
+            account_id = sso_service.conflict_account_id(request.temp_token)
+            account = user_crud.get(db, id=account_id) if account_id else None
+            # Also absent while another request holds the token; never check the
+            # password outside the throttle
+            if account is None:
+                raise SSOAuthenticationError(
+                    "Invalid or expired conflict resolution token",
+                    error_code=AuthErrorCode.SSO_CONFLICT_TOKEN_INVALID,
+                )
+            result = _throttled_link(req, db, account.username, attempt)
+        else:
+            result = attempt()
 
         require_active(
             db,
@@ -352,7 +426,7 @@ async def resolve_account_conflict(
 
 
 @router.post("/resolve-github-link")
-async def resolve_github_manual_link(
+def resolve_github_manual_link(
     req: Request, request: GitHubLinkRequest, db: Session = Depends(deps.get_db)
 ):
     """Resolve GitHub manual linking by verifying user credentials
@@ -362,20 +436,19 @@ async def resolve_github_manual_link(
     whose email the provider does not expose is routed here, so under SSO-only this
     is their only route into the app.
     """
-    login_throttle.reserve(req, request.username)
     try:
-        try:
-            result = sso_service.resolve_github_manual_link(
-                request.temp_token, request.username, request.password, db
-            )
-        except Exception as e:
-            # Only a wrong password keeps its slot in the failed-login count
-            if getattr(e, "error_code", None) != AuthErrorCode.INVALID_CREDENTIALS:
-                login_throttle.release(req, request.username)
-            else:
-                record_password_failure(db, req, request.username, method="sso")
-            raise
-        login_throttle.release(req, request.username)
+        result = _throttled_link(
+            req,
+            db,
+            request.username,
+            lambda: sso_service.resolve_github_manual_link(
+                request.temp_token,
+                request.username,
+                request.password,
+                db,
+                code=request.code,
+            ),
+        )
 
         require_active(
             db, req, result["user"], "github_link_login_rejected_inactive", method="sso"

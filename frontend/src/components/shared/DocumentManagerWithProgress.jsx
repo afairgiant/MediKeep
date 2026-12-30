@@ -25,6 +25,7 @@ import ConvertToImagingModal from '../medical/imaging/ConvertToImagingModal';
 import { linkPaperlessDocument } from '../../services/api/paperlessApi';
 import { linkPapraDocument } from '../../services/api/papraApi.jsx';
 import logger from '../../services/logger';
+import { reloadLinkCounts } from '../../utils/linkCountStore';
 
 // Separate component to properly handle React Hooks
 const DocumentManagerContent = ({
@@ -86,6 +87,8 @@ const DocumentManagerContent = ({
   const handleImagingFilesChanged = useCallback(() => {
     noteFilesChanged?.();
     loadFiles?.({ background: true });
+    // A conversion can link the new study to this record
+    reloadLinkCounts();
   }, [noteFilesChanged, loadFiles]);
 
   // logger.debug('document_manager_with_progress_render', 'DocumentManagerWithProgress rendering', {

@@ -3,7 +3,6 @@ from sqlalchemy import (
     BigInteger,
     Column,
     Date,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -14,6 +13,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship as orm_relationship
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class ImagingStudy(Base):
@@ -53,9 +53,9 @@ class ImagingStudy(Base):
     instance_count = Column(Integer, nullable=False, default=0)
     total_size = Column(BigInteger, nullable=False, default=0)  # bytes
 
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     patient = orm_relationship("Patient", back_populates="imaging_studies")
@@ -74,6 +74,12 @@ class ImagingStudy(Base):
     )
     condition_relationships = orm_relationship(
         "ImagingStudyCondition",
+        back_populates="imaging_study",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    lab_result_relationships = orm_relationship(
+        "ImagingStudyLabResult",
         back_populates="imaging_study",
         cascade="all, delete-orphan",
         passive_deletes=True,
@@ -127,9 +133,9 @@ class ImagingSeries(Base):
     series_description = Column(String(255), nullable=True)
     instance_count = Column(Integer, nullable=False, default=0)
 
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     study = orm_relationship("ImagingStudy", back_populates="series")
@@ -168,9 +174,9 @@ class ImagingInstance(Base):
     cols = Column(Integer, nullable=True)
     number_of_frames = Column(Integer, nullable=True)
 
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     updated_at = Column(
-        DateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
+        UtcDateTime, default=get_utc_now, onupdate=get_utc_now, nullable=False
     )
 
     series = orm_relationship("ImagingSeries", back_populates="instances")

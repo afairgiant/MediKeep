@@ -96,7 +96,7 @@ export function useFormHandlers(onInputChange) {
       const syntheticEvent = {
         target: {
           name: field,
-          value: value || '',
+          value: value ?? '',
         },
       };
       onInputChange(syntheticEvent);

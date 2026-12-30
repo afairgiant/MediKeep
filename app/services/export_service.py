@@ -8,7 +8,7 @@ in various formats including JSON, CSV, and PDF.
 import csv
 import io
 import json
-from datetime import date, datetime
+from datetime import date
 from typing import Any, Dict, List, Optional, Union
 
 from reportlab.lib import colors
@@ -19,7 +19,12 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.logging.config import get_logger
-from app.core.utils.datetime_utils import get_facility_today, is_future_date
+from app.core.utils.datetime_utils import (
+    get_facility_today,
+    get_utc_now,
+    is_future_date,
+)
+from app.crud.vitals import vitals as crud_vitals
 from app.models.models import (
     Allergy,
     BloodDonation,
@@ -44,6 +49,7 @@ from app.models.models import (
 from app.models.associations import (
     EncounterImagingStudy,
     ImagingStudyCondition,
+    ImagingStudyLabResult,
     ImagingStudyProcedure,
 )
 from app.models.imaging import ImagingStudy
@@ -159,19 +165,6 @@ class UnitConverter:
         return round((float(fahrenheit) - 32) * 5 / 9, 1)
 
     @staticmethod
-    def calculate_bmi(
-        weight_kg: Optional[float], height_cm: Optional[float]
-    ) -> Optional[float]:
-        """Calculate BMI from metric units (kg and cm)."""
-        if weight_kg is None or height_cm is None:
-            return None
-        if height_cm <= 0:
-            return None
-        # BMI = weight(kg) / height(m)^2
-        height_m = float(height_cm) / 100
-        return round(float(weight_kg) / (height_m * height_m), 1)
-
-    @staticmethod
     def get_unit_labels(unit_system: str) -> Dict[str, str]:
         """Get unit labels for a given unit system."""
         return UNIT_LABELS.get(unit_system, UNIT_LABELS["imperial"])
@@ -231,7 +224,7 @@ class ExportService:
 
             export_data = {
                 "export_metadata": {
-                    "generated_at": datetime.now().isoformat(),
+                    "generated_at": get_utc_now().isoformat(),
                     "format": format,
                     "scope": scope,
                     "include_files": attachments is not None,
@@ -1020,8 +1013,9 @@ class ExportService:
         # Get unit labels
         unit_labels = UnitConverter.get_unit_labels(unit_system)
 
+        bmis = crud_vitals.get_bmis(self.db, vitals)
         result = []
-        for vital in vitals:
+        for vital, bmi_value in zip(vitals, bmis):
             # Convert measurements based on unit system
             if unit_system == "metric":
                 temperature_value = UnitConverter.fahrenheit_to_celsius(
@@ -1029,13 +1023,10 @@ class ExportService:
                 )
                 weight_value = UnitConverter.lbs_to_kg(vital.weight)
                 height_value = UnitConverter.inches_to_cm(vital.height)
-                # Recalculate BMI using metric values
-                bmi_value = UnitConverter.calculate_bmi(weight_value, height_value)
             else:
                 temperature_value = vital.temperature
                 weight_value = vital.weight
                 height_value = vital.height
-                bmi_value = vital.bmi
 
             result.append(
                 {
@@ -1555,6 +1546,9 @@ class ExportService:
                 selectinload(ImagingStudy.condition_relationships).joinedload(
                     ImagingStudyCondition.condition
                 ),
+                selectinload(ImagingStudy.lab_result_relationships).joinedload(
+                    ImagingStudyLabResult.lab_result
+                ),
             )
             .filter(ImagingStudy.patient_id == patient.id)
         )
@@ -1594,6 +1588,11 @@ class ExportService:
                     rel.condition.display_name
                     for rel in study.condition_relationships
                     if rel.condition is not None
+                ),
+                "linked_lab_results": sorted(
+                    rel.lab_result.test_name
+                    for rel in study.lab_result_relationships
+                    if rel.lab_result is not None
                 ),
                 "notes": study.notes,
                 "tags": study.tags,
@@ -1831,7 +1830,7 @@ class ExportService:
                     name = cond.get("condition_name", "Unknown")
                     age = cond.get("diagnosis_age")
                     severity = cond.get("severity", "")
-                    if age:
+                    if age is not None:
                         if severity:
                             condition_strs.append(f"{name} (age {age}, {severity})")
                         else:
@@ -2374,7 +2373,7 @@ class ExportService:
                         )
                         age = cond.get("diagnosis_age")
                         severity = t.value(cond.get("severity"))
-                        if age:
+                        if age is not None:
                             age_text = t.text("age_value", age=age)
                             condition_strs.append(
                                 f"• {name} ({age_text}, {severity})"
@@ -2681,6 +2680,7 @@ class ExportService:
                     "linked_visits",
                     "linked_procedures",
                     "linked_conditions",
+                    "linked_lab_results",
                     "report",
                     "notes",
                     "tags",

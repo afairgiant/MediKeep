@@ -300,6 +300,10 @@ export const getPaperlessErrorMessage = error =>
     (typeof error === 'string' ? error : error?.message) || ''
   );
 
+// Code the backend sends when it refuses the values of a request, with the reason
+// as the message (ValidationException in app/core/http/error_handling.py).
+const REFUSED_VALUES_ERROR_CODE = 'VAL-422';
+
 /**
  * Extract error code from error object or infer from message
  * @param {Error|string} error - The error object or message
@@ -350,19 +354,22 @@ export const getUserFriendlyError = (error, operation = 'operation') => {
   let friendlyMessage = '';
   let errorCode = extractErrorCode(error);
 
-  // SIMPLE RULE: If error has field-level details (formatted by backend), keep it
+  // SIMPLE RULE: If error has field-level details (formatted by backend), keep it.
+  // So is the reason for a refusal, which for a rule across two fields is a plain
+  // sentence that names no field.
   // Updated regex to handle single-letter fields, acronyms (ID, URL), and CamelCase
   // Supports: "X: error", "ID: error", "StartDate: error", "Patient_ID: error"
   // Excludes: "Error:", "Warning:", "Info:", "Debug:" (common log prefixes)
   if (
-    /^[A-Z][a-zA-Z0-9_\s]*:/.test(errorMessage) &&
-    !errorMessage.startsWith('Error:') &&
-    !errorMessage.startsWith('Warning:') &&
-    !errorMessage.startsWith('Info:') &&
-    !errorMessage.startsWith('Debug:')
+    (error?.errorCode === REFUSED_VALUES_ERROR_CODE && errorMessage.trim()) ||
+    (/^[A-Z][a-zA-Z0-9_\s]*:/.test(errorMessage) &&
+      !errorMessage.startsWith('Error:') &&
+      !errorMessage.startsWith('Warning:') &&
+      !errorMessage.startsWith('Info:') &&
+      !errorMessage.startsWith('Debug:'))
   ) {
     friendlyMessage = errorMessage;
-    errorCode = errorCode || 'VAL-422'; // Validation errors use backend code
+    errorCode = errorCode || REFUSED_VALUES_ERROR_CODE;
   }
   // Network-related errors
   else if (

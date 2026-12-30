@@ -121,7 +121,11 @@ from app.schemas.procedure import ProcedureCreate
 from app.schemas.symptom import SymptomCreate, SymptomOccurrenceCreate
 from app.schemas.treatment import TreatmentCreate
 from app.schemas.user import UserCreate
-from app.schemas.vitals import VALID_GLUCOSE_CONTEXTS, VitalsCreate
+from app.schemas.vitals import (
+    VALID_GLUCOSE_CONTEXTS,
+    VitalsAdminUpdate,
+    VitalsCreate,
+)
 from app.services.attachment_cleanup import (
     PendingAttachments,
     cleanup_attachments,
@@ -1118,6 +1122,7 @@ MODEL_REGISTRY = {
         "model": Vitals,
         "crud": vitals,
         "create_schema": VitalsCreate,
+        "update_schema": VitalsAdminUpdate,
     },
     "condition": {
         "model": Condition,
@@ -1276,10 +1281,10 @@ def get_model_metadata(model_class: Type[Any]) -> ModelMetadata:
             field_type = "string"
         elif "INTEGER" in field_type:
             field_type = "integer"
+        elif "DATETIME" in field_type or "TIMESTAMP" in field_type:
+            field_type = "datetime"
         elif "DATE" in field_type:
             field_type = "date"
-        elif "DATETIME" in field_type:
-            field_type = "datetime"
         elif "TEXT" in field_type:
             field_type = "text"
         else:

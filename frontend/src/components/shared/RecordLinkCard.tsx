@@ -12,6 +12,10 @@ import { recordLabResultsHavePurpose } from '../../constants/recordLabResultLink
 import { recordLinkSource } from '../../constants/recordLinkSources';
 import { SYMPTOM_MEDICATION_TYPES } from '../../constants/symptomMedicationTypes';
 import { recordLinkCountKey } from '../../hooks/useRecordLinkCounts';
+import {
+  isInlineCreateType,
+  prefillFromParent,
+} from '../../utils/inlineCreatePrefill';
 import { setLinkCount } from '../../utils/linkCountStore';
 import LinkedRecordsSection from './LinkedRecordsSection';
 import type { PendingLink, PurposeConfig } from '../../types/encounterLinks';
@@ -27,6 +31,8 @@ export interface RecordLinkCardProps {
   /** Saved record id; null/undefined while a new record is being created */
   recordId?: number | null;
   patientId?: number | null;
+  /** The record form's current values: what a record created from this card starts with */
+  parentForm?: object;
   isViewMode?: boolean;
   /** Short line under the card title saying what the panel is for */
   description?: string;
@@ -63,6 +69,7 @@ const RecordLinkCard = ({
   recordPath,
   recordId,
   patientId,
+  parentForm,
   isViewMode = false,
   description,
   pendingLinks,
@@ -102,6 +109,11 @@ const RecordLinkCard = ({
       }}
       createType={linkType.createType}
       patientId={patientId}
+      prefill={
+        parentForm && linkType.createType && isInlineCreateType(recordPath)
+          ? prefillFromParent(recordPath, linkType.createType, parentForm)
+          : undefined
+      }
       candidateLabel={linkType.candidateLabel}
     />
   );

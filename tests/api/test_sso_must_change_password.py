@@ -11,6 +11,7 @@ These tests cover the three behaviors that fix and guard that:
 """
 
 import logging
+from contextlib import contextmanager
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -78,12 +79,17 @@ def patch_callback(user: User, is_new_user: bool = False):
     )
 
 
+@contextmanager
 def patch_conflict(user: User, is_new_user: bool = False):
     """Patch the SSO service so /resolve-conflict returns the given user."""
-    return patch(
+    with patch(
         "app.api.v1.endpoints.sso.sso_service.resolve_account_conflict",
         return_value={"user": user, "is_new_user": is_new_user},
-    )
+    ), patch(
+        "app.api.v1.endpoints.sso.sso_service.conflict_account_id",
+        return_value=user.id,
+    ):
+        yield
 
 
 def patch_github_link(user: User, is_new_user: bool = False):

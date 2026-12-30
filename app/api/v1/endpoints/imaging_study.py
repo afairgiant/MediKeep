@@ -43,6 +43,7 @@ from app.crud.encounter import encounter_imaging_study
 from app.crud.imaging_study import (
     imaging_study,
     imaging_study_condition,
+    imaging_study_lab_result,
     imaging_study_procedure,
 )
 from app.models.activity_log import EntityType
@@ -339,23 +340,27 @@ def _source_marker(file_id: int) -> StudyLinker:
     return mark_source
 
 
+_STUDY_LINK_CRUD_BY_ENTITY_TYPE = {
+    "procedure": imaging_study_procedure,
+    "condition": imaging_study_condition,
+    "lab-result": imaging_study_lab_result,
+}
+
+
 def _record_linker(
     entity_type: str, record_id: int, patient_id: int
 ) -> Optional[StudyLinker]:
     """Links imported studies to a record; None for record types without links."""
-    if entity_type not in ("procedure", "condition", "visit", "encounter"):
+    study_link_crud = _STUDY_LINK_CRUD_BY_ENTITY_TYPE.get(entity_type)
+    if study_link_crud is None and entity_type not in ("visit", "encounter"):
         return None
 
     def link_record(db: Session, study_ids: List[int]) -> None:
         record = get_entity_by_type_and_id(db, entity_type, record_id)
         if getattr(record, "patient_id", None) != patient_id:
             raise LookupError("The record no longer belongs to the import's patient")
-        if entity_type == "procedure":
-            imaging_study_procedure.create_bulk_for_entity(
-                db, entity_id=record_id, imaging_study_ids=study_ids
-            )
-        elif entity_type == "condition":
-            imaging_study_condition.create_bulk_for_entity(
+        if study_link_crud is not None:
+            study_link_crud.create_bulk_for_entity(
                 db, entity_id=record_id, imaging_study_ids=study_ids
             )
         else:

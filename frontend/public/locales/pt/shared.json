@@ -94,7 +94,9 @@
     "treatmentName": "Nome do Tratamento",
     "treatmentReceived": "Tratamento Recebido",
     "treatmentType": "Tipo de Tratamento",
-    "vaccineName": "Nome da Vacina"
+    "vaccineName": "Nome da Vacina",
+    "careSetting": "Regime de atendimento",
+    "expectedOutcome": "Desfecho esperado"
   },
   "labels": {
     "acrossCountFiles": "em {{count}} arquivos",

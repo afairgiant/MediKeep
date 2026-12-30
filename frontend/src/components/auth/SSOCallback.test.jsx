@@ -185,6 +185,32 @@ describe('SSOCallback - must change password routing', () => {
     });
   });
 
+  test('a refusal the user can fix keeps the conflict dialog open', async () => {
+    authService.completeSSOAuth.mockResolvedValue({
+      success: true,
+      conflict: true,
+      existing_user_info: { email: 'ssouser@example.com' },
+      sso_user_info: { email: 'ssouser@example.com' },
+      temp_token: 'temp-token',
+    });
+    authService.resolveSSOConflict.mockResolvedValue({
+      success: false,
+      error: 'Invalid username or password',
+      errorCode: 'invalid_credentials',
+    });
+
+    const login = renderCallback();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByText('resolve-conflict'));
+
+    await waitFor(() =>
+      expect(authService.resolveSSOConflict).toHaveBeenCalled()
+    );
+    expect(screen.getByText('resolve-conflict')).toBeInTheDocument();
+    expect(login).not.toHaveBeenCalled();
+  });
+
   test('GitHub manual linking carries the flag through', async () => {
     authService.completeSSOAuth.mockResolvedValue({
       success: true,

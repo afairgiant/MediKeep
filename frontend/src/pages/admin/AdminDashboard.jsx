@@ -132,7 +132,7 @@ const AdminDashboard = () => {
           <Stack align="center">
             <Loader size="lg" />
             <Text c="dimmed">
-              {t('dashboard.loading', 'Loading comprehensive dashboard...')}
+              {t('dashboard.loading', 'Loading admin dashboard...')}
             </Text>
           </Stack>
         </Center>
@@ -163,7 +163,7 @@ const AdminDashboard = () => {
               <Text c="dimmed" size="md">
                 {t(
                   'dashboard.subtitle',
-                  'Comprehensive system overview and management'
+                  'System overview and management'
                 )}
               </Text>
             </div>
@@ -716,7 +716,7 @@ HealthMetric.propTypes = {
 const ActivityItem = ({ activity, iconData }) => {
   const { t } = useTranslation('admin');
   const { IconComponent, color } = iconData;
-  const { formatDateTime } = useDateFormat();
+  const { formatViewerDateTime } = useDateFormat();
 
   return (
     <Paper p="sm" withBorder>
@@ -731,7 +731,7 @@ const ActivityItem = ({ activity, iconData }) => {
             </Text>
             <Group gap="xs">
               <Text size="xs" c="dimmed">
-                {formatDateTime(activity.timestamp)}
+                {formatViewerDateTime(activity.timestamp)}
               </Text>
               <Badge size="xs" variant="light" color="gray">
                 {activity.model_name}

@@ -6,7 +6,7 @@ Provides system configuration and logging level information for frontend integra
 """
 
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from app.api import deps
 from app.core.config import settings
 from app.core.logging.config import get_logger
+from app.core.utils.datetime_utils import utc_isoformat
 from app.core.logging.constants import (
     CATEGORIES,
     DEFAULT_LOG_LEVEL,
@@ -138,7 +139,9 @@ def get_log_level(request: Request) -> Dict[str, Any]:
                 "requests_remaining": remaining_requests,
                 "requests_limit": rate_limiter.max_requests,
                 "window_seconds": rate_limiter.window_seconds,
-                "reset_time": datetime.fromtimestamp(reset_time).isoformat() + "Z",
+                "reset_time": utc_isoformat(
+                    datetime.fromtimestamp(reset_time, timezone.utc)
+                ),
             },
         }
 

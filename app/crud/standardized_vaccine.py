@@ -15,6 +15,7 @@ from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
 from app.crud._search_helpers import json_array_text_contains
 from app.models.clinical import StandardizedVaccine
+from app.services.vaccine_resolver import index_names
 
 logger = get_logger(__name__, "app")
 
@@ -53,31 +54,34 @@ def get_vaccine_by_name(
 def resolve_vaccine_by_any_name(
     db: Session, name: str
 ) -> Optional[StandardizedVaccine]:
-    """Resolve a library entry from any user-typed/picked name string.
+    """Resolve a library entry from a full name, alias, short name or display string.
 
-    Matches canonical ``vaccine_name``, ``short_name``, or any of the
-    ``common_names`` aliases — mirrors what ``vaccine_resolver.build_library_index``
-    does at read time, but with a single targeted query so create/update writes
-    don't pay the cost of building the full index.
-
-    Used by the immunization CRUD to set ``standardized_vaccine_id`` when the
-    user picked from autocomplete but no WHO code was available (Tdap, MMRV,
-    Twinrix, etc. — ~16 curated entries with ``who_code: null``).
+    Follows ``vaccine_resolver.index_names`` precedence; returns None when the
+    name is shared by several entries at its highest matching tier.
     """
     if not name or not name.strip():
         return None
     needle = name.strip().lower()
-    return (
+    candidates = (
         db.query(StandardizedVaccine)
         .filter(
             or_(
                 func.lower(StandardizedVaccine.vaccine_name) == needle,
                 func.lower(StandardizedVaccine.short_name) == needle,
                 json_array_text_contains(StandardizedVaccine.common_names, needle),
+                func.lower(
+                    StandardizedVaccine.vaccine_name
+                    + " ("
+                    + StandardizedVaccine.short_name
+                    + ")"
+                )
+                == needle,
             )
         )
-        .first()
+        .all()
     )
+    by_name, _ = index_names(candidates)
+    return by_name.get(needle)
 
 
 def search_vaccines(

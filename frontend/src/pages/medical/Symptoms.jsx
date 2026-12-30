@@ -530,7 +530,7 @@ const Symptoms = () => {
       });
       setFormError(
         getUserFriendlyError(
-          err.message ||
+          (err.message && err) ||
             t(
               'errors:form.submissionFailed',
               'Failed to save form. Please check your input and try again.'

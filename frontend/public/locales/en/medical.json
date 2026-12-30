@@ -469,7 +469,9 @@
     },
     "form": {
       "linkStatusLinked": "✓ Linked to library: {{name}}",
-      "linkStatusUnlinked": "⚠ Not linked to library. Pick a vaccine from the dropdown to link."
+      "linkStatusKept": "✓ Linked to library",
+      "linkStatusUnlinked": "⚠ Not linked to library. Pick a vaccine from the dropdown to link.",
+      "linkStatusAmbiguous": "⚠ Matches several library entries. Pick the exact vaccine from the dropdown to link."
     },
     "history": {
       "dateRangePlaceholder": "Filter by date range",
@@ -1118,7 +1120,7 @@
         "active": "Active",
         "completed": "Completed",
         "stopped": "Stopped",
-        "onHold": "On Hold"
+        "onHold": "On-Hold"
       },
       "dateRange": {
         "all": "All Time Periods",
@@ -1611,7 +1613,7 @@
         "active": "Active - Currently undergoing treatment",
         "cancelled": "Cancelled - Treatment discontinued",
         "completed": "Completed - Treatment finished successfully",
-        "onHold": "On Hold - Temporarily paused",
+        "onHold": "On-Hold - Temporarily paused",
         "planned": "Planned - Treatment scheduled for future"
       },
       "placeholder": "Select status"
@@ -1640,7 +1642,7 @@
         "active": "Active",
         "completed": "Completed",
         "planned": "Planned",
-        "onHold": "On Hold",
+        "onHold": "On-Hold",
         "cancelled": "Cancelled"
       },
       "sort": {

@@ -94,7 +94,9 @@
     "treatmentName": "Название лечения",
     "treatmentReceived": "Полученное лечение",
     "treatmentType": "Тип лечения",
-    "vaccineName": "Название вакцины"
+    "vaccineName": "Название вакцины",
+    "careSetting": "Условия оказания помощи",
+    "expectedOutcome": "Ожидаемый результат"
   },
   "labels": {
     "acrossCountFiles": "в {{count}} файлах",

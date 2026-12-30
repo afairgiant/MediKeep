@@ -1,5 +1,3 @@
-import { timezoneService } from '../../../services/timezoneService';
-
 const HAS_ZONE = /(z|[+-]\d{2}:?\d{2})$/i;
 
 /**
@@ -9,12 +7,11 @@ const HAS_ZONE = /(z|[+-]\d{2}:?\d{2})$/i;
 export const asUtc = (value: string): string =>
   HAS_ZONE.test(value) ? value : `${value}Z`;
 
-/** A server timestamp, to the second, in the user's time zone. */
+/** A server timestamp, to the second, in the viewer's own time zone, named. */
 export const formatUtcDateTime = (value: string): string => {
   const date = new Date(asUtc(value));
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString(undefined, {
-    timeZone: timezoneService.getTimezone(),
     year: 'numeric',
     month: 'short',
     day: 'numeric',

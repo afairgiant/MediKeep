@@ -1,10 +1,26 @@
 import { apiService } from '../services/api';
-import { ENCOUNTER_LINK_TYPE_BY_KEY } from './encounterLinkTypes';
+import {
+  ENCOUNTER_LINK_TYPE_BY_KEY,
+  genericBody,
+  genericRow,
+} from './encounterLinkTypes';
 import type { LinkRow, LinkSource } from '../types/encounterLinks';
 import { asList, asString, type Raw } from '../utils/rawValues';
 
 /** Records that show the imaging studies linked to them (the link is made on either side). */
-export type RecordImagingStudyPath = 'procedures' | 'conditions';
+export type RecordImagingStudyPath =
+  | 'procedures'
+  | 'conditions'
+  | 'lab-results';
+
+/** Kinds of record an imaging study's own dialog links to, besides visits. */
+export const IMAGING_STUDY_LINK_KINDS = [
+  'procedures',
+  'conditions',
+  'labResults',
+] as const;
+
+export type ImagingStudyLinkKind = (typeof IMAGING_STUDY_LINK_KINDS)[number];
 
 /** Row from a record-side response (/{type}/{id}/imaging-studies). */
 export const recordImagingStudyRow = (raw: Raw): LinkRow => ({
@@ -17,7 +33,7 @@ export const recordImagingStudyRow = (raw: Raw): LinkRow => ({
   purpose: null,
 });
 
-/** Link source for a procedure's or condition's "Imaging Studies" card. */
+/** Link source for a procedure's, condition's or lab result's "Imaging Studies" card. */
 export const recordImagingStudyLinkSource = (
   recordPath: RecordImagingStudyPath,
   recordId: number,
@@ -56,38 +72,39 @@ export const recordImagingStudyLinkSource = (
 });
 
 /**
- * Link source for an imaging study's "Procedures" or "Conditions" card. The study-side
- * rows have the same shape as a visit's, so the visit link type reads them.
+ * Link source for an imaging study's "Procedures", "Conditions" or "Lab Results" card.
+ * Study-side rows have the generic shape of a visit's links, without a purpose.
  */
 export const imagingStudyLinkSource = (
-  linkType: RecordImagingStudyPath,
+  kind: ImagingStudyLinkKind,
   studyId: number,
   patientId: number | null | undefined
 ): LinkSource => {
-  const config = ENCOUNTER_LINK_TYPE_BY_KEY[linkType];
+  const config = ENCOUNTER_LINK_TYPE_BY_KEY[kind];
+  const linkPath = config.apiPath;
   return {
     loadRows: async signal =>
       asList(
-        await apiService.getImagingStudyLinks(studyId, linkType, signal)
-      ).map(config.toRow),
+        await apiService.getImagingStudyLinks(studyId, linkPath, signal)
+      ).map(genericRow),
     fetchCandidates: signal =>
       patientId
         ? config.fetchCandidates(patientId, signal)
         : Promise.resolve([]),
-    createLinks: async (ids, note, purpose) => {
+    createLinks: async (ids, note) => {
       await apiService.createImagingStudyLinksBulk(
         studyId,
-        linkType,
-        config.bulkBody(ids, note, purpose)
+        linkPath,
+        genericBody(ids, note)
       );
     },
     updateLink: async (row, updates) => {
-      await apiService.updateImagingStudyLink(studyId, linkType, row.id, {
+      await apiService.updateImagingStudyLink(studyId, linkPath, row.id, {
         relevance_note: updates.relevance_note ?? null,
       });
     },
     removeLink: async row => {
-      await apiService.deleteImagingStudyLink(studyId, linkType, row.id);
+      await apiService.deleteImagingStudyLink(studyId, linkPath, row.id);
     },
   };
 };

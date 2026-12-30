@@ -31,7 +31,8 @@ const StatusBadge = ({
 
       // Treatment statuses
       planned: { icon: '📋', label: 'Planned', color: 'blue' },
-      'on-hold': { icon: '⏸️', label: 'On Hold', color: 'yellow' },
+      'on-hold': { icon: '⏸️', label: 'On-Hold', color: 'yellow' },
+      on_hold: { icon: '⏸️', label: 'On-Hold', color: 'yellow' },
 
       // Medication statuses
       stopped: { icon: '⏹️', label: 'Stopped', color: 'red' },

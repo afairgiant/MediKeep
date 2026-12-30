@@ -799,8 +799,13 @@ class SimpleAuthService {
     }
   }
 
-  // Resolve SSO account conflict
-  async resolveSSOConflict(tempToken, action, preference) {
+  // A link needs the account's password, and a code when it has two-factor on
+  async resolveSSOConflict(
+    tempToken,
+    action,
+    preference,
+    { password, code } = {}
+  ) {
     try {
       logger.info('Resolving SSO account conflict', {
         action,
@@ -810,6 +815,8 @@ class SimpleAuthService {
 
       const response = await this.makeRequest('/auth/sso/resolve-conflict', {
         method: 'POST',
+        // A retry would resend a one-time code the first attempt may have spent
+        singleAttempt: true,
         headers: {
           'Content-Type': 'application/json',
         },
@@ -817,6 +824,8 @@ class SimpleAuthService {
           temp_token: tempToken,
           action: action,
           preference: preference,
+          password,
+          code,
         }),
       });
 

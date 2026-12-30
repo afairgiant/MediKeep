@@ -103,7 +103,39 @@
     },
     "unknownUser": "Unbekannter Benutzer",
     "viewRecord": "{{type}}-Datensatz anzeigen",
-    "viewRecordAriaLabel": "{{type}} #{{id}} anzeigen"
+    "viewRecordAriaLabel": "{{type}} #{{id}} anzeigen",
+    "dialog": {
+      "title": "Audit-Eintrag",
+      "affectedRecord": "Betroffener Datensatz",
+      "openRecord": "Datensatz öffnen",
+      "message": "Meldung",
+      "ipAddress": "IP-Adresse",
+      "details": "Details",
+      "detailsError": "Die Details konnten nicht geladen werden.",
+      "tool": "Werkzeug",
+      "returned": "Zurückgegebene Datensätze",
+      "tokenPrefix": "Token-Präfix",
+      "signInMethod": "Anmeldemethode",
+      "lockoutEnded": "Sperre beendet",
+      "tagChange": "Tag-Änderung",
+      "recordsChanged": "Geänderte Datensätze",
+      "entriesDeleted": "Gelöschte Einträge",
+      "cutoff": "Entfernte Einträge älter als",
+      "reopenError": "Der Audit-Eintrag konnte nicht erneut geöffnet werden.",
+      "tokensRevoked": "Widerrufene KI-Zugriffstoken"
+    },
+    "signInMethods": {
+      "password": "Passwort",
+      "sso": "Single Sign-on",
+      "totp": "Authenticator-Code",
+      "backup_code": "Backup-Code",
+      "trusted_device": "Vertrauenswürdiges Gerät"
+    },
+    "tagOperations": {
+      "rename": "Umbenannt",
+      "delete": "Gelöscht",
+      "replace": "Ersetzt"
+    }
   },
   "backup": {
     "existingBackups": {
@@ -273,7 +305,7 @@
     }
   },
   "dashboard": {
-    "loading": "Umfassendes Dashboard wird geladen...",
+    "loading": "Admin-Dashboard wird geladen...",
     "quickActions": {
       "auditLogDesc": "Systemaktivitätsprotokoll anzeigen",
       "backups": "Sicherungen",
@@ -302,7 +334,7 @@
       "activePatients": "Aktive Patienten",
       "totalUsers": "Benutzer gesamt"
     },
-    "subtitle": "Umfassende Systemübersicht und Verwaltung",
+    "subtitle": "Systemübersicht und Verwaltung",
     "systemHealth": {
       "databaseStatus": "Datenbankstatus",
       "errorLoading": "Fehler beim Laden des Systemzustands",

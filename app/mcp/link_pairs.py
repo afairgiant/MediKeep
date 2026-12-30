@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.constants import LAB_RESULT_LINK_PURPOSES
+from app.core.utils.datetime_utils import utc_isoformat
 from app.mcp.fields import Field
 from app.mcp.ids import encode_id
 from app.mcp.principal import McpPrincipal
@@ -34,6 +35,7 @@ from app.models.associations import (
     EncounterProcedure,
     EncounterSymptom,
     ImagingStudyCondition,
+    ImagingStudyLabResult,
     ImagingStudyProcedure,
     InjuryCondition,
     InjuryMedication,
@@ -376,6 +378,13 @@ LINKS: tuple[LinkTable, ...] = (
         "conditions",
         "condition_id",
     ),
+    LinkTable(
+        ImagingStudyLabResult,
+        "imaging_studies",
+        "imaging_study_id",
+        "lab_results",
+        "lab_result_id",
+    ),
 )
 
 _BY_PAIR: dict[frozenset[str], LinkTable] = {table.kinds: table for table in LINKS}
@@ -478,15 +487,8 @@ def record_name(spec: Category, row: Any) -> Optional[str]:
 
 def stamp(value: Any) -> Optional[str]:
     """A stored time as agents see it, marked with the Z as get_record marks any
-    record's updated_at.
-
-    The row must have been read from the database, after a write too (refresh it):
-    the time a row was given is not the time stored when the database's own time zone
-    differs from UTC, and what get_record shows, and a write checks, is the stored one.
-    """
-    if value is None:
-        return None
-    return value.isoformat() + ("Z" if value.tzinfo is None else "")
+    record's updated_at."""
+    return None if value is None else utc_isoformat(value)
 
 
 def attributes_of(table: LinkTable, link: Any) -> dict[str, Any]:

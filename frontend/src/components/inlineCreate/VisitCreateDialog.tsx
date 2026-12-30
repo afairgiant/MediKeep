@@ -9,6 +9,7 @@ import {
   validateVisitForm,
   type VisitFormData,
 } from '../../utils/visitFormUtils';
+import { applyPrefill } from '../../utils/inlineCreatePrefill';
 import type { InlineCreateDialogProps } from '../../contexts/InlineCreateContext';
 import MantineVisitForm from '../medical/MantineVisitForm';
 import { useInlineCreateFlow } from './useInlineCreateFlow';
@@ -28,7 +29,7 @@ const VisitCreateDialog = (props: InlineCreateDialogProps) => {
   const flow = useInlineCreateFlow<VisitFormData>({
     ...props,
     entity: 'visit',
-    initialData: INITIAL_VISIT_FORM_DATA,
+    initialData: applyPrefill('visits', INITIAL_VISIT_FORM_DATA, props.prefill),
     validate: validateVisitForm,
     buildPayload: buildVisitPayload,
     create: payload => apiService.createEncounter(payload),

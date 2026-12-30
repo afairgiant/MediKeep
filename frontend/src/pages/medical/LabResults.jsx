@@ -17,6 +17,7 @@ import { usePersistedViewMode } from '../../hooks/usePersistedViewMode';
 import { usePersistedToggle } from '../../hooks/usePersistedToggle';
 import { usePagination } from '../../hooks/usePagination';
 import logger from '../../services/logger';
+import { getUserFriendlyError } from '../../constants/errorMessages';
 import { patientNotSelectedMessage } from '../../utils/formCheckMessages';
 import { ResponsiveTable } from '../../components/adapters';
 import MedicalPageActions from '../../components/shared/MedicalPageActions';
@@ -38,6 +39,7 @@ import TestComponentCatalog from '../../components/medical/labresults/TestCompon
 import { notifications } from '@mantine/notifications';
 import { labTestComponentApi } from '../../services/api/labTestComponentApi';
 import { submitPendingTestComponents } from '../../utils/labTestComponentUtils';
+import { linkPendingImagingStudiesOrWarn } from '../../utils/recordImagingStudyLinks';
 import { useFormSubmissionWithUploads } from '../../hooks/useFormSubmissionWithUploads';
 import { Button, Container, Stack, Paper } from '@mantine/core';
 import { IconFileUpload, IconTable, IconLayoutGrid } from '@tabler/icons-react';
@@ -234,22 +236,35 @@ const LabResults = () => {
   const [labResultProcedures, setLabResultProcedures] = useState({});
   const [labResultTreatments, setLabResultTreatments] = useState({});
 
-  // A list that could not be loaded is null, so its tab does not wait for it; a list
-  // loaded earlier is kept
+  // A list that could not be loaded is null, so its tab does not wait for it. A list
+  // loaded earlier is not kept: it may be out of date, and a count taken from it could
+  // hide a link that exists
   const markLinksFailed = (setLinks, labResultId) =>
-    setLinks(prev =>
-      prev[labResultId] === undefined ? { ...prev, [labResultId]: null } : prev
-    );
+    setLinks(prev => ({ ...prev, [labResultId]: null }));
+
+  // Each load of a lab result's links of one kind supersedes the one before it, as when a
+  // dialog is closed and reopened while a request is still on its way: an older answer,
+  // or an older failure, must not replace what the newer load found
+  const linkRequestsRef = useRef({});
+  const startLinkRequest = (kind, labResultId) => {
+    const key = `${kind}:${labResultId}`;
+    const request = (linkRequestsRef.current[key] ?? 0) + 1;
+    linkRequestsRef.current[key] = request;
+    return () => linkRequestsRef.current[key] === request;
+  };
 
   // Helper function to fetch condition relationships for a lab result
   const fetchLabResultConditions = async labResultId => {
+    const isCurrent = startLinkRequest('conditions', labResultId);
     try {
       const relationships =
         await apiService.getLabResultConditions(labResultId);
-      setLabResultConditions(prev => ({
-        ...prev,
-        [labResultId]: relationships || [],
-      }));
+      if (isCurrent()) {
+        setLabResultConditions(prev => ({
+          ...prev,
+          [labResultId]: relationships || [],
+        }));
+      }
       return relationships || [];
     } catch (err) {
       logger.error('medical_conditions_fetch_error', {
@@ -258,20 +273,23 @@ const LabResults = () => {
         error: err.message,
         component: 'LabResults',
       });
-      markLinksFailed(setLabResultConditions, labResultId);
+      if (isCurrent()) markLinksFailed(setLabResultConditions, labResultId);
       return [];
     }
   };
 
   // Helper function to fetch medication relationships for a lab result
   const fetchLabResultMedications = async labResultId => {
+    const isCurrent = startLinkRequest('medications', labResultId);
     try {
       const relationships =
         await apiService.getLabResultMedications(labResultId);
-      setLabResultMedications(prev => ({
-        ...prev,
-        [labResultId]: relationships || [],
-      }));
+      if (isCurrent()) {
+        setLabResultMedications(prev => ({
+          ...prev,
+          [labResultId]: relationships || [],
+        }));
+      }
       return relationships || [];
     } catch (err) {
       logger.error('medical_medications_fetch_error', {
@@ -280,20 +298,23 @@ const LabResults = () => {
         error: err.message,
         component: 'LabResults',
       });
-      markLinksFailed(setLabResultMedications, labResultId);
+      if (isCurrent()) markLinksFailed(setLabResultMedications, labResultId);
       return [];
     }
   };
 
   // Helper function to fetch procedure relationships for a lab result
   const fetchLabResultProcedures = async labResultId => {
+    const isCurrent = startLinkRequest('procedures', labResultId);
     try {
       const relationships =
         await apiService.getLabResultProcedures(labResultId);
-      setLabResultProcedures(prev => ({
-        ...prev,
-        [labResultId]: relationships || [],
-      }));
+      if (isCurrent()) {
+        setLabResultProcedures(prev => ({
+          ...prev,
+          [labResultId]: relationships || [],
+        }));
+      }
       return relationships || [];
     } catch (err) {
       logger.error('medical_procedures_fetch_error', {
@@ -302,20 +323,23 @@ const LabResults = () => {
         error: err.message,
         component: 'LabResults',
       });
-      markLinksFailed(setLabResultProcedures, labResultId);
+      if (isCurrent()) markLinksFailed(setLabResultProcedures, labResultId);
       return [];
     }
   };
 
   // Helper function to fetch treatment relationships for a lab result
   const fetchLabResultTreatments = async labResultId => {
+    const isCurrent = startLinkRequest('treatments', labResultId);
     try {
       const relationships =
         await apiService.getLabResultTreatments(labResultId);
-      setLabResultTreatments(prev => ({
-        ...prev,
-        [labResultId]: relationships || [],
-      }));
+      if (isCurrent()) {
+        setLabResultTreatments(prev => ({
+          ...prev,
+          [labResultId]: relationships || [],
+        }));
+      }
       return relationships || [];
     } catch (err) {
       logger.error('medical_treatments_fetch_error', {
@@ -324,7 +348,7 @@ const LabResults = () => {
         error: err.message,
         component: 'LabResults',
       });
-      markLinksFailed(setLabResultTreatments, labResultId);
+      if (isCurrent()) markLinksFailed(setLabResultTreatments, labResultId);
       return [];
     }
   };
@@ -571,12 +595,28 @@ const LabResults = () => {
   const handleSaveComponent = useCallback(
     async updatedData => {
       if (!editingComponent) return;
-      await labTestComponentApi.update(editingComponent.id, updatedData, currentPatient?.id);
+      try {
+        await labTestComponentApi.update(editingComponent.id, updatedData, currentPatient?.id);
+      } catch (error) {
+        // The dialog stays open, so what was entered can be corrected
+        notifications.show({
+          title: t('shared:labels.updateFailed', 'Update Failed'),
+          message: getUserFriendlyError(error, 'save'),
+          color: 'red',
+        });
+        logger.error('lab_result_component_edit_save_error', {
+          message: 'Error updating test component from the results table',
+          componentId: editingComponent.id,
+          error: error?.message,
+          component: 'LabResults',
+        });
+        return;
+      }
       refreshPatientComponents();
       setEditComponentModalOpen(false);
       setEditingComponent(null);
     },
-    [editingComponent, currentPatient?.id, refreshPatientComponents]
+    [editingComponent, currentPatient?.id, refreshPatientComponents, t]
   );
 
   const handleDeleteComponentFromTable = useCallback(
@@ -819,6 +859,12 @@ const LabResults = () => {
                 ...medicationPromises,
                 ...procedurePromises,
                 ...treatmentPromises,
+                // Warns on its own, so a failed study link never shows the generic warning
+                linkPendingImagingStudiesOrWarn(
+                  'lab-results',
+                  resultId,
+                  pending.imagingStudies
+                ),
               ]);
 
               logger.info('pending_relationships_created', {
@@ -829,6 +875,7 @@ const LabResults = () => {
                 medicationCount: pending.medications.length,
                 procedureCount: pending.procedures.length,
                 treatmentCount: pending.treatments.length,
+                imagingStudyCount: pending.imagingStudies.length,
                 component: 'LabResults',
               });
             } catch (relError) {

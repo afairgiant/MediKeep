@@ -266,22 +266,19 @@ describe('Condition Add form - link tabs (#1128)', () => {
     ).toBeInTheDocument();
   });
 
-  it('keeps all three tabs, and no Link menu, when editing a saved condition', async () => {
+  it('shows only the types with links when editing a saved condition, with a Link menu for the rest', async () => {
     api.getConditionMedicationLinks.mockResolvedValue([{ id: 1 }, { id: 2 }]);
     render(
       <ConditionFormWrapper
         {...formProps({ editingCondition: { id: 42, diagnosis: 'x' } })}
       />
     );
-    for (const name of [MEDS_TAB, LABS_TAB, VISITS_TAB]) {
-      expect(screen.getByRole('tab', { name })).toBeInTheDocument();
-    }
-    expect(
-      screen.queryByRole('button', { name: 'common:buttons.link' })
-    ).toBeNull();
     expect(
       await screen.findByRole('tab', { name: `${MEDS} (2)` })
     ).toBeInTheDocument();
+    for (const name of [LABS_TAB, VISITS_TAB]) {
+      expect(screen.queryByRole('tab', { name })).toBeNull();
+    }
 
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: MEDS_TAB }));
@@ -289,7 +286,10 @@ describe('Condition Add form - link tabs (#1128)', () => {
       'data-condition-id',
       '42'
     );
-    await user.click(screen.getByRole('tab', { name: LABS_TAB }));
+    await openMenu(user);
+    await user.click(
+      await screen.findByRole('menuitem', { name: LABS, hidden: true })
+    );
     const labs = await screen.findByTestId('record-lab-results');
     expect(labs).toHaveAttribute('data-record-path', 'conditions');
     expect(labs).toHaveAttribute('data-record-id', '42');

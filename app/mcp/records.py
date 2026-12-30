@@ -18,6 +18,11 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import ColumnElement
 
+from app.core.utils.datetime_utils import (
+    facility_day_start_utc,
+    facility_next_day_start_utc,
+    utc_isoformat,
+)
 from app.crud.base_tags import tag_condition
 from app.mcp.ids import decode_cursor, decode_id, encode_cursor, encode_id
 from app.mcp.link_pairs import render_links
@@ -47,8 +52,6 @@ from app.models.activity_log import EntityType
 from app.models.patient import Patient
 from app.services.export_attachments import ATTACHMENT_SOURCES, SOURCE_BY_ENTITY_TYPE
 
-# Stored in UTC without a zone: say so, so an agent does not read them as local time
-_UTC_STAMPS = frozenset({"created_at", "updated_at", "uploaded_at", "recorded_date"})
 # List fields that can be empty in the database: an agent still gets a list
 _LISTS = frozenset(
     {
@@ -88,8 +91,7 @@ def read_value(name: str, value: Any) -> Any:
     if value is None:
         return [] if name in _LISTS else None
     if isinstance(value, datetime):
-        text = value.isoformat()
-        return text + "Z" if name in _UTC_STAMPS and value.tzinfo is None else text
+        return utc_isoformat(value)
     if isinstance(value, (date, time)):
         return value.isoformat()
     if isinstance(value, Decimal):
@@ -159,12 +161,14 @@ def _filter_clause(column: Any, how: str, item: Filter) -> ColumnElement:
     if item.op == "contains":
         return column.ilike(_like(item.value), escape="\\")
     if how == "datetime" and item.whole_day:
-        # The day's last instant, not the next day's first: 9999-12-31 has no next
-        start = datetime.combine(item.value, time.min)
-        end = datetime.combine(item.value, time.max)
+        # A day is the facility's, as everywhere in the app
+        start = facility_day_start_utc(item.value)
+        end = facility_next_day_start_utc(item.value)
+        # The last day there is has no next, and its range ends on the last instant
+        before_end = column <= end if item.value == date.max else column < end
         if item.op == "eq":
-            return and_(column >= start, column <= end)
-        return column >= start if item.op == "gte" else column <= end
+            return and_(column >= start, before_end)
+        return column >= start if item.op == "gte" else before_end
     if how == "str" and item.op == "eq":
         return func.lower(column) == item.value.lower()
     if item.op == "eq":

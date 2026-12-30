@@ -54,3 +54,9 @@ code {
   font-family:
     source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
 }
+
+/* AdminLayout.css sets max-width: 100% !important on every element in windows
+   1100px wide or less, which stretches notifications across the window */
+.mantine-Notifications-root {
+  max-width: var(--notifications-container-width) !important;
+}

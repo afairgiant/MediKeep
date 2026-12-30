@@ -44,9 +44,26 @@ export interface CreatedRecord {
  */
 export type InlineCreateOutcome = 'linked' | 'pending' | void;
 
+/**
+ * Values copied once from the parent record into the new record's form (not a live link).
+ * Built by `prefillFromParent` and applied by `applyPrefill` (utils/inlineCreatePrefill.ts).
+ */
+export interface InlineCreatePrefill {
+  /** Practitioner id, as a string like a form's practitioner select holds it */
+  practitionerId?: string;
+  /** Date as YYYY-MM-DD */
+  date?: string;
+  /** A visit's treatment plan and a treatment's description, copied between the two */
+  planText?: string;
+  /** The parent's tags (every record form has them) */
+  tags?: string[];
+}
+
 export interface InlineCreateRequest {
   /** The patient the new record belongs to: the parent record's patient */
   patientId: number;
+  /** What to copy from the parent record into the new form */
+  prefill?: InlineCreatePrefill;
   /** Called after the record exists; typically links it to the parent */
   onCreated: (
     _record: CreatedRecord

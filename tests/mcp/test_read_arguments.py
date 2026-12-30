@@ -3,9 +3,11 @@
 # pylint: disable=redefined-outer-name,unused-argument
 
 from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 
 import pytest
 
+from app.core.utils import datetime_utils
 from app.mcp.ids import encode_id
 from app.models.clinical import Allergy, Encounter, Vitals
 from app.models.labs import LabResult
@@ -422,6 +424,35 @@ class TestFilters:
         assert recorded("eq", "9999-12-31") == 0
         assert recorded("lte", "9999-12-31") == 1
         assert recorded("gte", "9999-12-31") == 0
+
+    def test_a_day_is_the_facilitys_day(self, world, db_session, monkeypatch):
+        monkeypatch.setattr(
+            datetime_utils, "FACILITY_TIMEZONE", ZoneInfo("America/New_York")
+        )
+        # 02:00 UTC on the 2nd is still the 1st in New York
+        db_session.add(
+            Vitals(
+                patient_id=world.patient.id,
+                recorded_date=datetime(2023, 3, 2, 2, 0),
+                heart_rate=61,
+            )
+        )
+        db_session.commit()
+
+        def recorded(op, value):
+            filters = [_filter("recorded_date", op, value)]
+            filters.append(_filter("heart_rate", "eq", 61))
+            return tool_data(
+                world.client,
+                world.secret,
+                "list_records",
+                {"category": "vitals", "filters": filters},
+            )["total"]
+
+        assert recorded("eq", "2023-03-01") == 1
+        assert recorded("eq", "2023-03-02") == 0
+        assert recorded("lte", "2023-03-01") == 1
+        assert recorded("gte", "2023-03-02") == 0
 
     def test_flags_filter(self, world, db_session):
         db_session.add(

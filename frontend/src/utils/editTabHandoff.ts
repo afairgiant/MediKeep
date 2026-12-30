@@ -54,7 +54,7 @@ const VIEW_TO_EDIT_TAB: Record<EditTabEntity, TabMap> = {
   equipment: sameTabs('basic', 'device', 'dates', 'documents', 'notes'),
   imagingStudies: {
     overview: 'details',
-    ...sameTabs('visits', 'procedures', 'conditions'),
+    ...sameTabs('visits', 'procedures', 'conditions', 'labResults'),
   },
   immunizations: {
     overview: 'basic',
@@ -90,6 +90,7 @@ const VIEW_TO_EDIT_TAB: Record<EditTabEntity, TabMap> = {
       'rel-visits',
       'rel-medications',
       'rel-procedures',
+      'rel-imaging-studies',
       'rel-treatments',
       'notes'
     ),

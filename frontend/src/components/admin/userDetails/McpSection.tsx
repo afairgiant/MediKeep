@@ -51,8 +51,8 @@ interface McpSectionProps {
  */
 const McpSection = ({ user, busy, run, revision }: McpSectionProps) => {
   const { t } = useTranslation(['admin', 'shared']);
-  const { formatDateTime } = useDateFormat() as {
-    formatDateTime: (_value: string, _options?: object) => string;
+  const { formatViewerDateTime } = useDateFormat() as {
+    formatViewerDateTime: (_value: string, _options?: object) => string;
   };
   const [detail, setDetail] = useState<McpAdminUserDetail | null>(null);
   const [failed, setFailed] = useState(false);
@@ -83,8 +83,7 @@ const McpSection = ({ user, busy, run, revision }: McpSectionProps) => {
 
   const name = { username: user.username };
   const close = () => setStep(null);
-  const when = (value: string) =>
-    formatDateTime(value, { includeTimezone: true });
+  const when = (value: string) => formatViewerDateTime(value);
 
   const act = async (
     action: () => Promise<unknown>,

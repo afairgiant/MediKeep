@@ -12,18 +12,7 @@ belong to "directory", and "documents" has its own rules (see app.mcp.records).
 from dataclasses import dataclass
 from typing import Any, Callable, Optional, Sequence
 
-from sqlalchemy import (
-    JSON,
-    Boolean,
-    Date,
-    DateTime,
-    Float,
-    Integer,
-    Numeric,
-    String,
-    Text,
-    Time,
-)
+from sqlalchemy import JSON, Boolean, Date, Float, Integer, Numeric, String, Text, Time
 from sqlalchemy.orm import selectinload
 
 from app.mcp.ids import PREFIXES
@@ -48,6 +37,7 @@ from app.models.labs import LabResult, LabTestComponent
 from app.models.patient import EmergencyContact, Insurance
 from app.models.practice import Pharmacy, Practice, Practitioner
 from app.models.procedures import MedicalEquipment, Procedure, Treatment
+from app.models.types import UtcDateTime
 
 
 @dataclass(frozen=True)
@@ -755,7 +745,7 @@ def column_kind(model: type, name: str) -> Optional[str]:
     # The tag lists only: other JSON holds nested data, which a filter cannot reach
     if isinstance(column_type, JSON) and name == "tags":
         return "tags"
-    if isinstance(column_type, DateTime):
+    if isinstance(column_type, UtcDateTime):
         return "datetime"
     if isinstance(column_type, Date):
         return "date"

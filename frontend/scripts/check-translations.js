@@ -4,6 +4,7 @@
  * Translation consistency check.
  *
  * Compares every locale in public/locales against English (en) and fails on:
+ *   - keys repeated within one object, in any locale including en
  *   - missing keys (plural forms are checked against each locale's rules)
  *   - extra keys that do not exist in English (plural forms valid for the
  *     locale, such as Polish/Russian _few and _many, are allowed)
@@ -26,7 +27,11 @@
 
 const fs = require('fs');
 const path = require('path');
-const { compareNamespace, pluralCategoriesFor } = require('./lib/i18nCheck');
+const {
+  compareNamespace,
+  findDuplicateKeys,
+  pluralCategoriesFor,
+} = require('./lib/i18nCheck');
 
 const LOCALES_DIR = path.join(__dirname, '..', 'public', 'locales');
 const ALLOWLIST_PATH = path.join(__dirname, 'i18n-identical-allowlist.json');
@@ -72,8 +77,8 @@ Translation Key Checker
 =======================
 
 Compares locale files against English (en) as the baseline. Exits 1 on any
-missing key, extra key, empty value, placeholder mismatch, or value identical
-to English that is not allowlisted.
+repeated key, missing key, extra key, empty value, placeholder mismatch, or
+value identical to English that is not allowlisted.
 
 Options:
   --locale <code>       Check only one locale (${ALL_LOCALES.filter(l => l !== 'en').join(', ')})
@@ -164,6 +169,7 @@ const allowlist = loadAllowlist();
 const seenByLocale = {};
 const report = {
   summary: {
+    totalDuplicate: 0,
     totalMissing: 0,
     totalExtra: 0,
     totalEmpty: 0,
@@ -172,8 +178,23 @@ const report = {
     totalErrors: 0,
   },
   staleAllowlist: {},
+  duplicates: {},
   locales: {},
 };
+
+// Runs before the comparison because --fix rewrites files from parsed data,
+// which silently drops the earlier copy. English is always included.
+for (const locale of new Set(['en', ...localesToCheck])) {
+  // Files with no English counterpart are reported as such below, unparsed.
+  for (const namespace of namespacesToCheck) {
+    const filePath = path.join(LOCALES_DIR, locale, `${namespace}.json`);
+    if (!fs.existsSync(filePath)) continue;
+    const keys = findDuplicateKeys(fs.readFileSync(filePath, 'utf8'));
+    if (keys.length === 0) continue;
+    report.duplicates[`${locale}/${namespace}.json`] = keys;
+    report.summary.totalDuplicate += keys.length;
+  }
+}
 
 for (const locale of localesToCheck) {
   report.locales[locale] = { namespaces: {} };
@@ -251,7 +272,8 @@ if (!filterNamespace && !filterLocale) {
 
 const s = report.summary;
 const hasIssues =
-  s.totalMissing +
+  s.totalDuplicate +
+    s.totalMissing +
     s.totalExtra +
     s.totalEmpty +
     s.totalPlaceholderMismatch +
@@ -285,6 +307,11 @@ const list = (label, marker, items) => {
 
 console.log('\nTranslation consistency report\n');
 
+for (const [file, keys] of Object.entries(report.duplicates)) {
+  console.log(`  FAIL ${file}`);
+  list('Repeated keys (only the last copy is used)', '*', keys);
+}
+
 for (const [locale, localeReport] of Object.entries(report.locales)) {
   for (const [namespace, nsReport] of Object.entries(localeReport.namespaces)) {
     const label = `${locale.toUpperCase()}/${namespace}.json`;
@@ -301,7 +328,10 @@ for (const [locale, localeReport] of Object.entries(report.locales)) {
         identical.length ===
       0;
     if (ok) {
-      console.log(`  OK   ${label}`);
+      // A file with repeated keys was already listed as FAIL above.
+      if (!report.duplicates[`${locale}/${namespace}.json`]) {
+        console.log(`  OK   ${label}`);
+      }
       continue;
     }
     console.log(`  FAIL ${label}`);
@@ -321,7 +351,8 @@ for (const [locale, values] of Object.entries(report.staleAllowlist)) {
 
 console.log('\n----------------------------------------------------------------');
 console.log(
-  `  ${s.totalMissing} missing, ${s.totalExtra} extra, ${s.totalEmpty} empty, ` +
+  `  ${s.totalDuplicate} repeated keys, ${s.totalMissing} missing, ` +
+    `${s.totalExtra} extra, ${s.totalEmpty} empty, ` +
     `${s.totalPlaceholderMismatch} placeholder mismatches, ${s.totalIdentical} identical to English`
 );
 if (fixMode && s.totalMissing > 0) {

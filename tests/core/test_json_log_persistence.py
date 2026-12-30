@@ -1,13 +1,15 @@
-"""What app.log persists for an exception (issue #1200).
+"""What app.log and the console keep for an exception (issues #1200, #1395).
 
 Handlers answer with a fixed message and log the exception, so the log file is the
 only place the cause is recorded. The JSON formatter only serialises a whitelist of
 extra fields, so each field that carries a cause has to be on it, and SQLAlchemy's
-bound parameter values (which can be patient data) must not be persisted with it.
+bound parameter values (which can be patient data) must not be written with it,
+either to the file or to stdout (Docker logs).
 """
 
 import json
 import logging
+import sys
 from unittest.mock import MagicMock
 
 import pytest
@@ -16,17 +18,20 @@ from sqlalchemy.exc import IntegrityError
 
 from starlette.requests import Request
 
+from app.core.database.database import engine as app_engine
 from app.core.http.error_handling import (
     MedicalRecordsAPIException,
     create_fallback_exception_handler,
     handle_database_errors,
 )
 from app.core.logging.config import (
+    ConsoleFormatterWithRequestID,
     MedicalRecordsJSONFormatter,
     get_logger,
+    logging_config,
     redact_sql_parameters,
 )
-from app.core.logging.constants import LogFields
+from app.core.logging.constants import CONSOLE_LOG_FORMAT, LogFields
 from app.core.logging.helpers import log_endpoint_error
 
 VALUE = "PATIENT-NAME-JANE-DOE"
@@ -122,8 +127,6 @@ class TestSqlParametersAreNotPersisted:
         try:
             raise integrity_error
         except IntegrityError:
-            import sys
-
             record = _record("with traceback", exc_info=sys.exc_info())
 
         assert VALUE not in _persisted(record)["traceback"]
@@ -157,6 +160,53 @@ class TestSqlParametersAreNotPersisted:
         assert "UNIQUE constraint failed: t.name" in redacted
         assert "[SQL: insert into t (name) values (?)]" in redacted
         assert "Background on this error" in redacted
+
+
+def _record_carrying(error: IntegrityError) -> logging.LogRecord:
+    """A record with the error in its message, its `error` field and its traceback."""
+    try:
+        raise error
+    except IntegrityError:
+        return _record(
+            f"Failed to save: {error}",
+            exc_info=sys.exc_info(),
+            error=str(error),
+            event="save_failed",
+        )
+
+
+class TestSqlParametersAreNotPrinted:
+    """stdout (Docker logs) goes through other formatters than app.log."""
+
+    def test_on_the_console(self, integrity_error):
+        output = ConsoleFormatterWithRequestID(CONSOLE_LOG_FORMAT).format(
+            _record_carrying(integrity_error)
+        )
+
+        assert VALUE not in output
+        # One each for the message, the traceback and the error field
+        assert output.count("[parameters: redacted]") == 3
+        assert "[SQL: insert into t (name) values (?)]" in output
+        assert "event=save_failed" in output
+
+    def test_on_the_emergency_console(self, integrity_error, monkeypatch):
+        root = logging.getLogger()
+        level = root.level
+        monkeypatch.setattr(root, "handlers", [])
+        try:
+            logging_config._setup_emergency_logging()
+            (handler,) = root.handlers
+        finally:
+            root.setLevel(level)
+
+        output = handler.format(_record_carrying(integrity_error))
+
+        assert VALUE not in output
+        assert "UNIQUE constraint failed: t.name" in output
+
+    def test_the_app_engine_leaves_values_out_of_error_text(self):
+        """So a traceback or third-party handler has no parameter list to print."""
+        assert app_engine.hide_parameters is True
 
 
 class TestOtherPathsThatCarryACause:

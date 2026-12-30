@@ -29,7 +29,10 @@ vi.mock('../../../hooks/useResponsive', () => ({
 }));
 
 vi.mock('../../../hooks/useDateFormat', () => ({
-  useDateFormat: () => ({ formatDateTime: value => value }),
+  useDateFormat: () => ({
+    formatDateTime: value => value,
+    formatViewerDateTime: value => value,
+  }),
 }));
 
 const api = vi.hoisted(() => ({

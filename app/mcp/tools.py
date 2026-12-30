@@ -13,6 +13,7 @@ from typing import Any, Callable, ContextManager, Optional
 import mcp_types
 from sqlalchemy.orm import Session
 
+from app.core.utils.datetime_utils import utc_isoformat
 from app.mcp.deletes import (
     DELETABLES,
     delete_definition,
@@ -95,7 +96,7 @@ def get_my_access(
     result: dict[str, Any] = {
         "token": {
             "name": principal.token_name,
-            "expires_at": principal.expires_at.isoformat() + "Z",
+            "expires_at": utc_isoformat(principal.expires_at),
         },
         "access": dump_scopes(principal.scopes),
     }
@@ -194,7 +195,9 @@ _LIST_SCHEMA = {
             "maxItems": MAX_FILTERS,
             "description": (
                 "All must match. Text fields take eq or contains, others eq, gte or "
-                "lte. tags takes contains alone: the record has that whole tag."
+                "lte. tags takes contains alone: the record has that whole tag. On a "
+                "date-time field, a date alone is that day in the server's configured "
+                "time zone, and a time without a zone is UTC."
             ),
             "items": {
                 "type": "object",

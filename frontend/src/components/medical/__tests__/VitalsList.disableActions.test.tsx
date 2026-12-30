@@ -1,7 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import render from '../../../test-utils/render';
 import VitalsList from '../VitalsList';
+import { timezoneService } from '../../../services/timezoneService';
 
 vi.mock('../../../contexts/UserPreferencesContext', async importOriginal => ({
   ...(await importOriginal<
@@ -54,6 +55,20 @@ const renderList = (
 };
 
 describe('VitalsList disableActions', () => {
+  const original = {
+    initialized: timezoneService.initialized,
+    timezone: timezoneService.timezone,
+  };
+
+  beforeEach(() => {
+    // Imported readings are grouped by the server's day, which needs its timezone
+    timezoneService.initialized = true;
+  });
+
+  afterEach(() => {
+    Object.assign(timezoneService, original);
+  });
+
   it('runs edit on a manual reading by default', () => {
     const { onEdit } = renderList([manualReading]);
 
@@ -88,6 +103,14 @@ describe('VitalsList disableActions', () => {
     expect(screen.getByTitle('Delete Day')).not.toHaveAttribute(
       'data-disabled'
     );
+  });
+
+  it('keeps Delete Day disabled until the server timezone has loaded', () => {
+    timezoneService.initialized = false;
+
+    renderList(importedDay);
+
+    expect(screen.getByTitle('Delete Day')).toHaveAttribute('data-disabled');
   });
 
   it('shows Delete Day disabled on an imported day', () => {

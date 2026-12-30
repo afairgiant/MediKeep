@@ -6,6 +6,7 @@ import {
   splitPluralKey,
   flattenKeys,
   pluralCategoriesFor,
+  findDuplicateKeys,
 } from '../lib/i18nCheck';
 
 const en = {
@@ -207,5 +208,23 @@ describe('helpers', () => {
 
   it('accepts placeholders that only differ by whitespace', () => {
     expect(hasPlaceholderProblem('{{count}} x', '{{ count }} y')).toBe(false);
+  });
+});
+
+describe('findDuplicateKeys', () => {
+  it('reports the path of a key repeated in one object', () => {
+    const text = '{"fields": {"name": "A", "other": "B", "name": "C"}}';
+    expect(findDuplicateKeys(text)).toEqual(['fields.name']);
+  });
+
+  it('allows the same key in different objects', () => {
+    const text =
+      '{"a": {"name": "x"}, "b": {"name": "y"}, "c": [{"name": 1}, {"name": 2}]}';
+    expect(findDuplicateKeys(text)).toEqual([]);
+  });
+
+  it('is not misled by punctuation or quotes inside values', () => {
+    const text = '{"a": "{\\"a\\": 1}", "b": "a", "c": ["a", "a"]}';
+    expect(findDuplicateKeys(text)).toEqual([]);
   });
 });

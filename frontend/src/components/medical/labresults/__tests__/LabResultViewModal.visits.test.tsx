@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { vi } from 'vitest';
 import render, { screen, waitFor } from '../../../../test-utils/render';
+import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import RawLabResultViewModal from '../LabResultViewModal';
 import { apiService } from '../../../../services/api';
@@ -36,14 +37,22 @@ vi.mock('../../../shared/RecordVisitsCard', () => ({
 // Visits the lab result is linked to (the Visits count comes from this request)
 let visitRows: unknown[] = [];
 let visitsSpy: ReturnType<typeof vi.spyOn>;
+// Imaging studies linked to the lab result, loaded the same way
+let studyRows: unknown[] = [];
+let studiesSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   visitRows = [];
+  studyRows = [];
   visitsSpy = vi
     .spyOn(apiService, 'getLabResultEncounters')
     .mockImplementation(() => Promise.resolve(visitRows));
+  studiesSpy = vi
+    .spyOn(apiService, 'getRecordImagingStudyLinks')
+    .mockImplementation(() => Promise.resolve(studyRows));
 });
 afterEach(() => {
   visitsSpy.mockRestore();
+  studiesSpy.mockRestore();
 });
 
 const renderModal = (initialTab: string) =>
@@ -267,5 +276,65 @@ describe('LabResultViewModal - tab numbers', () => {
     Object.values(fetchers).forEach(fetcher =>
       expect(fetcher).toHaveBeenCalledWith(5)
     );
+  });
+});
+
+describe('LabResultViewModal - imaging studies tab (#1439)', () => {
+  it("counts the lab result's imaging studies and lists them read-only", async () => {
+    studyRows = [
+      {
+        id: 3,
+        imaging_study_id: 8,
+        entity_id: 5,
+        relevance_note: null,
+        imaging_study_name: 'CT CHEST',
+        imaging_study_date: '2026-05-01',
+      },
+    ];
+    renderModal('overview');
+
+    const tab = await screen.findByRole('tab', {
+      name: 'shared:categories.imaging_studies (1)',
+    });
+    expect(studiesSpy).toHaveBeenCalledWith(
+      'lab-results',
+      5,
+      expect.anything()
+    );
+
+    await userEvent.click(tab);
+    expect(await screen.findByText('CT CHEST')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /link|add/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it('has no imaging studies tab without linked studies', async () => {
+    render(
+      <LabResultViewModal
+        isOpen
+        onClose={vi.fn()}
+        labResult={{ id: 5, test_name: 'CBC', status: 'completed', tags: [] }}
+        practitioners={[]}
+        isGroupedResult
+        initialTab="overview"
+        labResultConditions={{ 5: [{ id: 1 }] }}
+        labResultMedications={{ 5: [] }}
+        labResultProcedures={{ 5: [] }}
+        labResultTreatments={{ 5: [] }}
+      />
+    );
+    // Tabs show only once every count has settled, the imaging one included
+    expect(
+      await screen.findByRole('tab', {
+        name: 'shared:categories.conditions (1)',
+      })
+    ).toBeInTheDocument();
+    expect(studiesSpy).toHaveBeenCalled();
+    expect(
+      screen.queryByRole('tab', {
+        name: withCount('shared:categories.imaging_studies'),
+      })
+    ).toBeNull();
   });
 });

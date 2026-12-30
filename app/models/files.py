@@ -1,7 +1,6 @@
 from sqlalchemy import (
     Boolean,
     Column,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -10,6 +9,7 @@ from sqlalchemy import (
 )
 
 from .base import Base, get_utc_now
+from .types import UtcDateTime
 
 
 class EntityFile(Base):
@@ -33,7 +33,7 @@ class EntityFile(Base):
     category = Column(
         String(100), nullable=True
     )  # File category (result, report, card, etc.)
-    uploaded_at = Column(DateTime, nullable=False)  # Upload timestamp
+    uploaded_at = Column(UtcDateTime, nullable=False)  # Upload timestamp
 
     # Storage backend tracking
     storage_backend = Column(
@@ -64,11 +64,11 @@ class EntityFile(Base):
     sync_status = Column(
         String(20), default="synced", nullable=False
     )  # 'synced', 'pending', 'processing', 'failed', 'missing'
-    last_sync_at = Column(DateTime, nullable=True)  # Last successful sync timestamp
+    last_sync_at = Column(UtcDateTime, nullable=True)  # Last successful sync timestamp
 
-    created_at = Column(DateTime, nullable=False, default=get_utc_now)
+    created_at = Column(UtcDateTime, nullable=False, default=get_utc_now)
     updated_at = Column(
-        DateTime, nullable=False, default=get_utc_now, onupdate=get_utc_now
+        UtcDateTime, nullable=False, default=get_utc_now, onupdate=get_utc_now
     )
 
     # Indexes for performance
@@ -96,7 +96,7 @@ class BackupRecord(Base):
     backup_type = Column(String, nullable=False)  # 'full', 'database', 'files'
     status = Column(String, nullable=False)  # 'created', 'failed', 'verified'
     file_path = Column(String, nullable=False)  # Path to the backup file
-    created_at = Column(DateTime, default=get_utc_now, nullable=False)
+    created_at = Column(UtcDateTime, default=get_utc_now, nullable=False)
     size_bytes = Column(Integer, nullable=True)  # Size of backup file in bytes
     description = Column(Text, nullable=True)  # Optional description
 

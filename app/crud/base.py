@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.database.utils import get_database_type
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields, format_log_message
+from app.core.utils.datetime_utils import get_utc_now, to_utc
 from app.schemas.merged_rules import check_merged_rules
 
 # Define the type variables for the Generic class
@@ -69,8 +70,8 @@ class QueryMixin:
             # Get recent records
             records = crud.query(db, date_range={
                 "field": "created_at",
-                "start": datetime.now() - timedelta(days=7),
-                "end": datetime.now()
+                "start": get_utc_now() - timedelta(days=7),
+                "end": get_utc_now()
             })
 
             # Search by name
@@ -198,12 +199,12 @@ class QueryMixin:
         load_relations: Optional[List[str]] = None,
     ) -> List[ModelType]:
         """Backward compatibility wrapper for get_recent_records."""
-        start_date = datetime.now() - timedelta(days=days)
+        start_date = get_utc_now() - timedelta(days=days)
         return self.get_by_date_range(
             db=db,
             date_field=date_field,
             start_date=start_date,
-            end_date=datetime.now(),
+            end_date=get_utc_now(),
             skip=skip,
             limit=limit,
             order_by=order_by,
@@ -311,13 +312,13 @@ class QueryMixin:
         self, db: Session, date_field: str = "created_at", days: int = 7, **kwargs
     ) -> List[ModelType]:
         """Convenience method for getting recent records."""
-        start_date = datetime.now() - timedelta(days=days)
+        start_date = get_utc_now() - timedelta(days=days)
         return self.query(
             db,
             date_range={
                 "field": date_field,
                 "start": start_date,
-                "end": datetime.now(),
+                "end": get_utc_now(),
             },
             **kwargs,
         )
@@ -380,8 +381,6 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
 
     def _convert_timezone_fields(self, obj_data: Dict[str, Any]) -> Dict[str, Any]:
         """Convert timezone fields from user input to UTC."""
-        from app.core.utils.datetime_utils import to_utc
-
         converted_data = obj_data.copy()
         for field in self.timezone_fields:
             if field in converted_data and converted_data[field] is not None:

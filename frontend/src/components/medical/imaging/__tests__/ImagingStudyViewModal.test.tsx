@@ -201,6 +201,26 @@ describe('ImagingStudyViewModal', () => {
     });
   });
 
+  it("opens the read-only card of the study's linked lab results", async () => {
+    getImagingStudyLinks.mockImplementation((_id: number, linkType: string) =>
+      Promise.resolve(linkType === 'lab-results' ? [{ id: 1 }, { id: 2 }] : [])
+    );
+    renderModal();
+
+    await userEvent.click(
+      await screen.findByRole('tab', { name: 'shared:tabs.labResults (2)' })
+    );
+
+    expect(
+      JSON.parse(screen.getByTestId('link-card').textContent ?? '{}')
+    ).toMatchObject({
+      kind: 'labResults',
+      recordPath: 'imaging-studies',
+      recordId: 4,
+      isViewMode: true,
+    });
+  });
+
   it('opens the study in the viewer', async () => {
     renderModal();
 

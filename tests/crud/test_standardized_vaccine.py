@@ -180,6 +180,62 @@ class TestStandardizedVaccineLookups:
         assert crud.resolve_vaccine_by_any_name(db_session, "   ") is None
 
 
+def _add_library_rows(db: Session, rows: List[dict]) -> List[StandardizedVaccine]:
+    return [crud.create_vaccine(db, {"category": "Viral", **row}) for row in rows]
+
+
+HEP_B_ROWS = [
+    {"who_code": "HepB", "vaccine_name": "Hepatitis B", "common_names": ["Hep B"]},
+    {
+        "who_code": "HepBPaed",
+        "vaccine_name": "Hepatitis B (Paediatric)",
+        "common_names": ["Hepatitis B", "Hep B"],
+    },
+]
+
+
+class TestResolveByAnyNameSharedNames:
+    @pytest.mark.parametrize("rows", [HEP_B_ROWS, HEP_B_ROWS[::-1]])
+    def test_full_name_beats_other_entrys_alias_in_any_row_order(
+        self, db_session: Session, rows
+    ):
+        _add_library_rows(db_session, rows)
+        v = crud.resolve_vaccine_by_any_name(db_session, "hepatitis b")
+        assert v is not None and v.who_code == "HepB"
+
+    @pytest.mark.parametrize("rows", [HEP_B_ROWS, HEP_B_ROWS[::-1]])
+    def test_alias_shared_by_several_entries_links_nothing(
+        self, db_session: Session, rows
+    ):
+        _add_library_rows(db_session, rows)
+        assert crud.resolve_vaccine_by_any_name(db_session, "Hep B") is None
+
+    def test_alias_beats_another_entrys_short_name(self, db_session: Session):
+        _add_library_rows(
+            db_session,
+            [
+                {"who_code": "A", "vaccine_name": "Alpha", "short_name": "Shared"},
+                {"who_code": "B", "vaccine_name": "Beta", "common_names": ["Shared"]},
+            ],
+        )
+        v = crud.resolve_vaccine_by_any_name(db_session, "shared")
+        assert v is not None and v.who_code == "B"
+
+    def test_legacy_display_string_resolves(self, db_session: Session):
+        _add_library_rows(
+            db_session,
+            [
+                {
+                    "who_code": None,
+                    "vaccine_name": "Tetanus-Pertussis",
+                    "short_name": "Tdap",
+                }
+            ],
+        )
+        v = crud.resolve_vaccine_by_any_name(db_session, " tetanus-pertussis (TDAP) ")
+        assert v is not None and v.short_name == "Tdap"
+
+
 class TestStandardizedVaccineSearch:
     def test_empty_query_returns_common_vaccines_in_order(
         self, db_session: Session, vaccines

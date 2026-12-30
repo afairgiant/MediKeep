@@ -40,9 +40,6 @@ const DesktopNavigation = ({ user: _user, isAdmin, onLogout }) => {
       <div className="desktop-nav-content">
         {/* Main navigation dropdowns */}
         {Object.entries(navigationSections).map(([key, section]) => {
-          // Skip admin section from main nav (goes in account dropdown)
-          if (key === 'admin') return null;
-
           return (
             <Menu
               key={key}

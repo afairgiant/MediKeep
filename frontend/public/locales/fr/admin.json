@@ -103,7 +103,39 @@
     },
     "unknownUser": "Utilisateur inconnu",
     "viewRecord": "Afficher les entrées de type : {{type}}",
-    "viewRecordAriaLabel": "Afficher le n°{{id}} de type : {{type}}"
+    "viewRecordAriaLabel": "Afficher le n°{{id}} de type : {{type}}",
+    "dialog": {
+      "title": "Entrée d'audit",
+      "affectedRecord": "Enregistrement concerné",
+      "openRecord": "Ouvrir l'enregistrement",
+      "message": "Message",
+      "ipAddress": "Adresse IP",
+      "details": "Détails",
+      "detailsError": "Impossible de charger les détails.",
+      "tool": "Outil",
+      "returned": "Enregistrements renvoyés",
+      "tokenPrefix": "Préfixe du jeton",
+      "signInMethod": "Méthode de connexion",
+      "lockoutEnded": "Fin du verrouillage",
+      "tagChange": "Modification d'étiquette",
+      "recordsChanged": "Enregistrements modifiés",
+      "entriesDeleted": "Entrées supprimées",
+      "cutoff": "Entrées supprimées antérieures au",
+      "reopenError": "Impossible de rouvrir l'entrée d'audit.",
+      "tokensRevoked": "Jetons d'accès IA révoqués"
+    },
+    "signInMethods": {
+      "password": "Mot de passe",
+      "sso": "Authentification unique",
+      "totp": "Code d'authentification",
+      "backup_code": "Code de secours",
+      "trusted_device": "Appareil de confiance"
+    },
+    "tagOperations": {
+      "rename": "Renommée",
+      "delete": "Supprimée",
+      "replace": "Remplacée"
+    }
   },
   "backup": {
     "existingBackups": {
@@ -273,7 +305,7 @@
     }
   },
   "dashboard": {
-    "loading": "Chargement du tableau de bord exhaustif...",
+    "loading": "Chargement du tableau de bord d'administration...",
     "quickActions": {
       "auditLogDesc": "Voir le journal d'activité système",
       "backups": "Sauvegardes",
@@ -302,7 +334,7 @@
       "activePatients": "Patients actifs",
       "totalUsers": "Utilisateurs totaux"
     },
-    "subtitle": "Aperçu et gestion exhaustifs du système",
+    "subtitle": "Aperçu et gestion du système",
     "systemHealth": {
       "databaseStatus": "Statut de la base de données",
       "errorLoading": "Erreur lors du chargement de la santé système",

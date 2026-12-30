@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Union
 
 from app.core.logging.config import get_logger
+from app.core.utils.datetime_utils import to_local
 from app.schemas.user_preferences import SUPPORTED_LANGUAGES as _SUPPORTED_LANGUAGES
 
 logger = get_logger(__name__, "app")
@@ -258,12 +259,19 @@ class ReportTranslator:
         elif isinstance(value, date):
             dt = datetime(value.year, value.month, value.day)
         elif isinstance(value, str):
-            for fmt in ("%Y-%m-%dT%H:%M:%S.%f", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
-                try:
-                    dt = datetime.strptime(value.split("+")[0].split("Z")[0], fmt)
-                    break
-                except ValueError:
-                    continue
+            try:
+                dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError:
+                for fmt in ("%Y-%m-%dT%H:%M:%S.%f", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+                    try:
+                        dt = datetime.strptime(value.split("+")[0].split("Z")[0], fmt)
+                        break
+                    except ValueError:
+                        continue
+
+        # A stored instant is dated in the facility timezone, not in UTC
+        if dt is not None and dt.tzinfo is not None:
+            dt = to_local(dt)
 
         if dt is None:
             return str(value) if value else "--"

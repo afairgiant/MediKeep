@@ -1,6 +1,6 @@
 """Shared per-minute APScheduler wrapper for reminder schedulers."""
 
-from datetime import date, datetime
+from datetime import datetime
 from typing import Dict, Optional
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -9,17 +9,9 @@ from sqlalchemy.orm import Session
 
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
-from app.core.utils.datetime_utils import get_facility_timezone, to_utc
+from app.core.utils.datetime_utils import get_facility_timezone
 
 logger = get_logger(__name__, "app")
-
-
-def facility_day_start_utc(day: date) -> datetime:
-    """UTC instant of facility-local midnight on ``day``, for bounding history queries."""
-    start_local = datetime.combine(day, datetime.min.time()).replace(
-        tzinfo=get_facility_timezone()
-    )
-    return to_utc(start_local)
 
 
 class MinuteReminderScheduler:

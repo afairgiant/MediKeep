@@ -68,11 +68,14 @@ class AuthErrorCode:
     SSO_CONFLICT_INVALID_ACTION = "sso_conflict_invalid_action"
     SSO_CONFLICT_RESOLUTION_FAILED = "sso_conflict_resolution_failed"
 
+    # Linking an SSO identity to an existing account (conflict and GitHub paths)
+    SSO_LINK_CODE_REQUIRED = "sso_link_code_required"
+    SSO_LINK_NEEDS_ADMIN = "sso_link_needs_admin"
+
     # GitHub manual account linking
     SSO_GITHUB_TOKEN_INVALID = "sso_github_token_invalid"
     SSO_GITHUB_TOKEN_EXPIRED = "sso_github_token_expired"
     SSO_GITHUB_LINK_FAILED = "sso_github_link_failed"
-    SSO_GITHUB_LINK_TWO_FACTOR = "sso_github_link_two_factor"
 
 
 class AuthMessageCode:

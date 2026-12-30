@@ -19,7 +19,6 @@ from app.core.logging.config import get_logger
 from app.core.logging.helpers import log_security_event
 from app.core.utils.rate_limit import (
     LimitedKey,
-    any_exhausted,
     failure_slots,
     reserve_all,
 )
@@ -28,9 +27,8 @@ from app.crud.user import user as user_crud
 from app.events.security_events import (
     BackupCodeUsedEvent,
     TwoFactorDisabledEvent,
-    TwoFactorFailuresEvent,
 )
-from app.models.activity_log import ActionType, LoginFailureReason
+from app.models.activity_log import ActionType
 from app.models.models import User
 from app.schemas.two_factor import (
     BackupCodesResponse,
@@ -42,12 +40,12 @@ from app.schemas.two_factor import (
     TwoFactorStatus,
     TwoFactorVerifyRequest,
 )
-from app.services import lockout_watch, trusted_device_service, two_factor_service
+from app.services import trusted_device_service, two_factor_service
 from app.services.auth_session import (
     complete_login,
     finish_password_login,
     record_account_change,
-    record_login_failure,
+    record_code_failure,
     reissue_session,
     require_active,
     require_password_login_allowed,
@@ -55,8 +53,7 @@ from app.services.auth_session import (
 from app.services.two_factor_service import (
     CodeRejected,
     TotpSecretUnavailable,
-    mfa_daily_limiter,
-    mfa_verify_limiter,
+    code_refusal,
     settings_check_limiter,
 )
 
@@ -66,25 +63,6 @@ logger = get_logger(__name__, "security")
 auth_router = APIRouter()
 # Mounted at /users/me: the signed-in user's own two-factor settings
 account_router = APIRouter()
-
-_CODE_REJECTED_MESSAGE = "That code is incorrect."
-_CODE_REUSED = {
-    two_factor_service.METHOD_TOTP: (
-        "That code was already used. Wait for your authenticator app to show a new one.",
-        AuthErrorCode.MFA_CODE_REUSED,
-    ),
-    two_factor_service.METHOD_BACKUP_CODE: (
-        "That backup code was already used. Use a different one.",
-        AuthErrorCode.MFA_BACKUP_CODE_REUSED,
-    ),
-}
-
-
-def _code_refusal(rejected: CodeRejected) -> tuple[str, str]:
-    """(message, error_code) for a rejected code, telling a reused one from a wrong one."""
-    if rejected.replayed and rejected.method in _CODE_REUSED:
-        return _CODE_REUSED[rejected.method]
-    return _CODE_REJECTED_MESSAGE, AuthErrorCode.MFA_CODE_INVALID
 
 
 def _attempts_left(limits: list[LimitedKey], ticket_left: Optional[int] = None) -> dict:
@@ -96,30 +74,6 @@ def _attempts_left(limits: list[LimitedKey], ticket_left: Optional[int] = None) 
     if ticket_left is not None and ticket_left < until_lock:
         return {"attempts_remaining": ticket_left, "after_last": "sign_in_again"}
     return {"attempts_remaining": until_lock, "after_last": "wait"}
-
-
-def _record_code_failure(
-    db: Session,
-    request: Request,
-    user: User,
-    rejected: CodeRejected,
-    method: str,
-    limits: list[LimitedKey],
-) -> None:
-    """Audit a refused sign-in code; when it used the last try, also the lockout and an alert."""
-    reason = (
-        LoginFailureReason.CODE_REUSED
-        if rejected.replayed
-        else LoginFailureReason.WRONG_CODE
-    )
-    user_id = user.id
-    locked = any_exhausted(limits)
-    record_login_failure(
-        db, request, reason=reason, method=method, user=user, locked=locked
-    )
-    if locked:
-        lockout_watch.note_lockout(user_id, limits)
-        publish_from_thread(TwoFactorFailuresEvent(user_id=user_id))
 
 
 def _ticket_invalid(request: Request) -> UnauthorizedException:
@@ -187,7 +141,7 @@ def verify_second_factor(
     if not two_factor_service.is_required_at_login(db, db_user):
         return finish_password_login(db, db_user, request)
 
-    limits = [(mfa_verify_limiter, db_user.id), (mfa_daily_limiter, db_user.id)]
+    limits = two_factor_service.sign_in_code_limits(db_user.id)
     try:
         _reserve(
             request,
@@ -239,8 +193,8 @@ def verify_second_factor(
             username=db_user.username,
             method=body.method,
         )
-        _record_code_failure(db, request, db_user, rejected, body.method, limits)
-        message, error_code = _code_refusal(rejected)
+        record_code_failure(db, request, db_user, rejected, method=body.method)
+        message, error_code = code_refusal(rejected)
         raise UnauthorizedException(
             message=message,
             request=request,
@@ -347,7 +301,7 @@ def reauthenticate(
         try:
             two_factor_service.verify_any_code(db, user, code)
         except CodeRejected as e:
-            message, error_code = _code_refusal(e)
+            message, error_code = code_refusal(e)
             raise _reject_reauth(
                 request,
                 user,

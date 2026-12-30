@@ -77,6 +77,7 @@ function TreatmentLabResultRelationships({
   labResults,
   isViewMode = false,
   patientId,
+  parentForm,
   onEntityCreated,
   onRelationshipsChange,
   onEntityClick,
@@ -117,6 +118,7 @@ function TreatmentLabResultRelationships({
     createType: 'labResults',
     patientId,
     isViewMode,
+    parentForm,
     onCreated: async record => {
       // Known to the lists first: if linking fails, it is still offered in "Link"
       onEntityCreated?.(record);
@@ -383,6 +385,7 @@ function TreatmentLabResultRelationships({
 TreatmentLabResultRelationships.propTypes = {
   treatmentId: PropTypes.number,
   patientId: PropTypes.number,
+  parentForm: PropTypes.object,
   onEntityCreated: PropTypes.func,
   labResults: PropTypes.array,
   isViewMode: PropTypes.bool,
