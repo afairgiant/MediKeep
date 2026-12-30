@@ -236,19 +236,9 @@ const VitalsList = ({
   const actualTotalRecords =
     vitalsData !== undefined ? vitalsData.length : totalRecords;
 
-  const handleDelete = async (vitalsId, skipConfirm = false) => {
-    if (
-      !skipConfirm &&
-      !window.confirm(
-        t('messages.confirmDeleteEntity', {
-          entity: t('medical:entityNames.vitals'),
-        })
-      )
-    ) {
-      return;
-    }
-
-    // If external delete handler is provided and we're using external data, use it
+  const handleDelete = async vitalsId => {
+    // If external delete handler is provided and we're using external data, use it.
+    // The handler asks for confirmation itself.
     if (onDelete && vitalsData !== undefined) {
       try {
         await onDelete(vitalsId);
@@ -260,6 +250,16 @@ const VitalsList = ({
     }
 
     // Otherwise, handle deletion internally
+    if (
+      !window.confirm(
+        t('messages.confirmDeleteEntity', {
+          entity: t('medical:entityNames.vitals'),
+        })
+      )
+    ) {
+      return;
+    }
+
     try {
       await vitalsService.deleteVitals(vitalsId);
       notifySuccess('notifications:toasts.vitals.deleteSuccess');
@@ -1285,8 +1285,7 @@ const VitalsList = ({
                                   data-disabled={disableActions || undefined}
                                   aria-disabled={disableActions || undefined}
                                   onClick={() => {
-                                    if (!disableActions)
-                                      handleDelete(vital.id, true);
+                                    if (!disableActions) handleDelete(vital.id);
                                   }}
                                   title={t('buttons.delete', 'Delete')}
                                 >
