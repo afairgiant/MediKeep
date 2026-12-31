@@ -363,7 +363,8 @@
       "discard": "Änderungen verwerfen",
       "warnTitle": "Einige Token funktionieren dann nicht mehr",
       "warnBody": "Diese Token erreichen mehrere Patienten und brauchen Zugriff auf Patientendaten, um sie zu unterscheiden:",
-      "saveAnyway": "Trotzdem speichern"
+      "saveAnyway": "Trotzdem speichern",
+      "savedLevel": "Gespeichert: {{level}}"
     },
     "reauth": {
       "title": "Bestätigen Sie Ihre Identität",

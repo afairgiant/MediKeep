@@ -363,7 +363,8 @@
       "discard": "Annuler les modifications",
       "warnTitle": "Certains jetons ne fonctionneront plus",
       "warnBody": "Ces jetons concernent plusieurs patients et doivent accéder à leurs informations pour les distinguer :",
-      "saveAnyway": "Enregistrer quand même"
+      "saveAnyway": "Enregistrer quand même",
+      "savedLevel": "Enregistré : {{level}}"
     },
     "reauth": {
       "title": "Confirmez votre identité",

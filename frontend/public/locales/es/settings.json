@@ -363,7 +363,8 @@
       "discard": "Descartar cambios",
       "warnTitle": "Algunos tokens dejarán de funcionar",
       "warnBody": "Estos tokens abarcan varios pacientes y necesitan acceder a sus datos para distinguirlos:",
-      "saveAnyway": "Guardar de todos modos"
+      "saveAnyway": "Guardar de todos modos",
+      "savedLevel": "Guardado: {{level}}"
     },
     "reauth": {
       "title": "Confirme que es usted",

@@ -363,7 +363,8 @@
       "discard": "Wijzigingen verwerpen",
       "warnTitle": "Sommige tokens werken dan niet meer",
       "warnBody": "Deze tokens bereiken meerdere patiënten en hebben patiëntgegevens nodig om ze te onderscheiden:",
-      "saveAnyway": "Toch opslaan"
+      "saveAnyway": "Toch opslaan",
+      "savedLevel": "Opgeslagen: {{level}}"
     },
     "reauth": {
       "title": "Bevestig dat u het bent",

@@ -363,7 +363,8 @@
       "discard": "Annulla modifiche",
       "warnTitle": "Alcuni token smetteranno di funzionare",
       "warnBody": "Questi token riguardano più pazienti e devono accedere ai loro dati per distinguerli:",
-      "saveAnyway": "Salva comunque"
+      "saveAnyway": "Salva comunque",
+      "savedLevel": "Salvato: {{level}}"
     },
     "reauth": {
       "title": "Conferma la tua identità",

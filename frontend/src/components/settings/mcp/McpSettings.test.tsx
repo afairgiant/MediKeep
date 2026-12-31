@@ -218,6 +218,20 @@ describe('switch, explanations and notices', () => {
 });
 
 describe('access matrix', () => {
+  test('marks only the rows that differ from the saved access', async () => {
+    setup();
+    await loaded();
+    const note = 'settings:mcp.matrix.savedLevel';
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+
+    await userEvent.click(radio('vitals', 'read'));
+    expect(screen.getAllByText(note)).toHaveLength(1);
+    expect(within(row('vitals')).getByText(note)).toBeInTheDocument();
+
+    await click('mcp.matrix.discard');
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+  });
+
   test('offers only the catalog levels', async () => {
     setup();
     await loaded();

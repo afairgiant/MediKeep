@@ -1,0 +1,42 @@
+.mcp-access-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--mantine-spacing-sm);
+  row-gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.mcp-access-row:hover {
+  background-color: var(--mantine-color-default-hover);
+}
+
+.mcp-access-row--changed {
+  box-shadow: inset 3px 0 0 var(--mantine-primary-color-filled);
+}
+
+/* Room for a second line, so marking a change never moves the rows below */
+.mcp-access-row__name {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 15rem;
+  min-height: 2.5rem;
+}
+
+/* One width for every row, so the same level lines up down the list */
+.mcp-access-row__control {
+  flex: 1 1 18rem;
+  min-width: 0;
+  max-width: 40rem;
+}
+
+/* A label that wraps still fills its segment, so the highlight does too */
+.mcp-access-row__level {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  white-space: normal;
+}

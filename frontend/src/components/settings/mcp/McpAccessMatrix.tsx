@@ -171,6 +171,7 @@ const McpAccessMatrix = ({
               setDraft(current => ({ ...current, [category]: level }))
             }
             narrowFrom={narrowOnly ? status.access : undefined}
+            baseline={status.access}
             disabled={saving}
           />
           <Group justify="flex-end">

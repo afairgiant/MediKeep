@@ -369,7 +369,8 @@
       "discard": "Odrzuć zmiany",
       "warnTitle": "Niektóre tokeny przestaną działać",
       "warnBody": "Te tokeny obejmują więcej niż jednego pacjenta i potrzebują dostępu do danych pacjentów, aby ich rozróżnić:",
-      "saveAnyway": "Zapisz mimo to"
+      "saveAnyway": "Zapisz mimo to",
+      "savedLevel": "Zapisane: {{level}}"
     },
     "reauth": {
       "title": "Potwierdź, że to Ty",

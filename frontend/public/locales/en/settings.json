@@ -363,7 +363,8 @@
       "discard": "Discard changes",
       "warnTitle": "Some tokens will stop working",
       "warnBody": "These tokens reach more than one patient and need access to patient details to tell them apart:",
-      "saveAnyway": "Save anyway"
+      "saveAnyway": "Save anyway",
+      "savedLevel": "Saved: {{level}}"
     },
     "reauth": {
       "title": "Confirm it's you",
