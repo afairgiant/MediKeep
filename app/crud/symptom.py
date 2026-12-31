@@ -94,6 +94,8 @@ class CRUDSymptomParent(CRUDBase[Symptom, SymptomCreate, SymptomUpdate]):
             db.query(self.model)
             .filter(self.model.id == symptom_id)
             .with_for_update(key_share=True)
+            # The caller may hold an older copy, loaded before the lock was ours
+            .populate_existing()
             .first()
         )
         if not symptom:
@@ -327,6 +329,11 @@ class CRUDSymptomOccurrence(
         if day is not None:
             # Refuse before the symptom is touched, so nothing is left to commit
             check_merged_rules(obj_in, db_obj)
+            # Episode before symptom, the order a delete takes them in, so that
+            # an edit and a delete of one episode cannot deadlock
+            db.query(self.model.id).filter(
+                self.model.id == db_obj.id
+            ).with_for_update().first()
             symptom_parent.follow_occurrences(
                 db, symptom_id=db_obj.symptom_id, saving=day, replacing=db_obj.id
             )

@@ -6,6 +6,7 @@ Tests both symptom_parent (symptom definitions) and symptom_occurrence (individu
 
 import pytest
 from datetime import date, time, timedelta
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.crud.symptom import symptom_parent, symptom_occurrence
@@ -588,3 +589,31 @@ class TestSymptomOccurrenceCRUD:
         assert row["resolution_notes"] is None
         for list_field in ("triggers", "relief_methods", "associated_symptoms"):
             assert not row[list_field]
+
+    def test_dates_follow_the_stored_symptom_not_a_loaded_copy(
+        self, db_session: Session, test_symptom
+    ):
+        """A request that loaded the symptom earlier keeps another request's date."""
+        symptom_id = test_symptom.id
+        loaded = test_symptom.first_occurrence_date
+        stored = loaded - timedelta(days=100)
+        between = loaded - timedelta(days=50)
+        # The REST endpoint loads the symptom before the episode is saved
+        assert symptom_parent.get(db_session, id=symptom_id) is test_symptom
+        # Another request's change, which the loaded copy does not see
+        db_session.execute(
+            update(Symptom)
+            .where(Symptom.id == symptom_id)
+            .values(first_occurrence_date=stored)
+            .execution_options(synchronize_session=False)
+        )
+
+        symptom_occurrence.create(
+            db_session,
+            obj_in=SymptomOccurrenceCreate(
+                symptom_id=symptom_id, occurrence_date=between, severity="mild"
+            ),
+        )
+
+        db_session.refresh(test_symptom)
+        assert test_symptom.first_occurrence_date == stored
