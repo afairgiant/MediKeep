@@ -2,11 +2,18 @@ import re
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, PositiveInt, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    PositiveInt,
+    field_validator,
+    model_validator,
+)
 
 from app.schemas.validators import empty_strings_to_none
 from app.schemas.validators import validate_phone_number as _validate_phone
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
 
 
 # Shared validation helper functions to avoid code duplication
@@ -102,7 +109,14 @@ def _validate_rating_value(v):
     return round(float(v), 1)
 
 
-class PractitionerBase(BaseModel):
+class _PractitionerTextChecks(BaseModel):
+    """Outer spaces are not kept, in create and in update."""
+
+    _trim_name = trim_name("name")
+    _trim_text = trim_text("practice", "phone_number", "email", "website")
+
+
+class PractitionerBase(_PractitionerTextChecks):
     """
     Base Practitioner schema with common fields.
 
@@ -186,7 +200,7 @@ class PractitionerCreate(PractitionerBase):
     """
 
 
-class PractitionerUpdate(BaseModel):
+class PractitionerUpdate(_PractitionerTextChecks):
     """
     Schema for updating an existing practitioner.
 

@@ -37,6 +37,9 @@ from app.crud.lab_test_component import lab_test_component as component_crud
 from app.crud.medical_equipment import medical_equipment as equipment_crud
 from app.crud.medication import medication as medication_crud
 from app.crud.patient import patient as patient_crud
+from app.crud.pharmacy import pharmacy as pharmacy_crud
+from app.crud.practice import practice as practice_crud
+from app.crud.practitioner import practitioner as practitioner_crud
 from app.crud.procedure import procedure as procedure_crud
 from app.crud.symptom import symptom_occurrence as occurrence_crud
 from app.crud.symptom import symptom_parent as symptom_crud
@@ -52,6 +55,7 @@ from app.mcp.registry import (
     CONDITION_REF,
     MEDICATION_REF,
     PHARMACY_REF,
+    PRACTICE_REF,
     PRACTITIONER_REF,
     REGISTRY,
     Ref,
@@ -82,6 +86,7 @@ from app.models.family import FamilyCondition
 from app.models.injuries import InjuryType
 from app.models.labs import LabTestComponent
 from app.models.patient import Patient
+from app.models.practice import MedicalSpecialty
 from app.api.v1.endpoints.patient_management import (
     PatientCreateRequest,
     PatientUpdateRequest,
@@ -142,6 +147,9 @@ from app.schemas.medical_equipment import (
     MedicalEquipmentUpdate,
 )
 from app.schemas.medication import VALID_ROUTES, MedicationCreate, MedicationUpdate
+from app.schemas.pharmacy import PharmacyCreate, PharmacyUpdate
+from app.schemas.practice import PracticeCreate, PracticeUpdate
+from app.schemas.practitioner import PractitionerCreate, PractitionerUpdate
 from app.schemas.procedure import (
     MAX_DURATION_MINUTES,
     ProcedureCreate,
@@ -171,6 +179,8 @@ class Lookup:
     # The list's model, with an id and a name
     model: type
     description: str
+    # Only entries marked is_active are offered; a record may keep the one it has
+    active_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -258,13 +268,23 @@ class Writable:  # pylint: disable=too-many-instance-attributes
     ] = None
     # Set for a writable with no registry entry: it says what the entry would
     standalone: Optional[Standalone] = None
+    # What a name another record of the kind already has (ignoring case) does:
+    # "refuse", or "confirm" to allow it when the agent says it is a different one
+    same_name: str = ""
+
+    @property
+    def shared(self) -> bool:
+        """Whether the records belong to no patient: every user shares them."""
+        if self.standalone or self.parent:
+            return False
+        return not REGISTRY[self.kind].patient_scoped
 
     @property
     def scope(self) -> str:
         """The access scope that grants the tools."""
         if self.standalone:
             return self.standalone.scope
-        return REGISTRY[self.parent.kind].scope if self.parent else self.kind
+        return REGISTRY[self.parent.kind if self.parent else self.kind].scope
 
     @property
     def model(self) -> type:
@@ -297,10 +317,10 @@ class Writable:  # pylint: disable=too-many-instance-attributes
         return self.standalone.id_kind if self.standalone else self.kind
 
     def patient_of(self, row: Any) -> Optional[int]:
-        """The patient a stored row belongs to (none for an inner row)."""
+        """The patient a stored row belongs to (none for an inner or shared row)."""
         if self.standalone:
             return self.standalone.patient_of(row)
-        return None if self.parent else row.patient_id
+        return None if self.parent or self.shared else row.patient_id
 
     @property
     def names(self) -> tuple[str, ...]:
@@ -443,6 +463,12 @@ _AS_READ = (
     "Send the record's updated_at exactly as get_record or the last write gave it, "
     "every digit and the Z: if the record changed since, nothing is written. "
     "Returns the updated record."
+)
+
+# Said of every directory tool
+_SHARED = (
+    "The directory is shared by all users of this MediKeep, so a change shows on "
+    "everyone's records: look with list_records before adding."
 )
 
 # The visit form's own lists; the backend takes any text, agents only these
@@ -2613,6 +2639,183 @@ WRITABLES: dict[str, Writable] = {
                 f"can be done here. {_CHANGES_ONLY} {_AS_READ}"
             ),
         ),
+        Writable(
+            kind="practitioners",
+            crud=practitioner_crud,
+            create_schema=PractitionerCreate,
+            update_schema=PractitionerUpdate,
+            fields=(
+                Field(
+                    "name",
+                    "text",
+                    "The practitioner's full name; 2 to 100 characters.",
+                    max_length=100,
+                ),
+                Field(
+                    "phone_number",
+                    "text",
+                    "Phone number: digits, spaces and + - . ( ).",
+                    max_length=20,
+                ),
+                Field("email", "text", "Email address."),
+                Field(
+                    "website", "text", "Website address; https is added if left out."
+                ),
+                Field(
+                    "rating",
+                    "number",
+                    "The person's rating of the practitioner, from 0 to 5. Every user "
+                    "sees it.",
+                    minimum=0,
+                    maximum=5,
+                ),
+            ),
+            required=("name", "specialty"),
+            lookups=(
+                Lookup(
+                    key="specialty",
+                    column="specialty_id",
+                    model=MedicalSpecialty,
+                    description=(
+                        "The name of one of MediKeep's specialties, such as "
+                        "Cardiology; a name that is not one is refused with the list. "
+                        "New specialties are added in MediKeep itself."
+                    ),
+                    active_only=True,
+                ),
+            ),
+            links=(PRACTICE_REF,),
+            same_name="confirm",
+            create_title="Add practitioner",
+            update_title="Update practitioner",
+            create_description=(
+                "Add a doctor or other practitioner to the shared directory. The name "
+                f"and specialty are required. {_SHARED} Returns the new record."
+            ),
+            update_description=(
+                f"Change a practitioner's details. {_SHARED} When a patient changes "
+                "doctor, do not rename the old one: find or add the new practitioner "
+                "and set it on the records concerned. "
+                f"{_CHANGES_ONLY} {_AS_READ}"
+            ),
+        ),
+        Writable(
+            kind="practices",
+            crud=practice_crud,
+            create_schema=PracticeCreate,
+            update_schema=PracticeUpdate,
+            fields=(
+                Field(
+                    "name",
+                    "text",
+                    "The practice's name; 2 to 150 characters. No two may share one.",
+                    max_length=150,
+                ),
+                Field(
+                    "phone_number",
+                    "text",
+                    "Phone number: digits, spaces and + - . ( ).",
+                    max_length=20,
+                ),
+                Field("fax_number", "text", "Fax number.", max_length=20),
+                Field(
+                    "website", "text", "Website address; https is added if left out."
+                ),
+                Field(
+                    "patient_portal_url",
+                    "text",
+                    "Address of the patient portal, which every user can open as a link.",
+                ),
+                Field("notes", "text", "Notes; every user sees them.", max_length=2000),
+                Field(
+                    "locations",
+                    "objects",
+                    "The practice's locations. The list sent replaces the whole one: "
+                    "to change or add one, send back every location that is to be kept, "
+                    "as get_record shows them. null or an empty list removes all.",
+                    maximum=50,
+                    fields=(
+                        Field("label", "text", "Such as Main office.", max_length=100),
+                        Field("address", "text", "Street address.", max_length=200),
+                        Field("city", "text", "City.", max_length=100),
+                        Field("state", "text", "State or region.", max_length=50),
+                        Field("zip", "text", "Postal code.", max_length=20),
+                        Field("phone", "phone", "Phone number.", max_length=20),
+                    ),
+                ),
+            ),
+            required=("name",),
+            same_name="refuse",
+            create_title="Add practice",
+            update_title="Update practice",
+            create_description=(
+                "Add a medical practice or clinic to the shared directory. Only the "
+                f"name is required. {_SHARED} Returns the new record."
+            ),
+            update_description=(
+                f"Change a practice's details. {_SHARED} {_CHANGES_ONLY} {_AS_READ}"
+            ),
+        ),
+        Writable(
+            kind="pharmacies",
+            crud=pharmacy_crud,
+            create_schema=PharmacyCreate,
+            update_schema=PharmacyUpdate,
+            fields=(
+                Field(
+                    "name",
+                    "text",
+                    "The pharmacy's name, often with its place, such as CVS - Main "
+                    "Street; 3 to 150 characters.",
+                    max_length=150,
+                ),
+                Field("brand", "text", "The chain, or Independent.", max_length=50),
+                Field("street_address", "text", "Street address.", max_length=200),
+                Field("city", "text", "City.", max_length=100),
+                Field("state", "text", "State or region.", max_length=50),
+                Field("zip_code", "text", "Postal code.", max_length=10),
+                Field("country", "text", "Country.", max_length=50),
+                Field(
+                    "store_number", "text", "The chain's store number.", max_length=20
+                ),
+                Field("phone_number", "text", "Phone number.", max_length=20),
+                Field("fax_number", "text", "Fax number.", max_length=20),
+                Field("email", "text", "Email address."),
+                Field(
+                    "website", "text", "Website address; https is added if left out."
+                ),
+                Field("hours", "text", "Opening hours, as text.", max_length=200),
+                Field(
+                    "drive_through",
+                    "boolean",
+                    "Whether it has a drive-through.",
+                    non_nullable=True,
+                ),
+                Field(
+                    "twenty_four_hour",
+                    "boolean",
+                    "Whether it is open 24 hours.",
+                    non_nullable=True,
+                ),
+                Field(
+                    "specialty_services",
+                    "text",
+                    "Other services, such as vaccinations.",
+                    max_length=500,
+                ),
+            ),
+            required=("name",),
+            same_name="confirm",
+            create_title="Add pharmacy",
+            update_title="Update pharmacy",
+            create_description=(
+                "Add a pharmacy to the shared directory. Only the name is required. "
+                f"{_SHARED} Returns the new record."
+            ),
+            update_description=(
+                f"Change a pharmacy's details. {_SHARED} {_CHANGES_ONLY} {_AS_READ}"
+            ),
+        ),
     )
 }
 
@@ -2625,7 +2828,7 @@ def _check_owner(spec: Writable) -> None:
         return
     if spec.parent is None:
         category = REGISTRY.get(spec.kind)
-        if category is None or category.scope != spec.kind:
+        if category is None or (category.scope != spec.kind and not spec.shared):
             raise RuntimeError(f"{spec.kind}: not a kind with its own scope")
         return
     owner = REGISTRY.get(spec.parent.kind)
@@ -2677,10 +2880,17 @@ def _check() -> None:
             ):
                 raise RuntimeError(f"{spec.kind}: {name} is not a writable column")
         for name in spec.required:
-            if name not in {f.name for f in spec.fields}:
+            if name not in {f.name for f in spec.fields} | {
+                lookup.key for lookup in spec.lookups
+            }:
                 raise RuntimeError(f"{spec.kind}: required {name} is not a field")
+        for lookup in spec.lookups:
+            if not columns[lookup.column].nullable and lookup.key not in spec.required:
+                raise RuntimeError(f"{spec.kind}: {lookup.key} cannot be null")
+        if spec.same_name not in ("", "refuse", "confirm"):
+            raise RuntimeError(f"{spec.kind}: unknown same-name rule")
         for field in spec.fields:
-            if (field.kind == "object") != bool(field.fields):
+            if (field.kind in ("object", "objects")) != bool(field.fields):
                 raise RuntimeError(f"{spec.kind}: {field.name} has the wrong keys")
             if field.stored_empty and field.kind != "text":
                 raise RuntimeError(f"{spec.kind}: {field.name} is not text")

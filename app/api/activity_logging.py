@@ -127,6 +127,7 @@ def get_entity_description(entity_obj: Any, entity_type: str, action: str) -> st
         EntityType.BLOOD_DONATION: ["donation_date"],
         EntityType.IMAGING_STUDY: ["study_date"],
         "pharmacy": ["name"],
+        EntityType.PRACTICE: ["name"],
         "patient": ["first_name", "last_name"],  # Combine first and last name
         "user": ["full_name", "username"],
     }
@@ -185,6 +186,7 @@ def get_entity_description(entity_obj: Any, entity_type: str, action: str) -> st
                     EntityType.IMAGING_STUDY: "Imaging Study",
                     "vitals": "Vitals",
                     "pharmacy": "Pharmacy",
+                    EntityType.PRACTICE: "Practice",
                     "patient": "Patient",
                     "user": "User",
                 }
@@ -226,6 +228,7 @@ def get_entity_description(entity_obj: Any, entity_type: str, action: str) -> st
         EntityType.IMAGING_STUDY: "Imaging Study",
         "vitals": "Vitals",
         "pharmacy": "Pharmacy",
+        EntityType.PRACTICE: "Practice",
         "patient": "Patient",
         "user": "User",
     }

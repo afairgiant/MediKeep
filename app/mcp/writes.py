@@ -27,7 +27,7 @@ from typing import Any, Mapping, Optional
 
 import mcp_types
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.constants import LAB_TEST_COMPONENT_LIMITS
@@ -68,7 +68,6 @@ write_limiter = SlidingWindowRateLimiter(
 # The most records one create call on an inner kind takes
 MAX_BATCH = LAB_TEST_COMPONENT_LIMITS["MAX_BULK_COMPONENTS"]
 
-CREATE_ARGUMENTS = frozenset({"patient_id", "record"})
 UPDATE_ARGUMENTS = frozenset({"id", "updated_at", "changes"})
 # Where a record lives is never taken from the record itself
 _NEVER_IN_RECORD = ("patient_id", "id")
@@ -251,12 +250,32 @@ _BY_FIELD = {
 }
 
 
+def _entries(field: Field, value: Any) -> Optional[list[dict[str, Any]]]:
+    """A list of groups, every key of each checked and present; an empty list is null,
+    as the web form saves it. Every key, because the CRUD layer leaves unset ones out
+    of what it stores."""
+    if not isinstance(value, list):
+        raise ToolError(f"{field.name} must be a list of objects.")
+    if len(value) > field.maximum:
+        raise ToolError(f"{field.name} takes at most {int(field.maximum)} entries.")
+    entries = []
+    for index, item in enumerate(value):
+        name = f"{field.name}[{index}]"
+        sent = _group(replace(field, name=name, kind="object"), item)
+        if all(entry is None for entry in sent.values()):
+            raise ToolError(f"{name} holds nothing.")
+        entries.append({key.name: sent.get(key.name) for key in field.fields})
+    return entries or None
+
+
 def _checked(field: Field, value: Any) -> Any:
     """value, if it has the right JSON type and shape for field; null stays null."""
     if field.kind in ("tags", "list"):
         return _tags(field.name, value)
     if value is None:
         return None
+    if field.kind == "objects":
+        return _entries(field, value)
     if field.kind in _PARSERS:
         return _PARSERS[field.kind](field.name, value)
     if field.kind in _BY_FIELD:
@@ -336,7 +355,9 @@ def _linked(
     return record_id
 
 
-def _looked_up(db: Session, lookup: Lookup, raw: Any) -> Optional[int]:
+def _looked_up(
+    db: Session, lookup: Lookup, raw: Any, current: Optional[int] = None
+) -> Optional[int]:
     """The id of the entry of a shared list that raw names; no text is no entry.
 
     The name is compared here, whole and without regard to case, so that no
@@ -350,7 +371,10 @@ def _looked_up(db: Session, lookup: Lookup, raw: Any) -> Optional[int]:
     if not wanted:
         return None
     model = lookup.model
-    entries = db.execute(select(model.id, model.name).order_by(model.id)).all()
+    statement = select(model.id, model.name).order_by(model.id)
+    if lookup.active_only:
+        statement = statement.where(or_(model.is_active, model.id == current))
+    entries = db.execute(statement).all()
     for entry_id, name in entries:
         if name.casefold() == wanted:
             return entry_id
@@ -371,7 +395,11 @@ def _with_links(
     values = dict(sent)
     for lookup in spec.lookups:
         if lookup.key in values:
-            values[lookup.column] = _looked_up(db, lookup, values.pop(lookup.key))
+            current = None if row is None else getattr(row, lookup.column)
+            found = _looked_up(db, lookup, values.pop(lookup.key), current)
+            if found is None and lookup.key in spec.required:
+                raise ToolError(f"{lookup.key} is required.")
+            values[lookup.column] = found
     for link in spec.links:
         if link.key in values:
             values[link.column] = _linked(
@@ -399,6 +427,40 @@ def _messages(complaints: list, spec: Writable) -> str:
         name = columns.get(loc[0], loc[0]) if loc else None
         found.append(f"{name}: {text}" if name else text)
     return " ".join(found) or "The record is not valid."
+
+
+def _refuse_same_name(
+    db: Session,
+    principal: McpPrincipal,
+    spec: Writable,
+    name: str,
+    row_id: Optional[int] = None,
+) -> None:
+    """Refuse a name that another record of the kind has, ignoring case. The answer
+    gives those records' ids, not what they hold."""
+    wanted = name.strip().casefold()
+    model = spec.model
+    # Compared here, so that no character of a name acts as a wildcard
+    matches = [
+        encode_id(principal.token_id, spec.kind, record_id)
+        for record_id, other in db.execute(
+            select(model.id, model.name).order_by(model.id)
+        )
+        if record_id != row_id and other.strip().casefold() == wanted
+    ]
+    if not matches:
+        return
+    found = (
+        f"A {spec.label.lower()} with that name already exists "
+        f"(id {', '.join(matches[:5])}). Open it with get_record "
+        f"(category {spec.kind})"
+    )
+    if spec.same_name == "confirm":
+        raise ToolError(
+            f"{found}. If the person confirms this is a different one, send the "
+            "same call again with allow_same_name set to true."
+        )
+    raise ToolError(f"{found}, and use or change that one.")
 
 
 def _new_record(
@@ -582,9 +644,9 @@ def _activity(db: Session, spec: Writable, row: Any, action: str) -> dict[str, A
             "entity": logged,
         }
     return {
-        "patient_id": row.patient_id,
+        "patient_id": spec.patient_of(row),
         "entity_id": row.id,
-        "entity_type": REGISTRY[spec.kind].entity_type,
+        "entity_type": spec.entity_type,
         "action": action,
         "entity": row,
     }
@@ -611,6 +673,16 @@ def _written(
 # ---------------------------------------------------------------------------
 
 
+def _create_arguments(spec: Writable) -> frozenset[str]:
+    """The arguments create_<kind> takes besides those of an inner kind."""
+    names = {"record"}
+    if not spec.shared:
+        names.add("patient_id")
+    if spec.same_name == "confirm":
+        names.add("allow_same_name")
+    return frozenset(names)
+
+
 def create_record(
     spec: Writable, db: Session, principal: McpPrincipal, arguments: Mapping[str, Any]
 ) -> ToolResult:
@@ -620,9 +692,12 @@ def create_record(
         ToolError: a bad argument or value.
         NotFound: the patient, or a referenced record, cannot be used.
     """
-    reject_unknown(arguments, CREATE_ARGUMENTS)
+    reject_unknown(arguments, _create_arguments(spec))
     if "record" not in arguments:
         raise ToolError("record is required.")
+    allow_same_name = arguments.get("allow_same_name", False)
+    if not isinstance(allow_same_name, bool):
+        raise ToolError("allow_same_name must be true or false.")
     raw_patient = arguments.get("patient_id")
     if raw_patient is not None:
         raw_patient = check_text(raw_patient, "patient_id", MAX_ID_LENGTH)
@@ -635,12 +710,18 @@ def create_record(
     if spec.check_create is not None:
         spec.check_create(sent)
 
-    patient_id = patient_to_write(db, principal, spec.kind, raw_patient)
+    # A shared record belongs to no patient
+    patient_id = (
+        None if spec.shared else patient_to_write(db, principal, spec.kind, raw_patient)
+    )
     values = _with_links(db, principal, spec, sent, patient_id)
     values = {**values, **_stored_groups(spec, None, values)}
     filled = spec.fill_on_create(db, patient_id, values) if spec.fill_on_create else {}
-    data = {**filled, **values, "patient_id": patient_id}
-    checked = _new_record(spec, data, frozenset(values) | {"patient_id"})
+    owner = {} if spec.shared else {"patient_id": patient_id}
+    data = {**filled, **values, **owner}
+    checked = _new_record(spec, data, frozenset(values) | frozenset(owner))
+    if spec.same_name == "refuse" or (spec.same_name and not allow_same_name):
+        _refuse_same_name(db, principal, spec, checked.name)
 
     row = (
         spec.save_new(db, patient_id, checked)
@@ -763,7 +844,8 @@ def _lock_owner(
     """Lock the patient of the record an update or delete names, before anything of
     theirs is locked. Nothing for a record the token cannot use; the caller refuses it.
     """
-    if spec.standalone is not None:  # The record is the patient
+    # The record is the patient, or belongs to none
+    if spec.standalone is not None or spec.shared:
         return
     owner = REGISTRY[spec.parent.kind if spec.parent else spec.kind]
     # Columns only: a record loaded here would not be refreshed by the locking read
@@ -865,6 +947,13 @@ def update_record(
         stored = _stored_values(spec.create_schema, row)
         values = {**values, **spec.follow_on_change(stored, sent)}
     changes = _changes(spec, row, values)
+    # Names that must be unique stay so on a rename; a change of case is not one
+    if (
+        spec.same_name == "refuse"
+        and "name" in sent
+        and changes.name.casefold() != row.name.strip().casefold()
+    ):
+        _refuse_same_name(db, principal, spec, changes.name, row.id)
     try:
         row = spec.crud.update(db, db_obj=row, obj_in=changes)
     except MergedRuleError as e:
@@ -889,6 +978,15 @@ def _tags_schema(field: Field, nullable: bool) -> dict[str, Any]:
 def _field_schema(field: Field, nullable: bool) -> dict[str, Any]:
     if field.kind in ("tags", "list"):
         return _tags_schema(field, nullable)
+    if field.kind == "objects":
+        entry = _field_schema(replace(field, kind="object"), nullable=False)
+        entry.pop("description")
+        return {
+            "type": ["array", "null"],
+            "description": field.description,
+            "items": entry,
+            "maxItems": int(field.maximum),
+        }
     if field.kind == "object":
         return {
             "type": "object",
@@ -941,10 +1039,12 @@ def _record_schema(spec: Writable, for_create: bool) -> dict[str, Any]:
     properties.update({link.key: _link_schema(link) for link in spec.links})
     for lookup in spec.lookups:
         properties[lookup.key] = {
-            "type": ["string", "null"],
-            "maxLength": lookup.model.__table__.columns["name"].type.length,
+            "type": ("string" if lookup.key in spec.never_null else ["string", "null"]),
             "description": lookup.description,
         }
+        length = lookup.model.__table__.columns["name"].type.length
+        if length is not None:
+            properties[lookup.key]["maxLength"] = length
     schema: dict[str, Any] = {
         "type": "object",
         "properties": properties,
@@ -960,6 +1060,24 @@ def _record_schema(spec: Writable, for_create: bool) -> dict[str, Any]:
 def create_definition(spec: Writable) -> mcp_types.Tool:
     if spec.parent is not None:
         return _create_records_definition(spec, spec.parent)
+    extra = {}
+    if not spec.shared:
+        extra["patient_id"] = {
+            "type": "string",
+            "maxLength": MAX_ID_LENGTH,
+            "description": (
+                "A patient id from list_patients; needed only when the token covers "
+                "more than one patient."
+            ),
+        }
+    if spec.same_name == "confirm":
+        extra["allow_same_name"] = {
+            "type": "boolean",
+            "description": (
+                "Add it although one with the same name exists. Set it only after the "
+                "person confirms this is a different one."
+            ),
+        }
     return mcp_types.Tool(
         name=f"create_{spec.kind}",
         title=spec.create_title,
@@ -967,14 +1085,7 @@ def create_definition(spec: Writable) -> mcp_types.Tool:
         input_schema={
             "type": "object",
             "properties": {
-                "patient_id": {
-                    "type": "string",
-                    "maxLength": MAX_ID_LENGTH,
-                    "description": (
-                        "A patient id from list_patients; needed only when the "
-                        "token covers more than one patient."
-                    ),
-                },
+                **extra,
                 "record": _record_schema(spec, for_create=True),
             },
             "required": ["record"],

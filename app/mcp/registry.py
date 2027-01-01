@@ -113,6 +113,7 @@ class Category:
         return None
 
 
+PRACTICE_REF = Ref("linked_practice", "practice_id", "practices")
 PRACTITIONER_REF = Ref("practitioner", "practitioner_id", "practitioners")
 CONDITION_REF = Ref("condition", "condition_id", "conditions")
 PHARMACY_REF = Ref("pharmacy", "pharmacy_id", "pharmacies")
@@ -639,7 +640,7 @@ REGISTRY: dict[str, Category] = {
             default_sort="name",
             descending=False,
             name_fields=("name",),
-            refs=(Ref("linked_practice", "practice_id", "practices"),),
+            refs=(PRACTICE_REF,),
             computed={
                 "specialty": lambda row: (
                     row.specialty_rel.name if row.specialty_rel else None

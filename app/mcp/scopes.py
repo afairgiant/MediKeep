@@ -43,12 +43,12 @@ CATEGORIES: tuple[str, ...] = (
     "directory",
 )
 
-# Never more than read: deleting a document's metadata deletes the file, and the
-# directory is shared by every user.
-READ_ONLY_CATEGORIES = frozenset({"documents", "directory"})
+# Never more than read: deleting a document's metadata deletes the file.
+READ_ONLY_CATEGORIES = frozenset({"documents"})
 
-# Never more than write: deleting a patient deletes everything under it.
-NO_DELETE_CATEGORIES = frozenset({"patient"})
+# Never more than write: deleting a patient deletes everything under it, and the
+# directory is shared by every user.
+NO_DELETE_CATEGORIES = frozenset({"patient", "directory"})
 
 # Categories with tools that change records (app.mcp.writables checks it has exactly
 # these)
@@ -58,6 +58,7 @@ WRITABLE_CATEGORIES = frozenset(
         "allergies",
         "blood_donations",
         "conditions",
+        "directory",
         "emergency_contacts",
         "family_history",
         "imaging_studies",

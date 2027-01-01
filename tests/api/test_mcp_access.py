@@ -209,7 +209,7 @@ class TestAccessMatrix:
         "access",
         [
             {"patient": "delete"},  # never offered for patient details
-            {"directory": "write"},  # read only
+            {"directory": "delete"},  # never offered for the directory
             {"documents": "delete"},  # read only
             {"unknown": "read"},
             {"patient": "everything"},

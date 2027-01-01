@@ -64,6 +64,9 @@ MINIMAL = {
         "relationship": "friend",
         "phone_number": "555-0100",
     },
+    "practitioners": {"name": "Dr. Ada", "specialty_id": 1},
+    "practices": {"name": "Heart Clinic"},
+    "pharmacies": {"name": "Corner Pharmacy"},
     "procedures": {
         "patient_id": 1,
         "procedure_name": "Appendectomy",
@@ -84,13 +87,17 @@ OPTIONAL = [
 NAMES = [(kind, name) for kind, name in TEXT_FIELDS if name in WRITABLES[kind].required]
 
 
-PHONES = ("phone_number", "secondary_phone")
+PHONES = ("phone_number", "secondary_phone", "fax_number")
+# Already with a scheme, which the schemas would otherwise add
+ADDRESSES = ("website", "patient_portal_url")
 
 
 def _sample(name, length):
     """Text of that length which the field takes: not every field takes letters."""
     if name in PHONES:
         return "5" * length
+    if name in ADDRESSES:
+        return "http://" + "a" * max(length - 10, 1) + ".co"
     if name == "email":
         return "a" * (length - 5) + "@b.co"
     return "a" * length
@@ -127,7 +134,9 @@ def test_outer_spaces_are_not_kept(kind, name, schema_of):
 @pytest.mark.parametrize("kind, name", TEXT_FIELDS)
 def test_update_keeps_the_text_as_create_keeps_it(kind, name, capitals, padding):
     text = _sample(name, 8)
-    value = f"{padding}{text.title() if capitals else text}{padding}"
+    # An address is refused with its scheme in capitals, on create and update alike
+    titled = capitals and name not in ADDRESSES
+    value = f"{padding}{text.title() if titled else text}{padding}"
 
     assert _checked(kind, name, value, "update") == _checked(
         kind, name, value, "create"

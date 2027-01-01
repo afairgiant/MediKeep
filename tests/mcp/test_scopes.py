@@ -38,14 +38,14 @@ class TestCatalog:
     @pytest.mark.usefixtures("everything_implemented")
     def test_read_only_categories_never_offer_more_than_read(self):
         offered = {entry["category"]: entry["levels"] for entry in catalog()}
-        for category in ("documents", "directory"):
-            assert offered[category] == ["none", "read"]
+        assert offered["documents"] == ["none", "read"]
         assert offered["vitals"] == ["none", "read", "write", "delete"]
 
     @pytest.mark.usefixtures("everything_implemented")
-    def test_patient_details_are_never_offered_for_delete(self):
+    def test_patient_details_and_directory_are_never_offered_for_delete(self):
         offered = {entry["category"]: entry["levels"] for entry in catalog()}
         assert offered["patient"] == ["none", "read", "write"]
+        assert offered["directory"] == ["none", "read", "write"]
 
 
 class TestParse:
@@ -71,11 +71,12 @@ class TestParse:
             parse_scopes(raw)
 
     @pytest.mark.usefixtures("everything_implemented")
-    def test_documents_and_directory_stay_read_only(self):
+    def test_documents_stay_read_only_and_the_directory_has_no_delete(self):
         with pytest.raises(ScopeError):
             parse_scopes({"documents": "delete"})
+        assert parse_scopes({"directory": "write"}) == {"directory": W}
         with pytest.raises(ScopeError):
-            parse_scopes({"directory": "write"})
+            parse_scopes({"directory": "delete"})
 
     @pytest.mark.usefixtures("everything_implemented")
     def test_patient_details_can_be_written_but_never_deleted(self):

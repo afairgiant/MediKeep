@@ -73,6 +73,7 @@ const CATALOG: McpStatus['catalog'] = [
   { category: 'vitals', levels: ['none', 'read', 'write', 'delete'] },
   { category: 'allergies', levels: ['none'] },
   { category: 'directory', levels: ['none', 'read'] },
+  { category: 'documents', levels: ['none', 'read'] },
 ];
 
 const status = (overrides: Partial<McpStatus> = {}): McpStatus => ({
@@ -258,7 +259,7 @@ describe('access matrix', () => {
       within(row('allergies')).getByText('settings:mcp.matrix.notAvailable')
     ).toBeInTheDocument();
     expect(
-      within(row('directory')).getByText('settings:mcp.matrix.readOnly')
+      within(row('documents')).getByText('settings:mcp.matrix.readOnly')
     ).toBeInTheDocument();
     expect(
       within(row('patient')).queryByText('settings:mcp.matrix.readOnly')
@@ -283,7 +284,12 @@ describe('access matrix', () => {
     );
 
     expect(setMcpAccess).toHaveBeenCalledWith(
-      { patient: 'write', vitals: 'delete', directory: 'read' },
+      {
+        patient: 'write',
+        vitals: 'delete',
+        directory: 'read',
+        documents: 'read',
+      },
       { current_password: 'pw' }
     );
   });

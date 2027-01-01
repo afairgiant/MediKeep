@@ -18,7 +18,7 @@ import {
 import './McpAccessRows.css';
 
 // These never go above read, whatever the server comes to offer elsewhere
-const READ_ONLY = new Set(['documents', 'directory']);
+const READ_ONLY = new Set(['documents']);
 
 // Browsers change the choice on all four arrow keys. Here up and down move to the
 // row above or below instead, leaving every level as it is.
