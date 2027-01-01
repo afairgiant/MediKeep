@@ -268,9 +268,9 @@ class Writable:  # pylint: disable=too-many-instance-attributes
     ] = None
     # Set for a writable with no registry entry: it says what the entry would
     standalone: Optional[Standalone] = None
-    # What a name another record of the kind already has (ignoring case) does:
-    # "refuse", or "confirm" to allow it when the agent says it is a different one
-    same_name: str = ""
+    # Refuse a create or rename to a name another record of the kind has,
+    # ignoring case
+    unique_name: bool = False
 
     @property
     def shared(self) -> bool:
@@ -2648,7 +2648,8 @@ WRITABLES: dict[str, Writable] = {
                 Field(
                     "name",
                     "text",
-                    "The practitioner's full name; 2 to 100 characters.",
+                    "The practitioner's full name; 2 to 100 characters. No two may share "
+                    "one.",
                     max_length=100,
                 ),
                 Field(
@@ -2685,7 +2686,7 @@ WRITABLES: dict[str, Writable] = {
                 ),
             ),
             links=(PRACTICE_REF,),
-            same_name="confirm",
+            unique_name=True,
             create_title="Add practitioner",
             update_title="Update practitioner",
             create_description=(
@@ -2745,7 +2746,7 @@ WRITABLES: dict[str, Writable] = {
                 ),
             ),
             required=("name",),
-            same_name="refuse",
+            unique_name=True,
             create_title="Add practice",
             update_title="Update practice",
             create_description=(
@@ -2766,7 +2767,7 @@ WRITABLES: dict[str, Writable] = {
                     "name",
                     "text",
                     "The pharmacy's name, often with its place, such as CVS - Main "
-                    "Street; 3 to 150 characters.",
+                    "Street; 3 to 150 characters. No two may share one.",
                     max_length=150,
                 ),
                 Field("brand", "text", "The chain, or Independent.", max_length=50),
@@ -2805,7 +2806,7 @@ WRITABLES: dict[str, Writable] = {
                 ),
             ),
             required=("name",),
-            same_name="confirm",
+            unique_name=True,
             create_title="Add pharmacy",
             update_title="Update pharmacy",
             create_description=(
@@ -2887,8 +2888,6 @@ def _check() -> None:
         for lookup in spec.lookups:
             if not columns[lookup.column].nullable and lookup.key not in spec.required:
                 raise RuntimeError(f"{spec.kind}: {lookup.key} cannot be null")
-        if spec.same_name not in ("", "refuse", "confirm"):
-            raise RuntimeError(f"{spec.kind}: unknown same-name rule")
         for field in spec.fields:
             if (field.kind in ("object", "objects")) != bool(field.fields):
                 raise RuntimeError(f"{spec.kind}: {field.name} has the wrong keys")

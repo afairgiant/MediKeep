@@ -96,21 +96,6 @@ class TestAccess:
                 "patient_id" not in tools[f"create_{kind}"]["inputSchema"]["properties"]
             )
 
-    def test_only_people_and_pharmacies_take_the_same_name_flag(self, world, writer):
-        tools = _tools(world.client, writer[1])
-
-        offered = {
-            kind: "allow_same_name"
-            in tools[f"create_{kind}"]["inputSchema"]["properties"]
-            for kind in KINDS
-        }
-
-        assert offered == {
-            "practitioners": True,
-            "practices": False,
-            "pharmacies": True,
-        }
-
     @pytest.mark.parametrize("kind", KINDS)
     @pytest.mark.parametrize(
         "matrix, patients",
@@ -302,32 +287,22 @@ class TestCreateAndUpdate:
 
 
 class TestSameName:
-    @pytest.mark.parametrize("kind", ["practitioners", "pharmacies"])
-    def test_a_second_of_a_name_needs_the_flag(self, world, writer, kind):
+    @pytest.mark.parametrize("kind", list(KINDS))
+    def test_a_second_of_a_name_is_refused(self, world, writer, kind):
         row = world.directory[kind]
         record = {**KINDS[kind][1], "name": f" {row.name.upper()} "}
 
         error = _refused(world, writer, kind, record)
-        added = _create(world, writer, kind, record, allow_same_name=True)
 
         assert _opaque(writer[0], kind, row) in error
-        assert "allow_same_name" in error
-        assert added["name"] == row.name.upper()
+        assert "already exists" in error
 
-    def test_a_second_practice_of_a_name_is_always_refused(self, world, writer):
-        row = world.directory["practices"]
+    @pytest.mark.parametrize("kind", list(KINDS))
+    def test_a_record_cannot_take_anothers_name(self, world, writer, kind):
+        row = world.directory[kind]
+        other = _create(world, writer, kind, {**KINDS[kind][1], "name": "Lake Clinic"})
 
-        error = _refused(world, writer, "practices", {"name": "heart clinic"})
-
-        assert _opaque(writer[0], "practices", row) in error
-        assert "allow_same_name" not in error
-
-    def test_a_practice_cannot_take_anothers_name(self, world, writer):
-        other = _create(world, writer, "practices", {"name": "Lake Clinic"})
-
-        error = _error(
-            _update(world, writer, "practices", other, {"name": "HEART CLINIC"})
-        )
+        error = _error(_update(world, writer, kind, other, {"name": row.name.upper()}))
 
         assert "already exists" in error
 

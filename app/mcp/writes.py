@@ -450,17 +450,11 @@ def _refuse_same_name(
     ]
     if not matches:
         return
-    found = (
+    raise ToolError(
         f"A {spec.label.lower()} with that name already exists "
         f"(id {', '.join(matches[:5])}). Open it with get_record "
-        f"(category {spec.kind})"
+        f"(category {spec.kind}), and use or change that one."
     )
-    if spec.same_name == "confirm":
-        raise ToolError(
-            f"{found}. If the person confirms this is a different one, send the "
-            "same call again with allow_same_name set to true."
-        )
-    raise ToolError(f"{found}, and use or change that one.")
 
 
 def _new_record(
@@ -678,8 +672,6 @@ def _create_arguments(spec: Writable) -> frozenset[str]:
     names = {"record"}
     if not spec.shared:
         names.add("patient_id")
-    if spec.same_name == "confirm":
-        names.add("allow_same_name")
     return frozenset(names)
 
 
@@ -695,9 +687,6 @@ def create_record(
     reject_unknown(arguments, _create_arguments(spec))
     if "record" not in arguments:
         raise ToolError("record is required.")
-    allow_same_name = arguments.get("allow_same_name", False)
-    if not isinstance(allow_same_name, bool):
-        raise ToolError("allow_same_name must be true or false.")
     raw_patient = arguments.get("patient_id")
     if raw_patient is not None:
         raw_patient = check_text(raw_patient, "patient_id", MAX_ID_LENGTH)
@@ -720,7 +709,7 @@ def create_record(
     owner = {} if spec.shared else {"patient_id": patient_id}
     data = {**filled, **values, **owner}
     checked = _new_record(spec, data, frozenset(values) | frozenset(owner))
-    if spec.same_name == "refuse" or (spec.same_name and not allow_same_name):
+    if spec.unique_name:
         _refuse_same_name(db, principal, spec, checked.name)
 
     row = (
@@ -949,7 +938,7 @@ def update_record(
     changes = _changes(spec, row, values)
     # Names that must be unique stay so on a rename; a change of case is not one
     if (
-        spec.same_name == "refuse"
+        spec.unique_name
         and "name" in sent
         and changes.name.casefold() != row.name.strip().casefold()
     ):
@@ -1068,14 +1057,6 @@ def create_definition(spec: Writable) -> mcp_types.Tool:
             "description": (
                 "A patient id from list_patients; needed only when the token covers "
                 "more than one patient."
-            ),
-        }
-    if spec.same_name == "confirm":
-        extra["allow_same_name"] = {
-            "type": "boolean",
-            "description": (
-                "Add it although one with the same name exists. Set it only after the "
-                "person confirms this is a different one."
             ),
         }
     return mcp_types.Tool(
