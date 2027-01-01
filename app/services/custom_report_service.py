@@ -21,6 +21,7 @@ from app.core.utils.datetime_utils import (
     get_utc_now,
 )
 from app.crud.user_preferences import user_preferences as user_preferences_crud
+from app.crud.vitals import vitals as vitals_crud
 from app.models.models import (
     Allergy,
     Condition,
@@ -1338,6 +1339,10 @@ class CustomReportService:
 
             logger.debug(f"Processed record {record.id}")
             result.append(record_dict)
+
+        if category == "vitals":
+            for record_dict, bmi in zip(result, vitals_crud.get_bmis(self.db, records)):
+                record_dict["bmi"] = bmi
 
         return result
 

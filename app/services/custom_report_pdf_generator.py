@@ -1620,19 +1620,9 @@ class CustomReportPDFGenerator:
             if a1c is not None:
                 details.append([f"{t.field('a1c')}:", f"{a1c}%"])
 
-            # BMI (recalculate if metric)
+            # BMI (no unit, so the same in both systems)
             bmi = record.get("bmi")
             if bmi is not None:
-                if (
-                    self.unit_system == "metric"
-                    and record.get("weight")
-                    and record.get("height")
-                ):
-                    weight_kg = UnitConverter.lbs_to_kg(record["weight"])
-                    height_cm = UnitConverter.inches_to_cm(record["height"])
-                    recalc = UnitConverter.calculate_bmi(weight_kg, height_cm)
-                    if recalc is not None:
-                        bmi = recalc
                 details.append([f"{t.field('bmi')}:", str(bmi)])
 
             # Pain scale (universal - 0-10)

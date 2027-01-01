@@ -669,7 +669,6 @@ const Vitals = () => {
             onClose={handleCloseTrendsPanel}
             vitalType={selectedVitalType}
             patientId={currentPatient.id}
-            patientHeight={currentPatient.height}
           />
         )}
       </Stack>

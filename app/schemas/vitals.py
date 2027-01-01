@@ -22,6 +22,10 @@ VALID_GLUCOSE_CONTEXTS = {"fasting", "before_meal", "after_meal", "random"}
 BMI_MIN = 10.0
 BMI_MAX = 100.0
 
+# Inches
+HEIGHT_MIN = 12.0
+HEIGHT_MAX = 108.0
+
 
 def _validate_glucose_context_strict(v):
     """Shared strict validator for glucose context on write operations."""
@@ -110,7 +114,7 @@ class VitalsBase(BaseModel):
         """Validate height (stored as inches, converted from user's preferred units)"""
         if v is not None:
             # Allow up to 2 decimal places for precision from metric conversion
-            if v < 12.0 or v > 108.0:
+            if v < HEIGHT_MIN or v > HEIGHT_MAX:
                 raise ValueError("Height must be between 12-108 inches")
         return v
 
@@ -261,6 +265,8 @@ class VitalsResponse(read_model(VitalsBase)):
     id: int
     # Set when the reading comes from a blood donation; never accepted on write
     blood_donation_id: Optional[int] = None
+    # Set by CRUDVitals.attach_bmi_heights; may be an estimate, unlike height
+    bmi_height: Optional[float] = None
     created_at: datetime
     updated_at: datetime
 
