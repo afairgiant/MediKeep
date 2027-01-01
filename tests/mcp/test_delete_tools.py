@@ -33,6 +33,7 @@ from app.models.sharing import FamilyHistoryShare, Invitation
 from app.services.generic_entity_file_service import FILE_ENTITY_SOURCES
 from app.services.imaging_import_service import IMAGING_WRITE_LOCK
 from app.services.imaging_storage import study_directory
+from tests.row_lock_recorder import recorded_locks
 from tests.mcp.conftest import call_tool, make_patient, tool_data, tool_error
 from tests.mcp.factories import READ_EVERYTHING, make_records
 from tests.mcp.test_write_tools import _agent_entries, _rpc, _tools
@@ -623,6 +624,23 @@ class TestSymptomOccurrences:
             world, token[1], "symptoms", _opaque(token[0], "symptoms", symptom)
         )
         return record["occurrences"][0]
+
+    def test_deleting_a_symptom_locks_its_episodes_first(self, world, deleter):
+        """An edit of an episode locks it and then the symptom; the other order
+        could deadlock. SQLite ignores row locks, so the order asked for is checked."""
+        symptom = world.records["symptoms"]
+        self._occurrence(world, deleter)
+        seen = _read(
+            world, deleter[1], "symptoms", _opaque(deleter[0], "symptoms", symptom)
+        )
+        with recorded_locks() as locked:
+            result = _delete(
+                world, deleter[1], "symptoms", seen["id"], seen["updated_at"]
+            )
+
+        assert result.get("isError") is not True, result
+        assert locked[0] == "patients"
+        assert locked.index("symptom_occurrences") < locked.index("symptoms")
 
     def test_an_occurrence_is_deleted_and_its_symptom_stays(
         self, world, deleter, db_session

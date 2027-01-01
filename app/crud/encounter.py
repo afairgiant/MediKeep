@@ -3,6 +3,7 @@ from typing import List, Optional, Type
 from sqlalchemy import and_
 from sqlalchemy.orm import Session
 
+from app.core.database.row_locks import add_in_id_order
 from app.crud.base import CRUDBase
 from app.crud.base_tags import TagFilterMixin
 from app.crud.utils import get_recent_records
@@ -154,7 +155,7 @@ class CRUDEncounterLabResult(
     ) -> List[EncounterLabResult]:
         """Bulk create relationships, skipping existing ones"""
         created = []
-        for lab_result_id in lab_result_ids:
+        for lab_result_id in dict.fromkeys(lab_result_ids):
             existing = self.get_by_encounter_and_lab_result(
                 db, encounter_id=encounter_id, lab_result_id=lab_result_id
             )
@@ -165,9 +166,9 @@ class CRUDEncounterLabResult(
                     purpose=purpose,
                     relevance_note=relevance_note,
                 )
-                db.add(obj)
                 created.append(obj)
         if created:
+            add_in_id_order(db, created, "lab_result_id")
             db.commit()
             for obj in created:
                 db.refresh(obj)
@@ -245,9 +246,9 @@ class CRUDEncounterLink(CRUDBase[Base, EncounterLinkUpdate, EncounterLinkUpdate]
             ):
                 continue
             obj = self._new_link(owner_id, entity_id, relevance_note)
-            db.add(obj)
             created.append(obj)
         if created:
+            add_in_id_order(db, created, "encounter_id", self.entity_fk)
             db.commit()
             for obj in created:
                 db.refresh(obj)

@@ -504,7 +504,6 @@
       "turnedOn": "MCP aktiverat för den här instansen"
     },
     "loadFailed": "Det gick inte att läsa in inställningarna för AI-åtkomst (MCP)",
-    "preview": "Förhandsversion",
     "subtitle": "Åtkomst till journaler för AI-agenter via Model Context Protocol",
     "title": "AI-åtkomst (MCP)",
     "tokenLifetime": {
@@ -533,21 +532,15 @@
       },
       "selectPage": "Välj alla på den här sidan",
       "selectUser": "Välj {{username}}",
-      "allUsersMenu": "Alla användare",
       "actions": {
         "allow": "Tillåt",
         "disallow": "Tillåt inte",
         "revoke": "Återkalla tokens"
       },
       "allActions": {
-        "allow": "Tillåt alla användare",
-        "disallow": "Tillåt ingen användare",
         "revoke": "Återkalla alla tokens"
       },
       "confirm": {
-        "allowAll": "Alla användare som finns nu kan då slå på AI-åtkomst, även de som sökningen eller filtret inte visar. Användare som läggs till senare är till att börja med inte tillåtna.",
-        "disallowAll": "Det gäller alla användare, även de som sökningen eller filtret inte visar. Deras tokens återkallas och AI-åtkomsten stängs av. Användare får en avisering om de har den händelsen påslagen.",
-        "revokeAll": "Alla tokens för alla användare återkallas, även för dem som sökningen eller filtret inte visar. Deras agenter förlorar åtkomsten direkt. Användare får en avisering om de har den händelsen påslagen.",
         "disallow_one": "Tillåt inte {{count}} användare? Användarens tokens återkallas och AI-åtkomsten stängs av. En avisering skickas om händelsen är påslagen.",
         "disallow_other": "Tillåt inte {{count}} användare? Deras tokens återkallas och AI-åtkomsten stängs av. De får en avisering om händelsen är påslagen.",
         "revoke_one": "Återkalla alla tokens för {{count}} användare? Agenterna förlorar åtkomsten direkt. En avisering skickas om händelsen är påslagen.",

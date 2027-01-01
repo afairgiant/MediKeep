@@ -43,6 +43,7 @@ from app.mcp.record_args import (
 )
 from app.mcp.records import (
     child_statement,
+    lock_patient,
     patient_to_write,
     record_statement,
     record_to_write,
@@ -299,7 +300,12 @@ def _fields(spec: Writable, raw: Any, where: str) -> dict[str, Any]:
 
 
 def _linked(
-    db: Session, principal: McpPrincipal, link: Ref, raw: Any, patient_id: int
+    db: Session,
+    principal: McpPrincipal,
+    link: Ref,
+    raw: Any,
+    patient_id: int,
+    row: Any = None,
 ) -> Optional[int]:
     """The database id of a referenced record the token can read, of this patient.
 
@@ -320,8 +326,12 @@ def _linked(
     statement = select(target.model.id).where(target.model.id == record_id)
     if target.patient_scoped:
         statement = statement.where(target.model.patient_id == patient_id)
-    # Locked so it cannot be deleted before the write lands
-    if db.scalar(statement.with_for_update(read=True, key_share=True)) is None:
+    # Locked so it cannot be deleted before the write lands. Not when the record being
+    # changed already names it: a delete then waits for that record, which is locked, and
+    # locking the two in the other order here would deadlock with it
+    if row is None or getattr(row, link.column) != record_id:
+        statement = statement.with_for_update(read=True, key_share=True)
+    if db.scalar(statement) is None:
         raise NotFound(subject, target.kind, "reference_not_found_or_not_allowed")
     return record_id
 
@@ -354,6 +364,7 @@ def _with_links(
     spec: Writable,
     sent: dict[str, Any],
     patient_id: int,
+    row: Any = None,
 ) -> dict[str, Any]:
     """sent with each reference's key replaced by its column and database id, and
     each name from a shared list by the id of its entry."""
@@ -364,7 +375,7 @@ def _with_links(
     for link in spec.links:
         if link.key in values:
             values[link.column] = _linked(
-                db, principal, link, values.pop(link.key), patient_id
+                db, principal, link, values.pop(link.key), patient_id, row
             )
     return values
 
@@ -746,6 +757,24 @@ def _record_query(principal: McpPrincipal, spec: Writable, record_id: int):
     )
 
 
+def _lock_owner(
+    db: Session, principal: McpPrincipal, spec: Writable, record_id: int
+) -> None:
+    """Lock the patient of the record an update or delete names, before anything of
+    theirs is locked. Nothing for a record the token cannot use; the caller refuses it.
+    """
+    if spec.standalone is not None:  # The record is the patient
+        return
+    owner = REGISTRY[spec.parent.kind if spec.parent else spec.kind]
+    # Columns only: a record loaded here would not be refreshed by the locking read
+    query = _record_query(principal, spec, record_id)
+    found = db.execute(
+        query.with_only_columns(spec.model.id, owner.model.patient_id)
+    ).first()
+    if found is not None:
+        lock_patient(db, principal, found.patient_id, spec.kind)
+
+
 def _row_as_read(
     db: Session,
     principal: McpPrincipal,
@@ -767,6 +796,7 @@ def _row_as_read(
     record_id = decode_id(principal.token_id, spec.id_kind, opaque)
     if record_id is None:
         raise NotFound(subject, spec.kind, "invalid_id")
+    _lock_owner(db, principal, spec, record_id)
     # Locked until the write lands, so the check below cannot go stale. Only the
     # record's own table: PostgreSQL refuses to lock the outer side of a join.
     row = db.scalars(
@@ -829,7 +859,7 @@ def update_record(
     if spec.check_update is not None:
         spec.check_update(db, row, sent)
     patient_id = spec.patient_of(row)
-    values = _with_links(db, principal, spec, sent, patient_id)
+    values = _with_links(db, principal, spec, sent, patient_id, row)
     values = {**values, **_stored_groups(spec, row, values)}
     if spec.follow_on_change is not None:
         stored = _stored_values(spec.create_schema, row)

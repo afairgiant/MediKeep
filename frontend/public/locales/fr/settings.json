@@ -320,7 +320,6 @@
     }
   },
   "mcp": {
-    "preview": "Aperçu",
     "insecure": "Cette page n'utilise pas HTTPS. Les jetons et les dossiers circuleraient sans chiffrement.",
     "saveFailed": "Impossible d'enregistrer la modification. Veuillez réessayer.",
     "categories": {

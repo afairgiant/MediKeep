@@ -504,7 +504,6 @@
       "turnedOn": "MCP für diese Instanz eingeschaltet"
     },
     "loadFailed": "Die Einstellungen für den KI-Zugriff (MCP) konnten nicht geladen werden",
-    "preview": "Vorschau",
     "subtitle": "Zugriff auf medizinische Unterlagen für KI-Agenten über das Model Context Protocol",
     "title": "KI-Zugriff (MCP)",
     "tokenLifetime": {
@@ -533,21 +532,15 @@
       },
       "selectPage": "Alle auf dieser Seite auswählen",
       "selectUser": "{{username}} auswählen",
-      "allUsersMenu": "Alle Benutzer",
       "actions": {
         "allow": "Erlauben",
         "disallow": "Verbieten",
         "revoke": "Token widerrufen"
       },
       "allActions": {
-        "allow": "Alle Benutzer erlauben",
-        "disallow": "Allen Benutzern verbieten",
         "revoke": "Alle Token widerrufen"
       },
       "confirm": {
-        "allowAll": "Alle derzeit vorhandenen Benutzer können dann den KI-Zugriff einschalten, auch diejenigen, die Suche oder Filter nicht anzeigen. Später angelegte Benutzer sind zunächst nicht erlaubt.",
-        "disallowAll": "Dies betrifft alle Benutzer, auch die, die Suche oder Filter nicht anzeigen. Ihre Token werden widerrufen und der KI-Zugriff wird ausgeschaltet. Benutzer werden benachrichtigt, wenn sie dieses Ereignis aktiviert haben.",
-        "revokeAll": "Dies widerruft alle Token aller Benutzer, auch derer, die Suche oder Filter nicht anzeigen. Ihre Agenten verlieren sofort den Zugriff. Benutzer werden benachrichtigt, wenn sie dieses Ereignis aktiviert haben.",
         "disallow_one": "{{count}} Benutzer den KI-Zugriff verbieten? Die Token werden widerrufen und der KI-Zugriff wird ausgeschaltet. Eine Benachrichtigung folgt, wenn dieses Ereignis aktiviert ist.",
         "disallow_other": "{{count}} Benutzern den KI-Zugriff verbieten? Ihre Token werden widerrufen und der KI-Zugriff wird ausgeschaltet. Sie werden benachrichtigt, wenn sie dieses Ereignis aktiviert haben.",
         "revoke_one": "Alle Token von {{count}} Benutzer widerrufen? Die Agenten verlieren sofort den Zugriff. Eine Benachrichtigung folgt, wenn dieses Ereignis aktiviert ist.",

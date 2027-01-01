@@ -5,6 +5,7 @@ from typing import List, Optional, Tuple, Type
 from sqlalchemy import and_
 from sqlalchemy.orm import Session, load_only, selectinload
 
+from app.core.database.row_locks import add_in_id_order
 from app.crud.base import CRUDBase
 from app.crud.base_tags import TagFilterMixin
 from app.models.associations import (
@@ -174,9 +175,9 @@ class CRUDImagingStudyLink(
             ):
                 continue
             obj = self._new_link(owner_id, entity_id, relevance_note)
-            db.add(obj)
             created.append(obj)
         if created:
+            add_in_id_order(db, created, "imaging_study_id", self.entity_fk)
             db.commit()
             for obj in created:
                 db.refresh(obj)

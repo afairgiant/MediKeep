@@ -320,7 +320,6 @@
     }
   },
   "mcp": {
-    "preview": "Förhandsversion",
     "insecure": "Den här sidan använder inte HTTPS. Tokens och uppgifter skulle skickas okrypterade.",
     "saveFailed": "Det gick inte att spara ändringen. Försök igen.",
     "categories": {

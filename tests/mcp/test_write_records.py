@@ -25,12 +25,14 @@ from app.models.clinical import (
     Condition,
     Immunization,
     StandardizedVaccine,
+    Medication,
 )
 from app.models.family import FamilyMember
 from app.models.injuries import Injury
 from app.models.patient import EmergencyContact, Insurance
 from app.models.procedures import MedicalEquipment, Treatment
 from app.schemas.medical_equipment import EQUIPMENT_TYPES
+from tests.row_lock_recorder import recorded_locks
 from tests.mcp.conftest import call_tool, make_patient, tool_data, tool_error
 from tests.mcp.factories import READ_EVERYTHING
 from tests.mcp.test_write_tools import _agent_entries, _opaque, _rpc, _tools
@@ -917,6 +919,44 @@ class TestTreatments:
 
 
 class TestAllergies:
+    def test_only_a_changed_medication_is_locked(self, world, writer, db_session):
+        """Locking the one the allergy already names deadlocks with its delete: the
+        delete holds the medication and waits for the allergy. SQLite ignores row
+        locks, so the locks asked for are checked."""
+        allergy = world.records["allergies"]
+        current = _opaque(writer[0], "medications", world.records["medications"])
+        second = Medication(
+            patient_id=world.patient.id, medication_name="Aspirin", status="active"
+        )
+        db_session.add(second)
+        db_session.commit()
+        other = _opaque(writer[0], "medications", second)
+
+        def update(medication):
+            """The locks the update asked for."""
+            opaque = _opaque(writer[0], "allergies", allergy)
+            seen = tool_data(
+                world.client,
+                writer[1],
+                "get_record",
+                {"category": "allergies", "id": opaque},
+            )["record"]["updated_at"]
+            with recorded_locks() as locked:
+                tool_data(
+                    world.client,
+                    writer[1],
+                    "update_allergies",
+                    {
+                        "id": opaque,
+                        "updated_at": seen,
+                        "changes": {"medication": medication},
+                    },
+                )
+            return locked
+
+        assert update(current) == ["patients", "allergies"]
+        assert update(other) == ["patients", "allergies", "medications"]
+
     def test_no_reaction_is_the_empty_text_the_form_saves(
         self, world, writer, db_session
     ):

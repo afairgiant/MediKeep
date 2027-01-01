@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Badge, Group, Stack, Switch } from '@mantine/core';
+import { Alert, Stack, Switch } from '@mantine/core';
 import { Card } from '../../ui';
 import { useDateFormat } from '../../../hooks/useDateFormat';
 import { setMcpEnabled, type McpStatus } from '../../../services/api/mcpApi';
@@ -55,14 +55,7 @@ const McpAccessStatus = ({ status, onChange }: McpAccessStatusProps) => {
   return (
     <Card>
       <div className="settings-section">
-        <Group gap="xs" mb="sm">
-          <h3 className="settings-section-title" style={{ marginBottom: 0 }}>
-            {t('mcp.status.title')}
-          </h3>
-          <Badge variant="light" color="orange">
-            {t('mcp.preview')}
-          </Badge>
-        </Group>
+        <h3 className="settings-section-title">{t('mcp.status.title')}</h3>
         <Stack gap="sm">
           {notice && (
             <Alert color="orange" data-testid="mcp-notice">

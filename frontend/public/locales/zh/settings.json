@@ -320,7 +320,6 @@
     }
   },
   "mcp": {
-    "preview": "预览",
     "insecure": "此页面未使用 HTTPS。令牌和记录将以未加密方式传输。",
     "saveFailed": "无法保存您的更改，请重试。",
     "categories": {

@@ -320,7 +320,6 @@
     }
   },
   "mcp": {
-    "preview": "Preview",
     "insecure": "This page is not using HTTPS. Tokens and records would travel unencrypted.",
     "saveFailed": "Could not save your change. Please try again.",
     "categories": {

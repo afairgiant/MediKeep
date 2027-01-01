@@ -24,6 +24,7 @@ from app.models.clinical import Condition, Encounter
 from app.models.labs import LabResult
 from tests.mcp.conftest import JsonLog, call_tool, make_patient, tool_data
 from tests.mcp.factories import READ_EVERYTHING
+from tests.row_lock_recorder import recorded_locks
 from tests.mcp.test_write_tools import _agent_entries, _rpc, _tools
 
 
@@ -1221,6 +1222,25 @@ class TestRemove:
             "which this token does not have."
         )
         assert len(_rows(db_session, EncounterLabResult)) == 1
+
+
+class TestLocks:
+    """A web delete of a record holds its link rows and then wants the record, so a
+    change or removal that locked the record first would deadlock with it."""
+
+    @pytest.mark.parametrize("call", ["update", "remove"])
+    def test_a_change_to_a_link_leaves_the_records_unlocked(
+        self, world, linker, linked, call
+    ):
+        with recorded_locks() as locked:
+            result = (
+                _update(world, linker, linked, {"note": "Second"})
+                if call == "update"
+                else _remove(world, linker, linked)
+            )
+
+        assert result.get("isError") is not True, result
+        assert locked == ["patients", "encounter_lab_results"]
 
 
 class TestVisitWithCondition:

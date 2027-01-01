@@ -32,8 +32,10 @@ from sqlalchemy.orm import Session
 
 from app.api.activity_logging import get_entity_description
 from app.core.database.advisory_lock import UPLOADS_RESTORE_LOCK_KEY, try_advisory_lock
+from app.core.database.row_locks import lock_for_delete
 from app.core.utils.rate_limit import SlidingWindowRateLimiter
 from app.mcp.db import mcp_engine, mcp_write_session
+from app.mcp.ids import decode_id
 from app.mcp.link_pairs import LINKS
 from app.mcp.principal import McpPrincipal
 from app.mcp.record_args import MAX_ID_LENGTH, check_text, reject_unknown
@@ -41,7 +43,13 @@ from app.mcp.registry import REGISTRY
 from app.mcp.result import ToolError, ToolResult
 from app.mcp.scopes import DELETABLE_CATEGORIES, WRITABLE_CATEGORIES
 from app.mcp.writables import WRITABLES, Writable
-from app.mcp.writes import _activity, _row_as_read, _updated_at
+from app.mcp.writes import (
+    _activity,
+    _lock_owner,
+    _record_query,
+    _row_as_read,
+    _updated_at,
+)
 from app.models.activity_log import ActionType
 from app.services.attachment_cleanup import (
     PendingAttachments,
@@ -128,6 +136,22 @@ def _trash_attachments(
     return run
 
 
+def _lock(db: Session, principal: McpPrincipal, spec: Writable, opaque: str) -> None:
+    """Take the delete's locks before the record is read, in the order the web app's
+    delete takes them (app.core.database.row_locks). Nothing is locked for a record
+    the token cannot use; the caller refuses it.
+    """
+    record_id = decode_id(principal.token_id, spec.id_kind, opaque)
+    if record_id is None:
+        return
+    # Ids only: a record loaded here would not be refreshed by the locking read
+    query = _record_query(principal, spec, record_id)
+    if db.scalar(query.with_only_columns(spec.model.id)) is None:
+        return
+    _lock_owner(db, principal, spec, record_id)
+    lock_for_delete(db, spec.model, record_id)
+
+
 def delete_record(
     spec: Writable, db: Session, principal: McpPrincipal, arguments: Mapping[str, Any]
 ) -> ToolResult:
@@ -144,6 +168,7 @@ def delete_record(
     opaque = check_text(arguments["id"], "id", MAX_ID_LENGTH)
     seen = _updated_at(arguments["updated_at"], spec.reading)
 
+    _lock(db, principal, spec, opaque)
     row = _row_as_read(db, principal, spec, opaque, seen, "deleted")
     if spec.check_existing is not None:
         spec.check_existing(principal, row, "deleted")

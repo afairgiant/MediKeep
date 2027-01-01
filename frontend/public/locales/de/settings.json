@@ -320,7 +320,6 @@
     }
   },
   "mcp": {
-    "preview": "Vorschau",
     "insecure": "Diese Seite verwendet kein HTTPS. Token und Daten würden unverschlüsselt übertragen.",
     "saveFailed": "Ihre Änderung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
     "categories": {

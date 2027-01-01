@@ -28,6 +28,7 @@ from tests.mcp.test_links import (
     _update,
     _updated,
 )
+from tests.row_lock_recorder import recorded_locks
 from tests.mcp.test_write_tools import _agent_entries, _tools
 
 _WRITES = {
@@ -187,6 +188,16 @@ class TestPrescriberAndPharmacy:
         )
         assert changed["attributes"]["pharmacy"] is None
         assert changed["attributes"]["prescriber"]["id"] == sent["prescriber"]
+
+    def test_a_resent_prescriber_is_not_locked(self, world, writer, treatment):
+        """A delete of the practitioner holds them and then wants the link row."""
+        prescriber = _references(world, writer)["prescriber"]
+        made = _medication_link(world, writer, treatment, prescriber=prescriber)
+
+        with recorded_locks() as locked:
+            _updated(world, writer, made, {"attributes": {"prescriber": prescriber}})
+
+        assert "practitioners" not in locked
 
     @pytest.mark.parametrize("bad", ["forged", "other kind", "missing"])
     def test_one_that_cannot_be_used_is_not_found(

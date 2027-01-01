@@ -326,7 +326,6 @@
     }
   },
   "mcp": {
-    "preview": "Wersja zapoznawcza",
     "insecure": "Ta strona nie używa HTTPS. Tokeny i dane byłyby przesyłane bez szyfrowania.",
     "saveFailed": "Nie udało się zapisać zmiany. Spróbuj ponownie.",
     "categories": {

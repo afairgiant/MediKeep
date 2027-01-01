@@ -1,6 +1,6 @@
 # MCP Server Design
 
-MediKeep is adding a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server so AI agents (Claude Code, Claude Desktop, Cursor, VS Code and similar) can read, and where explicitly allowed change, a user's medical records. It is being built in phases behind a preview flag. This document describes what exists and the rules every phase follows.
+MediKeep is adding a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server so AI agents (Claude Code, Claude Desktop, Cursor, VS Code and similar) can read, and where explicitly allowed change, a user's medical records. It is built in phases. This document describes what exists and the rules every phase follows.
 
 **Status:** phase 9 (in progress).
 - **Phase 1:** the `/mcp` endpoint, the feature flag and the admin's instance switch.
@@ -21,7 +21,7 @@ MediKeep is adding a [Model Context Protocol](https://modelcontextprotocol.io) (
 
 - **Secrecy:** health data reaches an agent only within what its user granted.
 - **Integrity:** an agent creates, changes or deletes records only within what its user granted.
-- **Off by default**, for the deployment, the instance and each user.
+- **Off by default**, for the instance and each user. The deployment flag is on by default and exists so an operator can remove the feature.
 - **Agent vs human:** every agent action is attributable to the token that made it.
 
 ## Controls
@@ -30,7 +30,7 @@ Every MCP request must pass all of these. They are evaluated in this order:
 
 | Control | Set by | Default | When off |
 | --- | --- | --- | --- |
-| `FEATURE_MCP_ENABLED` | Deployment (env, read at startup) | off | Every MCP route answers 404 to every caller; the UI hides MCP; each startup resets all MCP access (see "Resetting all access") |
+| `FEATURE_MCP_ENABLED` | Deployment (env, read at startup) | on | Every MCP route answers 404 to every caller; the UI hides MCP; each startup resets all MCP access (see "Resetting all access") |
 | Instance switch | Admin, **Admin → Tools → AI access (MCP)** | off | `/mcp` answers 404. A pause: takes effect immediately, without a restart; tokens and settings are kept |
 | Admin allows the user | Admin, `/api/v1/admin/mcp/users` | not allowed | The user cannot turn MCP on; disallowing revokes their tokens and turns their switch off |
 | User's own switch | User, `/api/v1/users/me/mcp/enabled` | off | Every token of the user gets the uniform 401 |

@@ -320,7 +320,6 @@
     }
   },
   "mcp": {
-    "preview": "Preview",
     "insecure": "Deze pagina gebruikt geen HTTPS. Tokens en gegevens zouden onversleuteld worden verzonden.",
     "saveFailed": "Uw wijziging kon niet worden opgeslagen. Probeer het opnieuw.",
     "categories": {

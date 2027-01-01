@@ -1,8 +1,8 @@
-# AI Agent Access (MCP) - Preview
+# AI Agent Access (MCP)
 
 MediKeep can let AI apps read your medical records through the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), within limits you choose.
 
-> **Preview.** MCP is off unless the server operator sets `FEATURE_MCP_ENABLED=true` and restarts MediKeep. It is still being built: today an agent can **read** your records (see [What agents can read](#what-agents-can-read)), add and change them where you allow it (see [What agents can change](#what-agents-can-change)), and delete them where you give it **Full** access (see [What agents can delete](#what-agents-can-delete)).
+> MCP is off until an administrator turns it on and you turn it on for yourself. An agent can **read** your records (see [What agents can read](#what-agents-can-read)), add and change them where you allow it (see [What agents can change](#what-agents-can-change)), and delete them where you give it **Full** access (see [What agents can delete](#what-agents-can-delete)).
 
 ---
 
@@ -14,7 +14,7 @@ Anything an agent reads is sent to that AI app's provider and handled under **th
 
 ## Who has to turn it on
 
-1. **The server operator** enables the preview with `FEATURE_MCP_ENABLED=true`.
+1. **The server operator** has to do nothing: MCP is available unless the server was started with `FEATURE_MCP_ENABLED=false`.
 2. **An administrator** turns MCP on for the server at **Admin > Tools > AI access (MCP)**, and allows your account, there or from the **Security** tab of your account in User Management. See the [Admin Guide](Admin-Guide.md#ai-access-mcp).
 3. **You** turn it on for yourself at **Settings > AI access (MCP)**.
 
@@ -171,7 +171,7 @@ Notes:
 
 MCP **requires HTTPS**, except for an app running on the same machine as MediKeep. Otherwise your token and records would cross the network unencrypted.
 
-Server operators, see [environment variables](../developer-guide/04-deployment.md#mcp-ai-agent-access---preview):
+Server operators, see [environment variables](../developer-guide/04-deployment.md#mcp-ai-agent-access):
 
 - Add the host name apps use to `MCP_ALLOWED_HOSTS`, for example `medikeep.example.com`.
 - Behind a reverse proxy, send `X-Forwarded-Proto` and list the proxy in `TRUSTED_PROXY_IPS`.

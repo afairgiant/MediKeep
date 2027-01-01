@@ -46,7 +46,7 @@ from app.mcp.link_pairs import (
 )
 from app.mcp.principal import McpPrincipal
 from app.mcp.record_args import MAX_ID_LENGTH, check_text, reject_unknown
-from app.mcp.records import locked_record
+from app.mcp.records import linked_record, lock_patient
 from app.mcp.registry import REGISTRY, Ref
 from app.mcp.result import NotFound, ToolError, ToolResult
 from app.mcp.scopes import AccessLevel, level_of
@@ -164,7 +164,7 @@ def _attribute_value(attribute: Field, value: Any) -> Any:
 
 
 def _attribute_values(
-    db: Session, principal: McpPrincipal, link: "_Link", raw: Any
+    db: Session, principal: McpPrincipal, link: "_Link", raw: Any, row: Any = None
 ) -> dict[str, Any]:
     """The attributes an agent sent, each checked, by column; a name the table lacks
     is refused, and a reference becomes the database id it names.
@@ -192,6 +192,7 @@ def _attribute_values(
                     ref,
                     None if _blank(value) else value,
                     link.first.row.patient_id,
+                    row,
                 )
             except NotFound as e:
                 label = REGISTRY[ref.target].label.lower()
@@ -313,8 +314,14 @@ def _end(principal: McpPrincipal, position: int, side: str, raw: Any) -> _End:
     return _End(kind, record_id)
 
 
-def _load(db: Session, principal: McpPrincipal, links: list[_Link]) -> None:
-    """Fetch every record of the call once, locked in a fixed order.
+def _load(
+    db: Session, principal: McpPrincipal, links: list[_Link], lock_records: bool
+) -> None:
+    """Fetch every record of the call once, and lock their patient.
+
+    lock_records also locks the records, for a call that makes new links to them. A
+    change or removal must not: it writes only link rows, which a delete of a record
+    locks before the record.
 
     Raises:
         NotFound: a record is missing or outside the token; the message gives the
@@ -324,13 +331,20 @@ def _load(db: Session, principal: McpPrincipal, links: list[_Link]) -> None:
     for link in links:
         for end in (link.first, link.second):
             first_named.setdefault((end.kind, end.record_id), link.position)
-    found: dict[tuple[str, int], Any] = {}
-    for kind, record_id in sorted(first_named):
-        spec = REGISTRY[kind]
-        subject = f"links[{first_named[(kind, record_id)]}]: {spec.label} record"
-        found[(kind, record_id)] = locked_record(
-            db, principal, spec, record_id, subject
-        )
+    keys = sorted(first_named)
+
+    def fetch(key: tuple[str, int], lock: bool) -> Any:
+        spec = REGISTRY[key[0]]
+        subject = f"links[{first_named[key]}]: {spec.label} record"
+        return linked_record(db, principal, spec, key[1], subject, lock=lock)
+
+    found = {key: fetch(key, False) for key in keys}
+    for patient_id, kind in sorted(
+        {row.patient_id: key[0] for key, row in found.items()}.items()
+    ):
+        lock_patient(db, principal, patient_id, kind)
+    if lock_records:
+        found = {key: fetch(key, True) for key in keys}
     for link in links:
         for end in (link.first, link.second):
             end.row = found[(end.kind, end.record_id)]
@@ -410,6 +424,7 @@ def _prepare(
     allowed: frozenset,
     required: tuple[str, ...],
     values_of: Optional[Callable[[dict[str, Any]], dict[str, Any]]] = None,
+    lock_records: bool = False,
 ) -> list[_Link]:
     """The links of a call, with their records loaded and what they allow checked."""
     links = []
@@ -425,7 +440,7 @@ def _prepare(
             with _at(position):
                 link.values = values_of(item)
         links.append(link)
-    _load(db, principal, links)
+    _load(db, principal, links, lock_records)
     _checked(principal, links)
     return links
 
@@ -481,18 +496,19 @@ def _unchanged_since_read(link: _Link, oldest: Any) -> None:
     )
 
 
+def _row_order(link: _Link) -> tuple:
+    """The one order link rows are written and locked in, so that two calls naming
+    the same links the other way round cannot wait for each other."""
+    assert link.table is not None
+    return (
+        link.table.model.__tablename__,
+        sorted((end.kind, end.record_id) for end in (link.first, link.second)),
+    )
+
+
 def _lock_rows(db: Session, links: list[_Link]) -> None:
-    """Lock the rows of every link in one fixed order, so that two calls naming the
-    same links the other way round cannot wait for each other."""
-
-    def order(link: _Link) -> tuple:
-        assert link.table is not None
-        return (
-            link.table.model.__tablename__,
-            sorted((end.kind, end.record_id) for end in (link.first, link.second)),
-        )
-
-    for link in sorted(links, key=order):
+    """Lock the rows of every link."""
+    for link in sorted(links, key=_row_order):
         link.rows = _pair_rows(db, link, lock=True)
 
 
@@ -584,7 +600,13 @@ def create_links(
         NotFound: a record cannot be used.
     """
     links = _prepare(
-        db, principal, arguments, CREATE_KEYS, ("from", "to"), _create_values
+        db,
+        principal,
+        arguments,
+        CREATE_KEYS,
+        ("from", "to"),
+        _create_values,
+        lock_records=True,
     )
     prepared = []
     for link in links:
@@ -595,8 +617,8 @@ def create_links(
             if _pair_rows(db, link):
                 raise ToolError("These records are already linked.")
         prepared.append((link, note, values))
-    created = []
-    for link, note, values in prepared:
+    created = {}
+    for link, note, values in sorted(prepared, key=lambda item: _row_order(item[0])):
         table = link.table
         row = table.model(
             **{
@@ -620,8 +642,9 @@ def create_links(
         # Read back as stored, as the CRUD layer does for a record: the time the row
         # was given is not always the one the database keeps
         db.refresh(row)
-        created.append(_shown(db, principal, link, row))
-    return _result(links, {"links": created}, "linked", {})
+        created[link.position] = _shown(db, principal, link, row)
+    shown = [created[link.position] for link in links]
+    return _result(links, {"links": shown}, "linked", {})
 
 
 def update_links(
@@ -650,7 +673,7 @@ def update_links(
         oldest = rows[0]
         with _at(link.position):
             attributes = _attribute_values(
-                db, principal, link, link.values.get("attributes", {})
+                db, principal, link, link.values.get("attributes", {}), oldest
             )
             attributes = _changed_values(table, oldest, attributes)
         if "note" in link.values:

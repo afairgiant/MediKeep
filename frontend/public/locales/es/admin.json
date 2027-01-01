@@ -504,7 +504,6 @@
       "turnedOn": "MCP activado para esta instancia"
     },
     "loadFailed": "No se pudo cargar la configuración del acceso de IA (MCP)",
-    "preview": "Vista previa",
     "subtitle": "Acceso a los registros médicos para agentes de IA, mediante el Model Context Protocol",
     "title": "Acceso de IA (MCP)",
     "tokenLifetime": {
@@ -533,21 +532,15 @@
       },
       "selectPage": "Seleccionar todos en esta página",
       "selectUser": "Seleccionar a {{username}}",
-      "allUsersMenu": "Todos los usuarios",
       "actions": {
         "allow": "Permitir",
         "disallow": "No permitir",
         "revoke": "Revocar tokens"
       },
       "allActions": {
-        "allow": "Permitir a todos",
-        "disallow": "No permitir a ninguno",
         "revoke": "Revocar todos los tokens"
       },
       "confirm": {
-        "allowAll": "Todos los usuarios que existen ahora podrán activar el acceso de IA, incluidos los que la búsqueda o el filtro no muestran. Los que se añadan después empiezan sin permiso.",
-        "disallowAll": "Se aplica a todos los usuarios, incluidos los que la búsqueda o el filtro no muestran. Sus tokens se revocan y el acceso de IA se desactiva. Reciben una notificación si tienen ese evento activado.",
-        "revokeAll": "Se revocan todos los tokens de todos los usuarios, incluidos los que la búsqueda o el filtro no muestran. Sus agentes pierden el acceso de inmediato. Reciben una notificación si tienen ese evento activado.",
         "disallow_one": "¿No permitir a {{count}} usuario? Sus tokens se revocan y su acceso de IA se desactiva. Recibirá una notificación si tiene ese evento activado.",
         "disallow_other": "¿No permitir a {{count}} usuarios? Sus tokens se revocan y su acceso de IA se desactiva. Recibirán una notificación si tienen ese evento activado.",
         "revoke_one": "¿Revocar todos los tokens de {{count}} usuario? Sus agentes pierden el acceso de inmediato. Recibirá una notificación si tiene ese evento activado.",

@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SegmentedControl, Stack, Text, Title } from '@mantine/core';
 import type {
@@ -17,7 +18,23 @@ import {
 import './McpAccessRows.css';
 
 // These never go above read, whatever the server comes to offer elsewhere
-const READ_ONLY = new Set(['patient', 'documents', 'directory']);
+const READ_ONLY = new Set(['documents', 'directory']);
+
+// Browsers change the choice on all four arrow keys. Here up and down move to the
+// row above or below instead, leaving every level as it is.
+const moveBetweenRows = (event: KeyboardEvent<HTMLDivElement>) => {
+  const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+  const row = (event.target as HTMLElement).closest('.mcp-access-row');
+  if (!step || !row) return;
+  event.preventDefault();
+  const chosen = Array.from(
+    event.currentTarget.querySelectorAll<HTMLInputElement>(
+      'input[type="radio"]:checked:not(:disabled)'
+    )
+  );
+  const current = chosen.findIndex(input => row.contains(input));
+  chosen[current + step]?.focus();
+};
 
 interface McpAccessRowsProps {
   catalog: McpCatalogEntry[];
@@ -51,7 +68,7 @@ const McpAccessRows = ({
     : catalog;
 
   return (
-    <Stack gap="md">
+    <Stack gap="md" onKeyDown={moveBetweenRows}>
       {CATEGORY_GROUPS.map(group => {
         const rows = entries.filter(entry => groupOf(entry.category) === group);
         if (rows.length === 0) return null;

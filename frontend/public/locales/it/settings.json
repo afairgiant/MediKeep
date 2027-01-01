@@ -320,7 +320,6 @@
     }
   },
   "mcp": {
-    "preview": "Anteprima",
     "insecure": "Questa pagina non usa HTTPS. Token e dati viaggerebbero senza crittografia.",
     "saveFailed": "Impossibile salvare la modifica. Riprova.",
     "categories": {

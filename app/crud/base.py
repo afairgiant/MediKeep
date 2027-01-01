@@ -7,6 +7,7 @@ from sqlalchemy import and_, asc, desc, func, select, text
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.database.row_locks import lock_for_delete
 from app.core.database.utils import get_database_type
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields, format_log_message
@@ -734,6 +735,7 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType], QueryMixi
         )
 
         try:
+            lock_for_delete(db, self.model, id)
             obj = db.query(self.model).filter(self.model.id == id).first()
             if obj is None:
                 self.logger.warning(

@@ -508,7 +508,6 @@
       "turnedOn": "MCP włączone dla tej instancji"
     },
     "loadFailed": "Nie udało się wczytać ustawień dostępu AI (MCP)",
-    "preview": "Wersja zapoznawcza",
     "subtitle": "Dostęp do dokumentacji medycznej dla agentów AI przez Model Context Protocol",
     "title": "Dostęp AI (MCP)",
     "tokenLifetime": {
@@ -541,21 +540,15 @@
       },
       "selectPage": "Zaznacz wszystkich na tej stronie",
       "selectUser": "Zaznacz użytkownika {{username}}",
-      "allUsersMenu": "Wszyscy użytkownicy",
       "actions": {
         "allow": "Zezwól",
         "disallow": "Zabroń",
         "revoke": "Unieważnij tokeny"
       },
       "allActions": {
-        "allow": "Zezwól wszystkim",
-        "disallow": "Zabroń wszystkim",
         "revoke": "Unieważnij wszystkie tokeny"
       },
       "confirm": {
-        "allowAll": "Każdy obecnie istniejący użytkownik będzie mógł włączyć dostęp AI, także ci, których nie pokazuje wyszukiwanie ani filtr. Dodani później zaczynają bez pozwolenia.",
-        "disallowAll": "Dotyczy to wszystkich użytkowników, także niewidocznych w wyszukiwaniu lub filtrze. Ich tokeny zostaną unieważnione, a dostęp AI wyłączony. Dostaną powiadomienie, jeśli mają włączone to zdarzenie.",
-        "revokeAll": "Unieważnione zostaną wszystkie tokeny wszystkich użytkowników, także niewidocznych w wyszukiwaniu lub filtrze. Ich agenci natychmiast tracą dostęp. Użytkownicy dostaną powiadomienie, jeśli mają włączone to zdarzenie.",
         "disallow_one": "Zabronić dostępu {{count}} użytkownikowi? Jego tokeny zostaną unieważnione, a dostęp AI wyłączony. Dostanie powiadomienie, jeśli ma włączone to zdarzenie.",
         "disallow_few": "Zabronić dostępu {{count}} użytkownikom? Ich tokeny zostaną unieważnione, a dostęp AI wyłączony. Dostaną powiadomienie, jeśli mają włączone to zdarzenie.",
         "disallow_many": "Zabronić dostępu {{count}} użytkownikom? Ich tokeny zostaną unieważnione, a dostęp AI wyłączony. Dostaną powiadomienie, jeśli mają włączone to zdarzenie.",

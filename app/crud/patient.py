@@ -2,6 +2,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from app.core.database.row_locks import lock_patients_for_delete
 from app.crud.activity_log import activity_log
 from app.crud.base import CRUDBase
 from app.models.models import Patient
@@ -212,6 +213,7 @@ class CRUDPatient(CRUDBase[Patient, PatientCreate, PatientUpdate]):
 
     def delete(self, db: Session, *, id: int, commit: bool = True) -> Patient:
         """Delete a patient, keeping its activity history with patient_id cleared."""
+        lock_patients_for_delete(db, [id])
         activity_log.detach_patient_activity(db, patient_ids=[id])
         return super().delete(db, id=id, commit=commit)
 

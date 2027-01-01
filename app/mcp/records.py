@@ -244,6 +244,24 @@ def child_statement(
     )
 
 
+def lock_patient(
+    db: Session, principal: McpPrincipal, patient_id: int, kind: str
+) -> None:
+    """Keep a patient from being deleted or handed over before the write lands.
+
+    Taken before any record of the patient is locked, the order a patient delete
+    takes them in.
+
+    Raises:
+        NotFound: the patient is no longer the user's own.
+    """
+    visible = _visible_patients(principal, patient_id).with_for_update(
+        read=True, key_share=True
+    )
+    if db.scalar(visible) is None:
+        raise NotFound("Patient", kind, "patient_not_owned")
+
+
 def record_to_write(
     db: Session, principal: McpPrincipal, category: Category, raw: str
 ) -> Any:
@@ -257,50 +275,46 @@ def record_to_write(
     record_id = decode_id(principal.token_id, category.kind, raw)
     if record_id is None:
         raise NotFound(subject, category.kind, "invalid_id")
-    row = db.scalars(
-        record_statement(principal, category, record_id).with_for_update(
-            of=category.model
-        )
+    statement = record_statement(principal, category, record_id)
+    found = db.execute(
+        statement.with_only_columns(category.model.id, category.model.patient_id)
     ).first()
+    if found is None:
+        raise NotFound(subject, category.kind, "not_found_or_not_allowed")
+    lock_patient(db, principal, found.patient_id, category.kind)
+    row = db.scalars(statement.with_for_update(of=category.model)).first()
     if row is None:
         raise NotFound(subject, category.kind, "not_found_or_not_allowed")
-    # Locked so the patient cannot be deleted or handed over before the write lands
-    visible = _visible_patients(principal, row.patient_id).with_for_update(
-        read=True, key_share=True
-    )
-    if db.scalar(visible) is None:
-        raise NotFound("Patient", category.kind, "patient_not_owned")
     return row
 
 
-def locked_record(
+def linked_record(
     db: Session,
     principal: McpPrincipal,
     category: Category,
     record_id: int,
     subject: str,
+    *,
+    lock: bool,
 ) -> Any:
-    """A record of the token's patients that a link is made to, locked against deletion.
+    """A record of the token's patients that a link names; with lock, one a link is
+    made to, kept from deletion.
 
     Only a key-share lock, which two callers can hold together, so calls that link the
-    same records in opposite order cannot wait for each other. The record's patient is
-    locked the same way, and must still be the user's own.
+    same records in opposite order cannot wait for each other. The caller locks the
+    record's patient first (lock_patient).
 
     Raises:
         NotFound: the record is missing or outside the token; both read the same.
     """
-    row = db.scalars(
-        record_statement(principal, category, record_id).with_for_update(
+    statement = record_statement(principal, category, record_id)
+    if lock:
+        statement = statement.with_for_update(
             read=True, key_share=True, of=category.model
-        )
-    ).first()
+        ).execution_options(populate_existing=True)
+    row = db.scalars(statement).first()
     if row is None:
         raise NotFound(subject, category.kind, "not_found_or_not_allowed")
-    visible = _visible_patients(principal, row.patient_id).with_for_update(
-        read=True, key_share=True
-    )
-    if db.scalar(visible) is None:
-        raise NotFound("Patient", category.kind, "patient_not_owned")
     return row
 
 
@@ -319,12 +333,7 @@ def patient_to_write(
         patient_id, denial = _implicit_patient(principal)
         if denial:
             raise NotFound("Patient", kind, denial)
-    # Locked so the patient cannot be deleted or handed over before the write lands
-    visible = _visible_patients(principal, patient_id).with_for_update(
-        read=True, key_share=True
-    )
-    if db.scalar(visible) is None:
-        raise NotFound("Patient", kind, "patient_not_owned")
+    lock_patient(db, principal, patient_id, kind)
     return patient_id
 
 
