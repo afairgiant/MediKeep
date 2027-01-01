@@ -1,0 +1,154 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-1",
+        "name": [
+          {
+            "family": "User",
+            "given": [
+              "Test"
+            ]
+          }
+        ],
+        "birthDate": "1990-01-01"
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "e1",
+        "status": "finished",
+        "subject": {
+          "reference": "Patient/pat-1"
+        },
+        "period": {
+          "start": "2024-03-01T09:00:00-06:00",
+          "end": "2024-03-01T09:30:00-06:00"
+        },
+        "type": [
+          {
+            "coding": [
+              {
+                "system": "http://example.org/codes",
+                "code": "c-office",
+                "display": "Office visit"
+              }
+            ]
+          }
+        ],
+        "reasonCode": [
+          {
+            "coding": [
+              {
+                "system": "http://example.org/codes",
+                "code": "c-cough",
+                "display": "Cough"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "e2",
+        "status": "finished",
+        "subject": {
+          "reference": "Patient/pat-1"
+        },
+        "period": {
+          "start": "2024-03-02T09:00:00Z"
+        },
+        "type": [
+          {
+            "coding": [
+              {
+                "system": "http://example.org/codes",
+                "code": "c-office",
+                "display": "Office visit"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "e3",
+        "status": "finished",
+        "subject": {
+          "reference": "Patient/pat-1"
+        },
+        "period": {
+          "start": "2024-03-03"
+        },
+        "type": [
+          {
+            "coding": [
+              {
+                "system": "http://example.org/codes",
+                "code": "c-office",
+                "display": "Office visit"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "e4",
+        "status": "cancelled",
+        "subject": {
+          "reference": "Patient/pat-1"
+        },
+        "period": {
+          "start": "2024-03-04"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "e5",
+        "status": "finished",
+        "subject": {
+          "reference": "Patient/pat-1"
+        },
+        "period": {
+          "start": "2024-03-05"
+        },
+        "type": [
+          {
+            "text": "Synthetic text only type"
+          }
+        ],
+        "reasonCode": [
+          {
+            "text": "Synthetic text only reason"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "e6",
+        "status": "finished",
+        "subject": {
+          "reference": "Patient/pat-1"
+        },
+        "period": {
+          "start": "2024-03-06"
+        }
+      }
+    }
+  ]
+}

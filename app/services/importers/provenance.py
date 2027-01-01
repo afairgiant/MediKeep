@@ -71,5 +71,16 @@ def list_for_patient(
 
 
 def is_locally_edited(provenance: ImportProvenance, current_hash: str) -> bool:
-    """True when the row no longer matches what the import wrote."""
+    """True when the row's hash differs from the hash of the last file written to it.
+
+    The last file written to a row is the one that created or updated it, or a later
+    file counted as a duplicate whose hash differed: execute stores that file's hash
+    without changing the row.
+
+    HealthRecordImportService._classify calls this again only when the first call
+    says the row was edited and the row holds a value in one of the mapper's
+    preserve_when_missing columns; each later call uses the hash of the row with a
+    non-empty set of those columns cleared, and the row counts as not edited when
+    any of those hashes equals the stored one.
+    """
     return provenance.content_hash != current_hash
