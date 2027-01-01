@@ -23,7 +23,7 @@ vi.mock('react-i18next', () => ({
 
 type Reading = {
   date: string;
-  value: number;
+  value: number | null;
   min?: number | null;
   max?: number | null;
   status?: string;
@@ -137,6 +137,31 @@ describe('TestComponentTrendChart reference range', () => {
     expect(bands).toHaveLength(1);
     expect(bands[0].right).toBeLessThan(dots[1].x);
     expect(lines).toHaveLength(2);
+  });
+
+  it('ignores the range of a reading without a number', () => {
+    const range = { min: 80, max: 98 };
+    const { bands, dots, lines } = draw([
+      { date: '2026-03-01', value: 93, ...range },
+      { date: '2026-02-01', value: null },
+      { date: '2026-01-01', value: 94, ...range },
+    ]);
+    expect(dots).toHaveLength(2);
+    expect(bands).toHaveLength(1);
+    expect(lines).toHaveLength(2);
+  });
+
+  it('spans the whole time axis when the last reading has no number', () => {
+    const range = { min: 80, max: 98 };
+    const { bands, dots } = draw([
+      { date: '2026-03-01', value: null },
+      { date: '2026-02-01', value: 93, ...range },
+      { date: '2026-01-01', value: 94, ...range },
+    ]);
+    expect(bands).toHaveLength(1);
+    // March is on the axis too, so February is near its middle.
+    expect(dots[1].x - dots[0].x).toBeLessThan(400);
+    expect(bands[0].right).toBeGreaterThan(700);
   });
 
   it('labels each limit once, at the last range that has it', () => {

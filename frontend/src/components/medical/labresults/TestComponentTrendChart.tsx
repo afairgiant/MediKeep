@@ -400,7 +400,8 @@ const TestComponentTrendChart: React.FC<TestComponentTrendChartProps> = ({
   const rangeSegments = useMemo(() => {
     const timestamps = chartData.map(d => d.timestamp);
     return getReferenceRangeSegments(
-      chartData,
+      // A reading without a number has no dot, so its range is not shaded
+      chartData.filter(d => d.value != null),
       Math.min(...timestamps) - ONE_DAY_MS,
       Math.max(...timestamps) + ONE_DAY_MS
     );
