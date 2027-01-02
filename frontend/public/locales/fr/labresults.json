@@ -4,7 +4,7 @@
   "additionalNotes": {
     "description": "Notes cliniques ou instructions spéciales",
     "label": "Notes supplémentaires",
-    "placeholder": "Toute information supplémentaire sur l'analyse, instructions spéciales, ou observations..."
+    "placeholder": "Toute information supplémentaire sur l'analyse, instructions spéciales ou observations..."
   },
   "addNew": "+ Ajouter un résultat d'analyse",
   "addTitle": "Ajouter un résultat d'analyse",
@@ -21,7 +21,7 @@
     "completedDateDescription": "Spécifiez quand l'analyse a été réalisée. Cette date est requise pour assurer le suivi des tendances au fil du temps.",
     "confidence": "Confiance : {{percent}} %",
     "confidenceLabel": "Confiance",
-    "copyDescription": "Copiez et collez les résultats d'analyse à partir de rapports, fichiers PDF, ou autres sources",
+    "copyDescription": "Copiez et collez les résultats d'analyse à partir de rapports, fichiers PDF ou autres sources",
     "csvFormat": "Format CSV",
     "detectHeaders": "Auto-détection des en-têtes",
     "detectHeadersDesc": "Ignore la première ligne si elle contient des mots-clés d'en-tête",
@@ -138,7 +138,7 @@
   "errorOccurred": "Une erreur est survenue",
   "form": {
     "abbreviation": "Abréviation",
-    "abbreviationPlaceholder": "ex : HGB",
+    "abbreviationPlaceholder": "ex. : HGB",
     "addAnotherTest": "Ajouter une autre analyse",
     "autoCalculated": "Auto-calculé",
     "cannotRemoveLastRow": "Impossible de supprimer la dernière ligne",
@@ -157,7 +157,7 @@
     "searchTests": "Saisissez pour rechercher dans les résultats...",
     "selectResult": "Sélectionner le résultat",
     "statusIndicator": "Indicateur de statut :",
-    "testCodePlaceholder": "ex : 718-7",
+    "testCodePlaceholder": "ex. : 718-7",
     "testComponents": "Ajouter des résultats",
     "unit": "Unité"
   },
@@ -195,18 +195,18 @@
   "noResults": "Aucun résultat d'analyse trouvé",
   "numericResult": {
     "refMaxLabel": "Maximum de plage",
-    "refMaxPlaceholder": "ex : 5,6",
+    "refMaxPlaceholder": "ex. : 5,6",
     "refMinLabel": "Minimum de plage",
-    "refMinPlaceholder": "ex : 4,0",
+    "refMinPlaceholder": "ex. : 4,0",
     "refTextDescription": "Remplace les min/max dans l'aperçu",
     "refTextLabel": "Texte de plage",
-    "refTextPlaceholder": "ex : 4,0-5,6 ou <200",
+    "refTextPlaceholder": "ex. : 4,0-5,6 ou <200",
     "sectionDescription": "Saisissez une valeur mesurée et une plage de référence pour activer le suivi des tendances.",
     "sectionLabel": "Résultat numérique (optionnel)",
     "unitLabel": "Unité",
-    "unitPlaceholder": "ex : mg/dL, mmol/L",
+    "unitPlaceholder": "ex. : mg/dL, mmol/L",
     "valueLabel": "Valeur",
-    "valuePlaceholder": "ex : 6,2"
+    "valuePlaceholder": "ex. : 6,2"
   },
   "orderedDate": {
     "description": "Date à laquelle l'analyse a été prescrite",
@@ -332,7 +332,7 @@
     "addTestsPartial_one": "Ajouter {{filled}} sur {{total}} analyse",
     "addTestsPartial_other": "Ajouter {{filled}} sur {{total}} analyses",
     "customEntry": "Saisie personnalisée",
-    "customEntryInstructions": "Saisissez vos propres composants d'analyse. Remplissez le nom de l'analyse, l'unité, la valeur, et les plages de référence optionnelles. Cliquez sur \"Ajouter une autre analyse\" pour ajouter plus de lignes si nécessaire.",
+    "customEntryInstructions": "Saisissez vos propres composants d'analyse. Remplissez le nom de l'analyse, l'unité, la valeur et les plages de référence optionnelles. Cliquez sur \"Ajouter une autre analyse\" pour ajouter plus de lignes si nécessaire.",
     "filterByCategory": "Filtrer par catégorie",
     "noTemplates": "Aucun modèle trouvé",
     "noTemplatesDescription": "Essayez d'ajuster vos critères de recherche ou de tri",
@@ -356,7 +356,7 @@
   "testCode": {
     "description": "Code de l'analyse ou LOINC",
     "label": "Code de l'analyse",
-    "placeholder": "ex : 85025"
+    "placeholder": "ex. : 85025"
   },
   "testComponents": {
     "addTestComponents": "Ajouter des composants d'analyse",
@@ -397,16 +397,16 @@
       "linkedInfo": "Cette analyse sera groupée avec les autres analyses de type \"{{testName}}\" dans les graphiques de tendances.",
       "notDetermined": "Indéterminé(e)",
       "placeholders": {
-        "abbreviation": "ex : HGB",
+        "abbreviation": "ex. : HGB",
         "linkedTest": "Sélectionnez une analyse standard à lier...",
         "maxValue": "Valeur maximum",
         "minValue": "Valeur minimum",
         "notes": "Notes supplémentaires sur ce résultat d'analyse",
         "rangeText": "ex 'Négatif' ou 'Homme : 13,5-17,5, Femme : 12,0-15,5'",
         "result": "Sélectionnez le résultat",
-        "testCode": "ex : 718-7",
-        "testName": "ex : Hémoglobine",
-        "unit": "ex : g/dL",
+        "testCode": "ex. : 718-7",
+        "testName": "ex. : Hémoglobine",
+        "unit": "ex. : g/dL",
         "value": "Saisissez la valeur de l'analyse"
       },
       "title": "Modifier le composant d'analyse",
@@ -443,16 +443,16 @@
   "testingFacility": {
     "description": "Où l'analyse est / a été réalisée",
     "label": "Établissement d'analyse",
-    "placeholder": "ex : Laboratoire principal de l'hôpital"
+    "placeholder": "ex. : Laboratoire principal de l'hôpital"
   },
   "testName": {
     "description": "Nom ou description de l'analyse en laboratoire",
     "label": "Nom de l'analyse",
-    "placeholder": "ex : hémogramme"
+    "placeholder": "ex. : hémogramme"
   },
   "testNameDescription": "Ceci est le seul champ requis ; vous pouvez ajouter plus de détails plus tard",
   "testNameLabel": "Nom du résultat d'analyse",
-  "testNamePlaceholder": "ex : Analyse des hormones sanguines, etc.",
+  "testNamePlaceholder": "ex. : Analyse des hormones sanguines, etc.",
   "testNameRequired": "Le nom de l'analyse est requis",
   "testNameTooLong": "Le nom de l'analyse ne peut pas dépasser {{maxLength}} caractères",
   "testNameTooShort": "Le nom de l'analyse doit faire au moins {{minLength}} caractères",
@@ -476,7 +476,7 @@
   "textualResult": {
     "label": "Texte du résultat",
     "noText": "-",
-    "placeholder": "Saisissez le texte du résultat (ex : Rien d'anormal)"
+    "placeholder": "Saisissez le texte du résultat (ex. : Rien d'anormal)"
   },
   "timeoutError": "Requête expirée. Veuillez réessayer.",
   "title": "Résultats d'analyse",

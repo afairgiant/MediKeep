@@ -2,9 +2,9 @@
   "admin": {
     "createUser": {
       "linkPatient": {
-        "hint": "Au lieu de créer un nouveau dossier de patient, liez le nouvel utilisateur à un patient existant (ex : un enfant qui a désormais besoin de son propre compte).",
+        "hint": "Au lieu de créer un nouveau dossier de patient, liez le nouvel utilisateur à un patient existant (ex. : un enfant qui a désormais besoin de son propre compte).",
         "selfRecordBadge": "Dossier à soi",
-        "selfRecordWarning": "Ceci est le dossier du propriétaire actuel. Un nouveau dossier à soi sera créé pour le propriétaire d'origine avec ses données démographiques copiées dedans. Le propriétaire d'origine recevra l'accès en modification à ce patient."
+        "selfRecordWarning": "Ceci est le dossier personnel du propriétaire actuel. Un nouveau dossier personnel sera créé pour le propriétaire d'origine, avec une copie de ses données démographiques. Le propriétaire d'origine recevra l'accès en modification à ce patient."
       },
       "passwordReqs": {
         "hasLetter": "Contient au moins une lettre",
@@ -31,7 +31,7 @@
     "loading": "Chargement des analyses de données...",
     "period": "Période",
     "recordsDistribution": "Distribution des données",
-    "subtitle": "Tendances, comparaisons, et distribution des données",
+    "subtitle": "Tendances, comparaisons et distribution des données",
     "title": "Analyse de données",
     "totalActivities": "Nombre d'activités",
     "userInteractions": "Interactions des utilisateurs",
@@ -276,13 +276,13 @@
       "checkbox": "Lier à un dossier de patient existant",
       "currentOwner": "Propriétaire actuel",
       "dob": "Date de naissance",
-      "hint": "Au lieu de créer un nouveau dossier de patient, liez le nouvel utilisateur à un patient existant (ex : un enfant qui a désormais besoin de son propre compte).",
+      "hint": "Au lieu de créer un nouveau dossier de patient, liez le nouvel utilisateur à un patient existant (ex. : un enfant qui a désormais besoin de son propre compte).",
       "loading": "Chargement des patients...",
       "owner": "Propriétaire",
       "patientId": "ID",
       "selectPlaceholder": "Sélectionnez un patient...",
       "selfRecordBadge": "Dossier à soi",
-      "selfRecordWarning": "Ceci est le dossier du propriétaire actuel. Un nouveau dossier à soi sera créé pour le propriétaire d'origine avec ses données démographiques copiées dedans. Le propriétaire d'origine recevra l'accès en modification à ce patient."
+      "selfRecordWarning": "Ceci est le dossier personnel du propriétaire actuel. Un nouveau dossier personnel sera créé pour le propriétaire d'origine, avec une copie de ses données démographiques. Le propriétaire d'origine recevra l'accès en modification à ce patient."
     },
     "noteText": "Un dossier de patient sera automatiquement créé pour cet utilisateur avec le rôle par défaut \"Utilisateur\".",
     "pageSubtitle": "Créez un nouveau compte utilisateur avec un profil de patient",
@@ -346,7 +346,7 @@
   },
   "dataModels": {
     "categories": {
-      "coreMedical": "Cœur médical",
+      "coreMedical": "Données médicales principales",
       "fileManagement": "Gestion des fichiers",
       "healthcareDirectory": "Répertoire de santé",
       "patientSupport": "Support patient",
@@ -365,14 +365,14 @@
       "family_history_share": "Relations de partage des antécédents médicaux familiaux",
       "family_member": "Données de membre de la famille pour les antécédents médicaux",
       "immunization": "Données de vaccination et celles prévues",
-      "injury": "Blessures physiques, entorses, fractures, et brûlures",
+      "injury": "Blessures physiques, entorses, fractures et brûlures",
       "injury_type": "Définitions de types de blessures réutilisables pour les listes déroulantes",
       "insurance": "Informations de couverture d'assurance des patients",
       "invitation": "Invitations système pour le partage et la collaboration",
       "lab_result": "Résultats d'analyse et valeurs",
       "lab_result_file": "Documents et pièces jointes de résultats d'analyse",
       "medical_equipment": "Équipements et appareils médicaux prescrits aux patients",
-      "medical_specialty": "Spécialités médicales (ex : cardiologie) assignées aux professionnels de santé",
+      "medical_specialty": "Spécialités médicales (ex. : cardiologie) assignées aux professionnels de santé",
       "medication": "Médicaments prescrits et dosages",
       "patient": "Données démographiques et coordonnées des patients",
       "patient_share": "Relations de partage de données de patients entre utilisateurs",
@@ -617,7 +617,7 @@
     "failedToBulkDelete": "Échec de la suppression des entrées",
     "failedToDelete": "Échec de la suppression de l'entrée",
     "failedToExport": "Échec de l'exportation des données",
-    "failedToGetPatient": "Échec de l'obtention des informations de patient. Veuillez vous assurer d'avoir un dossier de patient.",
+    "failedToGetPatient": "Échec de la récupération des informations du patient. Veuillez vous assurer d'avoir un dossier de patient.",
     "failedToSave": "Échec de l'enregistrement de l'entrée",
     "fieldMaxLength": "Longueur maximale : {{length}}",
     "fieldReferences": "Références : {{reference}}",
@@ -672,7 +672,7 @@
       "moveUp": "Remonter",
       "title": "Emplacements"
     },
-    "subtitle": "Gérez les établissements médicaux - coordonnées, emplacements, et plus.",
+    "subtitle": "Gérez les établissements médicaux - coordonnées, emplacements et plus.",
     "title": "Établissements"
   },
   "practitioner": {

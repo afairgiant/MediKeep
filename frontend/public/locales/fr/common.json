@@ -27,7 +27,7 @@
     "refresh": "Rafraîchir",
     "restore": "Restaurer",
     "save": "Sauvegarder",
-    "saveChanges": "Sauvegarder changements",
+    "saveChanges": "Sauvegarder les changements",
     "search": "Rechercher",
     "share": "Partager",
     "showLess": "Afficher moins",
@@ -62,10 +62,10 @@
         "codeDescription": "Description du code médical",
         "conditionName": "Saisissez le nom du problème de santé",
         "diagnosis": "Saisissez le diagnostic",
-        "icd10Code": "ex : E11.9",
-        "notes": "Saisissez les notes cliniques, observations, ou autres détails supplémentaires",
+        "icd10Code": "ex. : E11.9",
+        "notes": "Saisissez les notes cliniques, observations ou autres détails supplémentaires",
         "severity": "Sélectionnez la sévérité",
-        "snomedCode": "ex : 44054006"
+        "snomedCode": "ex. : 44054006"
       },
       "saving": "Sauvegarde du problème de santé...",
       "severity": {
@@ -153,10 +153,10 @@
     "form": {
       "create": "Créer un équipement",
       "lastService": "Date du dernier entretien",
-      "manufacturerPlaceholder": "ex : ResMed, Philips",
+      "manufacturerPlaceholder": "ex. : ResMed, Philips",
       "modelNumber": "Numéro de modèle",
-      "modelPlaceholder": "ex : AirSense 11",
-      "namePlaceholder": "ex : ResMed AirSense 11",
+      "modelPlaceholder": "ex. : AirSense 11",
+      "namePlaceholder": "ex. : ResMed AirSense 11",
       "nextService": "Date du prochain entretien",
       "notesPlaceholder": "Notes supplémentaires sur cet équipement",
       "practitioner": "Prescrit par",
@@ -203,7 +203,7 @@
       "noConditionsRecorded": "Aucun problème de santé enregistré",
       "notSelectable": "Non sélectionnable",
       "selected": "Sélectionné(e)",
-      "sharedBy": "Partagé(e)",
+      "sharedBy": "Partagé(e) par",
       "subtitle": "Membre de la famille",
       "years": "ans"
     },
@@ -240,7 +240,7 @@
       "cannotEditShared": "Vous ne pouvez pas modifier les données d'antécédents familiaux partagées"
     },
     "pageTitle": "Antécédents médicaux familiaux",
-    "sharedConditionCountAcrossMembers": "{{conditionCount}} problème(s) de santé parmi {{memberCount}} membre(s) de la famille partagés",
+    "sharedConditionCountAcrossMembers": "{{conditionCount}} problème(s) de santé parmi {{memberCount}} membre(s) de la famille partagé(s)",
     "sharedMemberCount": "{{filteredCount}} sur {{totalCount}} membre(s) de la famille partagé(s) avec vous",
     "sharedMembersCannotBeSelected": "Les membres de la famille partagés ne peuvent être sélectionnés pour effectuer un partage.",
     "sharedTableName": "Antécédents familiaux partagés",
@@ -320,7 +320,7 @@
     "defaults": {
       "all": "Tout",
       "status": {
-        "all": "Tous les status",
+        "all": "Tous les statuts",
         "active": "Actif",
         "inactive": "Inactif"
       },
@@ -368,7 +368,7 @@
       "adminSiteDesc": "À quel endroit le vaccin a été administré",
       "adminSitePlaceholder": "Sélectionnez le site d'administration",
       "clinicalNotesDesc": "Informations supplémentaires sur cette vaccination",
-      "clinicalNotesPlaceholder": "Saisissez les notes cliniques, réactions, ou détails supplémentaires",
+      "clinicalNotesPlaceholder": "Saisissez les notes cliniques, réactions ou détails supplémentaires",
       "createImmunization": "Créer une vaccination",
       "dateAdministeredDesc": "Quand le vaccin a été administré",
       "doseNumberDesc": "Quelle dose dans la série",
@@ -376,13 +376,13 @@
       "expirationDateDesc": "Quand le vaccin expire",
       "location": "Lieu/Établissement",
       "locationDesc": "En quel lieu le vaccin a été administré",
-      "locationPlaceholder": "ex : Pharmacie, hôpital, clinique",
+      "locationPlaceholder": "ex. : Pharmacie, hôpital, clinique",
       "lotNumberDesc": "Numéro de lot du vaccin",
       "lotNumberPlaceholder": "Saisissez le numéro de lot",
       "manufacturerDesc": "Fabricant du vaccin",
       "manufacturerPlaceholder": "Saisissez le fabricant",
       "ndcNumberDesc": "Numéro du National Drug Code américain",
-      "ndcNumberPlaceholder": "ex : 12345-6789-01",
+      "ndcNumberPlaceholder": "ex. : 12345-6789-01",
       "practitionerDesc": "Professionnel de santé ayant administré le vaccin",
       "practitionerPlaceholder": "Sélectionnez le professionnel de santé ayant administré le vaccin",
       "routeID": "Intradermique (ID)",
@@ -399,10 +399,10 @@
       "tagsDesc": "Ajoutez des étiquettes pour catégoriser et organiser les vaccinations",
       "tradeName": "Nom officiel/commercial",
       "tradeNameDesc": "Nom officiel complet, tel qu'indiqué dans la documentation du vaccin",
-      "tradeNamePlaceholder": "ex : INFLUVAC INJ SRG0,5ML A/AIG 1",
+      "tradeNamePlaceholder": "ex. : INFLUVAC INJ SRG0,5ML A/AIG 1",
       "updateImmunization": "Mettre à jour la vaccination",
       "vaccineNameDesc": "Nom commun pour le vaccin",
-      "vaccineNamePlaceholder": "ex : vaccin contre la grippe, COVID-19, DTP"
+      "vaccineNamePlaceholder": "ex. : vaccin contre la grippe, COVID-19, DTP"
     },
     "history": {
       "noPatient": "Sélectionnez un patient pour voir son historique."
@@ -428,14 +428,14 @@
   "inlineCreate": {
     "add": {
       "condition": "Ajouter un problème de santé",
-      "injury": "Ajouter blessure",
-      "medication": "Ajouter médicament",
-      "treatment": "Ajouter traitement",
-      "labResult": "Ajouter résultat d'analyse",
-      "equipment": "Ajouter équipement",
+      "injury": "Ajouter une blessure",
+      "medication": "Ajouter un médicament",
+      "treatment": "Ajouter un traitement",
+      "labResult": "Ajouter un résultat d'analyse",
+      "equipment": "Ajouter un équipement",
       "procedure": "Ajouter une intervention",
-      "symptom": "Ajouter symptôme",
-      "visit": "Ajouter visite"
+      "symptom": "Ajouter un symptôme",
+      "visit": "Ajouter une visite"
     },
     "createError": "Création impossible. Veuillez réessayer.",
     "created": "Création réussie.",
@@ -557,7 +557,7 @@
     "quickImportModalTitle": "Importation PDF rapide - Étape {{step}} sur 2",
     "quickImportSuccess": "Résultat et composants d'analyse importés avec succès",
     "testNameDescription": "Ceci est le seul champ requis ; vous pouvez ajouter plus de détails plus tard",
-    "testNamePlaceholder": "ex : Analyse des hormones sanguines, etc.",
+    "testNamePlaceholder": "ex. : Analyse des hormones sanguines, etc.",
     "unsavedDataInstructions": "Cliquez sur \"Ajouter des composants\" dans l'onglet d'aperçu pour sauvegarder vos données analysées avant la fermeture du menu.",
     "unsavedDataMessage_one": "Vous avez {{count}} composant d'analyse analysé non encore ajouté. Si vous quittez le menu maintenant, vous perdrez ces données analysées.",
     "unsavedDataMessage_other": "Vous avez {{count}} composants d'analyse analysés non encore ajoutés. Si vous quittez le menu maintenant, vous perdrez ces données analysées.",
@@ -568,7 +568,7 @@
     "allTypes": "Tous les types",
     "clickToStart": "Cliquez sur \"Ajouter un nouveau médicament\" pour commencer.",
     "fields": {
-      "noIndication": "Aucun indication spécifiée",
+      "noIndication": "Aucune indication spécifiée",
       "prescriber": "Prescripteur"
     },
     "loading": "Chargement des médicaments...",
@@ -593,7 +593,7 @@
     "treatments": {
       "empty": "Ce médicament n'est utilisé dans le cadre d'aucun traitement.",
       "loadError": "Échec du chargement des traitements",
-      "loading": "Chargement des traitemenst...",
+      "loading": "Chargement des traitements...",
       "overrideFrequency": "Fréq"
     },
     "types": {
@@ -694,8 +694,8 @@
       },
       "height": {
         "placeholder": {
-          "imperial": "ex : 70",
-          "metric": "ex : 175"
+          "imperial": "ex. : 70",
+          "metric": "ex. : 175"
         }
       },
       "lastName": {
@@ -739,12 +739,12 @@
       },
       "weight": {
         "placeholder": {
-          "imperial": "ex : 150",
-          "metric": "ex : 70"
+          "imperial": "ex. : 150",
+          "metric": "ex. : 70"
         }
       }
     },
-    "photoFormat": "JPEG, PNG, GIF, ou BMP -- Max 15 Mo",
+    "photoFormat": "JPEG, PNG, GIF ou BMP -- Max 15 Mo",
     "removePhoto": "Supprimer la photo"
   },
   "patientSelector": {
@@ -892,9 +892,9 @@
       "anesthesiaNotesDesc": "Informations supplémentaires sur l'anesthésie",
       "anesthesiaNotesPlaceholder": "Saisissez les détails et notes sur l'anesthésie",
       "anesthesiaTypeDesc": "Type d'anesthésie utilisé",
-      "anesthesiaTypePlaceholder": "ex : générale, locale, régionale",
+      "anesthesiaTypePlaceholder": "ex. : générale, locale, régionale",
       "clinicalNotesDesc": "Informations supplémentaires sur cette intervention",
-      "clinicalNotesPlaceholder": "Saisissez les notes cliniques, observations, ou détails supplémentaires",
+      "clinicalNotesPlaceholder": "Saisissez les notes cliniques, observations ou détails supplémentaires",
       "complicationsDesc": "Tout problème ou complication s'étant manifesté",
       "complicationsPlaceholder": "Documentez toute complication",
       "createProcedure": "Créer une intervention",
@@ -903,7 +903,7 @@
       "durationDesc": "Combien de temps a duré l'intervention",
       "durationPlaceholder": "Saisissez la durée",
       "facilityDesc": "Établissement médical",
-      "facilityPlaceholder": "ex : Nom de l'hôpital",
+      "facilityPlaceholder": "ex. : Nom de l'hôpital",
       "outcomeAbnormal": "Anormal",
       "outcomeDesc": "Résultat de l'intervention",
       "outcomeInconclusive": "Non concluant",
@@ -911,16 +911,16 @@
       "outcomeSuccessful": "Succès",
       "practitionerDesc": "Professionnel de santé effectuant l'intervention",
       "procedureCodeDesc": "Code de facturation médicale",
-      "procedureCodePlaceholder": "ex : code CCAM",
+      "procedureCodePlaceholder": "ex. : code CCAM",
       "procedureDate": "Date de l'intervention",
       "procedureDateDesc": "Quand l'intervention a été réalisée",
       "procedureNameDesc": "Nom de l'intervention",
       "procedureNamePlaceholder": "Saisissez le nom de l'intervention",
       "procedureTypeDesc": "Type ou catégorie d'intervention",
-      "procedureTypePlaceholder": "ex : chirurgicale, diagnostique",
+      "procedureTypePlaceholder": "ex. : chirurgicale, diagnostique",
       "savingProcedure": "Sauvegarde de l'intervention...",
       "settingDesc": "Dans quel contexte l'intervention a été réalisée",
-      "settingPlaceholder": "ex : consultation externe, hospitalisation",
+      "settingPlaceholder": "ex. : consultation externe, hospitalisation",
       "statusDesc": "Statut actuel de l'intervention",
       "statusInProgress": "En cours",
       "statusPostponed": "Reportée",
@@ -938,7 +938,7 @@
     "viewModal": {
       "anesthesiaInfo": "Informations sur l'anesthésie",
       "noAnesthesiaNotes": "Aucune note sur l'anesthésie disponible",
-      "noClinicalNotes": "Aucune note cliniques disponible",
+      "noClinicalNotes": "Aucune note clinique disponible",
       "noComplications": "Aucune complication signalée",
       "noDescription": "Aucune description disponible",
       "title": "Détails de l'intervention"
@@ -1027,13 +1027,13 @@
     "lastYear": "L'an passé",
     "loadingTags": "Chargement des étiquettes...",
     "matchAll": "Toutes les étiquettes",
-    "matchAllDesc": "Affichez les éléments qui possèdent toutes les étiquettes sélectionnées",
+    "matchAllDesc": "Afficher les éléments qui possèdent toutes les étiquettes sélectionnées",
     "matchAny": "Au moins une des étiquettes sélectionnées",
-    "matchAnyDesc": "Affichez les éléments qui possèdent au moins une des étiquettes sélectionnées",
+    "matchAnyDesc": "Afficher les éléments qui possèdent au moins une des étiquettes sélectionnées",
     "noPatientMessage": "Veuillez sélectionner un patient dans le tableau de bord pour effectuer des recherches dans ses données médicales.",
     "noPatientTitle": "Aucun patient sélectionné",
     "noResults": "Aucun résultat trouvé",
-    "noResultsFiltered": "Essayez d'ajuster vos filtres, étiquettes, ou termes de recherche",
+    "noResultsFiltered": "Essayez d'ajuster vos filtres, étiquettes ou termes de recherche",
     "noResultsGeneral": "Essayez d'autres termes de recherche ou vérifiez votre orthographe",
     "openFullRecord": "Ouvrir la donnée complète",
     "page": "page",
@@ -1099,7 +1099,7 @@
     "mildImpact": "Légère - Impact mineur",
     "moderate": "Modérée - Symptômes notables",
     "moderateImpact": "Modérée - Impact notable",
-    "none": "Aucun - Pas d'inconfort",
+    "none": "Aucune - Pas d'inconfort",
     "severe": "Sévère - Réaction significative",
     "severeImpact": "Sévère - Impact significatif"
   },
@@ -1171,7 +1171,7 @@
         "lastYear": "L'an passé"
       },
       "noEpisodes": "Aucun épisode enregistré durant cette période",
-      "recorded": "enregistré",
+      "recorded": "enregistré(s)",
       "title": "Chronologie des symptômes"
     },
     "title": "Symptômes",
@@ -1220,7 +1220,7 @@
       "createFailed": "Échec de la création de l'étiquette",
       "deleteFailed": "Échec de la suppression de l'étiquette",
       "editFailed": "Échec de la mise à jour de l'étiquette",
-      "invalidCharacters": "Les étiquettes ne peuvent contenir que des lettres, des chiffres, et les symboles suivants : . - :",
+      "invalidCharacters": "Les étiquettes ne peuvent contenir que des lettres, des chiffres et les symboles suivants : . - :",
       "loadFailed": "Échec du chargement des étiquettes",
       "replaceFailed": "Échec du remplacement de l'étiquette"
     },
@@ -1280,19 +1280,19 @@
     "createNew": "Créer nouveau",
     "form": {
       "careSettingDesc": "Type de prise en charge, par exemple hospitalisation ou consultation externe",
-      "careSettingPlaceholder": "ex : consultation externe, hospitalisation",
+      "careSettingPlaceholder": "ex. : consultation externe, hospitalisation",
       "createTreatment": "Créer un traitement",
       "creatingWithLinks": "Création du traitement et association des éléments...",
       "descriptionDesc": "Brève description du traitement",
       "descriptionPlaceholder": "Décrivez le traitement",
       "dosageAmount": "Dosage/Quantité",
       "dosageDesc": "Quantité ou dosage par traitement",
-      "dosagePlaceholder": "ex : 10mg, 1 session",
+      "dosagePlaceholder": "ex. : 10 mg, 1 session",
       "endDateDesc": "Quand se termine le traitement (le cas échéant)",
       "enterTreatmentName": "Saisissez le nom du traitement",
       "expectedOutcomeDesc": "Ce que le traitement doit permettre d'obtenir",
       "frequencyDesc": "Fréquence d'administration du traitement",
-      "frequencyPlaceholder": "ex : Une fois par jour, deux fois par semaine",
+      "frequencyPlaceholder": "ex. : Une fois par jour, deux fois par semaine",
       "linkingPartialFailure": "Certains éléments n'ont pas pu être liés",
       "linkingPartialFailureMessage": "Le traitement a été créé, mais certains éléments n'ont pas pu être liés. Vous pouvez les lier manuellement en modifiant le traitement.",
       "locationDesc": "Où le traitement est administré",
@@ -1313,7 +1313,7 @@
       "treatmentNameDesc": "Nom du traitement",
       "treatmentNotes": "Notes du traitement",
       "treatmentTypeDesc": "Type ou catégorie de traitement",
-      "treatmentTypePlaceholder": "ex : Kinésithérapie, chirurgie",
+      "treatmentTypePlaceholder": "ex. : Kinésithérapie, chirurgie",
       "updateTreatment": "Mettre à jour le traitement"
     },
     "linkExisting": "Lier un élément existant",
@@ -1393,7 +1393,7 @@
       "visitSequenceExample": "ex. : 1, 2, 3...",
       "visitSequenceOptional": "Ordre de la visite (optionnel)",
       "visitSequencePlaceholder": "Ordre de la visite (1, 2, 3...)",
-      "visitsEmpty": "Liez des visites pour suivre les rendez-vous liés à ce plan de traitement.",
+      "visitsEmpty": "Liez des visites pour suivre les rendez-vous en rapport avec ce plan de traitement.",
       "visitsModalTitle": "Lier des visites au traitement"
     },
     "loadingTreatments": "Chargement des traitements...",
@@ -1467,7 +1467,7 @@
     "loadingVisits": "Chargement des visites...",
     "notifications": {
       "relationshipLinkFailed": "La visite a été créée, mais certaines relations n'ont pas pu être sauvegardées. Vous pouvez les ajouter en modifiant la visite.",
-      "relationshipLinkWarning": "Erreur d'association des relations"
+      "relationshipLinkWarning": "Problème d'association"
     },
     "noVisitsFound": "Aucune visite médicale trouvée",
     "table": {
@@ -1491,7 +1491,7 @@
       "visitInformation": "Informations sur la visite"
     },
     "relationships": {
-      "availableToLink": "{{count}} pouvant être liés",
+      "availableToLink": "{{count}} élément(s) pouvant être lié(s)",
       "confirmRemove": "Supprimer ce lien ?",
       "editLink": "Modifier la note du lien",
       "linkSelected": "Lier la sélection",
@@ -1505,7 +1505,7 @@
   "vitals": {
     "form": {
       "dateTimePlaceholder": "Sélectionnez la date et l'heure",
-      "devicePlaceholder": "ex : tensiomètre numérique, modèle de thermomètre...",
+      "devicePlaceholder": "ex. : tensiomètre numérique, modèle de thermomètre...",
       "locationPlaceholder": "En quel lieu ces mesures ont-elles été faites ?",
       "lockedByImport": "Géré par l'importation système",
       "notesPlaceholder": "Notes supplémentaires sur les mesures des signes vitaux...",

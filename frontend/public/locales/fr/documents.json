@@ -67,7 +67,7 @@
     "moreTags_other": "+{{count}} en plus",
     "noDocumentsFound": "Aucun document trouvé",
     "searchDocuments": "Rechercher dans les documents",
-    "searchPlaceholder": "Recherchez par titre, contenu, ou étiquettes...",
+    "searchPlaceholder": "Recherchez par titre, contenu ou étiquettes...",
     "selected": "Sélectionné",
     "title": "Lier un document existant dans Paperless",
     "tryDifferent": "Essayez de rechercher un autre terme",
@@ -141,7 +141,7 @@
     "overallProgress": "Progression générale",
     "percentComplete": "{{percent}} % terminé",
     "remaining": "{{time}} restant",
-    "retryFailed": "Échec de la nouvelle tentative",
+    "retryFailed": "Réessayer les échecs",
     "uploading": "{{count}} en téléversement",
     "uploading_one": "{{count}} en téléversement",
     "uploading_other": "{{count}} en téléversement"

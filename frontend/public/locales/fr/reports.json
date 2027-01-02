@@ -191,7 +191,7 @@
       "exportFailed": "Échec de l'exportation : {{message}}",
       "imagingTooLarge": "Les fichiers d'imagerie dépassent la taille maximale d'export. Une plage de dates couvrant moins d'examens peut suffire ; si un seul examen dépasse à lui seul la limite, excluez les fichiers d'imagerie.",
       "invalidSettings": "Veuillez vérifier vos paramètres d'exportation. Assurez-vous d'avoir sélectionné au moins un type et format de données valides.",
-      "loadFailed": "Échec du chargement des données exportées : {{message}}",
+      "loadFailed": "Échec du chargement des données à exporter : {{message}}",
       "noActivePatient": "Aucun profil de patient n'est actuellement sélectionné. Veuillez sélectionner un patient dans le tableau de bord pour utiliser la fonctionnalité d'exportation.",
       "noDataFound": "Aucune donnée trouvée pour les critères d'exportation sélectionnés. Essayez de sélectionner un type de données et des dates différents.",
       "noDataType": "Veuillez sélectionner au moins un type de données pour l'exportation de masse",

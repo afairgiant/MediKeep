@@ -17,7 +17,7 @@
   "diastolic": "Diastolique",
   "editTitle": "Modifier les signes vitaux",
   "form": {
-    "devicePlaceholder": "ex : tensiomètre numérique, modèle de thermomètre...",
+    "devicePlaceholder": "ex. : tensiomètre numérique, modèle de thermomètre...",
     "deviceUsed": "Appareil/Équipement utilisé",
     "diastolicBP": "Pression artérielle diastolique (PAD)",
     "healthAlerts": "Alertes de santé",
@@ -74,7 +74,7 @@
       "weightMax": "Le poids ne peut pas dépasser {{max}} {{unit}}",
       "weightMin": "Le poids doit valoir au moins {{min}} {{unit}}"
     },
-    "exampleValue": "ex : {{value}}"
+    "exampleValue": "ex. : {{value}}"
   },
   "fromBloodDonation": {
     "label": "Don de sang",

@@ -90,7 +90,7 @@
       "name": {
         "description": "Un nom simple pour identifier ce canal",
         "label": "Nom du canal",
-        "placeholder": "ex : Mon serveur Discord"
+        "placeholder": "ex. : Mon serveur Discord"
       },
       "title": "Détails du canal",
       "type": {
@@ -342,7 +342,7 @@
     },
     "generic": {
       "allOperationsFailed": "{{operation}}s : toutes ont échoué. Veuillez réessayer.",
-      "allOperationsSuccess": "{{total}} {{operation}}s : toutes terminé(e)s avec succès !",
+      "allOperationsSuccess": "{{total}} {{operation}}s terminé(e)s avec succès !",
       "downloadFailed": "Échec du téléchargement",
       "operationFailed": "Échec de l'opération",
       "operationFailedTitle": "Échec : {{operation}}",
