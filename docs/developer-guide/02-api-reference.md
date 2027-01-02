@@ -889,7 +889,7 @@ Base path: `/api/v1/patients`
 - **Success Response** (201): Created patient object
 - **Error Responses**:
   - `400`: Patient record already exists
-  - `400`: Validation failed (invalid date, missing required fields)
+  - `422`: A required field is missing or a value breaks the [profile rules](#profile-rules)
 
 ### Update My Patient Record
 
@@ -897,7 +897,8 @@ Base path: `/api/v1/patients`
 
 - **Purpose**: Update current user's patient record
 - **Authentication**: Yes
-- **Request Body**: All fields optional
+- **Request Body**: All fields optional. `null` or an empty string for `first_name`, `last_name` or
+  `birth_date` is ignored. Values follow the [profile rules](#profile-rules).
 
 ```json
 {
@@ -1102,6 +1103,24 @@ Base path: `/api/v1/patient-management`
 
 **Purpose**: Netflix-style patient switching for managing multiple patient records
 
+#### Profile Rules
+
+Apply to create and update, on both `/patient-management/` and `/patients/me`. Text is trimmed.
+
+| Field | Rule |
+|-------|------|
+| `first_name`, `last_name` | 1 to 100 characters, stored as typed |
+| `birth_date` | Not in the future, not more than 150 years ago |
+| `gender` | `M`, `F`, `MALE`, `FEMALE`, `OTHER`, `U` or `UNKNOWN` |
+| `address` | 5 to 500 characters |
+| `blood_type` | `A+`, `A-`, `B+`, `B-`, `AB+`, `AB-`, `O+` or `O-` |
+| `height` | 11.8 to 108 inches |
+| `weight` | 1 to 992.1 pounds |
+| `physician_id` | Positive integer referring to an existing practitioner |
+| `relationship_to_self` | Up to 30 characters |
+
+A value that breaks a rule is refused with 422. An empty optional field is stored as `null`.
+
 #### Create Patient
 
 `POST /patient-management/`
@@ -1166,8 +1185,8 @@ Base path: `/api/v1/patient-management`
   `relationship_to_self` is unset. `null` for `first_name`, `last_name`, or `birth_date` is ignored, since
   those columns are NOT NULL.
 - **Success Response** (200): Updated patient object
-- **Error Responses**: 400 if `physician_id` refers to a practitioner that does not exist; 422 if
-  `physician_id` is not a positive integer (use `null`, not `0`, to unassign)
+- **Error Responses**: 400 if `physician_id` refers to a practitioner that does not exist; 422 if a value
+  breaks the [profile rules](#profile-rules) (to unassign a physician use `null`, not `0`)
 
 #### Delete Patient
 
@@ -5371,6 +5390,7 @@ Before deleting any other Paperless document, MediKeep reads it through the call
 
 - **Purpose**: Stream file inline (e.g., PDF preview, image display)
 - **Authentication**: Yes
+- **Content types**: PDF, plain text, CSV, JSON, common image formats, audio and video are sent with `Content-Disposition: inline`. Every other type, including XML, HTML and SVG, is sent as `attachment` because browsers can run script from it. Responses other than PDF, audio and video also carry `Content-Security-Policy: sandbox`.
 - **Errors**: `409` with `integration_stored_elsewhere` for a file stored elsewhere
 
 ### Download File

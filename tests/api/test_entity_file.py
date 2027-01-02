@@ -28,6 +28,10 @@ from tests.utils.user import create_random_user, create_user_token_headers
 NON_LATIN1_FILENAME = "ВитаминD.txt"
 NON_LATIN1_QUOTED_STEM = "%D0%92%D0%B8%D1%82%D0%B0%D0%BC%D0%B8%D0%BDD"
 INTERNAL_ERROR_TEXT = "internal secret detail"
+SCRIPTED_XML = (
+    b'<root xmlns:h="http://www.w3.org/1999/xhtml">'
+    b'<h:script>document.title="ran"</h:script></root>'
+)
 
 
 class TestEntityFileAPI:
@@ -301,6 +305,126 @@ class TestEntityFileAPI:
             == 'inline; filename="view_test.txt"'
         )
         assert response.headers["x-content-type-options"] == "nosniff"
+
+    def _view_uploaded(self, client, headers, lab_result_id, filename, content, mime):
+        upload = client.post(
+            f"/api/v1/entity-files/lab-result/{lab_result_id}/files",
+            headers=headers,
+            files={"file": (filename, io.BytesIO(content), mime)},
+        )
+        assert upload.status_code == 201
+        return client.get(
+            f"/api/v1/entity-files/files/{upload.json()['id']}/view", headers=headers
+        )
+
+    @pytest.mark.parametrize("mime", ["text/xml", "application/xml"])
+    def test_view_downloads_uploaded_xml(
+        self, client: TestClient, authenticated_headers, test_lab_result, mime
+    ):
+        """Regression GHSA-5pwv-7mm9-227h: XML can carry script, so it never renders."""
+        response = self._view_uploaded(
+            client,
+            authenticated_headers,
+            test_lab_result.id,
+            "note.xml",
+            SCRIPTED_XML,
+            mime,
+        )
+
+        assert response.status_code == 200
+        assert response.content == SCRIPTED_XML
+        assert response.headers["content-disposition"].startswith("attachment;")
+        assert response.headers["content-security-policy"] == "sandbox"
+
+    def test_view_downloads_stored_active_type(
+        self,
+        client: TestClient,
+        db_session: Session,
+        authenticated_headers,
+        test_lab_result,
+    ):
+        """Rows saved before the fix can hold types the upload schema rejects."""
+        upload = client.post(
+            f"/api/v1/entity-files/lab-result/{test_lab_result.id}/files",
+            headers=authenticated_headers,
+            files={"file": ("old.txt", io.BytesIO(b"<p>old</p>"), "text/plain")},
+        )
+        file_id = upload.json()["id"]
+        db_session.query(EntityFile).filter(EntityFile.id == file_id).update(
+            {"file_type": "text/html"}
+        )
+        db_session.commit()
+
+        response = client.get(
+            f"/api/v1/entity-files/files/{file_id}/view", headers=authenticated_headers
+        )
+
+        assert response.status_code == 200
+        assert response.headers["content-disposition"].startswith("attachment;")
+
+    @pytest.mark.parametrize(
+        "filename, stored_type",
+        [
+            ("scan.svg", "image/svg+xml"),
+            ("page.html", "text/html"),
+            ("page.html", "application/octet-stream"),
+            ("page.html", None),
+            ("scan", "application/pdf;,text/html"),
+        ],
+    )
+    def test_view_downloads_remote_active_content(
+        self,
+        client: TestClient,
+        authenticated_headers,
+        test_lab_result,
+        filename,
+        stored_type,
+    ):
+        """The type guessed from the filename is held to the same rule as a stored one."""
+        remote = AsyncMock(return_value=(b"<script></script>", filename, stored_type))
+
+        with patch.object(
+            entity_file_endpoint.file_service, "get_file_view_info", remote
+        ):
+            response = self._view_uploaded(
+                client,
+                authenticated_headers,
+                test_lab_result.id,
+                "placeholder.txt",
+                b"placeholder",
+                "text/plain",
+            )
+
+        assert response.status_code == 200
+        assert response.headers["content-disposition"].startswith("attachment;")
+        assert response.headers["content-security-policy"] == "sandbox"
+
+    @pytest.mark.parametrize(
+        "filename, mime, policy",
+        [
+            ("scan.pdf", "application/pdf", None),
+            ("scan.png", "image/png", "sandbox"),
+            ("clip.mp4", "video/mp4", None),
+        ],
+    )
+    def test_view_keeps_passive_types_inline(
+        self,
+        client: TestClient,
+        authenticated_headers,
+        test_lab_result,
+        filename,
+        mime,
+        policy,
+    ):
+        response = self._view_uploaded(
+            client, authenticated_headers, test_lab_result.id, filename, b"data", mime
+        )
+
+        assert response.status_code == 200
+        assert response.headers["content-type"] == mime
+        assert response.headers["content-disposition"].startswith("inline;")
+        assert response.headers.get("content-security-policy") == policy
+        assert response.headers["cache-control"] == "no-cache"
 
     def _upload_non_latin1_file(self, client, headers, lab_result_id):
         files = {
