@@ -80,6 +80,52 @@ describe('adminApiService.getUsers', () => {
   });
 });
 
+describe('adminApiService.getRecentActivity', () => {
+  let getSpy;
+
+  beforeEach(() => {
+    getSpy = vi.spyOn(BaseApiService.prototype, 'get').mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    getSpy.mockRestore();
+  });
+
+  it('sends the limit inside options.params and passes the abort signal on', async () => {
+    const { signal } = new AbortController();
+
+    await adminApiService.getRecentActivity(15, signal);
+
+    expect(getSpy).toHaveBeenCalledWith('/dashboard/recent-activity', {
+      params: { limit: 15 },
+      signal,
+    });
+  });
+
+  it('sends the filters inside options.params', async () => {
+    await adminApiService.getRecentActivity(10, 'created', 'user');
+
+    expect(getSpy).toHaveBeenCalledWith('/dashboard/recent-activity', {
+      params: { limit: 10, action_filter: 'created', entity_filter: 'user' },
+    });
+  });
+});
+
+describe('adminApiService.searchAllPatients', () => {
+  it('sends the query and limit inside options.params', async () => {
+    const getSpy = vi
+      .spyOn(BaseApiService.prototype, 'get')
+      .mockResolvedValue([]);
+
+    await adminApiService.searchAllPatients('jo', 50);
+
+    expect(getSpy).toHaveBeenCalledWith('/user-management/patients/search', {
+      params: { limit: 50, q: 'jo' },
+    });
+    getSpy.mockRestore();
+  });
+});
+
 describe('adminApiService.resetUserTwoFactor', () => {
   it.each([
     [undefined, '/user-management/users/7/two-factor'],
