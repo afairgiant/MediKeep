@@ -56,7 +56,7 @@
     "connected": "Connecté à Paperless-ngx",
     "connectionError": "Connexion impossible. Veuillez vérifier votre URL et vos identifiants.",
     "methodInfo": "Les jetons d'API sont la méthode d'authentification recommandée pour assurer une meilleure sécurité.",
-    "privateUrlNote": "Les adresses privées et internes (localhost, 192.168.x.x, 10.x.x.x) sont supportées pour les systèmes auto-hébergés. Les adresses de type métadonnées du cloud ou link-local (169.254.x.x) sont toujours bloquées pour des raisons de sécurité. Si votre administrateur a restreint l'intégration aux adresses publiques, les URLs privées seront rejetées.",
+    "privateUrlNote": "Les adresses privées et internes (localhost, 192.168.x.x, 10.x.x.x) sont prises en charge pour les systèmes auto-hébergés. Les adresses de type métadonnées du cloud ou link-local (169.254.x.x) sont toujours bloquées pour des raisons de sécurité. Si votre administrateur a restreint l'intégration aux adresses publiques, les URLs privées seront rejetées.",
     "passwordHelp": "Votre mot de passe pour Paperless-ngx.",
     "passwordLabel": "Mot de passe",
     "sessionStorage": "Utilisation du stockage de session pour le jeton",
@@ -81,10 +81,10 @@
   },
   "papra": {
     "apiTokenPlaceholder": "Saisissez votre jeton d'API Papra",
-    "connectionFailed": "Echec de la connexion",
+    "connectionFailed": "Échec de la connexion",
     "connectionSuccess": "Connexion réussie",
     "description": "Connectez-vous à votre instance de Papra pour la gestion des documents",
-    "privateUrlNote": "Les adresses privées et internes (localhost, 192.168.x.x, 10.x.x.x) sont supportées pour les systèmes auto-hébergés. Les adresses de type métadonnées du cloud ou link-local (169.254.x.x) sont toujours bloquées pour des raisons de sécurité. Si votre administrateur a restreint l'intégration aux adresses publiques, les URLs privées seront rejetées.",
+    "privateUrlNote": "Les adresses privées et internes (localhost, 192.168.x.x, 10.x.x.x) sont prises en charge pour les systèmes auto-hébergés. Les adresses de type métadonnées du cloud ou link-local (169.254.x.x) sont toujours bloquées pour des raisons de sécurité. Si votre administrateur a restreint l'intégration aux adresses publiques, les URLs privées seront rejetées.",
     "urlDescription": "HTTP est permis pour les adresses locales ; HTTPS est requis pour les URLs externes. Les adresses de type métadonnées du cloud ou link-local sont toujours bloquées.",
     "organization": "Organisation",
     "organizationPlaceholder": "Sélectionnez une organisation",
@@ -110,7 +110,7 @@
       "ymd": "AAAA-MM-JJ (ISO)"
     },
     "language": {
-      "saveError": "Le langage a été appliqué, mais n'a pas pu être sauvegardé. Il pourrait être réinitialisé lors de la prochaine connexion."
+      "saveError": "La langue a été appliquée, mais n'a pas pu être enregistrée. Elle pourrait être réinitialisée lors de la prochaine connexion."
     },
     "sessionTimeout": {
       "description": "Définissez la période d'inactivité devant s'écouler avant l'expiration de votre session (en minutes)",
@@ -130,7 +130,7 @@
       "emailInvalid": "Veuillez saisir une adresse email valide",
       "nameRequired": "Ce champ ne peut pas être vide",
       "nameTooLong": "Doit valoir {{max}} caractères ou moins",
-      "updateFailed": "Echec de la mise à jour du profil. Veuillez réessayer.",
+      "updateFailed": "Échec de la mise à jour du profil. Veuillez réessayer.",
       "usernameChars": "Le nom d'utilisateur peut seulement contenir des lettres, des chiffres, des tirets bas, et des tirets.",
       "usernameLength": "Le nom d'utilisateur doit faire entre 3 et 50 caractères"
     },
@@ -177,7 +177,7 @@
       "forceChange": {
         "errors": {
           "allFieldsRequired": "Tous les champs sont requis.",
-          "changeFailed": "Echec du changement de mot de passe. Veuillez réessayer.",
+          "changeFailed": "Échec du changement de mot de passe. Veuillez réessayer.",
           "passwordComplexity": "Le nouveau mot de passe doit contenir au moins une lettre et un chiffre.",
           "passwordMustDiffer": "Le nouveau mot de passe doit être différent de votre mot de passe actuel.",
           "passwordsMustMatch": "Les nouveaux mots de passe ne correspondent pas.",

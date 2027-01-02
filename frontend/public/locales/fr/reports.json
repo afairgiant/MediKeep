@@ -12,12 +12,12 @@
       "title": "Configuration du rapport"
     },
     "counts": {
-      "charts_one": "{{count}} tableau",
-      "charts_other": "{{count}} tableaux"
+      "charts_one": "{{count}} graphique",
+      "charts_other": "{{count}} graphiques"
     },
     "flow": {
       "chartsDescription": "Ajoutez les signes vitaux ou résultats d'analyse que vous souhaitez suivre au fil du temps.",
-      "chooseDescription": "Choisissez entre les données médicales et les tableaux de tendances. Un même rapport peut contenir les deux.",
+      "chooseDescription": "Choisissez entre les données médicales et les graphiques de tendances. Un même rapport peut contenir les deux.",
       "chooseTitle": "1. Choisissez quoi inclure",
       "generateDescription": "Vérifiez vos sélections, puis générez le rapport.",
       "generateTitle": "3. Générez le rapport",
@@ -65,27 +65,27 @@
     "trendCharts": {
       "dateFrom": "De",
       "dateTo": "à",
-      "emptyState": "Aucune donnée de tendances disponible. Ajoutez des signes vitaux ou des résultats d'analyse pour activer les tableaux de tendances.",
+      "emptyState": "Aucune donnée de tendances disponible. Ajoutez des signes vitaux ou des résultats d'analyse pour activer les graphiques de tendances.",
       "labTestCharts": {
         "description": "Recherchez et sélectionnez les résultats d'analyse à présenter",
         "resultCount": "{{count}} résultat(s)",
         "resultCount_one": "{{count}} résultat",
         "resultCount_other": "{{count}} résultats",
         "searchPlaceholder": "Rechercher dans les résultats d'analyse...",
-        "title": "Tableaux de résultats d'analyse"
+        "title": "Graphiques de résultats d'analyse"
       },
       "legacyUnitWarning": "Unité non spécifiée - les résultats peuvent combiner plusieurs unités. Resélectionnez ce résultat d'analyse avec une unité spécifique.",
-      "maxReached": "Maximum de 10 tableaux atteint",
+      "maxReached": "Maximum de 10 graphiques atteint",
       "recordCount": "{{count}} entrées",
       "recordCount_one": "{{count}} entrée",
       "recordCount_other": "{{count}} entrées",
-      "removeChart": "Retirer le tableau {{name}}",
-      "selectedCharts": "Tableaux sélectionnés ({{count}})",
-      "selectedCharts_one": "Tableau sélectionné ({{count}})",
-      "selectedCharts_other": "Tableaux sélectionnés ({{count}})",
+      "removeChart": "Retirer le graphique {{name}}",
+      "selectedCharts": "Graphiques sélectionnés ({{count}})",
+      "selectedCharts_one": "Graphique sélectionné ({{count}})",
+      "selectedCharts_other": "Graphiques sélectionnés ({{count}})",
       "vitalCharts": {
         "description": "Sélectionnez les signes vitaux à présenter",
-        "title": "Tableaux des signes vitaux"
+        "title": "Graphiques des signes vitaux"
       }
     },
     "filters": {
@@ -185,13 +185,13 @@
     },
     "description": "Téléchargez vos données médicales dans divers formats pour faire une sauvegarde ou les partager avec des professionnels de santé",
     "errors": {
-      "bulkExportFailed": "Echec de l'exportation de masse : {{message}}",
+      "bulkExportFailed": "Échec de l'exportation de masse : {{message}}",
       "bulkInvalidSettings": "Veuillez vérifier vos paramètres d'exportation de masse. Assurez-vous d'avoir sélectionné au moins un type et format de données valides.",
       "bulkNoDataFound": "Aucune donnée trouvée pour les critères d'exportation sélectionnés. Essayez de sélectionner un type de données et des dates différents.",
-      "exportFailed": "Echec de l'exportation : {{message}}",
+      "exportFailed": "Échec de l'exportation : {{message}}",
       "imagingTooLarge": "Les fichiers d'imagerie dépassent la taille maximale d'export. Une plage de dates couvrant moins d'examens peut suffire ; si un seul examen dépasse à lui seul la limite, excluez les fichiers d'imagerie.",
       "invalidSettings": "Veuillez vérifier vos paramètres d'exportation. Assurez-vous d'avoir sélectionné au moins un type et format de données valides.",
-      "loadFailed": "Echec du chargement des données exportées : {{message}}",
+      "loadFailed": "Échec du chargement des données exportées : {{message}}",
       "noActivePatient": "Aucun profil de patient n'est actuellement sélectionné. Veuillez sélectionner un patient dans le tableau de bord pour utiliser la fonctionnalité d'exportation.",
       "noDataFound": "Aucune donnée trouvée pour les critères d'exportation sélectionnés. Essayez de sélectionner un type de données et des dates différents.",
       "noDataType": "Veuillez sélectionner au moins un type de données pour l'exportation de masse",
@@ -235,10 +235,10 @@
       "encounters": "Visites"
     },
     "success": {
-      "bulkExportComplete": "Exportation de masse complétée avec succès. Votre fichier ZIP contenant {{count}} types de données a été téléchargé.",
-      "bulkExportComplete_one": "Exportation de masse complétée avec succès. Votre fichier ZIP contenant {{count}} type de données a été téléchargé.",
-      "bulkExportComplete_other": "Exportation de masse complétée avec succès. Votre fichier ZIP contenant {{count}} types de données a été téléchargé.",
-      "exportComplete": "Exportation complétée avec succès. Votre fichier au format {{format}} a été téléchargé."
+      "bulkExportComplete": "Exportation de masse terminée avec succès. Votre fichier ZIP contenant {{count}} types de données a été téléchargé.",
+      "bulkExportComplete_one": "Exportation de masse terminée avec succès. Votre fichier ZIP contenant {{count}} type de données a été téléchargé.",
+      "bulkExportComplete_other": "Exportation de masse terminée avec succès. Votre fichier ZIP contenant {{count}} types de données a été téléchargé.",
+      "exportComplete": "Exportation terminée avec succès. Votre fichier au format {{format}} a été téléchargé."
     },
     "title": "Exporter les données de santé"
   },
@@ -250,7 +250,7 @@
     "deletedMessage": "Le modèle \"{{name}}\" a été supprimé.",
     "deletedTitle": "Modèle supprimé",
     "descriptionPlaceholder": "Description optionnelle",
-    "editTemplate": "Editer le modèle",
+    "editTemplate": "Modifier le modèle",
     "loadTemplate": "Charger le modèle",
     "manageTemplates": "Gérer les modèles",
     "moreTemplates": "... et {{count}} autre modèle",
@@ -265,7 +265,7 @@
     "reportTemplates": "Modèles de rapport",
     "saveAsNew": "Sauvegarder comme nouveau modèle",
     "saveAsTemplate": "Sauvegarder comme modèle",
-    "saveDescription": "Ce modèle sauvegardera vos paramètres de rapport, entrées sélectionnées et tableaux de tendances sélectionnés actuels.",
+    "saveDescription": "Ce modèle sauvegardera vos paramètres de rapport, entrées sélectionnées et graphiques de tendances sélectionnés actuels.",
     "saveModalTitle": "Sauvegarder le modèle de rapport",
     "savedTemplates": "Modèles sauvegardés",
     "updateCurrent": "Mettre à jour \"{{name}}\"",

@@ -2,17 +2,17 @@
   "entityNames": {
     "allergy": "allergie",
     "bloodDonation": "don de sang",
-    "condition": "condition",
+    "condition": "problème de santé",
     "equipment": "équipement",
     "familyMember": "membre de la famille",
-    "immunization": "immunisation",
+    "immunization": "vaccination",
     "injury": "blessure",
     "insurance": "assurance",
     "labResult": "résultat d'analyse",
     "medication": "médicament",
     "pharmacy": "pharmacie",
     "practitioner": "professionnel de santé",
-    "procedure": "procédure",
+    "procedure": "intervention",
     "treatment": "traitement",
     "visit": "visite",
     "vitals": "signe vital"
@@ -35,7 +35,7 @@
       "placeholder": "Sélectionnez le type d'allergie"
     },
     "cardSubtitle": "Allergie médicale",
-    "editTitle": "Editer l'allergie",
+    "editTitle": "Modifier l'allergie",
     "emptyState": {
       "noData": "Cliquez sur \"Ajouter une allergie\" pour commencer.",
       "title": "Aucune allergie trouvée"
@@ -47,7 +47,7 @@
     "modal": {
       "title": "Détails de l'allergie"
     },
-    "noMedicationLinked": "Aucun médicament connecté",
+    "noMedicationLinked": "Aucun médicament lié",
     "onsetDate": {
       "description": "Quand l'allergie a été pour la première fois identifiée",
       "placeholder": "Sélectionnez la date de survenue"
@@ -94,7 +94,7 @@
     }
   },
   "componentCatalog": {
-    "fetchError": "Echec du chargement du catalogue de résultats d'analyse",
+    "fetchError": "Échec du chargement du catalogue de résultats d'analyse",
     "noData": "Ajoutez des résultats d'analyse avec des composants d'analyse pour les voir ici.",
     "noResults": "Aucun composant d'analyse trouvé",
     "refRange": "Réf",
@@ -104,18 +104,18 @@
     },
     "status": {
       "abnormal": "Anormal",
-      "borderline": "Inconcluant",
+      "borderline": "Limite",
       "critical": "Critique",
-      "high": "Elevé",
+      "high": "Élevé",
       "low": "Bas",
       "normal": "Normal"
     },
     "trend": {
-      "decreasing": "En réduction",
-      "improving": "S'améliorant",
-      "increasing": "En augmentation",
+      "decreasing": "En baisse",
+      "improving": "En amélioration",
+      "increasing": "En hausse",
       "stable": "Stable",
-      "worsening": "Empirant"
+      "worsening": "En aggravation"
     }
   },
   "conditions": {
@@ -125,12 +125,12 @@
       "placeholder": "Description du code médical"
     },
     "diagnosis": {
-      "description": "Nom de la condition médicale ou du diagnostic",
+      "description": "Nom du problème de santé ou du diagnostic",
       "label": "Diagnostic",
       "placeholder": "ex : Hypertension, diabète de type 2, asthme"
     },
     "endDate": {
-      "description": "Quand la condition a été résolue (si applicable)",
+      "description": "Quand le problème de santé a été résolu (le cas échéant)",
       "placeholder": "Sélectionnez la date de fin"
     },
     "icd10Code": {
@@ -139,19 +139,19 @@
       "placeholder": "ex : I10, E11.9"
     },
     "notes": {
-      "description": "Détails supplémentaires sur la condition, l'historique des traitements, ou autres observations"
+      "description": "Détails supplémentaires sur le problème de santé, l'historique des traitements, ou autres observations"
     },
     "onsetDate": {
-      "description": "Quand la condition s'est manifestée pour la première fois",
+      "description": "Quand le problème de santé s'est manifesté pour la première fois",
       "placeholder": "Sélectionnez la date de survenue"
     },
     "relatedMedication": {
-      "description": "Connectez cette condition à un médicament spécifique",
+      "description": "Liez ce problème de santé à un médicament spécifique",
       "label": "Médicament connecté",
       "placeholder": "Sélectionnez un médicament (optionnel)"
     },
     "severity": {
-      "description": "A quel point la condition est sévère",
+      "description": "À quel point le problème de santé est sévère",
       "placeholder": "Sélectionnez le niveau de sévérité"
     },
     "snomedCode": {
@@ -160,7 +160,7 @@
       "placeholder": "ex : 38341003"
     },
     "status": {
-      "description": "Statut actuel de cette condition"
+      "description": "Statut actuel de ce problème de santé"
     },
     "filters": {
       "status": {
@@ -190,7 +190,7 @@
       "address": {
         "description": "Adresse du contact (optionnelle)",
         "label": "Adresse",
-        "placeholder": "ex : 123 Grand-rue, Cité, 12345"
+        "placeholder": "ex : 123 Grand-rue, Ville, 12345"
       },
       "email": {
         "description": "Adresse email optionnelle",
@@ -237,14 +237,14 @@
           "grandmother": "Grand-mère",
           "grandparent": "Grand-parent",
           "grandson": "Petit-fils",
-          "guardian": "Gardien",
+          "guardian": "Tuteur",
           "mother": "Mère",
           "neighbor": "Voisin(e)",
           "other": "Autre",
           "parent": "Parent",
           "partner": "Partenaire",
-          "sibling": "Adelphe",
-          "sister": "Soeur",
+          "sibling": "Frère ou sœur",
+          "sister": "Sœur",
           "son": "Fils",
           "spouse": "Conjoint",
           "uncle": "Oncle"
@@ -260,7 +260,7 @@
       "saving": "Sauvegarde du contact d'urgence..."
     },
     "tabs": {
-      "contactInfo": "Informations de contact"
+      "contactInfo": "Coordonnées"
     }
   },
   "equipment": {
@@ -273,14 +273,14 @@
     "form": {
       "condition": {
         "conditionName": {
-          "description": "Nom de la condition médicale",
-          "label": "Nom de la condition",
+          "description": "Nom du problème de santé",
+          "label": "Nom du problème de santé",
           "placeholder": "ex : Diabète, maladie cardiaque, cancer"
         },
         "conditionType": {
-          "description": "Catégorie de condition médicale",
-          "label": "Type de condition",
-          "placeholder": "Sélectionnez le type de condition"
+          "description": "Catégorie de problème de santé",
+          "label": "Type de problème de santé",
+          "placeholder": "Sélectionnez le type de problème de santé"
         },
         "diagnosisAge": {
           "description": "Âge au moment du diagnostic",
@@ -289,43 +289,43 @@
         },
         "icd10Code": {
           "description": "Code de diagnostic médical (si connu)",
-          "label": "Code ICD-10",
+          "label": "Code CIM-10",
           "placeholder": "ex : E11.9"
         },
         "notes": {
           "description": "Détails du traitement, résultats, ou autres informations pertinentes",
-          "placeholder": "Détails supplémentaires sur la condition..."
+          "placeholder": "Détails supplémentaires sur le problème de santé..."
         },
         "severity": {
-          "description": "À quel point la condition est ou était sévère",
+          "description": "À quel point le problème de santé est ou était sévère",
           "label": "Sévérité",
           "placeholder": "Sélectionnez le niveau de sévérité"
         },
         "severityOptions": {
           "critical": "🚨 Critique - Danger de mort",
-          "mild": "💛 Bénigne - Impact mineur",
+          "mild": "💛 Légère - Impact mineur",
           "moderate": "⚡ Modérée - Impact notable",
           "none": "🚫 Aucune - Pas d'inconfort",
           "severe": "⚠️ Sévère - Impact significatif"
         },
         "status": {
-          "description": "Statut actuel de la condition",
+          "description": "Statut actuel du problème de santé",
           "label": "Statut",
           "placeholder": "Sélectionnez le statut"
         },
         "statusOptions": {
-          "active": "Actif - Condition en cours",
-          "chronic": "Chronique - Condition à long terme",
+          "active": "Actif - Problème de santé en cours",
+          "chronic": "Chronique - Problème de santé à long terme",
           "resolved": "Résolu - N'est plus présente"
         },
         "typeOptions": {
           "autoimmune": "Auto-immune - Problèmes du système immunitaire",
-          "cancer": "Cancer - Conditions malignes",
-          "cardiovascular": "Cardiovasculaire - Coeur et circulation sanguine",
+          "cancer": "Cancer - Tumeurs malignes",
+          "cardiovascular": "Cardiovasculaire - Cœur et circulation sanguine",
           "diabetes": "Diabète - Problèmes du taux de sucre dans le sang",
           "endocrine": "Endocrinien - Problèmes hormonaux",
-          "genetic": "Génétique - Conditions héréditaires",
-          "mentalHealth": "Santé mentale - Conditions psychologiques",
+          "genetic": "Génétique - Maladies héréditaires",
+          "mentalHealth": "Santé mentale - Troubles psychologiques",
           "neurological": "Neurologique - Cerveau et système nerveux",
           "other": "Autre - Spécifier dans les notes",
           "respiratory": "Respiratoire - Problèmes pulmonaires et respiratoires"
@@ -379,7 +379,7 @@
           "mother": "Mère",
           "paternalGrandfather": "Grand-père paternel",
           "paternalGrandmother": "Grand-mère paternelle",
-          "sister": "Soeur",
+          "sister": "Sœur",
           "uncle": "Oncle"
         }
       }
@@ -406,13 +406,13 @@
       "placeholder": "Sélectionnez la date d'expiration"
     },
     "form": {
-      "linkStatusLinked": "✓ Connecté à la bibliothèque : {{name}}",
-      "linkStatusKept": "✓ Connecté à la bibliothèque",
-      "linkStatusUnlinked": "⚠ Non connecté à la bibliothèque. Choisissez un vaccin dans la liste déroulante pour ce faire.",
-      "linkStatusAmbiguous": "⚠ Correspond à plusieurs entrées de la bibliothèque. Choisissez le vaccin exact dans la liste déroulante pour le connecter."
+      "linkStatusLinked": "✓ Lié à la bibliothèque : {{name}}",
+      "linkStatusKept": "✓ Lié à la bibliothèque",
+      "linkStatusUnlinked": "⚠ Non lié à la bibliothèque. Choisissez un vaccin dans la liste déroulante pour ce faire.",
+      "linkStatusAmbiguous": "⚠ Correspond à plusieurs entrées de la bibliothèque. Choisissez le vaccin exact dans la liste déroulante pour le lier."
     },
     "history": {
-      "dateRangePlaceholder": "Filtrer par plage temporelle",
+      "dateRangePlaceholder": "Filtrer par période",
       "doseLabel": "Dose n°{{n}}",
       "dosesCount": "{{count}} doses",
       "dosesCount_one": "{{count}} dose",
@@ -420,20 +420,20 @@
       "dosesCountSingular": "1 dose",
       "emptyAll": "Aucune vaccination enregistrée pour l'instant.",
       "emptyRange": "Aucune vaccination dans cette plage.",
-      "linkActionLabel": "Connecter à la bibliothèque",
+      "linkActionLabel": "Lier à la bibliothèque",
       "lotLabel": "Lot n°{{lot}}",
-      "miscGroup": "Divers / Non connectés",
-      "miscGroupHint": "Ces entrées ne sont pas encore connectées à la bibliothèque de vaccins. Cliquez sur l'une d'entre elles et choisissez une entrée dans la bibliothèque.",
-      "noDiseaseData": "Aucune vaccination n'est connectée à la bibliothèque. Passez en affichage par date pour voir toutes les entrées, ou éditez une entrée et resélectionnez un vaccin dans la liste d'auto-complétion pour la connecter.",
+      "miscGroup": "Divers / Non liés",
+      "miscGroupHint": "Ces entrées ne sont pas encore liées à la bibliothèque de vaccins. Cliquez sur l'une d'entre elles et choisissez une entrée dans la bibliothèque.",
+      "noDiseaseData": "Aucune vaccination n'est liée à la bibliothèque. Passez en affichage par date pour voir toutes les entrées, ou modifiez une entrée et resélectionnez un vaccin dans la liste d'auto-complétion pour la lier.",
       "recordCount": "{{count}} vaccinations",
       "recordCount_one": "{{count}} vaccination",
       "recordCount_other": "{{count}} vaccinations",
       "recordCountSingular": "1 vaccination",
-      "unlinkedTag": "Non connecté",
-      "unmatchedBanner": "{{count}} entrées non connectées. Editez une entrée et resélectionnez un vaccin dans la liste d'auto-complétion pour la connecter.",
-      "unmatchedBanner_one": "{{count}} entrée non connectée. Editez l'entrée et resélectionnez un vaccin dans la liste d'auto-complétion pour la connecter.",
-      "unmatchedBanner_other": "{{count}} entrées non connectées. Editez une entrée et resélectionnez un vaccin dans la liste d'auto-complétion pour la connecter.",
-      "unmatchedTitle": "Certaines entrées ne sont pas connectées à la bibliothèque de vaccins",
+      "unlinkedTag": "Non lié",
+      "unmatchedBanner": "{{count}} entrées non liées. Modifiez une entrée et resélectionnez un vaccin dans la liste d'auto-complétion pour la lier.",
+      "unmatchedBanner_one": "{{count}} entrée non liée. Modifiez l'entrée et resélectionnez un vaccin dans la liste d'auto-complétion pour la lier.",
+      "unmatchedBanner_other": "{{count}} entrées non liées. Modifiez une entrée et resélectionnez un vaccin dans la liste d'auto-complétion pour la lier.",
+      "unmatchedTitle": "Certaines entrées ne sont pas liées à la bibliothèque de vaccins",
       "viewMode": {
         "byDate": "Par date",
         "byDisease": "Par maladie"
@@ -468,12 +468,12 @@
       "placeholder": "ex : 12345-6789-01"
     },
     "notes": {
-      "description": "Tout détail pertinent concernant cette immunisation",
-      "placeholder": "Notes supplémentaires sur cette immunisation..."
+      "description": "Tout détail pertinent concernant cette vaccination",
+      "placeholder": "Notes supplémentaires sur cette vaccination..."
     },
     "route": {
       "description": "Méthode d'administration",
-      "label": "Sélectionnez la voie",
+      "label": "Voie d'administration",
       "placeholder": "Voie d'administration"
     },
     "routeOptions": {
@@ -526,7 +526,7 @@
       "description": "La date où a eu lieu la blessure (optionnelle si inconnue)",
       "label": "Date de la blessure"
     },
-    "editTitle": "Editer la blessure",
+    "editTitle": "Modifier la blessure",
     "emptyState": {
       "noData": "Cliquez sur \"Ajouter une nouvelle blessure\" pour commencer.",
       "title": "Aucune blessure trouvée"
@@ -573,8 +573,8 @@
     },
     "practitioner": {
       "description": "Le professionnel de santé traitant la blessure",
-      "label": "Médecin traitant la blessure",
-      "placeholder": "Sélectionnez un médecin"
+      "label": "Professionnel de santé traitant la blessure",
+      "placeholder": "Sélectionnez un professionnel de santé"
     },
     "recoveryNotes": {
       "description": "Notes sur les progrès durant la convalescence",
@@ -585,7 +585,7 @@
       "description": "Le niveau de sévérité de cette blessure",
       "options": {
         "lifeThreatening": "Critique - Soins urgents requis",
-        "mild": "Bénigne - Léger inconfort",
+        "mild": "Légère - Gêne mineure",
         "moderate": "Modérée - Impact notable",
         "none": "Aucune - Pas d'inconfort",
         "severe": "Sévère - Impact significatif"
@@ -597,7 +597,7 @@
       "options": {
         "active": "Active - En cours de traitement",
         "chronic": "Chronique - Effets à long terme",
-        "healing": "Guérissant - En cours de convalescence",
+        "healing": "En guérison - En cours de convalescence",
         "resolved": "Résolue - Pleinement guérie"
       }
     },
@@ -624,7 +624,7 @@
         "placeholder": "ex : 1500"
       },
       "basicCoverage": {
-        "description": "Pourcentage de couverture pour les procédures basiques",
+        "description": "Pourcentage de couverture pour les soins courants",
         "label": "Pourcentage de couverture basique",
         "placeholder": "ex : 80"
       },
@@ -712,7 +712,7 @@
       "dividers": {
         "additionalInfo": "Informations supplémentaires",
         "basicInfo": "Informations basiques sur l'assurance",
-        "contactInfo": "Informations de contact de l'assurance",
+        "contactInfo": "Coordonnées de l'assurance",
         "coverageDetails": "Détails de la couverture",
         "coveragePeriodStatus": "Période et statut de la couverture",
         "memberInfo": "Informations de membre"
@@ -723,7 +723,7 @@
         "placeholder": "Sélectionnez la date d'effectivité"
       },
       "employerGroup": {
-        "description": "Entreprise ou organisation fournissant l'assurance (si applicable)",
+        "description": "Entreprise ou organisation fournissant l'assurance (le cas échéant)",
         "label": "Employeur/Sponsor de groupe",
         "placeholder": "ex : ABC Corporation, auto-entrepreneur"
       },
@@ -743,7 +743,7 @@
         "placeholder": "ex : 150"
       },
       "groupNumber": {
-        "description": "Numéro du groupe (si applicable)",
+        "description": "Numéro du groupe (le cas échéant)",
         "label": "Numéro du groupe",
         "placeholder": "ex : GRP123"
       },
@@ -768,13 +768,13 @@
         "placeholder": "ex : 100 %"
       },
       "majorCoverage": {
-        "description": "Pourcentage de couverture pour les procédures majeures",
+        "description": "Pourcentage de couverture pour les soins lourds",
         "label": "Pourcentage de couverture majeure",
         "placeholder": "ex : 50"
       },
       "memberId": {
-        "description": "Numéro d'ID de membre sur la carte d'assurance",
-        "label": "ID de membre",
+        "description": "Numéro d'adhérent figurant sur la carte d'assurance",
+        "label": "Numéro d'adhérent",
         "placeholder": "ex : ABC123456789"
       },
       "memberName": {
@@ -845,8 +845,8 @@
         "placeholder": "ex : Dr. Dupont"
       },
       "providerServicesPhone": {
-        "description": "Numéro de téléphone de services du fournisseur",
-        "label": "Téléphone de services du fournisseur"
+        "description": "Numéro de téléphone réservé aux professionnels de santé",
+        "label": "Téléphone réservé aux professionnels de santé"
       },
       "relationshipToHolder": {
         "description": "Votre relation avec l'assuré",
@@ -905,12 +905,12 @@
   },
   "labResults": {
     "addPanel": {
-      "componentPartialSaveMessage": "Le panel a été créé, mai certains composants d'analyse n'ont pas pu être sauvegardés. Editez le panel pour vérifier le tout.",
+      "componentPartialSaveMessage": "Le panel a été créé, mais certains composants d'analyse n'ont pas pu être sauvegardés. Modifiez le panel pour vérifier le tout.",
       "componentPartialSaveTitle": "Certains composants d'analyse non sauvegardés",
-      "componentSaveFailedMessage": "Le panel a été créé, mais les composants d'analyse n'ont pas pu être sauvegardés. Editez le panel pour les ajouter.",
+      "componentSaveFailedMessage": "Le panel a été créé, mais les composants d'analyse n'ont pas pu être sauvegardés. Modifiez le panel pour les ajouter.",
       "componentSaveFailedTitle": "Composants d'analyse non sauvegardés",
       "createButton": "Sauvegarder les résultats",
-      "createError": "Echec de la création du panel d'analyses",
+      "createError": "Échec de la création du panel d'analyses",
       "creating": "Création...",
       "panelName": "Résultats d'analyse - Panel ou Type",
       "panelNameDescription": "Sélectionnez dans la liste ou saisissez un nom personnalisé",
@@ -924,7 +924,7 @@
     },
     "form": {
       "componentCreationWarning": "Résultat d'analyse sauvegardé, mais les composants d'analyse n'ont pas pu être ajoutés. Vous pouvez les ajouter depuis la page d'aperçu.",
-      "relationshipCreationWarning": "Résultat d'analyse sauvegardé, mais certaines connexions n'ont pas pu être créées. Vous pouvez les ajouter depuis la page d'édition."
+      "relationshipCreationWarning": "Résultat d'analyse sauvegardé, mais certains liens n'ont pas pu être créés. Vous pouvez les ajouter depuis la page de modification."
     }
   },
   "medications": {
@@ -934,16 +934,16 @@
       "placeholder": "ex : nom de marque ou nom générique"
     },
     "dosage": {
-      "description": "Masse et quantité par dose",
+      "description": "Dosage et quantité par prise",
       "label": "Dosage",
-      "placeholder": "ex : 10mg, 1 tablette"
+      "placeholder": "ex : 10mg, 1 comprimé"
     },
     "form": {
       "addMedication": "Ajouter un médicament",
-      "conditionLinkFailed": "Le médicament a été sauvegardé, mais certaines conditions n'ont pas pu être connectées. Vous pouvez les connecter plus tard en éditant le médicament.",
-      "conditionLinkPartialFailure": "Echec de la connexion de {{count}} condition(s)",
-      "conditionLinkPartialFailure_one": "Echec de la connexion de {{count}} condition",
-      "conditionLinkPartialFailure_other": "Echec de la connexion de {{count}} conditions",
+      "conditionLinkFailed": "Le médicament a été sauvegardé, mais certains problèmes de santé n'ont pas pu être liés. Vous pouvez les lier plus tard en modifiant le médicament.",
+      "conditionLinkPartialFailure": "Échec de l'association de {{count}} problème(s) de santé",
+      "conditionLinkPartialFailure_one": "Échec de l'association de {{count}} problème de santé",
+      "conditionLinkPartialFailure_other": "Échec de l'association de {{count}} problèmes de santé",
       "saving": "Sauvegarde du médicament...",
       "updateMedication": "Mettre à jour le médicament"
     },
@@ -953,7 +953,7 @@
       "placeholder": "ex : une fois par jour, deux fois par jour"
     },
     "indication": {
-      "description": "Pourquoi prendre ce médicament ? Décrivez la raison ou la condition traitée",
+      "description": "Pourquoi prendre ce médicament ? Décrivez la raison ou le problème de santé traité",
       "label": "Indication",
       "placeholder": "ex : hypertension, si nécessaire pour la douleur, gestion du diabète"
     },
@@ -973,9 +973,9 @@
       "placeholder": "Sélectionnez une pharmacie"
     },
     "prescribingProvider": {
-      "description": "Docteur ayant prescrit ce médicament",
-      "label": "Médecin prescrivant",
-      "placeholder": "Sélectionnez un médecin"
+      "description": "Professionnel de santé ayant prescrit ce médicament",
+      "label": "Prescripteur",
+      "placeholder": "Sélectionnez un prescripteur"
     },
     "reminders": {
       "days": {
@@ -997,7 +997,7 @@
       "message": {
         "description": "Note optionnelle affichée dans la notification de rappel (maximum 200 caractères)",
         "label": "Message de rappel personnalisé",
-        "placeholder": "ex : Prendre en mangeant, vérifier d'apport la tension artérielle"
+        "placeholder": "ex : Prendre en mangeant, vérifier d'abord la tension artérielle"
       },
       "noChannelsTitle": "Aucun canal de notification activé",
       "noChannelsWarning": "Aucun canal de notification n'est configuré pour les rappels de médicaments. Rendez-vous dans les paramètres de notifications pour activer un canal.",
@@ -1013,7 +1013,7 @@
       "saveBeforeTest": "Sauvegardez d'abord le médicament pour envoyer un rappel d'essai.",
       "tabLabel": "Rappels",
       "testButton": "Envoyer un rappel d'essai maintenant",
-      "testError": "Echec de l'envoi du rappel d'essai",
+      "testError": "Échec de l'envoi du rappel d'essai",
       "testSuccess": "Rappel d'essai envoyé",
       "times": {
         "addButton": "Ajouter un horaire",
@@ -1022,9 +1022,9 @@
         "empty": "Aucun horaire de rappel configuré.",
         "invalid": "L'horaire doit être au format HH:MM (sur 24 heures)",
         "label": "Horaires de rappel",
-        "max": "Maximum de {{count}} fois",
-        "max_one": "Maximum de {{count}} fois",
-        "max_other": "Maximum de {{count}} fois",
+        "max": "{{count}} horaires au maximum",
+        "max_one": "{{count}} horaires au maximum",
+        "max_other": "{{count}} horaires au maximum",
         "removeAriaLabel": "Supprimer l'horaire"
       },
       "viewNone": "Aucun rappel configuré"
@@ -1043,7 +1043,7 @@
         "rectal": "Rectale",
         "subcutaneous": "Sous-cutanée",
         "sublingual": "Sublinguale",
-        "topical": "Locale"
+        "topical": "Topique"
       },
       "placeholder": "Sélectionnez la voie"
     },
@@ -1056,7 +1056,7 @@
       "status": {
         "all": "Tous les statuts",
         "active": "Actif",
-        "completed": "Complété",
+        "completed": "Terminé",
         "stopped": "Arrêté",
         "onHold": "En suspens"
       },
@@ -1067,17 +1067,17 @@
         "future": "Médicaments futurs"
       },
       "sort": {
-        "active": "Statur (Actifs d'abord)",
+        "active": "Statut (Actifs d'abord)",
         "medicationName": "Nom du médicament",
         "startDate": "Date de début",
-        "prescriber": "Médecin prescrivant",
+        "prescriber": "Prescripteur",
         "pharmacy": "Pharmacie"
       },
       "category": {
         "all": "Toutes les voies"
       },
       "practitioner": {
-        "all": "Tous les médecins prescrivant"
+        "all": "Tous les prescripteurs"
       },
       "pharmacy": {
         "all": "Toutes les pharmacies"
@@ -1112,8 +1112,8 @@
         "placeholder": "Sélectionnez une chaîne ou un type de pharmacie"
       },
       "city": {
-        "description": "Emplacement de la cité",
-        "label": "Cité",
+        "description": "Ville où se trouve la pharmacie",
+        "label": "Ville",
         "placeholder": "Paris"
       },
       "country": {
@@ -1142,8 +1142,8 @@
         "placeholder": "ex : Vaccinations, préparations, gestion des thérapies médicamenteuses"
       },
       "stateProvince": {
-        "description": "Région / Etat / Province",
-        "label": "Etat, province ou région",
+        "description": "Région / État / Province",
+        "label": "État, province ou région",
         "placeholder": "ex : Ile-de-France, Québec"
       },
       "storeNumber": {
@@ -1172,7 +1172,7 @@
       "name": {
         "description": "Nom de l'établissement ou de la clinique",
         "label": "Nom de l'établissement",
-        "placeholder": "Hôpital général de la cité"
+        "placeholder": "Hôpital général"
       },
       "notes": {
         "description": "Toute information supplémentaire sur l'établissement",
@@ -1202,7 +1202,7 @@
         "placeholder": "docteur@exemple.com"
       },
       "name": {
-        "description": "Nom complet du docteur, dont son titre",
+        "description": "Nom complet du professionnel de santé, avec son titre",
         "label": "Nom complet",
         "placeholder": "Dr. Jeanne Dupont"
       },
@@ -1213,11 +1213,11 @@
       },
       "practice": {
         "description": "Sélectionnez un établissement existant ou commencez à saisir pour en créer un",
-        "label": "Etablissement/Clinique",
+        "label": "Établissement/Clinique",
         "placeholder": "Recherchez ou créez un établissement..."
       },
       "rating": {
-        "description": "Votre avis global sur ce médecin (0-5)",
+        "description": "Votre avis global sur ce professionnel de santé (0-5)",
         "label": "Avis"
       },
       "specialty": {
@@ -1226,7 +1226,7 @@
         "placeholder": "Cherchez parmi les spécialités ou créez-en une..."
       },
       "website": {
-        "description": "Site web professionel ou page de l'établissement",
+        "description": "Site web professionnel ou page de l'établissement",
         "placeholder": "https://www.exemple.com"
       }
     }
@@ -1252,90 +1252,90 @@
     "complications": {
       "description": "Documentez toute complication, effets secondaires, ou conséquences inattendues",
       "label": "Complications",
-      "placeholder": "Toute complication survenue durant la procédure..."
+      "placeholder": "Toute complication survenue durant l'intervention..."
     },
     "description": {
-      "description": "Description détaillée de ce qu'implique la procédure",
-      "placeholder": "Décrivez la procédure en détail..."
+      "description": "Description détaillée de ce qu'implique l'intervention",
+      "placeholder": "Décrivez l'intervention en détail..."
     },
     "facility": {
-      "description": "L'endroit où la procédure a (eu) lieu",
-      "label": "Etablissement",
+      "description": "L'endroit où l'intervention a (eu) lieu",
+      "label": "Établissement",
       "placeholder": "ex : Hôpital général, centre de consultation externe"
     },
     "notes": {
       "description": "Toute observation pertinente, instruction pré-/post-opératoire, ou autres détails",
-      "placeholder": "Notes supplémentaires sur la procédure..."
+      "placeholder": "Notes supplémentaires sur l'intervention..."
     },
     "practitioner": {
-      "description": "Docteur ou spécialiste réalisant la procédure",
-      "label": "Médecin responsable",
-      "placeholder": "Sélectionnez un médecin"
+      "description": "Médecin ou spécialiste réalisant l'intervention",
+      "label": "Professionnel de santé responsable",
+      "placeholder": "Sélectionnez un professionnel de santé"
     },
     "procedureCode": {
       "description": "Code médical (CPT, ICD-10-PCS, etc.)",
-      "label": "Code de procédure",
+      "label": "Code de l'acte",
       "placeholder": "ex : CPT-12345, ICD-10-PCS"
     },
     "procedureDate": {
-      "description": "Quand la procédure a (eu) lieu",
-      "label": "Date de la procédure",
-      "placeholder": "Sélectionnez la date de la procédure"
+      "description": "Quand l'intervention a (eu) lieu",
+      "label": "Date de l'intervention",
+      "placeholder": "Sélectionnez la date de l'intervention"
     },
     "procedureDuration": {
-      "description": "Durée de la procédure",
+      "description": "Durée de l'intervention",
       "label": "Durée (minutes)",
       "placeholder": "ex : 30, 120"
     },
     "procedureName": {
-      "description": "Nom de la procédure médicale",
-      "label": "Nom de la procédure",
+      "description": "Nom de l'intervention médicale",
+      "label": "Nom de l'intervention",
       "placeholder": "ex : Appendicectomie, IRM, coloscopie"
     },
     "procedureSetting": {
-      "description": "Où la procédure a lieu",
-      "label": "Lieu de la procédure",
+      "description": "Où l'intervention a lieu",
+      "label": "Lieu de l'intervention",
       "options": {
         "emergency": "Urgences - Services des urgences",
         "home": "Domicile - Chez le patient",
         "inpatient": "Hospitalisation - Séjour à l'hôpital requis",
-        "office": "Cabinet - Cabinet du docteur ou clinique",
+        "office": "Cabinet - Cabinet médical ou clinique",
         "outpatient": "Consultation externe - Sortie le jour même"
       },
       "placeholder": "Sélectionnez le lieu"
     },
     "procedureType": {
-      "description": "Catégorie de procédure",
-      "label": "Type de procédure",
+      "description": "Catégorie d'intervention",
+      "label": "Type d'intervention",
       "options": {
         "diagnostic": "Diagnostique - Analyse/Imagerie",
         "emergency": "Urgente - Soins urgents",
         "preventive": "Préventive - Procédure préventive",
-        "surgical": "Chirurgicale - Procédure invasive",
+        "surgical": "Chirurgicale - Intervention invasive",
         "therapeutic": "Thérapeutique - Traitement"
       },
       "placeholder": "Sélectionnez le type"
     },
     "status": {
-      "description": "Statut actuel de la procédure"
+      "description": "Statut actuel de l'intervention"
     },
     "filters": {
       "status": {
         "all": "Tous les statuts",
         "scheduled": "Planifiée",
         "inProgress": "En cours",
-        "completed": "Complétée",
+        "completed": "Terminée",
         "postponed": "Reportée",
         "cancelled": "Annulée"
       },
       "sort": {
-        "date": "Date de la procédure",
-        "procedureName": "Nom de la procédure",
+        "date": "Date de l'intervention",
+        "procedureName": "Nom de l'intervention",
         "status": "Statut",
-        "practitioner": "Médecin"
+        "practitioner": "Professionnel de santé"
       },
       "practitioner": {
-        "all": "Tous les médecins"
+        "all": "Tous les professionnels de santé"
       }
     }
   },
@@ -1347,15 +1347,15 @@
       "additionalNotes": {
         "description": "Toute autre information pertinente sur cette occurrence",
         "label": "Notes supplémentaires",
-        "placeholder": "Détails supplémentaires sur cette crise..."
+        "placeholder": "Détails supplémentaires sur cet épisode..."
       },
       "associatedSymptoms": {
-        "description": "Autres symptômes s'étant manifestés durant cette crise",
+        "description": "Autres symptômes s'étant manifestés durant cet épisode",
         "label": "Symptômes associés",
         "placeholder": "Autres symptômes (nausée, vertiges, etc.)"
       },
       "duration": {
-        "description": "Combien de temps a duré cette crise",
+        "description": "Combien de temps a duré cet épisode",
         "label": "Durée",
         "placeholder": "ex : 2 heures, 30 minutes, toute la journée"
       },
@@ -1366,7 +1366,7 @@
       },
       "impactLevelOptions": {
         "debilitating": "Débilitant - Incapacité à fonctionner",
-        "mild": "Bénin - Légères difficultés lors des activités",
+        "mild": "Léger - Quelques difficultés lors des activités",
         "moderate": "Modéré - Limitation de certaines activités",
         "noImpact": "Aucun impact - Fonctionnalité normale",
         "severe": "Sévère - Difficulté dans la plupart des activités"
@@ -1377,37 +1377,37 @@
         "placeholder": "ex : Tempe gauche, bas du dos, corps entier"
       },
       "occurrenceDate": {
-        "description": "Date de cette crise spécifique",
+        "description": "Date de cet épisode précis",
         "label": "Date d'occurrence",
         "placeholder": "Quand cela s'est produit"
       },
       "painScale": {
         "description": "Notez le niveau de douleur allant de 0 (aucune douleur) à 10 (la pire douleur qui soit)",
-        "label": "Echelle de la douleur (0-10)",
+        "label": "Échelle de la douleur (0-10)",
         "placeholder": "0 = Aucune douleur, 10 = Pire douleur"
       },
       "reliefMethods": {
-        "description": "Ce qui a soulagé lors de cette crise",
+        "description": "Ce qui a soulagé lors de cet épisode",
         "label": "Méthodes de soulagement",
         "placeholder": "Ce qui a pu aider (médicament, repos, glace, etc.)"
       },
       "resolutionNotes": {
-        "description": "Détails sur la fin ou le traitement de cette crise",
+        "description": "Détails sur la fin ou le traitement de cet épisode",
         "label": "Notes sur la résolution",
-        "placeholder": "Comment fut résolue la crise..."
+        "placeholder": "Comment cet épisode s'est terminé..."
       },
       "resolvedDate": {
-        "description": "Laissez vide si la crise est encore en cours",
+        "description": "Laissez vide si l'épisode est encore en cours",
         "label": "Date de résolution",
-        "placeholder": "Quand la crise s'est résolue"
+        "placeholder": "Quand l'épisode s'est terminé"
       },
       "resolvedTime": {
-        "description": "L'heure à laquelle cette crise s'est résolue",
+        "description": "L'heure à laquelle cet épisode s'est terminé",
         "label": "Heure de résolution",
-        "placeholder": "Heure à laquelle la crise s'est résolue"
+        "placeholder": "Heure à laquelle l'épisode s'est terminé"
       },
       "severity": {
-        "description": "A quel point le symptôme est sévère durant cette occurrence",
+        "description": "À quel point le symptôme est sévère durant cette occurrence",
         "placeholder": "Sélectionnez le niveau de sévérité"
       },
       "timeOfDay": {
@@ -1416,9 +1416,9 @@
         "placeholder": "Sélectionnez le moment de la journée"
       },
       "triggers": {
-        "description": "Facteurs ayant pu causer ou aggraver la crise",
+        "description": "Facteurs ayant pu causer ou aggraver l'épisode",
         "label": "Déclencheurs",
-        "placeholder": "Ce qui a déclenché cette crise (stress, aliments, météo, etc.)"
+        "placeholder": "Ce qui a déclenché cet épisode (stress, aliments, météo, etc.)"
       }
     },
     "parent": {
@@ -1439,7 +1439,7 @@
       },
       "isChronic": {
         "description": "Cochez s'il s'agit d'un symptôme récurrent ou à long terme",
-        "label": "Condition chronique"
+        "label": "Problème chronique"
       },
       "resolvedDate": {
         "description": "La date à laquelle ce symptôme s'est pleinement résolu",
@@ -1459,7 +1459,7 @@
       "symptomName": {
         "description": "Nom du symptôme que vous souhaitez suivre",
         "label": "Nom du symptôme",
-        "placeholder": "ex : Migraine, douleur du dos chronique"
+        "placeholder": "ex : Migraine, mal de dos chronique"
       },
       "typicalTriggers": {
         "description": "Ce qui déclenche typiquement ce symptôme",
@@ -1470,20 +1470,20 @@
   },
   "treatmentPlan": {
     "clickToExpand": "Cliquez pour développer et ajouter des détails (optionnel)",
-    "conditions": "Conditions",
+    "conditions": "Problèmes de santé",
     "encounters": "Visites",
     "equipment": "Équipement",
     "medications": "Médicaments",
     "noEquipment": "Aucun équipement trouvé. De l'équipement peut être ajouté après avoir créé le traitement.",
-    "noLabResults": "Aucun résultat d'analyse trouvé. Créez des résultats d'analyse au préalable pour les connecter ici.",
-    "noMedications": "Aucun médicament trouvé. Créez des médicaments au préalable pour les connecter ici.",
-    "noVisits": "Aucune visite trouvée. Créez des visites au préalable pour les connecter ici."
+    "noLabResults": "Aucun résultat d'analyse trouvé. Créez des résultats d'analyse au préalable pour les lier ici.",
+    "noMedications": "Aucun médicament trouvé. Créez des médicaments au préalable pour les lier ici.",
+    "noVisits": "Aucune visite trouvée. Créez des visites au préalable pour les lier ici."
   },
   "treatments": {
     "amount": {
       "description": "Quantité ou intensité par session",
       "label": "Quantité",
-      "placeholder": "ex : 500mg, 2 tablettes, 30 minutes"
+      "placeholder": "ex : 500mg, 2 comprimés, 30 minutes"
     },
     "endDate": {
       "description": "Date de fin du traitement, prévue ou exacte",
@@ -1522,13 +1522,13 @@
       "placeholder": "Notes de progrès, effets secondaires, ajustements, résultats..."
     },
     "practitioner": {
-      "description": "Assignez un médecin à ce traitement",
-      "placeholder": "Sélectionnez un médecin (optionnel)"
+      "description": "Assignez un professionnel de santé à ce traitement",
+      "placeholder": "Sélectionnez un professionnel de santé (optionnel)"
     },
     "relatedCondition": {
-      "description": "Connectez ce traitement à une condition médicale spécifique",
-      "label": "Condition concernée",
-      "placeholder": "Sélectionnez une condition (optionnel)"
+      "description": "Liez ce traitement à un problème de santé spécifique",
+      "label": "Problème de santé concerné",
+      "placeholder": "Sélectionnez un problème de santé (optionnel)"
     },
     "startDate": {
       "description": "Quand le traitement commence / a commencé",
@@ -1542,7 +1542,7 @@
     "treatmentName": {
       "description": "Nom spécifique ou description du traitement",
       "label": "Nom du traitement",
-      "placeholder": "ex : Physiothérapie pour douleur du dos"
+      "placeholder": "ex : Kinésithérapie pour mal de dos"
     },
     "treatmentStatus": {
       "description": "Stade actuel du traitement",
@@ -1550,7 +1550,7 @@
       "options": {
         "active": "Actif - Traitement en cours",
         "cancelled": "Annulé - Traitement interrompu",
-        "completed": "Complété - Traitement terminé avec succès",
+        "completed": "Terminé - Traitement mené à terme avec succès",
         "onHold": "En suspens - Mis en pause temporairement",
         "planned": "Planifié - Traitement prévu à l'avenir"
       },
@@ -1564,13 +1564,13 @@
         "chemotherapy": "Chimiothérapie - Traitement contre le cancer",
         "dialysis": "Dialyse - Soutien de la fonction rénale",
         "immunotherapy": "Immunothérapie - Traitement du système immunitaire",
-        "medication": "Médicament - Thérapie chimique",
+        "medication": "Médicament - Traitement médicamenteux",
         "occupationalTherapy": "Ergothérapie - Améliorations fonctionnelles",
         "other": "Autre - Spécifier dans la description",
-        "physicalTherapy": "Physiothérapie - Réhabilitation",
-        "radiation": "Radiation - Radiothérapie",
+        "physicalTherapy": "Kinésithérapie - Rééducation",
+        "radiation": "Radiothérapie - Traitement par rayons",
         "speechTherapy": "Orthophonie - Amélioration de la communication",
-        "surgery": "Chirurgie - Procédure chirurgicale"
+        "surgery": "Chirurgie - Intervention chirurgicale"
       },
       "placeholder": "Sélectionnez le type"
     },
@@ -1578,7 +1578,7 @@
       "status": {
         "all": "Tous les statuts",
         "active": "Actif",
-        "completed": "Complété",
+        "completed": "Terminé",
         "planned": "Planifié",
         "onHold": "En suspens",
         "cancelled": "Annulé"
@@ -1587,16 +1587,16 @@
         "startDate": "Date de début",
         "treatmentName": "Nom du traitement",
         "status": "Statut",
-        "practitioner": "Médecin"
+        "practitioner": "Professionnel de santé"
       }
     }
   },
   "visits": {
     "attendingPractitioner": {
-      "label": "Médecin consulté"
+      "label": "Professionnel de santé consulté"
     },
     "diagnosisAssessment": {
-      "label": "Diagnostic/Evaluation"
+      "label": "Diagnostic/Évaluation"
     },
     "filters": {
       "timing": {
@@ -1619,18 +1619,18 @@
           "placeholder": "Tout autre détail important au sujet de la visite..."
         },
         "attendingPractitioner": {
-          "description": "Docteur ayant réalisé la visite",
-          "label": "Médecin consulté",
-          "placeholder": "Sélectionnez un médecin (optionnel)"
+          "description": "Professionnel de santé ayant assuré la visite",
+          "label": "Professionnel de santé consulté",
+          "placeholder": "Sélectionnez un professionnel de santé (optionnel)"
         },
         "chiefComplaint": {
           "description": "Principal souci de santé ou symptôme ayant mené à la visite",
-          "placeholder": "Affection principale ou symptôme signalé"
+          "placeholder": "Motif principal ou symptôme signalé"
         },
         "diagnosisAssessment": {
           "description": "Diagnostic médical ou évaluation clinique",
-          "label": "Diagnostic/Evaluation",
-          "placeholder": "Evaluation clinique ou diagnostic au terme de la visite..."
+          "label": "Diagnostic/Évaluation",
+          "placeholder": "Évaluation clinique ou diagnostic au terme de la visite..."
         },
         "durationMinutes": {
           "description": "Combien de temps a duré la visite",
@@ -1674,7 +1674,7 @@
       },
       "locationOptions": {
         "clinic": "Clinique",
-        "doctorsOffice": "Cabinet du docteur",
+        "doctorsOffice": "Cabinet médical",
         "emergencyRoom": "Service d'accueil des urgences",
         "homeVisit": "Visite à domicile",
         "hospital": "Hôpital",
@@ -1749,7 +1749,7 @@
     },
     "upcoming": "À venir",
     "viewModal": {
-      "chiefComplaint": "Affection principale",
+      "chiefComplaint": "Motif de consultation",
       "followUpInstructions": "Instructions de suivi",
       "priority": "Priorité"
     }

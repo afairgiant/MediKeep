@@ -2,9 +2,9 @@
   "admin": {
     "createUser": {
       "linkPatient": {
-        "hint": "Au lieu de créer un nouveau dossier de patient, connectez le nouvel utilisateur à un patient existant (ex : un enfant qui a désormais besoin de son propre compte).",
+        "hint": "Au lieu de créer un nouveau dossier de patient, liez le nouvel utilisateur à un patient existant (ex : un enfant qui a désormais besoin de son propre compte).",
         "selfRecordBadge": "Dossier à soi",
-        "selfRecordWarning": "Ceci est le dossier du propriétaire actuel. Un nouveau dossier à soi sera créé pour le propriétaire d'origine avec ses données démographiques copiées dedans. Le propriétaire d'origine recevra l'accès en édition à ce patient."
+        "selfRecordWarning": "Ceci est le dossier du propriétaire actuel. Un nouveau dossier à soi sera créé pour le propriétaire d'origine avec ses données démographiques copiées dedans. Le propriétaire d'origine recevra l'accès en modification à ce patient."
       },
       "passwordReqs": {
         "hasLetter": "Contient au moins une lettre",
@@ -16,7 +16,7 @@
   "analytics": {
     "activityByRecordType": "Activité par type de données",
     "activityTrend": "Tendances d'activité",
-    "analyticsDateRange": "Plage temporelle des analyses de données",
+    "analyticsDateRange": "Période des analyses de données",
     "axisLabels": {
       "activities": "Activités"
     },
@@ -25,7 +25,7 @@
       "patients": "Patients",
       "userActivity": "Activité des utilisateurs"
     },
-    "customDateRange": "Plage temporelle personnalisée",
+    "customDateRange": "Période personnalisée",
     "dailyAverage": "Moyenne quotidienne",
     "filterByDays": "Filtrer sur les {{days}} derniers jours",
     "loading": "Chargement des analyses de données...",
@@ -33,7 +33,7 @@
     "recordsDistribution": "Distribution des données",
     "subtitle": "Tendances, comparaisons, et distribution des données",
     "title": "Analyse de données",
-    "totalActivities": "Activités totales",
+    "totalActivities": "Nombre d'activités",
     "userInteractions": "Interactions des utilisateurs",
     "vsPreviousPeriod": "vs. période précédente"
   },
@@ -65,7 +65,7 @@
     },
     "actorFilter": "Auteur de l'action",
     "actorMcp": "Agents IA uniquement (MCP)",
-    "dateRange": "Plage temporelle",
+    "dateRange": "Période",
     "entityTypeFilter": "Type d'entité",
     "errorLoading": "Erreur lors du chargement du journal d'audit",
     "failureReasons": {
@@ -78,7 +78,7 @@
     },
     "filterByAction": "Filtrer par action",
     "filterByActor": "Filtrer par auteur de l'action",
-    "filterByDateRange": "Filtrer par plage temporelle",
+    "filterByDateRange": "Filtrer par période",
     "filterByEntityType": "Filtrer par type d'entité",
     "filterByUser": "Filtrer par utilisateur",
     "loading": "Chargement du journal d'audit...",
@@ -182,7 +182,7 @@
       "completeCleanup": "Nettoyage complet",
       "createFullBackup": "Créer une sauvegarde complète",
       "creating": "Création...",
-      "databaseOnly": "Base de donnée uniquement",
+      "databaseOnly": "Base de données uniquement",
       "filesOnly": "Fichiers uniquement",
       "fullBackup": "Sauvegarde du système entier",
       "fullBackupDesc": "Sauvegarde complète (base de données + fichiers)",
@@ -211,12 +211,12 @@
     },
     "schedule": {
       "changeInSettings": "Modifier la planification et la conservation",
-      "completedSuccessfully": "Complété avec succès",
+      "completedSuccessfully": "Terminé avec succès",
       "dayOfMonth": "Jour du mois",
       "dayOfMonthDesc": "Jusqu'au 28, pour que la sauvegarde ait lieu chaque mois.",
       "daysOfWeek": "Jours de la semaine",
       "daysOfWeekDesc": "Quels jours la sauvegarde doit-elle s'exécuter ?",
-      "failed": "Echec : {{error}}",
+      "failed": "Échec : {{error}}",
       "frequency": "Fréquence des sauvegardes",
       "frequencyDesc": "Programmer des sauvegardes complètes automatiques (base de données + fichiers)",
       "intervalHours": "Exécuter toutes les",
@@ -255,10 +255,10 @@
   },
   "createUser": {
     "autoFeatures": {
-      "editAccess": "Le propriétaire d'origine conserve l'accès en édition aux patients ainsi connectés",
+      "editAccess": "Le propriétaire d'origine conserve l'accès en modification aux patients ainsi liés",
       "immediateLogin": "L'utilisateur peut se connecter immédiatement après sa création",
-      "linkExisting": "Utilisez \"Connecter à un dossier de patient existant\" pour transférer un dossier de patient vers le nouvel utilisateur",
-      "patientRecord": "Le dossier du patient sera automatiquement créé (ou connecté à un dossier existant)",
+      "linkExisting": "Utilisez \"Lier à un dossier de patient existant\" pour transférer un dossier de patient vers le nouvel utilisateur",
+      "patientRecord": "Le dossier du patient sera automatiquement créé (ou lié à un dossier existant)",
       "timestamps": "L'horodatage du compte sera défini automatiquement"
     },
     "autoFeaturesTitle": "Fonctionnalités auto-générées",
@@ -266,23 +266,23 @@
     "cardTitle": "Détails du compte utilisateur",
     "emailPlaceholder": "Saisissez l'adresse email",
     "errors": {
-      "accountCreateFailed": "Echec de la création du compte",
-      "createFailed": "Echec de la création de l'utilisateur",
-      "createRetry": "Echec de la création de l'utilisateur. Veuillez réessayer."
+      "accountCreateFailed": "Échec de la création du compte",
+      "createFailed": "Échec de la création de l'utilisateur",
+      "createRetry": "Échec de la création de l'utilisateur. Veuillez réessayer."
     },
     "firstNamePlaceholder": "Saisissez le prénom",
     "lastNamePlaceholder": "Saisissez le nom de famille",
     "linkPatient": {
-      "checkbox": "Connecter à un dossier de patient existant",
+      "checkbox": "Lier à un dossier de patient existant",
       "currentOwner": "Propriétaire actuel",
       "dob": "Date de naissance",
-      "hint": "Au lieu de créer un nouveau dossier de patient, connectez le nouvel utilisateur à un patient existant (ex : un enfant qui a désormais besoin de son propre compte).",
+      "hint": "Au lieu de créer un nouveau dossier de patient, liez le nouvel utilisateur à un patient existant (ex : un enfant qui a désormais besoin de son propre compte).",
       "loading": "Chargement des patients...",
       "owner": "Propriétaire",
       "patientId": "ID",
       "selectPlaceholder": "Sélectionnez un patient...",
       "selfRecordBadge": "Dossier à soi",
-      "selfRecordWarning": "Ceci est le dossier du propriétaire actuel. Un nouveau dossier à soi sera créé pour le propriétaire d'origine avec ses données démographiques copiées dedans. Le propriétaire d'origine recevra l'accès en édition à ce patient."
+      "selfRecordWarning": "Ceci est le dossier du propriétaire actuel. Un nouveau dossier à soi sera créé pour le propriétaire d'origine avec ses données démographiques copiées dedans. Le propriétaire d'origine recevra l'accès en modification à ce patient."
     },
     "noteText": "Un dossier de patient sera automatiquement créé pour cet utilisateur avec le rôle par défaut \"Utilisateur\".",
     "pageSubtitle": "Créez un nouveau compte utilisateur avec un profil de patient",
@@ -332,7 +332,7 @@
     "refreshAll": "Tout rafraîchir",
     "stats": {
       "activePatients": "Patients actifs",
-      "totalUsers": "Utilisateurs totaux"
+      "totalUsers": "Nombre d'utilisateurs"
     },
     "subtitle": "Aperçu et gestion du système",
     "systemHealth": {
@@ -346,7 +346,7 @@
   },
   "dataModels": {
     "categories": {
-      "coreMedical": "Coeur médical",
+      "coreMedical": "Cœur médical",
       "fileManagement": "Gestion des fichiers",
       "healthcareDirectory": "Répertoire de santé",
       "patientSupport": "Support patient",
@@ -357,11 +357,11 @@
     "descriptions": {
       "allergy": "Allergies et réactions du patient",
       "blood_donation": "Dons de sang, de plasma et de plaquettes avec valeurs de pré-examen",
-      "condition": "Conditions médicales et diagnostics",
-      "emergency_contact": "Informations de contact d'urgence pour les patients",
+      "condition": "Problèmes de santé et diagnostics",
+      "emergency_contact": "Coordonnées d'urgence pour les patients",
       "encounter": "Visites passées et prévues des patients",
       "entity_file": "Pièces jointes pour tous les types d'entité",
-      "family_condition": "Conditions médicales de membres de la famille",
+      "family_condition": "Problèmes de santé de membres de la famille",
       "family_history_share": "Relations de partage des antécédents médicaux familiaux",
       "family_member": "Données de membre de la famille pour les antécédents médicaux",
       "immunization": "Données de vaccination et celles prévues",
@@ -371,17 +371,17 @@
       "invitation": "Invitations système pour le partage et la collaboration",
       "lab_result": "Résultats d'analyse et valeurs",
       "lab_result_file": "Documents et pièces jointes de résultats d'analyse",
-      "medical_equipment": "Equipements et appareils médicaux prescrits aux patients",
+      "medical_equipment": "Équipements et appareils médicaux prescrits aux patients",
       "medical_specialty": "Spécialités médicales (ex : cardiologie) assignées aux professionnels de santé",
       "medication": "Médicaments prescrits et dosages",
-      "patient": "Données démographiques et informations de contact des patients",
+      "patient": "Données démographiques et coordonnées des patients",
       "patient_share": "Relations de partage de données de patients entre utilisateurs",
-      "pharmacy": "Emplacements et informations de contact des pharmacies",
-      "practice": "Etablissements médicaux - coordonnées et emplacements multiples",
+      "pharmacy": "Emplacements et coordonnées des pharmacies",
+      "practice": "Établissements médicaux - coordonnées et emplacements multiples",
       "practitioner": "Professionnels de santé et spécialistes",
-      "procedure": "Procédures et opérations médicales",
+      "procedure": "Interventions et actes médicaux",
       "symptom": "Définitions et suivi de symptômes",
-      "symptom_occurrence": "Entrées de crises symptomatiques individuelles",
+      "symptom_occurrence": "Épisodes de symptômes individuels",
       "treatment": "Plans de traitement et thérapies",
       "user": "Utilisateurs et administrateurs système",
       "vitals": "Tension artérielle, fréquence cardiaque, température"
@@ -389,7 +389,7 @@
     "displayNames": {
       "encounter": "Consultations",
       "entity_file": "Fichiers joints",
-      "family_condition": "Affections familiales",
+      "family_condition": "Problèmes de santé familiaux",
       "family_history_share": "Partages d'antécédents familiaux",
       "family_member": "Membres de la famille",
       "injury_type": "Types de blessures",
@@ -398,7 +398,7 @@
       "medical_specialty": "Spécialités médicales",
       "patient": "Patients",
       "patient_share": "Partages de patients",
-      "practice": "Etablissements",
+      "practice": "Établissements",
       "symptom_occurrence": "Occurrences de symptômes",
       "user": "Utilisateurs"
     },
@@ -422,7 +422,7 @@
     "notApplicable": "Non applicable",
     "passwordHash": "Hash du mot de passe (lecture seule pour des raisons de sécurité)",
     "passwordNote": "Saisissez un mot de passe au format texte (minimum {{minLength}} caractères avec au moins une lettre et un chiffre) - il sera hashé de façon sécurisée",
-    "passwordNotSupported": "Les champs de mot de passe ne sont pas supportés pour ce modèle",
+    "passwordNotSupported": "Les champs de mot de passe ne sont pas pris en charge pour ce modèle",
     "patientIdAutoPopulated": "ID du patient (auto-peuplé)",
     "patientIdLocked": "ID du patient (verrouillé sur l'utilisateur actuel)",
     "primaryKeyAutoGenerated": "Clé primaire (auto-générée)",
@@ -447,7 +447,7 @@
       "connectionStatus": "Statut de connexion",
       "connectionTest": "Test de connexion",
       "databaseSize": "Taille de la base de données",
-      "failed": "Echec",
+      "failed": "Échec",
       "passed": "Succès",
       "patientRecords": "Dossiers de patients",
       "title": "Santé de la base de données"
@@ -462,10 +462,10 @@
     "overallStatus": "Statut global du système",
     "performance": {
       "appMemory": "Mémoire de l'application (RSS)",
-      "cpuDetails": "Appli : {{appPercent}} % de {{cores}} coeurs (système : {{systemPercent}} %)",
+      "cpuDetails": "Appli : {{appPercent}} % de {{cores}} cœurs (système : {{systemPercent}} %)",
       "cpuUsage": "Utilisation du CPU",
       "memoryUsage": "Utilisation de la mémoire",
-      "memoryUsed": "{{used}} Mb utilisé(s) (système : {{percent}} % de {{total}} Mb)",
+      "memoryUsed": "{{used}} Mo utilisé(s) (système : {{percent}} % de {{total}} Mo)",
       "responseTime": "Temps de réponse",
       "systemLoad": "Charge du système",
       "title": "Performance de l'application"
@@ -490,7 +490,7 @@
     "storage": {
       "appStorage": "Stockage de l'application",
       "diskUsage": "Utilisation du disque",
-      "freeOf": "{{free}} Gb libre(s) sur {{total}} Gb",
+      "freeOf": "{{free}} Go libre(s) sur {{total}} Go",
       "title": "Santé du stockage"
     },
     "subtitle": "Statut en temps réel du système et indicateurs de performance",
@@ -592,7 +592,7 @@
     "backToDataModels": "Retour aux modèles de données",
     "backToModel": "Retour à {{modelName}}",
     "bulkDeleteAssociated": "Toutes les données associées (y compris {{types}}) seront également supprimées.",
-    "bulkDeleteFailed": "Echec de la suppression de masse",
+    "bulkDeleteFailed": "Échec de la suppression de masse",
     "bulkDeleteWarning": "Ceci supprimera définitivement {{count}} entrée(s) de type {{modelName}} et toutes les données associées.",
     "bulkDeleteWarning_one": "Vous êtes sur le point de supprimer définitivement {{count}} entrée de type {{modelName}}.",
     "bulkDeleteWarning_other": "Vous êtes sur le point de supprimer définitivement {{count}} entrées de type {{modelName}}.",
@@ -605,20 +605,20 @@
     "confirmDeletion": "Confirmer la suppression",
     "createNew": "Créer une nouvelle entrée de type {{modelName}}",
     "createRecord": "Créer une entrée",
-    "deleteFailed": "Echec de la suppression",
+    "deleteFailed": "Échec de la suppression",
     "deleteRecords": "Supprimer {{count}} entrées",
     "deleteRecords_one": "Supprimer {{count}} entrée",
     "deleteRecords_other": "Supprimer {{count}} entrées",
     "deleteSelected": "Supprimer la sélection",
     "deleteWarning": "Ceci supprimera définitivement cette entrée de type {{modelName}} et toutes les données associées :",
-    "editRecord": "Editer {{modelName}}",
-    "exportFailed": "Echec de l'exportation",
+    "editRecord": "Modifier {{modelName}}",
+    "exportFailed": "Échec de l'exportation",
     "exportToCSV": "Export au format CSV",
-    "failedToBulkDelete": "Echec de la suppression des entrées",
-    "failedToDelete": "Echec de la suppression de l'entrée",
-    "failedToExport": "Echec de l'exportation des données",
-    "failedToGetPatient": "Echec de l'obtention des informations de patient. Veuillez vous assurer d'avoir un dossier de patient.",
-    "failedToSave": "Echec de l'enregistrement de l'entrée",
+    "failedToBulkDelete": "Échec de la suppression des entrées",
+    "failedToDelete": "Échec de la suppression de l'entrée",
+    "failedToExport": "Échec de l'exportation des données",
+    "failedToGetPatient": "Échec de l'obtention des informations de patient. Veuillez vous assurer d'avoir un dossier de patient.",
+    "failedToSave": "Échec de l'enregistrement de l'entrée",
     "fieldMaxLength": "Longueur maximale : {{length}}",
     "fieldReferences": "Références : {{reference}}",
     "fieldRequired": "Requis",
@@ -642,7 +642,7 @@
     "roleChangeLastAdmin": "S'il s'agit du dernier utilisateur administrateur du système, vous pourriez perdre l'accès administrateur.",
     "roleChangeText": "Vous êtes sur le point de retirer les privilèges administrateur de cet utilisateur.",
     "roleChangeWarning": "Avertissement de changement de rôle",
-    "saveFailed": "Echec de la sauvegarde",
+    "saveFailed": "Échec de la sauvegarde",
     "searchPlaceholder": "Rechercher dans {{modelName}}...",
     "searchRecords": "Rechercher dans les entrées",
     "searchResult": "{{count}} résultats pour \"{{query}}\"",
@@ -666,14 +666,14 @@
       "add": "Ajouter un emplacement",
       "empty": "Aucun emplacement défini.",
       "labelField": "Dénomination",
-      "labelPlaceholder": "Etablissement principal",
+      "labelPlaceholder": "Établissement principal",
       "locationNumber": "Emplacement {{num}}",
       "moveDown": "Descendre",
       "moveUp": "Remonter",
       "title": "Emplacements"
     },
     "subtitle": "Gérez les établissements médicaux - coordonnées, emplacements, et plus.",
-    "title": "Etablissements"
+    "title": "Établissements"
   },
   "practitioner": {
     "quickAddSpecialty": "+ Ajouter une nouvelle spécialité...",
@@ -810,21 +810,21 @@
       "libraryReloaded": "Bibliothèque rechargée",
       "libraryVersion": "Version de la bibliothèque",
       "operational": "Opérationnelle",
-      "reloadDesc": "<strong>Recharger la bibliothèque :</strong> Rafraîchit la bibliothèque de test à partir du disque (utilisez après avoir mis à jour test_library.json)",
+      "reloadDesc": "<strong>Recharger la bibliothèque :</strong> Rafraîchit la bibliothèque d'analyses à partir du disque (utilisez après avoir mis à jour test_library.json)",
       "reloadLibrary": "Recharger la bibliothèque",
-      "syncComplete": "Synchronisation complète",
+      "syncComplete": "Synchronisation terminée",
       "syncUnmatched": "Synchroniser les entrées non associées",
       "syncUnmatchedDesc": "<strong>Synchroniser les entrées non associées :</strong> Met à jour les composants qui n'ont pas encore de nom canonique",
-      "title": "Tester la maintenance de la bibliothèque",
-      "totalTests": "Tests totaux"
+      "title": "Maintenance de la bibliothèque d'analyses",
+      "totalTests": "Nombre d'analyses"
     },
     "title": "Outils & Maintenance"
   },
   "trash": {
     "clearFilters": "Effacer les filtres",
     "deleteConfirm": "Voulez-vous vraiment supprimer définitivement <strong>{{filename}}</strong> ?",
-    "deletedDateRange": "Plage temporelle de suppression",
-    "deleteFailed": "Echec de la suppression",
+    "deletedDateRange": "Période de suppression",
+    "deleteFailed": "Échec de la suppression",
     "deletePermanently": "Supprimer définitivement",
     "deleteWarning": "Cette action est définitive. Le fichier sera définitivement supprimé du système.",
     "errorLoading": "Erreur lors du chargement de la corbeille",
@@ -836,7 +836,7 @@
     "fileRestoredReattached": "{{filename}} a été restauré et rattaché à son dossier",
     "fileRestoredFileOnly": "{{filename}} a été restauré mais n'est rattaché à aucun dossier",
     "fileType": "Type de fichier",
-    "filterByDeletedDate": "Filtrer par plage temporelle de suppression",
+    "filterByDeletedDate": "Filtrer par période de suppression",
     "filterByFileType": "Filtrer par type de fichier",
     "filtered": "(filtré)",
     "loading": "Chargement du contenu de la corbeille...",
@@ -854,11 +854,11 @@
     "purgeExpired": "Purger les fichiers expirés",
     "purgeExpiredButton": "Purger les fichiers expirés",
     "purgeExpiredFiles": "Purger les fichiers expirés",
-    "purgeFailed": "Echec de la purge",
+    "purgeFailed": "Échec de la purge",
     "purgeWarning": "Ceci supprimera définitivement tous les fichiers expirés de la corbeille. Cette action est définitive.",
     "restoreConfirmReattach": "Restaurer {{filename}} et le rattacher au dossier dont il a été supprimé ?",
     "restoreConfirmFileOnly": "Restaurer {{filename}} ? Il ne sera rattaché à aucun dossier.",
-    "restoreFailed": "Echec de la restauration",
+    "restoreFailed": "Échec de la restauration",
     "restoreFile": "Restaurer le fichier",
     "restoreDestination": "Restauré dans : {{path}}",
     "restoreToOriginal": "Restaurer à l'emplacement d'origine",
@@ -931,7 +931,7 @@
       "newPassword": "Nouveau mot de passe",
       "passwordDescription": "Minimum 6 caractères, au moins 1 lettre et 1 chiffre",
       "passwordsDoNotMatch": "Les mots de passe ne correspondent pas",
-      "resetFailed": "Echec de réinitialisation du mot de passe. Veuillez réessayer.",
+      "resetFailed": "Échec de réinitialisation du mot de passe. Veuillez réessayer.",
       "resetSuccess": "Mot de passe réinitialisé avec succès pour {{username}} !",
       "ssoWarning": "Cet utilisateur s'authentifie via SSO ({{provider}}). Définir un mot de passe local permettra l'authentification hybride.",
       "title": "Réinitialiser le mot de passe pour {{username}}",

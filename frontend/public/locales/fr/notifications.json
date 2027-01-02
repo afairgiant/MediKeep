@@ -6,13 +6,13 @@
     "add": "Ajouter un canal",
     "configTitle": "Configuration : {{type}}",
     "confirmDelete": "Souhaitez-vous vraiment supprimer ce canal ?",
-    "createError": "Echec de la création du canal",
-    "createFailed": "Echec de la création du canal",
+    "createError": "Échec de la création du canal",
+    "createFailed": "Échec de la création du canal",
     "createSuccess": "Canal créé avec succès",
     "delete": "Canal supprimé avec succès",
     "deleteConfirm": "Souhaitez-vous vraiment supprimer ce canal ?",
-    "deleteError": "Echec de la suppression du canal",
-    "deleteFailed": "Echec de la suppression du canal",
+    "deleteError": "Échec de la suppression du canal",
+    "deleteFailed": "Échec de la suppression du canal",
     "deleteSuccess": "Canal supprimé avec succès",
     "description": "Ajoutez et gérez vos canaux de notification",
     "discord": {
@@ -32,7 +32,7 @@
         "placeholder": "https://discord.com/api/webhooks/..."
       }
     },
-    "edit": "Editer le canal",
+    "edit": "Modifier le canal",
     "email": {
       "fromEmail": {
         "description": "L'adresse email de l'expéditeur",
@@ -116,7 +116,7 @@
       }
     },
     "lastUsed": "Dernière utilisation",
-    "loadError": "Echec du chargement des détails du canal",
+    "loadError": "Échec du chargement des détails du canal",
     "noChannels": "Aucun canal de notification configuré",
     "noChannelsHint": "Ajoutez un canal pour commencer à recevoir des notifications",
     "notificationsSent": "{{count}} notifications envoyées",
@@ -145,8 +145,8 @@
     "sentCount_one": "{{count}} envoyée",
     "sentCount_other": "{{count}} envoyées",
     "test": "Tester",
-    "testError": "Echec de l'envoi de la notification de test",
-    "testFailed": "Echec de la notification de test",
+    "testError": "Échec de l'envoi de la notification de test",
+    "testFailed": "Échec de la notification de test",
     "testing": "Test en cours...",
     "testSuccess": "Notification de test envoyée avec succès !",
     "title": "Canaux de notification",
@@ -156,8 +156,8 @@
       "ntfy": "ntfy",
       "webhook": "Webhook"
     },
-    "updateError": "Echec de la mise à jour du canal",
-    "updateFailed": "Echec de la mise à jour du canal",
+    "updateError": "Échec de la mise à jour du canal",
+    "updateFailed": "Échec de la mise à jour du canal",
     "updateSuccess": "Canal mis à jour avec succès",
     "verified": "Vérifié",
     "webhook": {
@@ -183,7 +183,7 @@
     }
   },
   "description": "Configurez comment vous recevez des notifications pour les événements importants",
-  "error": "Echec du chargement des paramètres de notification",
+  "error": "Échec du chargement des paramètres de notification",
   "events": {
     "backup_code_used": {
       "description": "Quand un code de secours est utilisé pour vous connecter",
@@ -195,15 +195,15 @@
     },
     "backup_failed": {
       "description": "Quand une sauvegarde échoue",
-      "name": "Echec de sauvegarde"
+      "name": "Échec de sauvegarde"
     },
     "immunization_due": {
-      "description": "Quand une immunisation doit être réalisée",
-      "name": "Immunisation à réaliser"
+      "description": "Quand une vaccination doit être réalisée",
+      "name": "Vaccination à réaliser"
     },
     "immunization_overdue": {
-      "description": "Quand une immunisation n'a pas été réalisée à la date prévue",
-      "name": "Immunisation en retard"
+      "description": "Quand une vaccination n'a pas été réalisée à la date prévue",
+      "name": "Vaccination en retard"
     },
     "invitation_accepted": {
       "description": "Quand votre invitation de partage est acceptée",
@@ -282,7 +282,7 @@
     "showLess": "Afficher moins",
     "showMore": "Afficher plus",
     "status": {
-      "failed": "Echec",
+      "failed": "Échec",
       "sent": "Envoyée"
     },
     "title": "Historique des notifications"
@@ -291,20 +291,20 @@
   "preferences": {
     "categories": {
       "collaboration": "Partage et collaboration",
-      "medical": "Evénements médicaux",
+      "medical": "Événements médicaux",
       "other": "Autres événements",
       "security": "Alertes de sécurité",
       "sharing": "Partage et invitations",
-      "system": "Evénements système"
+      "system": "Événements système"
     },
-    "comingSoon": "A venir",
+    "comingSoon": "À venir",
     "description": "Choisissez quels événements déclenchent des notifications dans chaque canal",
     "loading": "Chargement des préférences...",
     "noChannels": "Ajoutez d'abord un canal de notification pour configurer les préférences d'événements",
-    "saveFailed": "Echec de la sauvegarde des préférences",
+    "saveFailed": "Échec de la sauvegarde des préférences",
     "saveSuccess": "Préférences sauvegardées",
     "title": "Notifications d'événements",
-    "updateError": "Echec de la mise à jour de la préférence"
+    "updateError": "Échec de la mise à jour de la préférence"
   },
   "title": "Paramètres de notification",
   "toasts": {
@@ -313,43 +313,43 @@
       "accessDeniedRole": "Accès refusé : rôle {{role}} requis",
       "accessDeniedRoles": "Accès refusé : un des rôles suivants est requis : {{roles}}",
       "accountCreatedSuccess": "Compte créé avec succès ! Connexion en cours...",
-      "loginFailed": "Echec de la connexion",
+      "loginFailed": "Échec de la connexion",
       "loginRequired": "Veuillez vous connecter pour accéder à cette page",
       "loginSuccess": "Connexion réussie !",
       "logoutIncomplete": "Vous avez été déconnecté(e) sur cet appareil, mais le serveur ne l'a pas confirmé. Veuillez fermer votre navigateur pour vous en assurer.",
       "logoutSuccess": "Déconnexion réussie",
       "sessionExpired": "La session a expiré pour cause d'inactivité.",
       "sessionExpiredLogin": "Session expirée. Veuillez vous reconnecter.",
-      "ssoFailed": "Echec du lancement de la connexion SSO",
+      "ssoFailed": "Échec du lancement de la connexion SSO",
       "userCreatedSuccess": "Compte utilisateur créé avec succès !",
-      "userCreatedWithLinkSuccess": "Utilisateur créé et connecté à un patient existant avec succès !"
+      "userCreatedWithLinkSuccess": "Utilisateur créé et lié à un patient existant avec succès !"
     },
     "documents": {
-      "linkFailed": "Echec de la connexion du document",
-      "linkSuccess": "Document connecté avec succès",
-      "unlinkFailed": "Echec de la déconnexion du document",
-      "unlinkSuccess": "Document déconnecté avec succès"
+      "linkFailed": "Échec de l'association du document",
+      "linkSuccess": "Document lié avec succès",
+      "unlinkFailed": "Échec de la dissociation du document",
+      "unlinkSuccess": "Document dissocié avec succès"
     },
     "familySharing": {
       "accessRevoked": "Accès révoqué",
-      "invitationFailed": "Echec de l'envoi de l'invitation",
+      "invitationFailed": "Échec de l'envoi de l'invitation",
       "invitationSent": "Invitation envoyée avec succès !",
-      "loadFailed": "Echec du chargement des informations de partage",
-      "revokeFailed": "Echec de la révocation de l'accès"
+      "loadFailed": "Échec du chargement des informations de partage",
+      "revokeFailed": "Échec de la révocation de l'accès"
     },
     "files": {
-      "downloadFailed": "Echec du téléchargement du fichier"
+      "downloadFailed": "Échec du téléchargement du fichier"
     },
     "generic": {
       "allOperationsFailed": "{{operation}}s : toutes ont échoué. Veuillez réessayer.",
-      "allOperationsSuccess": "{{total}} {{operation}}s : toutes complété(e)s avec succès !",
-      "downloadFailed": "Echec du téléchargement",
-      "operationFailed": "Echec de l'opération",
-      "operationFailedTitle": "Echec : {{operation}}",
-      "operationPartial": "{{success}}/{{total}} {{operation}}s complété(e)s avec succès. {{failed}} en échec.",
-      "operationPartialTitle": "{{operation}} complété(e) avec des erreurs",
-      "operationSuccess": "{{operation}} complété(e) avec succès !",
-      "saveFailed": "Echec de la sauvegarde",
+      "allOperationsSuccess": "{{total}} {{operation}}s : toutes terminé(e)s avec succès !",
+      "downloadFailed": "Échec du téléchargement",
+      "operationFailed": "Échec de l'opération",
+      "operationFailedTitle": "Échec : {{operation}}",
+      "operationPartial": "{{success}}/{{total}} {{operation}}s terminé(e)s avec succès. {{failed}} en échec.",
+      "operationPartialTitle": "{{operation}} terminé(e) avec des erreurs",
+      "operationSuccess": "{{operation}} terminé(e) avec succès !",
+      "saveFailed": "Échec de la sauvegarde",
       "success": "Succès !",
       "warning": "Avertissement"
     },
@@ -358,16 +358,16 @@
       "accessRevokedMessage": "L'accès a été révoqué.",
       "alreadyRevoked": "Déjà révoqué",
       "alreadyRevokedMessage": "Cette invitation a déjà été révoquée.",
-      "cancelFailed": "Echec de l'annulation de l'invitation",
+      "cancelFailed": "Échec de l'annulation de l'invitation",
       "cancelled": "Invitation annulée",
       "cancelledMessage": "L'invitation a été annulée.",
-      "respondFailed": "Echec de réponse à l'invitation",
-      "revokeFailed": "Echec de révocation de l'accès"
+      "respondFailed": "Échec de réponse à l'invitation",
+      "revokeFailed": "Échec de révocation de l'accès"
     },
     "labResults": {
       "addedMessage": "Ajout de {{count}} composant(s) d'analyse au résultat d'analyse.",
       "addedSuccess": "Succès !",
-      "addFailed": "Echec de l'ajout des composants d'analyse",
+      "addFailed": "Échec de l'ajout des composants d'analyse",
       "deletedMessage": "{{name}} a été supprimé",
       "deletedSuccess": "Composant supprimé",
       "noTextMessage": "Veuillez coller les résultats d'analyse dans la zone de saisie.",
@@ -377,22 +377,22 @@
       "templateApplied": "Modèle appliqué",
       "templateAppliedMessage": "Ajout de {{count}} composant(s) à partir du modèle \"{{name}}\".",
       "textParsed": "Texte analysé",
-      "trendExportFailed": "Echec de l'exportation du tableau",
-      "trendExportSuccess": "Tableau exporté avec succès",
-      "updateFailed": "Echec de la mise à jour du composant"
+      "trendExportFailed": "Échec de l'exportation du graphique",
+      "trendExportSuccess": "Graphique exporté avec succès",
+      "updateFailed": "Échec de la mise à jour du composant"
     },
     "patient": {
       "createdSuccess": "Création réussie : {{name}}",
       "deletedNoOthers": "Suppression réussie : {{name}}. Aucun autre patient disponible.",
       "deletedSuccess": "Suppression réussie : {{name}}.",
       "deletedSwitched": "Suppression réussie : {{name}}. Changement vers {{fallbackName}}.",
-      "deleteFailed": "Echec de la suppression : {{message}}",
+      "deleteFailed": "Échec de la suppression : {{message}}",
       "deleteOwnOnly": "Vous ne pouvez supprimer que les patients que vous possédez",
       "nowViewing": "Affichage : {{name}}",
-      "removeAccessFailed": "Echec du retrait de l'accès : {{message}}",
+      "removeAccessFailed": "Échec du retrait de l'accès : {{message}}",
       "removedAccess": "Accès à {{name}} retiré",
       "removeOwnOnly": "Vous ne pouvez pas retirer l'accès aux patients que vous possédez",
-      "switchFailed": "Echec du changement : {{message}}",
+      "switchFailed": "Échec du changement : {{message}}",
       "updatedSuccess": "Mise à jour réussie : {{name}}"
     },
     "photo": {
@@ -404,11 +404,11 @@
       "noRecordsMessage": "Veuillez sélectionner au moins une entrée dans les catégories ci-dessous pour générer un rapport.",
       "noRecordsSelected": "Aucune entrée sélectionnée",
       "templateDeleted": "Modèle supprimé avec succès",
-      "templateDeleteFailed": "Echec de la suppression du modèle",
+      "templateDeleteFailed": "Échec de la suppression du modèle",
       "templateLoaded": "Le modèle \"{{name}}\" a été chargé",
       "templateNameRequired": "Un nom est requis pour le modèle",
       "templateSaved": "Modèle sauvegardé avec succès",
-      "templateSaveFailed": "Echec de la sauvegarde du modèle",
+      "templateSaveFailed": "Échec de la sauvegarde du modèle",
       "validationError": "Erreur de validation"
     },
     "security": {
@@ -429,46 +429,46 @@
       "twoFactorResetFailed": "Impossible de réinitialiser la double authentification. Veuillez réessayer."
     },
     "settings": {
-      "cleanupComplete": "Nettoyage complété : {{cleaned}} fichiers nettoyés, {{deleted}} fichiers supprimés",
-      "cleanupFailed": "Echec du nettoyage des fichiers. Veuillez réessayer ultérieurement.",
+      "cleanupComplete": "Nettoyage terminé : {{cleaned}} fichiers nettoyés, {{deleted}} fichiers supprimés",
+      "cleanupFailed": "Échec du nettoyage des fichiers. Veuillez réessayer ultérieurement.",
       "noOutOfSync": "Aucun fichier désynchronisé à nettoyer",
       "saved": "Paramètres sauvegardés avec succès",
-      "saveFailed": "Echec de la sauvegarde des paramètres",
+      "saveFailed": "Échec de la sauvegarde des paramètres",
       "sessionTimeoutUpdated": "Expiration de session mise à jour pour durer désormais {{minutes}} minutes. Votre session a été rafraîchie."
     },
     "sharing": {
       "accessRevoked": "Accès révoqué pour l'utilisateur {{userId}}",
-      "cancelFailed": "Echec de l'annulation de l'invitation : {{message}}",
+      "cancelFailed": "Échec de l'annulation de l'invitation : {{message}}",
       "invalidJson": "Format JSON invalide dans {{fieldName}}. Veuillez vérifier votre syntaxe.",
       "invitationCancelled": "Invitation annulée avec succès",
-      "invitationFailed": "Echec de l'invitation : {{message}}",
+      "invitationFailed": "Échec de l'invitation : {{message}}",
       "invitationSent": "Invitation envoyée avec succès à {{recipient}}",
-      "revokeFailed": "Echec de la révocation : {{message}}",
+      "revokeFailed": "Échec de la révocation : {{message}}",
       "shareUpdated": "Partage des patients mis à jour avec succès",
-      "updateFailed": "Echec de la mise à jour : {{message}}"
+      "updateFailed": "Échec de la mise à jour : {{message}}"
     },
     "tagSearch": {
-      "loadFailed": "Echec du chargement des étiquettes populaires",
+      "loadFailed": "Échec du chargement des étiquettes populaires",
       "noTagsSelected": "Veuillez sélectionner au moins une étiquette à rechercher",
       "noTagsSelectedTitle": "Aucune étiquette sélectionnée",
-      "searchFailed": "Echec de la recherche des données par étiquettes"
+      "searchFailed": "Échec de la recherche des données par étiquettes"
     },
     "upload": {
       "backgroundProcessing": "\"{{fileName}}\" est en cours de traitement en arrière-plan. Vous recevrez une notification une fois le traitement terminé.",
-      "completedWithErrors": "Téléversement complété avec des erreurs",
+      "completedWithErrors": "Téléversement terminé avec des erreurs",
       "documentAdded": "Document ajouté à Paperless",
       "duplicateDocument": "Doublon de document",
       "fileUploadedSuccess": "\"{{fileName}}\" téléversé vers Paperless avec succès !",
-      "fileUploadFailed": "Echec du téléversement du fichier",
-      "paperlessUploadFailed": "Echec du téléversement vers Paperless",
+      "fileUploadFailed": "Échec du téléversement du fichier",
+      "paperlessUploadFailed": "Échec du téléversement vers Paperless",
       "partialSuccess": "{{completed}}/{{total}} fichiers téléversés avec succès. {{failed}} fichiers en échec."
     },
     "vitals": {
-      "deleteFailed": "Echec de la suppression des signes vitaux",
+      "deleteFailed": "Échec de la suppression des signes vitaux",
       "deleteSuccess": "Signes vitaux supprimés avec succès",
-      "formErrors": "Veuillez corriger les erreurs de formulation",
+      "formErrors": "Veuillez corriger les erreurs du formulaire",
       "savedSuccess": "Signes vitaux {{action}} avec succès !",
-      "saveFailed": "Echec : {{action}} des signes vitaux"
+      "saveFailed": "Échec : {{action}} des signes vitaux"
     },
     "mcp": {
       "turnedOn": "Accès des agents IA activé.",

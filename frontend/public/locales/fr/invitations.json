@@ -13,13 +13,13 @@
     "revokeAccess": "Révoquer l'accès",
     "sentTo": "Envoyée à",
     "sharing": "Partage : {{details}}",
-    "to": "A : {{name}}"
+    "to": "À : {{name}}"
   },
   "manager": {
     "born": "Né(e) le : {{date}}",
-    "conditionsCount": "{{count}} condition(s)",
-    "conditionsCount_one": "{{count}} condition",
-    "conditionsCount_other": "{{count}} conditions",
+    "conditionsCount": "{{count}} problème(s) de santé",
+    "conditionsCount_one": "{{count}} problème de santé",
+    "conditionsCount_other": "{{count}} problèmes de santé",
     "customPermissions": "Permissions personnalisées appliquées",
     "expires": "Expire le : {{date}}",
     "familyMembersSharedInfo": "{{count}} membre(s) de la famille partagé(s) avec vous par autrui.",
@@ -96,7 +96,7 @@
     "born": "Né(e) le : {{date}} • Vie privée : {{level}}",
     "cancelInvitation": "Annuler l'invitation",
     "currentlySharedWith": "Actuellement partagé(e) avec :",
-    "editShare": "Editer le partage",
+    "editShare": "Modifier le partage",
     "familyMembersLabel": "Membres de la famille :",
     "invitationInfo": "Les destinataires recevront une invitation qu'ils pourront accepter ou rejeter. Seules les invitations acceptées accorderont un accès aux antécédents familiaux.",
     "noActiveShares": "Aucun partage actif trouvé pour ce patient.",
