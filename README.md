@@ -44,6 +44,12 @@ Generate custom health reports and export your medical data for sharing with hea
 
 ![Report Builder Page](docs/assets/screenshots_MediKeep/Screenshot%202025-09-27_Report%20Builder.png)
 
+
+### MCP Integration
+Optionally allow access to MediKeep by AI clients using the MCP protocol.
+
+![MCP_Page](docs/assets/screenshots_MediKeep/MCP-Screenshot-1.png)
+
 ## Quick Start
 
 ### 1️⃣ Install Docker & Docker Compose
@@ -126,6 +132,14 @@ services:
 
       #PUID: ${PUID} # Enable if using bind mounts
       #PGID: ${PGID} # Enable if using bind mounts
+
+      # Feature enablement
+      FEATURE_MCP_ENABLED: true   # MCP integration
+
+      # MCP integration features
+      # Set this to the incoming address(es) where MCP requests will be serviced
+      #MCP_ALLOWED_HOSTS: medikeep.myhome.local,localhost,127.0.0.1,::1
+
 
       # --- Docker Secrets (_FILE pattern) ---
       # Instead of passing secrets as plain env vars, point to mounted files:
