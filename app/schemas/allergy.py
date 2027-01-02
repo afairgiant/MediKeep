@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Any, Optional
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -10,15 +10,21 @@ from app.schemas.base_tags import (
     TaggedEntityUpdateMixin,
 )
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_stored_text, trim_text
 
 VALID_SEVERITY_LEVELS = get_all_severity_levels()
 
 
-def _blank_if_none(value: Any) -> Any:
-    return "" if value is None else value
+class _AllergyTextChecks(BaseModel):
+    """Outer spaces are not kept, in create and in update. The reaction column cannot
+    be null, so no reaction is the empty string, as the web form saves it."""
+
+    _trim_name = trim_name("allergen")
+    _trim_reaction = trim_stored_text("reaction")
+    _trim_text = trim_text("notes")
 
 
-class AllergyBase(TaggedEntityMixin):
+class AllergyBase(_AllergyTextChecks, TaggedEntityMixin):
     allergen: str = Field(
         ..., min_length=2, max_length=200, description="Name of the allergen"
     )
@@ -37,12 +43,6 @@ class AllergyBase(TaggedEntityMixin):
     medication_id: Optional[int] = Field(
         None, gt=0, description="ID of the medication causing this allergy"
     )
-
-    @field_validator("reaction", mode="before")
-    @classmethod
-    def blank_null_reaction(cls, v):
-        """Store a null reaction as blank; the column is NOT NULL."""
-        return _blank_if_none(v)
 
     @field_validator("severity")
     @classmethod
@@ -73,7 +73,7 @@ class AllergyCreate(AllergyBase):
     pass
 
 
-class AllergyUpdate(TaggedEntityUpdateMixin):
+class AllergyUpdate(_AllergyTextChecks, TaggedEntityUpdateMixin):
     allergen: Optional[str] = Field(None, min_length=2, max_length=200)
     reaction: Optional[str] = Field(None, max_length=500)
     severity: Optional[str] = None
@@ -81,12 +81,6 @@ class AllergyUpdate(TaggedEntityUpdateMixin):
     notes: Optional[str] = Field(None, max_length=5000)
     status: Optional[str] = None
     medication_id: Optional[int] = Field(None, gt=0)
-
-    @field_validator("reaction", mode="before")
-    @classmethod
-    def blank_null_reaction(cls, v):
-        """Store a null reaction as blank; the column is NOT NULL."""
-        return _blank_if_none(v)
 
     @field_validator("severity")
     @classmethod

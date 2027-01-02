@@ -58,7 +58,7 @@ const MantineTreatmentForm = ({
         return 'blue';
       case 'active':
         return 'green';
-      case 'on-hold':
+      case 'on_hold':
         return 'yellow';
       case 'completed':
         return 'teal';
@@ -76,7 +76,7 @@ const MantineTreatmentForm = ({
       label: t('treatments.treatmentStatus.options.planned'),
     },
     { value: 'active', label: t('treatments.treatmentStatus.options.active') },
-    { value: 'on-hold', label: t('treatments.treatmentStatus.options.onHold') },
+    { value: 'on_hold', label: t('treatments.treatmentStatus.options.onHold') },
     {
       value: 'completed',
       label: t('treatments.treatmentStatus.options.completed'),

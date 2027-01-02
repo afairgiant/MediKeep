@@ -11,9 +11,12 @@ from app.schemas.base_tags import (
     TaggedEntityUpdateMixin,
 )
 from app.schemas.merged_rules import MergedRule, ordered_check
-from app.schemas.validators import validate_lab_result_link_purpose
+from app.schemas.validators import (
+    validate_lab_result_link_purpose,
+    validate_positive_id,
+)
 from app.schemas.read_model import read_model
-
+from app.schemas.text_fields import trim_name, trim_text
 
 check_completed_after_ordered = ordered_check(
     "Completed date cannot be before ordered date"
@@ -32,31 +35,17 @@ def _validate_relevance_note(v):
     return v.strip() if v else None
 
 
-class LabResultBase(TaggedEntityMixin):
-    """Base schema for LabResult - simple test tracking"""
+class _LabResultFieldChecks(BaseModel):
+    """Field rules shared by create and update, so the two cannot drift. Each schema
+    declares the fields itself."""
 
-    test_name: str
-    test_code: Optional[str] = None
-    test_category: Optional[str] = None
-    test_type: Optional[str] = None
-    facility: Optional[str] = None
-    status: Optional[str] = "ordered"
-    labs_result: Optional[str] = None
-    ordered_date: Optional[date] = None
-    completed_date: Optional[date] = None
-    notes: Optional[str] = None
-    patient_id: int
-    practitioner_id: Optional[int] = None
-    is_panel: bool = False
+    @field_validator("practitioner_id", check_fields=False)
+    @classmethod
+    def validate_practitioner_id(cls, v):
+        """Validate practitioner ID"""
+        return validate_positive_id(v, field_name="Practitioner ID")
 
-    # Numeric result fields (optional — for quantitative tests and trending)
-    value: Optional[float] = None
-    unit: Optional[str] = None
-    ref_range_min: Optional[float] = None
-    ref_range_max: Optional[float] = None
-    ref_range_text: Optional[str] = None
-
-    @field_validator("test_name")
+    @field_validator("test_name", check_fields=False)
     @classmethod
     def validate_test_name(cls, v):
         """Validate test name"""
@@ -66,7 +55,7 @@ class LabResultBase(TaggedEntityMixin):
             raise ValueError("Test name must be less than 200 characters")
         return v.strip()
 
-    @field_validator("test_code")
+    @field_validator("test_code", check_fields=False)
     @classmethod
     def validate_test_code(cls, v):
         """Validate test code (LOINC, CPT, etc.)"""
@@ -74,7 +63,7 @@ class LabResultBase(TaggedEntityMixin):
             raise ValueError("Test code must be less than 50 characters")
         return v.strip().upper() if v else None
 
-    @field_validator("test_category")
+    @field_validator("test_category", check_fields=False)
     @classmethod
     def validate_test_category(cls, v):
         """Validate test category"""
@@ -100,7 +89,7 @@ class LabResultBase(TaggedEntityMixin):
             )
         return v.lower() if v else None
 
-    @field_validator("test_type")
+    @field_validator("test_type", check_fields=False)
     @classmethod
     def validate_test_type(cls, v):
         """Validate test type"""
@@ -116,7 +105,7 @@ class LabResultBase(TaggedEntityMixin):
             raise ValueError(f"Test type must be one of: {', '.join(valid_types)}")
         return v.lower() if v else None
 
-    @field_validator("facility")
+    @field_validator("facility", check_fields=False)
     @classmethod
     def validate_facility(cls, v):
         """Validate facility name"""
@@ -124,7 +113,7 @@ class LabResultBase(TaggedEntityMixin):
             raise ValueError("Facility name must be less than 300 characters")
         return v.strip() if v else None
 
-    @field_validator("status")
+    @field_validator("status", check_fields=False)
     @classmethod
     def validate_status(cls, v):
         """Validate lab result status"""
@@ -133,7 +122,7 @@ class LabResultBase(TaggedEntityMixin):
             raise ValueError(f"Status must be one of: {', '.join(valid_statuses)}")
         return v.lower() if v else "ordered"
 
-    @field_validator("labs_result")
+    @field_validator("labs_result", check_fields=False)
     @classmethod
     def validate_labs_result(cls, v):
         """Validate lab result interpretation"""
@@ -150,7 +139,7 @@ class LabResultBase(TaggedEntityMixin):
             raise ValueError(f"Labs result must be one of: {', '.join(valid_results)}")
         return v.lower() if v and v.strip() else None
 
-    @field_validator("ordered_date")
+    @field_validator("ordered_date", check_fields=False)
     @classmethod
     def validate_ordered_date(cls, v):
         """Validate ordered date - ensure it's a date object only"""
@@ -180,7 +169,7 @@ class LabResultBase(TaggedEntityMixin):
 
         raise ValueError("ordered_date must be a date string or date object")
 
-    @field_validator("completed_date")
+    @field_validator("completed_date", check_fields=False)
     @classmethod
     def validate_completed_date(cls, v):
         """Validate completed date - ensure it's a date object only"""
@@ -210,7 +199,7 @@ class LabResultBase(TaggedEntityMixin):
 
         raise ValueError("completed_date must be a date string or date object")
 
-    @field_validator("value")
+    @field_validator("value", check_fields=False)
     @classmethod
     def validate_value(cls, v):
         if v is not None:
@@ -220,7 +209,7 @@ class LabResultBase(TaggedEntityMixin):
                 raise ValueError("Value is out of reasonable range (must be ≤ 1e15)")
         return v
 
-    @field_validator("ref_range_min")
+    @field_validator("ref_range_min", check_fields=False)
     @classmethod
     def validate_ref_range_min(cls, v):
         if v is not None:
@@ -228,7 +217,7 @@ class LabResultBase(TaggedEntityMixin):
                 raise ValueError("Reference range minimum must be a finite number")
         return v
 
-    @field_validator("ref_range_max")
+    @field_validator("ref_range_max", check_fields=False)
     @classmethod
     def validate_ref_range_max(cls, v):
         if v is not None:
@@ -236,7 +225,7 @@ class LabResultBase(TaggedEntityMixin):
                 raise ValueError("Reference range maximum must be a finite number")
         return v
 
-    @field_validator("unit")
+    @field_validator("unit", check_fields=False)
     @classmethod
     def validate_unit(cls, v):
         if v is not None:
@@ -246,7 +235,7 @@ class LabResultBase(TaggedEntityMixin):
             return v if v else None
         return v
 
-    @field_validator("ref_range_text")
+    @field_validator("ref_range_text", check_fields=False)
     @classmethod
     def validate_ref_range_text(cls, v):
         """Normalize only — length is enforced on the input schemas (Create/Update)
@@ -255,6 +244,61 @@ class LabResultBase(TaggedEntityMixin):
             return None
         stripped = v.strip()
         return stripped if stripped else None
+
+
+class _LabResultInputChecks(BaseModel):
+    """Length limits for what is typed in. They are not on the base, so a stored
+    value that is over a limit can still be read back (#894)."""
+
+    _trim_name = trim_name("test_name")
+    _trim_text = trim_text("test_code", "facility", "notes")
+
+    @field_validator("notes", check_fields=False)
+    @classmethod
+    def validate_notes(cls, v):
+        """Validate notes length on creation and update"""
+        if v and len(v.strip()) > 5000:
+            raise ValueError("Notes must be 5000 characters or fewer")
+        return v.strip() if v else None
+
+    @field_validator("ref_range_text", check_fields=False)
+    @classmethod
+    def validate_ref_range_text(cls, v):
+        """Validate reference range text length on creation and update (#894)."""
+        if v is None:
+            return None
+        stripped = v.strip()
+        max_len = LAB_TEST_COMPONENT_LIMITS["MAX_REF_RANGE_TEXT_LENGTH"]
+        if len(stripped) > max_len:
+            raise ValueError(
+                f"Reference range text must be {max_len} characters or fewer"
+            )
+        return stripped if stripped else None
+
+
+class LabResultBase(_LabResultFieldChecks, TaggedEntityMixin):
+    """Base schema for LabResult - simple test tracking"""
+
+    test_name: str
+    test_code: Optional[str] = None
+    test_category: Optional[str] = None
+    test_type: Optional[str] = None
+    facility: Optional[str] = None
+    status: Optional[str] = "ordered"
+    labs_result: Optional[str] = None
+    ordered_date: Optional[date] = None
+    completed_date: Optional[date] = None
+    notes: Optional[str] = None
+    patient_id: int
+    practitioner_id: Optional[int] = None
+    is_panel: bool = False
+
+    # Numeric result fields (optional — for quantitative tests and trending)
+    value: Optional[float] = None
+    unit: Optional[str] = None
+    ref_range_min: Optional[float] = None
+    ref_range_max: Optional[float] = None
+    ref_range_text: Optional[str] = None
 
     @model_validator(mode="after")
     def validate_date_order(self):
@@ -269,33 +313,11 @@ class LabResultBase(TaggedEntityMixin):
         return self
 
 
-class LabResultCreate(LabResultBase):
+class LabResultCreate(_LabResultInputChecks, LabResultBase):
     """Schema for creating a new lab result"""
 
     patient_id: int
     practitioner_id: Optional[int] = None
-
-    @field_validator("notes")
-    @classmethod
-    def validate_notes(cls, v):
-        """Validate notes length on creation"""
-        if v and len(v.strip()) > 5000:
-            raise ValueError("Notes must be 5000 characters or fewer")
-        return v.strip() if v else None
-
-    @field_validator("ref_range_text")
-    @classmethod
-    def validate_ref_range_text(cls, v):
-        """Validate reference range text length on creation (#894)."""
-        if v is None:
-            return None
-        stripped = v.strip()
-        max_len = LAB_TEST_COMPONENT_LIMITS["MAX_REF_RANGE_TEXT_LENGTH"]
-        if len(stripped) > max_len:
-            raise ValueError(
-                f"Reference range text must be {max_len} characters or fewer"
-            )
-        return stripped if stripped else None
 
     @field_validator("patient_id")
     @classmethod
@@ -306,7 +328,9 @@ class LabResultCreate(LabResultBase):
         return v
 
 
-class LabResultUpdate(TaggedEntityUpdateMixin):
+class LabResultUpdate(
+    _LabResultInputChecks, _LabResultFieldChecks, TaggedEntityUpdateMixin
+):
     """Schema for updating an existing lab result"""
 
     test_name: Optional[str] = None
@@ -331,173 +355,13 @@ class LabResultUpdate(TaggedEntityUpdateMixin):
         MergedRule(("ref_range_min", "ref_range_max"), check_ref_range_order),
     )
 
-    @field_validator("test_name")
+    @field_validator("status", mode="before")
     @classmethod
-    def validate_test_name(cls, v):
-        if v is not None:
-            if not v or len(v.strip()) < 2:
-                raise ValueError("Test name must be at least 2 characters long")
-            if len(v) > 200:
-                raise ValueError("Test name must be less than 200 characters")
-            return v.strip()
-        return v
-
-    @field_validator("test_code")
-    @classmethod
-    def validate_test_code(cls, v):
-        if v is not None:
-            if len(v.strip()) > 50:
-                raise ValueError("Test code must be less than 50 characters")
-            return v.strip().upper()
-        return v
-
-    @field_validator("notes")
-    @classmethod
-    def validate_notes(cls, v):
-        """Validate notes length on update"""
-        if v is not None:
-            if len(v.strip()) > 5000:
-                raise ValueError("Notes must be 5000 characters or fewer")
-            return v.strip() if v else None
-        return v
-
-    @field_validator("status")
-    @classmethod
-    def validate_status(cls, v):
-        if v is not None:
-            valid_statuses = ["ordered", "in-progress", "completed", "cancelled"]
-            if v.lower() not in valid_statuses:
-                raise ValueError(f"Status must be one of: {', '.join(valid_statuses)}")
-            return v.lower()
-        return v
-
-    @field_validator("labs_result")
-    @classmethod
-    def validate_labs_result(cls, v):
-        if v is not None and v.strip():
-            valid_results = [
-                "normal",
-                "abnormal",
-                "critical",
-                "high",
-                "low",
-                "borderline",
-                "inconclusive",
-            ]
-            if v.lower() not in valid_results:
-                raise ValueError(
-                    f"Labs result must be one of: {', '.join(valid_results)}"
-                )
-            return v.lower()
-        return v
-
-    @field_validator("ordered_date")
-    @classmethod
-    def validate_ordered_date(cls, v):
-        """Validate ordered date - ensure it's a date object only"""
-        if v is None:
-            return None
-
-        if isinstance(v, date) and not isinstance(v, datetime):
-            return v
-
-        if isinstance(v, datetime):
-            # Convert datetime to date (remove time component)
-            return v.date()
-
-        if isinstance(v, str):
-            try:
-                # Parse string and convert to date only
-                if "T" in v:
-                    # Handle ISO format with time (e.g., "2024-01-15T00:00:00")
-                    dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
-                    return dt.date()
-                # Handle date-only format (e.g., "2024-01-15")
-                return datetime.strptime(v, "%Y-%m-%d").date()
-            except ValueError:
-                raise ValueError(
-                    "Invalid date format for ordered_date. Use YYYY-MM-DD format."
-                )
-
-        raise ValueError("ordered_date must be a date string or date object")
-
-    @field_validator("completed_date")
-    @classmethod
-    def validate_completed_date(cls, v):
-        """Validate completed date - ensure it's a date object only"""
-        if v is None:
-            return None
-
-        if isinstance(v, date) and not isinstance(v, datetime):
-            return v
-
-        if isinstance(v, datetime):
-            # Convert datetime to date (remove time component)
-            return v.date()
-
-        if isinstance(v, str):
-            try:
-                # Parse string and convert to date only
-                if "T" in v:
-                    # Handle ISO format with time (e.g., "2024-01-15T00:00:00")
-                    dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
-                    return dt.date()
-                # Handle date-only format (e.g., "2024-01-15")
-                return datetime.strptime(v, "%Y-%m-%d").date()
-            except ValueError:
-                raise ValueError(
-                    "Invalid date format for completed_date. Use YYYY-MM-DD format."
-                )
-
-        raise ValueError("completed_date must be a date string or date object")
-
-    @field_validator("value")
-    @classmethod
-    def validate_value(cls, v):
-        if v is not None:
-            if not math.isfinite(v):
-                raise ValueError("Value must be a finite number")
-            if abs(v) > 1e15:
-                raise ValueError("Value is out of reasonable range (must be ≤ 1e15)")
-        return v
-
-    @field_validator("ref_range_min")
-    @classmethod
-    def validate_ref_range_min(cls, v):
-        if v is not None:
-            if not math.isfinite(v):
-                raise ValueError("Reference range minimum must be a finite number")
-        return v
-
-    @field_validator("ref_range_max")
-    @classmethod
-    def validate_ref_range_max(cls, v):
-        if v is not None:
-            if not math.isfinite(v):
-                raise ValueError("Reference range maximum must be a finite number")
-        return v
-
-    @field_validator("unit")
-    @classmethod
-    def validate_unit(cls, v):
-        if v is not None:
-            v = v.strip()
-            if len(v) > 50:
-                raise ValueError("Unit must be 50 characters or fewer")
-            return v if v else None
-        return v
-
-    @field_validator("ref_range_text")
-    @classmethod
-    def validate_ref_range_text(cls, v):
-        if v is not None:
-            v = v.strip()
-            max_len = LAB_TEST_COMPONENT_LIMITS["MAX_REF_RANGE_TEXT_LENGTH"]
-            if len(v) > max_len:
-                raise ValueError(
-                    f"Reference range text must be {max_len} characters or fewer"
-                )
-            return v if v else None
+    def reject_blank_status(cls, v):
+        # The column is NOT NULL and a create would fall back to "ordered", which
+        # an update must not do silently; omit the field to leave it unchanged
+        if v is None or (isinstance(v, str) and not v.strip()):
+            raise ValueError("Status is required")
         return v
 
 

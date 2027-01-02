@@ -19,9 +19,11 @@ from app.core.config import settings
 from app.core.logging.config import MedicalRecordsJSONFormatter
 from app.mcp import db as mcp_db
 from app.mcp.auth import McpGateway, failed_auth_limiter, token_request_limiter
+from app.mcp.deletes import delete_limiter
 from app.mcp.principal import McpPrincipal
 from app.mcp.scopes import AccessLevel
 from app.mcp.server import mcp_lifespan
+from app.mcp.writes import write_limiter
 from app.models.mcp import McpUserAccess
 from app.models.models import Patient, User
 from app.services import mcp_token_service
@@ -81,9 +83,13 @@ def mcp_enabled(monkeypatch):
     monkeypatch.setattr(settings, "MCP_ALLOW_INSECURE_HTTP", True)
     failed_auth_limiter.reset()
     token_request_limiter.reset()
+    write_limiter.reset()
+    delete_limiter.reset()
     yield
     failed_auth_limiter.reset()
     token_request_limiter.reset()
+    write_limiter.reset()
+    delete_limiter.reset()
 
 
 @pytest.fixture

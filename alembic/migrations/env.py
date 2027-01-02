@@ -39,7 +39,7 @@ target_metadata = Base.metadata
 
 # Tables a migration keeps for itself. They have no model, so autogenerate would
 # otherwise propose dropping them.
-MIGRATION_ONLY_TABLES = {"removed_record_references"}
+MIGRATION_ONLY_TABLES = {"removed_record_references", "corrected_symptom_dates"}
 
 
 def include_object(_object, name, type_, _reflected, _compare_to):

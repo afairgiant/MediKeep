@@ -11,6 +11,7 @@ from app.schemas.validators import (
     validate_url,
 )
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
 
 
 class PracticeLocationSchema(BaseModel):
@@ -54,7 +55,16 @@ class PracticeLocationSchema(BaseModel):
         return validate_phone_number(v, field_name="Location phone")
 
 
-class PracticeBase(BaseModel):
+class _PracticeTextChecks(BaseModel):
+    """Outer spaces are not kept, in create and in update."""
+
+    _trim_name = trim_name("name")
+    _trim_text = trim_text(
+        "phone_number", "fax_number", "website", "patient_portal_url", "notes"
+    )
+
+
+class PracticeBase(_PracticeTextChecks):
     """Base Practice schema with common fields."""
 
     name: str
@@ -102,7 +112,7 @@ class PracticeCreate(PracticeBase):
     """Schema for creating a new practice."""
 
 
-class PracticeUpdate(BaseModel):
+class PracticeUpdate(_PracticeTextChecks):
     """Schema for updating an existing practice. All fields optional."""
 
     name: Optional[str] = None

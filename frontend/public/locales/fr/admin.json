@@ -504,7 +504,6 @@
       "turnedOn": "MCP activé pour cette instance"
     },
     "loadFailed": "Impossible de charger les paramètres de l'accès IA (MCP)",
-    "preview": "Aperçu",
     "subtitle": "Accès aux dossiers médicaux pour les agents d'IA, via le Model Context Protocol",
     "title": "Accès IA (MCP)",
     "tokenLifetime": {
@@ -533,21 +532,15 @@
       },
       "selectPage": "Tout sélectionner sur cette page",
       "selectUser": "Sélectionner {{username}}",
-      "allUsersMenu": "Tous les utilisateurs",
       "actions": {
         "allow": "Autoriser",
         "disallow": "Interdire",
         "revoke": "Révoquer les jetons"
       },
       "allActions": {
-        "allow": "Autoriser tous les utilisateurs",
-        "disallow": "Interdire tous les utilisateurs",
         "revoke": "Révoquer tous les jetons"
       },
       "confirm": {
-        "allowAll": "Tous les utilisateurs existant actuellement pourront activer l'accès IA, y compris ceux que la recherche ou le filtre n'affiche pas. Les utilisateurs ajoutés ensuite ne sont pas autorisés au départ.",
-        "disallowAll": "Cela concerne tous les utilisateurs, y compris ceux que la recherche ou le filtre n'affiche pas. Leurs jetons sont révoqués et l'accès IA est désactivé. Ils reçoivent une notification si cet événement est activé.",
-        "revokeAll": "Tous les jetons de tous les utilisateurs sont révoqués, y compris ceux que la recherche ou le filtre n'affiche pas. Leurs agents perdent immédiatement l'accès. Ils reçoivent une notification si cet événement est activé.",
         "disallow_one": "Interdire {{count}} utilisateur ? Ses jetons sont révoqués et son accès IA est désactivé. Une notification lui est envoyée si cet événement est activé.",
         "disallow_other": "Interdire {{count}} utilisateurs ? Leurs jetons sont révoqués et leur accès IA est désactivé. Ils reçoivent une notification si cet événement est activé.",
         "revoke_one": "Révoquer tous les jetons de {{count}} utilisateur ? Ses agents perdent immédiatement l'accès. Une notification lui est envoyée si cet événement est activé.",

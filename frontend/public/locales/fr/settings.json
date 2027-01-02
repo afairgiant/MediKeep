@@ -320,7 +320,6 @@
     }
   },
   "mcp": {
-    "preview": "Aperçu",
     "insecure": "Cette page n'utilise pas HTTPS. Les jetons et les dossiers circuleraient sans chiffrement.",
     "saveFailed": "Impossible d'enregistrer la modification. Veuillez réessayer.",
     "categories": {
@@ -363,7 +362,8 @@
       "discard": "Annuler les modifications",
       "warnTitle": "Certains jetons ne fonctionneront plus",
       "warnBody": "Ces jetons concernent plusieurs patients et doivent accéder à leurs informations pour les distinguer :",
-      "saveAnyway": "Enregistrer quand même"
+      "saveAnyway": "Enregistrer quand même",
+      "savedLevel": "Enregistré : {{level}}"
     },
     "reauth": {
       "title": "Confirmez votre identité",

@@ -144,7 +144,7 @@ const Insurance = () => {
       setFormData(initializeFormData());
       setDocumentManagerMethods(null);
 
-      // Only refresh if we created a new insurance during form submission
+      // Only refresh if form submission asked for it (a new record, or a primary one)
       // Don't refresh after uploads complete to prevent resource exhaustion
       if (needsRefreshAfterSubmissionRef.current) {
         needsRefreshAfterSubmissionRef.current = false;
@@ -315,7 +315,11 @@ const Insurance = () => {
         });
         success = await updateItem(editingInsurance.id, submitData);
         resultId = editingInsurance.id;
-        // No refresh needed for updates - user stays on same page
+        // An update changes only this record, except that saving a primary one
+        // takes the mark from another insurance of its type
+        if (success && submitData.is_primary) {
+          needsRefreshAfterSubmissionRef.current = true;
+        }
       } else {
         logger.info('Creating new insurance', {
           insurance_type: formData.insurance_type,

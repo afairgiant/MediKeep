@@ -8,6 +8,7 @@ from typing import List, Optional
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.database.row_locks import lock_patients_for_delete
 from app.core.logging.config import get_logger, log_security_event
 from app.core.logging.constants import LogFields
 from app.core.utils.activity_tracker import activity_tracking_disabled_var
@@ -279,6 +280,7 @@ class PatientManagementService:
         try:
             # Deleting records would otherwise log new activity for this patient
             activity_tracking_disabled_var.set(True)
+            lock_patients_for_delete(self.db, [patient_id])
             activity_log.detach_patient_activity(self.db, patient_ids=[patient_id])
             # Found now, while the records still link the files to this patient
             patient_files = find_patient_attachments(self.db, [patient_id])

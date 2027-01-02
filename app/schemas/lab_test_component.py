@@ -1,6 +1,6 @@
 import math
 from datetime import date, datetime
-from typing import Dict, List, Optional
+from typing import ClassVar, Dict, List, Optional
 
 from pydantic import BaseModel, field_validator, model_validator
 
@@ -11,10 +11,34 @@ from app.core.constants import (
     LAB_TEST_COMPONENT_RESULT_TYPES,
     LAB_TEST_COMPONENT_STATUSES,
 )
+from app.schemas.merged_rules import MergedRule, ordered_check
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
+from app.services.lab_component_status import calculate_component_status
 
 
-class LabTestComponentBase(BaseModel):
+class _ComponentTextChecks(BaseModel):
+    """Rules for the text of create and update alike, so the two cannot drift."""
+
+    _trim_name = trim_name("test_name")
+    _trim_text = trim_text(
+        "abbreviation",
+        "test_code",
+        "unit",
+        "ref_range_text",
+        "canonical_test_name",
+        "textual_value",
+        "notes",
+    )
+
+    @field_validator("abbreviation", "test_code", check_fields=False)
+    @classmethod
+    def capitalize_codes(cls, v):
+        """An abbreviation and a code are kept in capitals."""
+        return v.upper() if isinstance(v, str) else v
+
+
+class LabTestComponentBase(_ComponentTextChecks):
     """Base schema for LabTestComponent - individual test results within lab result"""
 
     test_name: str
@@ -57,7 +81,7 @@ class LabTestComponentBase(BaseModel):
             raise ValueError(
                 f"Abbreviation must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_ABBREVIATION_LENGTH']} characters"
             )
-        return v.strip().upper() if v else None
+        return v.strip() if v else None
 
     @field_validator("test_code")
     @classmethod
@@ -67,7 +91,7 @@ class LabTestComponentBase(BaseModel):
             raise ValueError(
                 f"Test code must be less than {LAB_TEST_COMPONENT_LIMITS['MAX_TEST_CODE_LENGTH']} characters"
             )
-        return v.strip().upper() if v else None
+        return v.strip() if v else None
 
     @field_validator("value")
     @classmethod
@@ -271,43 +295,18 @@ class LabTestComponentCreate(LabTestComponentBase):
     @model_validator(mode="after")
     def auto_calculate_status(self):
         """Auto-calculate status based on value and reference ranges or qualitative value"""
-        if self.status is not None:
-            return self
-
-        rt = self.result_type or "quantitative"
-
-        if rt == "textual":
-            return self
-
-        if rt == "qualitative" and self.qualitative_value:
-            # Qualitative: positive/detected -> abnormal, negative/undetected -> normal
-            if self.qualitative_value in ("positive", "detected"):
-                self.status = "abnormal"
-            elif self.qualitative_value in ("negative", "undetected"):
-                self.status = "normal"
-            return self
-
-        # Quantitative: existing numeric logic
-        if self.value is None:
-            return self
-
-        if self.ref_range_min is not None and self.ref_range_max is not None:
-            if self.value < self.ref_range_min:
-                self.status = "low"
-            elif self.value > self.ref_range_max:
-                self.status = "high"
-            else:
-                self.status = "normal"
-        elif self.ref_range_max is not None:
-            # Upper bound only (e.g., "< 0.41")
-            self.status = "high" if self.value > self.ref_range_max else "normal"
-        elif self.ref_range_min is not None:
-            # Lower bound only (e.g., "> 39")
-            self.status = "low" if self.value < self.ref_range_min else "normal"
+        if self.status is None:
+            self.status = calculate_component_status(
+                result_type=self.result_type,
+                value=self.value,
+                ref_range_min=self.ref_range_min,
+                ref_range_max=self.ref_range_max,
+                qualitative_value=self.qualitative_value,
+            )
         return self
 
 
-class LabTestComponentUpdate(BaseModel):
+class LabTestComponentUpdate(_ComponentTextChecks):
     """Schema for updating an existing lab test component"""
 
     test_name: Optional[str] = None
@@ -328,6 +327,17 @@ class LabTestComponentUpdate(BaseModel):
     result_type: Optional[str] = None
     qualitative_value: Optional[str] = None
     textual_value: Optional[str] = None
+
+    # Checked against the stored row, so an update of one end of a range cannot
+    # invert it
+    MERGED_RULES: ClassVar[tuple[MergedRule, ...]] = (
+        MergedRule(
+            ("ref_range_min", "ref_range_max"),
+            ordered_check(
+                "Reference range maximum must be greater than minimum", strict=True
+            ),
+        ),
+    )
 
     @field_validator("test_name")
     @classmethod

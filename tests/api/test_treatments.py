@@ -612,3 +612,52 @@ class TestTreatmentsAPI:
         assert data["status"] == "active"
         assert data["frequency"] == "3 times per week"
         assert data["notes"] == "Treatment started as planned"
+
+    @pytest.fixture
+    def create(self, client: TestClient, user_with_patient, authenticated_headers):
+        """Create a treatment with the given values over the API."""
+
+        def _create(**values):
+            return client.post(
+                "/api/v1/treatments/",
+                json={
+                    "patient_id": user_with_patient["patient"].id,
+                    "treatment_name": "Physical Therapy",
+                    **values,
+                },
+                headers=authenticated_headers,
+            )
+
+        return _create
+
+    def test_text_is_trimmed_and_blank_is_no_value(self, create):
+        response = create(treatment_name="  Rehab  ", notes="   ", dosage=" 1 ")
+
+        assert response.status_code == 200, response.text
+        saved = response.json()
+        assert (saved["treatment_name"], saved["notes"], saved["dosage"]) == (
+            "Rehab",
+            None,
+            "1",
+        )
+
+    @pytest.mark.parametrize("name", ["   ", " a "])
+    def test_a_name_too_short_without_its_spaces_is_refused(self, create, name):
+        assert create(treatment_name=name).status_code == 422
+
+    @pytest.mark.parametrize(
+        "changes",
+        [{"treatment_name": None}, {"treatment_name": "  "}, {"mode": None}],
+    )
+    def test_an_update_cannot_remove_what_every_treatment_has(
+        self, client: TestClient, authenticated_headers, create, changes
+    ):
+        treatment_id = create().json()["id"]
+
+        response = client.put(
+            f"/api/v1/treatments/{treatment_id}",
+            json=changes,
+            headers=authenticated_headers,
+        )
+
+        assert response.status_code == 422, response.text

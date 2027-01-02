@@ -4,17 +4,19 @@
 
 import json
 import re
-from datetime import date
+from datetime import date, datetime
 from types import SimpleNamespace
 
 import pytest
 
 from app.mcp import server as mcp_server
 from app.mcp.ids import PREFIXES, encode_id
+from app.mcp.link_pairs import tables_of
 from app.mcp.registry import DOCUMENT_FIELDS, DOCUMENT_KIND, KINDS, REGISTRY, scope_of
 from app.mcp.scopes import CATEGORIES
 from app.models.activity_log import ActionType, ActivityLog, ActorType
 from app.models.clinical import Encounter, Immunization, Symptom, SymptomOccurrence
+from app.models.files import EntityFile
 from app.models.imaging import ImagingStudy
 from app.models.models import PatientShare
 from app.models.practice import Practice
@@ -46,6 +48,9 @@ def _expected_keys(kind, detail=False):
         keys |= set(spec.detail_fields) | {child.key for child in spec.children}
         if spec.patient_scoped:
             keys.add("patient_id")
+        if tables_of(kind):
+            # A full record also shows its links, to the kinds the token can read
+            keys.add("links")
     return keys
 
 
@@ -423,6 +428,46 @@ class TestOneNotFoundForEverything:
             {"category": "medications", "id": attached["id"]},
         )["record"]
         assert medication["medication_name"] == "Lisinopril"
+
+    def test_a_document_attached_to_a_visit_names_its_parent_visits(
+        self, world, db_session
+    ):
+        visit = world.records["visits"]
+        db_session.add(
+            EntityFile(
+                entity_type="visit",
+                entity_id=visit.id,
+                file_name="summary.pdf",
+                file_path="/secret/uploads/summary.pdf",
+                file_type="application/pdf",
+                file_size=64,
+                uploaded_at=datetime(2024, 5, 5, 12, 0),
+                storage_backend="local",
+                sync_status="synced",
+            )
+        )
+        db_session.commit()
+
+        page = tool_data(
+            world.client,
+            world.secret,
+            "list_records",
+            {
+                "category": "documents",
+                "filters": [{"field": "file_name", "op": "eq", "value": "summary.pdf"}],
+            },
+        )
+        attached = page["items"][0]["attached_to"]
+
+        assert attached["category"] == "visits"
+        assert attached["id"].startswith("visit_")
+        record = tool_data(
+            world.client,
+            world.secret,
+            "get_record",
+            {"category": "visits", "id": attached["id"]},
+        )["record"]
+        assert record["reason"] == visit.reason
 
     def test_a_document_names_its_storage_backend_and_no_external_id(
         self, world, db_session

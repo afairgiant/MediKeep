@@ -320,7 +320,6 @@
     }
   },
   "mcp": {
-    "preview": "Förhandsversion",
     "insecure": "Den här sidan använder inte HTTPS. Tokens och uppgifter skulle skickas okrypterade.",
     "saveFailed": "Det gick inte att spara ändringen. Försök igen.",
     "categories": {
@@ -363,7 +362,8 @@
       "discard": "Ångra ändringar",
       "warnTitle": "Vissa tokens slutar fungera",
       "warnBody": "Dessa tokens når flera patienter och behöver patientuppgifter för att skilja dem åt:",
-      "saveAnyway": "Spara ändå"
+      "saveAnyway": "Spara ändå",
+      "savedLevel": "Sparat: {{level}}"
     },
     "reauth": {
       "title": "Bekräfta att det är du",

@@ -21,6 +21,7 @@ from app.schemas.base_tags import (
     TaggedEntityUpdateMixin,
 )
 from app.schemas.injury_type import InjuryTypeResponse
+from app.schemas.text_fields import trim_name, trim_text
 from app.schemas.validators import validate_date_not_future, validate_text_field
 from app.schemas.read_model import read_model
 
@@ -30,11 +31,9 @@ VALID_SEVERITY_LEVELS = get_all_severity_levels()
 VALID_LATERALITY_VALUES = get_all_laterality_values()
 
 
-def _validate_injury_status(v: Optional[str], required: bool = True) -> Optional[str]:
-    """Validate injury status value."""
+def _validate_injury_status(v: Optional[str]) -> Optional[str]:
+    """Validate injury status value; whether it may be absent is the schema's call."""
     if v is None:
-        if required:
-            raise ValueError("Status is required")
         return None
     lower_v = v.lower()
     if lower_v not in VALID_INJURY_STATUSES:
@@ -69,7 +68,59 @@ def _validate_relevance_note(v: Optional[str]) -> Optional[str]:
     return validate_text_field(v, max_length=500, field_name="Relevance note")
 
 
-class InjuryBase(TaggedEntityMixin):
+class _InjuryFieldChecks(BaseModel):
+    """Field rules shared by create and update, so the two cannot drift. Each schema
+    declares the fields itself."""
+
+    # Before the length rules the fields declare; the other text fields are trimmed
+    # by validate_text_field below
+    _trim_names = trim_name("injury_name", "body_part")
+    _trim_mechanism = trim_text("mechanism")
+
+    @field_validator("date_of_injury", check_fields=False)
+    @classmethod
+    def validate_date_of_injury(cls, v):
+        if v is None:
+            return None
+        return validate_date_not_future(v, field_name="Date of injury")
+
+    @field_validator("status", check_fields=False)
+    @classmethod
+    def validate_status(cls, v):
+        return _validate_injury_status(v)
+
+    @field_validator("severity", check_fields=False)
+    @classmethod
+    def validate_severity(cls, v):
+        return _validate_severity(v)
+
+    @field_validator("laterality", check_fields=False)
+    @classmethod
+    def validate_laterality(cls, v):
+        return _validate_laterality(v)
+
+    @field_validator("mechanism", check_fields=False)
+    @classmethod
+    def validate_mechanism(cls, v):
+        return validate_text_field(v, max_length=500, field_name="Mechanism")
+
+    @field_validator("treatment_received", check_fields=False)
+    @classmethod
+    def validate_treatment_received(cls, v):
+        return validate_text_field(v, max_length=2000, field_name="Treatment received")
+
+    @field_validator("recovery_notes", check_fields=False)
+    @classmethod
+    def validate_recovery_notes(cls, v):
+        return validate_text_field(v, max_length=2000, field_name="Recovery notes")
+
+    @field_validator("notes", check_fields=False)
+    @classmethod
+    def validate_notes(cls, v):
+        return validate_text_field(v, max_length=2000, field_name="Notes")
+
+
+class InjuryBase(_InjuryFieldChecks, TaggedEntityMixin):
     """Base schema for Injury"""
 
     injury_name: str = Field(
@@ -110,48 +161,6 @@ class InjuryBase(TaggedEntityMixin):
     )
     notes: Optional[str] = Field(None, description="General notes")
 
-    @field_validator("date_of_injury")
-    @classmethod
-    def validate_date_of_injury(cls, v):
-        if v is None:
-            return None
-        return validate_date_not_future(v, field_name="Date of injury")
-
-    @field_validator("status")
-    @classmethod
-    def validate_status(cls, v):
-        return _validate_injury_status(v)
-
-    @field_validator("severity")
-    @classmethod
-    def validate_severity(cls, v):
-        return _validate_severity(v)
-
-    @field_validator("laterality")
-    @classmethod
-    def validate_laterality(cls, v):
-        return _validate_laterality(v)
-
-    @field_validator("mechanism")
-    @classmethod
-    def validate_mechanism(cls, v):
-        return validate_text_field(v, max_length=500, field_name="Mechanism")
-
-    @field_validator("treatment_received")
-    @classmethod
-    def validate_treatment_received(cls, v):
-        return validate_text_field(v, max_length=2000, field_name="Treatment received")
-
-    @field_validator("recovery_notes")
-    @classmethod
-    def validate_recovery_notes(cls, v):
-        return validate_text_field(v, max_length=2000, field_name="Recovery notes")
-
-    @field_validator("notes")
-    @classmethod
-    def validate_notes(cls, v):
-        return validate_text_field(v, max_length=2000, field_name="Notes")
-
 
 class InjuryCreate(InjuryBase):
     """Schema for creating a new Injury"""
@@ -159,7 +168,7 @@ class InjuryCreate(InjuryBase):
     patient_id: int = Field(..., gt=0, description="ID of the patient")
 
 
-class InjuryUpdate(TaggedEntityUpdateMixin):
+class InjuryUpdate(_InjuryFieldChecks, TaggedEntityUpdateMixin):
     """Schema for updating an existing Injury"""
 
     injury_name: Optional[str] = Field(None, min_length=2, max_length=300)
@@ -175,47 +184,13 @@ class InjuryUpdate(TaggedEntityUpdateMixin):
     practitioner_id: Optional[int] = Field(None, gt=0)
     notes: Optional[str] = None
 
-    @field_validator("date_of_injury")
+    @field_validator("injury_name", "body_part", "status")
     @classmethod
-    def validate_date_of_injury(cls, v):
+    def refuse_null(cls, v):
+        """Left out means unchanged; null would clear what every injury has."""
         if v is None:
-            return None
-        return validate_date_not_future(v, field_name="Date of injury")
-
-    @field_validator("status")
-    @classmethod
-    def validate_status(cls, v):
-        return _validate_injury_status(v, required=False)
-
-    @field_validator("severity")
-    @classmethod
-    def validate_severity(cls, v):
-        return _validate_severity(v)
-
-    @field_validator("laterality")
-    @classmethod
-    def validate_laterality(cls, v):
-        return _validate_laterality(v)
-
-    @field_validator("mechanism")
-    @classmethod
-    def validate_mechanism(cls, v):
-        return validate_text_field(v, max_length=500, field_name="Mechanism")
-
-    @field_validator("treatment_received")
-    @classmethod
-    def validate_treatment_received(cls, v):
-        return validate_text_field(v, max_length=2000, field_name="Treatment received")
-
-    @field_validator("recovery_notes")
-    @classmethod
-    def validate_recovery_notes(cls, v):
-        return validate_text_field(v, max_length=2000, field_name="Recovery notes")
-
-    @field_validator("notes")
-    @classmethod
-    def validate_notes(cls, v):
-        return validate_text_field(v, max_length=2000, field_name="Notes")
+            raise ValueError("This field cannot be cleared")
+        return v
 
 
 class InjuryResponse(TaggedEntityResponseMixin, read_model(InjuryBase)):

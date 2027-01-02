@@ -31,7 +31,7 @@ CATEGORIES: tuple[str, ...] = (
     "injuries",
     "symptoms",
     "vitals",
-    "encounters",
+    "visits",
     "treatments",
     "medical_equipment",
     "insurance",
@@ -43,15 +43,78 @@ CATEGORIES: tuple[str, ...] = (
     "directory",
 )
 
-# Never more than read: deleting a patient deletes everything under it, deleting a
-# document's metadata deletes the file, and the directory is shared by every user.
-READ_ONLY_CATEGORIES = frozenset({"patient", "documents", "directory"})
+# Never more than read: deleting a document's metadata deletes the file.
+READ_ONLY_CATEGORIES = frozenset({"documents"})
+
+# Never more than write: deleting a patient deletes everything under it, and the
+# directory is shared by every user.
+NO_DELETE_CATEGORIES = frozenset({"patient", "directory"})
+
+# Categories with tools that change records (app.mcp.writables checks it has exactly
+# these)
+WRITABLE_CATEGORIES = frozenset(
+    {
+        "patient",
+        "allergies",
+        "blood_donations",
+        "conditions",
+        "directory",
+        "emergency_contacts",
+        "family_history",
+        "imaging_studies",
+        "immunizations",
+        "injuries",
+        "insurance",
+        "lab_results",
+        "medical_equipment",
+        "medications",
+        "procedures",
+        "symptoms",
+        "treatments",
+        "visits",
+        "vitals",
+    }
+)
+
+# Categories whose records agents can delete (app.mcp.deletes checks it has exactly
+# these). Never more than the writable ones, and a category joins only when the tools
+# for every kind it grants have been built.
+DELETABLE_CATEGORIES = frozenset(
+    {
+        "allergies",
+        "blood_donations",
+        "conditions",
+        "emergency_contacts",
+        "family_history",
+        "imaging_studies",
+        "immunizations",
+        "injuries",
+        "insurance",
+        "lab_results",
+        "medical_equipment",
+        "medications",
+        "procedures",
+        "symptoms",
+        "treatments",
+        "visits",
+        "vitals",
+    }
+)
+
+
+def _implemented(category: str) -> AccessLevel:
+    if category in DELETABLE_CATEGORIES:
+        return AccessLevel.DELETE
+    if category in WRITABLE_CATEGORIES:
+        return AccessLevel.WRITE
+    return AccessLevel.READ
+
 
 # The highest level each category's tools implement. Grows as tools are added;
 # anything above it is refused when set and ignored when stored. Every category
-# can be read; write and delete tools come in later phases.
+# can be read.
 IMPLEMENTED_LEVELS: Mapping[str, AccessLevel] = {
-    category: AccessLevel.READ for category in CATEGORIES
+    category: _implemented(category) for category in CATEGORIES
 }
 
 
@@ -64,6 +127,8 @@ def max_level(category: str) -> AccessLevel:
     implemented = IMPLEMENTED_LEVELS.get(category, AccessLevel.NONE)
     if category in READ_ONLY_CATEGORIES:
         return min(implemented, AccessLevel.READ)
+    if category in NO_DELETE_CATEGORIES:
+        return min(implemented, AccessLevel.WRITE)
     return implemented
 
 

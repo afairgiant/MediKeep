@@ -6,7 +6,7 @@ import json
 import logging
 import uuid
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Optional
+from typing import Any, AsyncIterator, Callable, Optional
 
 import anyio
 import mcp_types
@@ -20,11 +20,13 @@ from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields
 from app.core.logging.helpers import log_security_event
 from app.core.utils.client_ip import get_client_ip
-from app.mcp.audit import record_tool_use
-from app.mcp.db import mcp_session
+from app.mcp.audit import record_change, record_tool_use
+from app.mcp.db import mcp_session, mcp_write_session
+from app.mcp.deletes import delete_limiter
 from app.mcp.principal import McpPrincipal
 from app.mcp.result import NotFound, ToolError, ToolResult
 from app.mcp.tools import TOOLS, ToolSpec, get_tool
+from app.mcp.writes import write_limiter
 from app.services.mcp_token_service import clean_name, record_client_name
 
 MAX_REQUEST_BODY_BYTES = 1024 * 1024
@@ -66,6 +68,27 @@ def _client_name(ctx: Any) -> Optional[str]:
     return clean_name(getattr(info, "name", None)) or None
 
 
+def _after_commit(
+    principal: McpPrincipal, spec: ToolSpec, step: Callable[[], None]
+) -> None:
+    """Run what a change left until it had committed. The change is saved, so a failure
+    here is logged and never reaches the agent as a failed call."""
+    try:
+        step()
+    except Exception as e:  # pylint: disable=broad-exception-caught
+        logger.error(
+            "MCP follow-up after a change failed",
+            extra={
+                LogFields.CATEGORY: "app",
+                LogFields.EVENT: "mcp_after_commit_failed",
+                LogFields.USER_ID: principal.user_id,
+                LogFields.MCP_TOKEN_ID: principal.token_id,
+                LogFields.MCP_TOOL: spec.definition.name,
+                LogFields.ERROR: type(e).__name__,
+            },
+        )
+
+
 def _run_tool(
     spec: ToolSpec,
     principal: McpPrincipal,
@@ -77,8 +100,33 @@ def _run_tool(
     """Run a tool and audit it in one session; a failed audit fails the call.
 
     A call whose empty answer hides a denial is not written to the activity log:
-    it goes to the security log instead (see _call_tool).
+    it goes to the security log instead (see _call_tool). A write and its CREATED
+    or UPDATED entry land in one transaction, or neither does.
     """
+    if spec.writes:
+        # Taken before the record is looked up, so a refusal says nothing about it
+        with spec.guard() if spec.guard is not None else contextlib.nullcontext():
+            with mcp_write_session() as db:
+                result = spec.run(db, principal, arguments)
+                record_change(
+                    db,
+                    principal,
+                    tool=spec.definition.name,
+                    action=result.action,
+                    entity_type=result.entity_type or spec.entity_type,
+                    entity=result.entity,
+                    client_name=client_name,
+                    ip_address=ip_address,
+                    user_agent=user_agent,
+                    patient_id=result.patient_id,
+                    description=result.description,
+                    details=result.details,
+                )
+                if client_name:
+                    record_client_name(db, principal.token_id, client_name)
+            if result.after_commit is not None:
+                _after_commit(principal, spec, result.after_commit)
+        return result
     with mcp_session() as db:
         result = spec.run(db, principal, arguments)
         if result.denied is None:
@@ -126,8 +174,10 @@ def _tool_error(text: str) -> mcp_types.CallToolResult:
 
 
 async def _list_tools(ctx: Any, _params: Any) -> mcp_types.ListToolsResult:
-    _principal(ctx)
-    return mcp_types.ListToolsResult(tools=[spec.definition for spec in TOOLS.values()])
+    principal = _principal(ctx)
+    return mcp_types.ListToolsResult(
+        tools=[spec.definition for spec in TOOLS.values() if spec.granted(principal)]
+    )
 
 
 async def _call_tool(
@@ -135,10 +185,25 @@ async def _call_tool(
 ) -> mcp_types.CallToolResult:
     principal = _principal(ctx)
     spec = get_tool(params.name)
-    if spec is None:
+    # A tool the token was not granted is answered as one that does not exist
+    if spec is None or not spec.granted(principal):
         raise MCPError(mcp_types.INVALID_PARAMS, f"Unknown tool: {params.name}")
     if params.arguments and not spec.takes_arguments:
         raise MCPError(mcp_types.INVALID_PARAMS, f"{params.name} takes no arguments")
+    # A delete counts against both limits; a call refused by the second gives back
+    # the slot it took from the first
+    if spec.deletes and not delete_limiter.is_allowed(principal.token_id):
+        seconds = delete_limiter.get_retry_after(principal.token_id)
+        return _tool_error(
+            f"Too many deletes from this token. Try again in {seconds} seconds."
+        )
+    if spec.writes and not write_limiter.is_allowed(principal.token_id):
+        if spec.deletes:
+            delete_limiter.release(principal.token_id)
+        seconds = write_limiter.get_retry_after(principal.token_id)
+        return _tool_error(
+            f"Too many changes from this token. Try again in {seconds} seconds."
+        )
 
     request = ctx.request
     try:

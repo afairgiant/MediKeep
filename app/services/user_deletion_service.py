@@ -5,9 +5,10 @@ Handles safe deletion of users and all associated data with proper transaction m
 
 from typing import Any, Dict, Optional
 
-from sqlalchemy import or_
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.core.database.row_locks import lock_patients_for_delete
 from app.core.constants import get_admin_roles_filter, is_admin_role
 from app.core.logging.config import get_logger
 from app.crud.activity_log import activity_log
@@ -66,6 +67,13 @@ class UserDeletionService:
             ValueError: If user cannot be deleted (last user/admin)
             Exception: If deletion fails
         """
+        # Patients before the account, the order a write takes them in: it locks a
+        # patient, then its activity entry refers to the account. Writes to their
+        # records finish first, so none can be waiting for the account lock below
+        lock_patients_for_delete(
+            db, list(db.scalars(select(Patient.id).where(Patient.user_id == user_id)))
+        )
+
         # Validate deletion is allowed
         user = self._validate_deletion_allowed(db, user_id)
         username = user.username
@@ -203,6 +211,7 @@ class UserDeletionService:
         # 5. Delete every patient the user owns
         patients = db.query(Patient).filter(Patient.user_id == user_id).all()
         patient_ids = [patient.id for patient in patients]
+        lock_patients_for_delete(db, patient_ids)
         if attachments is not None:
             # Taken from the patients deleted here, after the account lock, so the
             # cleanup matches this delete even if a patient was transferred meanwhile

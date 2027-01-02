@@ -320,7 +320,6 @@
     }
   },
   "mcp": {
-    "preview": "Preview",
     "insecure": "Deze pagina gebruikt geen HTTPS. Tokens en gegevens zouden onversleuteld worden verzonden.",
     "saveFailed": "Uw wijziging kon niet worden opgeslagen. Probeer het opnieuw.",
     "categories": {
@@ -363,7 +362,8 @@
       "discard": "Wijzigingen verwerpen",
       "warnTitle": "Sommige tokens werken dan niet meer",
       "warnBody": "Deze tokens bereiken meerdere patiënten en hebben patiëntgegevens nodig om ze te onderscheiden:",
-      "saveAnyway": "Toch opslaan"
+      "saveAnyway": "Toch opslaan",
+      "savedLevel": "Opgeslagen: {{level}}"
     },
     "reauth": {
       "title": "Bevestig dat u het bent",

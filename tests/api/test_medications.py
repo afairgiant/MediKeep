@@ -706,6 +706,108 @@ class TestMedicationAPI:
 
         assert response.status_code == 422
 
+    def test_route_is_checked_on_create_and_update(
+        self, client: TestClient, user_with_patient, authenticated_headers
+    ):
+        """Both schemas take the one list of routes, in any case, and refuse the rest."""
+        base = {
+            "patient_id": user_with_patient["patient"].id,
+            "medication_name": "Aspirin",
+        }
+
+        refused = client.post(
+            "/api/v1/medications/",
+            json={**base, "route": "by mouth"},
+            headers=authenticated_headers,
+        )
+        created = client.post(
+            "/api/v1/medications/",
+            json={**base, "route": "Sublingual"},
+            headers=authenticated_headers,
+        )
+        medication_id = created.json()["id"]
+        url = f"/api/v1/medications/{medication_id}"
+        bad_update = client.put(
+            url, json={"route": "swallowed"}, headers=authenticated_headers
+        )
+        good_update = client.put(
+            url, json={"route": "AURAL"}, headers=authenticated_headers
+        )
+        cleared = client.put(url, json={"route": None}, headers=authenticated_headers)
+
+        assert refused.status_code == 422
+        assert created.json()["route"] == "sublingual"
+        assert bad_update.status_code == 422
+        assert good_update.json()["route"] == "aural"
+        assert cleared.json()["route"] is None
+
+    def test_dosage_frequency_and_indication_are_trimmed_on_create_and_update(
+        self, client: TestClient, user_with_patient, authenticated_headers
+    ):
+        """Text of only spaces is no value; other text loses its outer spaces."""
+        base = {
+            "patient_id": user_with_patient["patient"].id,
+            "medication_name": "Aspirin",
+        }
+
+        created = client.post(
+            "/api/v1/medications/",
+            json={
+                **base,
+                "dosage": "  100mg  ",
+                "frequency": "   ",
+                "indication": "   ",
+            },
+            headers=authenticated_headers,
+        )
+        url = f"/api/v1/medications/{created.json()['id']}"
+        updated = client.put(
+            url,
+            json={"dosage": "   ", "frequency": "  daily ", "indication": " Pain "},
+            headers=authenticated_headers,
+        )
+        cleared = client.put(
+            url,
+            json={"dosage": "", "indication": "   "},
+            headers=authenticated_headers,
+        )
+
+        assert created.status_code == 200
+        assert (
+            created.json()["dosage"],
+            created.json()["frequency"],
+            created.json()["indication"],
+        ) == ("100mg", None, None)
+        assert (
+            updated.json()["dosage"],
+            updated.json()["frequency"],
+            updated.json()["indication"],
+        ) == (None, "daily", "Pain")
+        assert (cleared.json()["dosage"], cleared.json()["indication"]) == (None, None)
+
+    def test_dosage_length_is_measured_without_outer_spaces(
+        self, client: TestClient, user_with_patient, authenticated_headers
+    ):
+        base = {
+            "patient_id": user_with_patient["patient"].id,
+            "medication_name": "Aspirin",
+        }
+
+        fits = client.post(
+            "/api/v1/medications/",
+            json={**base, "dosage": f"  {'d' * 50}  "},
+            headers=authenticated_headers,
+        )
+        too_long = client.post(
+            "/api/v1/medications/",
+            json={**base, "dosage": "d" * 51},
+            headers=authenticated_headers,
+        )
+
+        assert fits.status_code == 200
+        assert fits.json()["dosage"] == "d" * 50
+        assert too_long.status_code == 422
+
 
 class TestMedicationReminderTestEndpoint:
     """POST /medications/{id}/reminders/test fires an immediate test reminder.

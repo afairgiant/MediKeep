@@ -326,7 +326,6 @@
     }
   },
   "mcp": {
-    "preview": "Wersja zapoznawcza",
     "insecure": "Ta strona nie używa HTTPS. Tokeny i dane byłyby przesyłane bez szyfrowania.",
     "saveFailed": "Nie udało się zapisać zmiany. Spróbuj ponownie.",
     "categories": {
@@ -369,7 +368,8 @@
       "discard": "Odrzuć zmiany",
       "warnTitle": "Niektóre tokeny przestaną działać",
       "warnBody": "Te tokeny obejmują więcej niż jednego pacjenta i potrzebują dostępu do danych pacjentów, aby ich rozróżnić:",
-      "saveAnyway": "Zapisz mimo to"
+      "saveAnyway": "Zapisz mimo to",
+      "savedLevel": "Zapisane: {{level}}"
     },
     "reauth": {
       "title": "Potwierdź, że to Ty",

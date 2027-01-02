@@ -180,17 +180,11 @@ def test_admin_model_viewer_tells_date_times_from_dates():
     assert field_types(Patient)["birth_date"] == "date"
 
 
-@pytest.mark.parametrize(
-    ("zone", "timestamp"),
-    [
-        ("America/Chicago", "0001-01-01T02:00:00Z"),
-        ("Pacific/Auckland", "9999-12-31T22:00:00Z"),
-    ],
-)
-def test_reading_at_the_end_of_the_calendar_can_be_saved_and_read(
-    authenticated_client, test_patient, facility_zone, zone, timestamp
+def test_reading_at_the_start_of_the_calendar_can_be_saved_and_read(
+    authenticated_client, test_patient, facility_zone
 ):
-    facility_zone(zone)
+    facility_zone("America/Chicago")
+    timestamp = "0001-01-01T02:00:00Z"
     reading = {"patient_id": test_patient.id, "recorded_date": timestamp}
 
     saved = authenticated_client.post(
@@ -204,6 +198,26 @@ def test_reading_at_the_end_of_the_calendar_can_be_saved_and_read(
     assert with_height.status_code == 200
 
     detail = authenticated_client.get(f"/api/v1/vitals/{saved.json()['id']}")
+    listed = authenticated_client.get(f"/api/v1/vitals/patient/{test_patient.id}")
+
+    assert detail.status_code == 200
+    assert detail.json()["bmi_height"] == 70.0
+    assert listed.status_code == 200
+    assert len(listed.json()) == 2
+
+
+def test_stored_reading_at_the_end_of_the_calendar_can_be_read(
+    authenticated_client, db_session, test_patient, facility_zone
+):
+    """No reading can be dated in the future now, but an older one may be stored."""
+    facility_zone("Pacific/Auckland")
+    taken = datetime(9999, 12, 31, 22, tzinfo=timezone.utc)
+    weighed = Vitals(patient_id=test_patient.id, recorded_date=taken, weight=180.0)
+    measured = Vitals(patient_id=test_patient.id, recorded_date=taken, height=70.0)
+    db_session.add_all([weighed, measured])
+    db_session.commit()
+
+    detail = authenticated_client.get(f"/api/v1/vitals/{weighed.id}")
     listed = authenticated_client.get(f"/api/v1/vitals/patient/{test_patient.id}")
 
     assert detail.status_code == 200

@@ -504,7 +504,6 @@
       "turnedOn": "MCP turned on for this instance"
     },
     "loadFailed": "Could not load the AI access (MCP) settings",
-    "preview": "Preview",
     "subtitle": "Access to medical records for AI agents, through the Model Context Protocol",
     "title": "AI access (MCP)",
     "tokenLifetime": {
@@ -533,21 +532,15 @@
       },
       "selectPage": "Select all on this page",
       "selectUser": "Select {{username}}",
-      "allUsersMenu": "All users",
       "actions": {
         "allow": "Allow",
         "disallow": "Disallow",
         "revoke": "Revoke tokens"
       },
       "allActions": {
-        "allow": "Allow all users",
-        "disallow": "Disallow all users",
         "revoke": "Revoke all tokens"
       },
       "confirm": {
-        "allowAll": "Every user who exists now will be able to turn on AI access, including users your search or filter does not show. Users added later start as not allowed.",
-        "disallowAll": "This applies to every user, including those your search or filter does not show. Their tokens are revoked and AI access is switched off. Users get a notification if they have that event turned on.",
-        "revokeAll": "This revokes every token of every user, including those your search or filter does not show. Their agents lose access at once. Users get a notification if they have that event turned on.",
         "disallow_one": "Disallow {{count}} user? Their tokens are revoked and AI access is switched off for them. They get a notification if they have that event turned on.",
         "disallow_other": "Disallow {{count}} users? Their tokens are revoked and AI access is switched off for them. They get a notification if they have that event turned on.",
         "revoke_one": "Revoke every token of {{count}} user? Their agents lose access at once. They get a notification if they have that event turned on.",

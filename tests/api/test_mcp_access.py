@@ -80,7 +80,7 @@ class TestStatus:
         assert body["reauth"] == {"method": "password", "code_required": False}
         assert body["max_token_days"] == settings.MCP_TOKEN_MAX_DAYS
         patient = next(c for c in body["catalog"] if c["category"] == "patient")
-        assert patient["levels"] == ["none", "read"]
+        assert patient["levels"] == ["none", "read", "write"]
 
     def test_two_factor_users_are_asked_for_a_code(
         self, authenticated_client, db_session, test_user
@@ -208,10 +208,9 @@ class TestAccessMatrix:
     @pytest.mark.parametrize(
         "access",
         [
-            {"patient": "write"},  # read only
-            {"directory": "write"},  # read only
+            {"patient": "delete"},  # never offered for patient details
+            {"directory": "delete"},  # never offered for the directory
             {"documents": "delete"},  # read only
-            {"vitals": "write"},  # not offered yet
             {"unknown": "read"},
             {"patient": "everything"},
         ],

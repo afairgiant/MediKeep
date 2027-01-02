@@ -843,13 +843,13 @@ PAPERLESS_UPLOAD_TIMEOUT=600
 PAPERLESS_MAX_UPLOAD_SIZE=104857600  # 100MB
 ```
 
-### MCP (AI Agent Access) - Preview
+### MCP (AI Agent Access)
 
-MCP lets AI agents reach medical records through the Model Context Protocol at `/mcp`. It is a preview feature, off unless `FEATURE_MCP_ENABLED` is set. See [mcp-design.md](mcp-design.md).
+MCP lets AI agents reach medical records through the Model Context Protocol at `/mcp`. It is available unless `FEATURE_MCP_ENABLED=false`, and stays off until an admin turns it on and allows each account. See [mcp-design.md](mcp-design.md).
 
 | Variable                  | Type    | Default                   | Description |
 | ------------------------- | ------- | ------------------------- | ----------- |
-| `FEATURE_MCP_ENABLED`     | boolean | `false`                   | Preview flag. Off: every MCP route answers 404, the MCP admin page is hidden, and each startup revokes every MCP token and turns the MCP instance switch off. Users' MCP settings are kept: after turning the flag back on, an admin turns the instance switch on again and users create new tokens. On: an admin can turn MCP on at **Admin → Tools → AI access (MCP)**. An unreadable value stops the app from starting. |
+| `FEATURE_MCP_ENABLED`     | boolean | `true`                    | Operator kill switch. Off: every MCP route answers 404, the MCP admin page is hidden, and each startup revokes every MCP token and turns the MCP instance switch off. Users' MCP settings are kept: after turning the flag back on, an admin turns the instance switch on again and users create new tokens. On: an admin can turn MCP on at **Admin → Tools → AI access (MCP)**. An unreadable value stops the app from starting. |
 | `MCP_ALLOWED_HOSTS`       | list    | `localhost,127.0.0.1,::1` | Comma-separated host names accepted on `/mcp` (protection against DNS rebinding); the port is ignored. Add the name clients use to reach MediKeep, e.g. `medikeep.example.com` or `192.168.1.10`. |
 | `MCP_ALLOW_INSECURE_HTTP` | boolean | `false`                   | Allow MCP over plain HTTP from clients other than the machine MediKeep runs on. Leave off unless the network is trusted: tokens and records would cross it unencrypted. |
 
@@ -858,7 +858,6 @@ MCP requires HTTPS except for clients on the same machine. Behind a reverse prox
 **Example:**
 
 ```env
-FEATURE_MCP_ENABLED=true
 MCP_ALLOWED_HOSTS=medikeep.example.com,localhost
 ```
 

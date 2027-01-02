@@ -12,20 +12,26 @@ import hashlib
 import json
 from datetime import date, datetime, time
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import ColumnElement
 
-from app.core.utils.datetime_utils import utc_isoformat
+from app.core.utils.datetime_utils import (
+    facility_day_start_utc,
+    facility_next_day_start_utc,
+    utc_isoformat,
+)
+from app.crud.base_tags import tag_condition
 from app.mcp.ids import decode_cursor, decode_id, encode_cursor, encode_id
+from app.mcp.link_pairs import render_links
 from app.mcp.principal import McpPrincipal
 from app.mcp.record_args import (
     Filter,
+    GetArgs,
     ListArgs,
     filter_fields,
-    parse_get_args,
     parse_list_args,
 )
 from app.mcp.registry import (
@@ -35,6 +41,8 @@ from app.mcp.registry import (
     LABELS,
     REGISTRY,
     Category,
+    Child,
+    Ref,
     column_kind,
     scope_of,
 )
@@ -57,19 +65,29 @@ _LISTS = frozenset(
     }
 )
 
+# The export calls the visit scope "encounters"; agents are only ever told "visits"
+_KIND_OF_EXPORT_SCOPE = {"encounters": "visits"}
+
+
+def _parent_kind(source) -> str:
+    """The kind an agent knows a document's parent record by."""
+    return _KIND_OF_EXPORT_SCOPE.get(source.scope, source.scope)
+
+
 _Resolved = dict[str, dict[int, tuple[Optional[int], Optional[str]]]]
 
 
 def _check_document_parents() -> None:
     for source in ATTACHMENT_SOURCES:
-        if source.scope not in REGISTRY:
+        if _parent_kind(source) not in REGISTRY:
             raise RuntimeError(f"documents: parent {source.scope} is not a kind")
 
 
 _check_document_parents()
 
 
-def _value(name: str, value: Any) -> Any:
+def read_value(name: str, value: Any) -> Any:
+    """A stored value as an agent reads it: dates as text, moments marked UTC."""
     if value is None:
         return [] if name in _LISTS else None
     if isinstance(value, datetime):
@@ -138,15 +156,19 @@ def _like(text: str) -> str:
 
 
 def _filter_clause(column: Any, how: str, item: Filter) -> ColumnElement:
+    if how == "tags":
+        return tag_condition(column, item.value)
     if item.op == "contains":
         return column.ilike(_like(item.value), escape="\\")
     if how == "datetime" and item.whole_day:
-        # The day's last instant, not the next day's first: 9999-12-31 has no next
-        start = datetime.combine(item.value, time.min)
-        end = datetime.combine(item.value, time.max)
+        # A day is the facility's, as everywhere in the app
+        start = facility_day_start_utc(item.value)
+        end = facility_next_day_start_utc(item.value)
+        # The last day there is has no next, and its range ends on the last instant
+        before_end = column <= end if item.value == date.max else column < end
         if item.op == "eq":
-            return and_(column >= start, column <= end)
-        return column >= start if item.op == "gte" else column <= end
+            return and_(column >= start, before_end)
+        return column >= start if item.op == "gte" else before_end
     if how == "str" and item.op == "eq":
         return func.lower(column) == item.value.lower()
     if item.op == "eq":
@@ -175,9 +197,151 @@ def _document_scope(
             ),
         )
         for source in ATTACHMENT_SOURCES
-        if _readable(principal, scope_of(source.scope))
+        if _readable(principal, scope_of(_parent_kind(source)))
     ]
     return or_(*clauses) if clauses else None
+
+
+def record_statement(principal: McpPrincipal, spec: Category, record_id: int):
+    """One record of a kind, only if it belongs to one of the token's patients.
+
+    Missing and not allowed are the same empty result: the scope is in the query.
+    """
+    statement = select(spec.model).where(spec.model.id == record_id)
+    if spec.patient_scoped:
+        statement = statement.where(
+            spec.model.patient_id.in_(_visible_patients(principal))
+        )
+    if spec.load:
+        statement = statement.options(*spec.load)
+    return statement
+
+
+def patient_statement(principal: McpPrincipal, patient_id: int):
+    """One patient, only if it is one of the token's, still owned by its user.
+
+    Missing and not allowed are the same empty result: the scope is in the query.
+    """
+    return select(Patient).where(
+        Patient.id == patient_id, Patient.id.in_(_visible_patients(principal))
+    )
+
+
+def child_statement(
+    principal: McpPrincipal, owner: Category, child: Child, row_id: int
+):
+    """One inner row, only if its record belongs to one of the token's patients.
+
+    Missing and not allowed are the same empty result, as for a record.
+    """
+    return (
+        select(child.model)
+        .join(owner.model, owner.model.id == getattr(child.model, child.foreign_key))
+        .where(
+            child.model.id == row_id,
+            owner.model.patient_id.in_(_visible_patients(principal)),
+        )
+    )
+
+
+def lock_patient(
+    db: Session, principal: McpPrincipal, patient_id: int, kind: str
+) -> None:
+    """Keep a patient from being deleted or handed over before the write lands.
+
+    Taken before any record of the patient is locked, the order a patient delete
+    takes them in.
+
+    Raises:
+        NotFound: the patient is no longer the user's own.
+    """
+    visible = _visible_patients(principal, patient_id).with_for_update(
+        read=True, key_share=True
+    )
+    if db.scalar(visible) is None:
+        raise NotFound("Patient", kind, "patient_not_owned")
+
+
+def record_to_write(
+    db: Session, principal: McpPrincipal, category: Category, raw: str
+) -> Any:
+    """The record an inner row is added to: locked, and still in the user's own patient.
+
+    Raises:
+        NotFound: the id is forged, another token's, missing or outside the token;
+            all read the same.
+    """
+    subject = f"{category.label} record"
+    record_id = decode_id(principal.token_id, category.kind, raw)
+    if record_id is None:
+        raise NotFound(subject, category.kind, "invalid_id")
+    statement = record_statement(principal, category, record_id)
+    found = db.execute(
+        statement.with_only_columns(category.model.id, category.model.patient_id)
+    ).first()
+    if found is None:
+        raise NotFound(subject, category.kind, "not_found_or_not_allowed")
+    lock_patient(db, principal, found.patient_id, category.kind)
+    row = db.scalars(statement.with_for_update(of=category.model)).first()
+    if row is None:
+        raise NotFound(subject, category.kind, "not_found_or_not_allowed")
+    return row
+
+
+def linked_record(
+    db: Session,
+    principal: McpPrincipal,
+    category: Category,
+    record_id: int,
+    subject: str,
+    *,
+    lock: bool,
+) -> Any:
+    """A record of the token's patients that a link names; with lock, one a link is
+    made to, kept from deletion.
+
+    Only a key-share lock, which two callers can hold together, so calls that link the
+    same records in opposite order cannot wait for each other. The caller locks the
+    record's patient first (lock_patient).
+
+    Raises:
+        NotFound: the record is missing or outside the token; both read the same.
+    """
+    statement = record_statement(principal, category, record_id)
+    if lock:
+        statement = statement.with_for_update(
+            read=True, key_share=True, of=category.model
+        ).execution_options(populate_existing=True)
+    row = db.scalars(statement).first()
+    if row is None:
+        raise NotFound(subject, category.kind, "not_found_or_not_allowed")
+    return row
+
+
+def patient_to_write(
+    db: Session, principal: McpPrincipal, kind: str, raw: Optional[str]
+) -> int:
+    """The patient a write names, or the token's only patient, still the user's own.
+
+    Raises:
+        NotFound: the patient cannot be used, for whatever reason; all read the same.
+        ToolError: a token for several patients was not told which one.
+    """
+    if raw is not None:
+        patient_id = _named_patient(principal, kind, raw)
+    else:
+        patient_id, denial = _implicit_patient(principal)
+        if denial:
+            raise NotFound("Patient", kind, denial)
+    lock_patient(db, principal, patient_id, kind)
+    return patient_id
+
+
+def render_record(
+    db: Session, principal: McpPrincipal, spec: Category, row: Any
+) -> dict[str, Any]:
+    """A record in full, as get_record shows it."""
+    return _render(db, principal, spec, [row], detail=True)[0]
 
 
 def _fingerprint(args: ListArgs, patient_id: Optional[int]) -> str:
@@ -199,23 +363,19 @@ def _empty(kind: str, reason: str) -> ToolResult:
     )
 
 
-def _name(values: tuple, names: int) -> Optional[str]:
-    return next((str(value) for value in values[:names] if value), None)
-
-
-def _resolve_refs(
-    db: Session, principal: McpPrincipal, spec: Category, rows: list
+def resolve_refs(
+    db: Session, principal: McpPrincipal, refs: Sequence[Ref], rows: list
 ) -> _Resolved:
     """The records these rows point to, for each reference the token may show."""
     resolved: _Resolved = {}
-    for ref in spec.refs:
+    for ref in refs:
         target = REGISTRY[ref.target]
         if not _readable(principal, target.scope):
             continue  # the key is left out, not set to null
         wanted = {getattr(row, ref.column) for row in rows} - {None}
         found: dict[int, tuple[Optional[int], Optional[str]]] = {}
         if wanted:
-            names = [getattr(target.model, name) for name in target.name_fields]
+            names = [getattr(target.model, name) for name in target.name_columns]
             owner = [target.model.patient_id] if target.patient_scoped else []
             statement = select(target.model.id, *owner, *names).where(
                 target.model.id.in_(wanted)
@@ -228,10 +388,29 @@ def _resolve_refs(
                 patient = record[1] if target.patient_scoped else None
                 found[record[0]] = (
                     patient,
-                    _name(tuple(record[1 + len(owner) :]), len(names)),
+                    target.name_of(record[1 + len(owner) :]),
                 )
         resolved[ref.key] = found
     return resolved
+
+
+def render_ref(
+    principal: McpPrincipal, ref: Ref, resolved: _Resolved, row: Any
+) -> Optional[dict[str, Any]]:
+    """What a row's reference shows: the target's id and name, or null when the row
+    points to nothing the token may see. Call it only for a key in resolved.
+
+    A record of a patient is followed only to a record of the same patient.
+    """
+    target = REGISTRY[ref.target]
+    linked = getattr(row, ref.column)
+    entry = resolved[ref.key].get(linked) if linked is not None else None
+    if entry is not None and (not target.patient_scoped or entry[0] == row.patient_id):
+        return {
+            "id": encode_id(principal.token_id, target.kind, linked),
+            "name": entry[1],
+        }
+    return None
 
 
 def _render(
@@ -241,7 +420,7 @@ def _render(
     rows: list,
     detail: bool,
 ) -> list[dict[str, Any]]:
-    resolved = _resolve_refs(db, principal, spec, rows)
+    resolved = resolve_refs(db, principal, spec.refs, rows)
     fields = (*spec.fields, *spec.detail_fields) if detail else spec.fields
     items = []
     for row in rows:
@@ -251,38 +430,41 @@ def _render(
                 principal.token_id, "patient", row.patient_id
             )
         for name in fields:
-            item[name] = _value(name, getattr(row, name))
+            item[name] = read_value(name, getattr(row, name))
         for name, compute in (spec.computed or {}).items():
             item[name] = compute(row)
         for ref in spec.refs:
-            if ref.key not in resolved:
-                continue
-            target = REGISTRY[ref.target]
-            linked = getattr(row, ref.column)
-            entry = resolved[ref.key].get(linked) if linked is not None else None
-            if entry is not None and (
-                not target.patient_scoped or entry[0] == row.patient_id
-            ):
-                item[ref.key] = {
-                    "id": encode_id(principal.token_id, target.kind, linked),
-                    "name": entry[1],
-                }
-            else:
-                item[ref.key] = None
-        item["updated_at"] = _value("updated_at", row.updated_at)
+            if ref.key in resolved:
+                item[ref.key] = render_ref(principal, ref, resolved, row)
+        item["updated_at"] = read_value("updated_at", row.updated_at)
         if detail:
             for child in spec.children:
                 children = db.scalars(
                     select(child.model)
                     .where(getattr(child.model, child.foreign_key) == row.id)
-                    .order_by(*(getattr(child.model, name) for name in child.order_by))
+                    .order_by(
+                        *(
+                            getattr(child.model, name).asc().nulls_last()
+                            for name in child.order_by
+                        )
+                    )
                 ).all()
-                item[child.key] = [
-                    {name: _value(name, getattr(c, name)) for name in child.fields}
-                    for c in children
-                ]
+                item[child.key] = [render_child(principal, child, c) for c in children]
+            item.update(render_links(db, principal, spec, row))
         items.append(item)
     return items
+
+
+def render_child(principal: McpPrincipal, child: Child, row: Any) -> dict[str, Any]:
+    """An inner row as get_record shows it; with an id and updated_at if it can be changed."""
+    item: dict[str, Any] = {}
+    if child.kind:
+        item["id"] = encode_id(principal.token_id, child.kind, row.id)
+    for name in child.fields:
+        item[name] = read_value(name, getattr(row, name))
+    if child.kind:
+        item["updated_at"] = read_value("updated_at", row.updated_at)
+    return item
 
 
 def _render_documents(principal: McpPrincipal, rows: list) -> list[dict[str, Any]]:
@@ -294,12 +476,13 @@ def _render_documents(principal: McpPrincipal, rows: list) -> list[dict[str, Any
             "id": encode_id(principal.token_id, DOCUMENT_KIND, row.id)
         }
         for name in DOCUMENT_FIELDS:
-            item[name] = _value(name, getattr(row, name))
-        item["uploaded_at"] = _value("uploaded_at", row.uploaded_at)
+            item[name] = read_value(name, getattr(row, name))
+        item["uploaded_at"] = read_value("uploaded_at", row.uploaded_at)
         if parent is not None:
+            kind = _parent_kind(parent)
             item["attached_to"] = {
-                "category": parent.scope,
-                "id": encode_id(principal.token_id, parent.scope, row.entity_id),
+                "category": kind,
+                "id": encode_id(principal.token_id, kind, row.entity_id),
             }
         items.append(item)
     return items
@@ -398,16 +581,12 @@ def list_records(
     )
 
 
-def get_record(
-    db: Session, principal: McpPrincipal, arguments: dict[str, Any]
-) -> ToolResult:
-    """One record by its opaque id, in full.
+def read_record(db: Session, principal: McpPrincipal, args: GetArgs) -> ToolResult:
+    """One record by its opaque id, in full. args name a kind in KINDS (not a patient).
 
     Raises:
-        ToolError: a bad argument.
         NotFound: for every record the token may not see, and for ones that do not exist.
     """
-    args = parse_get_args(arguments)
     kind = args.kind
     documents = kind == DOCUMENT_KIND
     spec = None if documents else REGISTRY[kind]
@@ -420,19 +599,13 @@ def get_record(
     if record_id is None:
         raise NotFound(subject, kind, "invalid_id")
 
-    model = DOCUMENT_MODEL if documents else spec.model
-    conditions = [model.id == record_id]
     if documents:
         scope = _document_scope(principal, None)
         if scope is None:
             raise NotFound(subject, kind, "documents_parents_not_readable")
-        conditions.append(scope)
-    elif spec.patient_scoped:
-        conditions.append(model.patient_id.in_(_visible_patients(principal)))
-
-    statement = select(model).where(*conditions)
-    if spec is not None and spec.load:
-        statement = statement.options(*spec.load)
+        statement = select(DOCUMENT_MODEL).where(DOCUMENT_MODEL.id == record_id, scope)
+    else:
+        statement = record_statement(principal, spec, record_id)
     row = db.scalars(statement).first()
     if row is None:
         raise NotFound(subject, kind, "not_found_or_not_allowed")
@@ -440,7 +613,7 @@ def get_record(
     record = (
         _render_documents(principal, [row])[0]
         if documents
-        else _render(db, principal, spec, [row], detail=True)[0]
+        else render_record(db, principal, spec, row)
     )
     return ToolResult(
         {"category": kind, "record": record},

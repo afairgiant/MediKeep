@@ -320,7 +320,6 @@
     }
   },
   "mcp": {
-    "preview": "预览",
     "insecure": "此页面未使用 HTTPS。令牌和记录将以未加密方式传输。",
     "saveFailed": "无法保存您的更改，请重试。",
     "categories": {
@@ -363,7 +362,8 @@
       "discard": "放弃更改",
       "warnTitle": "部分令牌将停止工作",
       "warnBody": "以下令牌可访问多名患者，需要患者信息权限才能区分他们：",
-      "saveAnyway": "仍然保存"
+      "saveAnyway": "仍然保存",
+      "savedLevel": "已保存：{{level}}"
     },
     "reauth": {
       "title": "确认是您本人",

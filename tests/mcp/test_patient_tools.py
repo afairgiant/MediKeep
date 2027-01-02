@@ -2,6 +2,7 @@
 
 # pylint: disable=redefined-outer-name,unused-argument
 
+import dataclasses
 import json
 from types import SimpleNamespace
 
@@ -63,7 +64,21 @@ class TestListPatients:
 
         assert [p["first_name"] for p in patients] == ["Second", "Test"]
         assert all(
-            set(p) == {"id", "first_name", "last_name", "birth_date"} for p in patients
+            set(p)
+            == {
+                "id",
+                "first_name",
+                "last_name",
+                "birth_date",
+                "gender",
+                "relationship_to_self",
+                "address",
+                "blood_type",
+                "height",
+                "weight",
+                "updated_at",
+            }
+            for p in patients
         )
         ids = {decode_id(token.id, "patient", p["id"]) for p in patients}
         assert ids == {first.id, second.id}
@@ -162,7 +177,7 @@ class TestErrors:
         monkeypatch.setitem(
             mcp_server.TOOLS,
             "list_patients",
-            SimpleNamespace(**{**spec.__dict__, "run": broken}),
+            dataclasses.replace(spec, run=broken),
         )
         log = JsonLog()
         mcp_server.logger.addHandler(log)

@@ -461,9 +461,8 @@ class TestVitalsCRUD:
         reading = vitals_crud.create(
             db_session, obj_in=self._reading(test_patient.id, day=2, heart_rate=70)
         )
-        vitals_crud.update(
-            db_session, db_obj=reading, obj_in=VitalsUpdate(height=1e-200)
-        )
+        # A dict, as the schema refuses a height this small
+        vitals_crud.update(db_session, db_obj=reading, obj_in={"height": 1e-200})
 
         stats = vitals_crud.get_vitals_stats(db_session, patient_id=test_patient.id)
 

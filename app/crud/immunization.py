@@ -76,10 +76,12 @@ class CRUDImmunization(
         """Update an immunization record.
 
         FK linking mirrors create's resolution order. ``standardized_vaccine_who_code``
-        is an optional hint, not a requirement: a save with ``vaccine_name``
-        matching any library alias links the record even when the field is
-        absent or null. To explicitly unlink, edit to a vaccine_name that
-        doesn't match any library entry.
+        is an optional hint, not a requirement: a new ``vaccine_name`` matching any
+        library alias links the record even when the field is absent or null, and
+        so does any save naming the vaccine of an unlinked record. A linked record
+        keeps its link while the name is unchanged and no code is sent. To
+        explicitly unlink, edit to a vaccine_name that doesn't match any library
+        entry.
         """
         check_merged_rules(obj_in, db_obj)
         update_data = obj_in.model_dump(exclude_unset=True)
@@ -87,12 +89,16 @@ class CRUDImmunization(
         # FK touched only when the user changed the vaccine identity (new
         # name, or explicit who_code in the payload). Touching only other
         # fields (e.g., lot number) leaves the existing FK untouched.
-        # Resending the stored name re-resolves only an unlinked record.
+        # Resending the stored name re-resolves only an unlinked record: the web
+        # form sends the name with every save, and a linked record's name need
+        # not lead back to its entry (linked by WHO code, or a name several
+        # entries share). Outer spaces do not make it a new name.
         touches_vaccine = "standardized_vaccine_who_code" in update_data or (
             "vaccine_name" in update_data
             and (
-                update_data["vaccine_name"] != db_obj.vaccine_name
-                or db_obj.standardized_vaccine_id is None
+                db_obj.standardized_vaccine_id is None
+                or (update_data["vaccine_name"] or "").strip()
+                != (db_obj.vaccine_name or "").strip()
             )
         )
         if touches_vaccine:

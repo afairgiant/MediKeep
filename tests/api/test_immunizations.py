@@ -661,3 +661,31 @@ class TestImmunizationsAPI:
         # Note: adverse_reactions field doesn't exist in schema, data is silently dropped
         # Verify notes were saved correctly
         assert "no serious adverse events" in data["notes"]
+
+    def test_intravenous_route_is_accepted_on_create_and_update(
+        self, client: TestClient, user_with_patient, authenticated_headers
+    ):
+        """The web form offers Intravenous, so saving it must work."""
+        immunization_data = {
+            "patient_id": user_with_patient["patient"].id,
+            "vaccine_name": "Immune globulin",
+            "date_administered": "2024-01-15",
+            "route": "intravenous",
+        }
+
+        created = client.post(
+            "/api/v1/immunizations/",
+            json=immunization_data,
+            headers=authenticated_headers,
+        )
+        assert created.status_code == 200, created.text
+        assert created.json()["route"] == "intravenous"
+
+        url = f"/api/v1/immunizations/{created.json()['id']}"
+        client.put(url, json={"route": "oral"}, headers=authenticated_headers)
+        updated = client.put(
+            url, json={"route": "Intravenous"}, headers=authenticated_headers
+        )
+
+        assert updated.status_code == 200, updated.text
+        assert updated.json()["route"] == "intravenous"

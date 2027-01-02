@@ -821,7 +821,7 @@
         "placeholder": "Selecteer type verzekering"
       },
       "isPrimary": {
-        "description": "Vink aan als dit uw primaire verzekering is (alleen voor medisch)",
+        "description": "Vink aan als dit uw primaire verzekering van dit type is",
         "label": "Primaire verzekering"
       },
       "lensCoverage": {

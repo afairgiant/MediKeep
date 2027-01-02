@@ -3,6 +3,7 @@ from typing import List, Optional, Tuple
 from sqlalchemy import and_
 from sqlalchemy.orm import Session
 
+from app.core.database.row_locks import add_in_id_order
 from app.crud.base import CRUDBase
 from app.crud.base_tags import TagFilterMixin
 from app.models.models import Condition, ConditionMedication, Medication
@@ -144,7 +145,7 @@ class CRUDConditionMedication(
         created = []
         skipped = []
 
-        for medication_id in bulk_data.medication_ids:
+        for medication_id in dict.fromkeys(bulk_data.medication_ids):
             # Check if relationship already exists
             existing = self.get_by_condition_and_medication(
                 db, condition_id=condition_id, medication_id=medication_id
@@ -159,10 +160,10 @@ class CRUDConditionMedication(
                 medication_id=medication_id,
                 relevance_note=bulk_data.relevance_note,
             )
-            db.add(relationship)
             created.append(relationship)
 
         if created:
+            add_in_id_order(db, created, "medication_id")
             db.commit()
             for rel in created:
                 db.refresh(rel)

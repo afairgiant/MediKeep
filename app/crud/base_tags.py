@@ -5,22 +5,27 @@ from sqlalchemy import String, cast, or_
 from sqlalchemy.orm import Session
 
 
+def tag_condition(tags_column, tag: str):
+    """Condition matching a single tag as its own JSON string token."""
+    tag = tag.strip().lower()
+    column_text = cast(tags_column, String)
+    quoted_raw = json.dumps(tag, ensure_ascii=False)
+    quoted_escaped = json.dumps(tag)
+    if quoted_raw == quoted_escaped:
+        # Raw and escaped forms only differ for non-ASCII tags.
+        return column_text.contains(quoted_raw, autoescape=True)
+    return or_(
+        column_text.contains(quoted_raw, autoescape=True),
+        column_text.contains(quoted_escaped, autoescape=True),
+    )
+
+
 class TagFilterMixin:
     """Mixin for CRUD classes that support tag filtering"""
 
     def _has_tag(self, tag: str):
         """Condition matching a single tag as its own JSON string token."""
-        tag = tag.strip().lower()
-        column_text = cast(self.model.tags, String)
-        quoted_raw = json.dumps(tag, ensure_ascii=False)
-        quoted_escaped = json.dumps(tag)
-        if quoted_raw == quoted_escaped:
-            # Raw and escaped forms only differ for non-ASCII tags.
-            return column_text.contains(quoted_raw, autoescape=True)
-        return or_(
-            column_text.contains(quoted_raw, autoescape=True),
-            column_text.contains(quoted_escaped, autoescape=True),
-        )
+        return tag_condition(self.model.tags, tag)
 
     def _apply_tag_filter(
         self,

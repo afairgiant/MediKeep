@@ -11,9 +11,31 @@ from app.schemas.validators import (
     validate_zip_code,
 )
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
 
 
-class PharmacyBase(BaseModel):
+class _PharmacyTextChecks(BaseModel):
+    """Outer spaces are not kept, in create and in update."""
+
+    _trim_name = trim_name("name")
+    _trim_text = trim_text(
+        "brand",
+        "street_address",
+        "city",
+        "state",
+        "zip_code",
+        "country",
+        "store_number",
+        "phone_number",
+        "fax_number",
+        "email",
+        "website",
+        "hours",
+        "specialty_services",
+    )
+
+
+class PharmacyBase(_PharmacyTextChecks):
     """
     Base Pharmacy schema with common fields.
 
@@ -143,7 +165,7 @@ class PharmacyCreate(PharmacyBase):
     """
 
 
-class PharmacyUpdate(BaseModel):
+class PharmacyUpdate(_PharmacyTextChecks):
     """
     Schema for updating an existing pharmacy.
 

@@ -30,7 +30,7 @@ check_resolved_after_first_occurrence = ordered_check(
 
 
 check_resolved_after_occurrence = ordered_check(
-    "Resolved date must be after occurrence date"
+    "Resolved date cannot be before occurrence date"
 )
 
 
@@ -72,7 +72,57 @@ def _validate_relevance_note(v: Optional[str]) -> Optional[str]:
 # ============================================================================
 
 
-class SymptomBase(TaggedEntityMixin):
+def _refuse_null(v):
+    """Left out means unchanged; null would clear what every record has."""
+    if v is None:
+        raise ValueError("This field cannot be cleared")
+    return v
+
+
+class _SymptomFieldChecks(BaseModel):
+    """Field rules shared by create and update, so the two cannot drift. Each schema
+    declares the fields itself, and says whether one may be absent."""
+
+    @field_validator("first_occurrence_date", check_fields=False)
+    @classmethod
+    def validate_first_occurrence_date(cls, v):
+        if v is None:
+            return None
+        return validate_date_not_future(v, field_name="First occurrence date")
+
+    @field_validator("resolved_date", check_fields=False)
+    @classmethod
+    def validate_resolved_date(cls, v):
+        if v is None:
+            return None
+        return validate_date_not_future(v, field_name="Resolved date")
+
+    @field_validator("symptom_name", check_fields=False)
+    @classmethod
+    def validate_symptom_name(cls, v):
+        if v is None:
+            return None
+        return validate_required_text(v, max_length=200, field_name="Symptom name")
+
+    @field_validator("category", check_fields=False)
+    @classmethod
+    def validate_category(cls, v):
+        return validate_text_field(v, max_length=100, field_name="Category")
+
+    @field_validator("status", check_fields=False)
+    @classmethod
+    def validate_status(cls, v):
+        if v is None:
+            return None
+        return _validate_required_enum_field(v, VALID_SYMPTOM_STATUSES, "Status")
+
+    @field_validator("general_notes", check_fields=False)
+    @classmethod
+    def validate_general_notes(cls, v):
+        return validate_text_field(v, max_length=2000, field_name="General notes")
+
+
+class SymptomBase(_SymptomFieldChecks, TaggedEntityMixin):
     """Base schema for Symptom (parent definition)"""
 
     symptom_name: str
@@ -82,33 +132,6 @@ class SymptomBase(TaggedEntityMixin):
     resolved_date: Optional[date] = None
     typical_triggers: Optional[List[str]] = None
     general_notes: Optional[str] = None
-
-    @field_validator("resolved_date")
-    @classmethod
-    def validate_resolved_date(cls, v):
-        if v is not None:
-            v = validate_date_not_future(v, field_name="Resolved date")
-        return v
-
-    @field_validator("symptom_name")
-    @classmethod
-    def validate_symptom_name(cls, v):
-        return validate_required_text(v, max_length=200, field_name="Symptom name")
-
-    @field_validator("category")
-    @classmethod
-    def validate_category(cls, v):
-        return validate_text_field(v, max_length=100, field_name="Category")
-
-    @field_validator("status")
-    @classmethod
-    def validate_status(cls, v):
-        return _validate_required_enum_field(v, VALID_SYMPTOM_STATUSES, "Status")
-
-    @field_validator("general_notes")
-    @classmethod
-    def validate_general_notes(cls, v):
-        return validate_text_field(v, max_length=2000, field_name="General notes")
 
     @field_validator("typical_triggers")
     @classmethod
@@ -122,11 +145,6 @@ class SymptomCreate(SymptomBase):
     patient_id: int
     first_occurrence_date: date
 
-    @field_validator("first_occurrence_date")
-    @classmethod
-    def validate_first_occurrence_date(cls, v):
-        return validate_date_not_future(v, field_name="First occurrence date")
-
     @model_validator(mode="after")
     def validate_resolved_after_first_occurrence(self):
         check_resolved_after_first_occurrence(
@@ -135,13 +153,14 @@ class SymptomCreate(SymptomBase):
         return self
 
 
-class SymptomUpdate(TaggedEntityUpdateMixin):
+class SymptomUpdate(_SymptomFieldChecks, TaggedEntityUpdateMixin):
     """Schema for updating symptom definition"""
 
     symptom_name: Optional[str] = None
     category: Optional[str] = None
     status: Optional[str] = None
     is_chronic: Optional[bool] = None
+    first_occurrence_date: Optional[date] = None
     resolved_date: Optional[date] = None
     typical_triggers: Optional[List[str]] = None
     general_notes: Optional[str] = None
@@ -153,36 +172,10 @@ class SymptomUpdate(TaggedEntityUpdateMixin):
         ),
     )
 
-    @field_validator("resolved_date")
+    @field_validator("symptom_name", "status", "is_chronic", "first_occurrence_date")
     @classmethod
-    def validate_resolved_date(cls, v):
-        if v is not None:
-            return validate_date_not_future(v, field_name="Resolved date")
-        return v
-
-    @field_validator("symptom_name")
-    @classmethod
-    def validate_symptom_name(cls, v):
-        if v is None:
-            return v
-        if v.strip():
-            return validate_text_field(v, max_length=200, field_name="Symptom name")
-        return v
-
-    @field_validator("category")
-    @classmethod
-    def validate_category(cls, v):
-        return validate_text_field(v, max_length=100, field_name="Category")
-
-    @field_validator("status")
-    @classmethod
-    def validate_status(cls, v):
-        return _validate_enum_field(v, VALID_SYMPTOM_STATUSES, "Status")
-
-    @field_validator("general_notes")
-    @classmethod
-    def validate_general_notes(cls, v):
-        return validate_text_field(v, max_length=2000, field_name="General notes")
+    def refuse_null(cls, v):
+        return _refuse_null(v)
 
     @field_validator("typical_triggers")
     @classmethod
@@ -206,7 +199,71 @@ class SymptomResponse(TaggedEntityResponseMixin, read_model(SymptomBase)):
     model_config = ConfigDict(from_attributes=True)
 
 
-class SymptomOccurrenceBase(BaseModel):
+class _OccurrenceFieldChecks(BaseModel):
+    """As _SymptomFieldChecks, for an episode."""
+
+    @field_validator("resolved_date", check_fields=False)
+    @classmethod
+    def validate_resolved_not_future(cls, v):
+        if v is None:
+            return None
+        return validate_date_not_future(v, field_name="Resolved date")
+
+    @field_validator("occurrence_date", check_fields=False)
+    @classmethod
+    def validate_occurrence_date(cls, v):
+        if v is None:
+            return None
+        return validate_date_not_future(v, field_name="Occurrence date")
+
+    @field_validator("severity", check_fields=False)
+    @classmethod
+    def validate_severity(cls, v):
+        if v is None:
+            return None
+        return _validate_required_enum_field(v, VALID_SYMPTOM_SEVERITIES, "Severity")
+
+    @field_validator("pain_scale", check_fields=False)
+    @classmethod
+    def validate_pain_scale(cls, v):
+        if v is not None and (v < 0 or v > 10):
+            raise ValueError("Pain scale must be between 0-10")
+        return v
+
+    @field_validator("duration", check_fields=False)
+    @classmethod
+    def validate_duration(cls, v):
+        return validate_text_field(v, max_length=100, field_name="Duration")
+
+    @field_validator("time_of_day", check_fields=False)
+    @classmethod
+    def validate_time_of_day(cls, v):
+        if v is None:
+            return None
+        lower_v = v.lower()
+        if lower_v not in VALID_TIMES_OF_DAY:
+            raise ValueError(
+                f"Time of day must be one of: {', '.join(VALID_TIMES_OF_DAY)}"
+            )
+        return lower_v
+
+    @field_validator("location", check_fields=False)
+    @classmethod
+    def validate_location(cls, v):
+        return validate_text_field(v, max_length=200, field_name="Location")
+
+    @field_validator("impact_level", check_fields=False)
+    @classmethod
+    def validate_impact_level(cls, v):
+        return _validate_enum_field(v, VALID_IMPACT_LEVELS, "Impact level")
+
+    @field_validator("resolution_notes", "notes", check_fields=False)
+    @classmethod
+    def validate_text_fields(cls, v):
+        return validate_text_field(v, max_length=2000, field_name="Text field")
+
+
+class SymptomOccurrenceBase(_OccurrenceFieldChecks):
     """Base schema for SymptomOccurrence (individual episode)"""
 
     occurrence_date: date
@@ -225,50 +282,6 @@ class SymptomOccurrenceBase(BaseModel):
     resolution_notes: Optional[str] = None
     notes: Optional[str] = None
 
-    @field_validator("occurrence_date")
-    @classmethod
-    def validate_occurrence_date(cls, v):
-        return validate_date_not_future(v, field_name="Occurrence date")
-
-    @field_validator("severity")
-    @classmethod
-    def validate_severity(cls, v):
-        return _validate_required_enum_field(v, VALID_SYMPTOM_SEVERITIES, "Severity")
-
-    @field_validator("pain_scale")
-    @classmethod
-    def validate_pain_scale(cls, v):
-        if v is not None and (v < 0 or v > 10):
-            raise ValueError("Pain scale must be between 0-10")
-        return v
-
-    @field_validator("duration")
-    @classmethod
-    def validate_duration(cls, v):
-        return validate_text_field(v, max_length=100, field_name="Duration")
-
-    @field_validator("time_of_day")
-    @classmethod
-    def validate_time_of_day(cls, v):
-        if v is None:
-            return None
-        lower_v = v.lower()
-        if lower_v not in VALID_TIMES_OF_DAY:
-            raise ValueError(
-                f"Time of day must be one of: {', '.join(VALID_TIMES_OF_DAY)}"
-            )
-        return lower_v
-
-    @field_validator("location")
-    @classmethod
-    def validate_location(cls, v):
-        return validate_text_field(v, max_length=200, field_name="Location")
-
-    @field_validator("impact_level")
-    @classmethod
-    def validate_impact_level(cls, v):
-        return _validate_enum_field(v, VALID_IMPACT_LEVELS, "Impact level")
-
     @field_validator("triggers", "relief_methods", "associated_symptoms")
     @classmethod
     def validate_list_fields(cls, v):
@@ -279,11 +292,6 @@ class SymptomOccurrenceBase(BaseModel):
     def validate_resolved_date(cls, v, info: ValidationInfo):
         check_resolved_after_occurrence(info.data.get("occurrence_date"), v)
         return v
-
-    @field_validator("resolution_notes", "notes")
-    @classmethod
-    def validate_text_fields(cls, v):
-        return validate_text_field(v, max_length=2000, field_name="Text field")
 
 
 class SymptomOccurrenceCreate(SymptomOccurrenceBase):
@@ -296,7 +304,7 @@ class SymptomOccurrenceCreate(SymptomOccurrenceBase):
     symptom_id: Optional[int] = None
 
 
-class SymptomOccurrenceUpdate(BaseModel):
+class SymptomOccurrenceUpdate(_OccurrenceFieldChecks):
     """Schema for updating symptom occurrence"""
 
     occurrence_date: Optional[date] = None
@@ -321,49 +329,10 @@ class SymptomOccurrenceUpdate(BaseModel):
         ),
     )
 
-    @field_validator("occurrence_date")
+    @field_validator("occurrence_date", "severity")
     @classmethod
-    def validate_occurrence_date(cls, v):
-        return validate_date_not_future(v, field_name="Occurrence date")
-
-    @field_validator("severity")
-    @classmethod
-    def validate_severity(cls, v):
-        return _validate_enum_field(v, VALID_SYMPTOM_SEVERITIES, "Severity")
-
-    @field_validator("pain_scale")
-    @classmethod
-    def validate_pain_scale(cls, v):
-        if v is not None and (v < 0 or v > 10):
-            raise ValueError("Pain scale must be between 0-10")
-        return v
-
-    @field_validator("duration")
-    @classmethod
-    def validate_duration(cls, v):
-        return validate_text_field(v, max_length=100, field_name="Duration")
-
-    @field_validator("time_of_day")
-    @classmethod
-    def validate_time_of_day(cls, v):
-        if v is None:
-            return v
-        lower_v = v.lower()
-        if lower_v not in VALID_TIMES_OF_DAY:
-            raise ValueError(
-                f"Time of day must be one of: {', '.join(VALID_TIMES_OF_DAY)}"
-            )
-        return lower_v
-
-    @field_validator("location")
-    @classmethod
-    def validate_location(cls, v):
-        return validate_text_field(v, max_length=200, field_name="Location")
-
-    @field_validator("impact_level")
-    @classmethod
-    def validate_impact_level(cls, v):
-        return _validate_enum_field(v, VALID_IMPACT_LEVELS, "Impact level")
+    def refuse_null(cls, v):
+        return _refuse_null(v)
 
     @field_validator("triggers", "relief_methods", "associated_symptoms")
     @classmethod
@@ -371,11 +340,6 @@ class SymptomOccurrenceUpdate(BaseModel):
         return validate_list_field(
             v, max_items=20, max_item_length=100, default_empty=False
         )
-
-    @field_validator("resolution_notes", "notes")
-    @classmethod
-    def validate_text_fields(cls, v):
-        return validate_text_field(v, max_length=2000, field_name="Text field")
 
 
 class SymptomOccurrenceResponse(read_model(SymptomOccurrenceBase)):

@@ -817,7 +817,7 @@
         "placeholder": "选择保险类型"
       },
       "isPrimary": {
-        "description": "勾选如这是您的主要保险（仅适用于医疗保险）",
+        "description": "勾选如这是您该类型的主要保险",
         "label": "主要保险"
       },
       "lensCoverage": {

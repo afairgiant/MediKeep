@@ -2,6 +2,7 @@ from datetime import date
 from typing import TYPE_CHECKING, ClassVar, List, Optional
 
 from pydantic import (
+    BaseModel,
     ConfigDict,
     ValidationInfo,
     field_validator,
@@ -17,6 +18,7 @@ from app.schemas.base_tags import (
 )
 from app.schemas.merged_rules import MergedRule, ordered_check
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
 from app.schemas.validators import validate_text_field
 
 if TYPE_CHECKING:
@@ -27,6 +29,21 @@ if TYPE_CHECKING:
 MAX_REMINDER_TIMES = 12
 MAX_REMINDER_MESSAGE_LENGTH = 200
 VALID_REMINDER_DAYS = frozenset(range(7))  # 0 = Monday … 6 = Sunday
+
+# How a medication is taken: the web form's list and the one the schemas accept
+VALID_ROUTES = (
+    "oral",
+    "injection",
+    "topical",
+    "intravenous",
+    "intramuscular",
+    "subcutaneous",
+    "inhalation",
+    "nasal",
+    "rectal",
+    "sublingual",
+    "aural",
+)
 
 
 def _normalize_reminder_times(value):
@@ -68,7 +85,14 @@ def _normalize_reminder_days(value):
 check_effective_period = ordered_check("End date must be after start date")
 
 
-class MedicationBase(TaggedEntityMixin):
+class _MedicationTextChecks(BaseModel):
+    """Trims the free text of create and update alike, so the two cannot drift."""
+
+    _trim_name = trim_name("medication_name")
+    _trim_text = trim_text("alternative_name", "dosage", "frequency", "indication")
+
+
+class MedicationBase(_MedicationTextChecks, TaggedEntityMixin):
     """Base schema for Medication"""
 
     medication_name: str
@@ -168,7 +192,7 @@ class MedicationBase(TaggedEntityMixin):
         """Validate dosage format"""
         if v and len(v.strip()) > 50:
             raise ValueError("Dosage must be less than 50 characters")
-        return v.strip() if v else None
+        return v
 
     @field_validator("frequency")
     @classmethod
@@ -176,27 +200,14 @@ class MedicationBase(TaggedEntityMixin):
         """Validate frequency format"""
         if v and len(v.strip()) > 50:
             raise ValueError("Frequency must be less than 50 characters")
-        return v.strip() if v else None
+        return v
 
     @field_validator("route")
     @classmethod
     def validate_route(cls, v):
         """Validate route of administration"""
-        valid_routes = [
-            "oral",
-            "injection",
-            "topical",
-            "intravenous",
-            "intramuscular",
-            "subcutaneous",
-            "inhalation",
-            "nasal",
-            "rectal",
-            "sublingual",
-            "aural",
-        ]
-        if v and v.lower() not in valid_routes:
-            raise ValueError(f"Route must be one of: {', '.join(valid_routes)}")
+        if v and v.lower() not in VALID_ROUTES:
+            raise ValueError(f"Route must be one of: {', '.join(VALID_ROUTES)}")
         return v.lower() if v else None
 
     @field_validator("medication_type")
@@ -261,7 +272,7 @@ class MedicationCreate(MedicationBase):
         return stripped or None
 
 
-class MedicationUpdate(TaggedEntityUpdateMixin):
+class MedicationUpdate(_MedicationTextChecks, TaggedEntityUpdateMixin):
     """Schema for updating an existing medication"""
 
     medication_name: Optional[str] = None
@@ -356,21 +367,8 @@ class MedicationUpdate(TaggedEntityUpdateMixin):
     @classmethod
     def validate_route(cls, v):
         if v is not None:
-            valid_routes = [
-                "oral",
-                "injection",
-                "topical",
-                "intravenous",
-                "intramuscular",
-                "subcutaneous",
-                "inhalation",
-                "nasal",
-                "rectal",
-                "sublingual",
-                "aural",
-            ]
-            if v.lower() not in valid_routes:
-                raise ValueError(f"Route must be one of: {', '.join(valid_routes)}")
+            if v.lower() not in VALID_ROUTES:
+                raise ValueError(f"Route must be one of: {', '.join(VALID_ROUTES)}")
             return v.lower()
         return v
 

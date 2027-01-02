@@ -4,15 +4,50 @@ Test vitals API endpoints.
 
 import sys
 import pytest
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from app.core.utils import datetime_utils
 from app.crud.patient import patient as patient_crud
 from app.crud.practitioner import practitioner as practitioner_crud
+from app.models.clinical import Vitals
 from app.schemas.patient import PatientCreate
 from app.schemas.practitioner import PractitionerCreate
+from app.schemas.vitals import VitalsCreate, VitalsUpdate
+
+
+def _from_now(**delta) -> datetime:
+    return datetime.now(timezone.utc) + timedelta(**delta)
+
+
+class TestRecordedDateRule:
+    """A reading cannot be dated in the future, on create or update (#1396)."""
+
+    @pytest.mark.parametrize("schema", [VitalsCreate, VitalsUpdate])
+    @pytest.mark.parametrize("delta", [{"days": -30}, {"minutes": 0}, {"minutes": 1}])
+    def test_the_past_the_present_and_a_fast_clock_are_accepted(self, schema, delta):
+        schema(patient_id=1, recorded_date=_from_now(**delta))
+
+    @pytest.mark.parametrize("schema", [VitalsCreate, VitalsUpdate])
+    def test_a_time_ahead_is_refused(self, schema):
+        with pytest.raises(ValidationError, match="Date cannot be in the future"):
+            schema(patient_id=1, recorded_date=_from_now(hours=1))
+
+    @pytest.mark.parametrize("schema", [VitalsCreate, VitalsUpdate])
+    def test_a_time_without_a_zone_is_read_in_the_facility_zone(
+        self, monkeypatch, schema
+    ):
+        zone = ZoneInfo("America/New_York")
+        monkeypatch.setattr(datetime_utils, "FACILITY_TIMEZONE", zone)
+
+        schema(patient_id=1, recorded_date=datetime.now(zone).replace(tzinfo=None))
+        with pytest.raises(ValidationError, match="Date cannot be in the future"):
+            # The digits of now in UTC are hours ahead when read as New York time
+            schema(patient_id=1, recorded_date=_from_now().replace(tzinfo=None))
 
 
 class TestVitalsAPI:
@@ -879,6 +914,97 @@ class TestVitalsAPI:
         )
         assert response.status_code == 200
         assert response.json()["glucose_context"] is None
+
+    @pytest.mark.parametrize(
+        "field, value",
+        [
+            ("systolic_bp", 400),
+            ("diastolic_bp", 10),
+            ("heart_rate", 10),
+            ("temperature", 130.0),
+            ("weight", 0.5),
+            ("height", 200.0),
+            ("oxygen_saturation", 50.0),
+            ("respiratory_rate", 90),
+            ("blood_glucose", 5.0),
+            ("a1c", 25.0),
+            ("pain_scale", 11),
+            ("notes", "x" * 5001),
+            ("location", "x" * 101),
+            ("device_used", "x" * 101),
+        ],
+    )
+    def test_update_refuses_values_a_create_would_refuse(
+        self,
+        authenticated_client: TestClient,
+        test_patient_with_practitioner,
+        field,
+        value,
+    ):
+        """Regression: VitalsUpdate had no range checks, so a PUT could save them."""
+        patient = test_patient_with_practitioner["patient"]
+        response = authenticated_client.post(
+            "/api/v1/vitals/",
+            json={
+                "patient_id": patient.id,
+                "recorded_date": "2024-01-15T10:30:00",
+                "systolic_bp": 120,
+            },
+        )
+        assert response.status_code == 200
+        vitals_id = response.json()["id"]
+
+        response = authenticated_client.put(
+            f"/api/v1/vitals/{vitals_id}", json={field: value}
+        )
+
+        assert response.status_code == 422
+        stored = authenticated_client.get(f"/api/v1/vitals/{vitals_id}").json()
+        assert stored[field] != value
+
+    def test_the_api_refuses_a_future_time(
+        self, authenticated_client: TestClient, test_patient_with_practitioner
+    ):
+        patient = test_patient_with_practitioner["patient"]
+        reading = {"patient_id": patient.id, "systolic_bp": 120}
+
+        refused = authenticated_client.post(
+            "/api/v1/vitals/",
+            json={**reading, "recorded_date": _from_now(hours=1).isoformat()},
+        )
+        created = authenticated_client.post(
+            "/api/v1/vitals/",
+            json={**reading, "recorded_date": _from_now(hours=-1).isoformat()},
+        )
+        assert (refused.status_code, created.status_code) == (422, 200)
+        url = f"/api/v1/vitals/{created.json()['id']}"
+
+        response = authenticated_client.put(
+            url, json={"recorded_date": _from_now(hours=1).isoformat()}
+        )
+
+        assert response.status_code == 422
+        stored = authenticated_client.get(url).json()
+        assert stored["recorded_date"] == created.json()["recorded_date"]
+
+    def test_a_reading_already_in_the_future_can_still_be_read_and_edited(
+        self,
+        authenticated_client: TestClient,
+        db_session: Session,
+        test_patient_with_practitioner,
+    ):
+        """One saved before the rule must not become unreadable or frozen."""
+        patient = test_patient_with_practitioner["patient"]
+        row = Vitals(patient_id=patient.id, recorded_date=datetime(2099, 1, 1, 9, 0))
+        db_session.add(row)
+        db_session.commit()
+        url = f"/api/v1/vitals/{row.id}"
+
+        read = authenticated_client.get(url)
+        edited = authenticated_client.put(url, json={"notes": "Wrong year"})
+
+        assert (read.status_code, edited.status_code) == (200, 200)
+        assert edited.json()["recorded_date"].startswith("2099-01-01")
 
     def test_filter_vitals_by_glucose_context(
         self, authenticated_client: TestClient, test_patient_with_practitioner

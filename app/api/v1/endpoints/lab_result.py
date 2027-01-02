@@ -30,6 +30,7 @@ from app.api.v1.endpoints.utils import (
 )
 from app.core.config import settings
 from app.core.database.database import get_db
+from app.core.database.row_locks import add_in_id_order
 from app.core.http.error_handling import (
     BusinessLogicException,
     DatabaseException,
@@ -1264,7 +1265,7 @@ def bulk_create_lab_result_encounters(
         created = []
         from app.models.models import EncounterLabResult as ELRModel
 
-        for enc_id in encounter_ids:
+        for enc_id in dict.fromkeys(encounter_ids):
             existing = encounter_lab_result.get_by_encounter_and_lab_result(
                 db, encounter_id=enc_id, lab_result_id=lab_result_id
             )
@@ -1275,9 +1276,9 @@ def bulk_create_lab_result_encounters(
                     purpose=bulk_in.purpose,
                     relevance_note=bulk_in.relevance_note,
                 )
-                db.add(obj)
                 created.append(obj)
         if created:
+            add_in_id_order(db, created, "encounter_id")
             db.commit()
             for obj in created:
                 db.refresh(obj)

@@ -684,7 +684,7 @@ JUNCTION TABLES (Many-to-Many)
 | location | String | | Where administered |
 | notes | Text | | Additional notes |
 | tags | JSONB | DEFAULT [] | User tags |
-| standardized_vaccine_id | Integer | FK(standardized_vaccines.id) ON DELETE SET NULL, NULLABLE | Optional link to the StandardizedVaccine library entry the user picked from the form autocomplete. NULL for free-text records or records created before the vaccine library was introduced. |
+| standardized_vaccine_id | Integer | FK(standardized_vaccines.id) ON DELETE SET NULL, NULLABLE | Optional link to the StandardizedVaccine library entry the user picked from the form autocomplete. NULL for free-text records or records created before the vaccine library was introduced. An update keeps an existing link while `vaccine_name` is unchanged and no WHO code is sent. |
 | created_at | DateTime | NOT NULL | Record creation timestamp |
 | updated_at | DateTime | NOT NULL | Last modification timestamp |
 
@@ -882,7 +882,7 @@ JUNCTION TABLES (Many-to-Many)
 
 **Business Rules**:
 - Name, relationship, and phone required
-- Only one is_primary contact per patient
+- Only one is_primary contact per patient (kept by the CRUD layer; there is no database constraint)
 - is_active allows soft delete of outdated contacts
 
 ### insurance
@@ -901,7 +901,7 @@ JUNCTION TABLES (Many-to-Many)
 | group_number | String | | Group number |
 | plan_name | String | | Plan name |
 | policy_holder_name | String | | Policy holder if different |
-| relationship_to_holder | String | | self, spouse, child, dependent |
+| relationship_to_holder | String | | self, spouse, child, dependent, other |
 | effective_date | Date | NOT NULL | Coverage start date |
 | expiration_date | Date | | Coverage end date |
 | status | String | NOT NULL, DEFAULT 'active' | InsuranceStatus enum value |
@@ -931,7 +931,8 @@ JUNCTION TABLES (Many-to-Many)
 
 **Business Rules**:
 - Insurance type, company, member name/ID, and effective date required
-- Only one is_primary insurance per insurance_type per patient
+- Only one is_primary insurance of each insurance_type per patient (kept by the CRUD layer; there
+  is no database constraint)
 - coverage_details stores type-specific data (BIN/PCN for prescription)
 - practitioner_id links the PCP to a real Practitioner record via the same
   autocomplete/inline-create picker used elsewhere (e.g. lab result ordering

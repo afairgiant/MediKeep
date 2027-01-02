@@ -69,11 +69,6 @@ const select = username =>
   screen.findByRole('checkbox', { name: `Select ${username}` });
 const click = name => fireEvent.click(screen.getByRole('button', { name }));
 const lastQuery = () => api.listMcpUsers.mock.lastCall[0];
-const menu = async item => {
-  click('mcp.users.allUsersMenu');
-  fireEvent.click(await screen.findByRole('menuitem', { name: item }));
-};
-
 beforeEach(() => {
   vi.clearAllMocks();
   api.listMcpUsers.mockResolvedValue(page(users));
@@ -163,7 +158,7 @@ describe('McpUsersPanel', () => {
     await waitFor(() => expect(lastQuery().status).toBe('with_tokens'));
   });
 
-  it('allows only the selected users, without asking', async () => {
+  it('allows only the selected users who are not allowed, without asking', async () => {
     open();
     fireEvent.click(await select('ann'));
     fireEvent.click(await select('bob'));
@@ -171,7 +166,7 @@ describe('McpUsersPanel', () => {
     click('mcp.users.actions.allow');
 
     await waitFor(() =>
-      expect(api.allowMcpUsers).toHaveBeenCalledWith({ user_ids: [1, 2] })
+      expect(api.allowMcpUsers).toHaveBeenCalledWith({ user_ids: [1] })
     );
     await waitFor(() => expect(api.listMcpUsers).toHaveBeenCalledTimes(2));
   });
@@ -197,33 +192,10 @@ describe('McpUsersPanel', () => {
     );
   });
 
-  it.each([
-    ['allow', 'allowMcpUsers'],
-    ['disallow', 'disallowMcpUsers'],
-    ['revoke', 'revokeMcpUsersTokens'],
-  ])('confirms before it will %s all users', async (action, call) => {
-    open();
-    await select('ann');
-    await menu(`mcp.users.allActions.${action}`);
-    const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog).getByText(`mcp.users.confirm.${action}All`)
-    ).toBeInTheDocument();
-    expect(api[call]).not.toHaveBeenCalled();
-
-    fireEvent.click(
-      within(dialog).getByRole('button', {
-        name: `mcp.users.allActions.${action}`,
-      })
-    );
-
-    await waitFor(() => expect(api[call]).toHaveBeenCalledWith({ all: true }));
-  });
-
   it('does nothing when the confirmation is cancelled', async () => {
     open();
-    await select('ann');
-    await menu('mcp.users.allActions.disallow');
+    fireEvent.click(await select('cat'));
+    click('mcp.users.actions.disallow');
     await screen.findByRole('dialog');
 
     click('shared:fields.cancel');
@@ -232,6 +204,42 @@ describe('McpUsersPanel', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     );
     expect(api.disallowMcpUsers).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['nobody', [], []],
+    ['a user who is not allowed', ['ann'], ['allow']],
+    ['an allowed user', ['bob'], ['disallow', 'revoke']],
+    ['a mixture', ['ann', 'bob'], ['allow', 'disallow', 'revoke']],
+  ])('enables the actions that apply to %s', async (_who, names, enabled) => {
+    open();
+    await select('ann');
+    for (const name of names) fireEvent.click(await select(name));
+
+    for (const action of ['allow', 'disallow', 'revoke']) {
+      const button = screen.getByRole('button', {
+        name: `mcp.users.actions.${action}`,
+      });
+      expect(button.disabled).toBe(!enabled.includes(action));
+    }
+  });
+
+  it('disallows only the allowed users of a mixed selection', async () => {
+    open();
+    fireEvent.click(await select('ann'));
+    fireEvent.click(await select('cat'));
+    click('mcp.users.actions.disallow');
+    const dialog = await screen.findByRole('dialog');
+
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'mcp.users.actions.disallow',
+      })
+    );
+
+    await waitFor(() =>
+      expect(api.disallowMcpUsers).toHaveBeenCalledWith({ user_ids: [3] })
+    );
   });
 
   it('forgets the selection when other users are shown', async () => {
@@ -259,9 +267,7 @@ describe('McpUsersPanel', () => {
     click('mcp.users.actions.allow');
 
     await waitFor(() =>
-      expect(api.allowMcpUsers).toHaveBeenCalledWith({
-        user_ids: [1, 2, 3, 4],
-      })
+      expect(api.allowMcpUsers).toHaveBeenCalledWith({ user_ids: [1] })
     );
   });
 

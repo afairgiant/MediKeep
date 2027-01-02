@@ -320,7 +320,6 @@
     }
   },
   "mcp": {
-    "preview": "Vorschau",
     "insecure": "Diese Seite verwendet kein HTTPS. Token und Daten würden unverschlüsselt übertragen.",
     "saveFailed": "Ihre Änderung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
     "categories": {
@@ -363,7 +362,8 @@
       "discard": "Änderungen verwerfen",
       "warnTitle": "Einige Token funktionieren dann nicht mehr",
       "warnBody": "Diese Token erreichen mehrere Patienten und brauchen Zugriff auf Patientendaten, um sie zu unterscheiden:",
-      "saveAnyway": "Trotzdem speichern"
+      "saveAnyway": "Trotzdem speichern",
+      "savedLevel": "Gespeichert: {{level}}"
     },
     "reauth": {
       "title": "Bestätigen Sie Ihre Identität",

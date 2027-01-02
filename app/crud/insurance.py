@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from sqlalchemy import and_
 from sqlalchemy.orm import Session
@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.crud.base import CRUDBase
 from app.models.models import Insurance
 from app.schemas.insurance import InsuranceCreate, InsuranceUpdate
+from app.schemas.merged_rules import check_merged_rules
 
 
 class CRUDInsurance(CRUDBase[Insurance, InsuranceCreate, InsuranceUpdate]):
@@ -14,7 +15,64 @@ class CRUDInsurance(CRUDBase[Insurance, InsuranceCreate, InsuranceUpdate]):
 
     Provides specialized methods for insurance management including
     patient-specific insurance queries, type filtering, and status management.
+
+    A patient has at most one primary insurance of each type: marking one as
+    primary clears the mark from the others of its type, in the same commit.
     """
+
+    def _clear_primary(
+        self,
+        db: Session,
+        *,
+        patient_id: int,
+        insurance_type: str,
+        keep_id: Optional[int] = None,
+    ) -> None:
+        """Unmark the patient's primary insurance of this type, except keep_id.
+        Not committed: the write that follows commits it."""
+        query = db.query(Insurance).filter(
+            Insurance.patient_id == patient_id,
+            Insurance.insurance_type == insurance_type,
+            Insurance.is_primary.is_(True),
+        )
+        if keep_id is not None:
+            query = query.filter(Insurance.id != keep_id)
+        query.update({"is_primary": False})
+
+    def create(self, db: Session, *, obj_in: InsuranceCreate) -> Insurance:
+        data = self._normalize_input(obj_in)
+        if data.get("is_primary"):
+            self._clear_primary(
+                db,
+                patient_id=data["patient_id"],
+                insurance_type=data["insurance_type"],
+            )
+        return super().create(db, obj_in=obj_in)
+
+    def update(
+        self,
+        db: Session,
+        *,
+        db_obj: Insurance,
+        obj_in: Union[InsuranceUpdate, Dict[str, Any]],
+    ) -> Insurance:
+        # A refused update must not have unmarked anything
+        check_merged_rules(obj_in, db_obj)
+        data = self._normalize_input(obj_in, exclude_unset=True)
+        insurance_type = data.get("insurance_type", db_obj.insurance_type)
+        # Marked now, or an already marked record that moves to another type
+        marked = data.get("is_primary") is True or (
+            insurance_type != db_obj.insurance_type
+            and data.get("is_primary", db_obj.is_primary)
+        )
+        if marked:
+            self._clear_primary(
+                db,
+                patient_id=db_obj.patient_id,
+                insurance_type=insurance_type,
+                keep_id=db_obj.id,
+            )
+        return super().update(db, db_obj=db_obj, obj_in=obj_in)
 
     def get_by_patient(self, db: Session, *, patient_id: int) -> List[Insurance]:
         """
@@ -151,16 +209,6 @@ class CRUDInsurance(CRUDBase[Insurance, InsuranceCreate, InsuranceUpdate]):
         """
         insurance = self.get(db, id=insurance_id)
         if insurance and insurance.patient_id == patient_id:
-            # First, unset all other primary insurances of the same type
-            db.query(Insurance).filter(
-                and_(
-                    Insurance.patient_id == patient_id,
-                    Insurance.insurance_type == insurance.insurance_type,
-                    Insurance.id != insurance_id,
-                )
-            ).update({"is_primary": False})
-
-            # Set this insurance as primary
             return self.update(db, db_obj=insurance, obj_in={"is_primary": True})
 
         return None

@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
 import {
   Alert,
-  Badge,
   Box,
   Button,
   Card,
@@ -170,12 +169,7 @@ const McpAdmin = () => {
   return (
     <AdminLayout>
       <Box mb="lg">
-        <Group gap="sm">
-          <Title order={2}>{t('mcp.title', 'AI access (MCP)')}</Title>
-          <Badge variant="light" color="orange">
-            {t('mcp.preview', 'Preview')}
-          </Badge>
-        </Group>
+        <Title order={2}>{t('mcp.title', 'AI access (MCP)')}</Title>
         <Text c="dimmed" size="sm">
           {t(
             'mcp.subtitle',

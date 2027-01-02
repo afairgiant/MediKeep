@@ -100,17 +100,26 @@ returns `422` with the rule's message as the only entry in `detail`. Sending `nu
 and a comparison rule with an empty side passes. The encounter rule is the exception: an empty
 `visit_time` means an all-day visit, so it still rejects hour or minute `reminder_offsets`.
 
+Text fields of allergies, blood donations, conditions, emergency contacts, encounters, immunizations,
+injuries, insurance, lab results, lab test components, medical equipment, medications, procedures and vitals are trimmed of outer spaces before
+their length limits apply, and text of only spaces is stored as `null` (a required name of only spaces
+is refused). An allergy's `reaction` cannot be null in the database: no reaction (absent, `null` or
+only spaces) is stored as an empty string, where creating one without it used to fail with a 500. Rows saved earlier keep what they hold until the field
+is sent again. A lab test component's `abbreviation` and `test_code` are also stored in capitals, on
+create and on update.
+
 | Record | Rule |
 |---|---|
+| Blood donations | `systolic_bp` above `diastolic_bp`, against the stored value on a partial update |
 | Conditions | `end_date` not before `onset_date` |
 | Encounters | an all-day visit (no `visit_time`) takes only whole-day `reminder_offsets` |
 | Family members | `death_year` not before `birth_year`; a `death_year` needs `is_deceased` |
-| Immunizations | `expiration_date` not before `date_administered` |
+| Immunizations | `expiration_date` not before `date_administered`; `dose_number` from 1 to 2147483647 |
 | Insurance | `expiration_date` after `effective_date` |
 | Lab results | `completed_date` not before `ordered_date`; `ref_range_max` above `ref_range_min` |
 | Medical equipment | `next_service_date` not before `last_service_date` |
 | Medications | `effective_period_end` not before `effective_period_start` |
-| Procedures | `date` in the future only for `scheduled`, `postponed` or `cancelled` |
+| Procedures | `date` in the future only for `scheduled`, `postponed` or `cancelled`; `procedure_duration` from 1 to 2147483647 minutes |
 | Symptoms | `resolved_date` not before `first_occurrence_date` |
 | Symptom occurrences | `resolved_date` not before `occurrence_date` |
 | Treatments | `end_date` not before `start_date`; `start_date` in the future only for `planned`, `on_hold` or `cancelled` |
@@ -1946,6 +1955,7 @@ Base path: `/api/v1/vitals`
 - **Note**: `bmi` is derived by the server from `weight` and `height` on every create and update; a sent `bmi` is accepted but ignored. It is null when either is missing or the result is outside 10-100.
 - **Note**: Every vitals reading returned includes a read-only `bmi_height` (inches), the height to use for that reading's BMI: its own `height`, else the most recent height recorded up to the end of its day (heights outside 12-108 inches are skipped), else the patient profile height, else null. For a reading taken before the patient turned 18 only its own `height` or one recorded the same day is used, and heights recorded before 18 are not used for later readings. It is worked out on each request and never stored, so it can be an estimate when `height` is null.
 - **Validation**:
+  - Recorded date: not in the future (5 minutes are allowed for clock differences); a time without a zone is read in the server's `TZ` zone
   - Systolic BP: 60-250 mmHg
   - Diastolic BP: 30-150 mmHg
   - Heart Rate: 30-250 bpm
@@ -1980,9 +1990,11 @@ Base path: `/api/v1/vitals`
 `PUT /vitals/{vitals_id}`
 
 - **Authentication**: Yes
-- **Request Body**: Same as create (all fields optional)
+- **Request Body**: Same as create (all fields optional; `patient_id` cannot be changed)
+- **Validation**: The same field rules as create, applied to the fields sent
 - **Success Response** (200): Updated vitals object
 - **Error Response** (409): The reading comes from a blood donation (its `blood_donation_id` is set). Change it by updating the donation
+- **Error Response** (422): A field outside its range
 
 #### Delete Vitals
 
@@ -2196,6 +2208,7 @@ Base path: `/api/v1/lab-results`
 - **Authentication**: Yes
 - **Request Body**: Same as create (all fields optional)
 - **Success Response** (200): Updated lab result
+- **Update checks**: the same field rules as create, from one shared set of validators. `test_name` and `status` cannot be set to `null` or blank (422; omit them to leave them unchanged), `test_category` and `test_type` must be from the lists create accepts, `facility` is limited to 300 characters, and `practitioner_id` must be a positive id.
 
 #### Delete Lab Result
 
@@ -2738,6 +2751,7 @@ Base path: `/api/v1/lab-test-components`
 `PUT /lab-test-components/components/{component_id}`
 
 - **Purpose**: Update an existing test component (canonical mapping, ranges, status, etc.)
+- **Update checks**: a range end sent alone is checked against the stored other end, so a maximum at or below the stored minimum is refused with a 422. The status is not calculated on update (the web form sends it); only create calculates it, from the value and the numeric reference range.
 - **Authentication**: Yes
 - **Request Body**: Same shape as create (all fields optional)
 - **Success Response** (200): Updated component object
@@ -3015,6 +3029,9 @@ Treatments support two modes:
 ```
 
 - **Mode values**: `simple` (default), `advanced`
+- **Status values**: `planned`, `active` (default), `in_progress`, `completed`, `cancelled`, `on_hold`
+- **Text**: outer spaces are trimmed and text of only spaces is stored as `null`; `treatment_name` needs 2 characters without them
+- **Updates**: `treatment_name` and `mode` cannot be set to `null`
 
 #### List Treatments
 
@@ -3153,6 +3170,7 @@ These endpoints manage the many-to-many relationship between treatments and medi
 
 - All fields except `medication_id` are optional
 - **Validation**: `specific_end_date` must be on or after `specific_start_date` if both are provided
+- Text fields are trimmed; empty text is saved as null
 - **Success Response** (200): Created relationship object
 
 ##### Bulk Link Medications
@@ -3197,6 +3215,16 @@ Treatments also support relationships with encounters, lab results, and equipmen
 
 Each supports: `GET` (list), `POST` (link), `POST /bulk` (bulk link), `PUT /{id}` (update), `DELETE /{id}` (remove).
 
+Besides `relevance_note`, a link carries:
+
+| Relationship | Fields                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------- |
+| Encounters   | `visit_label` (`initial`, `follow_up`, `review`, `final`, `other`), `visit_sequence` (1 to 2147483647) |
+| Lab Results  | `purpose`, `expected_frequency` (up to 100 characters)                                                  |
+| Equipment    | `usage_frequency` (up to 100 characters), `specific_settings` (up to 300)                               |
+
+Text fields are trimmed; empty text is saved as null.
+
 ### 6.10 Symptoms
 
 Base path: `/api/v1/symptoms`
@@ -3212,11 +3240,13 @@ Base path: `/api/v1/symptoms`
 {
   "patient_id": 1,
   "symptom_name": "Headache",
-  "body_part": "Head",
+  "first_occurrence_date": "2025-10-01",
   "status": "active",
-  "notes": "Recurring tension headaches"
+  "general_notes": "Recurring tension headaches"
 }
 ```
+
+- **Note**: `last_occurrence_date` is not accepted; it follows the logged episodes
 
 #### List Symptoms
 
@@ -3225,7 +3255,7 @@ Base path: `/api/v1/symptoms`
 - **Query Parameters**:
   - `skip`: Pagination offset (default: 0)
   - `limit`: Max items (default: 100, max: 100)
-  - `status`: Filter by status (`active`, `inactive`, `resolved`)
+  - `status`: Filter by status (`active`, `resolved`, `recurring`)
   - `search`: Search by symptom name
 - **Success Response** (200): Array of symptom objects
 
@@ -3240,6 +3270,9 @@ Base path: `/api/v1/symptoms`
 `PUT /symptoms/{symptom_id}`
 
 - **Request Body**: Same as create (all fields optional)
+- `symptom_name`, `status`, `is_chronic` and `first_occurrence_date` cannot be `null`, and a name
+  of only spaces is refused (`422`)
+- Changing `first_occurrence_date` to a day after a logged episode is refused (`422`)
 
 #### Delete Symptom
 
@@ -3322,12 +3355,18 @@ Base path: `/api/v1/symptoms`
 
 ```json
 {
-  "occurred_at": "2025-10-15T14:30:00Z",
+  "occurrence_date": "2025-10-15",
+  "occurrence_time": "14:30",
   "severity": "moderate",
-  "duration_minutes": 120,
+  "duration": "2 hours",
   "notes": "Started after lunch, took ibuprofen"
 }
 ```
+
+- `resolved_date` cannot be before `occurrence_date` or in the future (`422`)
+- **Dates on the symptom**: logging, updating or deleting an episode sets the symptom's
+  `last_occurrence_date` to that of its latest episode (`null` with none). An episode before
+  `first_occurrence_date` moves that date back; it is never moved later
 
 #### List Symptom Occurrences
 
@@ -3343,6 +3382,8 @@ Base path: `/api/v1/symptoms`
 #### Update Occurrence
 
 `PUT /symptoms/{symptom_id}/occurrences/{occurrence_id}`
+
+- `occurrence_date` and `severity` cannot be `null` (`422`)
 
 #### Delete Occurrence
 
@@ -3580,7 +3621,8 @@ Base path: `/api/v1/injury-types`
 
 `PUT /injuries/{injury_id}`
 
-- **Request Body**: Same fields as create (all optional)
+- **Request Body**: Same fields as create (all optional). `injury_name`, `body_part` and `status`
+  cannot be `null`, and a `body_part` of only spaces is refused (`422`).
 - **Success Response** (200): Updated injury with relations
 
 ##### Delete Injury
@@ -4442,6 +4484,7 @@ updates and deletes need edit access. A study the user cannot access returns `40
 - **Validation**:
   - `title`: max 255 characters; blank clears it, so `study_description` shows again
   - `notes`: max 5000 characters, `report_text`: max 50000 characters
+  - Text is trimmed before its length is checked; blank text clears a field
   - Visits, procedures and conditions are linked through the link routes below
 - **Success Response** (200): Imaging study object
 - **Error Responses**:
@@ -4607,6 +4650,12 @@ Base path: `/api/v1/insurances`
   `coverage_details` or `insurance_type`, so sending only a new
   `insurance_type` checks the stored `coverage_details` against it, and a
   stored row that already breaks a check can still take other edits.
+- **One primary insurance of each type**: a create or update that sends `is_primary: true` (or
+  changes the type of a marked record) clears `is_primary` on the patient's other insurance of that
+  record's type. Insurance of other types is not affected.
+- **Updates** apply the create's field rules: blank or `null` for `insurance_type`, `company_name`,
+  `member_name`, `member_id`, `effective_date`, `status` or `is_primary`, and an unknown
+  `relationship_to_holder`, return `422`.
 
 ### 7.2 Emergency Contacts
 
@@ -4630,6 +4679,12 @@ Base path: `/api/v1/emergency-contacts`
 }
 ```
 
+- **One primary contact**: a create or update that sends `is_primary: true`, like
+  `POST /emergency-contacts/{id}/set-primary`, clears `is_primary` on the patient's other contacts,
+  active or not.
+- **Updates** follow the create rules: blank or `null` for `name`, `relationship`, `phone_number`,
+  `is_primary` or `is_active` returns `422`.
+
 ### 7.3 Family Members
 
 Base path: `/api/v1/family-members`
@@ -4645,13 +4700,18 @@ Base path: `/api/v1/family-members`
 {
   "patient_id": 1,
   "name": "John Doe Sr.",
-  "relationship": "Father",
-  "birth_date": "1960-05-20",
+  "relationship": "father",
+  "gender": "male",
+  "birth_year": 1960,
+  "death_year": null,
   "is_deceased": false,
-  "medical_history": "Diabetes, Hypertension"
+  "notes": "Lived abroad"
 }
 ```
 
+- `name` and `relationship` are required. `relationship` is one of `father`, `mother`, `brother`, `sister`, `paternal_grandfather`, `paternal_grandmother`, `maternal_grandfather`, `maternal_grandmother`, `uncle`, `aunt`, `cousin` or `other`; `gender` is `male`, `female` or `other`
+- `birth_year` and `death_year` are 1900 or later and not in the future; `death_year` is not before `birth_year`
+- A `death_year` marks a new member as deceased when `is_deceased` is left out; with `is_deceased: false` it is refused (`422`)
 - **Success Response** (201): Family member object
 
 #### List Family Members
@@ -4697,6 +4757,8 @@ Base path: `/api/v1/family-members`
 
 - **Authentication**: Yes
 - **Request Body**: Same as create (all fields optional)
+- `name`, `relationship` and `is_deceased` cannot be set to null or blank (`422`)
+- A `death_year` for someone not marked deceased is refused: send `is_deceased: true` with it, and clear `death_year` when setting `is_deceased: false`
 - **Success Response** (200): Updated family member object
 
 #### Delete Family Member
@@ -4755,6 +4817,7 @@ Base path: `/api/v1/family-members`
 }
 ```
 
+- `condition_name` (2 to 200 characters) is required. Optional: `condition_type`, `severity` (`none`, `mild`, `moderate`, `severe`, `life-threatening`), `status` (`active`, `resolved`, `chronic`), `diagnosis_age` (0 to 120), `icd10_code`, `notes`
 - **Success Response** (201): Created condition object
 
 ##### Update Family Condition
@@ -4763,6 +4826,7 @@ Base path: `/api/v1/family-members`
 
 - **Authentication**: Yes
 - **Request Body**: Same fields as create (all optional)
+- `condition_name` cannot be set to null or blank (`422`)
 - **Success Response** (200): Updated condition object
 
 ##### Delete Family Condition

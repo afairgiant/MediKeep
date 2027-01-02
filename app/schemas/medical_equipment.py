@@ -18,6 +18,7 @@ from app.schemas.base_tags import (
 )
 from app.schemas.merged_rules import MergedRule, ordered_check
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
 
 # Valid equipment types
 EQUIPMENT_TYPES = [
@@ -52,7 +53,21 @@ check_service_dates = ordered_check(
 )
 
 
-class MedicalEquipmentBase(TaggedEntityMixin):
+class _EquipmentTextChecks(BaseModel):
+    """Outer spaces are not kept, in create and in update."""
+
+    _trim_name = trim_name("equipment_name", "equipment_type")
+    _trim_text = trim_text(
+        "manufacturer",
+        "model_number",
+        "serial_number",
+        "usage_instructions",
+        "supplier",
+        "notes",
+    )
+
+
+class MedicalEquipmentBase(_EquipmentTextChecks, TaggedEntityMixin):
     """Base schema for medical equipment."""
 
     equipment_name: str = Field(
@@ -107,7 +122,7 @@ class MedicalEquipmentCreate(MedicalEquipmentBase):
     """Schema for creating medical equipment."""
 
 
-class MedicalEquipmentUpdate(TaggedEntityUpdateMixin):
+class MedicalEquipmentUpdate(_EquipmentTextChecks, TaggedEntityUpdateMixin):
     """Schema for updating medical equipment."""
 
     equipment_name: Optional[str] = Field(None, min_length=2, max_length=200)

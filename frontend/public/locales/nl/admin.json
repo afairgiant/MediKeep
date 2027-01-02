@@ -504,7 +504,6 @@
       "turnedOn": "MCP ingeschakeld voor deze installatie"
     },
     "loadFailed": "De instellingen voor AI-toegang (MCP) konden niet worden geladen",
-    "preview": "Voorbeeldversie",
     "subtitle": "Toegang tot medische dossiers voor AI-agents, via het Model Context Protocol",
     "title": "AI-toegang (MCP)",
     "tokenLifetime": {
@@ -533,21 +532,15 @@
       },
       "selectPage": "Alles op deze pagina selecteren",
       "selectUser": "{{username}} selecteren",
-      "allUsersMenu": "Alle gebruikers",
       "actions": {
         "allow": "Toestaan",
         "disallow": "Niet toestaan",
         "revoke": "Tokens intrekken"
       },
       "allActions": {
-        "allow": "Alle gebruikers toestaan",
-        "disallow": "Niemand toestaan",
         "revoke": "Alle tokens intrekken"
       },
       "confirm": {
-        "allowAll": "Elke gebruiker die nu bestaat kan dan AI-toegang aanzetten, ook gebruikers die uw zoekopdracht of filter niet toont. Later toegevoegde gebruikers zijn eerst niet toegestaan.",
-        "disallowAll": "Dit geldt voor alle gebruikers, ook die uw zoekopdracht of filter niet toont. Hun tokens worden ingetrokken en AI-toegang wordt uitgeschakeld. Gebruikers krijgen een melding als ze die gebeurtenis hebben aangezet.",
-        "revokeAll": "Alle tokens van alle gebruikers worden ingetrokken, ook van gebruikers die uw zoekopdracht of filter niet toont. Hun agents verliezen direct de toegang. Gebruikers krijgen een melding als ze die gebeurtenis hebben aangezet.",
         "disallow_one": "{{count}} gebruiker niet toestaan? De tokens worden ingetrokken en AI-toegang wordt uitgeschakeld. Er volgt een melding als die gebeurtenis aanstaat.",
         "disallow_other": "{{count}} gebruikers niet toestaan? Hun tokens worden ingetrokken en AI-toegang wordt uitgeschakeld. Ze krijgen een melding als die gebeurtenis aanstaat.",
         "revoke_one": "Alle tokens van {{count}} gebruiker intrekken? De agents verliezen direct de toegang. Er volgt een melding als die gebeurtenis aanstaat.",

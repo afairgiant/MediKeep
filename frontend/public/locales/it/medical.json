@@ -821,7 +821,7 @@
         "placeholder": "Seleziona il tipo di assicurazione"
       },
       "isPrimary": {
-        "description": "Spunta se questa è la sua assicurazione primaria (solo per sanitaria)",
+        "description": "Spunta se questa è la sua assicurazione primaria di questo tipo",
         "label": "Assicurazione primaria"
       },
       "lensCoverage": {

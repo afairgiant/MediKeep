@@ -142,7 +142,7 @@ Track vaccinations and immunization history:
 - **NDC Number** - National Drug Code number
 - **Manufacturer** - Pfizer-BioNTech, Moderna, J&J, AstraZeneca, Merck, GSK, Sanofi, or Other
 - **Site** - Injection site (e.g., Left Arm, Right Deltoid, Left Thigh)
-- **Route** - How it was administered: Intramuscular, Subcutaneous, Intradermal, Oral, or Nasal
+- **Route** - How it was administered: Intramuscular, Subcutaneous, Intradermal, Oral, Nasal, or Intravenous
 - **Expiration Date** - Vaccine expiration date
 - **Location** - Where it was administered (clinic, pharmacy, etc.)
 - **Notes** - Any additional information
@@ -211,7 +211,7 @@ Each time the symptom occurs, log an occurrence with:
 - **Associated Symptoms** - Other symptoms present at the time
 - **Resolution Notes** - How the episode resolved
 
-MediKeep automatically tracks the total occurrence count and the date of the last occurrence.
+MediKeep automatically tracks the total occurrence count and the date of the last occurrence. If you log an episode from before the symptom's First Occurrence Date, that date moves back to it. You can correct the First Occurrence Date by editing the symptom, but not to a day after an episode you have logged.
 
 If you set **Severity** to `None` and have not already filled them in, **Pain Scale** is set to `0` and **Impact Level** to `No Impact`, since those are almost always the values for an episode that caused no discomfort. Both remain editable, and anything you entered yourself is left alone. If you later change the severity to something else, only the values MediKeep filled in are cleared.
 
@@ -264,7 +264,7 @@ Store insurance policy details with type-specific coverage information:
 - **Effective Date** (required) - Coverage start date
 - **Expiration Date** - Coverage end date
 - **Status** (required) - Active, Inactive, Expired, or Pending
-- **Is Primary** - Whether this is your primary insurance
+- **Is Primary** - Whether this is your primary insurance of its type; you can have one for each type. Saving one as primary removes the mark from your other insurance of that type
 
 Depending on the insurance type, additional fields are available:
 
@@ -284,7 +284,7 @@ Manage emergency contact information for each patient:
 - **Secondary Phone** - Optional secondary phone
 - **Email** - Email address
 - **Address** - Contact's mailing address
-- **Is Primary** - Mark as the primary emergency contact
+- **Is Primary** - Mark as the primary emergency contact. There is one per patient: marking a contact removes the mark from the previous one
 - **Is Active** - Whether this contact is currently active
 - **Notes** - Additional notes
 

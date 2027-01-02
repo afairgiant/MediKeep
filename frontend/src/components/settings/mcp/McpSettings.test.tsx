@@ -69,10 +69,11 @@ import { authService } from '../../../services/auth/simpleAuthService';
 
 // Levels beyond what the server offers today, so the controls can be exercised
 const CATALOG: McpStatus['catalog'] = [
-  { category: 'patient', levels: ['none', 'read'] },
+  { category: 'patient', levels: ['none', 'read', 'write'] },
   { category: 'vitals', levels: ['none', 'read', 'write', 'delete'] },
   { category: 'allergies', levels: ['none'] },
   { category: 'directory', levels: ['none', 'read'] },
+  { category: 'documents', levels: ['none', 'read'] },
 ];
 
 const status = (overrides: Partial<McpStatus> = {}): McpStatus => ({
@@ -218,20 +219,51 @@ describe('switch, explanations and notices', () => {
 });
 
 describe('access matrix', () => {
+  test('up and down move between rows without changing a level', async () => {
+    setup();
+    await loaded();
+    const chosen = screen
+      .getAllByRole<HTMLInputElement>('radio')
+      .filter(input => input.checked && input.closest('.mcp-access-row'));
+
+    chosen[0].focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(chosen[1]).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}');
+    expect(chosen[0]).toHaveFocus();
+
+    for (const input of chosen) expect(input).toBeChecked();
+  });
+
+  test('marks only the rows that differ from the saved access', async () => {
+    setup();
+    await loaded();
+    const note = 'settings:mcp.matrix.savedLevel';
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+
+    await userEvent.click(radio('vitals', 'read'));
+    expect(screen.getAllByText(note)).toHaveLength(1);
+    expect(within(row('vitals')).getByText(note)).toBeInTheDocument();
+
+    await click('mcp.matrix.discard');
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+  });
+
   test('offers only the catalog levels', async () => {
     setup();
     await loaded();
 
-    expect(within(row('patient')).getAllByRole('radio')).toHaveLength(2);
+    expect(within(row('patient')).getAllByRole('radio')).toHaveLength(3);
     expect(within(row('vitals')).getAllByRole('radio')).toHaveLength(4);
     expect(
       within(row('allergies')).getByText('settings:mcp.matrix.notAvailable')
     ).toBeInTheDocument();
-    for (const category of ['patient', 'directory']) {
-      expect(
-        within(row(category)).getByText('settings:mcp.matrix.readOnly')
-      ).toBeInTheDocument();
-    }
+    expect(
+      within(row('documents')).getByText('settings:mcp.matrix.readOnly')
+    ).toBeInTheDocument();
+    expect(
+      within(row('patient')).queryByText('settings:mcp.matrix.readOnly')
+    ).not.toBeInTheDocument();
   });
 
   test('"set all" then saving a wider matrix asks for the password', async () => {
@@ -252,7 +284,12 @@ describe('access matrix', () => {
     );
 
     expect(setMcpAccess).toHaveBeenCalledWith(
-      { patient: 'read', vitals: 'delete', directory: 'read' },
+      {
+        patient: 'write',
+        vitals: 'delete',
+        directory: 'read',
+        documents: 'read',
+      },
       { current_password: 'pw' }
     );
   });

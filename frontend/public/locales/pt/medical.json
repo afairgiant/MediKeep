@@ -821,7 +821,7 @@
         "placeholder": "Selecione o tipo de seguro"
       },
       "isPrimary": {
-        "description": "Marque se este é o seu seguro principal (apenas para seguro médico)",
+        "description": "Marque se este é o seu seguro principal deste tipo",
         "label": "Seguro Principal"
       },
       "lensCoverage": {

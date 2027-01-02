@@ -114,7 +114,7 @@ Backup codes keep working after a `SECRET_KEY` change; authenticator codes do no
 
 ## AI access (MCP)
 
-AI access lets a user's AI agents work with their medical records through the Model Context Protocol. It is a preview: nothing about it appears unless the server was started with `FEATURE_MCP_ENABLED=true` (see the [Deployment Guide](../developer-guide/04-deployment.md)). What users do with it is in [MCP Integration](MCP-Integration.md).
+AI access lets a user's AI agents work with their medical records through the Model Context Protocol. It is off until an administrator turns it on, and nothing about it appears if the server was started with `FEATURE_MCP_ENABLED=false` (see the [Deployment Guide](../developer-guide/04-deployment.md)). What users do with it is in [MCP Integration](MCP-Integration.md).
 
 A user's records are reachable only when all of these hold: AI access is on for the server, an administrator has allowed the account, the user has switched it on, and the user's token permits it. You control the first two.
 
@@ -137,7 +137,7 @@ Two things revoke every token on the server without clearing any other AI access
 | **Allowed, off** | Allowed, but the user has not switched it on, or has switched it off. A token count means tokens still exist and work again if they switch it back on. |
 | **On, N tokens** | Allowed and switched on, with that many active tokens. |
 
-Tick users to **Allow**, **Disallow** or **Revoke tokens** for several at once. The selection is cleared when you search, filter or change page. The **All users** menu applies to every account that exists at that moment, whatever the search or filter shows, and asks you to confirm. Accounts created later start as not allowed.
+Tick users to **Allow**, **Disallow** or **Revoke tokens** for several at once; **Select all on this page** ticks everyone listed. Each button works when at least one ticked user needs it, and acts only on those: **Allow** on users not allowed yet, **Disallow** and **Revoke tokens** on allowed ones. The selection is cleared when you search, filter or change page. Accounts created later start as not allowed.
 
 **Manage** opens that user's dialog on its **Security** tab.
 

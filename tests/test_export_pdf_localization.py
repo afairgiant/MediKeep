@@ -207,7 +207,7 @@ class TestChoiceValuesTranslated:
 
     CASES = [
         ("medications", "route", ["oral", "injection", "topical", "intravenous", "intramuscular", "subcutaneous", "inhalation", "nasal", "rectal", "sublingual", "aural"]),
-        ("immunizations", "route", ["intradermal", "intramuscular", "subcutaneous", "oral", "nasal"]),
+        ("immunizations", "route", ["intradermal", "intramuscular", "subcutaneous", "oral", "nasal", "intravenous"]),
         ("vitals", "glucose_context", ["fasting", "before_meal", "after_meal", "random"]),
         ("treatments", "mode", ["simple", "advanced"]),
         ("insurance", "relationship_to_holder", ["self", "spouse", "child", "dependent", "other"]),

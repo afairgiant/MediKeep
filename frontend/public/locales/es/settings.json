@@ -320,7 +320,6 @@
     }
   },
   "mcp": {
-    "preview": "Vista previa",
     "insecure": "Esta página no usa HTTPS. Los tokens y los registros viajarían sin cifrar.",
     "saveFailed": "No se pudo guardar el cambio. Inténtelo de nuevo.",
     "categories": {
@@ -363,7 +362,8 @@
       "discard": "Descartar cambios",
       "warnTitle": "Algunos tokens dejarán de funcionar",
       "warnBody": "Estos tokens abarcan varios pacientes y necesitan acceder a sus datos para distinguirlos:",
-      "saveAnyway": "Guardar de todos modos"
+      "saveAnyway": "Guardar de todos modos",
+      "savedLevel": "Guardado: {{level}}"
     },
     "reauth": {
       "title": "Confirme que es usted",

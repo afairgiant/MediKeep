@@ -10,9 +10,9 @@ belong to "directory", and "documents" has its own rules (see app.mcp.records).
 """
 
 from dataclasses import dataclass
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, Sequence
 
-from sqlalchemy import Boolean, Date, Float, Integer, Numeric, String, Text
+from sqlalchemy import JSON, Boolean, Date, Float, Integer, Numeric, String, Text, Time
 from sqlalchemy.orm import selectinload
 
 from app.mcp.ids import PREFIXES
@@ -62,6 +62,8 @@ class Child:
     foreign_key: str
     fields: tuple[str, ...]
     order_by: tuple[str, ...]
+    # Set for rows an agent can change: shown with an id of this kind and updated_at
+    kind: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -78,6 +80,8 @@ class Category:
     descending: bool
     # Tried in order for the name shown when another record points here
     name_fields: tuple[str, ...]
+    # A list column whose items, joined, are the name when no name field has text
+    name_list: Optional[str] = None
     # Long text, shown by get_record only so a page stays small
     detail_fields: tuple[str, ...] = ()
     # Stand in for default_sort, in turn, where it is empty; default order only
@@ -90,8 +94,30 @@ class Category:
     # Directory kinds belong to nobody: they are not tied to a patient
     patient_scoped: bool = True
 
+    @property
+    def name_columns(self) -> tuple[str, ...]:
+        """The columns a name is read from, in the order name_of takes their values."""
+        return self.name_fields + ((self.name_list,) if self.name_list else ())
 
+    def name_of(self, values: Sequence[Any]) -> Optional[str]:
+        """The name a record is shown by when another record points to it, from the
+        values of name_columns: the first name field with text, else the items of the
+        list column joined."""
+        count = len(self.name_fields)
+        for value in values[:count]:
+            if value:
+                return str(value)
+        items = values[count] if self.name_list and len(values) > count else None
+        if isinstance(items, (list, tuple)):
+            return ", ".join(str(item) for item in items if item) or None
+        return None
+
+
+PRACTICE_REF = Ref("linked_practice", "practice_id", "practices")
 PRACTITIONER_REF = Ref("practitioner", "practitioner_id", "practitioners")
+CONDITION_REF = Ref("condition", "condition_id", "conditions")
+PHARMACY_REF = Ref("pharmacy", "pharmacy_id", "pharmacies")
+MEDICATION_REF = Ref("medication", "medication_id", "medications")
 
 REGISTRY: dict[str, Category] = {
     category.kind: category
@@ -114,7 +140,7 @@ REGISTRY: dict[str, Category] = {
             default_sort="onset_date",
             descending=True,
             name_fields=("allergen",),
-            refs=(Ref("medication", "medication_id", "medications"),),
+            refs=(MEDICATION_REF,),
         ),
         Category(
             kind="conditions",
@@ -164,7 +190,7 @@ REGISTRY: dict[str, Category] = {
             default_sort="effective_period_start",
             descending=True,
             name_fields=("medication_name",),
-            refs=(PRACTITIONER_REF, Ref("pharmacy", "pharmacy_id", "pharmacies")),
+            refs=(PRACTITIONER_REF, PHARMACY_REF),
         ),
         Category(
             kind="lab_results",
@@ -200,6 +226,7 @@ REGISTRY: dict[str, Category] = {
             children=(
                 Child(
                     key="components",
+                    kind="lab_components",
                     model=LabTestComponent,
                     foreign_key="lab_result_id",
                     fields=(
@@ -274,7 +301,7 @@ REGISTRY: dict[str, Category] = {
             default_sort="date",
             descending=True,
             name_fields=("procedure_name",),
-            refs=(PRACTITIONER_REF, Ref("condition", "condition_id", "conditions")),
+            refs=(PRACTITIONER_REF, CONDITION_REF),
         ),
         Category(
             kind="injuries",
@@ -331,6 +358,7 @@ REGISTRY: dict[str, Category] = {
             children=(
                 Child(
                     key="occurrences",
+                    kind="symptom_occurrences",
                     model=SymptomOccurrence,
                     foreign_key="symptom_id",
                     fields=(
@@ -385,11 +413,11 @@ REGISTRY: dict[str, Category] = {
             refs=(PRACTITIONER_REF,),
         ),
         Category(
-            kind="encounters",
-            scope="encounters",
+            kind="visits",
+            scope="visits",
             model=Encounter,
             entity_type=EntityType.ENCOUNTER,
-            label="Encounter",
+            label="Visit",
             fields=(
                 "reason",
                 "date",
@@ -435,7 +463,7 @@ REGISTRY: dict[str, Category] = {
             default_sort="start_date",
             descending=True,
             name_fields=("treatment_name",),
-            refs=(PRACTITIONER_REF, Ref("condition", "condition_id", "conditions")),
+            refs=(PRACTITIONER_REF, CONDITION_REF),
         ),
         Category(
             kind="medical_equipment",
@@ -537,6 +565,7 @@ REGISTRY: dict[str, Category] = {
             children=(
                 Child(
                     key="conditions",
+                    kind="family_conditions",
                     model=FamilyCondition,
                     foreign_key="family_member_id",
                     fields=(
@@ -576,6 +605,8 @@ REGISTRY: dict[str, Category] = {
             default_sort="study_date",
             descending=True,
             name_fields=("title", "study_description"),
+            # An unnamed study is named by its modality codes, as ImagingStudy.display_name does
+            name_list="modalities",
             refs=(PRACTITIONER_REF,),
         ),
         Category(
@@ -609,7 +640,7 @@ REGISTRY: dict[str, Category] = {
             default_sort="name",
             descending=False,
             name_fields=("name",),
-            refs=(Ref("linked_practice", "practice_id", "practices"),),
+            refs=(PRACTICE_REF,),
             computed={
                 "specialty": lambda row: (
                     row.specialty_rel.name if row.specialty_rel else None
@@ -689,7 +720,11 @@ DOCUMENT_MODEL = EntityFile
 # Every kind a tool can be asked about, in display order
 KINDS: tuple[str, ...] = tuple(REGISTRY) + (DOCUMENT_KIND,)
 
-# "patient" is not a kind: list_patients serves it
+# A patient is not a kind (list_records does not take it): list_patients serves it, and
+# get_record opens one by the id list_patients gave
+PATIENT_KIND = "patients"
+GET_KINDS: tuple[str, ...] = KINDS + (PATIENT_KIND,)
+
 LABELS = {
     **{kind: spec.label for kind, spec in REGISTRY.items()},
     DOCUMENT_KIND: DOCUMENT_LABEL,
@@ -701,10 +736,16 @@ def scope_of(kind: str) -> str:
 
 
 def column_kind(model: type, name: str) -> Optional[str]:
-    """How a column filters and sorts: str, number, bool, date or datetime; None if not at all."""
+    """How a column filters and sorts: str, number, bool, date, datetime, time (filters
+    only) or tags (filters only); None if not at all."""
     column_type = model.__table__.columns[name].type
     if isinstance(column_type, Boolean):
         return "bool"
+    if isinstance(column_type, Time):
+        return "time"
+    # The tag lists only: other JSON holds nested data, which a filter cannot reach
+    if isinstance(column_type, JSON) and name == "tags":
+        return "tags"
     if isinstance(column_type, UtcDateTime):
         return "datetime"
     if isinstance(column_type, Date):
@@ -713,12 +754,18 @@ def column_kind(model: type, name: str) -> Optional[str]:
         return "number"
     if isinstance(column_type, (String, Text)):
         return "str"
-    return None  # JSON, time and the like
+    return None  # Other JSON and the like
 
 
 def _check() -> None:
     """Fail at import if the registry names a column that is not there."""
     kinds = [kind for kind in REGISTRY] + [DOCUMENT_KIND]
+    kinds += [
+        child.kind
+        for spec in REGISTRY.values()
+        for child in spec.children
+        if child.kind
+    ]
     missing = [kind for kind in kinds if kind not in PREFIXES]
     if missing or len(set(PREFIXES.values())) != len(PREFIXES):
         raise RuntimeError(f"Opaque id prefixes are missing or repeated: {missing}")
@@ -731,7 +778,7 @@ def _check() -> None:
         named = (
             list(spec.fields)
             + list(spec.detail_fields)
-            + list(spec.name_fields)
+            + list(spec.name_columns)
             + [spec.default_sort, *spec.sort_fallbacks]
             + [ref.column for ref in spec.refs]
         )
@@ -745,6 +792,8 @@ def _check() -> None:
                 )
         for child in spec.children:
             child_columns = child.model.__table__.columns
+            if child.kind and "updated_at" not in child_columns:
+                raise RuntimeError(f"{spec.kind}.{child.key}: no updated_at column")
             for name in (*child.fields, child.foreign_key, *child.order_by):
                 if name not in child_columns:
                     raise RuntimeError(

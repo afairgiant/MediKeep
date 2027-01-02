@@ -1,9 +1,11 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, field_serializer, field_validator
 
+from app.core.utils.datetime_utils import get_facility_timezone
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_text
 
 
 def serialize_datetime_utc(value: Optional[datetime]) -> Optional[str]:
@@ -18,6 +20,9 @@ def serialize_datetime_utc(value: Optional[datetime]) -> Optional[str]:
 
 
 VALID_GLUCOSE_CONTEXTS = {"fasting", "before_meal", "after_meal", "random"}
+
+# How far ahead of the server's clock a reading may be dated, as client clocks differ
+RECORDED_DATE_ALLOWANCE = timedelta(minutes=5)
 
 BMI_MIN = 10.0
 BMI_MAX = 100.0
@@ -38,7 +43,159 @@ def _validate_glucose_context_strict(v):
     return v
 
 
-class VitalsBase(BaseModel):
+class _VitalsFieldChecks(BaseModel):
+    """Field rules shared by create and update, so an update cannot save a value
+    that a create would refuse. Each schema declares the fields itself."""
+
+    _trim_text = trim_text("location", "device_used", "notes")
+
+    @field_validator("recorded_date", check_fields=False)
+    @classmethod
+    def validate_recorded_date(cls, v):
+        """A reading cannot be dated in the future. A time without a zone is read in
+        the facility zone, as to_utc reads it when the reading is stored."""
+        if v is not None:
+            moment = v if v.tzinfo else v.replace(tzinfo=get_facility_timezone())
+            if moment > datetime.now(timezone.utc) + RECORDED_DATE_ALLOWANCE:
+                raise ValueError("Date cannot be in the future")
+        return v
+
+    @field_validator("systolic_bp", check_fields=False)
+    @classmethod
+    def validate_systolic_bp(cls, v):
+        """Validate systolic blood pressure"""
+        if v is not None:
+            if v < 60 or v > 250:
+                raise ValueError("Systolic blood pressure must be between 60-250 mmHg")
+        return v
+
+    @field_validator("diastolic_bp", check_fields=False)
+    @classmethod
+    def validate_diastolic_bp(cls, v):
+        """Validate diastolic blood pressure"""
+        if v is not None:
+            if v < 30 or v > 150:
+                raise ValueError("Diastolic blood pressure must be between 30-150 mmHg")
+        return v
+
+    @field_validator("heart_rate", check_fields=False)
+    @classmethod
+    def validate_heart_rate(cls, v):
+        """Validate heart rate"""
+        if v is not None:
+            if v < 30 or v > 250:
+                raise ValueError("Heart rate must be between 30-250 bpm")
+        return v
+
+    @field_validator("temperature", check_fields=False)
+    @classmethod
+    def validate_temperature(cls, v):
+        """Validate temperature (stored as Fahrenheit, converted from user's preferred units)"""
+        if v is not None:
+            if v < 80.0 or v > 115.0:
+                raise ValueError("Temperature must be between 80-115°F")
+        return v
+
+    @field_validator("weight", check_fields=False)
+    @classmethod
+    def validate_weight(cls, v):
+        """Validate weight (stored as pounds, converted from user's preferred units)"""
+        if v is not None:
+            # Allow up to 2 decimal places for precision from metric conversion
+            if v < 1.0 or v > 992.0:
+                raise ValueError("Weight must be between 1-992 lbs")
+        return v
+
+    @field_validator("height", check_fields=False)
+    @classmethod
+    def validate_height(cls, v):
+        """Validate height (stored as inches, converted from user's preferred units)"""
+        if v is not None:
+            # Allow up to 2 decimal places for precision from metric conversion
+            if v < HEIGHT_MIN or v > HEIGHT_MAX:
+                raise ValueError("Height must be between 12-108 inches")
+        return v
+
+    @field_validator("oxygen_saturation", check_fields=False)
+    @classmethod
+    def validate_oxygen_saturation(cls, v):
+        """Validate oxygen saturation percentage"""
+        if v is not None:
+            if v < 70.0 or v > 100.0:
+                raise ValueError("Oxygen saturation must be between 70-100%")
+        return v
+
+    @field_validator("respiratory_rate", check_fields=False)
+    @classmethod
+    def validate_respiratory_rate(cls, v):
+        """Validate respiratory rate"""
+        if v is not None:
+            if v < 8 or v > 50:
+                raise ValueError("Respiratory rate must be between 8-50 breaths/min")
+        return v
+
+    @field_validator("blood_glucose", check_fields=False)
+    @classmethod
+    def validate_blood_glucose(cls, v):
+        """Validate blood glucose (mg/dL)"""
+        if v is not None:
+            if v < 20.0 or v > 800.0:
+                raise ValueError("Blood glucose must be between 20-800 mg/dL")
+        return v
+
+    @field_validator("a1c", check_fields=False)
+    @classmethod
+    def validate_a1c(cls, v):
+        """Validate hemoglobin A1C (%)"""
+        if v is not None:
+            if v < 0.0 or v > 20.0:
+                raise ValueError("A1C must be between 0-20%")
+        return v
+
+    @field_validator("bmi", check_fields=False)
+    @classmethod
+    def validate_bmi(cls, v):
+        """Validate BMI"""
+        if v is not None:
+            if v < BMI_MIN or v > BMI_MAX:
+                raise ValueError(f"BMI must be between {BMI_MIN:g}-{BMI_MAX:g}")
+        return v
+
+    @field_validator("pain_scale", check_fields=False)
+    @classmethod
+    def validate_pain_scale(cls, v):
+        """Validate pain scale (0-10)"""
+        if v is not None:
+            if v < 0 or v > 10:
+                raise ValueError("Pain scale must be between 0-10")
+        return v
+
+    @field_validator("notes", check_fields=False)
+    @classmethod
+    def validate_notes(cls, v):
+        """Validate notes"""
+        if v and len(v.strip()) > 5000:
+            raise ValueError("Notes must be 5000 characters or fewer")
+        return v.strip() if v else None
+
+    @field_validator("location", check_fields=False)
+    @classmethod
+    def validate_location(cls, v):
+        """Validate location"""
+        if v and len(v.strip()) > 100:
+            raise ValueError("Location must be 100 characters or fewer")
+        return v.strip() if v else None
+
+    @field_validator("device_used", check_fields=False)
+    @classmethod
+    def validate_device_used(cls, v):
+        """Validate device used"""
+        if v and len(v.strip()) > 100:
+            raise ValueError("Device used must be 100 characters or fewer")
+        return v.strip() if v else None
+
+
+class VitalsBase(_VitalsFieldChecks):
     """Base schema for Vitals"""
 
     recorded_date: datetime
@@ -62,98 +219,6 @@ class VitalsBase(BaseModel):
     patient_id: int
     practitioner_id: Optional[int] = None
 
-    @field_validator("systolic_bp")
-    @classmethod
-    def validate_systolic_bp(cls, v):
-        """Validate systolic blood pressure"""
-        if v is not None:
-            if v < 60 or v > 250:
-                raise ValueError("Systolic blood pressure must be between 60-250 mmHg")
-        return v
-
-    @field_validator("diastolic_bp")
-    @classmethod
-    def validate_diastolic_bp(cls, v):
-        """Validate diastolic blood pressure"""
-        if v is not None:
-            if v < 30 or v > 150:
-                raise ValueError("Diastolic blood pressure must be between 30-150 mmHg")
-        return v
-
-    @field_validator("heart_rate")
-    @classmethod
-    def validate_heart_rate(cls, v):
-        """Validate heart rate"""
-        if v is not None:
-            if v < 30 or v > 250:
-                raise ValueError("Heart rate must be between 30-250 bpm")
-        return v
-
-    @field_validator("temperature")
-    @classmethod
-    def validate_temperature(cls, v):
-        """Validate temperature (stored as Fahrenheit, converted from user's preferred units)"""
-        if v is not None:
-            if v < 80.0 or v > 115.0:
-                raise ValueError("Temperature must be between 80-115°F")
-        return v
-
-    @field_validator("weight")
-    @classmethod
-    def validate_weight(cls, v):
-        """Validate weight (stored as pounds, converted from user's preferred units)"""
-        if v is not None:
-            # Allow up to 2 decimal places for precision from metric conversion
-            if v < 1.0 or v > 992.0:
-                raise ValueError("Weight must be between 1-992 lbs")
-        return v
-
-    @field_validator("height")
-    @classmethod
-    def validate_height(cls, v):
-        """Validate height (stored as inches, converted from user's preferred units)"""
-        if v is not None:
-            # Allow up to 2 decimal places for precision from metric conversion
-            if v < HEIGHT_MIN or v > HEIGHT_MAX:
-                raise ValueError("Height must be between 12-108 inches")
-        return v
-
-    @field_validator("oxygen_saturation")
-    @classmethod
-    def validate_oxygen_saturation(cls, v):
-        """Validate oxygen saturation percentage"""
-        if v is not None:
-            if v < 70.0 or v > 100.0:
-                raise ValueError("Oxygen saturation must be between 70-100%")
-        return v
-
-    @field_validator("respiratory_rate")
-    @classmethod
-    def validate_respiratory_rate(cls, v):
-        """Validate respiratory rate"""
-        if v is not None:
-            if v < 8 or v > 50:
-                raise ValueError("Respiratory rate must be between 8-50 breaths/min")
-        return v
-
-    @field_validator("blood_glucose")
-    @classmethod
-    def validate_blood_glucose(cls, v):
-        """Validate blood glucose (mg/dL)"""
-        if v is not None:
-            if v < 20.0 or v > 800.0:
-                raise ValueError("Blood glucose must be between 20-800 mg/dL")
-        return v
-
-    @field_validator("a1c")
-    @classmethod
-    def validate_a1c(cls, v):
-        """Validate hemoglobin A1C (%)"""
-        if v is not None:
-            if v < 0.0 or v > 20.0:
-                raise ValueError("A1C must be between 0-20%")
-        return v
-
     @field_validator("glucose_context")
     @classmethod
     def normalize_glucose_context(cls, v):
@@ -161,48 +226,6 @@ class VitalsBase(BaseModel):
         if v is not None and isinstance(v, str):
             v = v.strip().lower()
         return v
-
-    @field_validator("bmi")
-    @classmethod
-    def validate_bmi(cls, v):
-        """Validate BMI"""
-        if v is not None:
-            if v < BMI_MIN or v > BMI_MAX:
-                raise ValueError(f"BMI must be between {BMI_MIN:g}-{BMI_MAX:g}")
-        return v
-
-    @field_validator("pain_scale")
-    @classmethod
-    def validate_pain_scale(cls, v):
-        """Validate pain scale (0-10)"""
-        if v is not None:
-            if v < 0 or v > 10:
-                raise ValueError("Pain scale must be between 0-10")
-        return v
-
-    @field_validator("notes")
-    @classmethod
-    def validate_notes(cls, v):
-        """Validate notes"""
-        if v and len(v.strip()) > 5000:
-            raise ValueError("Notes must be 5000 characters or fewer")
-        return v.strip() if v else None
-
-    @field_validator("location")
-    @classmethod
-    def validate_location(cls, v):
-        """Validate location"""
-        if v and len(v.strip()) > 100:
-            raise ValueError("Location must be less than 100 characters")
-        return v.strip() if v else None
-
-    @field_validator("device_used")
-    @classmethod
-    def validate_device_used(cls, v):
-        """Validate device used"""
-        if v and len(v.strip()) > 100:
-            raise ValueError("Device used must be less than 100 characters")
-        return v.strip() if v else None
 
 
 class VitalsCreate(VitalsBase):
@@ -221,7 +244,7 @@ class VitalsCreate(VitalsBase):
         return _validate_glucose_context_strict(v)
 
 
-class VitalsUpdate(BaseModel):
+class VitalsUpdate(_VitalsFieldChecks):
     """Schema for updating existing vitals"""
 
     recorded_date: Optional[datetime] = None

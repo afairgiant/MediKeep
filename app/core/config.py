@@ -475,10 +475,12 @@ class Settings:  # App Info
     TRUSTED_DEVICE_COOKIE_NAME: str = "medapp_trusted_device"
 
     # MCP (Model Context Protocol) server - see docs/developer-guide/mcp-design.md.
-    # FEATURE_MCP_ENABLED is the limited-rollout preview flag: off, the feature does
-    # not exist (every MCP route answers 404) and startup turns the instance switch
-    # off. Parsed strictly like the auth flags: a misread value must not open it.
-    FEATURE_MCP_ENABLED: bool = _strict_bool("FEATURE_MCP_ENABLED")
+    # FEATURE_MCP_ENABLED is the operator's kill switch: off, the feature does not
+    # exist (every MCP route answers 404) and startup revokes every token and turns
+    # the instance switch off. On by default; the instance, per-user and user
+    # switches stay off. Parsed strictly like the auth flags: a misread value must
+    # not be guessed at.
+    FEATURE_MCP_ENABLED: bool = _strict_bool("FEATURE_MCP_ENABLED", default=True)
     # Allows MCP over plain HTTP from non-loopback clients. Off by default: bearer
     # tokens and medical records must not cross a network unencrypted.
     MCP_ALLOW_INSECURE_HTTP: bool = _strict_bool("MCP_ALLOW_INSECURE_HTTP")

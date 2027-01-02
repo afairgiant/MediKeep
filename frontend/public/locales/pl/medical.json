@@ -823,7 +823,7 @@
         "placeholder": "Wybierz rodzaj ubezpieczenia"
       },
       "isPrimary": {
-        "description": "Zaznacz, jeśli jest to twoje główne ubezpieczenie (tylko zdrowotne)",
+        "description": "Zaznacz, jeśli jest to twoje główne ubezpieczenie tego typu",
         "label": "Główne ubezpieczenie"
       },
       "lensCoverage": {

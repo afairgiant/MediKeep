@@ -10,7 +10,6 @@ import {
   Checkbox,
   Group,
   Loader,
-  Menu,
   Pagination,
   Select,
   Stack,
@@ -19,12 +18,7 @@ import {
   Title,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
-import {
-  IconAlertCircle,
-  IconChevronDown,
-  IconSearch,
-  IconUserCog,
-} from '@tabler/icons-react';
+import { IconAlertCircle, IconSearch, IconUserCog } from '@tabler/icons-react';
 import { ResponsiveTable } from '../../adapters/ResponsiveTable';
 import {
   allowMcpUsers,
@@ -33,7 +27,6 @@ import {
   revokeMcpUsersTokens,
   type McpAdminUserList,
   type McpAdminUserRow,
-  type McpBulkTarget,
   type McpStatusFilter,
 } from '../../../services/api/mcpAdminApi';
 import logger from '../../../services/logger';
@@ -70,7 +63,7 @@ interface McpUsersPanelProps {
   onManage: (_userId: number) => void;
 }
 
-/** Which users may use AI access (MCP), with actions on several or all of them. */
+/** Which users may use AI access (MCP), with actions on several of them. */
 const McpUsersPanel = ({ revision, onManage }: McpUsersPanelProps) => {
   const { t } = useTranslation(['admin', 'shared']);
   const [searchText, setSearchText] = useState('');
@@ -132,10 +125,21 @@ const McpUsersPanel = ({ revision, onManage }: McpUsersPanelProps) => {
   // Rows for an earlier search or page are not shown, so they cannot be ticked
   const list = data?.query === query ? data.list : null;
   const items = list?.items ?? [];
-  const chosen = items.filter(u => selected.includes(u.id)).map(u => u.id);
+  const chosen = items.filter(u => selected.includes(u.id));
+  // Each action goes only to the selected users it would change
+  const idsWhere = (applies: (_user: McpAdminUserRow) => boolean) =>
+    chosen.filter(applies).map(u => u.id);
+  const targets = {
+    allow: idsWhere(u => !u.allowed),
+    disallow: idsWhere(u => u.allowed),
+    revoke: idsWhere(u => u.allowed || u.active_tokens > 0),
+  };
   const allChosen = items.length > 0 && chosen.length === items.length;
 
-  const apply = async (action: McpBulkAction, target: McpBulkTarget) => {
+  const apply = async (
+    action: McpBulkAction,
+    target: { user_ids: number[] }
+  ) => {
     setBusy(true);
     try {
       const result = await CALLS[action](target);
@@ -277,56 +281,15 @@ const McpUsersPanel = ({ revision, onManage }: McpUsersPanelProps) => {
       return <Text c="dimmed">{t('mcp.users.empty')}</Text>;
     }
     return (
-      <Stack gap="sm">
-        <Group justify="space-between" wrap="wrap">
-          <Checkbox
-            label={t('mcp.users.selectPage')}
-            checked={allChosen}
-            indeterminate={chosen.length > 0 && !allChosen}
-            onChange={event =>
-              setSelected(
-                event.currentTarget.checked ? items.map(u => u.id) : []
-              )
-            }
-          />
-          {chosen.length > 0 && (
-            <Group gap="xs">
-              <Text size="sm">
-                {t('mcp.users.selected', { count: chosen.length })}
-              </Text>
-              <Button
-                variant="default"
-                disabled={busy}
-                onClick={() => void apply('allow', { user_ids: chosen })}
-              >
-                {t('mcp.users.actions.allow')}
-              </Button>
-              {(['disallow', 'revoke'] as const).map(action => (
-                <Button
-                  key={action}
-                  variant="light"
-                  color="red"
-                  disabled={busy}
-                  onClick={() =>
-                    setPending({ action, target: { user_ids: chosen } })
-                  }
-                >
-                  {t(`mcp.users.actions.${action}`)}
-                </Button>
-              ))}
-            </Group>
-          )}
-        </Group>
-        <ResponsiveTable
-          data={rows}
-          columns={columns}
-          // One server page is shown, so sorting it would mislead
-          sortable={false}
-          pagination={false}
-          allFieldsOnCards
-          aria-label={t('mcp.users.title')}
-        />
-      </Stack>
+      <ResponsiveTable
+        data={rows}
+        columns={columns}
+        // One server page is shown, so sorting it would mislead
+        sortable={false}
+        pagination={false}
+        allFieldsOnCards
+        aria-label={t('mcp.users.title')}
+      />
     );
   };
 
@@ -335,32 +298,7 @@ const McpUsersPanel = ({ revision, onManage }: McpUsersPanelProps) => {
   return (
     <Card withBorder radius="md" padding="lg">
       <Stack gap="sm">
-        <Group justify="space-between" wrap="wrap">
-          <Title order={4}>{t('mcp.users.title')}</Title>
-          <Menu position="bottom-end">
-            <Menu.Target>
-              <Button
-                variant="default"
-                rightSection={<IconChevronDown size={16} />}
-                disabled={busy}
-              >
-                {t('mcp.users.allUsersMenu')}
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              {(['allow', 'disallow', 'revoke'] as const).map(action => (
-                <Menu.Item
-                  key={action}
-                  color={action === 'allow' ? undefined : 'red'}
-                  // Confirmed even for allowing: it opens access to everyone
-                  onClick={() => setPending({ action, target: { all: true } })}
-                >
-                  {t(`mcp.users.allActions.${action}`)}
-                </Menu.Item>
-              ))}
-            </Menu.Dropdown>
-          </Menu>
-        </Group>
+        <Title order={4}>{t('mcp.users.title')}</Title>
 
         <Group gap="sm" wrap="wrap">
           <TextInput
@@ -390,6 +328,47 @@ const McpUsersPanel = ({ revision, onManage }: McpUsersPanelProps) => {
           />
         </Group>
 
+        <Group justify="space-between" wrap="wrap">
+          <Checkbox
+            label={t('mcp.users.selectPage')}
+            checked={allChosen}
+            indeterminate={chosen.length > 0 && !allChosen}
+            disabled={items.length === 0}
+            onChange={event =>
+              setSelected(
+                event.currentTarget.checked ? items.map(u => u.id) : []
+              )
+            }
+          />
+          <Group gap="xs">
+            {chosen.length > 0 && (
+              <Text size="sm">
+                {t('mcp.users.selected', { count: chosen.length })}
+              </Text>
+            )}
+            <Button
+              variant="default"
+              disabled={busy || targets.allow.length === 0}
+              onClick={() => void apply('allow', { user_ids: targets.allow })}
+            >
+              {t('mcp.users.actions.allow')}
+            </Button>
+            {(['disallow', 'revoke'] as const).map(action => (
+              <Button
+                key={action}
+                variant="light"
+                color="red"
+                disabled={busy || targets[action].length === 0}
+                onClick={() =>
+                  setPending({ action, user_ids: targets[action] })
+                }
+              >
+                {t(`mcp.users.actions.${action}`)}
+              </Button>
+            ))}
+          </Group>
+        </Group>
+
         {body()}
 
         {total > PER_PAGE && (
@@ -406,7 +385,9 @@ const McpUsersPanel = ({ revision, onManage }: McpUsersPanelProps) => {
         <McpBulkConfirm
           pending={pending}
           busy={busy}
-          onConfirm={() => void apply(pending.action, pending.target)}
+          onConfirm={() =>
+            void apply(pending.action, { user_ids: pending.user_ids })
+          }
           onCancel={() => setPending(null)}
         />
       )}

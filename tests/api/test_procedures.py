@@ -224,6 +224,82 @@ class TestProceduresAPI:
         assert data["notes"] == "Arthroscopic meniscus repair completed successfully"
         assert data["procedure_name"] == "Knee Arthroscopy"  # Unchanged
 
+    def test_duration_is_bounded_on_create_and_update(
+        self, client: TestClient, user_with_patient, authenticated_headers
+    ):
+        """A duration is a whole number of minutes the integer column can hold."""
+        base = {
+            "patient_id": user_with_patient["patient"].id,
+            "procedure_name": "Long Surgery",
+            "date": "2024-01-15",
+            "status": "completed",
+        }
+        largest = 2**31 - 1
+
+        too_long = client.post(
+            "/api/v1/procedures/",
+            json={**base, "procedure_duration": largest + 1},
+            headers=authenticated_headers,
+        )
+        created = client.post(
+            "/api/v1/procedures/",
+            json={**base, "procedure_duration": largest},
+            headers=authenticated_headers,
+        )
+        changed = client.put(
+            f"/api/v1/procedures/{created.json()['id']}",
+            json={"procedure_duration": largest + 1},
+            headers=authenticated_headers,
+        )
+
+        assert too_long.status_code == 422
+        assert created.status_code == 200
+        assert created.json()["procedure_duration"] == largest
+        assert changed.status_code == 422
+
+    def test_text_is_trimmed_and_text_of_only_spaces_is_no_value(
+        self, client: TestClient, user_with_patient, authenticated_headers
+    ):
+        """The same rule on create and update: no outer spaces, blank is null."""
+        base = {
+            "patient_id": user_with_patient["patient"].id,
+            "date": "2024-01-15",
+            "status": "completed",
+        }
+
+        created = client.post(
+            "/api/v1/procedures/",
+            json={
+                **base,
+                "procedure_name": "  Knee Surgery  ",
+                "facility": " Clinic ",
+                "notes": "   ",
+                "description": "",
+            },
+            headers=authenticated_headers,
+        )
+        procedure_id = created.json()["id"]
+        changed = client.put(
+            f"/api/v1/procedures/{procedure_id}",
+            json={"notes": "  Healing well ", "facility": "   "},
+            headers=authenticated_headers,
+        )
+        nameless = client.put(
+            f"/api/v1/procedures/{procedure_id}",
+            json={"procedure_name": "   "},
+            headers=authenticated_headers,
+        )
+
+        assert created.status_code == 200
+        assert created.json()["procedure_name"] == "Knee Surgery"
+        assert created.json()["facility"] == "Clinic"
+        assert created.json()["notes"] is None
+        assert created.json()["description"] is None
+        assert changed.status_code == 200
+        assert changed.json()["notes"] == "Healing well"
+        assert changed.json()["facility"] is None
+        assert nameless.status_code == 422
+
     def test_delete_procedure(
         self, client: TestClient, user_with_patient, authenticated_headers
     ):

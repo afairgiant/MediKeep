@@ -3,6 +3,7 @@ from typing import List, Optional, Tuple
 from sqlalchemy import and_
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.database.row_locks import add_in_id_order
 from app.core.http.error_handling import ConflictException
 from app.crud.base import CRUDBase
 from app.crud.base_tags import TagFilterMixin
@@ -206,7 +207,7 @@ class CRUDTreatmentMedication(
         created = []
         skipped = []
 
-        for medication_id in bulk_data.medication_ids:
+        for medication_id in dict.fromkeys(bulk_data.medication_ids):
             existing = self.get_by_treatment_and_medication(
                 db, treatment_id=treatment_id, medication_id=medication_id
             )
@@ -219,10 +220,10 @@ class CRUDTreatmentMedication(
                 medication_id=medication_id,
                 relevance_note=bulk_data.relevance_note,
             )
-            db.add(relationship)
             created.append(relationship)
 
         if created:
+            add_in_id_order(db, created, "medication_id")
             db.commit()
             for rel in created:
                 db.refresh(rel)
@@ -301,7 +302,7 @@ class CRUDTreatmentEncounter(
         created = []
         skipped = []
 
-        for encounter_id in bulk_data.encounter_ids:
+        for encounter_id in dict.fromkeys(bulk_data.encounter_ids):
             existing = self.get_by_treatment_and_encounter(
                 db, treatment_id=treatment_id, encounter_id=encounter_id
             )
@@ -314,10 +315,10 @@ class CRUDTreatmentEncounter(
                 encounter_id=encounter_id,
                 relevance_note=bulk_data.relevance_note,
             )
-            db.add(relationship)
             created.append(relationship)
 
         if created:
+            add_in_id_order(db, created, "encounter_id")
             db.commit()
             for rel in created:
                 db.refresh(rel)
@@ -406,7 +407,7 @@ class CRUDTreatmentLabResult(
         created = []
         skipped = []
 
-        for lab_result_id in bulk_data.lab_result_ids:
+        for lab_result_id in dict.fromkeys(bulk_data.lab_result_ids):
             existing = self.get_by_treatment_and_lab_result(
                 db, treatment_id=treatment_id, lab_result_id=lab_result_id
             )
@@ -420,10 +421,10 @@ class CRUDTreatmentLabResult(
                 purpose=bulk_data.purpose,
                 relevance_note=bulk_data.relevance_note,
             )
-            db.add(relationship)
             created.append(relationship)
 
         if created:
+            add_in_id_order(db, created, "lab_result_id")
             db.commit()
             for rel in created:
                 db.refresh(rel)
@@ -499,7 +500,7 @@ class CRUDTreatmentEquipment(
         created = []
         skipped = []
 
-        for equipment_id in bulk_data.equipment_ids:
+        for equipment_id in dict.fromkeys(bulk_data.equipment_ids):
             existing = self.get_by_treatment_and_equipment(
                 db, treatment_id=treatment_id, equipment_id=equipment_id
             )
@@ -512,10 +513,10 @@ class CRUDTreatmentEquipment(
                 equipment_id=equipment_id,
                 relevance_note=bulk_data.relevance_note,
             )
-            db.add(relationship)
             created.append(relationship)
 
         if created:
+            add_in_id_order(db, created, "equipment_id")
             db.commit()
             for rel in created:
                 db.refresh(rel)

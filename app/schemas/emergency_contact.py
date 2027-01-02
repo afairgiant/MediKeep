@@ -11,9 +11,83 @@ from pydantic import (
 
 from app.schemas.validators import validate_phone_number
 from app.schemas.read_model import read_model
+from app.schemas.text_fields import trim_name, trim_text
+
+CONTACT_RELATIONSHIPS = (
+    "spouse",
+    "parent",
+    "mother",
+    "father",
+    "child",
+    "son",
+    "daughter",
+    "sibling",
+    "brother",
+    "sister",
+    "grandparent",
+    "grandmother",
+    "grandfather",
+    "grandchild",
+    "grandson",
+    "granddaughter",
+    "aunt",
+    "uncle",
+    "cousin",
+    "friend",
+    "neighbor",
+    "caregiver",
+    "guardian",
+    "partner",
+    "other",
+)
 
 
-class EmergencyContactBase(BaseModel):
+class _ContactFieldChecks(BaseModel):
+    """Field rules shared by create and update, so the two cannot drift. Each schema
+    declares the fields itself."""
+
+    _trim_names = trim_name("name", "relationship")
+    _trim_texts = trim_text("email", "address", "notes")
+
+    @field_validator("relationship", check_fields=False)
+    @classmethod
+    def validate_relationship(cls, v):
+        if v is None:
+            return v
+        if v.lower() not in CONTACT_RELATIONSHIPS:
+            raise ValueError(
+                f"Relationship must be one of: {', '.join(CONTACT_RELATIONSHIPS)}"
+            )
+        return v.lower()
+
+    @field_validator("phone_number", mode="before", check_fields=False)
+    @classmethod
+    def require_phone_number(cls, v):
+        """Say what is wrong: the shared phone validator turns blank into None."""
+        if v is None or (isinstance(v, str) and not v.strip()):
+            raise ValueError("Phone number is required")
+        return v
+
+    @field_validator(
+        "phone_number", "secondary_phone", mode="before", check_fields=False
+    )
+    @classmethod
+    def validate_phone_number_field(cls, v):
+        """Validate phone number using shared validator."""
+        return validate_phone_number(v, field_name="Phone number")
+
+    @field_validator("email", check_fields=False)
+    @classmethod
+    def validate_email(cls, v):
+        if v is not None and v.strip():
+            email_pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
+            if not re.match(email_pattern, v.strip()):
+                raise ValueError("Invalid email format")
+            return v.strip().lower()
+        return v
+
+
+class EmergencyContactBase(_ContactFieldChecks):
     name: str = Field(
         ..., min_length=2, max_length=100, description="Full name of emergency contact"
     )
@@ -42,64 +116,12 @@ class EmergencyContactBase(BaseModel):
         None, max_length=5000, description="Additional notes about the contact"
     )
 
-    @field_validator("relationship")
-    @classmethod
-    def validate_relationship(cls, v):
-        valid_relationships = [
-            "spouse",
-            "parent",
-            "mother",
-            "father",
-            "child",
-            "son",
-            "daughter",
-            "sibling",
-            "brother",
-            "sister",
-            "grandparent",
-            "grandmother",
-            "grandfather",
-            "grandchild",
-            "grandson",
-            "granddaughter",
-            "aunt",
-            "uncle",
-            "cousin",
-            "friend",
-            "neighbor",
-            "caregiver",
-            "guardian",
-            "partner",
-            "other",
-        ]
-        if v.lower() not in valid_relationships:
-            raise ValueError(
-                f"Relationship must be one of: {', '.join(valid_relationships)}"
-            )
-        return v.lower()
-
-    @field_validator("phone_number", "secondary_phone", mode="before")
-    @classmethod
-    def validate_phone_number_field(cls, v):
-        """Validate phone number using shared validator."""
-        return validate_phone_number(v, field_name="Phone number")
-
-    @field_validator("email")
-    @classmethod
-    def validate_email(cls, v):
-        if v is not None and v.strip():
-            email_pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
-            if not re.match(email_pattern, v.strip()):
-                raise ValueError("Invalid email format")
-            return v.strip().lower()
-        return v
-
 
 class EmergencyContactCreate(EmergencyContactBase):
     pass
 
 
-class EmergencyContactUpdate(BaseModel):
+class EmergencyContactUpdate(_ContactFieldChecks):
     name: Optional[str] = Field(None, min_length=2, max_length=100)
     relationship: Optional[str] = Field(None, min_length=2, max_length=50)
     phone_number: Optional[str] = Field(None, max_length=20)
@@ -110,58 +132,13 @@ class EmergencyContactUpdate(BaseModel):
     address: Optional[str] = Field(None, max_length=500)
     notes: Optional[str] = Field(None, max_length=5000)
 
-    @field_validator("relationship")
+    @field_validator("name", "relationship", "is_primary", "is_active")
     @classmethod
-    def validate_relationship(cls, v):
-        if v is not None:
-            valid_relationships = [
-                "spouse",
-                "parent",
-                "mother",
-                "father",
-                "child",
-                "son",
-                "daughter",
-                "sibling",
-                "brother",
-                "sister",
-                "grandparent",
-                "grandmother",
-                "grandfather",
-                "grandchild",
-                "grandson",
-                "granddaughter",
-                "aunt",
-                "uncle",
-                "cousin",
-                "friend",
-                "neighbor",
-                "caregiver",
-                "guardian",
-                "partner",
-                "other",
-            ]
-            if v.lower() not in valid_relationships:
-                raise ValueError(
-                    f"Relationship must be one of: {', '.join(valid_relationships)}"
-                )
-            return v.lower()
-        return v
-
-    @field_validator("phone_number", "secondary_phone", mode="before")
-    @classmethod
-    def validate_phone_number_field(cls, v):
-        """Validate phone number using shared validator."""
-        return validate_phone_number(v, field_name="Phone number")
-
-    @field_validator("email")
-    @classmethod
-    def validate_email(cls, v):
-        if v is not None and v.strip():
-            email_pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
-            if not re.match(email_pattern, v.strip()):
-                raise ValueError("Invalid email format")
-            return v.strip().lower()
+    def refuse_null(cls, v):
+        """Left out means unchanged; null or blank would clear what every contact
+        has."""
+        if v is None:
+            raise ValueError("This field cannot be cleared")
         return v
 
 

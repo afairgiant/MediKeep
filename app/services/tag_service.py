@@ -20,6 +20,7 @@ from sqlalchemy import (
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.database.row_locks import in_lock_order, lock_user_patients
 from app.core.database.utils import insert_ignoring_conflicts, json_array_elements
 from app.core.logging.config import get_logger
 from app.core.logging.constants import LogFields, sanitize_log_input
@@ -291,15 +292,20 @@ class TagService:
         """Rewrite the tags of the user's records carrying `tag`; leaves updated_at unchanged."""
         change = TagChange()
         owned = self._owned_patient_ids(user_id)
-        for entity_type, model in ENTITY_MODELS.items():
+        # The activity entries refer to the patient, so it is locked ahead of the records
+        lock_user_patients(db, user_id)
+        for entity_type, model in in_lock_order(ENTITY_MODELS):
             table = model.__table__
-            # Row locks stop a concurrent edit of the same record from being overwritten
+            # Row locks stop a concurrent edit of the same record from being
+            # overwritten. Tags are not a key, so those who only point at a record
+            # (a new link) are not waited for, which could deadlock
             records = db.execute(
                 select(table.c.id, table.c.patient_id, table.c.tags)
                 .where(
                     table.c.patient_id.in_(owned), self._has_tag(db, table.c.tags, tag)
                 )
-                .with_for_update()
+                .order_by(table.c.id)
+                .with_for_update(key_share=True)
             ).all()
             if not records:
                 continue

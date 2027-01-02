@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
@@ -16,7 +16,35 @@ class CRUDEmergencyContact(
 
     Manages emergency contacts for patients with proper validation
     and relationship handling.
+
+    A patient has at most one primary contact: marking one as primary clears the
+    mark from the others, active or not.
     """
+
+    def _clear_primary(
+        self, db: Session, *, patient_id: int, keep_id: Optional[int] = None
+    ) -> None:
+        """Unmark the patient's primary contact, except keep_id. Not committed:
+        the write that follows commits it."""
+        query = db.query(EmergencyContact).filter(
+            EmergencyContact.patient_id == patient_id,
+            EmergencyContact.is_primary.is_(True),
+        )
+        if keep_id is not None:
+            query = query.filter(EmergencyContact.id != keep_id)
+        query.update({"is_primary": False})
+
+    def update(
+        self,
+        db: Session,
+        *,
+        db_obj: EmergencyContact,
+        obj_in: Union[EmergencyContactUpdate, Dict[str, Any]],
+    ) -> EmergencyContact:
+        data = self._normalize_input(obj_in, exclude_unset=True)
+        if data.get("is_primary") is True:
+            self._clear_primary(db, patient_id=db_obj.patient_id, keep_id=db_obj.id)
+        return super().update(db, db_obj=db_obj, obj_in=obj_in)
 
     def get_by_patient_id(
         self, db: Session, *, patient_id: int
@@ -72,12 +100,6 @@ class CRUDEmergencyContact(
         Returns:
             Updated emergency contact
         """
-        # First, unset any existing primary contact
-        existing_primary = self.get_primary_contact(db, patient_id=patient_id)
-        if existing_primary and existing_primary.id != contact_id:
-            self.update(db, db_obj=existing_primary, obj_in={"is_primary": False})
-
-        # Set the new primary contact
         contact = self.get(db, id=contact_id)
         if contact and contact.patient_id == patient_id:
             return self.update(db, db_obj=contact, obj_in={"is_primary": True})
@@ -102,11 +124,8 @@ class CRUDEmergencyContact(
         create_data = obj_in.model_dump()
         create_data["patient_id"] = patient_id
 
-        # If this is marked as primary, unset any existing primary contact
         if create_data.get("is_primary", False):
-            existing_primary = self.get_primary_contact(db, patient_id=patient_id)
-            if existing_primary:
-                self.update(db, db_obj=existing_primary, obj_in={"is_primary": False})
+            self._clear_primary(db, patient_id=patient_id)
 
         # Create the new contact
         db_obj = EmergencyContact(**create_data)
