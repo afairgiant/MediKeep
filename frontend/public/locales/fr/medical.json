@@ -165,10 +165,10 @@
     "filters": {
       "status": {
         "all": "Tous les statuts",
-        "active": "Active",
-        "resolved": "Résolue",
+        "active": "Actif",
+        "resolved": "Résolu",
         "chronic": "Chronique",
-        "inactive": "Inactive"
+        "inactive": "Inactif"
       },
       "sort": {
         "onsetDate": "Date de survenue",
@@ -316,7 +316,7 @@
         "statusOptions": {
           "active": "Actif - Problème de santé en cours",
           "chronic": "Chronique - Problème de santé à long terme",
-          "resolved": "Résolu - N'est plus présente"
+          "resolved": "Résolu - N'est plus présent"
         },
         "typeOptions": {
           "autoimmune": "Auto-immune - Problèmes du système immunitaire",
