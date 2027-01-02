@@ -116,7 +116,7 @@
   },
   "renderMode": {
     "compactView": "Vue compacte",
-    "gridView": "Vue tableau",
+    "gridView": "Vue en grille",
     "listView": "Vue liste",
     "viewMode": "Mode d'affichage"
   },

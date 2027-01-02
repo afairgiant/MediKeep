@@ -147,7 +147,7 @@
     },
     "relatedMedication": {
       "description": "Liez ce problème de santé à un médicament spécifique",
-      "label": "Médicament connecté",
+      "label": "Médicament lié",
       "placeholder": "Sélectionnez un médicament (optionnel)"
     },
     "severity": {
@@ -1310,7 +1310,7 @@
       "options": {
         "diagnostic": "Diagnostique - Analyse/Imagerie",
         "emergency": "Urgente - Soins urgents",
-        "preventive": "Préventive - Procédure préventive",
+        "preventive": "Préventive - Intervention préventive",
         "surgical": "Chirurgicale - Intervention invasive",
         "therapeutic": "Thérapeutique - Traitement"
       },
