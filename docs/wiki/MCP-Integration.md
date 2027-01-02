@@ -35,8 +35,8 @@ On **Settings > AI access (MCP)**:
 | --- | --- |
 | None | Nothing. It cannot even tell whether records exist |
 | Read | See records |
-| Read & write | Also add and change records (so far Allergies, Blood Donations, Conditions, Emergency Contacts, Immunizations, Insurance, Lab Results, Medical Equipment, Medications, Procedures, Visit History and Vitals offer it) |
-| Full | Also delete records of that kind. A delete cannot be undone (see [What agents can delete](#what-agents-can-delete)). Offered for every kind that offers Read & write, except Patient details |
+| Read & write | Also add and change records. Offered for every kind except Documents (see [What agents can change](#what-agents-can-change)) |
+| Full | Also delete records of that kind. A delete cannot be undone (see [What agents can delete](#what-agents-can-delete)). Offered for every kind that offers Read & write, except Patient details and Doctors and pharmacies |
 
 These settings are the **ceiling** for all your tokens:
 
