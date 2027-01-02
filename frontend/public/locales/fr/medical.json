@@ -37,7 +37,7 @@
     "cardSubtitle": "Allergie médicale",
     "editTitle": "Modifier l'allergie",
     "emptyState": {
-      "noData": "Cliquez sur \"Ajouter une allergie\" pour commencer.",
+      "noData": "Cliquez sur \"Ajouter une nouvelle allergie\" pour commencer.",
       "title": "Aucune allergie trouvée"
     },
     "messages": {
