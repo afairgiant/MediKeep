@@ -7,7 +7,7 @@
       "removed": "Retiré",
       "scheduled": "Prévu",
       "updated": "Mis à jour",
-      "viewed": "Visionné"
+      "viewed": "Consulté"
     }
   },
   "dashboard": {
@@ -32,7 +32,7 @@
       "healthMonitoring": "Surveillance de la santé",
       "prevention": "Prévention & Historique",
       "recentActivity": "Activité récente",
-      "treatments": "Traitements et procédures"
+      "treatments": "Traitements et interventions"
     },
     "stats": {
       "activeMedications": "Médicaments actifs"
@@ -87,24 +87,24 @@
       "allergies": "Allergies",
       "backupManagement": "Gestion des sauvegardes",
       "bloodDonations": "Dons de sang",
-      "conditions": "Conditions",
+      "conditions": "Problèmes de santé",
       "customReports": "Rapports personnalisés",
       "dataModels": "Modèles de données",
       "emergencyContacts": "Contacts d'urgence",
       "exportRecords": "Exporter des données",
       "familyHistory": "Antécédents familiaux",
       "imagingStudies": "Examens d'imagerie",
-      "immunizations": "Immunisations",
+      "immunizations": "Vaccinations",
       "injuries": "Blessures",
       "insurance": "Assurances",
       "labResults": "Résultats d'analyse",
-      "language": "Langage",
-      "medicalEquipment": "Equipement médical",
+      "language": "Langue",
+      "medicalEquipment": "Équipement médical",
       "medications": "Médicaments",
       "patientInfo": "Informations du patient",
       "pharmacies": "Pharmacies",
-      "practitioners": "Médecins",
-      "procedures": "Procédures",
+      "practitioners": "Professionnels de santé",
+      "procedures": "Interventions",
       "symptoms": "Symptômes",
       "systemHealth": "Santé du système",
       "tagManagement": "Gestion des étiquettes",

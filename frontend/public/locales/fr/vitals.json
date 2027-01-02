@@ -8,17 +8,17 @@
   },
   "categories": {
     "diabetes": "Diabète",
-    "high": "Elevé",
+    "high": "Élevé",
     "low": "Bas",
     "normal": "Normal",
     "prediabetes": "Pré-diabète"
   },
   "detailsTitle": "Détails des signes vitaux",
   "diastolic": "Diastolique",
-  "editTitle": "Editer les signes vitaux",
+  "editTitle": "Modifier les signes vitaux",
   "form": {
-    "devicePlaceholder": "ex : tensiomètre digital, modèle de thermomètre...",
-    "deviceUsed": "Appareil/Equipement utilisé",
+    "devicePlaceholder": "ex. : tensiomètre numérique, modèle de thermomètre...",
+    "deviceUsed": "Appareil/Équipement utilisé",
     "diastolicBP": "Pression artérielle diastolique (PAD)",
     "healthAlerts": "Alertes de santé",
     "heightEstimate": "L'IMC utilise une taille estimée de {{height}} {{unit}}. Saisissez la taille réelle si vous la connaissez.",
@@ -74,7 +74,7 @@
       "weightMax": "Le poids ne peut pas dépasser {{max}} {{unit}}",
       "weightMin": "Le poids doit valoir au moins {{min}} {{unit}}"
     },
-    "exampleValue": "ex : {{value}}"
+    "exampleValue": "ex. : {{value}}"
   },
   "fromBloodDonation": {
     "label": "Don de sang",
@@ -86,13 +86,13 @@
   "glucoseContext": {
     "after_meal": "Après un repas",
     "before_meal": "Avant un repas",
-    "fasting": "A jeun",
-    "random": "Au hasard"
+    "fasting": "À jeun",
+    "random": "À tout moment"
   },
   "healthSummary": "Résumé de santé",
   "import": {
     "back": "Retour",
-    "dateRange": "Plage temporelle",
+    "dateRange": "Période",
     "duplicate": "Doublon",
     "duplicatesFound": "Doublons trouvés",
     "importButton": "Importer",
@@ -100,7 +100,7 @@
     "newReadings": "Nouveaux relevés",
     "noDevice": "Veuillez sélectionner un appareil",
     "noFile": "Veuillez sélectionner un fichier CSV",
-    "parsingFailed": "Echec de l'analyse du fichier CSV",
+    "parsingFailed": "Échec de l'analyse du fichier CSV",
     "preview": "Aperçu",
     "previewTitle": "Importer l'aperçu",
     "selectDevice": "Sélectionnez un appareil",
@@ -120,9 +120,9 @@
     "deviceUsed": "Appareil utilisé",
     "glucoseContext": "Type de mesure",
     "glucoseContextPlaceholder": "Optionnel",
-    "painScale": "Echelle de la douleur",
+    "painScale": "Échelle de la douleur",
     "physicalMeasurements": "Mesures physiques",
-    "practitionerId": "ID du médecin",
+    "practitionerId": "ID du professionnel de santé",
     "respiratoryRate": "Fréquence respiratoire",
     "title": "Détails des signes vitaux"
   },
@@ -167,12 +167,12 @@
     "allContexts": "Tous les types",
     "allDates": "Toutes les dates",
     "average": "Moyenne",
-    "chart": "Tableau",
-    "chooseTimeRange": "Choisissez la plage temporelle",
+    "chart": "Graphique",
+    "chooseTimeRange": "Choisissez la période",
     "dataPoints": "points de données",
     "dataTable": "Tableau de données",
     "exportCsv": "Exporter en CSV",
-    "exportError": "Echec de l'exportation des données. Veuillez réessayer.",
+    "exportError": "Échec de l'exportation des données. Veuillez réessayer.",
     "exportSuccess": "Données exportées avec succès.",
     "glucoseContextFilter": "Type de taux de sucre dans le sang",
     "latest": "Plus récent",
@@ -187,11 +187,11 @@
     "pastYear": "L'an passé",
     "range": "Plage",
     "readings": "relevés",
-    "selectTimeRange": "Sélectionnez la plage temporelle",
+    "selectTimeRange": "Sélectionnez la période",
     "showing": "Affichage",
     "stdDev": "Dév std",
     "summaryStatistics": "Statistiques résumées",
-    "timeRange": "Plage temporelle",
+    "timeRange": "Période",
     "title": "Analyse de tendance"
   },
   "units": {
